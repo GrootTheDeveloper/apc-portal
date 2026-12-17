@@ -9,12 +9,12 @@ RUN pnpm install --frozen-lockfile --filter @apc/web
 COPY apps/web apps/web
 RUN pnpm --filter @apc/web build
 
-FROM nginx:stable-alpine
-RUN apk upgrade --no-cache
+# Lấy nginx từ kho Alpine để bản vá bảo mật tới ngay khi build lại, không phải chờ image dựng sẵn cập nhật.
+FROM alpine:3.24
+RUN apk upgrade --no-cache && apk add --no-cache nginx
 COPY apps/web/nginx.conf /etc/nginx/nginx.conf
 COPY --from=build /repo/apps/web/dist /usr/share/nginx/html
 USER nginx
 EXPOSE 8080
 HEALTHCHECK --interval=10s --timeout=5s --retries=6 CMD wget -qO /dev/null http://127.0.0.1:8080/ || exit 1
-ENTRYPOINT []
-CMD ["nginx", "-g", "daemon off;"]
+CMD ["nginx", "-e", "/dev/stderr", "-g", "daemon off;"]
