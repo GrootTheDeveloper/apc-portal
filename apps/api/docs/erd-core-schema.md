@@ -21,6 +21,10 @@ erDiagram
   user_roles }o--|o users : "revokedBy"
   sessions }o--|| users : "user"
   two_factor_recovery_codes }o--|| users : "user"
+  two_factor_resets }o--|| users : "user"
+  two_factor_resets }o--|| users : "requestedBy"
+  two_factor_resets }o--|o users : "executedBy"
+  two_factor_resets }o--|o users : "cancelledBy"
   posts }o--|o departments : "audienceDepartment"
   posts }o--|| users : "author"
   posts }o--|o departments : "department"
@@ -156,6 +160,20 @@ erDiagram
     String codeHash UK "SHA-256 của mã khôi phục dạng chuẩn hóa"
     DateTime usedAt "tùy chọn"
     DateTime createdAt
+  }
+  two_factor_resets {
+    String id PK
+    String userId FK
+    TwoFactorResetStatus status "PENDING / DONE / CANCELLED"
+    String requestedById FK
+    String identityCheck "Cách BOARD đã xác minh danh tính"
+    String executedById FK "tùy chọn"
+    DateTime executedAt "tùy chọn"
+    String cancelledById FK "tùy chọn"
+    DateTime cancelledAt "tùy chọn"
+    String cancelReason "tùy chọn"
+    DateTime createdAt
+    DateTime updatedAt
   }
   posts {
     String id PK
@@ -392,6 +410,10 @@ erDiagram
   user_roles }o--|o users : "revokedBy"
   sessions }o--|| users : "user"
   two_factor_recovery_codes }o--|| users : "user"
+  two_factor_resets }o--|| users : "user"
+  two_factor_resets }o--|| users : "requestedBy"
+  two_factor_resets }o--|o users : "executedBy"
+  two_factor_resets }o--|o users : "cancelledBy"
   posts }o--|o departments : "audienceDepartment"
   posts }o--|| users : "author"
   posts }o--|o departments : "department"
@@ -457,3 +479,4 @@ erDiagram
 | `ExportFileStatus` | `CREATING`, `READY`, `EXPIRED` |
 | `RoleDecisionAction` | `GRANT`, `REVOKE` |
 | `RoleDecisionStatus` | `PENDING`, `EXECUTED`, `CANCELLED` |
+| `TwoFactorResetStatus` | `PENDING`, `DONE`, `CANCELLED` |
