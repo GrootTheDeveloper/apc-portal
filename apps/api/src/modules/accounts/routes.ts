@@ -17,6 +17,7 @@ import {
 } from './service.js'
 import { listExpiringRoles } from './roleExpiry.js'
 import { cancelDecision, changeDepartment, executeDecision, getAccountRoles, grantRole, listDecisions, revokeRole } from './roles.js'
+import { cancelTwoFactorReset, executeTwoFactorReset, listPendingTwoFactorResets, requestTwoFactorReset } from './twoFactorReset.js'
 
 // Quyền theo Vai trò & quyền §8.2 (phiếu A5):
 //   tạo, cấp lại mật khẩu tạm, mở khóa, ngừng hoạt động: BOARD
@@ -107,6 +108,24 @@ export function accountRoutes(config: AppConfig) {
 
     app.post<DecisionParams>('/admin/access-control/:decisionId/cancel', { preHandler: BOARD }, async (request, reply) => {
       await cancelDecision(request, request.params.decisionId, request.body, options())
+      return reply.code(204).send()
+    })
+
+    // ─── B6: khôi phục 2 lớp bằng hai người (RP-14, FLOW-27) ────────────────
+    // BOARD xác nhận danh tính (hoặc hủy), TECH_ADMIN thực hiện; người thứ ba là chủ tài khoản.
+
+    app.get('/admin/access-control/two-factor-resets', { preHandler: BOARD_OR_TECH }, async () => ({ items: await listPendingTwoFactorResets() }))
+
+    app.post<IdParams>('/admin/accounts/:id/two-factor-reset', { preHandler: BOARD }, async (request, reply) =>
+      reply.code(201).send(await requestTwoFactorReset(request, request.params.id, request.body)),
+    )
+
+    app.post<IdParams>('/admin/accounts/:id/two-factor-reset/execute', { preHandler: TECH }, async (request) =>
+      executeTwoFactorReset(request, request.params.id),
+    )
+
+    app.post<IdParams>('/admin/accounts/:id/two-factor-reset/cancel', { preHandler: BOARD }, async (request, reply) => {
+      await cancelTwoFactorReset(request, request.params.id, request.body)
       return reply.code(204).send()
     })
   }

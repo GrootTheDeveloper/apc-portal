@@ -1,0 +1,107 @@
+<!DOCTYPE html>
+<html lang="vi">
+  <head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <meta name="robots" content="noindex, nofollow">
+    <title>Bảo trì — APC Portal</title>
+    <style>
+      /* Trang bảo trì tĩnh (C6): tự chứa hoàn toàn — không gọi API, không JS, không font ngoài.
+         Màu theo DESIGN.md: ink #081F3D, blue #1568C9, gold-soft #FFD36B, gold-deep #B87A00, paper #FFFFFF. */
+      * {
+        box-sizing: border-box;
+      }
+      html,
+      body {
+        margin: 0;
+      }
+      body {
+        min-height: 100vh;
+        background: #081F3D;
+        color: #FFFFFF;
+        font-family: 'Nunito', system-ui, -apple-system, 'Segoe UI', sans-serif;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        padding: 24px;
+        overflow-x: hidden;
+        text-align: center;
+      }
+      .main {
+        width: 100%;
+        display: flex;
+        flex-direction: column;
+        align-items: center;
+      }
+      .card {
+        width: 100%;
+        max-width: 560px;
+        background: #1568C9;
+        border-radius: 20px;
+        padding: 40px;
+        display: flex;
+        flex-direction: column;
+        align-items: center;
+        gap: 20px;
+      }
+      /* Logo nhúng sẵn (ba mảnh mark-*.png thu nhỏ): lúc bảo trì mọi đường dẫn trả 503 nên ảnh ngoài không tải được.
+         Nền paper để logo nổi trên card xanh. */
+      .logo {
+        box-sizing: content-box;
+        background: #FFFFFF;
+        padding: 12px;
+        border-radius: 16px;
+      }
+      h1 {
+        margin: 0;
+        font-family: 'Baloo 2', 'Nunito', system-ui, sans-serif;
+        font-size: clamp(28px, 5vw, 48px);
+        font-weight: 800;
+        color: #FFD36B;
+        line-height: 1.1;
+      }
+      .card p {
+        margin: 0;
+        font-size: 17px;
+        line-height: 1.6;
+        max-width: 40ch;
+      }
+      .retry {
+        display: inline-block;
+        background: #FFFFFF;
+        color: #081F3D;
+        /* Nút `light` của DESIGN.md (trên nền màu): mép dưới đậm 5px như phím bấm. */
+        border-bottom: 5px solid #B87A00;
+        border-radius: 12px;
+        padding: 12px 24px;
+        font-weight: 700;
+        font-size: 17px;
+        text-decoration: none;
+      }
+      footer {
+        margin-top: 24px;
+        font-size: 14px;
+        color: #FFFFFF;
+      }
+      @media (max-width: 480px) {
+        body {
+          padding: 16px;
+        }
+        .card {
+          padding: 24px;
+        }
+      }
+    </style>
+  </head>
+  <body>
+    <main class="main">
+      <section class="card">
+        <img class="logo" src="data:image/png;base64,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" alt="APC" width="64" height="80">
+        <h1>Đang bảo trì</h1>
+        <p>APC Portal đang được bảo trì để nâng cấp. Vui lòng quay lại sau ít phút. Xin lỗi vì sự bất tiện này.</p>
+        <a class="retry" href="">Thử lại</a>
+      </section>
+      <footer>© 2026 APC — Applied Programming Club</footer>
+    </main>
+  </body>
+</html>

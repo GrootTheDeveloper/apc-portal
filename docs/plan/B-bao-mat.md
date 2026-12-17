@@ -124,7 +124,7 @@ Mảng này làm các phần bảo vệ dữ liệu dùng chung cho cả hệ th
 
 **Làm:**
 
-- API `GET /admin/audit-logs` (lọc theo người thực hiện, `action`, loại/mã đối tượng, `result`, khoảng thời gian; phân trang) và `GET /admin/audit-logs/:id`.
+- API `GET /admin/audit-logs` (lọc theo người thực hiện, `action`, loại/mã đối tượng, `result`, khoảng thời gian; phân trang) và `GET /admin/audit-logs/:id`. Quyền `INCIDENT` gửi mã sự cố, lý do trong body: `POST /admin/audit-logs/search`, `POST /admin/audit-logs/:id/metadata` (không đặt trên URL vì URL bị ghi log).
 - Khoảng thời gian bắt buộc và có giới hạn tối đa (hằng số trong code, ví dụ 31 ngày); vượt giới hạn trả 422 với thông báo yêu cầu thu hẹp (FLOW-21).
 - Trang `/admin/audit-logs` và `/admin/audit-logs/[id]`: chi tiết hiện thời gian (`formatDateTime`), IP, vai trò, thay đổi, kết quả.
 - `BOARD` xem nhật ký `BUSINESS`; `TECH_ADMIN` xem `SECURITY` và `OPERATIONS`. Lọc ngay trong truy vấn. Mở chi tiết một dòng thuộc loại ngoài quyền trả **403** (FLOW-21).
@@ -132,12 +132,12 @@ Mảng này làm các phần bảo vệ dữ liệu dùng chung cho cả hệ th
 
 **Xong khi:**
 
-- [ ] Trang chỉ cho xem, không có nút sửa hay xóa; không có API sửa, xóa.
-- [ ] `BOARD` không thấy dòng `SECURITY` trong danh sách; mở thẳng chi tiết nhận 403.
-- [ ] `BOARD` nhập mã sự cố và lý do thì xem được dòng `SECURITY`; lần xem đó có dòng nhật ký riêng. Thiếu mã hoặc lý do trả 422.
-- [ ] `member.a`, `manager.a` gọi API nhận 403.
-- [ ] Lọc theo khoảng thời gian dùng giờ Việt Nam trên giao diện, đúng với thời gian UTC lưu trong database.
-- [ ] Khoảng thời gian vượt giới hạn trả 422.
+- [x] Trang chỉ cho xem, không có nút sửa hay xóa; không có API sửa, xóa.
+- [x] `BOARD` không thấy dòng `SECURITY` trong danh sách; mở thẳng chi tiết nhận 403.
+- [x] `BOARD` nhập mã sự cố và lý do thì xem được dòng `SECURITY`; lần xem đó có dòng nhật ký riêng. Thiếu mã hoặc lý do trả 422.
+- [x] `member.a`, `manager.a` gọi API nhận 403.
+- [x] Lọc theo khoảng thời gian dùng giờ Việt Nam trên giao diện, đúng với thời gian UTC lưu trong database.
+- [x] Khoảng thời gian vượt giới hạn trả 422.
 
 ### B5. Quyền riêng tư của thành viên — hạn CN 22/11
 
@@ -189,10 +189,10 @@ Mảng này làm các phần bảo vệ dữ liệu dùng chung cho cả hệ th
 
 **Xong khi:**
 
-- [ ] `board` yêu cầu, `techadmin` thực hiện: tài khoản mục tiêu mất 2 lớp cũ, phiên cũ nhận 401; đăng nhập lại bị đưa tới `/account/setup-two-factor`, thiết lập xong thì dùng lại được quyền đặc quyền.
-- [ ] Tự yêu cầu hoặc tự thực hiện cho chính mình trả 403.
-- [ ] `techadmin` thực hiện khi chưa có yêu cầu của `BOARD` trả 409.
-- [ ] `manager.a` gọi hai API trên nhận 403.
+- [x] `board` yêu cầu, `techadmin` thực hiện: tài khoản mục tiêu mất 2 lớp cũ, phiên cũ nhận 401; đăng nhập lại bị đưa tới `/account/setup-two-factor`, thiết lập xong thì dùng lại được quyền đặc quyền.
+- [x] Tự yêu cầu hoặc tự thực hiện cho chính mình trả 403.
+- [x] `techadmin` thực hiện khi chưa có yêu cầu của `BOARD` trả 409.
+- [x] `manager.a` gọi hai API trên nhận 403.
 
 ### B7. Chạy thử retention (dry-run) — hạn CN 29/11
 
