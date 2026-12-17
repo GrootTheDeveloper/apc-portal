@@ -2,9 +2,9 @@
 
 | Thuộc tính | Giá trị |
 | --- | --- |
-| Phiên bản | 1.4 |
+| Phiên bản | 1.5 |
 | Trạng thái | Cập nhật theo tiến độ merge (Q5) |
-| Ngày cập nhật | 24/11/2026 |
+| Ngày cập nhật | 17/12/2026 |
 | Phạm vi | Chia giai đoạn triển khai từ trang chủ đến Portal MVP |
 
 Tài liệu này là backlog mức tính năng. Quy tắc nghiệp vụ chi tiết vẫn nằm trong [PRD](./01-prd.md), [Roles and Permissions](./02-roles-permissions.md) và [User Flows](./03-user-flows.md). Phân công và thứ tự làm nằm trong [docs/plan](./plan/README.md): P0 ứng với Giai đoạn 1, P1 với Giai đoạn 2, P2 với Giai đoạn 3, P3 với Lên máy chủ và Phát hành.
@@ -32,6 +32,7 @@ Hero trang chủ hiển thị dải 4 chỉ số CLB dạng placeholder (số m�
 | Trang Gia nhập APC, đợt tuyển đang mở và biểu mẫu ứng tuyển, tra cứu/rút đơn (R1, R3, R4) | Hoàn thành |
 | Trang Về APC và thông tin liên hệ (T1, T2) | Hoàn thành |
 | Tìm kiếm nội dung công khai và metadata SEO cơ bản (D3) | Hoàn thành |
+| `sitemap.xml`, `robots.txt`, trang lỗi có mã tham chiếu, trang bảo trì (C6) | Hoàn thành |
 
 ## 3. P2 - Thành viên và vận hành câu lạc bộ
 
@@ -44,19 +45,27 @@ Hero trang chủ hiển thị dải 4 chỉ số CLB dạng placeholder (số m�
 | Quản lý sự kiện, đăng ký, điểm danh và xuất danh sách (E4, E5, E6) | Hoàn thành |
 | Thông báo nội bộ theo ban/vai trò (C5) | Hoàn thành |
 | Nhập/xuất danh sách thành viên bằng CSV (D5) | Hoàn thành |
+| Danh bạ thành viên nội bộ (T6) | Hoàn thành |
+| Thành viên tự quản lý đồng ý công khai; yêu cầu xuất, sửa, xóa dữ liệu cá nhân (B5) | Hoàn thành |
 | Quản trị tin tức, hoạt động, dự án, thông tin APC và tệp nội bộ (C3, C4, T4, D4, D6) | Hoàn thành |
 | Phân quyền `MEMBER`, `DEPARTMENT_MANAGER`, `BOARD`, `TECH_ADMIN` | Hoàn thành |
 | Ghi audit log và theo dõi email gửi đi (B1, O3) | Hoàn thành |
+<<<<<<< Updated upstream
 | Xác thực hai lớp cho tài khoản đặc quyền (B3) và trang xem nhật ký (B4) | Hoàn thành |
+=======
+| Xác thực hai lớp cho tài khoản đặc quyền, khôi phục bằng hai người (B3, B6) và trang xem nhật ký (B4) | Hoàn thành |
+>>>>>>> Stashed changes
 
 ## 4. P3 - Lên máy chủ và phát hành
 
 | Chức năng | Trạng thái |
 | --- | --- |
 | Lệnh bootstrap tài khoản đặc quyền đầu tiên (A7) | Hoàn thành |
-| Staging và production trên VPS, domain, TLS, header bảo mật (O4) | Đang triển khai |
-| Sao lưu, diễn tập khôi phục, theo dõi và cảnh báo, kiểm thử tải (O5, Q6) | Đang triển khai |
-| Phát hành production (O7) và nhập nội dung thật (Q4) | Kế hoạch T4 02/12/2026 |
+| Image, compose, Nginx, CI/CD và runbook cho staging, production (O4) | Xong phần trong repo, đã thử trên Docker local; chưa có VPS, tên miền |
+| Sao lưu, khôi phục, theo dõi và cảnh báo (O5) | Xong phần trong repo, đã diễn tập khôi phục local; chưa có R2, Netdata, UptimeRobot |
+| Kiểm thử tải (Q6) | Có kịch bản; lần chạy local còn 0,65% lỗi, chưa đo trên staging ([báo cáo](./ops/load-test.md)) |
+| Chạy thử retention (B7) | Hoàn thành; chưa chạy trên staging |
+| Phát hành production (O7) và nhập nội dung thật (Q4) | Chưa phát hành: hạn 02/12/2026 đã qua, chờ chốt ngày mới. Điều kiện còn thiếu: [release-gate](./ops/release-gate.md) |
 
 ## 5. Sau lần phát hành đầu (đến 28/02/2027)
 
