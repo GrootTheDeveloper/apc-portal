@@ -5,15 +5,15 @@ import { AsyncState } from '../../../components/AsyncState'
 import { Breadcrumb } from '../../../components/Breadcrumb'
 import { Button } from '../../../components/Button'
 import { ConfirmDialog } from '../../../components/ConfirmDialog'
+import { type IncidentAccess, IncidentGate } from '../../../components/IncidentGate'
 import { Seo } from '../../../components/Seo'
 import { useApi } from '../../../hooks/useApi'
 import { useAuth } from '../../../hooks/useAuth'
 import { api } from '../../../lib/api'
 import { hasAnyRole, hasRole } from '../../../lib/auth'
 import { formatDateTime } from '../../../lib/format'
-import { IncidentGate } from './IncidentGate'
 import { StatusBadge } from './StatusBadge'
-import { type DeliveryItem, type IncidentAccess, typeLabel, VIEWER_ROLES } from './types'
+import { type DeliveryItem, INCIDENT_NOTE, typeLabel, VIEWER_ROLES } from './types'
 
 /**
  * Chi tiết một lượt gửi email (O3). Chỉ BOARD và TECH_ADMIN (kèm mã sự cố) gửi lại được, và chỉ khi email đang Gửi lỗi.
@@ -64,7 +64,9 @@ export function AdminEmailDeliveryDetailPage() {
         ]}
       />
       {incidentMode && (!access || incidentError) ? (
-        <IncidentGate onSubmit={setAccess} {...(incidentError ? { error: incidentError } : {})} />
+        <IncidentGate submitLabel="Xem email" onSubmit={setAccess} {...(incidentError ? { error: incidentError } : {})}>
+          {INCIDENT_NOTE}
+        </IncidentGate>
       ) : (
         <div className="mt-6">
           <AsyncState loading={delivery.loading} error={delivery.error} empty={!item} emptyText="Không tìm thấy email." onRetry={delivery.reload}>
