@@ -1,0 +1,100 @@
+# Staging và production dùng chung file này, khác nhau ở project và .env (ops/env.example, docs/ops/deploy.md).
+# Không chạy tay: dùng ops/deploy.sh để có migration, health check và rollback.
+name: ${COMPOSE_PROJECT_NAME:?}
+
+# journald giữ log 30 ngày theo thời gian (PRD §10.5, cấu hình ở docs/ops/deploy.md); json-file chỉ xoay theo dung lượng.
+x-logging: &logging
+  driver: ${LOG_DRIVER:-journald}
+  options:
+    tag: "{{.Name}}"
+
+x-hardening: &hardening
+  restart: unless-stopped
+  init: true
+  security_opt: ["no-new-privileges:true"]
+  logging: *logging
+
+services:
+  web:
+    <<: *hardening
+    image: ${WEB_IMAGE:?}:${IMAGE_TAG:?}
+    read_only: true
+    cap_drop: [ALL]
+    tmpfs: [/tmp]
+    ports: ["127.0.0.1:${WEB_PORT:?}:8080"]
+    networks: [edge]
+    cpus: 0.5
+    mem_limit: 128m
+    pids_limit: 100
+
+  api:
+    <<: *hardening
+    image: ${API_IMAGE:?}:${IMAGE_TAG:?}
+    read_only: true
+    cap_drop: [ALL]
+    tmpfs: [/tmp]
+    env_file: [.env]
+    environment:
+      NODE_ENV: production
+      API_HOST: 0.0.0.0
+      API_PORT: 3000
+      DATABASE_URL: postgresql://apc:${POSTGRES_PASSWORD:?}@postgres:5432/apc_portal
+      FILE_SCAN_MODE: clamav
+      CLAMAV_HOST: clamav
+      CLAMAV_PORT: 3310
+      # Nginx trên VPS gọi qua cổng 127.0.0.1 nên container thấy địa chỉ gateway của mạng edge.
+      TRUST_PROXY: ${EDGE_GATEWAY:?}
+    ports: ["127.0.0.1:${API_PORT:?}:3000"]
+    networks: [edge, data, scan]
+    depends_on:
+      postgres: { condition: service_healthy }
+    cpus: 1
+    mem_limit: 512m
+    pids_limit: 200
+    stop_grace_period: 30s
+
+  postgres:
+    <<: *hardening
+    image: postgres:17-alpine
+    environment:
+      POSTGRES_DB: apc_portal
+      POSTGRES_USER: apc
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?}
+    volumes: ["postgres_data:/var/lib/postgresql/data"]
+    networks: [data]
+    shm_size: 128m
+    cpus: 1
+    mem_limit: 512m
+    pids_limit: 200
+    stop_grace_period: 60s
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U apc -d apc_portal"]
+      interval: 5s
+      timeout: 5s
+      retries: 20
+
+  # Cần ra Internet để cập nhật mẫu virus, nhưng không mở cổng nào. Chưa sẵn sàng thì tệp tải lên giữ PENDING.
+  clamav:
+    <<: *hardening
+    image: clamav/clamav:1.4
+    environment:
+      CLAMD_CONF_ConcurrentDatabaseReload: "no"
+    volumes: ["clamav_data:/var/lib/clamav"]
+    networks: [scan]
+    cpus: 1
+    mem_limit: 1536m
+    pids_limit: 100
+
+networks:
+  edge:
+    ipam:
+      config:
+        - subnet: ${EDGE_SUBNET:?}
+          gateway: ${EDGE_GATEWAY:?}
+  data:
+    internal: true
+  scan:
+
+volumes:
+  postgres_data:
+  clamav_data:

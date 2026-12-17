@@ -30,7 +30,10 @@ import { recruitmentRoutes } from './modules/recruitment/routes.js'
 export type AppDeps = { storage?: FileStorage }
 
 export function buildApp(config: AppConfig, deps: AppDeps = {}) {
-  const app = Fastify({ logger: config.NODE_ENV !== 'test' })
+  const app = Fastify({
+    logger: config.NODE_ENV !== 'test',
+    trustProxy: config.TRUST_PROXY.length > 0 ? config.TRUST_PROXY : false,
+  })
   const storage = deps.storage ?? createS3Storage(config)
   const scanner = createScanner(config)
 

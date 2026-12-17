@@ -1,0 +1,18 @@
+# Chỉ đưa mã nguồn cần để build vào context; không bao giờ đưa .env hay dữ liệu local.
+*
+!package.json
+!pnpm-lock.yaml
+!pnpm-workspace.yaml
+!apps/
+**/node_modules
+**/dist
+**/.env
+**/.env.*
+**/.vite
+**/data
+**/*.log
+apps/api/src/db/generated
+apps/api/docs
+apps/web/e2e
+apps/web/playwright-report
+apps/web/test-results

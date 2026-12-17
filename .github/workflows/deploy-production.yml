@@ -1,0 +1,67 @@
+name: Deploy production
+
+run-name: Production ${{ inputs.tag }}
+
+# Chỉ chạy tay. Environment "production" cần bật người duyệt (TECH_ADMIN) và chỉ cho nhánh main (docs/ops/deploy.md).
+on:
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: SHA commit (40 ký tự) đã qua workflow "Deploy staging"
+        required: true
+        type: string
+
+concurrency: deploy-vps
+
+permissions:
+  contents: read
+
+jobs:
+  deploy:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    environment: production
+    permissions:
+      contents: read
+      packages: read
+      deployments: read
+    env:
+      TAG: ${{ inputs.tag }}
+    steps:
+      - name: Checkout main
+        uses: actions/checkout@v4
+        with:
+          ref: main
+          fetch-depth: 0
+
+      - name: Check tag passed staging
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          [ "$GITHUB_REF" = refs/heads/main ] || { echo "::error::Chỉ chạy từ nhánh main."; exit 1; }
+          [[ $TAG =~ ^[0-9a-f]{40}$ ]] || { echo "::error::Tag phải là SHA commit đủ 40 ký tự."; exit 1; }
+          git merge-base --is-ancestor "$TAG" HEAD || { echo "::error::Commit $TAG không nằm trên main."; exit 1; }
+          passed=
+          for id in $(gh api "repos/$GITHUB_REPOSITORY/deployments?sha=$TAG&environment=staging-verified" --jq '.[].id'); do
+            state=$(gh api "repos/$GITHUB_REPOSITORY/deployments/$id/statuses" --jq '.[0].state')
+            if [ "$state" = success ]; then passed=1; fi
+          done
+          [ -n "$passed" ] || { echo "::error::$TAG chưa qua staging. Chạy workflow Deploy staging với tag này trước."; exit 1; }
+          git checkout --detach "$TAG"
+
+      - name: Deploy
+        env:
+          BASE_DIR: /srv/apc
+          VPS_HOST: ${{ secrets.VPS_HOST }}
+          VPS_USER: ${{ secrets.VPS_USER }}
+          VPS_SSH_KEY: ${{ secrets.VPS_SSH_KEY }}
+          VPS_KNOWN_HOSTS: ${{ secrets.VPS_KNOWN_HOSTS }}
+          DO_FIREWALL_TOKEN: ${{ secrets.DO_FIREWALL_TOKEN }}
+          DO_FIREWALL_ID: ${{ secrets.DO_FIREWALL_ID }}
+          GHCR_TOKEN: ${{ github.token }}
+          GHCR_USER: ${{ github.actor }}
+        run: bash ops/remote-deploy.sh
+
+      - name: Summary
+        if: always()
+        run: 'echo "Production: \`$TAG\`, người chạy: $GITHUB_ACTOR, kết quả: ${{ job.status }}" >> "$GITHUB_STEP_SUMMARY"'
