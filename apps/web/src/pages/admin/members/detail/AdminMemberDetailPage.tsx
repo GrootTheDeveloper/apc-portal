@@ -1,7 +1,6 @@
 import { type FormEvent, useState } from 'react'
 import { Link, useParams, useSearchParams } from 'react-router-dom'
 
-import { AdminPanel } from '../../../../components/AdminPanel'
 import { AdminModal } from '../../../../components/AdminModal'
 import { ROLE_STATUS_LABEL, type RoleStatus } from '../../accounts/accountTypes'
 import { AsyncState } from '../../../../components/AsyncState'
@@ -121,136 +120,154 @@ function MemberEditForm({
     })
   }
 
+  const { profile } = detail
+  const left = detail.organization.memberStatus === 'LEFT'
+  const fieldError = (name: string) => fieldIssueMap[name] && <p className="mt-1 text-[13px] text-apc-red">{fieldIssueMap[name][0]}</p>
+  const readOnly: [string, string | null][] = [
+    ['Họ tên', profile.fullName],
+    ['Số điện thoại', profile.phoneNumber],
+    ['Email liên hệ', profile.contactEmail],
+    ['Khoa', profile.faculty],
+    ['Ngành', profile.major],
+    ['Niên khóa', profile.cohort],
+  ]
+
   return (
-    <AdminPanel>
+    <form onSubmit={handleFormSubmit}>
       <h1 className="sr-only">Sửa thành viên</h1>
-
-      {errorMessage && (
-        <div className="admin-note admin-note-red">
-          {errorMessage}
-        </div>
-      )}
-
-      {successMessage && (
-        <div className="admin-note">
-          {successMessage}
-        </div>
-      )}
-
-      <form onSubmit={handleFormSubmit}>
-        <div className="admin-body">
-        <div className="admin-form">
-          <div>
-            <label className={labelClass}>Mã số sinh viên (MSSV)</label>
-            <input
-              type="text"
-              className={inputClass}
-              value={formDraft.studentId}
-              onChange={(e) => setFormDraft({ ...formDraft, studentId: e.target.value })}
-              placeholder="SV123456"
-              disabled={pending}
-            />
-            {fieldIssueMap.studentId && (
-              <p className="text-xs text-apc-red mt-1">{fieldIssueMap.studentId[0]}</p>
+      <div className="grid items-start gap-3 p-3 lg:grid-cols-[280px_minmax(0,1fr)]">
+        <section className="admin-panel">
+          <h2 className="admin-h2">Ảnh đại diện</h2>
+          <div className="admin-body flex flex-col items-center gap-2 text-center">
+            {profile.avatarUrl ? (
+              <img src={profile.avatarUrl} alt="" className="h-28 w-28 rounded-full object-cover" />
+            ) : (
+              <span aria-hidden className="grid h-28 w-28 place-items-center rounded-full bg-apc-blue-pale text-[40px] font-bold text-apc-blue-deep">
+                {profile.fullName.trim().split(' ').at(-1)?.charAt(0).toUpperCase()}
+              </span>
             )}
+            <p className="font-bold [overflow-wrap:anywhere]">{profile.fullName}</p>
+            <p className="text-[13px] text-muted">Ảnh và các thông tin cá nhân do thành viên tự cập nhật, hoặc gửi yêu cầu chỉnh sửa dữ liệu.</p>
           </div>
+        </section>
 
-          <div>
-            <label className={labelClass}>Email tài khoản (đối chiếu & thông báo)</label>
-            <input
-              type="email"
-              className={inputClass}
-              value={formDraft.email}
-              onChange={(e) => setFormDraft({ ...formDraft, email: e.target.value })}
-              required
-              disabled={pending}
-            />
-            {fieldIssueMap.email && (
-              <p className="text-xs text-apc-red mt-1">{fieldIssueMap.email[0]}</p>
-            )}
-          </div>
+        <div className="grid min-w-0 gap-3">
+          {errorMessage && <div role="alert" className="admin-note admin-note-red">{errorMessage}</div>}
+          {successMessage && <div role="status" className="admin-note">{successMessage}</div>}
 
-          <div>
-            <label className={labelClass}>Ban chuyên môn</label>
-            <select
-              className={inputClass}
-              value={formDraft.departmentId}
-              onChange={(e) => setFormDraft({ ...formDraft, departmentId: e.target.value })}
-              disabled={pending}
-            >
-              <option value="">Chưa gán ban</option>
-              {departments.map((dept) => (
-                <option key={dept.id} value={dept.id}>
-                  {dept.name}
-                </option>
+          <section className="admin-panel">
+            <h2 className="admin-h2">Thông tin tài khoản</h2>
+            <div className="admin-body admin-form">
+              <div>
+                <label htmlFor="member-studentId" className={labelClass}>Mã số sinh viên (MSSV)</label>
+                <input
+                  id="member-studentId"
+                  type="text"
+                  className={inputClass}
+                  value={formDraft.studentId}
+                  onChange={(e) => setFormDraft({ ...formDraft, studentId: e.target.value })}
+                  placeholder="SV123456"
+                  disabled={pending}
+                />
+                {fieldError('studentId')}
+              </div>
+              <div>
+                <label htmlFor="member-email" className={labelClass}>Email tài khoản</label>
+                <input
+                  id="member-email"
+                  type="email"
+                  className={inputClass}
+                  value={formDraft.email}
+                  onChange={(e) => setFormDraft({ ...formDraft, email: e.target.value })}
+                  required
+                  disabled={pending}
+                />
+                {fieldError('email')}
+              </div>
+              <div>
+                <label htmlFor="member-department" className={labelClass}>Ban chuyên môn</label>
+                <select
+                  id="member-department"
+                  className={inputClass}
+                  value={formDraft.departmentId}
+                  onChange={(e) => setFormDraft({ ...formDraft, departmentId: e.target.value })}
+                  disabled={pending}
+                >
+                  <option value="">Chưa gán ban</option>
+                  {departments.map((dept) => (
+                    <option key={dept.id} value={dept.id}>
+                      {dept.name}
+                    </option>
+                  ))}
+                </select>
+                <p className="mt-1 text-[13px] text-muted">Đổi sang ban khác sẽ tự thu hồi vai trò Quản lý ban cũ nếu có.</p>
+              </div>
+              <fieldset disabled={pending || left}>
+                <legend className={labelClass}>Trạng thái thành viên</legend>
+                <div className="mt-2 flex flex-wrap gap-x-5 gap-y-1">
+                  {left ? (
+                    <span>{MEMBER_STATUS_LABEL.LEFT}</span>
+                  ) : (
+                    (['ACTIVE', 'PAUSED'] as const).map((status) => (
+                      <label key={status} className="flex items-center gap-2">
+                        <input type="radio" name="memberStatus" checked={formDraft.memberStatus === status} onChange={() => setFormDraft({ ...formDraft, memberStatus: status })} />
+                        {MEMBER_STATUS_LABEL[status]}
+                      </label>
+                    ))
+                  )}
+                </div>
+                <p className="mt-1 text-[13px] text-muted">{left ? 'Thành viên đã ngừng tham gia không thể kích hoạt lại.' : 'Ngừng tham gia là bước không đảo ngược, dùng nút Ngừng tham gia ở góc dưới.'}</p>
+              </fieldset>
+            </div>
+          </section>
+
+          <section className="admin-panel">
+            <h2 className="admin-h2">Thông tin cá nhân</h2>
+            <dl className="admin-body admin-fields">
+              {readOnly.map(([label, value]) => (
+                <div key={label}>
+                  <dt>{label}</dt>
+                  <dd>{value || <i className="text-[14px] text-muted">Chưa có thông tin</i>}</dd>
+                </div>
               ))}
-            </select>
-            <p className="text-xs text-muted mt-1">
-              Chú ý: Đổi sang ban khác sẽ tự động thu hồi vai trò Quản lý ban cũ nếu có.
-            </p>
-          </div>
+            </dl>
+          </section>
 
-          <div>
-            <label className={labelClass}>Trạng thái thành viên</label>
-            <select
-              className={inputClass}
-              value={formDraft.memberStatus}
-              onChange={(e) =>
-                setFormDraft({
-                  ...formDraft,
-                  memberStatus: e.target.value as MemberStatus,
-                })
-              }
-              disabled={pending || detail.organization.memberStatus === 'LEFT'}
-            >
-              {detail.organization.memberStatus === 'LEFT' ? (
-                <option value="LEFT">Ngừng tham gia (Không thể đổi lại)</option>
-              ) : (
-                <>
-                  <option value="ACTIVE">{MEMBER_STATUS_LABEL.ACTIVE}</option>
-                  <option value="PAUSED">{MEMBER_STATUS_LABEL.PAUSED}</option>
-                  <option value="LEFT">{MEMBER_STATUS_LABEL.LEFT}</option>
-                </>
-              )}
-            </select>
-            {detail.organization.memberStatus === 'LEFT' && (
-              <p className="text-xs text-muted mt-1">
-                Thành viên đã ngừng tham gia không thể kích hoạt lại.
-              </p>
-            )}
-          </div>
+          <section className="admin-panel">
+            <h2 className="admin-h2">Lý do thay đổi</h2>
+            <div className="admin-body">
+              <label htmlFor="member-reason" className="sr-only">Lý do thay đổi</label>
+              <textarea
+                id="member-reason"
+                className={inputClass}
+                rows={2}
+                maxLength={500}
+                placeholder="Bắt buộc, được ghi vào nhật ký thao tác"
+                value={formDraft.reason}
+                onChange={(e) => setFormDraft({ ...formDraft, reason: e.target.value })}
+                required
+                disabled={pending}
+              />
+              {fieldError('reason')}
+            </div>
+          </section>
         </div>
+      </div>
 
-        <div>
-          <label className={labelClass}>
-            Lý do thay đổi <span className="text-apc-red">*</span>
-          </label>
-          <textarea
-            className={inputClass}
-            rows={3}
-            placeholder="Nhập lý do thực hiện thao tác (bắt buộc để ghi audit log)..."
-            value={formDraft.reason}
-            onChange={(e) => setFormDraft({ ...formDraft, reason: e.target.value })}
-            required
-            disabled={pending}
-          />
-          {fieldIssueMap.reason && (
-            <p className="text-xs text-apc-red mt-1">{fieldIssueMap.reason[0]}</p>
-          )}
-        </div>
-
-        </div>
-        <div className="admin-actions">
+      <div className="admin-actions !justify-between">
+        <Button type="button" variant="outline" className="!text-apc-red" onClick={() => setConfirmLeftOpen(true)} disabled={pending || left}>
+          Ngừng tham gia
+        </Button>
+        <div className="flex gap-2">
           <Button type="button" variant="outline" onClick={resetForm} disabled={pending}>
             Khôi phục
           </Button>
           <Button type="submit" variant="primary" disabled={pending}>
-            {pending ? 'Đang lưu...' : 'Lưu thay đổi'}
+            {pending ? 'Đang lưu...' : 'Lưu thành viên'}
           </Button>
         </div>
-      </form>
+      </div>
 
-      {/* Modal xác nhận mạnh khi chuyển sang Ngừng tham gia (QĐ-3, RP-09) */}
       <ConfirmDialog
         open={confirmLeftOpen}
         title="Xác nhận chuyển sang Ngừng tham gia"
@@ -285,7 +302,7 @@ function MemberEditForm({
         }}
         onClose={() => setConfirmLeftOpen(false)}
       />
-    </AdminPanel>
+    </form>
   )
 }
 
@@ -658,7 +675,7 @@ function MemberRecord({ detail, onReload }: { detail: MemberDetail; onReload: ()
       </RecordFrame>
 
       {editing && (
-        <AdminModal title="Sửa thành viên" onClose={() => setEditing(false)}>
+        <AdminModal title="Thông tin thành viên" onClose={() => setEditing(false)}>
           <MemberEditForm key={detail.profile.id} detail={detail} departments={departmentsApi.data ?? []} onReload={onReload} />
         </AdminModal>
       )}
