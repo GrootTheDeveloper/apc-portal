@@ -113,7 +113,12 @@ button, a { -webkit-tap-highlight-color: transparent; }
 .admin-table th { position: sticky; top: 0; z-index: 1; background: var(--soft); padding: 8px 12px; border-bottom: 1px solid var(--line); font-size: 12px; font-weight: 700; letter-spacing: 0.04em; text-transform: uppercase; white-space: nowrap; color: var(--muted); }
 .admin-table td { padding: 8px 12px; border-bottom: 1px solid var(--line); vertical-align: top; }
 @media (max-width: 639px) {
-  .admin-area .admin-toolbar .field-label, .admin-area .admin-toolbar .field { flex: 1 1 130px; width: 100%; min-width: 0; }
+  .admin-toolbar { flex-direction: column; align-items: stretch; }
+  form.admin-toolbar { flex-flow: row wrap; }
+  .admin-toolbar form { width: 100%; }
+  .admin-toolbar .field-label, .admin-toolbar form > div { flex: 1 1 130px; min-width: 0; }
+  .admin-area .admin-toolbar .field { width: 100%; min-width: 0; }
+  .admin-area .admin-toolbar form > .field { flex: 1 1 130px; width: auto; }
   .admin-table td:first-child { min-width: 180px; }
 }
 .admin-table tbody tr:last-child td { border-bottom: 0; }
