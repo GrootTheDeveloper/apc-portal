@@ -2,10 +2,8 @@ import { useState } from 'react'
 import { Link, useParams } from 'react-router-dom'
 
 import { AsyncState } from '../../../../components/AsyncState'
-import { Breadcrumb } from '../../../../components/Breadcrumb'
 import { buttonClass } from '../../../../components/buttonClass'
 import { ConfirmDialog, type ConfirmValues } from '../../../../components/ConfirmDialog'
-import { Eyebrow } from '../../../../components/Eyebrow'
 import { inputClass, labelClass } from '../../../../components/formClass'
 import { useApi } from '../../../../hooks/useApi'
 import { useAuth } from '../../../../hooks/useAuth'
@@ -130,17 +128,8 @@ export function AdminApplicationDetailPage() {
   }
 
   return (
-    <main className="mx-auto max-w-container-max px-gutter py-10 md:py-14">
+    <main>
       {/* Breadcrumb */}
-      <Breadcrumb
-        items={[
-          { label: 'quản trị', to: '/admin' },
-          { label: 'tuyển thành viên', to: '/admin/recruitment' },
-          { label: app?.recruitmentRound.title ?? 'đợt tuyển', to: id ? `/admin/recruitment/${id}` : '/admin/recruitment' },
-          { label: 'hồ sơ ứng tuyển', to: id ? `/admin/recruitment/${id}/applications` : '/admin/recruitment' },
-          { label: app?.applicantName ?? 'chi tiết hồ sơ' },
-        ]}
-      />
 
       <AsyncState
         loading={loading}
@@ -155,12 +144,11 @@ export function AdminApplicationDetailPage() {
             <div className="flex flex-col justify-between gap-6 border-b-2 border-ink pb-8 lg:flex-row lg:items-center">
               <div>
                 <div className="flex flex-wrap items-center gap-3">
-                  <Eyebrow className="text-apc-blue">chi tiết ứng viên</Eyebrow>
                   <span className="font-mono text-xs font-bold text-muted">
                     MÃ HỒ SƠ: {app.profileCode}
                   </span>
                 </div>
-                <h1 className="mt-2 font-display text-3xl font-extrabold text-ink md:text-4xl">
+                <h1 className="admin-title">
                   {app.applicantName}
                 </h1>
                 <p className="mt-1 text-sm text-muted">
@@ -918,7 +906,6 @@ function ConvertMemberModal({
           <form onSubmit={handleSubmit} noValidate className="space-y-5">
             <div className="flex items-start justify-between border-b-2 border-ink pb-4">
               <div>
-                <Eyebrow className="text-apc-blue">FLOW-08 &bull; BR-06</Eyebrow>
                 <h2 className="mt-1 font-display text-2xl font-extrabold text-ink">
                   Xác nhận tạo thành viên
                 </h2>

@@ -1,12 +1,11 @@
 import { useMemo, useState } from 'react'
-import { Link, useParams, useSearchParams } from 'react-router-dom'
+import { useParams, useSearchParams } from 'react-router-dom'
 
+import { AdminPanel } from '../../../../components/AdminPanel'
 import { AsyncState } from '../../../../components/AsyncState'
-import { Breadcrumb } from '../../../../components/Breadcrumb'
 import { buttonClass, pillClass } from '../../../../components/buttonClass'
 import { ExportStatus, type ExportStatusValue } from '../../../../components/ExportStatus'
 import { inputClass } from '../../../../components/formClass'
-import { PageHero } from '../../../../components/PageHero'
 import { Pagination } from '../../../../components/Pagination'
 import { useApi } from '../../../../hooks/useApi'
 import { api, ApiError } from '../../../../lib/api'
@@ -127,52 +126,15 @@ export function AdminEventRegistrationsPage() {
 
   return (
     <div>
-      <PageHero
-        tone="blue"
-        comment="quản trị / sự kiện / danh sách đăng ký"
-        title="Danh sách đăng ký"
-        lede={event ? event.title : 'Đang tải sự kiện...'}
-        top={
-          <Breadcrumb
-            items={[
-              { label: 'quản trị', to: '/admin' },
-              { label: 'sự kiện', to: '/admin/events' },
-              { label: event?.title ?? 'sự kiện', to: id ? `/admin/events/${id}` : '/admin/events' },
-              { label: 'danh sách đăng ký' },
-            ]}
-          />
-        }
-        aside={
-          <div className="flex flex-wrap items-center gap-3">
-            {id && (
-              <Link to={`/admin/events/${id}`} className={buttonClass('outline')}>
-                &larr; Chi tiết sự kiện
-              </Link>
-            )}
-            <Link to={id ? `/admin/events/${id}/attendance` : '#'} className={buttonClass('outline')}>
-              Điểm danh &rarr;
-            </Link>
-            <button
-              type="button"
-              onClick={handleExportCsv}
-              disabled={exporting || loading}
-              className={buttonClass('light')}
-            >
-              {exporting ? 'Đang xuất CSV...' : 'Xuất CSV'}
-            </button>
-          </div>
-        }
-      />
-
-      <main className="mx-auto max-w-container-max px-gutter py-10 md:py-14">
+      <main>
         {exportError && (
-          <div role="alert" className="mb-6 rounded-xl bg-apc-red-pale p-4 font-bold text-apc-red">
+          <div role="alert" className="mb-2 rounded-md bg-apc-red-pale px-3 py-2 font-bold text-apc-red-deep">
             {exportError}
           </div>
         )}
 
         {exportResult && (
-          <div className="mb-6">
+          <div className="mb-2">
             <ExportStatus
               id={exportResult.id}
               status={exportResult.status as ExportStatusValue}
@@ -182,58 +144,48 @@ export function AdminEventRegistrationsPage() {
           </div>
         )}
 
-        {/* Bộ lọc — khối bg-soft, không viền (DESIGN.md) */}
-        <div className="rounded-[20px] bg-soft p-6">
-          <div className="flex flex-col gap-6 lg:flex-row lg:items-center lg:justify-between">
-            <div className="flex flex-wrap items-center gap-2">
-              <span className="font-code text-xs font-bold uppercase text-muted">Trạng thái:</span>
+        <h1 className="sr-only">Danh sách đăng ký</h1>
+        <AdminPanel
+          filters={
+            <>
+              <form role="search" onSubmit={handleSearchSubmit} className="flex flex-wrap items-center gap-2">
+                <input type="text" placeholder="Họ tên, email" value={searchInput} onChange={(e) => setSearchInput(e.target.value)} className={inputClass} aria-label="Tìm đăng ký theo họ tên hoặc email" />
+                <button type="submit" className={buttonClass('outline')}>
+                  Tìm
+                </button>
+                {searchParam && (
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setSearchInput('')
+                      updateQuery({ search: null })
+                    }}
+                    className={buttonClass('outline')}
+                  >
+                    Xóa tìm
+                  </button>
+                )}
+              </form>
               {STATUS_TABS.map((tab) => (
-                <button
-                  key={tab.value}
-                  type="button"
-                  onClick={() => updateQuery({ status: tab.value })}
-                  className={pillClass(statusParam === tab.value)}
-                >
+                <button key={tab.value} type="button" aria-pressed={statusParam === tab.value} onClick={() => updateQuery({ status: tab.value })} className={pillClass(statusParam === tab.value)}>
                   {tab.label}
                 </button>
               ))}
-            </div>
-
-            <form onSubmit={handleSearchSubmit} className="flex items-center gap-2">
-              <input
-                type="text"
-                placeholder="Tìm họ tên, email..."
-                value={searchInput}
-                onChange={(e) => setSearchInput(e.target.value)}
-                className={`${inputClass} w-64 text-sm`}
-                aria-label="Tìm đăng ký theo họ tên hoặc email"
-              />
-              <button type="submit" className={buttonClass('outline')}>
-                Tìm
-              </button>
-              {searchParam && (
-                <button
-                  type="button"
-                  onClick={() => {
-                    setSearchInput('')
-                    updateQuery({ search: null })
-                  }}
-                  className="text-xs font-bold text-muted hover:text-ink hover:underline"
-                >
-                  Xóa tìm
-                </button>
+            </>
+          }
+          actions={
+            <>
+              {event && (
+                <span className="text-[14px] text-muted">
+                  <b className="text-ink">{event.registeredCount}</b> còn hiệu lực{event.attendanceFinalizedAt && ' · điểm danh đã chốt'}
+                </span>
               )}
-            </form>
-          </div>
-          {event && (
-            <p className="mt-4 text-sm text-muted">
-              Hiện có <b>{event.registeredCount}</b> đăng ký còn hiệu lực
-              {event.attendanceFinalizedAt && <> · điểm danh đã chốt</>}.
-            </p>
-          )}
-        </div>
-
-        <div className="mt-8">
+              <button type="button" onClick={handleExportCsv} disabled={exporting || loading} className={buttonClass('outline')}>
+                {exporting ? 'Đang xuất CSV...' : 'Xuất CSV'}
+              </button>
+            </>
+          }
+        >
           <AsyncState
             loading={loading || loadingEvent}
             error={error ?? eventError}
@@ -244,45 +196,45 @@ export function AdminEventRegistrationsPage() {
               reloadEvent()
             }}
           >
-            <div className="overflow-x-auto rounded-[20px] border-2 border-ink bg-paper">
-              <table className="w-full text-left text-sm text-ink">
-                <thead className="border-b-2 border-ink bg-soft font-code text-xs font-bold uppercase text-muted">
+            <div className="admin-scroll">
+              <table className="admin-table">
+                <thead>
                   <tr>
-                    <th className="px-6 py-4">Người đăng ký</th>
-                    <th className="px-6 py-4">Loại</th>
-                    <th className="px-6 py-4">Đăng ký</th>
-                    <th className="px-6 py-4">Điểm danh</th>
-                    <th className="px-6 py-4">Thời gian đăng ký</th>
+                    <th>Người đăng ký</th>
+                    <th>Loại</th>
+                    <th>Đăng ký</th>
+                    <th>Điểm danh</th>
+                    <th>Thời gian đăng ký</th>
                   </tr>
                 </thead>
-                <tbody className="divide-y divide-ink/10">
+                <tbody>
                   {registrations.map((item: EventRegistrationItem) => {
                     const statusInfo = REGISTRATION_STATUS[item.status]
                     return (
-                      <tr key={item.id} data-rv className="transition-colors hover:bg-soft/60">
-                        <td className="px-6 py-4">
+                      <tr key={item.id}>
+                        <td>
                           <div className="font-bold text-ink">{item.fullName ?? '—'}</div>
-                          <div className="text-xs text-muted">{item.email ?? '—'}</div>
-                          {item.studentId && <div className="font-mono text-xs text-muted">MSSV: {item.studentId}</div>}
+                          <div className="text-[13px] text-muted">{item.email ?? '—'}</div>
+                          {item.studentId && <div className="text-[13px] text-muted">MSSV: {item.studentId}</div>}
                         </td>
-                        <td className="px-6 py-4">
-                          <span className="inline-block rounded-md bg-soft px-2.5 py-1 text-xs font-bold text-ink">
+                        <td>
+                          <span className="admin-badge">
                             {item.attendeeType === 'MEMBER' ? 'Thành viên' : 'Khách'}
                           </span>
                         </td>
-                        <td className="px-6 py-4">
-                          <span className={`inline-block rounded-full px-3 py-1 text-xs ${statusInfo.badgeClass}`}>
+                        <td>
+                          <span className={`admin-badge ${statusInfo.badgeClass}`}>
                             {statusInfo.label}
                           </span>
                         </td>
-                        <td className="px-6 py-4">
+                        <td>
                           <span
-                            className={`inline-block rounded-full px-3 py-1 text-xs ${ATTENDANCE_STYLES[item.attendanceStatus]}`}
+                            className={`admin-badge ${ATTENDANCE_STYLES[item.attendanceStatus]}`}
                           >
                             {ATTENDANCE_LABELS[item.attendanceStatus]}
                           </span>
                         </td>
-                        <td className="px-6 py-4 text-xs text-muted">
+                        <td>
                           {formatDateTime(item.registeredAt)}
                           {item.cancelledAt && <div>Đã hủy: {formatDateTime(item.cancelledAt)}</div>}
                         </td>
@@ -294,7 +246,7 @@ export function AdminEventRegistrationsPage() {
             </div>
 
             {data && data.total > data.pageSize && (
-              <div className="mt-8 flex justify-center">
+              <div className="admin-body">
                 <Pagination
                   currentPage={data.page}
                   totalPages={Math.ceil(data.total / data.pageSize)}
@@ -307,7 +259,7 @@ export function AdminEventRegistrationsPage() {
               </div>
             )}
           </AsyncState>
-        </div>
+        </AdminPanel>
       </main>
     </div>
   )

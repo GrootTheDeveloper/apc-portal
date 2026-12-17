@@ -45,6 +45,10 @@ export function onUnauthorized(handler: (() => void) | null) {
   unauthorizedHandler = handler
 }
 
+// Số lần ghi dữ liệu thành công trong phiên mở trang: khung quản trị so số này để biết danh sách cần tải lại hay không.
+let writes = 0
+export const writeCount = () => writes
+
 export async function api<T = unknown>(path: string, { method, body, headers }: Options = {}): Promise<T> {
   const init: RequestInit = {
     method: method ?? (body === undefined ? 'GET' : 'POST'),
@@ -80,5 +84,6 @@ export async function api<T = unknown>(path: string, { method, body, headers }: 
       data,
     )
   }
+  if (init.method !== 'GET') writes += 1
   return data as T
 }

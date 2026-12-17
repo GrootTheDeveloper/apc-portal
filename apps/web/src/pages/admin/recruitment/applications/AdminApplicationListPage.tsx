@@ -1,12 +1,11 @@
 import { useMemo, useState } from 'react'
 import { Link, useParams, useSearchParams } from 'react-router-dom'
 
+import { AdminPanel } from '../../../../components/AdminPanel'
 import { AsyncState } from '../../../../components/AsyncState'
-import { Breadcrumb } from '../../../../components/Breadcrumb'
 import { buttonClass, pillClass } from '../../../../components/buttonClass'
 import { ExportStatus, type ExportStatusValue } from '../../../../components/ExportStatus'
 import { inputClass } from '../../../../components/formClass'
-import { PageHero } from '../../../../components/PageHero'
 import { Pagination } from '../../../../components/Pagination'
 import { useApi } from '../../../../hooks/useApi'
 import { useAuth } from '../../../../hooks/useAuth'
@@ -23,12 +22,12 @@ const STATUS_CONFIG: Record<
   ApplicationStatus,
   { label: string; badgeClass: string }
 > = {
-  NEW: { label: 'Mới nộp', badgeClass: 'bg-soft text-ink font-bold' },
-  REVIEWING: { label: 'Đang xét', badgeClass: 'bg-apc-gold text-ink font-bold' },
-  INTERVIEW: { label: 'Mời phỏng vấn', badgeClass: 'bg-apc-blue text-paper font-bold' },
-  ACCEPTED: { label: 'Đã chấp nhận', badgeClass: 'bg-emerald-600 text-paper font-bold' },
-  REJECTED: { label: 'Không chấp nhận', badgeClass: 'bg-apc-red text-paper font-bold' },
-  WITHDRAWN: { label: 'Đã rút', badgeClass: 'bg-soft text-muted font-bold' },
+  NEW: { label: 'Mới nộp', badgeClass: 'admin-badge-gold' },
+  REVIEWING: { label: 'Đang xét', badgeClass: 'admin-badge-gold' },
+  INTERVIEW: { label: 'Mời phỏng vấn', badgeClass: 'admin-badge-blue' },
+  ACCEPTED: { label: 'Đã chấp nhận', badgeClass: 'admin-badge-ink' },
+  REJECTED: { label: 'Không chấp nhận', badgeClass: 'admin-badge-red' },
+  WITHDRAWN: { label: 'Đã rút', badgeClass: '' },
 }
 
 const STATUS_TABS: { value: string; label: string }[] = [
@@ -165,49 +164,15 @@ export function AdminApplicationListPage() {
 
   return (
     <div>
-      <PageHero
-        tone="blue"
-        comment="quản trị / tuyển thành viên / danh sách hồ sơ"
-        title="Hồ sơ ứng tuyển"
-        lede={round ? `Đợt tuyển: ${round.title}` : 'Đang tải đợt tuyển...'}
-        top={
-          <Breadcrumb
-            items={[
-              { label: 'quản trị', to: '/admin' },
-              { label: 'tuyển thành viên', to: '/admin/recruitment' },
-              { label: round?.title ?? 'đợt tuyển', to: id ? `/admin/recruitment/${id}` : '/admin/recruitment' },
-              { label: 'hồ sơ ứng tuyển' },
-            ]}
-          />
-        }
-        aside={
-          <div className="flex flex-wrap items-center gap-3">
-            {id && (
-              <Link to={`/admin/recruitment/${id}`} className={buttonClass('outline')}>
-                &larr; Chi tiết đợt
-              </Link>
-            )}
-            <button
-              type="button"
-              onClick={handleExportCsv}
-              disabled={exporting || loading}
-              className={buttonClass('light')}
-            >
-              {exporting ? 'Đang xuất CSV...' : 'Xuất danh sách CSV'}
-            </button>
-          </div>
-        }
-      />
-
-      <main className="mx-auto max-w-container-max px-gutter py-10 md:py-14">
+      <main>
         {exportError && (
-          <div className="mb-6 rounded-xl border-2 border-apc-red bg-apc-red-pale/50 p-4 font-bold text-apc-red">
+          <div className="mb-2 rounded-md bg-apc-red-pale px-3 py-2 font-bold text-apc-red-deep">
             {exportError}
           </div>
         )}
 
         {exportResult && (
-          <div className="mb-6">
+          <div className="mb-2">
             <ExportStatus
               id={exportResult.id}
               status={exportResult.status}
@@ -217,52 +182,12 @@ export function AdminApplicationListPage() {
           </div>
         )}
 
-        {/* Khu vực lọc & Tìm kiếm */}
-        <div className="rounded-[20px] bg-soft p-6">
-          <div className="flex flex-col gap-6 lg:flex-row lg:items-center lg:justify-between">
-            {/* Tabs trạng thái */}
-            <div className="flex flex-wrap items-center gap-2">
-              <span className="font-code text-xs font-bold uppercase text-muted">Trạng thái:</span>
-              {STATUS_TABS.map((tab) => (
-                <button
-                  key={tab.value}
-                  type="button"
-                  onClick={() => handleStatusChange(tab.value)}
-                  className={pillClass(statusParam === tab.value)}
-                >
-                  {tab.label}
-                </button>
-              ))}
-            </div>
-
-            {/* Dropdown lọc ban (cho BOARD) & Form tìm kiếm */}
-            <div className="flex flex-wrap items-center gap-3">
-              {isBoard && departments.length > 0 && (
-                <div className="flex items-center gap-2">
-                  <span className="font-code text-xs font-bold uppercase text-muted">Ban:</span>
-                  <select
-                    value={departmentIdParam}
-                    onChange={(e) => handleDepartmentChange(e.target.value)}
-                    className="rounded-xl border-2 border-ink bg-paper px-3 py-2 text-sm font-semibold text-ink focus:outline-none focus:ring-2 focus:ring-apc-blue"
-                  >
-                    <option value="">Tất cả ban</option>
-                    {departments.map((dept) => (
-                      <option key={dept.id} value={dept.id}>
-                        {dept.name}
-                      </option>
-                    ))}
-                  </select>
-                </div>
-              )}
-
-              <form onSubmit={handleSearchSubmit} className="flex items-center gap-2">
-                <input
-                  type="text"
-                  placeholder="Tìm họ tên, email, MSSV..."
-                  value={searchInput}
-                  onChange={(e) => setSearchInput(e.target.value)}
-                  className={`${inputClass} w-64 text-sm`}
-                />
+        <h1 className="sr-only">Hồ sơ ứng tuyển</h1>
+        <AdminPanel
+          filters={
+            <>
+              <form role="search" onSubmit={handleSearchSubmit} className="flex flex-wrap items-center gap-2">
+                <input type="text" aria-label="Tìm hồ sơ" placeholder="Họ tên, email, MSSV" value={searchInput} onChange={(e) => setSearchInput(e.target.value)} className={inputClass} />
                 <button type="submit" className={buttonClass('outline')}>
                   Tìm
                 </button>
@@ -273,18 +198,35 @@ export function AdminApplicationListPage() {
                       setSearchInput('')
                       updateQuery({ search: null })
                     }}
-                    className="text-xs font-bold text-muted hover:text-ink hover:underline"
+                    className={buttonClass('outline')}
                   >
                     Xóa tìm
                   </button>
                 )}
               </form>
-            </div>
-          </div>
-        </div>
-
-        {/* Nội dung danh sách ứng viên */}
-        <div className="mt-8">
+              {isBoard && departments.length > 0 && (
+                <select aria-label="Ban" value={departmentIdParam} onChange={(e) => handleDepartmentChange(e.target.value)} className={inputClass}>
+                  <option value="">Tất cả ban</option>
+                  {departments.map((dept) => (
+                    <option key={dept.id} value={dept.id}>
+                      {dept.name}
+                    </option>
+                  ))}
+                </select>
+              )}
+              {STATUS_TABS.map((tab) => (
+                <button key={tab.value} type="button" aria-pressed={statusParam === tab.value} onClick={() => handleStatusChange(tab.value)} className={pillClass(statusParam === tab.value)}>
+                  {tab.label}
+                </button>
+              ))}
+            </>
+          }
+          actions={
+            <button type="button" onClick={handleExportCsv} disabled={exporting || loading} className={buttonClass('outline')}>
+              {exporting ? 'Đang xuất CSV...' : 'Xuất danh sách CSV'}
+            </button>
+          }
+        >
           <AsyncState
             loading={loading}
             error={error}
@@ -292,20 +234,19 @@ export function AdminApplicationListPage() {
             emptyText="Không tìm thấy hồ sơ ứng tuyển nào phù hợp với bộ lọc."
             onRetry={reload}
           >
-            <div className="overflow-x-auto rounded-[20px] border-2 border-ink bg-paper">
-              <table className="w-full text-left text-sm text-ink">
-                <thead className="border-b-2 border-ink bg-soft font-code text-xs font-bold uppercase text-muted">
+            <div className="admin-scroll">
+              <table className="admin-table">
+                <thead>
                   <tr>
-                    <th className="px-6 py-4">Mã hồ sơ</th>
-                    <th className="px-6 py-4">Ứng viên</th>
-                    <th className="px-6 py-4">Ban mong muốn</th>
-                    <th className="px-6 py-4">Trạng thái</th>
-                    <th className="px-6 py-4">Ngày nộp</th>
-                    <th className="px-6 py-4">Người duyệt</th>
-                    <th className="px-6 py-4 text-right">Thao tác</th>
+                    <th>Ứng viên</th>
+                    <th>Mã hồ sơ</th>
+                    <th>Ban mong muốn</th>
+                    <th>Trạng thái</th>
+                    <th>Ngày nộp</th>
+                    <th>Người duyệt</th>
                   </tr>
                 </thead>
-                <tbody className="divide-y divide-ink/10">
+                <tbody>
                   {applications.map((app) => {
                     const statusInfo = STATUS_CONFIG[app.status] ?? {
                       label: app.status,
@@ -313,47 +254,36 @@ export function AdminApplicationListPage() {
                     }
                     return (
                       <tr
-                        key={app.id}
-                        data-rv
-                        className="transition-colors hover:bg-soft/60"
-                      >
-                        <td className="px-6 py-4 font-mono font-bold text-ink">
+                        key={app.id}>
+                        <td>
+                          <Link to={`/admin/recruitment/${id}/applications/${app.id}`}>{app.applicantName}</Link>
+                          <div className="text-[13px] text-muted">{app.applicantEmail}</div>
+                          <div className="text-[13px] text-muted">MSSV: {app.studentId}</div>
+                        </td>
+                        <td>
                           {app.profileCode}
                         </td>
-                        <td className="px-6 py-4">
-                          <div className="font-bold text-ink">{app.applicantName}</div>
-                          <div className="text-xs text-muted">{app.applicantEmail}</div>
-                          <div className="font-mono text-xs text-muted">MSSV: {app.studentId}</div>
-                        </td>
-                        <td className="px-6 py-4">
-                          <span className="inline-block rounded-md bg-soft px-2.5 py-1 text-xs font-bold text-ink">
+                        <td>
+                          <span className="admin-badge">
                             {app.desiredDepartment?.name ?? 'Chưa chọn'}
                           </span>
                         </td>
-                        <td className="px-6 py-4">
+                        <td>
                           <span
-                            className={`inline-block rounded-full px-3 py-1 text-xs ${statusInfo.badgeClass}`}
+                            className={`admin-badge ${statusInfo.badgeClass}`}
                           >
                             {statusInfo.label}
                           </span>
                         </td>
-                        <td className="px-6 py-4 text-xs text-muted">
+                        <td>
                           {formatDateTime(app.submittedAt)}
                         </td>
-                        <td className="px-6 py-4 text-xs">
+                        <td>
                           {app.reviewedBy ? (
-                            <span className="font-semibold text-ink">{app.reviewedBy.fullName}</span>
+                            <span className="">{app.reviewedBy.fullName}</span>
                           ) : (
                             <span className="text-muted">—</span>
                           )}
-                        </td>
-                        <td className="px-6 py-4 text-right">
-                          <Link
-                            to={`/admin/recruitment/${id}/applications/${app.id}`}
-                            className="font-bold text-apc-blue hover:underline"
-                          >
-                            Chi tiết &rarr;
-                          </Link>
                         </td>
                       </tr>
                     )
@@ -364,7 +294,7 @@ export function AdminApplicationListPage() {
 
             {/* Phân trang */}
             {data && data.total > data.pageSize && (
-              <div className="mt-8 flex justify-center">
+              <div className="admin-body">
                 <Pagination
                   currentPage={data.page}
                   totalPages={Math.ceil(data.total / data.pageSize)}
@@ -373,7 +303,7 @@ export function AdminApplicationListPage() {
               </div>
             )}
           </AsyncState>
-        </div>
+        </AdminPanel>
       </main>
     </div>
   )

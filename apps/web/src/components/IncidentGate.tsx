@@ -26,8 +26,8 @@ export function IncidentGate({ onSubmit, error, submitLabel, children }: {
   }
 
   return (
-    <form onSubmit={handleSubmit} className="mt-8 flex max-w-xl flex-col gap-5 rounded-2xl bg-soft p-6">
-      <p className="text-[16px] leading-relaxed text-muted">
+    <form onSubmit={handleSubmit} className="flex max-w-xl flex-col gap-4 rounded-md bg-soft p-4">
+      <p className="text-[15px] text-muted">
         {children}
       </p>
       <label className={labelClass}>

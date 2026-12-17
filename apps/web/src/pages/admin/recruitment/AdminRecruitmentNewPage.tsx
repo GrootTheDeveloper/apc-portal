@@ -1,10 +1,8 @@
 import { useState, type FormEvent } from 'react'
 import { Link, useNavigate } from 'react-router-dom'
 import { AsyncState } from '../../../components/AsyncState'
-import { Breadcrumb } from '../../../components/Breadcrumb'
 import {Button} from '../../../components/Button'
 import { buttonClass } from '../../../components/buttonClass'
-import { Eyebrow } from '../../../components/Eyebrow'
 import { useApi } from '../../../hooks/useApi'
 import { api, ApiError } from '../../../lib/api'
 import type { QuestionType, RecruitmentQuestion } from '../../recruitment/types'
@@ -129,17 +127,9 @@ export function AdminRecruitmentNewPage() {
   }
 
   return (
-    <main className="mx-auto max-w-4xl px-gutter py-10 md:py-14">
-      <Breadcrumb
-        items={[
-          { label: 'quản trị', to: '/admin' },
-          { label: 'tuyển thành viên', to: '/admin/recruitment' },
-          { label: 'tạo đợt tuyển mới' },
-        ]}
-      />
+    <main>
 
-      <Eyebrow>Ban Chủ nhiệm</Eyebrow>
-      <h1 className="mt-2 text-3xl font-extrabold text-on-surface">Tạo đợt tuyển thành viên mới</h1>
+      <h1 className="admin-title">Tạo đợt tuyển thành viên mới</h1>
 
       {errorMessage && (
         <div className="mt-6 rounded-xl border-2 border-apc-red bg-apc-red-pale/40 p-4 font-bold text-apc-red">

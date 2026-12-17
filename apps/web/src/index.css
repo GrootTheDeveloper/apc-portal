@@ -72,6 +72,8 @@ button, a { -webkit-tap-highlight-color: transparent; }
   .mark-stack.spread:hover > :nth-child(3) { translate: 6% 6%; }
 }
 
+.admin-area .pill { min-height: 34px; padding: 0 12px; border-radius: 6px; font-size: 14px; }
+
 /* ---------- khu quản trị (AdminLayout) ----------
    Dày thông tin, phẳng, viền mảnh: nút và ô nhập chung (buttonClass, inputClass, labelClass) thu gọn tại đây. */
 .admin-area { font-size: 15px; --line: #d5dde8; }
@@ -84,15 +86,23 @@ button, a { -webkit-tap-highlight-color: transparent; }
 .admin-area .field-label { gap: 4px; font-family: inherit; font-size: 13px; color: var(--muted); }
 .admin-area .field-label .field { color: var(--ink); font-family: inherit; font-weight: 500; }
 .admin-area .admin-toolbar .field { width: auto; min-width: 150px; max-width: 100%; }
-.admin-area .admin-crumbs ol { flex-wrap: nowrap; font-family: 'Baloo 2', system-ui, sans-serif; font-size: 18px; }
-.admin-area .admin-crumbs [aria-current] { opacity: 1; }
 .admin-area .admin-title { font-family: 'Baloo 2', system-ui, sans-serif; font-size: 22px; font-weight: 700; line-height: 1.25; overflow-wrap: anywhere; }
 
-.admin-panel { border: 1px solid var(--line); border-radius: 10px; background: var(--paper); }
-.admin-panel + .admin-panel { margin-top: 12px; }
+.admin-panel { border: 1px solid var(--line); border-radius: 6px; background: var(--paper); }
+.admin-panel + .admin-panel { margin-top: 8px; }
 .admin-toolbar { display: flex; flex-wrap: wrap; align-items: end; gap: 8px; padding: 10px 12px; border-bottom: 1px solid var(--line); }
 .admin-body { padding: 12px; }
+.admin-h2 { padding: 8px 12px; border-bottom: 1px solid var(--line); font-size: 16px; font-weight: 800; }
 .admin-scroll { overflow-x: auto; }
+.admin-fields { display: grid; grid-template-columns: repeat(auto-fill, minmax(220px, 1fr)); gap: 14px 24px; }
+.admin-fields dt { font-size: 13px; font-weight: 700; color: var(--muted); }
+.admin-fields dd { margin: 0; overflow-wrap: anywhere; }
+.admin-form { display: grid; gap: 14px 16px; }
+@media (min-width: 768px) { .admin-form { grid-template-columns: repeat(2, minmax(0, 1fr)); } .admin-form > .admin-wide { grid-column: 1 / -1; } }
+.admin-actions { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 8px; padding: 10px 12px; border-top: 1px solid var(--line); }
+.admin-note { margin-bottom: 8px; padding: 8px 12px; border-radius: 6px; font-weight: 700; background: var(--blue-pale); color: var(--blue-deep); }
+.admin-note-red { background: #f6ded6; color: var(--red-deep); }
+.admin-note-gold { background: #fceaca; color: #6b4700; }
 .admin-table { width: 100%; border-collapse: collapse; text-align: left; font-size: 15px; }
 .admin-table th { padding: 8px 12px; border-bottom: 1px solid var(--line); font-size: 12px; font-weight: 700; letter-spacing: 0.04em; text-transform: uppercase; white-space: nowrap; color: var(--muted); }
 .admin-table td { padding: 8px 12px; border-bottom: 1px solid var(--line); vertical-align: top; }
@@ -105,6 +115,8 @@ button, a { -webkit-tap-highlight-color: transparent; }
 .admin-table td a:not(.btn) { color: var(--blue); font-weight: 700; }
 .admin-table td a:not(.btn):hover { text-decoration: underline; }
 
+.admin-modal { width: min(1180px, calc(100vw - 24px)); max-width: none; max-height: calc(100dvh - 24px); padding: 0; border-radius: 8px; background: var(--paper); color: var(--ink); }
+.admin-modal::backdrop { background: rgb(8 31 61 / 0.55); }
 .admin-badge { display: inline-flex; align-items: center; padding: 2px 8px; border-radius: 6px; font-size: 13px; font-weight: 700; white-space: nowrap; background: var(--soft); color: var(--muted); }
 .admin-badge-blue { background: var(--blue-pale); color: var(--blue-deep); }
 .admin-badge-gold { background: #fceaca; color: #6b4700; }

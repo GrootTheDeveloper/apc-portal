@@ -2,7 +2,6 @@ import { useMemo, useState } from 'react'
 import { useLocation, useParams } from 'react-router-dom'
 
 import { AsyncState } from '../../../components/AsyncState'
-import { Breadcrumb } from '../../../components/Breadcrumb'
 import { type IncidentAccess, IncidentGate } from '../../../components/IncidentGate'
 import { Seo } from '../../../components/Seo'
 import { useApi } from '../../../hooks/useApi'
@@ -39,15 +38,8 @@ export function AuditLogDetailPage() {
     : []
 
   return (
-    <main className="mx-auto max-w-4xl px-gutter py-10 md:py-14">
+    <main>
       <Seo title="Chi tiết nhật ký" description="Một dòng nhật ký thao tác của hệ thống APC." path="/admin/audit-logs" robots="noindex, nofollow" />
-      <Breadcrumb
-        items={[
-          { label: 'quản trị', to: '/admin' },
-          { label: 'audit log', to: `/admin/audit-logs${location.search}` },
-          { label: 'chi tiết' },
-        ]}
-      />
       {needsIncident ? (
         <IncidentGate submitLabel="Xem nhật ký" onSubmit={setAccess} {...(incidentError ? { error: incidentError } : {})}>
           Dòng nhật ký này nằm ngoài quyền thường ngày của bạn, chỉ xem được khi có sự cố đã ghi trong sổ sự cố. Mỗi lần xem đều được ghi nhật ký.
@@ -59,7 +51,7 @@ export function AuditLogDetailPage() {
               <>
                 <div className="border-b-2 border-ink pb-6">
                   <p className="font-code text-xs font-bold uppercase text-apc-blue">nhật ký {CATEGORY_LABEL[item.category]}</p>
-                  <h1 className="mt-2 break-all font-display text-3xl font-extrabold text-ink md:text-4xl">{item.action}</h1>
+                  <h1 className="admin-title">{item.action}</h1>
                 </div>
                 <dl className="mt-7 grid gap-x-8 gap-y-4 sm:grid-cols-[200px_1fr]">
                   {rows.map(([label, value]) => (

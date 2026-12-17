@@ -5,6 +5,9 @@ import { useReveal } from '../hooks/useReveal'
 import { Navbar } from './Navbar'
 import { SiteFooter } from './SiteFooter'
 
+/** Hai đường dẫn quản trị cùng một danh sách: danh sách ↔ trang con của nó. */
+const samePage = (a: string, b: string) => a.startsWith(`${b}/`) || b.startsWith(`${a}/`)
+
 /**
  * Layout dùng chung: Navbar + nội dung route (Outlet) + SiteFooter. Mỗi trang tự bọc <main> của mình.
  * Nội dung nằm trong `.site-body` (nền đặc, z-index cao hơn) để footer dính đáy lộ ra như kéo rèm khi cuộn hết trang.
@@ -28,6 +31,8 @@ export function RootLayout() {
     last.current = { pathname, search, key }
     if (previous.key === key || navigationType === 'POP' || hash) return
     if (previous.pathname === pathname && previous.search !== search) return
+    // Quản trị: chi tiết mở thành modal, danh sách phía sau giữ nguyên vị trí.
+    if (pathname.startsWith('/admin/') && previous.pathname.startsWith('/admin/') && samePage(previous.pathname, pathname)) return
     window.scrollTo({ top: 0, behavior: 'smooth' })
   }, [pathname, search, hash, key, navigationType])
 

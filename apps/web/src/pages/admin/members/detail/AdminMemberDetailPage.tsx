@@ -2,7 +2,6 @@ import { type FormEvent, useState } from 'react'
 import { Link, useParams } from 'react-router-dom'
 
 import { AsyncState } from '../../../../components/AsyncState'
-import { Breadcrumb } from '../../../../components/Breadcrumb'
 import { Button } from '../../../../components/Button'
 import { ConfirmDialog } from '../../../../components/ConfirmDialog'
 import { inputClass, labelClass } from '../../../../components/formClass'
@@ -295,13 +294,6 @@ export function AdminMemberDetailPage() {
 
   return (
     <div className="space-y-6">
-      <Breadcrumb
-        items={[
-          { label: 'Quản trị', to: '/admin' },
-          { label: 'Thành viên', to: '/admin/members' },
-          { label: 'Chi tiết thành viên' },
-        ]}
-      />
 
       <AsyncState
         loading={memberApi.loading}
@@ -327,7 +319,7 @@ export function AdminMemberDetailPage() {
                   </div>
                 )}
                 <div>
-                  <h1 className="text-xl font-bold text-neutral-900">{detail.profile.fullName}</h1>
+                  <h1 className="admin-title">{detail.profile.fullName}</h1>
                   <div className="text-sm text-neutral-500 font-mono">
                     MSSV: {detail.profile.studentId || 'Chưa cập nhật'}
                   </div>
@@ -482,31 +474,31 @@ export function AdminMemberDetailPage() {
                 {/* Danh sách vai trò hiện tại */}
                 <div className="bg-white p-6 rounded-lg border border-neutral-200">
                   <h2 className="text-lg font-semibold text-neutral-900 mb-4">Các vai trò hiện tại</h2>
-                  <div className="overflow-x-auto">
-                    <table className="min-w-full divide-y divide-neutral-200 text-sm">
-                      <thead className="bg-neutral-50 text-neutral-600 font-medium text-left">
+                  <div className="admin-scroll">
+                    <table className="admin-table">
+                      <thead>
                         <tr>
-                          <th className="px-4 py-2.5">Vai trò</th>
-                          <th className="px-4 py-2.5">Ban</th>
-                          <th className="px-4 py-2.5">Trạng thái</th>
-                          <th className="px-4 py-2.5">Ngày bắt đầu</th>
-                          <th className="px-4 py-2.5">Ngày hết hạn</th>
+                          <th>Vai trò</th>
+                          <th>Ban</th>
+                          <th>Trạng thái</th>
+                          <th>Ngày bắt đầu</th>
+                          <th>Ngày hết hạn</th>
                         </tr>
                       </thead>
-                      <tbody className="divide-y divide-neutral-200">
+                      <tbody>
                         {detail.organization.roles.map((r) => (
                           <tr key={r.id}>
-                            <td className="px-4 py-2.5 font-medium text-neutral-900">{ROLE_LABEL[r.role]}</td>
-                            <td className="px-4 py-2.5 text-neutral-700">{r.department?.name || '—'}</td>
-                            <td className="px-4 py-2.5">
+                            <td>{ROLE_LABEL[r.role]}</td>
+                            <td>{r.department?.name || '—'}</td>
+                            <td>
                               <span className="inline-block px-2 py-0.5 text-xs rounded bg-neutral-100 text-neutral-800">
                                 {r.status}
                               </span>
                             </td>
-                            <td className="px-4 py-2.5 text-neutral-500 text-xs">
+                            <td>
                               {formatDate(r.startsAt)}
                             </td>
-                            <td className="px-4 py-2.5 text-neutral-500 text-xs">
+                            <td>
                               {r.expiresAt ? formatDate(r.expiresAt) : 'Vô thời hạn'}
                             </td>
                           </tr>
@@ -539,35 +531,35 @@ export function AdminMemberDetailPage() {
                 {detail.activity.eventRegistrations.length === 0 ? (
                   <p className="text-sm text-neutral-500">Thành viên chưa đăng ký tham gia sự kiện nào.</p>
                 ) : (
-                  <div className="overflow-x-auto">
-                    <table className="min-w-full divide-y divide-neutral-200 text-sm">
-                      <thead className="bg-neutral-50 text-neutral-600 font-medium text-left">
+                  <div className="admin-scroll">
+                    <table className="admin-table">
+                      <thead>
                         <tr>
-                          <th className="px-4 py-2.5">Sự kiện</th>
-                          <th className="px-4 py-2.5">Thời gian</th>
-                          <th className="px-4 py-2.5">Địa điểm</th>
-                          <th className="px-4 py-2.5">Đăng ký</th>
-                          <th className="px-4 py-2.5">Điểm danh</th>
+                          <th>Sự kiện</th>
+                          <th>Thời gian</th>
+                          <th>Địa điểm</th>
+                          <th>Đăng ký</th>
+                          <th>Điểm danh</th>
                         </tr>
                       </thead>
-                      <tbody className="divide-y divide-neutral-200">
+                      <tbody>
                         {detail.activity.eventRegistrations.map((reg) => (
                           <tr key={reg.id}>
-                            <td className="px-4 py-2.5 font-medium text-neutral-900">
+                            <td>
                               {reg.event.title}
                             </td>
-                            <td className="px-4 py-2.5 text-neutral-500 text-xs">
+                            <td>
                               {formatDateTime(reg.event.startAt)}
                             </td>
-                            <td className="px-4 py-2.5 text-neutral-700">
+                            <td>
                               {reg.event.location || 'Online'}
                             </td>
-                            <td className="px-4 py-2.5">
+                            <td>
                               <span className="inline-block px-2 py-0.5 text-xs rounded bg-neutral-100 text-neutral-800">
                                 {reg.status}
                               </span>
                             </td>
-                            <td className="px-4 py-2.5">
+                            <td>
                               <span
                                 className={`inline-block px-2 py-0.5 text-xs font-medium rounded ${
                                   reg.attendanceStatus === 'PRESENT'

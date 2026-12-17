@@ -151,24 +151,24 @@ export function AdminEventListPage() {
                         >
                           {event.title}
                         </Link>
-                        <p className="font-code text-xs text-muted">/{event.slug} · {event.eventType}</p>
+                        <p className="text-[13px] text-muted">/{event.slug} · {event.eventType}</p>
                       </td>
                       <td>
-                        <span className={`inline-block rounded-md px-2.5 py-1 font-code text-xs ${badge.className}`}>
+                        <span className={`admin-badge ${badge.className}`}>
                           {badge.label}
                         </span>
                       </td>
                       <td>{AUDIENCE_LABELS[event.audience]}</td>
                       <td>
                         {event.department ? (
-                          <span className="rounded bg-soft px-2 py-0.5 text-xs font-semibold text-ink">
+                          <span>
                             {event.department.name}
                           </span>
                         ) : (
                           <span className="text-xs text-muted">Toàn CLB</span>
                         )}
                       </td>
-                      <td className="whitespace-nowrap text-muted">
+                      <td className="whitespace-nowrap">
                         <div>{formatDateTime(event.startAt)}</div>
                         <div>{formatDateTime(event.endAt)}</div>
                       </td>

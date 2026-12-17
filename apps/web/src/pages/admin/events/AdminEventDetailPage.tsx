@@ -2,11 +2,9 @@ import { useState, type FormEvent } from 'react'
 import { Link, useParams } from 'react-router-dom'
 
 import { AsyncState } from '../../../components/AsyncState'
-import { Breadcrumb } from '../../../components/Breadcrumb'
 import { Button } from '../../../components/Button'
 import { buttonClass } from '../../../components/buttonClass'
 import { ConfirmDialog } from '../../../components/ConfirmDialog'
-import { Eyebrow } from '../../../components/Eyebrow'
 import { FileUpload } from '../../../components/FileUpload'
 import { inputClass, labelClass } from '../../../components/formClass'
 import { useApi } from '../../../hooks/useApi'
@@ -88,15 +86,15 @@ export function AdminEventDetailContent({ event }: { event: AdminEvent }) {
   ]
 
   return (
-    <main className="mx-auto max-w-4xl px-gutter py-10 md:py-14">
+    <main>
       <div className="flex flex-col gap-4 border-b-2 border-ink pb-6">
         <div className="flex flex-wrap items-center gap-3">
-          <span className={`inline-block rounded-md px-2.5 py-1 font-code text-xs ${badge.className}`}>{badge.label}</span>
+          <span className={`admin-badge ${badge.className}`}>{badge.label}</span>
           {event.status === 'CANCELLED' && (
             <p className="font-bold text-apc-red">Lý do hủy: {event.cancelReason ?? '—'}</p>
           )}
         </div>
-        <h1 className="font-display text-3xl font-extrabold text-ink md:text-4xl">{event.title}</h1>
+        <h1 className="admin-title">{event.title}</h1>
         <p className="font-code text-sm text-muted">
           /{event.slug} · tạo {formatDate(event.createdAt)}
         </p>
@@ -157,13 +155,6 @@ export function AdminEventDetailPage() {
 
   return (
     <>
-      <Breadcrumb
-        items={[
-          { label: 'quản trị', to: '/admin' },
-          { label: 'sự kiện', to: '/admin/events' },
-          { label: event?.title ?? 'chi tiết' },
-        ]}
-      />
 
       {notice && (
         <div className="mx-auto max-w-4xl px-gutter pt-4">
@@ -189,7 +180,6 @@ export function AdminEventDetailPage() {
           ) : (
             <>
               <div className="mx-auto max-w-4xl px-gutter pt-6">
-                <Eyebrow className="text-apc-blue">quản lý sự kiện</Eyebrow>
               </div>
               <AdminEventDetailContent event={event} />
               <div className="mx-auto flex max-w-4xl flex-wrap items-center gap-3 px-gutter pb-10">
@@ -417,12 +407,11 @@ function EventEditForm({
   }
 
   return (
-    <main className="mx-auto max-w-4xl px-gutter py-10 md:py-14">
-      <Eyebrow className="text-apc-blue">chỉnh sửa sự kiện</Eyebrow>
-      <h1 className="mt-2 font-display text-3xl font-extrabold text-ink md:text-4xl">{event.title}</h1>
+    <main>
+      <h1 className="admin-title">{event.title}</h1>
       <p className="mt-3 text-sm text-muted">
         Trạng thái:{' '}
-        <span className={`inline-block rounded-md px-2.5 py-1 font-code text-xs ${ADMIN_EVENT_STATUS_LABELS[event.status].className}`}>
+        <span className={`admin-badge ${ADMIN_EVENT_STATUS_LABELS[event.status].className}`}>
           {ADMIN_EVENT_STATUS_LABELS[event.status].label}
         </span>{' '}
         · Hiện có <b>{registeredCount}</b> đăng ký còn hiệu lực.

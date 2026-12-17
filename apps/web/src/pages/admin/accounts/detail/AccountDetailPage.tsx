@@ -1,16 +1,17 @@
 import { type ReactNode, useEffect, useState } from 'react'
 import { Link, useLocation, useNavigate, useParams, useSearchParams } from 'react-router-dom'
 
+import { AdminPanel } from '../../../../components/AdminPanel'
 import { AsyncState } from '../../../../components/AsyncState'
 import { Button } from '../../../../components/Button'
-import { pillClass } from '../../../../components/buttonClass'
+import { buttonClass, pillClass } from '../../../../components/buttonClass'
 import { ConfirmDialog, type ConfirmValues } from '../../../../components/ConfirmDialog'
 import { useApi } from '../../../../hooks/useApi'
 import { useAuth } from '../../../../hooks/useAuth'
 import { api } from '../../../../lib/api'
 import { hasRole } from '../../../../lib/auth'
 import { formatDateTime } from '../../../../lib/format'
-import { type AccountDetail, type AccountLocationState, listUrl } from '../accountTypes'
+import { type AccountDetail, type AccountLocationState, ROLE_LABEL } from '../accountTypes'
 import { StatusBadge, TemporaryPasswordNotice } from '../shared'
 
 type ActionKey = 'lock' | 'unlock' | 'reset-password' | 'deactivate' | 'revoke-sessions' | 'two-factor-reset'
@@ -79,9 +80,9 @@ const TABS = [
 
 function Field({ label, children }: { label: string; children: ReactNode }) {
   return (
-    <div className="grid gap-1 border-b-2 border-ink/10 py-3 sm:grid-cols-[220px_minmax(0,1fr)]">
-      <dt className="font-code text-[13px] font-bold text-muted">{label}</dt>
-      <dd className="min-w-0 break-words">{children}</dd>
+    <div className="min-w-0">
+      <dt className="text-[13px] font-bold text-muted first-letter:uppercase">{label}</dt>
+      <dd className="[overflow-wrap:anywhere]">{children}</dd>
     </div>
   )
 }
@@ -159,113 +160,112 @@ export function AccountDetailPage() {
   }
 
   return (
-    <main className="flex flex-col gap-8">
-      <Link className="self-start font-bold text-apc-blue underline" to={listUrl(handoff.listSearch)}>
-        ← Danh sách tài khoản
-      </Link>
+    <main>
       <AsyncState loading={account.loading} error={account.error} empty={false} onRetry={account.reload}>
         {data && (
           <>
-            <div className="flex flex-wrap items-center gap-4">
-              <h1 className="font-display text-[clamp(30px,3.6vw,48px)] font-extrabold leading-none tracking-[-0.03em]">
-                {data.fullName}
-              </h1>
-              <StatusBadge status={data.status} />
-              <Link className="font-bold text-apc-blue underline" to={`/admin/accounts/${data.id}/roles`}>
-                Vai trò và phạm vi →
-              </Link>
-            </div>
-
-            <div role="tablist" aria-label="Thông tin tài khoản" className="flex flex-wrap gap-2">
-              {tabs.map((item) => (
-                <button
-                  key={item.key}
-                  type="button"
-                  role="tab"
-                  aria-selected={tab === item.key}
-                  onClick={() => setSearchParams(item.key === 'status' ? {} : { tab: item.key }, { replace: true, state: location.state })}
-                  className={pillClass(tab === item.key)}
-                >
-                  {item.label}
-                </button>
-              ))}
-            </div>
-
             {done && (
-              <p role="status" className="rounded-xl bg-apc-blue-pale px-4 py-3 text-[15px] font-bold text-apc-blue">
+              <p role="status" className="mb-2 rounded-md bg-apc-blue-pale px-3 py-2 font-bold text-apc-blue-deep">
                 {done}
               </p>
             )}
             {temporary && <TemporaryPasswordNotice username={data.username} password={temporary.password} expiresAt={temporary.expiresAt} />}
 
-            {tab === 'status' && (
-              <dl className="border-t-2 border-ink">
-                <Field label="tên đăng nhập">{data.username}</Field>
-                {board && <Field label="email tài khoản">{data.email}</Field>}
-                {board && <Field label="ban">{data.department?.name ?? 'Chưa thuộc ban'}</Field>}
-                <Field label="trạng thái">
+            <AdminPanel
+              filters={
+                <div className="flex flex-wrap items-center gap-x-3 gap-y-2">
+                  <h1 className="admin-title">{data.fullName}</h1>
                   <StatusBadge status={data.status} />
-                </Field>
-                <Field label="tạo lúc">{when(data.createdAt)}</Field>
-                <Field label="đổi mật khẩu lần cuối">{when(data.passwordChangedAt)}</Field>
-                {board && (
-                  <Field label="mật khẩu tạm">
-                    {data.isTemporaryPassword ? `Đang dùng, hết hạn ${when(data.temporaryPasswordExpiresAt)}` : 'Không'}
-                  </Field>
-                )}
-                {board && data.deactivatedAt && <Field label="ngừng hoạt động lúc">{when(data.deactivatedAt)}</Field>}
-                {board && (
-                  <Field label="vai trò đang có">
-                    {data.roles && data.roles.length > 0
-                      ? data.roles
-                          .map((role) => `${role.role}${role.department ? ` (${role.department.name})` : ''}${role.status === 'PENDING' ? ' — chờ kích hoạt' : ''}`)
-                          .join(', ')
-                      : 'Thành viên'}
-                  </Field>
-                )}
-                {tech && (
-                  <>
-                    <Field label="đăng nhập sai liên tiếp">{data.failedLoginAttempts ?? 0}</Field>
-                    <Field label="bị chặn tạm đến">{when(data.lockoutUntil)}</Field>
-                  </>
-                )}
-              </dl>
-            )}
-
-            {tab === 'sessions' && tech && (
-              <div>
-                {data.sessions && data.sessions.length > 0 ? (
-                  <ul className="flex flex-col divide-y-2 divide-ink/10 border-y-2 border-ink">
-                    {data.sessions.map((session) => (
-                      <li key={session.id} className="grid gap-1 py-3 text-[15px]">
-                        <span className="font-bold">Hoạt động lần cuối {when(session.lastActiveAt)}</span>
-                        <span className="text-muted">
-                          Bắt đầu {when(session.createdAt)} · IP {session.ipAddress ?? '—'} · {session.twoFactorVerified ? 'đã qua 2 lớp' : 'chưa qua 2 lớp'}
-                        </span>
-                        <span className="break-all font-code text-[13px] text-muted">{session.userAgent ?? '—'}</span>
-                      </li>
+                  <div role="tablist" aria-label="Thông tin tài khoản" className="flex flex-wrap gap-1">
+                    {tabs.map((item) => (
+                      <button
+                        key={item.key}
+                        type="button"
+                        role="tab"
+                        aria-selected={tab === item.key}
+                        onClick={() => setSearchParams(item.key === 'status' ? {} : { tab: item.key }, { replace: true, state: location.state })}
+                        className={pillClass(tab === item.key)}
+                      >
+                        {item.label}
+                      </button>
                     ))}
-                  </ul>
-                ) : (
-                  <p className="text-muted">Không có phiên nào đang mở.</p>
+                  </div>
+                </div>
+              }
+              actions={
+                <Link className={buttonClass('outline')} to={`/admin/accounts/${data.id}/roles`}>
+                  Vai trò và phạm vi
+                </Link>
+              }
+            >
+              <div className="admin-body">
+                {tab === 'status' && (
+                  <dl className="grid gap-x-6 gap-y-4 sm:grid-cols-2 xl:grid-cols-4">
+                    <Field label="tên đăng nhập">{data.username}</Field>
+                    {board && <Field label="email tài khoản">{data.email}</Field>}
+                    {board && <Field label="ban">{data.department?.name ?? 'Chưa thuộc ban'}</Field>}
+                    <Field label="tạo lúc">{when(data.createdAt)}</Field>
+                    <Field label="đổi mật khẩu lần cuối">{when(data.passwordChangedAt)}</Field>
+                    {board && (
+                      <Field label="mật khẩu tạm">
+                        {data.isTemporaryPassword ? `Đang dùng, hết hạn ${when(data.temporaryPasswordExpiresAt)}` : 'Không'}
+                      </Field>
+                    )}
+                    {board && data.deactivatedAt && <Field label="ngừng hoạt động lúc">{when(data.deactivatedAt)}</Field>}
+                    {board && (
+                      <Field label="vai trò đang có">
+                        {data.roles && data.roles.length > 0
+                          ? data.roles
+                              .map((role) => `${ROLE_LABEL[role.role as keyof typeof ROLE_LABEL] ?? role.role}${role.department ? ` (${role.department.name})` : ''}${role.status === 'PENDING' ? ' — chờ kích hoạt' : ''}`)
+                              .join(', ')
+                          : 'Thành viên'}
+                      </Field>
+                    )}
+                    {tech && (
+                      <>
+                        <Field label="đăng nhập sai liên tiếp">{data.failedLoginAttempts ?? 0}</Field>
+                        <Field label="bị chặn tạm đến">{when(data.lockoutUntil)}</Field>
+                      </>
+                    )}
+                  </dl>
+                )}
+
+                {tab === 'sessions' && tech && (
+                  <div>
+                    {data.sessions && data.sessions.length > 0 ? (
+                      <ul className="flex flex-col divide-y-2 divide-ink/10 border-y-2 border-ink">
+                        {data.sessions.map((session) => (
+                          <li key={session.id} className="grid gap-1 py-3 text-[15px]">
+                            <span className="font-bold">Hoạt động lần cuối {when(session.lastActiveAt)}</span>
+                            <span className="text-muted">
+                              Bắt đầu {when(session.createdAt)} · IP {session.ipAddress ?? '—'} · {session.twoFactorVerified ? 'đã qua 2 lớp' : 'chưa qua 2 lớp'}
+                            </span>
+                            <span className="break-all font-code text-[13px] text-muted">{session.userAgent ?? '—'}</span>
+                          </li>
+                        ))}
+                      </ul>
+                    ) : (
+                      <p className="text-muted">Không có phiên nào đang mở.</p>
+                    )}
+                  </div>
+                )}
+
+                {tab === 'actions' && (
+                  <div className="flex flex-col gap-4">
+                    {self && <p className="text-muted">Đây là tài khoản của bạn: không tự khóa, mở khóa, cấp mật khẩu, khôi phục 2 lớp hay ngừng hoạt động.</p>}
+                    {tech && !board && <p className="text-muted">Quản trị viên kỹ thuật chỉ khóa tài khoản khi xử lý sự cố đã ghi nhận, kèm mã sự cố.</p>}
+                    <div className="flex flex-wrap gap-3">
+                      {available.map((spec) => (
+                        <Button key={spec.key} variant={spec.danger ? 'primary' : 'outline'} onClick={() => setAction(spec)}>
+                          {spec.label}
+                        </Button>
+                      ))}
+                    </div>
+                    {available.length === 0 && <p className="text-muted">Không có hành động nào cho tài khoản ở trạng thái này.</p>}
+                  </div>
                 )}
               </div>
-            )}
-
-            {tab === 'actions' && (
-              <div className="flex flex-col gap-4">
-                {self && <p className="text-muted">Đây là tài khoản của bạn: không tự khóa, mở khóa, cấp mật khẩu, khôi phục 2 lớp hay ngừng hoạt động.</p>}
-                {tech && !board && <p className="text-muted">Quản trị viên kỹ thuật chỉ khóa tài khoản khi xử lý sự cố đã ghi nhận, kèm mã sự cố.</p>}
-                <div className="flex flex-wrap gap-3">
-                  {available.map((spec) => (
-                    <Button key={spec.key} variant={spec.danger ? 'primary' : 'outline'} onClick={() => setAction(spec)}>
-                      {spec.label}
-                    </Button>
-                  ))}
-                </div>
-                {available.length === 0 && <p className="text-muted">Không có hành động nào cho tài khoản ở trạng thái này.</p>}
-              </div>
-            )}
+            </AdminPanel>
 
             <ConfirmDialog
               open={!!action}

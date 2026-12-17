@@ -202,18 +202,22 @@ Don't
 
 ## Khu quản trị (`/admin/*`)
 
-Khu quản trị là công cụ làm việc, không phải trang giới thiệu: dày thông tin, vào thẳng việc. Phần này **thay** các quy tắc tiêu đề lớn, mảng màu, phím bấm nổi ở trên.
+Khu quản trị là công cụ làm việc: dày thông tin, vào thẳng việc. Phần này **thay** các quy tắc tiêu đề lớn, mảng màu, phím bấm nổi ở trên.
 
-**Khung** (`AdminLayout`): không có header và footer của trang web. Thanh icon dọc bên trái theo phân hệ; thanh trên mỏng ghi đang ở đâu và tài khoản; hàng tab khi phân hệ có nhiều mục; nội dung rộng hết màn hình. Trang con **không** tự đặt breadcrumb, `max-w-*`, `mx-auto`, `px-gutter`, `py-*` ở `<main>`.
+**Khung** (`AdminLayout`): không có header và footer của trang web. Thanh icon dọc theo phân hệ; một hàng trên cùng gồm tìm nhanh, tab của phân hệ, tài khoản; nội dung rộng hết màn hình. Trang con **không** tự đặt breadcrumb, link "← Quay lại", `max-w-*`, `mx-auto`, `px-gutter`, `py-*` ở `<main>`.
 
-**Không có**: `Eyebrow` (`// …`), `PageHero`, khối nền màu ở đầu trang, đoạn mô tả trang làm gì, chữ giải thích điều giao diện đã cho thấy. Chỉ giữ chữ người dùng cần để quyết định: cảnh báo, lỗi, hậu quả của thao tác, ràng buộc nhập liệu, lý do không bấm được nút.
+**Hai kiểu trang con**, khai báo ở `src/lib/menu.ts`, trang không tự quyết:
+- **Modal** (mặc định): chi tiết nhanh, tạo, sửa. Tự mở trên trang cha (`AdminListShell`, `AdminModal`), tiêu đề modal lấy từ `label` của menu.
+- **Trang hồ sơ** (`view: 'page'`): đối tượng có nhiều mục để làm việc lâu: thành viên, sự kiện, đợt tuyển. Có nút về danh sách và tab trên hàng đầu.
 
-**Trang danh sách**: `<h1 className="sr-only">` (thanh trên đã ghi tên trang), rồi một `<AdminPanel filters={…} actions={…}>` chứa `.admin-scroll > table.admin-table`. Bộ lọc bên trái, nút tạo/xuất bên phải cùng hàng. Danh sách bản ghi luôn là bảng, không phải thẻ. Cột đầu là tên và là liên kết mở chi tiết, không thêm cột "Chi tiết". Số căn phải, ngày giờ không xuống dòng. Phân trang trong `.admin-body` cuối panel.
+**Không có**: `Eyebrow` (`// …`), `PageHero`, khối nền màu đầu trang, đoạn mô tả trang làm gì, mã đặc tả (FLOW-…, BR-…), chữ lặp lại điều đã thấy. Chỉ giữ chữ người dùng cần để quyết định: cảnh báo, lỗi, hậu quả thao tác, ràng buộc nhập liệu, lý do không bấm được nút.
 
-**Trang chi tiết**: một `AdminPanel` đầu trang gồm tên đối tượng (`h1.admin-title`), trạng thái, nút thao tác trên cùng hàng; bên dưới là các `AdminPanel` nội dung, trường thông tin xếp 2–4 cột (`dl`), không để mỗi trường một hàng ngang dài.
+**Danh sách**: `<h1 className="sr-only">`, một `<AdminPanel filters={…} actions={…}>` chứa `.admin-scroll > table.admin-table`. Bộ lọc trái, nút tạo/xuất phải, cùng hàng. Danh sách bản ghi luôn là bảng. Cột đầu là tên và là liên kết mở chi tiết, không có cột "Chi tiết". Số căn phải, ngày giờ không xuống dòng.
 
-**Form**: trong `AdminPanel` với `.admin-body`, nhiều cột ở màn rộng (trường ngắn 2–4 cột, trường dài hết hàng), nút Lưu/Hủy ở thanh công cụ hoặc cuối panel.
+**Chi tiết**: `AdminPanel` đầu có tên (`h1.admin-title`), nhãn trạng thái và nút thao tác cùng một hàng; các `AdminPanel` sau là nội dung, mỗi khối có `h2.admin-h2`. Trường thông tin là `dl.admin-fields` (tự chia cột): `<div><dt>…</dt><dd>…</dd></div>`. Trang hồ sơ chia hai cột: trái (khoảng 320px) là thông tin định danh, phải là các khối nội dung.
 
-**Trạng thái**: `.admin-badge` kèm `-blue` (đang chạy/đang mở), `-gold` (chờ, nháp), `-red` (lỗi, khóa, từ chối, hủy), `-ink` (cần chú ý nhất), không hậu tố (đã đóng, lưu trữ).
+**Form**: các `AdminPanel` với `.admin-body`, `.admin-form` (lưới 2 cột; trường dài thêm `admin-wide`). Nút Lưu/Hủy ở `.admin-actions` cuối form.
 
-Tiêu đề khối trong trang: `h2` cỡ 17px đậm. Nút, ô nhập và nhãn chung tự thu gọn trong `.admin-area` (`src/index.css`), không đặt cỡ riêng ở từng trang.
+**Trạng thái**: `.admin-badge` kèm `-blue` (đang chạy, thành công), `-gold` (chờ, nháp), `-red` (lỗi, khóa, từ chối, hủy), `-ink` (đã chấp nhận), không hậu tố (đã đóng, lưu trữ). Thông báo: `.admin-note` (thành công), `.admin-note-red`, `.admin-note-gold`.
+
+Nút, ô nhập, nhãn, pill chung tự thu gọn trong `.admin-area` (`src/index.css`), không đặt cỡ riêng ở từng trang. Không viền đen 2px, không bo góc lớn, không đổ bóng.

@@ -37,7 +37,7 @@ export function AdminPostEditPage() {
   const about = useApi<AboutData>('/public/about')
 
   return (
-    <main className="flex flex-col gap-8">
+    <main>
       <AsyncState
         loading={post.loading}
         error={post.error}
@@ -201,7 +201,7 @@ function EditPost({
     <>
       <div className="flex flex-wrap items-start justify-between gap-4">
         <div className="min-w-0">
-          <h1 className="font-display text-[clamp(28px,3.4vw,44px)] font-extrabold leading-tight tracking-[-0.03em]">
+          <h1 className="admin-title">
             {detail.title}
           </h1>
           <div className="mt-3 flex flex-wrap items-center gap-2">

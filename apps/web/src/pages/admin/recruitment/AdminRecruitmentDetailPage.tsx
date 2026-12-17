@@ -2,9 +2,7 @@ import { useState } from 'react'
 import { Link, useParams } from 'react-router-dom'
 import { AsyncState } from '../../../components/AsyncState'
 import { Button } from '../../../components/Button'
-import { Breadcrumb } from '../../../components/Breadcrumb'
 import { buttonClass } from '../../../components/buttonClass'
-import { Eyebrow } from '../../../components/Eyebrow'
 import { useApi } from '../../../hooks/useApi'
 import { useAuth } from '../../../hooks/useAuth'
 import { api, ApiError } from '../../../lib/api'
@@ -92,15 +90,8 @@ export function AdminRecruitmentDetailPage() {
   }
 
   return (
-    <main className="mx-auto max-w-container-max px-gutter py-10 md:py-14">
+    <main>
       {/* Breadcrumb */}
-      <Breadcrumb
-        items={[
-          { label: 'quản trị', to: '/admin' },
-          { label: 'tuyển thành viên', to: '/admin/recruitment' },
-          { label: round?.title ?? 'Chi tiết' },
-        ]}
-      />
 
       <AsyncState loading={loading} error={error} empty={!round} onRetry={reload} emptyText="Không tìm thấy đợt tuyển.">
         {round && (
@@ -109,12 +100,11 @@ export function AdminRecruitmentDetailPage() {
             <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-6 border-b border-outline-variant/60 pb-6">
               <div>
                 <div className="flex items-center gap-3">
-                  <Eyebrow>Chi tiết đợt tuyển</Eyebrow>
                   <span className={`rounded-full px-3 py-1 text-xs font-semibold ${STATUS_CONFIG[round.status].color}`}>
                     {STATUS_CONFIG[round.status].label}
                   </span>
                 </div>
-                <h1 className="mt-2 text-2xl md:text-3xl font-extrabold text-on-surface">{round.title}</h1>
+                <h1 className="admin-title">{round.title}</h1>
                 <p className="mt-1 text-sm text-on-surface-variant">{STATUS_CONFIG[round.status].desc}</p>
               </div>
 

@@ -41,9 +41,9 @@ export function AccessControlPage() {
   }
 
   return (
-    <main className="flex flex-col gap-8">
+    <main>
       <div>
-        <h1 className="font-display text-[clamp(32px,4vw,56px)] font-extrabold leading-none tracking-[-0.03em]">Phân quyền</h1>
+        <h1 className="admin-title">Phân quyền</h1>
         <p className="mt-3 max-w-[64ch] text-[17px] text-muted">
           Gán hoặc thu hồi Quản trị viên kỹ thuật cần hai người: Ban Chủ nhiệm ghi quyết định ở trang vai trò của tài khoản, một quản trị
           viên kỹ thuật khác thực hiện ở đây. Vai trò khác do Ban Chủ nhiệm gán trực tiếp ở trang{' '}

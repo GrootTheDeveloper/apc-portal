@@ -3,9 +3,7 @@ import { Link, useNavigate } from 'react-router-dom'
 
 import { Button } from '../../../components/Button'
 import { AsyncState } from '../../../components/AsyncState'
-import { Breadcrumb } from '../../../components/Breadcrumb'
 import { buttonClass } from '../../../components/buttonClass'
-import { Eyebrow } from '../../../components/Eyebrow'
 import { FileUpload } from '../../../components/FileUpload'
 import { inputClass, labelClass } from '../../../components/formClass'
 import { useApi } from '../../../hooks/useApi'
@@ -142,17 +140,9 @@ export function AdminEventNewPage() {
   }
 
   return (
-    <main className="mx-auto max-w-4xl px-gutter py-10 md:py-14">
-      <Breadcrumb
-        items={[
-          { label: 'quản trị', to: '/admin' },
-          { label: 'sự kiện', to: '/admin/events' },
-          { label: 'tạo sự kiện' },
-        ]}
-      />
+    <main>
 
-      <Eyebrow className="text-apc-blue">quản lý sự kiện</Eyebrow>
-      <h1 className="mt-2 text-3xl font-extrabold text-on-surface md:text-4xl">Tạo sự kiện mới</h1>
+      <h1 className="admin-title">Tạo sự kiện mới</h1>
       <p className="mt-3 text-sm text-muted">
         Sự kiện mới luôn ở trạng thái <b>Bản nháp</b>, chỉ người quản trị xem được; công bố sau ở trang chi tiết.
       </p>

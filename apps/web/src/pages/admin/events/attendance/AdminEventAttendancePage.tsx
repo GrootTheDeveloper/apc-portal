@@ -1,12 +1,10 @@
 import { useMemo, useState } from 'react'
-import { Link, useParams, useSearchParams } from 'react-router-dom'
+import { useParams, useSearchParams } from 'react-router-dom'
 
+import { AdminPanel } from '../../../../components/AdminPanel'
 import { AsyncState } from '../../../../components/AsyncState'
-import { Breadcrumb } from '../../../../components/Breadcrumb'
 import { Button } from '../../../../components/Button'
-import { buttonClass } from '../../../../components/buttonClass'
 import { ConfirmDialog } from '../../../../components/ConfirmDialog'
-import { PageHero } from '../../../../components/PageHero'
 import { Pagination } from '../../../../components/Pagination'
 import { useApi } from '../../../../hooks/useApi'
 import { useAuth } from '../../../../hooks/useAuth'
@@ -30,7 +28,7 @@ type RowError = { message: string; status: AttendanceStatus }
  * Mỗi lượt bấm gửi ngay một PATCH riêng cho đúng người đó (lưu tức thì, FLOW-16 nhánh "mất kết nối"):
  * UI cập nhật lạc quan trước, lỗi mạng chỉ hồi lại đúng hàng đó kèm nút thử lại — các hàng đã lưu giữ
  * nguyên. Nút "Chốt điểm danh" qua hộp xác nhận; sau khi chốt chỉ BOARD sửa được và mỗi thay đổi
- * bắt buộc lý do (docs/02 mục 8.3) qua hộp ConfirmDialog riêng. Kết quả của thành viên hiển thị luôn ở
+ * bắt buộc lý do qua hộp ConfirmDialog riêng. Kết quả của thành viên hiển thị luôn ở
  * /portal/activity-history (EVT-08 — API lưu điểm danh trên dòng đăng ký gắn userId).
  */
 export function AdminEventAttendancePage() {
@@ -128,75 +126,41 @@ export function AdminEventAttendancePage() {
 
   return (
     <div>
-      <PageHero
-        tone="red"
-        comment="quản trị / sự kiện / điểm danh"
-        title="Điểm danh"
-        lede={event ? event.title : 'Đang tải sự kiện...'}
-        top={
-          <Breadcrumb
-            items={[
-              { label: 'quản trị', to: '/admin' },
-              { label: 'sự kiện', to: '/admin/events' },
-              { label: event?.title ?? 'sự kiện', to: id ? `/admin/events/${id}` : '/admin/events' },
-              { label: 'điểm danh' },
-            ]}
-          />
-        }
-        aside={
-          <div className="flex flex-wrap items-center gap-3">
-            <Link to={`/admin/events/${id ?? ''}`} className={buttonClass('outline')}>
-              &larr; Chi tiết sự kiện
-            </Link>
-            <Link to={id ? `/admin/events/${id}/registrations` : '#'} className={buttonClass('outline')}>
-              Danh sách đăng ký &rarr;
-            </Link>
-            {!finalized && (
-              <Button onClick={() => setFinalizeOpen(true)} disabled={loading || loadingEvent}>
-                Chốt điểm danh
-              </Button>
-            )}
-          </div>
-        }
-      />
-
-      <main className="mx-auto max-w-container-max px-gutter py-10 md:py-14">
+      <main>
         {notice && (
-          <div role="status" className="mb-6 rounded-xl bg-soft p-4 font-bold text-ink">{notice}</div>
+          <div role="status" className="mb-2 rounded-md bg-apc-blue-pale px-3 py-2 font-bold text-apc-blue-deep">{notice}</div>
         )}
 
         {finalized && event && (
-          <section data-rv className="mb-6 rounded-[20px] bg-ink p-6 text-paper">
-            <p className="font-code text-xs font-bold uppercase tracking-[0.12em] text-apc-gold-soft">
-              Đã chốt điểm danh
-            </p>
-            <p className="mt-2 font-bold">
+          <section className="mb-2 rounded-md bg-apc-gold-pale px-3 py-2">
+            <p className="font-bold">
               Chốt lúc {formatDateTime(event.attendanceFinalizedAt!)} bởi {event.attendanceFinalizedBy?.fullName ?? '—'}.
               {isBoard
                 ? ' Bạn (Ban Chủ nhiệm) vẫn sửa được từng kết quả, mỗi thay đổi bắt buộc nhập lý do.'
-                : ' Danh sách chỉ còn xem — chỉ Ban Chủ nhiệm sửa được kết quả kèm lý do (docs/02 mục 8.3).'}
+                : ' Danh sách chỉ còn xem — chỉ Ban Chủ nhiệm sửa được kết quả kèm lý do.'}
             </p>
           </section>
         )}
 
-        {/* Tiến độ điểm danh — khối bg-soft, số đếm cập nhật ngay theo từng lượt bấm */}
-        <section data-rv className="rounded-[20px] bg-soft p-6">
-          <div className="flex flex-wrap items-center gap-x-8 gap-y-3">
-            {ATTENDANCE_OPTIONS.map((status) => (
-              <div key={status}>
-                <p className="font-code text-xs font-bold uppercase text-muted">{ATTENDANCE_LABELS[status]}</p>
-                <p className="font-display text-2xl font-extrabold text-ink">{summary[status]}</p>
-              </div>
-            ))}
-            {!finalized && (
-              <p className="text-sm text-muted">
-                Bấm vào một kết quả là lưu ngay — mất mạng không mất phần đã bấm trước đó (FLOW-16).
-              </p>
-            )}
-          </div>
-        </section>
-
-        <div className="mt-8">
+        <h1 className="sr-only">Điểm danh</h1>
+        <AdminPanel
+          filters={
+            <div className="flex flex-wrap items-baseline gap-x-5 gap-y-1">
+              {ATTENDANCE_OPTIONS.map((status) => (
+                <span key={status} className="text-[14px] text-muted">
+                  {ATTENDANCE_LABELS[status]} <b className="text-[18px] text-ink">{summary[status]}</b>
+                </span>
+              ))}
+            </div>
+          }
+          actions={
+            !finalized && (
+              <Button onClick={() => setFinalizeOpen(true)} disabled={loading || loadingEvent}>
+                Chốt điểm danh
+              </Button>
+            )
+          }
+        >
           <AsyncState
             loading={loading || loadingEvent}
             error={error ?? eventError}
@@ -207,31 +171,31 @@ export function AdminEventAttendancePage() {
               reloadEvent()
             }}
           >
-            <div className="overflow-x-auto rounded-[20px] border-2 border-ink bg-paper">
-              <table className="w-full text-left text-sm text-ink">
-                <thead className="border-b-2 border-ink bg-soft font-code text-xs font-bold uppercase text-muted">
+            <div className="admin-scroll">
+              <table className="admin-table">
+                <thead>
                   <tr>
-                    <th className="px-6 py-4">Người tham gia</th>
-                    <th className="px-6 py-4">Kết quả điểm danh</th>
+                    <th>Người tham gia</th>
+                    <th>Kết quả điểm danh</th>
                   </tr>
                 </thead>
-                <tbody className="divide-y divide-ink/10">
+                <tbody>
                   {items.map((item) => {
                     const saving = savingIds.includes(item.id)
                     const rowError = rowErrors[item.id]
                     return (
-                      <tr key={item.id} data-rv className="transition-colors hover:bg-soft/60">
-                        <td className="px-6 py-4">
+                      <tr key={item.id}>
+                        <td>
                           <div className="font-bold text-ink">{item.fullName ?? '—'}</div>
-                          <div className="text-xs text-muted">{item.email ?? '—'}</div>
+                          <div className="text-[13px] text-muted">{item.email ?? '—'}</div>
                           <div className="mt-1 flex items-center gap-2">
-                            <span className="inline-block rounded-md bg-soft px-2.5 py-1 text-xs font-bold text-ink">
+                            <span className="admin-badge">
                               {item.attendeeType === 'MEMBER' ? 'Thành viên' : 'Khách'}
                             </span>
-                            {item.studentId && <span className="font-mono text-xs text-muted">{item.studentId}</span>}
+                            {item.studentId && <span className="text-[13px] text-muted">{item.studentId}</span>}
                           </div>
                         </td>
-                        <td className="px-6 py-4">
+                        <td>
                           <div className="flex flex-wrap gap-2" role={saving ? 'status' : undefined} aria-label={saving ? 'Đang lưu điểm danh' : undefined}>
                             {ATTENDANCE_OPTIONS.map((status) => {
                               const active = item.attendanceStatus === status
@@ -273,7 +237,7 @@ export function AdminEventAttendancePage() {
             </div>
 
             {data && data.total > data.pageSize && (
-              <div className="mt-8 flex justify-center">
+              <div className="admin-body">
                 <Pagination
                   currentPage={data.page}
                   totalPages={Math.ceil(data.total / data.pageSize)}
@@ -286,7 +250,7 @@ export function AdminEventAttendancePage() {
               </div>
             )}
           </AsyncState>
-        </div>
+        </AdminPanel>
       </main>
 
       {/* Chốt điểm danh (FLOW-16 bước 4): người chưa đánh dấu giữ Chưa điểm danh — nêu rõ trong hộp. */}

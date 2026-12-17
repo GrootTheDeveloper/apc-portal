@@ -25,8 +25,14 @@ export type MenuPage = {
 }
 
 export type MenuItem = MenuPage & {
-  /** trang con không hiện trên menu, kế thừa nhóm của mục cha trong breadcrumb */
-  children?: readonly MenuPage[]
+  /**
+   * Trang con không hiện trên menu, kế thừa nhóm của mục cha. Ở quản trị, trang con mở thành modal trên trang cha;
+   * `view: 'page'` là hồ sơ nhiều mục (thành viên, sự kiện, đợt tuyển) nên mở thành trang riêng.
+   */
+  children?: readonly MenuItem[]
+  view?: 'page'
+  /** nhãn trên hàng tab của trang hồ sơ, ví dụ Thông tin · Đăng ký · Điểm danh */
+  tab?: string
 }
 
 export type MenuGroup = { label: string; items: readonly MenuItem[] }
@@ -199,18 +205,22 @@ export const ADMIN_MENU: readonly MenuGroup[] = [
             to: '/admin/recruitment/:id',
             roles: MANAGER_OR_BOARD,
             page: () => import('../pages/admin/recruitment/AdminRecruitmentDetailPage').then((m) => ({ Component: m.AdminRecruitmentDetailPage })),
-          },
-          {
-            label: 'Sửa đợt tuyển',
-            to: '/admin/recruitment/:id/edit',
-            roles: BOARD,
-            page: () => import('../pages/admin/recruitment/AdminRecruitmentEditPage').then((m) => ({ Component: m.AdminRecruitmentEditPage })),
-          },
-          {
-            label: 'Xem trước đợt tuyển',
-            to: '/admin/recruitment/:id/preview',
-            roles: MANAGER_OR_BOARD,
-            page: () => import('../pages/admin/recruitment/AdminRecruitmentPreviewPage').then((m) => ({ Component: m.AdminRecruitmentPreviewPage })),
+            view: 'page',
+            tab: 'Thông tin',
+            children: [
+              {
+                label: 'Sửa đợt tuyển',
+                to: '/admin/recruitment/:id/edit',
+                roles: BOARD,
+                page: () => import('../pages/admin/recruitment/AdminRecruitmentEditPage').then((m) => ({ Component: m.AdminRecruitmentEditPage })),
+              },
+              {
+                label: 'Xem trước đợt tuyển',
+                to: '/admin/recruitment/:id/preview',
+                roles: MANAGER_OR_BOARD,
+                page: () => import('../pages/admin/recruitment/AdminRecruitmentPreviewPage').then((m) => ({ Component: m.AdminRecruitmentPreviewPage })),
+              },
+            ],
           },
           {
             label: 'Danh sách hồ sơ ứng tuyển',
@@ -220,15 +230,19 @@ export const ADMIN_MENU: readonly MenuGroup[] = [
               import('../pages/admin/recruitment/applications/AdminApplicationListPage').then((m) => ({
                 Component: m.AdminApplicationListPage,
               })),
-          },
-          {
-            label: 'Chi tiết hồ sơ ứng tuyển',
-            to: '/admin/recruitment/:id/applications/:applicationId',
-            roles: MANAGER_OR_BOARD,
-            page: () =>
-              import('../pages/admin/recruitment/applications/AdminApplicationDetailPage').then((m) => ({
-                Component: m.AdminApplicationDetailPage,
-              })),
+            view: 'page',
+            tab: 'Hồ sơ ứng tuyển',
+            children: [
+              {
+                label: 'Chi tiết hồ sơ ứng tuyển',
+                to: '/admin/recruitment/:id/applications/:applicationId',
+                roles: MANAGER_OR_BOARD,
+                page: () =>
+                  import('../pages/admin/recruitment/applications/AdminApplicationDetailPage').then((m) => ({
+                    Component: m.AdminApplicationDetailPage,
+                  })),
+              },
+            ],
           },
         ],
       },
@@ -252,6 +266,7 @@ export const ADMIN_MENU: readonly MenuGroup[] = [
               import('../pages/admin/members/detail/AdminMemberDetailPage').then((m) => ({
                 Component: m.AdminMemberDetailPage,
               })),
+            view: 'page',
           },
           {
             label: 'Nhập thành viên từ CSV',
@@ -324,13 +339,17 @@ export const ADMIN_MENU: readonly MenuGroup[] = [
             roles: MANAGER_OR_BOARD,
             page: () =>
               import('../pages/admin/events/AdminEventDetailPage').then((m) => ({ Component: m.AdminEventDetailPage })),
-          },
-          {
-            label: 'Xem trước sự kiện',
-            to: '/admin/events/:id/preview',
-            roles: MANAGER_OR_BOARD,
-            page: () =>
-              import('../pages/admin/events/AdminEventPreviewPage').then((m) => ({ Component: m.AdminEventPreviewPage })),
+            view: 'page',
+            tab: 'Thông tin',
+            children: [
+              {
+                label: 'Xem trước sự kiện',
+                to: '/admin/events/:id/preview',
+                roles: MANAGER_OR_BOARD,
+                page: () =>
+                  import('../pages/admin/events/AdminEventPreviewPage').then((m) => ({ Component: m.AdminEventPreviewPage })),
+              },
+            ],
           },
           {
             label: 'Danh sách đăng ký',
@@ -340,6 +359,8 @@ export const ADMIN_MENU: readonly MenuGroup[] = [
               import('../pages/admin/events/registrations/AdminEventRegistrationsPage').then((m) => ({
                 Component: m.AdminEventRegistrationsPage,
               })),
+            view: 'page',
+            tab: 'Đăng ký',
           },
           {
             label: 'Điểm danh',
@@ -349,6 +370,8 @@ export const ADMIN_MENU: readonly MenuGroup[] = [
               import('../pages/admin/events/attendance/AdminEventAttendancePage').then((m) => ({
                 Component: m.AdminEventAttendancePage,
               })),
+            view: 'page',
+            tab: 'Điểm danh',
           },
         ],
       },
@@ -545,15 +568,30 @@ export const ADMIN_MENU: readonly MenuGroup[] = [
 /** Thanh icon dọc của khung quản trị: gom các nhóm của `ADMIN_MENU` (theo `label`) thành từng phân hệ. */
 export const ADMIN_RAIL: readonly { label: string; icon: string; groups: readonly string[] }[] = [
   { label: 'Tổng quan', icon: 'space_dashboard', groups: ['Tổng quan quản trị'] },
-  { label: 'Tuyển thành viên', icon: 'person_add', groups: ['Tuyển thành viên'] },
-  { label: 'Thành viên', icon: 'groups', groups: ['Thành viên', 'Dữ liệu cá nhân'] },
-  { label: 'Tài khoản', icon: 'manage_accounts', groups: ['Tài khoản', 'Phân quyền'] },
+  { label: 'Thành viên', icon: 'groups', groups: ['Thành viên', 'Tuyển thành viên', 'Dữ liệu cá nhân'] },
   { label: 'Sự kiện', icon: 'event', groups: ['Sự kiện'] },
-  { label: 'Nội dung', icon: 'article', groups: ['Bài viết và thông báo', 'Dự án và sản phẩm'] },
-  { label: 'Tài liệu', icon: 'folder_open', groups: ['Tài liệu'] },
+  { label: 'Nội dung', icon: 'article', groups: ['Bài viết và thông báo', 'Dự án và sản phẩm', 'Tài liệu'] },
+  { label: 'Tài khoản', icon: 'manage_accounts', groups: ['Tài khoản', 'Phân quyền'] },
   { label: 'Tổ chức', icon: 'apartment', groups: ['Tổ chức'] },
   { label: 'Hệ thống', icon: 'monitoring', groups: ['Email giao dịch', 'Audit log'] },
 ]
+
+/** Icon của từng mục trên hàng tab quản trị (Material Symbols). */
+export const ADMIN_ICONS: Readonly<Record<string, string>> = {
+  '/admin/members': 'groups',
+  '/admin/recruitment': 'person_add',
+  '/admin/data-requests': 'shield_person',
+  '/admin/content/posts': 'article',
+  '/admin/content/projects': 'deployed_code',
+  '/admin/documents': 'folder_open',
+  '/admin/accounts': 'manage_accounts',
+  '/admin/access-control': 'key',
+  '/admin/organization/profile': 'info',
+  '/admin/organization/departments': 'account_tree',
+  '/admin/organization/featured-content': 'star',
+  '/admin/email-deliveries': 'mail',
+  '/admin/audit-logs': 'history',
+}
 
 /** Các nhóm người dùng được thấy, mỗi nhóm chỉ còn mục được thấy; nhóm rỗng bị bỏ. */
 export function visibleMenu(menu: readonly MenuGroup[], user: Me | null): MenuGroup[] {
@@ -564,10 +602,8 @@ export function visibleMenu(menu: readonly MenuGroup[], user: Me | null): MenuGr
 
 /** Mọi trang (kể cả trang con) của một menu, kèm nhóm và mục cha để dựng route và breadcrumb. */
 export function menuPages(menu: readonly MenuGroup[]) {
-  return menu.flatMap((group) =>
-    group.items.flatMap((item) => [
-      { group, parent: null, page: item },
-      ...(item.children ?? []).map((child) => ({ group, parent: item as MenuPage, page: child })),
-    ]),
-  )
+  type Entry = { group: MenuGroup; parent: MenuItem | null; page: MenuItem }
+  const walk = (group: MenuGroup, parent: MenuItem | null, items: readonly MenuItem[]): Entry[] =>
+    items.flatMap((page) => [{ group, parent, page }, ...walk(group, page, page.children ?? [])])
+  return menu.flatMap((group) => walk(group, null, group.items))
 }

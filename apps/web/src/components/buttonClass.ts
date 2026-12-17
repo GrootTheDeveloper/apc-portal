@@ -16,6 +16,6 @@ export const buttonClass = (variant: ButtonVariant = 'primary', className = '') 
 
 /** Nút lọc dạng viên thuốc trên nền sáng; đang chọn thì nền xanh than. */
 export const pillClass = (active: boolean) =>
-  `inline-flex min-h-10 items-center rounded-full px-4 text-[15px] font-extrabold transition-colors ${
+  `pill inline-flex min-h-10 items-center rounded-full px-4 text-[15px] font-extrabold transition-colors ${
     active ? 'bg-ink text-paper' : 'bg-soft text-ink hover:bg-apc-blue-pale'
   }`

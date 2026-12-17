@@ -99,25 +99,25 @@ function DepartmentsTable({
         </div>
       )}
 
-      <div className="overflow-x-auto rounded-2xl border-2 border-ink bg-paper shadow-none">
-        <table className="w-full border-collapse text-left">
+      <div className="admin-scroll">
+        <table className="admin-table">
           <thead>
-            <tr className="border-b-2 border-ink bg-soft font-code text-[14px] uppercase text-ink">
-              <th className="px-4 py-3">Thứ tự</th>
-              <th className="px-4 py-3">Tên ban</th>
-              <th className="px-4 py-3">Mã ban</th>
-              <th className="px-4 py-3">Đầu mối liên hệ</th>
-              <th className="px-4 py-3 text-center">Thành viên hoạt động</th>
-              <th className="px-4 py-3">Trạng thái</th>
-              <th className="px-4 py-3 text-right">Thao tác</th>
+            <tr>
+              <th>Thứ tự</th>
+              <th>Tên ban</th>
+              <th>Mã ban</th>
+              <th>Đầu mối liên hệ</th>
+              <th className="text-center">Thành viên hoạt động</th>
+              <th>Trạng thái</th>
+              <th className="text-right">Thao tác</th>
             </tr>
           </thead>
-          <tbody className="divide-y-2 divide-ink/20 font-sans text-[16px]">
+          <tbody>
             {departments.map((dept, index) => {
               const isActive = dept.status === 'ACTIVE'
               return (
-                <tr key={dept.id} className="hover:bg-soft/40 transition-colors">
-                  <td className="px-4 py-3">
+                <tr key={dept.id}>
+                  <td>
                     <div className="flex items-center gap-1">
                       <button
                         aria-label="Đẩy lên"
@@ -140,15 +140,15 @@ function DepartmentsTable({
                       <span className="ml-2 font-code font-bold text-sm">{dept.order}</span>
                     </div>
                   </td>
-                  <td className="px-4 py-3 font-bold text-ink">
+                  <td>
                     <Link className="hover:text-apc-red hover:underline" to={`/admin/organization/departments/${dept.id}`}>
                       {dept.name}
                     </Link>
                   </td>
-                  <td className="px-4 py-3 font-code text-sm text-ink/75">{dept.code}</td>
-                  <td className="px-4 py-3 text-sm text-ink/85">{dept.contactPoint || '—'}</td>
-                  <td className="px-4 py-3 text-center font-bold">{dept.activeMemberCount ?? 0}</td>
-                  <td className="px-4 py-3">
+                  <td>{dept.code}</td>
+                  <td>{dept.contactPoint || '—'}</td>
+                  <td className="text-center">{dept.activeMemberCount ?? 0}</td>
+                  <td>
                     <span
                       className={`rounded-full px-2.5 py-0.5 font-code text-xs font-bold ${
                         isActive ? 'bg-apc-blue/10 text-apc-blue' : 'bg-soft text-muted'
@@ -157,7 +157,7 @@ function DepartmentsTable({
                       {isActive ? 'Đang hoạt động' : 'Lưu trữ'}
                     </span>
                   </td>
-                  <td className="px-4 py-3 text-right">
+                  <td className="text-right">
                     <Link
                       className={buttonClass('outline')}
                       to={`/admin/organization/departments/${dept.id}`}

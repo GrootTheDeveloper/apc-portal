@@ -71,17 +71,17 @@ export const ACTION_LABEL: Record<PostAction, string> = {
 
 // Class literal đầy đủ để Tailwind JIT nhận diện (AGENTS.md): không nối chuỗi động từ biến trạng thái.
 const STATUS_CLASS: Record<ContentStatus, string> = {
-  DRAFT: 'bg-apc-gold-pale text-ink',
-  PUBLISHED: 'bg-apc-blue-pale text-apc-blue',
-  ARCHIVED: 'bg-soft text-muted',
+  DRAFT: 'admin-badge-gold',
+  PUBLISHED: 'admin-badge-blue',
+  ARCHIVED: '',
 }
 
 const SCOPE_CLASS: Record<ContentScope, string> = {
-  PUBLIC: 'bg-ink text-paper',
-  INTERNAL: 'bg-soft text-ink',
+  PUBLIC: '',
+  INTERNAL: '',
 }
 
-const BADGE_CLASS = 'inline-flex shrink-0 rounded-full px-3 py-1 text-[14px] font-extrabold'
+const BADGE_CLASS = 'admin-badge'
 
 export const statusBadgeClass = (status: ContentStatus) => `${BADGE_CLASS} ${STATUS_CLASS[status]}`
 export const scopeBadgeClass = (scope: ContentScope) => `${BADGE_CLASS} ${SCOPE_CLASS[scope]}`

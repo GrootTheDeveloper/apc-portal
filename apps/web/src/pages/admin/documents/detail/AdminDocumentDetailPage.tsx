@@ -2,7 +2,6 @@ import { useState } from 'react'
 import { Link, useParams } from 'react-router-dom'
 
 import { AsyncState } from '../../../../components/AsyncState'
-import { Breadcrumb } from '../../../../components/Breadcrumb'
 import { Button } from '../../../../components/Button'
 import { buttonClass } from '../../../../components/buttonClass'
 import { ConfirmDialog } from '../../../../components/ConfirmDialog'
@@ -51,15 +50,14 @@ export function AdminDocumentDetailPage() {
   }
 
   return (
-    <main className="mx-auto max-w-4xl px-gutter py-10 md:py-14">
+    <main>
       <AsyncState loading={document.loading} error={document.error} empty={!document.data} emptyText="Không tìm thấy tài liệu." onRetry={document.reload}>
         {document.data && <>
           <Seo title={document.data.title} description="Quản lý tài liệu nội bộ APC." path={`/admin/documents/${id}`} robots="noindex, nofollow" />
-          <Breadcrumb items={[{ label: 'quản trị', to: '/admin' }, { label: 'tài liệu', to: '/admin/documents' }, { label: document.data.title }]} />
           <div className="mt-5 flex flex-col justify-between gap-5 border-b-2 border-ink pb-6 sm:flex-row sm:items-end">
             <div>
               <p className="font-code text-xs font-bold uppercase text-apc-blue">{document.data.category} · {document.data.scope === 'CLUB' ? 'toàn câu lạc bộ' : document.data.department?.name}</p>
-              <h1 className="mt-2 font-display text-3xl font-extrabold text-ink md:text-4xl">{document.data.title}</h1>
+              <h1 className="admin-title">{document.data.title}</h1>
               {document.data.description && <p className="mt-3 max-w-2xl text-muted">{document.data.description}</p>}
               <p className="mt-3 text-sm text-muted">Cập nhật {formatDateTime(document.data.updatedAt)} · {document.data.status === 'ACTIVE' ? 'Đang hoạt động' : 'Đã lưu trữ'}</p>
             </div>

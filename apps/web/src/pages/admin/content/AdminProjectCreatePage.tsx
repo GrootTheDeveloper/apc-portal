@@ -53,9 +53,9 @@ export function AdminProjectCreatePage() {
   }
 
   return (
-    <main className="flex flex-col gap-8">
+    <main>
       <div>
-        <h1 className="font-display text-[clamp(32px,4vw,56px)] font-extrabold leading-none tracking-[-0.03em]">
+        <h1 className="admin-title">
           Thêm dự án
         </h1>
         <p className="mt-3 max-w-[70ch] text-[17px] text-muted">

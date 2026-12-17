@@ -15,14 +15,12 @@ import { api } from '../../../lib/api'
 import type { AdminDataRequest } from '../../../lib/dataRequests'
 import { useDirtyFormWarning } from '../content/projectTypes'
 
-const TITLE = 'font-display text-[clamp(32px,4vw,56px)] font-extrabold leading-none tracking-[-0.03em]'
-
 /** PAGE-MGT-DATA-01 — yêu cầu dữ liệu của mọi thành viên (chỉ BOARD). */
 export function AdminDataRequestListPage() {
   return (
     <main>
       <Seo title="Yêu cầu dữ liệu cá nhân" robots="noindex, nofollow" path="/admin/data-requests" />
-      <h1 className={TITLE}>Yêu cầu dữ liệu cá nhân</h1>
+      <h1 className="admin-title">Yêu cầu dữ liệu cá nhân</h1>
       <p className="mb-8 mt-4 max-w-[60ch] text-[18px] leading-relaxed text-muted">
         Xác minh người gửi, xử lý và ghi kết quả. Mọi thao tác đều được ghi nhật ký.
       </p>
@@ -42,7 +40,7 @@ export function AdminDataRequestDetailPage() {
   return (
     <main>
       <Seo title="Xử lý yêu cầu dữ liệu" robots="noindex, nofollow" path="/admin/data-requests" />
-      <h1 className={TITLE}>Xử lý yêu cầu dữ liệu</h1>
+      <h1 className="admin-title">Xử lý yêu cầu dữ liệu</h1>
       <AsyncState loading={request.loading} error={request.error} empty={!request.data} onRetry={request.reload}>
         {request.data && <Detail key={request.data.updatedAt} request={request.data} path={path} onChanged={request.reload} />}
       </AsyncState>

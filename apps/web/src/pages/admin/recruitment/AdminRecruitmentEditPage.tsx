@@ -1,10 +1,8 @@
 import { useState, type FormEvent } from 'react'
 import { Link, useNavigate, useParams } from 'react-router-dom'
 import { AsyncState } from '../../../components/AsyncState'
-import { Breadcrumb } from '../../../components/Breadcrumb'
 import { buttonClass } from '../../../components/buttonClass'
 import { Button } from '../../../components/Button'
-import { Eyebrow } from '../../../components/Eyebrow'
 import { useApi } from '../../../hooks/useApi'
 import { api, ApiError } from '../../../lib/api'
 import { toVnDatetimeInput, fromVnDatetimeInput } from '../../../lib/format'
@@ -28,16 +26,8 @@ export function AdminRecruitmentEditPage() {
   const departments = aboutData?.departments ?? []
 
   return (
-    <main className="mx-auto max-w-container-max px-gutter py-10 md:py-14">
+    <main>
       {/* Breadcrumb */}
-      <Breadcrumb
-        items={[
-          { label: 'quản trị', to: '/admin' },
-          { label: 'tuyển thành viên', to: '/admin/recruitment' },
-          { label: round?.title ?? 'Chi tiết', to: `/admin/recruitment/${id}` },
-          { label: 'chỉnh sửa' },
-        ]}
-      />
 
       <AsyncState loading={loading} error={error} empty={!round} onRetry={reload} emptyText="Không tìm thấy đợt tuyển.">
         {round && <EditRoundForm round={round} departments={departments} />}
@@ -173,8 +163,7 @@ function EditRoundForm({
   return (
     <>
       <div className="border-b border-outline-variant/60 pb-6">
-        <Eyebrow>Chỉnh sửa đợt tuyển</Eyebrow>
-        <h1 className="mt-2 text-2xl md:text-3xl font-extrabold text-on-surface">{round.title}</h1>
+        <h1 className="admin-title">{round.title}</h1>
       </div>
 
       {hasApplications && (

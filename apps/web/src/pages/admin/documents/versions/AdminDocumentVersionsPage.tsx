@@ -2,7 +2,6 @@ import { useState } from 'react'
 import { Link, useParams } from 'react-router-dom'
 
 import { AsyncState } from '../../../../components/AsyncState'
-import { Breadcrumb } from '../../../../components/Breadcrumb'
 import { Button } from '../../../../components/Button'
 import { ConfirmDialog } from '../../../../components/ConfirmDialog'
 import { Seo } from '../../../../components/Seo'
@@ -31,13 +30,12 @@ export function AdminDocumentVersionsPage() {
 
   const items = versions.data ?? []
   return (
-    <main className="mx-auto max-w-4xl px-gutter py-10 md:py-14">
+    <main>
       <AsyncState loading={document.loading || versions.loading} error={document.error ?? versions.error} empty={!document.data} emptyText="Không tìm thấy tài liệu." onRetry={() => { document.reload(); versions.reload() }}>
         {document.data && <>
           <Seo title={`Phiên bản · ${document.data.title}`} description="Lịch sử phiên bản tài liệu nội bộ APC." path={`/admin/documents/${id}/versions`} robots="noindex, nofollow" />
-          <Breadcrumb items={[{ label: 'quản trị', to: '/admin' }, { label: 'tài liệu', to: '/admin/documents' }, { label: document.data.title, to: `/admin/documents/${id}` }, { label: 'phiên bản' }]} />
           <p className="mt-5 font-code text-xs font-bold uppercase text-apc-blue">lịch sử tệp</p>
-          <h1 className="mt-2 font-display text-3xl font-extrabold text-ink">Các phiên bản · {document.data.title}</h1>
+          <h1 className="admin-title">Các phiên bản · {document.data.title}</h1>
           <div className="mt-7">
             <AsyncState loading={versions.loading} error={versions.error} empty={items.length === 0} emptyText="Tài liệu chưa có phiên bản." onRetry={versions.reload}>
               <div className="divide-y-2 divide-ink/20 border-y-2 border-ink/20">

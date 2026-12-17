@@ -1,6 +1,5 @@
 import { useState } from 'react'
 
-import { Breadcrumb } from '../../../../components/Breadcrumb'
 import { Button } from '../../../../components/Button'
 import { buttonClass } from '../../../../components/buttonClass'
 import { Seo } from '../../../../components/Seo'
@@ -65,12 +64,10 @@ export function AdminMemberImportPage() {
   }
 
   return (
-    <main className="mx-auto max-w-4xl px-gutter py-10 md:py-14">
+    <main>
       <Seo title="Nhập thành viên từ CSV" description="Kiểm tra và nhập danh sách thành viên APC từ CSV." path="/admin/members/import" robots="noindex, nofollow" />
-      <Breadcrumb items={[{ label: 'quản trị', to: '/admin' }, { label: 'thành viên', to: '/admin/members' }, { label: 'nhập CSV' }]} />
       <header className="mt-6">
-        <p className="font-code text-xs font-bold uppercase text-apc-blue">quản trị thành viên · bước 1 và 2</p>
-        <h1 className="mt-2 font-display text-4xl font-extrabold text-ink">Nhập danh sách CSV</h1>
+        <h1 className="admin-title">Nhập danh sách CSV</h1>
         <p className="mt-3 max-w-2xl text-muted">Tải mẫu, điền UTF-8 rồi kiểm tra. Hệ thống chưa tạo tài khoản cho đến khi bạn xác nhận nhập.</p>
       </header>
 
@@ -105,9 +102,9 @@ export function AdminMemberImportPage() {
               <>
                 <p className="font-bold text-apc-gold-soft">Tìm thấy {validation.errors.length} lỗi. Không dòng nào được nhập.</p>
                 <div className="max-h-72 overflow-auto">
-                  <table className="w-full text-left text-sm">
-                    <thead><tr><th className="p-2">Dòng</th><th className="p-2">Cột</th><th className="p-2">Lỗi</th></tr></thead>
-                    <tbody>{validation.errors.map((issue, index) => <tr key={`${issue.row}-${issue.column}-${index}`} className="border-t border-paper/20"><td className="p-2">{issue.row}</td><td className="p-2">{issue.column}</td><td className="p-2">{issue.message}</td></tr>)}</tbody>
+                  <table className="admin-table">
+                    <thead><tr><th>Dòng</th><th>Cột</th><th>Lỗi</th></tr></thead>
+                    <tbody>{validation.errors.map((issue, index) => <tr key={`${issue.row}-${issue.column}-${index}`} className="border-t border-paper/20"><td>{issue.row}</td><td>{issue.column}</td><td>{issue.message}</td></tr>)}</tbody>
                   </table>
                 </div>
                 <Button variant="outline" onClick={() => downloadIssues(validation.errors)}>Tải file lỗi</Button>

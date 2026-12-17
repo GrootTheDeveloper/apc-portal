@@ -3,10 +3,11 @@ import { matchRoutes, Outlet, type RouteObject } from 'react-router-dom'
 import { RequireAuth } from './components/RequireAuth'
 import { RouteErrorBoundary } from './components/RouteErrorBoundary'
 import { AdminLayout } from './layouts/AdminLayout'
+import { AdminListShell } from './layouts/AdminListShell'
 import { PortalLayout } from './layouts/PortalLayout'
 import { RootLayout } from './layouts/RootLayout'
 import { ADMIN_ROLES } from './lib/auth'
-import { ADMIN_MENU, type MenuGroup, menuPages, PORTAL_MENU } from './lib/menu'
+import { ADMIN_MENU, type MenuGroup, type MenuItem, menuPages, PORTAL_MENU } from './lib/menu'
 import { AboutPage } from './pages/about/AboutPage'
 import { ActivatePage } from './pages/account/activate/ActivatePage'
 import { RecoveryCodesPage } from './pages/auth/twoFactor/RecoveryCodesPage'
@@ -50,6 +51,38 @@ function areaRoutes(menu: readonly MenuGroup[], root: string): RouteObject[] {
       ),
       children: [content],
     }
+  })
+}
+
+/**
+ * Route của /admin: trang con (chi tiết, tạo, sửa) lồng trong trang cha và mở thành modal (AdminListShell); trang con có
+ * `view: 'page'` là trang riêng.
+ */
+function adminRoutes(items: readonly MenuItem[] = ADMIN_MENU.flatMap((group) => group.items)): RouteObject[] {
+  return items.flatMap((item) => {
+    const { page: loadPage, children = [] } = item
+    const modals = children.filter((child) => child.view !== 'page')
+    const pages = adminRoutes(children.filter((child) => child.view === 'page'))
+    if (!loadPage || modals.length === 0) return [...areaRoutes([{ label: item.label, items: [{ ...item, children: [] }] }], '/admin'), ...pages]
+    return [
+      {
+        path: item.to.slice('/admin/'.length),
+        lazy: async () => {
+          const { Component: Page } = await loadPage()
+          return {
+            Component: () => (
+              <RequireAuth roles={item.roles} compact>
+                <AdminListShell item={{ ...item, children: modals }}>
+                  <Page />
+                </AdminListShell>
+              </RequireAuth>
+            ),
+          }
+        },
+        children: areaRoutes([{ label: item.label, items: modals }], item.to),
+      },
+      ...pages,
+    ]
   })
 }
 
@@ -128,7 +161,7 @@ export const appRoutes: RouteObject[] = [
             <AdminLayout />
           </RequireAuth>
         ),
-        children: [...areaRoutes(ADMIN_MENU, '/admin'), { path: '*', element: <NotFound compact home="/admin" /> }],
+        children: [...adminRoutes(), { path: '*', element: <NotFound compact home="/admin" /> }],
       },
       { path: '*', element: <NotFound /> },
     ],

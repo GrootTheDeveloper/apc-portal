@@ -2,7 +2,6 @@ import { useMemo, useState } from 'react'
 import { useLocation, useParams } from 'react-router-dom'
 
 import { AsyncState } from '../../../components/AsyncState'
-import { Breadcrumb } from '../../../components/Breadcrumb'
 import { Button } from '../../../components/Button'
 import { ConfirmDialog } from '../../../components/ConfirmDialog'
 import { type IncidentAccess, IncidentGate } from '../../../components/IncidentGate'
@@ -55,14 +54,7 @@ export function AdminEmailDeliveryDetailPage() {
     : []
 
   return (
-    <main className="mx-auto max-w-4xl px-gutter py-10 md:py-14">
-      <Breadcrumb
-        items={[
-          { label: 'quản trị', to: '/admin' },
-          { label: 'email giao dịch', to: `/admin/email-deliveries${location.search}` },
-          { label: 'chi tiết' },
-        ]}
-      />
+    <main>
       {incidentMode && (!access || incidentError) ? (
         <IncidentGate submitLabel="Xem email" onSubmit={setAccess} {...(incidentError ? { error: incidentError } : {})}>
           {INCIDENT_NOTE}
@@ -75,8 +67,7 @@ export function AdminEmailDeliveryDetailPage() {
                 <Seo title="Chi tiết email" description="Trạng thái gửi một email của hệ thống APC." path={`/admin/email-deliveries/${item.id}`} robots="noindex, nofollow" />
                 <div className="flex flex-col justify-between gap-5 border-b-2 border-ink pb-6 sm:flex-row sm:items-end">
                   <div>
-                    <p className="font-code text-xs font-bold uppercase text-apc-blue">email giao dịch</p>
-                    <h1 className="mt-2 font-display text-3xl font-extrabold text-ink md:text-4xl">{typeLabel(item.type)}</h1>
+                    <h1 className="admin-title">{typeLabel(item.type)}</h1>
                     <div className="mt-3">
                       <StatusBadge status={item.status} />
                     </div>

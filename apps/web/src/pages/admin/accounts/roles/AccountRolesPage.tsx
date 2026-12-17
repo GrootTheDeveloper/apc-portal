@@ -1,6 +1,8 @@
 import { type FormEvent, useState } from 'react'
 import { Link, useParams } from 'react-router-dom'
 
+import { AdminPanel } from '../../../../components/AdminPanel'
+import { buttonClass } from '../../../../components/buttonClass'
 import { AsyncState } from '../../../../components/AsyncState'
 import { Button } from '../../../../components/Button'
 import { ConfirmDialog, type ConfirmValues } from '../../../../components/ConfirmDialog'
@@ -179,35 +181,37 @@ export function AccountRolesPage() {
   }
 
   return (
-    <main className="flex flex-col gap-8">
+    <main>
       <AsyncState loading={roles.loading} error={roles.error} empty={false} onRetry={roles.reload}>
         {data && (
           <>
-            <div>
-              <h1 className="font-display text-[clamp(30px,3.6vw,48px)] font-extrabold leading-none tracking-[-0.03em]">Vai trò và phạm vi</h1>
-              <p className="mt-3 text-[17px] text-muted">
-                <Link className="font-bold text-apc-blue underline" to={`/admin/accounts/${data.user.id}`}>
-                  {data.user.fullName} ({data.user.username})
-                </Link>{' '}
-                · luôn có vai trò nền Thành viên.
-              </p>
-            </div>
-
             {done && (
-              <p role="status" className="rounded-xl bg-apc-blue-pale px-4 py-3 text-[15px] font-bold text-apc-blue">
+              <p role="status" className="mb-2 rounded-md bg-apc-blue-pale px-3 py-2 font-bold text-apc-blue-deep">
                 {done}
               </p>
             )}
-            {self && <p className="text-muted">Đây là tài khoản của bạn: không ai tự thay đổi vai trò của chính mình.</p>}
+            {self && <p className="mb-2 text-muted">Đây là tài khoản của bạn: không ai tự thay đổi vai trò của chính mình.</p>}
 
-            <section aria-labelledby="current-roles" className="flex flex-col gap-3">
-              <h2 id="current-roles" className="font-display text-[24px] font-extrabold">Đang có</h2>
+            <AdminPanel
+              filters={
+                <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
+                  <h1 className="admin-title">{data.user.fullName}</h1>
+                  <span className="text-muted">{data.user.username}</span>
+                </div>
+              }
+              actions={
+                <Link className={buttonClass('outline')} to={`/admin/accounts/${data.user.id}`}>
+                  Thông tin tài khoản
+                </Link>
+              }
+            >
+              <h2 className="sr-only">Đang có</h2>
               {current.length === 0 ? (
-                <p className="text-muted">Chưa có vai trò quản lý hay đặc quyền nào.</p>
+                <p className="admin-body text-muted">Chỉ có vai trò Thành viên.</p>
               ) : (
-                <ul className="flex flex-col divide-y-2 divide-ink/10 border-y-2 border-ink">
+                <ul className="divide-y divide-[#d5dde8]">
                   {current.map((row) => (
-                    <li key={row.id} className="flex flex-wrap items-center justify-between gap-3 py-4">
+                    <li key={row.id} className="flex flex-wrap items-center justify-between gap-3 px-3 py-2">
                       <span className="min-w-0">
                         <span className="block font-bold">{roleLine(row)}</span>
                         <span className="block text-[14px] text-muted">
@@ -232,14 +236,14 @@ export function AccountRolesPage() {
                   ))}
                 </ul>
               )}
-            </section>
+            </AdminPanel>
 
             {pendingDecisions.length > 0 && (
-              <section aria-labelledby="pending-decisions" className="flex flex-col gap-3">
-                <h2 id="pending-decisions" className="font-display text-[24px] font-extrabold">Quyết định đang chờ thực hiện</h2>
-                <ul className="flex flex-col gap-2">
+              <section aria-labelledby="pending-decisions" className="admin-panel mt-2">
+                <h2 id="pending-decisions" className="admin-h2">Quyết định đang chờ thực hiện</h2>
+                <ul className="admin-body flex flex-col gap-2">
                   {pendingDecisions.map((decision) => (
-                    <li key={decision.id} className="rounded-xl bg-apc-gold-pale px-4 py-3 text-[15px]">
+                    <li key={decision.id} className="rounded-md bg-apc-gold-pale px-3 py-2">
                       {decision.action === 'GRANT' ? 'Gán' : 'Thu hồi'} {ROLE_LABEL[decision.role]} — {decision.decidedBy?.fullName} quyết định lúc{' '}
                       {formatDateTime(decision.createdAt)}.{' '}
                       <Link className="font-bold underline" to="/admin/access-control">
@@ -253,14 +257,14 @@ export function AccountRolesPage() {
 
             {board && !self && data.user.status === 'ACTIVE' && <GrantForm data={data} accountId={data.user.id} onDone={(message) => { setDone(message); roles.reload() }} />}
 
-            <section aria-labelledby="role-history" className="flex flex-col gap-3">
-              <h2 id="role-history" className="font-display text-[24px] font-extrabold">Lịch sử</h2>
+            <section aria-labelledby="role-history" className="admin-panel mt-2">
+              <h2 id="role-history" className="admin-h2">Lịch sử</h2>
               {history.length === 0 ? (
-                <p className="text-muted">Chưa có vai trò nào hết hạn hoặc bị thu hồi.</p>
+                <p className="admin-body text-muted">Chưa có vai trò nào hết hạn hoặc bị thu hồi.</p>
               ) : (
-                <ul className="flex flex-col divide-y-2 divide-ink/10 border-y-2 border-ink">
+                <ul className="divide-y divide-[#d5dde8]">
                   {history.map((row) => (
-                    <li key={row.id} className="py-3 text-[15px]">
+                    <li key={row.id} className="px-3 py-2">
                       <span className="font-bold">{roleLine(row)}</span>
                       <span className="block text-muted">
                         {ROLE_STATUS_LABEL[row.status]} · cấp {formatDate(row.startsAt)}

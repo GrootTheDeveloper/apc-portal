@@ -201,24 +201,24 @@ export function AdminMemberListPage() {
       >
         {membersApi.data && (
           <div className="space-y-4">
-            <div className="overflow-x-auto bg-white rounded-lg border border-neutral-200">
-              <table className="min-w-full divide-y divide-neutral-200 text-sm">
-                <thead className="bg-neutral-50 text-neutral-600 font-medium text-left">
+            <div className="admin-scroll">
+              <table className="admin-table">
+                <thead>
                   <tr>
-                    <th className="px-4 py-3">Họ và tên</th>
-                    <th className="px-4 py-3">MSSV</th>
-                    <th className="px-4 py-3">Ban</th>
-                    <th className="px-4 py-3">Vai trò</th>
-                    <th className="px-4 py-3">Trạng thái</th>
-                    <th className="px-4 py-3">Tài khoản</th>
-                    <th className="px-4 py-3">Ngày tham gia</th>
-                    <th className="px-4 py-3 text-right">Chi tiết</th>
+                    <th>Họ và tên</th>
+                    <th>MSSV</th>
+                    <th>Ban</th>
+                    <th>Vai trò</th>
+                    <th>Trạng thái</th>
+                    <th>Tài khoản</th>
+                    <th>Ngày tham gia</th>
+                    <th className="text-right">Chi tiết</th>
                   </tr>
                 </thead>
-                <tbody className="divide-y divide-neutral-200">
+                <tbody>
                   {membersApi.data.items.map((member: MemberListItem) => (
-                    <tr key={member.id} className="hover:bg-neutral-50 transition-colors">
-                      <td className="px-4 py-3 font-medium text-neutral-900">
+                    <tr key={member.id}>
+                      <td>
                         <div className="flex items-center gap-2">
                           {member.avatarUrl ? (
                             <img
@@ -237,13 +237,13 @@ export function AdminMemberListPage() {
                           </div>
                         </div>
                       </td>
-                      <td className="px-4 py-3 text-neutral-700 font-mono text-xs">
+                      <td>
                         {member.studentId || '—'}
                       </td>
-                      <td className="px-4 py-3 text-neutral-700">
+                      <td>
                         {member.department?.name || 'Chưa gán'}
                       </td>
-                      <td className="px-4 py-3 text-neutral-700">
+                      <td>
                         <div className="flex flex-wrap gap-1">
                           {member.roles.map((r, idx) => (
                             <span
@@ -255,7 +255,7 @@ export function AdminMemberListPage() {
                           ))}
                         </div>
                       </td>
-                      <td className="px-4 py-3">
+                      <td>
                         <span
                           className={`inline-block px-2 py-0.5 text-xs font-medium rounded ${
                             member.memberStatus === 'ACTIVE'
@@ -268,7 +268,7 @@ export function AdminMemberListPage() {
                           {MEMBER_STATUS_LABEL[member.memberStatus]}
                         </span>
                       </td>
-                      <td className="px-4 py-3">
+                      <td>
                         <span
                           className={`inline-block px-2 py-0.5 text-xs font-medium rounded ${
                             member.accountStatus === 'ACTIVE'
@@ -283,10 +283,10 @@ export function AdminMemberListPage() {
                           {ACCOUNT_STATUS_LABEL[member.accountStatus]}
                         </span>
                       </td>
-                      <td className="px-4 py-3 text-neutral-500 text-xs">
+                      <td>
                         {formatDate(member.createdAt)}
                       </td>
-                      <td className="px-4 py-3 text-right">
+                      <td className="text-right">
                         <Link
                           to={`/admin/members/${member.id}`}
                           className={buttonClass('outline', 'text-xs !min-h-8 !px-3 !py-1')}
