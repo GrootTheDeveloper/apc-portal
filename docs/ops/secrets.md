@@ -10,7 +10,7 @@ Sau khi sửa `.env`: `cd /srv/apc && IMAGE_TAG=$(cat current-tag) docker compos
 | --- | --- | --- |
 | `SMTP_PASSWORD` | Tạo khóa mới ở Brevo → sửa `.env` → áp dụng → gửi thử → xóa khóa cũ | Không |
 | `S3_ACCESS_KEY`, `S3_SECRET_KEY` | Tạo token R2 mới chỉ cho bucket của môi trường đó → sửa → áp dụng → tải thử một tệp → xóa token cũ | Không |
-| `POSTGRES_PASSWORD` | `docker exec -it apc-production-postgres-1 psql -U apc apc_portal`, gõ `\\password` (không lưu vào lịch sử) → sửa `.env` → áp dụng. Chỉ sửa `.env` thì database không đổi mật khẩu | API gián đoạn vài giây |
+| `POSTGRES_PASSWORD` | `docker exec -it apc-production-postgres-1 psql -U apc apc_portal`, gõ `\password` (không lưu vào lịch sử) → sửa `.env` → áp dụng. Chỉ sửa `.env` thì database không đổi mật khẩu | API gián đoạn vài giây |
 | `TOTP_ENCRYPTION_KEY` | Xem bên dưới | Mọi `BOARD`, `TECH_ADMIN` phải thiết lập lại 2 lớp |
 | `VPS_SSH_KEY` | Tạo cặp khóa mới → thêm vào `authorized_keys` → sửa GitHub environment → chạy thử staging → xóa khóa cũ | Không |
 | `DO_FIREWALL_TOKEN` | Tạo token mới quyền `firewall:update` → sửa GitHub environment → thu hồi token cũ | Không |
