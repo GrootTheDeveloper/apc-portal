@@ -46,8 +46,9 @@ Chạy đủ 10 phút ngày 17/12/2026 (21:47–21:57) trên laptop Windows 11 (
 | Tỷ lệ lỗi | 0% | **0,65%** (21/3207 request) | **Chưa đạt** |
 | Tổng số request | | 3207 (5,1 request/giây) | |
 
-- Cả 21 lỗi là `dial: i/o timeout`: k6 không mở được kết nối TCP từ container tới `host.docker.internal:5173`, không phải mã lỗi do API trả về. Chưa xác định nguyên nhân (nghi lớp mạng Docker Desktop hoặc máy đang tải nặng, chưa kiểm chứng).
-- Request hết giờ kết nối được k6 tính thời gian 0 ms, nên p95 ở trên không phản ánh thời gian chờ của 21 request này.
+- 19 lỗi là `dial: i/o timeout`: k6 không mở được kết nối TCP từ container tới `host.docker.internal:5173`. Chưa xác định nguyên nhân (nghi lớp mạng Docker Desktop hoặc máy đang tải nặng, chưa kiểm chứng).
+- 2 lỗi là **API trả 500** ở `GET /public/events` lúc 21:49:35: Prisma `P2028`, không mở được transaction trong 2 giây. Phía database hoặc máy bị nghẽn lúc đó, chưa rõ vì sao; phải theo dõi khi chạy staging.
+- Request hết giờ kết nối được k6 tính thời gian 0 ms, nên p95 ở trên không phản ánh thời gian chờ của 19 request này.
 - Đăng nhập, tìm kiếm, nộp đơn và đăng ký đều thành công 100%, không lượt nào chạm giới hạn tần suất.
 - Không đo tài nguyên máy trong lần chạy này.
 
