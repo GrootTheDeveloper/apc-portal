@@ -499,7 +499,25 @@ export const ADMIN_MENU: readonly MenuGroup[] = [
     ],
   },
   { label: 'Dữ liệu cá nhân', items: [{ label: 'Dữ liệu cá nhân', to: '/admin/data-requests', roles: BOARD }] },
-  { label: 'Audit log', items: [{ label: 'Audit log', to: '/admin/audit-logs', roles: BOARD_OR_TECH }] },
+  {
+    label: 'Audit log',
+    items: [
+      {
+        label: 'Audit log',
+        to: '/admin/audit-logs',
+        roles: BOARD_OR_TECH,
+        page: () => import('../pages/admin/audit-logs/AuditLogsListPage').then((m) => ({ Component: m.AuditLogsListPage })),
+        children: [
+          {
+            label: 'Chi tiết audit log',
+            to: '/admin/audit-logs/:id',
+            roles: BOARD_OR_TECH,
+            page: () => import('../pages/admin/audit-logs/AuditLogDetailPage').then((m) => ({ Component: m.AuditLogDetailPage })),
+          },
+        ],
+      },
+    ],
+  },
 ]
 
 /** Các nhóm người dùng được thấy, mỗi nhóm chỉ còn mục được thấy; nhóm rỗng bị bỏ. */

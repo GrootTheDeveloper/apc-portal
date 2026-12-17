@@ -8,6 +8,7 @@ import Fastify from 'fastify'
 import type { AppConfig } from './config.js'
 import { registerErrorHandler } from './lib/errors.js'
 import { aboutRoutes } from './modules/about/routes.js'
+import { auditRoutes } from './modules/audit/routes.js'
 import { registerAuth } from './modules/auth/rbac.js'
 import { accountRoutes } from './modules/accounts/routes.js'
 import { authRoutes } from './modules/auth/routes.js'
@@ -74,6 +75,7 @@ export function buildApp(config: AppConfig, deps: AppDeps = {}) {
   app.get('/health', async () => ({ status: 'ok', service: 'apc-api' }))
   app.register(authRoutes(config))
   app.register(accountRoutes(config))
+  app.register(auditRoutes)
   app.register(emailRoutes)
   app.register(portalRoutes)
   app.register(contentRoutes({ storage, scanner: createScanner(config) }))

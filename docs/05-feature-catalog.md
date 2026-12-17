@@ -47,7 +47,7 @@ Hero trang chủ hiển thị dải 4 chỉ số CLB dạng placeholder (số m�
 | Quản trị tin tức, hoạt động, dự án, thông tin APC và tệp nội bộ (C3, C4, T4, D4, D6) | Hoàn thành |
 | Phân quyền `MEMBER`, `DEPARTMENT_MANAGER`, `BOARD`, `TECH_ADMIN` | Hoàn thành |
 | Ghi audit log và theo dõi email gửi đi (B1, O3) | Hoàn thành |
-| Xác thực hai lớp cho tài khoản đặc quyền (B3) và trang xem nhật ký (B4) | Đang làm |
+| Xác thực hai lớp cho tài khoản đặc quyền (B3) và trang xem nhật ký (B4) | Hoàn thành |
 
 ## 4. P3 - Lên máy chủ và phát hành
 
