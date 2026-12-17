@@ -19,7 +19,7 @@ test.describe('Quản trị & Phân quyền (docs/qa/06-quan-tri.md)', () => {
     await expect(page.getByRole('link', { name: 'Quản trị' })).toHaveCount(0);
   });
 
-  test('Ban Chủ nhiệm (board) đăng nhập vào /admin và mở được trang tuyển thành viên', async ({ page }) => {
+  test('Ban Chủ nhiệm (board) đăng nhập vào /admin và mở được trang tuyển thành viên, xem nhật ký (KB-06-08)', async ({ page }) => {
     await loginAsAdmin(page, 'board');
 
     // Truy cập trang quản trị
@@ -30,11 +30,10 @@ test.describe('Quản trị & Phân quyền (docs/qa/06-quan-tri.md)', () => {
     // Mở trang quản lý tuyển thành viên (/admin/recruitment)
     await page.goto('/admin/recruitment');
     await expect(page.getByRole('link', { name: /\+ Tạo đợt tuyển mới/i })).toBeVisible();
-  });
 
-  test('KB-06-08: board xem nhật ký nghiệp vụ; nhật ký bảo mật phải nhập mã sự cố và lý do', async ({ page }) => {
+    // KB-06-08: xem nhật ký nghiệp vụ; nhật ký bảo mật phải nhập mã sự cố và lý do. Chung test với phần trên vì mã
+    // 2 lớp không dùng lại được: thêm một lần đăng nhập board trong cùng 30 giây sẽ bị chặn.
     await page.setViewportSize({ width: 360, height: 740 });
-    await loginAsAdmin(page, 'board');
     await page.goto('/admin/audit-logs');
     await expect(page.getByRole('heading', { name: 'Nhật ký thao tác' })).toBeVisible();
     await expect(page.getByRole('button', { name: /sửa|xóa nhật ký/i })).toHaveCount(0);
