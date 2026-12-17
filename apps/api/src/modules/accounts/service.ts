@@ -33,7 +33,7 @@ export const incidentIdSchema = z.string({ error: 'Nhập mã sự cố dạng I
 
 /** `updatedAt` của bản đang xem, BẮT BUỘC: khác bản trên server thì 409, không ghi đè (STATE-09). */
 const updatedAtSchema = z.iso.datetime({ error: 'Thiếu thời điểm cập nhật của tài khoản. Vui lòng tải lại trang.' })
-const actionBase = z.object({ reason: reasonSchema, updatedAt: updatedAtSchema })
+export const actionBase = z.object({ reason: reasonSchema, updatedAt: updatedAtSchema })
 
 export const createAccountSchema = z.object({
   username: z
@@ -154,6 +154,11 @@ export async function deactivateAccount(
   })
   // Quyết định TECH_ADMIN đang chờ về người này không còn thực hiện được nữa: hủy luôn (A6).
   const decisions = await tx.roleDecision.updateMany({ where: { userId, status: 'PENDING' }, data: { status: 'CANCELLED', cancelledAt: now } })
+  // Yêu cầu khôi phục 2 lớp đang chờ (B6) cũng không còn thực hiện được.
+  await tx.twoFactorReset.updateMany({
+    where: { userId, status: 'PENDING' },
+    data: { status: 'CANCELLED', cancelledAt: now, cancelledById: actorId, cancelReason: reason },
+  })
   await audit(
     actor,
     {
@@ -171,11 +176,11 @@ export async function deactivateAccount(
 
 // ─── THAO TÁC CỦA TRANG /admin/accounts ─────────────────────────────────────
 
-type Actor = AuditRequestLike & { user: AuthUser | null }
+export type Actor = AuditRequestLike & { user: AuthUser | null }
 type Options = { enforcePrivilegedMinimum: boolean; now?: Date }
 
 /** Đọc tài khoản đích, chặn tự thao tác trên chính mình (RP-05) và kiểm `updatedAt` đã đọc. */
-async function loadTarget(tx: Tx, actor: Actor, userId: string, updatedAt: string) {
+export async function loadTarget(tx: Tx, actor: Actor, userId: string, updatedAt: string) {
   const user = await tx.user.findUnique({ where: { id: userId }, select: { id: true, status: true, updatedAt: true } })
   if (!user) throw notFound()
   if (actor.user?.id === userId) throw forbidden('Không thể thực hiện thao tác này trên tài khoản của chính bạn.')

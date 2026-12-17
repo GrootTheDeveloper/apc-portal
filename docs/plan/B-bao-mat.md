@@ -189,10 +189,10 @@ Mảng này làm các phần bảo vệ dữ liệu dùng chung cho cả hệ th
 
 **Xong khi:**
 
-- [ ] `board` yêu cầu, `techadmin` thực hiện: tài khoản mục tiêu mất 2 lớp cũ, phiên cũ nhận 401; đăng nhập lại bị đưa tới `/account/setup-two-factor`, thiết lập xong thì dùng lại được quyền đặc quyền.
-- [ ] Tự yêu cầu hoặc tự thực hiện cho chính mình trả 403.
-- [ ] `techadmin` thực hiện khi chưa có yêu cầu của `BOARD` trả 409.
-- [ ] `manager.a` gọi hai API trên nhận 403.
+- [x] `board` yêu cầu, `techadmin` thực hiện: tài khoản mục tiêu mất 2 lớp cũ, phiên cũ nhận 401; đăng nhập lại bị đưa tới `/account/setup-two-factor`, thiết lập xong thì dùng lại được quyền đặc quyền.
+- [x] Tự yêu cầu hoặc tự thực hiện cho chính mình trả 403.
+- [x] `techadmin` thực hiện khi chưa có yêu cầu của `BOARD` trả 409.
+- [x] `manager.a` gọi hai API trên nhận 403.
 
 ### B7. Chạy thử retention (dry-run) — hạn CN 29/11
 
