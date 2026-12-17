@@ -1,7 +1,10 @@
 import { useState } from 'react'
 import { Link, useParams } from 'react-router-dom'
 
+import { AdminModal } from '../../../../components/AdminModal'
+import { AdminPanel } from '../../../../components/AdminPanel'
 import { AsyncState } from '../../../../components/AsyncState'
+import { Button } from '../../../../components/Button'
 import { buttonClass } from '../../../../components/buttonClass'
 import { ConfirmDialog, type ConfirmValues } from '../../../../components/ConfirmDialog'
 import { inputClass, labelClass } from '../../../../components/formClass'
@@ -24,32 +27,32 @@ const STATUS_CONFIG: Record<
 > = {
   NEW: {
     label: 'Mới nộp',
-    badgeClass: 'bg-soft text-ink font-bold',
+    badgeClass: 'admin-badge-gold',
     desc: 'Hồ sơ vừa nộp, chưa được chuyển vào danh sách xét duyệt.',
   },
   REVIEWING: {
     label: 'Đang xét duyệt',
-    badgeClass: 'bg-apc-gold text-ink font-bold',
+    badgeClass: 'admin-badge-gold',
     desc: 'Hồ sơ đang trong quá trình sàng lọc và đánh giá ban đầu.',
   },
   INTERVIEW: {
     label: 'Mời phỏng vấn',
-    badgeClass: 'bg-apc-blue text-paper font-bold',
+    badgeClass: 'admin-badge-blue',
     desc: 'Ứng viên đã vượt qua vòng hồ sơ và được mời tham gia phỏng vấn.',
   },
   ACCEPTED: {
     label: 'Đã chấp nhận',
-    badgeClass: 'bg-emerald-600 text-paper font-bold',
+    badgeClass: 'admin-badge-ink',
     desc: 'Hồ sơ trúng tuyển (kết quả cuối cùng).',
   },
   REJECTED: {
     label: 'Không chấp nhận',
-    badgeClass: 'bg-apc-red text-paper font-bold',
+    badgeClass: 'admin-badge-red',
     desc: 'Hồ sơ không trúng tuyển (kết quả cuối cùng).',
   },
   WITHDRAWN: {
     label: 'Đã rút đơn',
-    badgeClass: 'bg-soft text-muted font-bold',
+    badgeClass: '',
     desc: 'Hồ sơ đã được rút, dừng quá trình ứng tuyển.',
   },
 }
@@ -93,7 +96,7 @@ export function AdminApplicationDetailPage() {
 
   function renderAnswer(question: RecruitmentQuestion, answers: Record<string, unknown> | null) {
     if (!answers || answers[question.id] === undefined || answers[question.id] === null) {
-      return <span className="text-sm italic text-muted">(Không trả lời)</span>
+      return <span className="text-muted">(Không trả lời)</span>
     }
 
     const val = answers[question.id]
@@ -101,22 +104,22 @@ export function AdminApplicationDetailPage() {
     if (question.type === 'single_choice') {
       const selectedOption = question.options?.find((opt) => opt.id === val)
       return (
-        <span className="font-semibold text-ink">
+        <span>
           {selectedOption ? selectedOption.label : String(val)}
         </span>
       )
     }
 
     if (question.type === 'multiple_choice' && Array.isArray(val)) {
-      if (val.length === 0) return <span className="text-sm italic text-muted">(Không chọn)</span>
+      if (val.length === 0) return <span className="text-muted">(Không chọn)</span>
       const selectedLabels = val.map((optId) => {
         const option = question.options?.find((opt) => opt.id === optId)
         return option ? option.label : String(optId)
       })
       return (
-        <ul className="list-inside list-disc space-y-1">
+        <ul className="list-inside list-disc">
           {selectedLabels.map((lbl, idx) => (
-            <li key={idx} className="font-semibold text-ink">
+            <li key={idx}>
               {lbl}
             </li>
           ))}
@@ -124,13 +127,11 @@ export function AdminApplicationDetailPage() {
       )
     }
 
-    return <p className="whitespace-pre-line text-sm text-ink">{String(val)}</p>
+    return <p className="whitespace-pre-line">{String(val)}</p>
   }
 
   return (
     <main>
-      {/* Breadcrumb */}
-
       <AsyncState
         loading={loading}
         error={error}
@@ -139,362 +140,150 @@ export function AdminApplicationDetailPage() {
         onRetry={reload}
       >
         {app && (
-          <div className="mt-6 space-y-10">
-            {/* Header hồ sơ */}
-            <div className="flex flex-col justify-between gap-6 border-b-2 border-ink pb-8 lg:flex-row lg:items-center">
-              <div>
-                <div className="flex flex-wrap items-center gap-3">
-                  <span className="font-mono text-xs font-bold text-muted">
-                    MÃ HỒ SƠ: {app.profileCode}
-                  </span>
-                </div>
-                <h1 className="admin-title">
-                  {app.applicantName}
-                </h1>
-                <p className="mt-1 text-sm text-muted">
-                  Nộp đơn lúc {formatDateTime(app.submittedAt)} &bull; Cập nhật lúc {formatDateTime(app.updatedAt)}
-                </p>
-              </div>
-
-              <div className="flex flex-wrap items-center gap-4">
-                <div className="flex flex-col items-start lg:items-end">
-                  <span className="text-xs font-bold uppercase tracking-wider text-muted">
-                    Trạng thái hiện tại
-                  </span>
-                  <span
-                    className={`mt-1 inline-block rounded-full px-4 py-1.5 text-sm font-bold ${
-                      STATUS_CONFIG[app.status]?.badgeClass ?? 'bg-soft text-ink'
-                    }`}
-                  >
-                    {STATUS_CONFIG[app.status]?.label ?? app.status}
-                  </span>
-                </div>
-              </div>
+          <>
+            <div className="mb-2 flex flex-wrap items-center gap-x-3 gap-y-1">
+              <h1 className="admin-title">{app.applicantName}</h1>
+              <span className={`admin-badge ${STATUS_CONFIG[app.status]?.badgeClass ?? ''}`}>
+                {STATUS_CONFIG[app.status]?.label ?? app.status}
+              </span>
+              <p className="text-muted">
+                Mã hồ sơ {app.profileCode} · Nộp {formatDateTime(app.submittedAt)} · Cập nhật {formatDateTime(app.updatedAt)}
+              </p>
             </div>
 
-            {/* Layout nội dung 2 cột */}
-            <div className="grid grid-cols-1 gap-10 lg:grid-cols-3">
-              {/* Cột trái: Thông tin ứng viên & Câu trả lời */}
-              <div className="space-y-10 lg:col-span-2">
-                {/* 1. Thông tin cá nhân & Học tập */}
-                <div className="rounded-[20px] bg-soft p-8">
-                  <h2 className="font-display text-xl font-bold text-ink">
-                    1. Thông tin cá nhân & Học tập
-                  </h2>
-                  <div className="mt-6 grid grid-cols-1 gap-6 sm:grid-cols-2">
+            <div className="grid items-start gap-2 lg:grid-cols-[minmax(0,1fr)_380px]">
+              {/* Cột trái: thông tin ứng viên và câu trả lời */}
+              <div className="min-w-0">
+                <AdminPanel>
+                  <h2 className="admin-h2">Thông tin ứng viên</h2>
+                  <dl className="admin-body admin-fields">
                     <div>
-                      <span className="font-code text-xs font-bold uppercase text-muted">Email</span>
-                      <p className="mt-1 font-semibold text-ink">{app.applicantEmail}</p>
+                      <dt>Email</dt>
+                      <dd>{app.applicantEmail}</dd>
                     </div>
                     <div>
-                      <span className="font-code text-xs font-bold uppercase text-muted">MSSV</span>
-                      <p className="mt-1 font-mono font-bold text-ink">{app.studentId}</p>
+                      <dt>MSSV</dt>
+                      <dd>{app.studentId}</dd>
                     </div>
                     <div>
-                      <span className="font-code text-xs font-bold uppercase text-muted">Khoa / Viện</span>
-                      <p className="mt-1 text-ink">{app.faculty || '—'}</p>
+                      <dt>Ban mong muốn</dt>
+                      <dd>{app.desiredDepartment?.name ?? 'Chưa chọn'}</dd>
                     </div>
                     <div>
-                      <span className="font-code text-xs font-bold uppercase text-muted">Chuyên ngành</span>
-                      <p className="mt-1 text-ink">{app.major || '—'}</p>
+                      <dt>Khoa / Viện</dt>
+                      <dd>{app.faculty || '—'}</dd>
                     </div>
                     <div>
-                      <span className="font-code text-xs font-bold uppercase text-muted">Niên khóa</span>
-                      <p className="mt-1 text-ink">{app.cohort || '—'}</p>
+                      <dt>Chuyên ngành</dt>
+                      <dd>{app.major || '—'}</dd>
                     </div>
                     <div>
-                      <span className="font-code text-xs font-bold uppercase text-muted">Ban mong muốn</span>
-                      <p className="mt-1 font-bold text-apc-blue">
-                        {app.desiredDepartment?.name ?? 'Chưa chọn'}
-                      </p>
+                      <dt>Niên khóa</dt>
+                      <dd>{app.cohort || '—'}</dd>
                     </div>
-                  </div>
+                    <div className="col-span-full">
+                      <dt>Kỹ năng sở trường</dt>
+                      <dd className="whitespace-pre-line">{app.skills || '—'}</dd>
+                    </div>
+                    <div className="col-span-full">
+                      <dt>Kinh nghiệm & Dự án</dt>
+                      <dd className="whitespace-pre-line">{app.experience || '—'}</dd>
+                    </div>
+                  </dl>
+                </AdminPanel>
 
-                  {/* Kỹ năng & Kinh nghiệm */}
-                  <div className="mt-6 border-t-2 border-ink pt-6 space-y-4">
-                    <div>
-                      <span className="font-code text-xs font-bold uppercase text-muted">Kỹ năng sở trường</span>
-                      <p className="mt-1 whitespace-pre-line text-sm text-ink">{app.skills || '—'}</p>
-                    </div>
-                    <div>
-                      <span className="font-code text-xs font-bold uppercase text-muted">Kinh nghiệm & Dự án</span>
-                      <p className="mt-1 whitespace-pre-line text-sm text-ink">{app.experience || '—'}</p>
-                    </div>
-                  </div>
-                </div>
-
-                {/* 2. Câu hỏi bổ sung của đợt tuyển */}
-                <div className="rounded-[20px] bg-soft p-8">
-                  <h2 className="font-display text-xl font-bold text-ink">
-                    2. Câu hỏi bổ sung của đợt tuyển
-                  </h2>
+                <AdminPanel>
+                  <h2 className="admin-h2">Câu hỏi bổ sung của đợt tuyển</h2>
                   {app.recruitmentRound.questions && app.recruitmentRound.questions.length > 0 ? (
-                    <div className="mt-6 space-y-6">
+                    <ol className="divide-y divide-[#d5dde8]">
                       {app.recruitmentRound.questions.map((q, idx) => (
-                        <div
-                          key={q.id}
-                          className="rounded-xl border-2 border-ink bg-paper p-5"
-                        >
-                          <div className="flex flex-wrap items-center justify-between gap-2">
-                            <span className="font-code text-xs font-bold text-muted">
-                              Câu hỏi {idx + 1} &bull; {QUESTION_TYPE_LABELS[q.type] ?? q.type}
-                            </span>
-                            {q.required && (
-                              <span className="rounded bg-apc-red/10 px-2 py-0.5 text-[11px] font-bold text-apc-red">
-                                Bắt buộc
-                              </span>
-                            )}
-                          </div>
-                          <h3 className="mt-2 text-base font-bold text-ink">{q.label}</h3>
-                          <div className="mt-3 rounded-lg bg-soft/60 p-4">
-                            <span className="block font-code text-xs font-bold uppercase text-muted mb-1">
-                              Câu trả lời của ứng viên:
-                            </span>
-                            {renderAnswer(q, app.answers)}
-                          </div>
-                        </div>
+                        <li key={q.id} className="px-3 py-2">
+                          <h3 className="font-bold">
+                            Câu {idx + 1}: {q.label}
+                          </h3>
+                          <p className="text-[13px] text-muted">
+                            {QUESTION_TYPE_LABELS[q.type] ?? q.type}
+                            {q.required && ' · Bắt buộc'}
+                          </p>
+                          <div className="mt-1">{renderAnswer(q, app.answers)}</div>
+                        </li>
                       ))}
-                    </div>
+                    </ol>
                   ) : (
-                    <p className="mt-4 text-sm text-muted">
-                      Đợt tuyển này không cấu hình câu hỏi bổ sung nào.
-                    </p>
+                    <p className="admin-body text-muted">Đợt tuyển này không cấu hình câu hỏi bổ sung nào.</p>
                   )}
-                </div>
-
-                {/* 3. Lịch sử thay đổi trạng thái (Timeline) */}
-                <div className="rounded-[20px] bg-soft p-8">
-                  <h2 className="font-display text-xl font-bold text-ink">
-                    3. Lịch sử thay đổi trạng thái
-                  </h2>
-                  {app.statusHistories && app.statusHistories.length > 0 ? (
-                    <div className="mt-6 space-y-4">
-                      {app.statusHistories.map((hist) => (
-                        <div
-                          key={hist.id}
-                          className="relative flex items-start gap-4 rounded-xl border-2 border-ink bg-paper p-4"
-                        >
-                          <div className="mt-1 flex h-7 w-7 flex-shrink-0 items-center justify-center rounded-full bg-apc-blue text-xs font-bold text-paper">
-                            &bull;
-                          </div>
-                          <div className="min-w-0 flex-1">
-                            <div className="flex flex-wrap items-center gap-2">
-                              <span className="text-xs font-bold uppercase text-muted">
-                                {STATUS_CONFIG[hist.fromStatus]?.label ?? hist.fromStatus}
-                              </span>
-                              <span className="text-muted">&rarr;</span>
-                              <span
-                                className={`rounded px-2 py-0.5 text-xs font-bold ${
-                                  STATUS_CONFIG[hist.toStatus]?.badgeClass ?? 'bg-soft text-ink'
-                                }`}
-                              >
-                                {STATUS_CONFIG[hist.toStatus]?.label ?? hist.toStatus}
-                              </span>
-                            </div>
-                            {hist.reason && (
-                              <p className="mt-2 text-sm text-ink">
-                                <span className="font-bold text-muted">Lý do: </span>
-                                {hist.reason}
-                              </p>
-                            )}
-                            <div className="mt-2 flex items-center gap-2 text-xs text-muted">
-                              <span>Bởi: <strong className="text-ink">{hist.changedBy?.fullName ?? 'Ứng viên'}</strong></span>
-                              <span>&bull;</span>
-                              <span>{formatDateTime(hist.changedAt)}</span>
-                            </div>
-                          </div>
-                        </div>
-                      ))}
-                    </div>
-                  ) : (
-                    <p className="mt-4 text-sm text-muted">
-                      Chưa có thay đổi trạng thái nào được ghi nhận.
-                    </p>
-                  )}
-                </div>
+                </AdminPanel>
               </div>
 
-              {/* Cột phải: Ghi chú nội bộ & Thao tác chuyển trạng thái */}
-              <div className="space-y-10">
-                {/* Khung Hành động Chuyển trạng thái */}
-                <div className="rounded-[20px] border-2 border-ink bg-paper p-6">
-                  <h2 className="font-display text-lg font-bold text-ink">
-                    Thao tác xét duyệt
-                  </h2>
-                  <p className="mt-1 text-xs text-muted">
-                    {STATUS_CONFIG[app.status]?.desc}
-                  </p>
+              {/* Cột phải: thao tác xét duyệt, ghi chú, lịch sử */}
+              <div className="min-w-0">
+                <AdminPanel>
+                  <h2 className="admin-h2">Thao tác xét duyệt</h2>
+                  <div className="admin-body flex flex-col gap-3">
+                    <p className="text-muted">{STATUS_CONFIG[app.status]?.desc}</p>
 
-                  <div className="mt-6 flex flex-col gap-3">
-                    {/* Trạng thái NEW */}
-                    {app.status === 'NEW' && (
-                      <>
-                        <button
-                          type="button"
-                          onClick={() => setTargetStatus('REVIEWING')}
-                          className={buttonClass('primary')}
-                        >
-                          Đưa vào xét duyệt &rarr;
-                        </button>
+                    {/* NEW và REVIEWING: mọi quản lý đi được bước kế; chốt kết quả và rút đơn chỉ BOARD */}
+                    {(['NEW', 'REVIEWING'].includes(app.status) || (app.status === 'INTERVIEW' && isBoard)) && (
+                      <div className="flex flex-wrap gap-2">
+                        {app.status === 'NEW' && (
+                          <Button onClick={() => setTargetStatus('REVIEWING')}>Đưa vào xét duyệt</Button>
+                        )}
+                        {app.status === 'REVIEWING' && (
+                          <Button onClick={() => setTargetStatus('INTERVIEW')}>Mời phỏng vấn</Button>
+                        )}
+                        {isBoard && app.status !== 'NEW' && (
+                          <>
+                            <Button
+                              variant={app.status === 'INTERVIEW' ? 'primary' : 'outline'}
+                              onClick={() => setTargetStatus('ACCEPTED')}
+                            >
+                              {app.status === 'INTERVIEW' ? 'Chốt Đã chấp nhận' : 'Chấp nhận ứng viên'}
+                            </Button>
+                            <Button variant="outline" onClick={() => setTargetStatus('REJECTED')}>
+                              Không chấp nhận
+                            </Button>
+                          </>
+                        )}
                         {isBoard && (
-                          <button
-                            type="button"
-                            onClick={() => setTargetStatus('WITHDRAWN')}
-                            className={buttonClass('outline')}
-                          >
+                          <Button variant="outline" onClick={() => setTargetStatus('WITHDRAWN')}>
                             Rút đơn ứng viên
-                          </button>
+                          </Button>
                         )}
-                      </>
+                      </div>
                     )}
-
-                    {/* Trạng thái REVIEWING */}
-                    {app.status === 'REVIEWING' && (
-                      <>
-                        <button
-                          type="button"
-                          onClick={() => setTargetStatus('INTERVIEW')}
-                          className={buttonClass('primary')}
-                        >
-                          Mời phỏng vấn &rarr;
-                        </button>
-                        {isBoard && (
-                          <>
-                            <button
-                              type="button"
-                              onClick={() => setTargetStatus('ACCEPTED')}
-                              className="rounded-xl bg-emerald-600 px-5 py-3 font-bold text-paper transition-transform active:translate-y-1 hover:bg-emerald-700"
-                            >
-                              Chấp nhận ứng viên
-                            </button>
-                            <button
-                              type="button"
-                              onClick={() => setTargetStatus('REJECTED')}
-                              className="rounded-xl border-2 border-apc-red bg-paper px-5 py-3 font-bold text-apc-red transition-transform active:translate-y-1 hover:bg-apc-red hover:text-paper"
-                            >
-                              Không chấp nhận
-                            </button>
-                            <button
-                              type="button"
-                              onClick={() => setTargetStatus('WITHDRAWN')}
-                              className={buttonClass('outline')}
-                            >
-                              Rút đơn ứng viên
-                            </button>
-                          </>
-                        )}
-                      </>
-                    )}
-
-                    {/* Trạng thái INTERVIEW */}
-                    {app.status === 'INTERVIEW' && (
-                      <>
-                        {isBoard ? (
-                          <>
-                            <button
-                              type="button"
-                              onClick={() => setTargetStatus('ACCEPTED')}
-                              className="rounded-xl bg-emerald-600 px-5 py-3 font-bold text-paper transition-transform active:translate-y-1 hover:bg-emerald-700"
-                            >
-                              Chốt Đã chấp nhận
-                            </button>
-                            <button
-                              type="button"
-                              onClick={() => setTargetStatus('REJECTED')}
-                              className="rounded-xl border-2 border-apc-red bg-paper px-5 py-3 font-bold text-apc-red transition-transform active:translate-y-1 hover:bg-apc-red hover:text-paper"
-                            >
-                              Không chấp nhận
-                            </button>
-                            <button
-                              type="button"
-                              onClick={() => setTargetStatus('WITHDRAWN')}
-                              className={buttonClass('outline')}
-                            >
-                              Rút đơn ứng viên
-                            </button>
-                          </>
-                        ) : (
-                          <div className="rounded-xl bg-soft p-4 text-xs font-semibold text-muted">
-                            Hồ sơ đã được xếp lịch phỏng vấn. Chỉ Ban Chủ nhiệm mới có quyền chốt kết quả tuyển chọn.
-                          </div>
-                        )}
-                      </>
+                    {app.status === 'INTERVIEW' && !isBoard && (
+                      <p>Hồ sơ đã được xếp lịch phỏng vấn. Chỉ Ban Chủ nhiệm mới có quyền chốt kết quả tuyển chọn.</p>
                     )}
 
                     {/* Trạng thái ACCEPTED: Chuyển thành viên (R6, FLOW-08, BR-06) */}
                     {convertAction === 'ALREADY_CONVERTED' && (
-                      <div className="rounded-xl border-2 border-emerald-600 bg-emerald-50 p-4">
-                        <div className="flex items-center justify-between">
-                          <span className="rounded-full bg-emerald-200 px-2.5 py-0.5 text-xs font-bold text-emerald-900">
-                            Đã tạo tài khoản thành viên
-                          </span>
-                          {app.convertedAt && (
-                            <span className="text-[11px] text-muted">
-                              {formatDateTime(app.convertedAt)}
-                            </span>
-                          )}
-                        </div>
-                        <p className="mt-2 text-sm font-semibold text-ink">
-                          Tài khoản:{' '}
-                          <strong className="font-mono text-apc-blue">
-                            @{app.convertedUser?.username ?? '—'}
-                          </strong>
+                      <div>
+                        <p className="font-bold">
+                          Đã tạo tài khoản thành viên{app.convertedAt && ` lúc ${formatDateTime(app.convertedAt)}`}
+                        </p>
+                        <p className="[overflow-wrap:anywhere]">
+                          @{app.convertedUser?.username ?? '—'}
                           {app.convertedUser?.fullName && ` (${app.convertedUser.fullName})`}
                         </p>
-                        <div className="mt-3">
-                          <Link
-                            to={`/admin/members/${app.convertedUserId}`}
-                            className="inline-flex items-center gap-1 text-xs font-bold text-apc-blue hover:underline"
-                          >
-                            Xem trang chi tiết thành viên &rarr;
-                          </Link>
-                        </div>
+                        <Link to={`/admin/members/${app.convertedUserId}`} className="font-bold text-apc-blue hover:underline">
+                          Xem trang chi tiết thành viên
+                        </Link>
                       </div>
                     )}
 
                     {convertAction === 'CAN_CONVERT' && (
-                      <div className="rounded-xl border-2 border-emerald-600 bg-emerald-50 p-4">
-                        <span className="rounded-full bg-emerald-200 px-2.5 py-0.5 text-xs font-bold text-emerald-900">
-                          TRÚNG TUYỂN
-                        </span>
-                        <h3 className="mt-2 text-sm font-bold text-ink">
-                          Chuyển thành viên chính thức
-                        </h3>
-                        <p className="mt-1 text-xs text-muted">
-                          Hồ sơ đã được chấp nhận. BCN có thể tạo tài khoản thành viên và phân ban chính thức.
-                        </p>
-                        <button
-                          type="button"
-                          onClick={() => setConvertModalOpen(true)}
-                          className="mt-3 w-full rounded-xl bg-emerald-600 px-4 py-2.5 font-bold text-paper transition-transform active:translate-y-1 hover:bg-emerald-700"
-                        >
-                          Tạo tài khoản thành viên &rarr;
-                        </button>
+                      <div>
+                        <Button onClick={() => setConvertModalOpen(true)}>Tạo tài khoản thành viên</Button>
                       </div>
                     )}
 
-                    {convertAction === 'BOARD_ONLY' && (
-                      <div className="rounded-xl bg-soft p-4 text-center">
-                        <span className="font-bold text-ink">Hồ sơ đã chấp nhận</span>
-                        <p className="mt-1 text-xs text-muted">
-                          Hồ sơ đã trúng tuyển. Ban Chủ nhiệm sẽ tạo tài khoản thành viên chính thức.
-                        </p>
-                      </div>
-                    )}
+                    {convertAction === 'BOARD_ONLY' && <p>Ban Chủ nhiệm sẽ tạo tài khoản thành viên chính thức.</p>}
 
                     {/* Trạng thái kết thúc: REJECTED, WITHDRAWN */}
-                    {['REJECTED', 'WITHDRAWN'].includes(app.status) && (
-                      <div className="rounded-xl bg-soft p-4 text-center">
-                        <span className="font-bold text-ink">Hồ sơ đã kết thúc</span>
-                        <p className="mt-1 text-xs text-muted">
-                          Hồ sơ đang ở trạng thái cuối cùng, không thể chuyển đổi trạng thái thêm nữa.
-                        </p>
-                      </div>
-                    )}
+                    {['REJECTED', 'WITHDRAWN'].includes(app.status) && <p>Không thể chuyển trạng thái thêm nữa.</p>}
                   </div>
-                </div>
+                </AdminPanel>
 
-                {/* Khung Ghi chú nội bộ & Đánh giá */}
                 <InternalNoteCard
                   key={app.id + app.updatedAt}
                   app={app}
@@ -502,6 +291,30 @@ export function AdminApplicationDetailPage() {
                   applicationId={applicationId!}
                   onReload={reload}
                 />
+
+                <AdminPanel>
+                  <h2 className="admin-h2">Lịch sử thay đổi trạng thái</h2>
+                  {app.statusHistories && app.statusHistories.length > 0 ? (
+                    <ul className="divide-y divide-[#d5dde8]">
+                      {app.statusHistories.map((hist) => (
+                        <li key={hist.id} className="px-3 py-2">
+                          <p>
+                            {STATUS_CONFIG[hist.fromStatus]?.label ?? hist.fromStatus} &rarr;{' '}
+                            <span className={`admin-badge ${STATUS_CONFIG[hist.toStatus]?.badgeClass ?? ''}`}>
+                              {STATUS_CONFIG[hist.toStatus]?.label ?? hist.toStatus}
+                            </span>
+                          </p>
+                          {hist.reason && <p className="[overflow-wrap:anywhere]">Lý do: {hist.reason}</p>}
+                          <p className="text-[13px] text-muted">
+                            {hist.changedBy?.fullName ?? 'Ứng viên'} · {formatDateTime(hist.changedAt)}
+                          </p>
+                        </li>
+                      ))}
+                    </ul>
+                  ) : (
+                    <p className="admin-body text-muted">Chưa có thay đổi trạng thái nào được ghi nhận.</p>
+                  )}
+                </AdminPanel>
               </div>
             </div>
 
@@ -585,7 +398,7 @@ export function AdminApplicationDetailPage() {
                 }}
               />
             )}
-          </div>
+          </>
         )}
       </AsyncState>
     </main>
@@ -635,56 +448,44 @@ function InternalNoteCard({
   }
 
   return (
-    <div className="rounded-[20px] bg-soft p-6">
-      <div className="flex items-center justify-between">
-        <h2 className="font-display text-lg font-bold text-ink">Ghi chú nội bộ</h2>
-        <span className="font-code text-[11px] font-bold uppercase text-apc-red">Nội bộ APC</span>
-      </div>
-      <p className="mt-1 text-xs text-muted">
-        Ghi chú này tuyệt đối không hiển thị cho ứng viên khi tra cứu.
-      </p>
-
-      {noteSuccess && (
-        <div className="mt-4 rounded-lg bg-emerald-100 p-3 text-xs font-bold text-emerald-800">
-          Ghi chú đã được lưu thành công!
+    <AdminPanel>
+      <h2 className="admin-h2">Ghi chú nội bộ</h2>
+      <div className="admin-body flex flex-col gap-2">
+        {noteSuccess && (
+          <p role="status" className="admin-note">
+            Ghi chú đã được lưu thành công!
+          </p>
+        )}
+        {noteError && (
+          <p role="alert" className="admin-note admin-note-red">
+            {noteError}
+          </p>
+        )}
+        <label className={labelClass}>
+          Không hiển thị cho ứng viên khi tra cứu
+          <textarea
+            rows={4}
+            value={internalNote}
+            onChange={(e) => setInternalNote(e.target.value)}
+            placeholder="Ghi nhận xét, đánh giá phỏng vấn, điểm mạnh, điểm yếu của ứng viên..."
+            className={inputClass}
+          />
+        </label>
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <p className="text-[13px] text-muted">
+            {app.reviewedBy && (
+              <>
+                Duyệt lần cuối: {app.reviewedBy.fullName}
+                {app.reviewedAt && ` (${formatDateTime(app.reviewedAt)})`}
+              </>
+            )}
+          </p>
+          <Button variant="outline" onClick={handleSaveNote} disabled={savingNote}>
+            {savingNote ? 'Đang lưu...' : 'Lưu ghi chú'}
+          </Button>
         </div>
-      )}
-
-      {noteError && (
-        <div className="mt-4 rounded-lg bg-apc-red-pale p-3 text-xs font-bold text-apc-red">
-          {noteError}
-        </div>
-      )}
-
-      <div className="mt-4">
-        <textarea
-          rows={5}
-          value={internalNote}
-          onChange={(e) => setInternalNote(e.target.value)}
-          placeholder="Ghi nhận xét, đánh giá phỏng vấn, điểm mạnh, điểm yếu của ứng viên..."
-          className="w-full rounded-xl border-2 border-ink bg-paper p-3 text-sm text-ink focus:outline-none focus:ring-2 focus:ring-apc-blue"
-        />
       </div>
-
-      <div className="mt-4 flex items-center justify-between">
-        <div className="text-[11px] text-muted">
-          {app.reviewedBy && (
-            <span>
-              Duyệt lần cuối: <strong>{app.reviewedBy.fullName}</strong>
-              {app.reviewedAt && ` (${formatDateTime(app.reviewedAt)})`}
-            </span>
-          )}
-        </div>
-        <button
-          type="button"
-          onClick={handleSaveNote}
-          disabled={savingNote}
-          className={buttonClass('primary')}
-        >
-          {savingNote ? 'Đang lưu...' : 'Lưu ghi chú'}
-        </button>
-      </div>
-    </div>
+    </AdminPanel>
   )
 }
 
@@ -731,6 +532,14 @@ function ConvertMemberModal({
     // Xóa mật khẩu tạm khỏi component state, không lưu vào local storage (STATE-03)
     setResult(null)
     onClose()
+    if (result) onSuccess()
+  }
+
+  /** Đóng bằng ×, Esc hoặc bấm ra ngoài: không đóng khi đang gửi; mật khẩu tạm chỉ hiện một lần nên hỏi lại. */
+  function requestClose() {
+    if (submitting) return
+    if (result?.temporaryPassword && !window.confirm('Mật khẩu tạm chỉ hiện một lần. Bạn đã lưu lại và muốn đóng?')) return
+    handleCloseModal()
   }
 
   async function handleSubmit(e: React.FormEvent) {
@@ -785,279 +594,172 @@ function ConvertMemberModal({
   }
 
   return (
-    <div
-      role="dialog"
-      aria-modal="true"
-      className="fixed inset-0 z-50 flex items-center justify-center bg-ink/60 p-4"
-    >
-      <div className="relative w-full max-w-lg rounded-2xl border-2 border-ink bg-paper p-6 text-ink">
-        {result ? (
-          /* Màn hình kết quả */
-          result.alreadyConverted ? (
-            <div className="space-y-5">
-              <div className="rounded-xl border-2 border-ink bg-soft p-5">
-                <span className="font-code text-xs font-bold uppercase text-muted">
-                  Thông báo
-                </span>
-                <h3 className="mt-1 font-display text-lg font-bold text-ink">
-                  Hồ sơ này đã được chuyển thành viên trước đó
-                </h3>
-                <p className="mt-2 text-sm text-ink">
-                  Tài khoản:{' '}
-                  <strong className="font-mono text-apc-blue">
-                    @{result.user.username}
-                  </strong>{' '}
-                  ({result.user.fullName})
-                </p>
-              </div>
-              <div className="flex flex-wrap items-center justify-end gap-3">
-                <Link
-                  to={`/admin/members/${result.user.id}`}
-                  className={buttonClass('primary')}
-                >
-                  Xem trang chi tiết thành viên &rarr;
-                </Link>
-                <button
-                  type="button"
-                  onClick={() => {
-                    handleCloseModal()
-                    onSuccess()
-                  }}
-                  className={buttonClass('outline')}
-                >
-                  Đóng
-                </button>
-              </div>
+    <AdminModal narrow title="Xác nhận tạo thành viên" onClose={requestClose}>
+      {result ? (
+        <>
+          {result.alreadyConverted ? (
+            <div className="admin-note admin-note-gold">
+              <p>Hồ sơ này đã được chuyển thành viên trước đó.</p>
+              <p>
+                Tài khoản: @{result.user.username} ({result.user.fullName})
+              </p>
             </div>
           ) : (
             /* STATE-03: Hiện mật khẩu tạm một lần duy nhất */
-            <div className="space-y-5">
-              <div className="rounded-xl border-2 border-emerald-600 bg-emerald-50 p-4">
-                <div className="flex items-center gap-2 text-emerald-800">
-                  <span className="text-base font-bold">✓</span>
-                  <h3 className="font-display text-base font-bold">
-                    Tạo tài khoản thành viên thành công!
-                  </h3>
-                </div>
-                <p className="mt-1 text-xs text-emerald-900">
-                  Thành viên <strong>{result.user.fullName}</strong> (@{result.user.username}) đã được tạo ở trạng thái Chờ kích hoạt.
+            <>
+              <p className="admin-note">
+                Tạo tài khoản thành viên thành công! {result.user.fullName} (@{result.user.username}) đang ở trạng thái Chờ kích
+                hoạt.
+              </p>
+              <div role="status" className="rounded-md bg-ink p-4 text-paper">
+                <p className="text-[13px] font-bold text-apc-gold-soft">Mật khẩu tạm, chỉ hiển thị một lần duy nhất</p>
+                <p className="mt-2">
+                  Tên đăng nhập: <strong>@{result.user.username}</strong>
                 </p>
-              </div>
-
-              {/* Mật khẩu tạm STATE-03 */}
-              <div role="status" className="rounded-2xl border-2 border-ink bg-ink p-5 text-paper">
-                <p className="font-code text-xs font-bold text-apc-gold">
-                  <span aria-hidden>{'// '}</span>mật khẩu tạm — chỉ hiển thị một lần duy nhất
-                </p>
-                <div className="mt-2 text-xs text-paper/80">
-                  Tên đăng nhập: <strong className="font-mono text-paper">@{result.user.username}</strong>
-                </div>
-
-                <div className="mt-3 flex items-center justify-between gap-3 rounded-lg border border-paper/20 bg-paper/10 p-3">
-                  <span className="select-all font-mono text-xl font-bold tracking-wider text-paper">
-                    {result.temporaryPassword}
-                  </span>
-                  <button
-                    type="button"
-                    onClick={handleCopyPassword}
-                    className="rounded-lg border-2 border-paper bg-paper px-3 py-1.5 font-display text-xs font-bold text-ink transition-transform active:translate-y-0.5 hover:bg-soft"
-                  >
+                <p className="mt-1 select-all break-all font-code text-[22px] font-bold tracking-wide">{result.temporaryPassword}</p>
+                <div className="mt-3 flex flex-wrap gap-2">
+                  <Button variant="light" onClick={handleCopyPassword}>
                     {copiedPassword ? '✓ Đã chép' : 'Sao chép mật khẩu'}
-                  </button>
+                  </Button>
+                  <Button variant="light" onClick={handleCopyCredentials}>
+                    {copiedCredentials ? '✓ Đã chép thông tin đăng nhập' : 'Sao chép thông tin đăng nhập'}
+                  </Button>
                 </div>
+                <p className="mt-3 text-paper/80">
+                  Mật khẩu hết hạn sau 72 giờ. Hãy gửi thông tin này cho thành viên qua kênh nội bộ an toàn.
+                </p>
+              </div>
+            </>
+          )}
+          <div className="admin-actions mt-2">
+            <Link to={`/admin/members/${result.user.id}`} className={buttonClass(result.alreadyConverted ? 'primary' : 'outline')}>
+              {result.alreadyConverted ? 'Xem trang chi tiết thành viên' : 'Mở trang chi tiết thành viên'}
+            </Link>
+            <Button variant={result.alreadyConverted ? 'outline' : 'primary'} onClick={handleCloseModal}>
+              {result.alreadyConverted ? 'Đóng' : 'Đã lưu thông tin & Đóng'}
+            </Button>
+          </div>
+        </>
+      ) : (
+        /* Form chuyển thành viên */
+        <form onSubmit={handleSubmit} noValidate>
+          {/* Cảnh báo trùng thành viên */}
+          {error && (
+            <div role="alert" className="admin-note admin-note-red">
+              <p>{error.message}</p>
+              {error.existingUserId && (
+                <Link to={`/admin/members/${error.existingUserId}`} className="underline">
+                  Mở hồ sơ thành viên trùng khớp
+                </Link>
+              )}
+            </div>
+          )}
 
-                <div className="mt-3">
+          <AdminPanel>
+            <h2 className="admin-h2">Thông tin kiểm tra ứng viên</h2>
+            <dl className="admin-body admin-fields">
+              <div>
+                <dt>Họ và tên</dt>
+                <dd>{app.applicantName}</dd>
+              </div>
+              <div>
+                <dt>MSSV</dt>
+                <dd>{app.studentId}</dd>
+              </div>
+              <div>
+                <dt>Email</dt>
+                <dd>{app.applicantEmail}</dd>
+              </div>
+              <div>
+                <dt>Khoa / Ngành</dt>
+                <dd>
+                  {app.faculty || '—'} {app.major ? `(${app.major})` : ''}
+                </dd>
+              </div>
+              <div>
+                <dt>Ban chuyên môn nguyện vọng</dt>
+                <dd>{app.desiredDepartment?.name ?? 'Chưa chọn'}</dd>
+              </div>
+            </dl>
+          </AdminPanel>
+
+          <AdminPanel>
+            <h2 className="admin-h2">Tài khoản thành viên</h2>
+            <div className="admin-body admin-form">
+              <div className="flex min-w-0 flex-col gap-1">
+                <div className="flex items-center justify-between gap-2">
+                  <label htmlFor="convert-username" className={labelClass}>
+                    Tên đăng nhập (username)
+                  </label>
                   <button
                     type="button"
-                    onClick={handleCopyCredentials}
-                    className="w-full rounded-lg border-2 border-apc-gold bg-apc-gold/20 px-3 py-2 font-display text-xs font-bold text-apc-gold transition-colors hover:bg-apc-gold/30 active:translate-y-0.5"
+                    onClick={handleResetSuggestion}
+                    disabled={suggestion.loading || submitting}
+                    className="text-[13px] font-bold text-apc-blue hover:underline"
                   >
-                    {copiedCredentials ? '✓ Đã chép thông tin đăng nhập' : 'Sao chép thông tin đăng nhập'}
+                    {suggestion.loading ? 'Đang gợi ý...' : 'Lấy lại gợi ý'}
                   </button>
                 </div>
-
-                <div className="mt-4 rounded-lg bg-apc-red/20 p-3 text-xs leading-relaxed text-paper">
-                  <strong className="text-apc-gold">Cảnh báo bảo mật:</strong> Mật khẩu tạm thời chỉ hiển thị một lần duy nhất và hết hạn sau 72 giờ. Hãy gửi thông tin này cho thành viên qua kênh nội bộ an toàn.
-                </div>
-              </div>
-
-              <div className="flex flex-wrap items-center justify-between gap-3 pt-2">
-                <Link
-                  to={`/admin/members/${result.user.id}`}
-                  className="text-xs font-bold text-apc-blue hover:underline"
-                >
-                  Mở trang chi tiết thành viên &rarr;
-                </Link>
-                <button
-                  type="button"
-                  onClick={() => {
-                    handleCloseModal()
-                    onSuccess()
-                  }}
-                  className={buttonClass('primary')}
-                >
-                  Đã lưu thông tin & Đóng
-                </button>
-              </div>
-            </div>
-          )
-        ) : (
-          /* Form chuyển thành viên */
-          <form onSubmit={handleSubmit} noValidate className="space-y-5">
-            <div className="flex items-start justify-between border-b-2 border-ink pb-4">
-              <div>
-                <h2 className="mt-1 font-display text-2xl font-extrabold text-ink">
-                  Xác nhận tạo thành viên
-                </h2>
-              </div>
-              <button
-                type="button"
-                onClick={handleCloseModal}
-                disabled={submitting}
-                className="rounded-lg p-1 text-muted hover:text-ink"
-                aria-label="Đóng"
-              >
-                ✕
-              </button>
-            </div>
-
-            {/* Thông tin kiểm tra ứng viên */}
-            <div className="rounded-xl border-2 border-ink bg-soft p-4">
-              <span className="font-code text-xs font-bold uppercase text-muted">
-                Thông tin kiểm tra ứng viên
-              </span>
-              <div className="mt-2 grid grid-cols-2 gap-2 text-xs">
-                <div>
-                  <span className="text-muted">Họ và tên:</span>{' '}
-                  <strong className="text-ink">{app.applicantName}</strong>
-                </div>
-                <div>
-                  <span className="text-muted">MSSV:</span>{' '}
-                  <strong className="font-mono text-ink">{app.studentId}</strong>
-                </div>
-                <div className="col-span-2">
-                  <span className="text-muted">Email:</span>{' '}
-                  <strong className="text-ink">{app.applicantEmail}</strong>
-                </div>
-                <div className="col-span-2">
-                  <span className="text-muted">Khoa / Ngành:</span>{' '}
-                  <span className="text-ink">
-                    {app.faculty || '—'} {app.major ? `(${app.major})` : ''}
-                  </span>
-                </div>
-                <div className="col-span-2">
-                  <span className="text-muted">Ban chuyên môn nguyện vọng:</span>{' '}
-                  <strong className="text-apc-blue">
-                    {app.desiredDepartment?.name ?? 'Chưa chọn'}
-                  </strong>
-                </div>
-              </div>
-            </div>
-
-            {/* Input tên đăng nhập */}
-            <div className="space-y-1">
-              <div className="flex items-center justify-between">
-                <label htmlFor="convert-username" className={labelClass}>
-                  Tên đăng nhập (username)
-                </label>
-                <button
-                  type="button"
-                  onClick={handleResetSuggestion}
-                  disabled={suggestion.loading || submitting}
-                  className="font-code text-xs font-bold text-apc-blue hover:underline"
-                >
-                  {suggestion.loading ? 'Đang gợi ý...' : 'Lấy lại gợi ý'}
-                </button>
-              </div>
-              <input
-                id="convert-username"
-                type="text"
-                value={username}
-                onChange={(e) => setCustomUsername(e.target.value.toLowerCase())}
-                placeholder="vd: nguyen.van.a"
-                pattern="^[a-z0-9._-]+$"
-                className={inputClass}
-                required
-                disabled={submitting}
-              />
-              {error?.fields?.username?.map((msg) => (
-                <p key={msg} className="text-xs font-bold text-apc-red">
-                  {msg}
-                </p>
-              ))}
-              <p className="text-[11px] text-muted">
-                3–50 ký tự, chữ thường không dấu, số, dấu chấm, gạch dưới, gạch ngang.
-              </p>
-            </div>
-
-            {/* Select Ban chính thức */}
-            <div className="space-y-1">
-              <label htmlFor="convert-dept" className={labelClass}>
-                Ban chuyên môn chính thức
-              </label>
-              <select
-                id="convert-dept"
-                value={departmentId}
-                onChange={(e) => setDepartmentId(e.target.value)}
-                className={inputClass}
-                disabled={submitting || departments.loading}
-              >
-                <option value="">Chưa phân ban</option>
-                {departments.data?.map((dept) => (
-                  <option key={dept.id} value={dept.id}>
-                    {dept.name}
-                  </option>
+                <input
+                  id="convert-username"
+                  type="text"
+                  value={username}
+                  onChange={(e) => setCustomUsername(e.target.value.toLowerCase())}
+                  placeholder="vd: nguyen.van.a"
+                  pattern="^[a-z0-9._-]+$"
+                  className={inputClass}
+                  aria-invalid={!!error?.fields?.username}
+                  required
+                  disabled={submitting}
+                />
+                {error?.fields?.username?.map((msg) => (
+                  <p key={msg} className="font-bold text-apc-red">
+                    {msg}
+                  </p>
                 ))}
-              </select>
-              {error?.fields?.departmentId?.map((msg) => (
-                <p key={msg} className="text-xs font-bold text-apc-red">
-                  {msg}
+                <p className="text-[13px] text-muted">
+                  3–50 ký tự, chữ thường không dấu, số, dấu chấm, gạch dưới, gạch ngang.
                 </p>
-              ))}
-              <p className="text-[11px] text-muted">
-                Danh sách các ban đang hoạt động (ACTIVE).
-              </p>
-            </div>
-
-            {/* Cảnh báo trùng thành viên */}
-            {error && (
-              <div className="rounded-xl border-2 border-apc-red bg-apc-red/10 p-4 text-xs font-bold text-apc-red">
-                <p>{error.message}</p>
-                {error.existingUserId && (
-                  <div className="mt-2">
-                    <Link
-                      to={`/admin/members/${error.existingUserId}`}
-                      className="inline-flex items-center gap-1 font-bold text-apc-blue underline hover:opacity-80"
-                    >
-                      Mở hồ sơ thành viên trùng khớp &rarr;
-                    </Link>
-                  </div>
-                )}
               </div>
-            )}
 
-            {/* Nút hành động */}
-            <div className="flex flex-wrap items-center justify-end gap-3 border-t-2 border-ink pt-4">
-              <button
-                type="button"
-                onClick={handleCloseModal}
-                disabled={submitting}
-                className={buttonClass('outline')}
-              >
-                Hủy
-              </button>
-              <button
-                type="submit"
-                disabled={submitting || !username.trim()}
-                className={buttonClass('primary')}
-              >
-                {submitting ? 'Đang tạo...' : 'Xác nhận tạo tài khoản'}
-              </button>
+              <div className="flex min-w-0 flex-col gap-1">
+                <label htmlFor="convert-dept" className={labelClass}>
+                  Ban chuyên môn chính thức
+                </label>
+                <select
+                  id="convert-dept"
+                  value={departmentId}
+                  onChange={(e) => setDepartmentId(e.target.value)}
+                  className={inputClass}
+                  aria-invalid={!!error?.fields?.departmentId}
+                  disabled={submitting || departments.loading}
+                >
+                  <option value="">Chưa phân ban</option>
+                  {departments.data?.map((dept) => (
+                    <option key={dept.id} value={dept.id}>
+                      {dept.name}
+                    </option>
+                  ))}
+                </select>
+                {error?.fields?.departmentId?.map((msg) => (
+                  <p key={msg} className="font-bold text-apc-red">
+                    {msg}
+                  </p>
+                ))}
+              </div>
             </div>
-          </form>
-        )}
-      </div>
-    </div>
+          </AdminPanel>
+
+          <div className="admin-actions mt-2">
+            <Button type="button" variant="outline" onClick={handleCloseModal} disabled={submitting}>
+              Hủy
+            </Button>
+            <Button type="submit" disabled={submitting || !username.trim()}>
+              {submitting ? 'Đang tạo...' : 'Xác nhận tạo tài khoản'}
+            </Button>
+          </div>
+        </form>
+      )}
+    </AdminModal>
   )
 }
-

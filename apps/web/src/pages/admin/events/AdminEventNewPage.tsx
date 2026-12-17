@@ -1,8 +1,8 @@
 import { useState, type FormEvent } from 'react'
 import { Link, useNavigate } from 'react-router-dom'
 
-import { Button } from '../../../components/Button'
 import { AdminPanel } from '../../../components/AdminPanel'
+import { Button } from '../../../components/Button'
 import { AsyncState } from '../../../components/AsyncState'
 import { buttonClass } from '../../../components/buttonClass'
 import { FileUpload } from '../../../components/FileUpload'
@@ -27,7 +27,7 @@ const AUDIENCE_OPTIONS: EventAudience[] = ['PUBLIC', 'CLUB', 'DEPARTMENT']
  * slug tự sinh từ tiêu đề. Thời gian và trường bắt buộc được kiểm ngay trên form qua
  * `validateEventForm` (eventForm.ts), khớp `eventCreateSchema` của API — sai bước API vẫn chặn 422.
  *
- * Phân quyền: BOARD chọn được ban nào hoặc bỏ trống cho sự kiện toàn CLB; quản lý ban
+ * Phân quyền (EVT-02): BOARD chọn được ban nào hoặc bỏ trống cho sự kiện toàn CLB; quản lý ban
  * bị khóa vào đúng ban mình đang quản lý (một ban) hoặc chọn trong các ban mình quản lý (nhiều ban).
  * Sự kiện đối tượng "Nội bộ ban" bắt buộc chọn ban cụ thể, kể cả với BOARD.
  * Danh sách ban lấy từ /public/about — API chỉ trả ban ACTIVE nên ban ARCHIVED không xuất hiện.
@@ -142,9 +142,8 @@ export function AdminEventNewPage() {
 
   return (
     <main>
-
       <h1 className="sr-only">Tạo sự kiện mới</h1>
-      <p className="mt-3 text-sm text-muted">
+      <p className="mb-2 text-muted">
         Sự kiện mới luôn ở trạng thái <b>Bản nháp</b>, chỉ người quản trị xem được; công bố sau ở trang chi tiết.
       </p>
 
@@ -155,42 +154,37 @@ export function AdminEventNewPage() {
       )}
 
       {/* noValidate: dùng thông báo lỗi riêng của form thay vì bong bóng mặc định của trình duyệt. */}
-      <form onSubmit={handleSubmit} noValidate className="space-y-2">
-        {/* 1. Nội dung — khối màu đặc, không viền (DESIGN.md) */}
+      <form onSubmit={handleSubmit} noValidate>
         <AdminPanel>
           <h2 className="admin-h2">Nội dung sự kiện</h2>
-          <div className="admin-body space-y-3">
-
-          <label className={labelClass}>
-            Tiêu đề *
-            <input
-              type="text"
-              required
-              maxLength={200}
-              value={title}
-              onChange={(e) => setTitle(e.target.value)}
-              placeholder="VD: Workshop Git nâng cao cho thành viên"
-              className={inputClass}
-              aria-invalid={!!errors.title}
-            />
-            <InlineError message={errors.title} />
-          </label>
-
-          <label className={labelClass}>
-            Mô tả *
-            <textarea
-              required
-              rows={6}
-              value={description}
-              onChange={(e) => setDescription(e.target.value)}
-              placeholder="Giới thiệu nội dung, chương trình, ai nên tham gia…"
-              className={inputClass}
-              aria-invalid={!!errors.description}
-            />
-            <InlineError message={errors.description} />
-          </label>
-
-          <div className="admin-form">
+          <div className="admin-body admin-form">
+            <label className={`${labelClass} admin-wide`}>
+              Tiêu đề *
+              <input
+                type="text"
+                required
+                maxLength={200}
+                value={title}
+                onChange={(e) => setTitle(e.target.value)}
+                placeholder="VD: Workshop Git nâng cao cho thành viên"
+                className={inputClass}
+                aria-invalid={!!errors.title}
+              />
+              <InlineError message={errors.title} />
+            </label>
+            <label className={`${labelClass} admin-wide`}>
+              Mô tả *
+              <textarea
+                required
+                rows={6}
+                value={description}
+                onChange={(e) => setDescription(e.target.value)}
+                placeholder="Giới thiệu nội dung, chương trình, ai nên tham gia…"
+                className={inputClass}
+                aria-invalid={!!errors.description}
+              />
+              <InlineError message={errors.description} />
+            </label>
             <label className={labelClass}>
               Loại sự kiện *
               <select className={inputClass} value={eventType} onChange={(e) => setEventType(e.target.value)}>
@@ -215,31 +209,26 @@ export function AdminEventNewPage() {
                 ))}
               </select>
             </label>
-          </div>
-
-          {/* Ảnh bìa upload qua D2; API nhận coverImageUrl dạng "/api/public/files/<id>". */}
-          <div>
-            <p className={labelClass}>Ảnh bìa</p>
-            {coverImageUrl && (
-              <img src={coverImageUrl} alt="Ảnh bìa đã chọn" className="mt-2 max-h-48 w-auto rounded-md object-contain" />
-            )}
-            <div className="mt-2">
-              <FileUpload
-                purpose="CONTENT_IMAGE"
-                label={coverImageUrl ? 'Chọn ảnh bìa khác' : 'Chọn ảnh bìa'}
-                onUploaded={(id) => setCoverImageUrl(`/api/public/files/${id}`)}
-              />
+            {/* Ảnh bìa upload qua D2; API nhận coverImageUrl dạng "/api/public/files/<id>". */}
+            <div className="admin-wide">
+              <p className={labelClass}>Ảnh bìa</p>
+              {coverImageUrl && (
+                <img src={coverImageUrl} alt="Ảnh bìa đã chọn" className="mt-2 max-h-40 w-auto rounded-md object-contain" />
+              )}
+              <div className="mt-2">
+                <FileUpload
+                  purpose="CONTENT_IMAGE"
+                  label={coverImageUrl ? 'Chọn ảnh bìa khác' : 'Chọn ảnh bìa'}
+                  onUploaded={(id) => setCoverImageUrl(`/api/public/files/${id}`)}
+                />
+              </div>
             </div>
           </div>
-        </div>
         </AdminPanel>
 
-        {/* 2. Thời gian, địa điểm, liên hệ */}
         <AdminPanel>
           <h2 className="admin-h2">Thời gian và địa điểm</h2>
-          <div className="admin-body space-y-3">
-
-          <div className="admin-form">
+          <div className="admin-body admin-form">
             <label className={labelClass}>
               Bắt đầu *
               <input
@@ -264,9 +253,6 @@ export function AdminEventNewPage() {
               />
               <InlineError message={errors.endAt} />
             </label>
-          </div>
-
-          <div className="admin-form">
             <label className={labelClass}>
               Địa điểm
               <input
@@ -289,63 +275,57 @@ export function AdminEventNewPage() {
                 className={inputClass}
               />
             </label>
-          </div>
-          <p className="text-sm text-muted">Nếu sự kiện trực tuyến, bỏ trống địa điểm và điền link.</p>
-
-          <label className={labelClass}>
-            Đầu mối liên hệ
-            <input
-              type="text"
-              maxLength={200}
-              value={contactPoint}
-              onChange={(e) => setContactPoint(e.target.value)}
-              placeholder="VD: Trần Thị B — ban Truyền thông"
-              className={inputClass}
-            />
-          </label>
-
-          <AsyncState loading={loadingAbout} error={errorAbout} empty={false} onRetry={reloadAbout}>
+            <p className="admin-wide text-muted">Nếu sự kiện trực tuyến, bỏ trống địa điểm và điền link.</p>
             <label className={labelClass}>
-              Ban quản lý sự kiện{!isBoard && ' *'}
-              <select
+              Đầu mối liên hệ
+              <input
+                type="text"
+                maxLength={200}
+                value={contactPoint}
+                onChange={(e) => setContactPoint(e.target.value)}
+                placeholder="VD: Trần Thị B — ban Truyền thông"
                 className={inputClass}
-                value={departmentValue}
-                onChange={(e) => setDepartmentId(e.target.value)}
-                disabled={departmentLocked}
-                aria-invalid={!!errors.departmentId}
-              >
-                {/* Quản lý ban bị khóa chọn: ô vẫn cần option của ban đang gán để hiện đúng tên. */}
-                {departmentLocked && !selectableDepartments.some((d) => d.id === departmentValue) && (
-                  <option value={departmentValue}>{loadingAbout ? 'Đang tải…' : 'Ban của bạn'}</option>
-                )}
-                {isBoard && (
-                  <option value="" disabled={audience === 'DEPARTMENT'}>
-                    Toàn CLB (không thuộc ban — chỉ Ban Chủ nhiệm xem được)
-                  </option>
-                )}
-                {selectableDepartments.map((department) => (
-                  <option key={department.id} value={department.id}>
-                    {department.name}
-                  </option>
-                ))}
-              </select>
-              <InlineError message={errors.departmentId} />
-              {departmentLocked && (
-                <span className="font-body text-[15px] text-muted">
-                  Đã gán sẵn theo ban bạn đang quản lý.
-                </span>
-              )}
+              />
             </label>
-          </AsyncState>
-        </div>
+            <AsyncState loading={loadingAbout} error={errorAbout} empty={false} onRetry={reloadAbout}>
+              <label className={labelClass}>
+                Ban quản lý sự kiện{!isBoard && ' *'}
+                <select
+                  className={inputClass}
+                  value={departmentValue}
+                  onChange={(e) => setDepartmentId(e.target.value)}
+                  disabled={departmentLocked}
+                  aria-invalid={!!errors.departmentId}
+                >
+                  {/* Quản lý ban bị khóa chọn: ô vẫn cần option của ban đang gán để hiện đúng tên. */}
+                  {departmentLocked && !selectableDepartments.some((d) => d.id === departmentValue) && (
+                    <option value={departmentValue}>{loadingAbout ? 'Đang tải…' : 'Ban của bạn'}</option>
+                  )}
+                  {isBoard && (
+                    <option value="" disabled={audience === 'DEPARTMENT'}>
+                      Toàn CLB (không thuộc ban — chỉ Ban Chủ nhiệm xem được)
+                    </option>
+                  )}
+                  {selectableDepartments.map((department) => (
+                    <option key={department.id} value={department.id}>
+                      {department.name}
+                    </option>
+                  ))}
+                </select>
+                <InlineError message={errors.departmentId} />
+                {departmentLocked && (
+                  <span className="font-body text-[15px] text-muted">
+                    Đã gán sẵn theo ban bạn đang quản lý.
+                  </span>
+                )}
+              </label>
+            </AsyncState>
+          </div>
         </AdminPanel>
 
-        {/* 3. Đăng ký */}
         <AdminPanel>
           <h2 className="admin-h2">Cửa sổ đăng ký</h2>
-          <div className="admin-body space-y-3">
-
-          <div className="admin-form">
+          <div className="admin-body admin-form">
             <label className={labelClass}>
               Mở đăng ký
               <input
@@ -366,10 +346,7 @@ export function AdminEventNewPage() {
               />
               <InlineError message={errors.registrationClosesAt} />
             </label>
-          </div>
-          <p className="text-sm text-muted">Bỏ trống nếu sự kiện không nhận đăng ký qua hệ thống.</p>
-
-          <div className="admin-form">
+            <p className="admin-wide text-muted">Bỏ trống nếu sự kiện không nhận đăng ký qua hệ thống.</p>
             <label className={labelClass}>
               Sức chứa
               <input
@@ -383,7 +360,7 @@ export function AdminEventNewPage() {
               />
               <InlineError message={errors.capacity} />
             </label>
-            <label className="flex cursor-pointer items-start gap-3 rounded-md bg-paper p-4">
+            <label className="flex cursor-pointer items-start gap-2 md:pt-6">
               <input
                 type="checkbox"
                 disabled={audience !== 'PUBLIC'}
@@ -391,18 +368,17 @@ export function AdminEventNewPage() {
                 onChange={(e) => setAllowGuestRegistration(e.target.checked)}
                 className="mt-1 h-4 w-4 accent-ink"
               />
-              <span className="text-sm text-ink">
+              <span>
                 <b>Cho phép khách đăng ký</b>
-                <span className="mt-1 block text-xs text-muted">
+                <span className="block text-[14px] text-muted">
                   Chỉ áp dụng cho sự kiện Công khai; nội bộ ban hay toàn CLB thì chỉ thành viên đăng ký.
                 </span>
               </span>
             </label>
           </div>
-        </div>
         </AdminPanel>
 
-        <div className="admin-actions">
+        <div className="admin-actions mt-2">
           <Link to="/admin/events" className={buttonClass('outline')}>
             Hủy bỏ
           </Link>
