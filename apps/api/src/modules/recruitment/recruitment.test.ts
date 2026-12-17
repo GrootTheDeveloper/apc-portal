@@ -230,8 +230,9 @@ describe('Recruitment Module (R2)', () => {
         description: 'Mô tả tuyển thành viên chính thức',
         audience: 'Sinh viên khóa 2024 - 2026',
         requirements: 'Tinh thần trách nhiệm và học hỏi',
-        opensAt: '2026-11-01T00:00:00.000Z',
-        closesAt: '2026-11-30T00:00:00.000Z',
+        // Tính theo hiện tại: đợt phải còn mở lúc test chạy.
+        opensAt: new Date(Date.now() - 86_400_000).toISOString(),
+        closesAt: new Date(Date.now() + 30 * 86_400_000).toISOString(),
         departmentIds: [deptAId, deptBId],
         questions: [
           {
