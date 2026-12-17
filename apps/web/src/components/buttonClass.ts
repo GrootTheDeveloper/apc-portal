@@ -12,10 +12,16 @@ export type ButtonVariant = keyof typeof VARIANTS
 
 /** Class của nút; dùng cho <Button> và cho <Link>/<a> cần trông như nút. */
 export const buttonClass = (variant: ButtonVariant = 'primary', className = '') =>
-  `inline-flex min-h-12 items-center justify-center gap-2 whitespace-nowrap rounded-xl px-7 py-3 font-body text-[17px] font-extrabold leading-none transition-[transform,box-shadow,background-color,color] duration-150 hover:-translate-y-0.5 active:translate-y-1 disabled:pointer-events-none disabled:opacity-50 ${VARIANTS[variant]} ${className}`
+  `btn btn-${variant} inline-flex min-h-12 items-center justify-center gap-2 whitespace-nowrap rounded-xl px-7 py-3 font-body text-[17px] font-extrabold leading-none transition-[transform,box-shadow,background-color,color] duration-150 hover:-translate-y-0.5 active:translate-y-1 disabled:pointer-events-none disabled:opacity-50 ${VARIANTS[variant]} ${className}`
 
 /** Nút lọc dạng viên thuốc trên nền sáng; đang chọn thì nền xanh than. */
 export const pillClass = (active: boolean) =>
-  `inline-flex min-h-10 items-center rounded-full px-4 text-[15px] font-extrabold transition-colors ${
+  `pill inline-flex min-h-10 items-center rounded-full px-4 text-[15px] font-extrabold transition-colors ${
     active ? 'bg-ink text-paper' : 'bg-soft text-ink hover:bg-apc-blue-pale'
+  }`
+
+/** Tab của trang hồ sơ trên hàng trên cùng. */
+export const recordTabClass = (active: boolean) =>
+  `inline-flex min-h-9 items-center gap-1.5 whitespace-nowrap rounded-md px-3 text-[15px] font-bold transition-colors ${
+    active ? 'bg-apc-blue text-paper' : 'text-apc-blue hover:bg-soft'
   }`

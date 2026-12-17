@@ -1,6 +1,7 @@
 import { type FormEvent, type ReactNode, useState } from 'react'
 import { Link, useParams } from 'react-router-dom'
 
+import { AdminPanel } from '../../../components/AdminPanel'
 import { AsyncState } from '../../../components/AsyncState'
 import { Button } from '../../../components/Button'
 import { buttonClass } from '../../../components/buttonClass'
@@ -25,8 +26,6 @@ import {
   audienceErrors,
   departmentLabel,
   initialPostValues,
-  scopeBadgeClass,
-  statusBadgeClass,
   updatePayload,
 } from './postTypes'
 
@@ -37,7 +36,7 @@ export function AdminPostEditPage() {
   const about = useApi<AboutData>('/public/about')
 
   return (
-    <main className="flex flex-col gap-8">
+    <main>
       <AsyncState
         loading={post.loading}
         error={post.error}
@@ -191,7 +190,7 @@ function EditPost({
               description: (
                 <>
                   Bài <strong>{detail.title}</strong> chuyển sang Lưu trữ: không hiện ở đâu nữa và không công bố lại
-                  được. Bài không bị xóa khỏi hệ thống (BR-13).
+                  được. Bài không bị xóa khỏi hệ thống.
                 </>
               ),
             }
@@ -199,49 +198,16 @@ function EditPost({
 
   return (
     <>
-      <div className="flex flex-wrap items-start justify-between gap-4">
-        <div className="min-w-0">
-          <h1 className="font-display text-[clamp(28px,3.4vw,44px)] font-extrabold leading-tight tracking-[-0.03em]">
-            {detail.title}
-          </h1>
-          <div className="mt-3 flex flex-wrap items-center gap-2">
-            <span className={statusBadgeClass(detail.status)}>{STATUS_LABEL[detail.status]}</span>
-            <span className={scopeBadgeClass(detail.scope)}>{SCOPE_LABEL[detail.scope]}</span>
-            <span className="font-code text-[13px] text-muted">/{detail.slug}</span>
-          </div>
-        </div>
-        <Link to={`/admin/content/posts/${detail.id}/preview`} className={buttonClass('outline')}>
-          Xem trước
-        </Link>
-      </div>
-
-      <dl className="grid gap-x-8 gap-y-3 rounded-2xl bg-soft px-5 py-4 text-[15px] sm:grid-cols-2 lg:grid-cols-4">
-        <div>
-          <dt className="font-code text-[13px] font-bold text-muted">chuyên mục</dt>
-          <dd className="mt-1 font-bold">{detail.category}</dd>
-        </div>
-        <div>
-          <dt className="font-code text-[13px] font-bold text-muted">ban sở hữu</dt>
-          <dd className="mt-1 font-bold">{departmentLabel(departments, detail.departmentId)}</dd>
-        </div>
-        <div>
-          <dt className="font-code text-[13px] font-bold text-muted">cập nhật</dt>
-          <dd className="mt-1">{formatDateTime(detail.updatedAt)}</dd>
-        </div>
-        <div>
-          <dt className="font-code text-[13px] font-bold text-muted">công bố</dt>
-          <dd className="mt-1">{detail.publishedAt ? formatDateTime(detail.publishedAt) : 'chưa công bố'}</dd>
-        </div>
-      </dl>
+      <h1 className="sr-only">{detail.title}</h1>
 
       {managerLocked && (
-        <p className="rounded-2xl bg-apc-gold-pale px-5 py-4 text-[15px] font-bold text-ink">
+        <p className="admin-note admin-note-gold">
           Bài đã công bố: quản lý ban chỉ xem được. Cần sửa thì Ban Chủ nhiệm gỡ về Bản nháp trước.
         </p>
       )}
 
       {titleChanged && (
-        <p role="status" className="rounded-2xl bg-apc-red/10 px-5 py-4 text-[15px] font-bold text-apc-red">
+        <p role="status" className="admin-note admin-note-red">
           Đổi tiêu đề sẽ làm đổi link của bài (hiện tại /{detail.slug}). Bài đã công bố thì link cũ sẽ không còn vào
           được — cân nhắc giữ nguyên tiêu đề.
         </p>
@@ -250,7 +216,7 @@ function EditPost({
       {saveError && (
         <div
           role="alert"
-          className="flex flex-col gap-3 rounded-2xl bg-apc-red/10 px-5 py-4 text-[15px] font-bold text-apc-red"
+          className="admin-note admin-note-red"
         >
           <p>{saveError.message}</p>
           {Object.entries(saveError.fields).map(([field, messages]) => (
@@ -267,13 +233,36 @@ function EditPost({
       )}
 
       {savedAt && !saveError && (
-        <p role="status" className="rounded-2xl bg-apc-blue-pale px-5 py-4 text-[15px] font-bold text-apc-blue">
+        <p role="status" className="admin-note">
           Đã lưu lúc {formatDateTime(savedAt)}.
         </p>
       )}
 
-      <form onSubmit={handleSave} noValidate className="flex flex-col gap-8">
+      <form onSubmit={handleSave} noValidate>
+        <AdminPanel>
         <PostForm
+          sidebar={<>
+            <div className="flex flex-wrap items-center gap-2">
+            <span className={`admin-badge ${detail.status === 'DRAFT' ? 'admin-badge-gold' : detail.status === 'PUBLISHED' ? 'admin-badge-blue' : ''}`}>{STATUS_LABEL[detail.status]}</span>
+            <span className="admin-badge">{SCOPE_LABEL[detail.scope]}</span>
+            <span className="font-code text-[13px] text-muted">/{detail.slug}</span>
+
+            </div>
+      <dl className="admin-fields">
+        <div>
+          <dt>ban sở hữu</dt>
+          <dd>{departmentLabel(departments, detail.departmentId)}</dd>
+        </div>
+        <div>
+          <dt>cập nhật</dt>
+          <dd>{formatDateTime(detail.updatedAt)}</dd>
+        </div>
+        <div>
+          <dt>công bố</dt>
+          <dd>{detail.publishedAt ? formatDateTime(detail.publishedAt) : 'chưa công bố'}</dd>
+        </div>
+      </dl>
+          </>}
           values={values}
           onChange={(patch) => setValues((current) => ({ ...current, ...patch }))}
           fields={saveError?.fields ?? {}}
@@ -283,27 +272,11 @@ function EditPost({
           currentUser={user}
         />
 
-        <div className="flex flex-wrap items-center gap-3 border-t-2 border-ink pt-6">
+        <div className="admin-actions">
           <Button type="submit" disabled={pending || managerLocked}>
             {pending ? 'Đang lưu…' : 'Lưu thay đổi'}
           </Button>
-          <Link to="/admin/content/posts" className={buttonClass('outline')}>
-            Về danh sách
-          </Link>
-        </div>
-      </form>
-
-      <section className="flex flex-col gap-5 rounded-2xl border-2 border-ink p-5">
-        <div>
-          <h2 className="font-display text-[24px] font-extrabold">Trạng thái bài viết</h2>
-          <p className="mt-2 max-w-[70ch] text-[15px] text-muted">
-            {canChangeStatus
-              ? 'Công bố, gỡ và lưu trữ đều được ghi nhật ký (docs/02 §11). Bài Lưu trữ không công bố lại được.'
-              : 'Tin Công khai: chỉ Ban Chủ nhiệm công bố, gỡ và lưu trữ. Bạn chỉ thao tác được thông báo Nội bộ của ban.'}
-          </p>
-        </div>
-
-        {actions.length > 0 && canChangeStatus && (
+{actions.length > 0 && canChangeStatus && (
           <div className="flex flex-wrap gap-3">
             {actions.map((action) => (
               <Button
@@ -317,9 +290,26 @@ function EditPost({
             ))}
           </div>
         )}
+          <Link to={`/admin/content/posts/${detail.id}/preview`} className={buttonClass('outline')}>
+            Xem trước
+          </Link>
+        </div>
+        </AdminPanel>
+      </form>
+
+      <AdminPanel>
+        <div className="admin-body flex flex-col gap-3">
+        <div>
+          <h2 className="admin-h2">Trạng thái bài viết</h2>
+          <p className="mt-2 max-w-[70ch] text-[15px] text-muted">
+            {canChangeStatus
+              ? 'Bài Lưu trữ không công bố lại được.'
+              : 'Tin Công khai: chỉ Ban Chủ nhiệm công bố, gỡ và lưu trữ. Bạn chỉ thao tác được thông báo Nội bộ của ban.'}
+          </p>
+        </div>
 
         {actions.includes('PUBLISH') && canChangeStatus && (
-          <div className="flex flex-col gap-4 border-t-2 border-ink/10 pt-5">
+          <div className="flex flex-col gap-3">
             <label className={labelClass} htmlFor="post-mentions">
               thành viên được nêu tên hoặc có ảnh trong bài
               <textarea
@@ -331,7 +321,7 @@ function EditPost({
               />
               <span className="font-body text-[15px] text-muted">
                 Trước khi công bố, hệ thống kiểm tra đồng ý công bố tên (PUBLIC_NAME) của từng người; thiếu một người
-                là không công bố được và phải thay nội dung hoặc chọn người khác (FLOW-17 bước 3, BR-20).
+                là không công bố được và phải thay nội dung hoặc chọn người khác.
               </span>
             </label>
 
@@ -342,7 +332,7 @@ function EditPost({
                     <button
                       type="button"
                       onClick={() => setPicked((current) => current.filter((item) => item.id !== person.id))}
-                      className="inline-flex items-center gap-2 rounded-full bg-soft px-3 py-1.5 text-[14px] font-bold text-ink transition-colors hover:bg-apc-red-pale"
+                      className="inline-flex items-center gap-2 admin-badge transition-colors hover:bg-apc-red-pale"
                     >
                       {person.name}
                       <span aria-hidden className="text-apc-red">
@@ -388,7 +378,7 @@ function EditPost({
                     emptyText={`Không có thành viên khớp “${mentionQuery}”.`}
                     onRetry={accounts.reload}
                   >
-                    <ul className="flex flex-col divide-y divide-ink/10 border-y-2 border-ink">
+                    <ul className="flex flex-col divide-y divide-ink/10">
                       {accounts.data?.items.map((account) => {
                         const chosen = picked.some((person) => person.id === account.id)
                         return (
@@ -402,7 +392,7 @@ function EditPost({
                             <Button
                               type="button"
                               variant={chosen ? 'light' : 'outline'}
-                              className="min-h-10 px-4 py-2 text-[15px]"
+
                               disabled={chosen}
                               onClick={() =>
                                 setPicked((current) => [...current, { id: account.id, name: account.fullName }])
@@ -420,14 +410,14 @@ function EditPost({
             )}
 
             <p className="font-code text-[13px] text-muted">
-              <span aria-hidden>{'// '}</span>
               {mentionedIds.length > 0
                 ? `${mentionedIds.length} mã thành viên sẽ được kiểm tra đồng ý khi công bố`
                 : 'chưa khai báo thành viên nào'}
             </p>
           </div>
         )}
-      </section>
+        </div>
+      </AdminPanel>
 
       <ConfirmDialog
         open={dialog !== null}

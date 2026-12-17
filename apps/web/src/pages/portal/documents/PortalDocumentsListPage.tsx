@@ -1,7 +1,7 @@
 import { Link, useSearchParams } from 'react-router-dom'
 
+import { AdminPanel } from '../../../components/AdminPanel'
 import { AsyncState } from '../../../components/AsyncState'
-import { Breadcrumb } from '../../../components/Breadcrumb'
 import { Pagination } from '../../../components/Pagination'
 import { Seo } from '../../../components/Seo'
 import { useApi } from '../../../hooks/useApi'
@@ -20,26 +20,43 @@ export function PortalDocumentsListPage() {
     setParams(next)
   }
   return (
-    <main className="mx-auto max-w-container-max px-gutter py-10 md:py-14">
+    <main>
       <Seo title="Tài liệu của bạn" description="Thư viện tài liệu nội bộ APC dành cho thành viên." path="/portal/documents" robots="noindex, nofollow" />
-      <Breadcrumb items={[{ label: 'portal', to: '/portal' }, { label: 'tài liệu' }]} />
-      <p className="mt-5 font-code text-xs font-bold uppercase text-apc-blue">thư viện nội bộ</p>
-      <h1 className="mt-2 font-display text-3xl font-extrabold text-ink md:text-4xl">Tài liệu của bạn</h1>
-      <div className="mt-8">
+      <h1 className="sr-only">Tài liệu của bạn</h1>
+      <AdminPanel>
         <AsyncState loading={loading} error={error} empty={documents.length === 0} emptyText="Hiện chưa có tài liệu nào được cấp cho bạn." onRetry={reload}>
-          <div className="grid gap-4">
-            {documents.map((document) => (
-              <article key={document.id} data-rv className="border-b-2 border-ink/20 py-5">
-                <p className="font-code text-xs font-bold uppercase text-apc-blue">{document.category} · {document.scope === 'CLUB' ? 'toàn câu lạc bộ' : document.department?.name}</p>
-                <h2 className="mt-1 font-display text-xl font-extrabold"><Link to={`/portal/documents/${document.id}`} className="hover:text-apc-red">{document.title}</Link></h2>
-                {document.description && <p className="mt-2 text-muted">{document.description}</p>}
-                <p className="mt-2 text-xs text-muted">Cập nhật {formatDateTime(document.updatedAt)}</p>
-              </article>
-            ))}
+          <div className="admin-scroll">
+            <table className="admin-table">
+              <thead>
+                <tr>
+                  <th>Tài liệu</th>
+                  <th>Danh mục</th>
+                  <th>Phạm vi</th>
+                  <th>Cập nhật</th>
+                </tr>
+              </thead>
+              <tbody>
+                {documents.map((document) => (
+                  <tr key={document.id}>
+                    <td>
+                      <Link to={`/portal/documents/${document.id}`}>{document.title}</Link>
+                      {document.description && <div className="line-clamp-2 text-[14px] text-muted">{document.description}</div>}
+                    </td>
+                    <td>{document.category}</td>
+                    <td>{document.scope === 'CLUB' ? 'Toàn câu lạc bộ' : document.department?.name}</td>
+                    <td className="whitespace-nowrap">{formatDateTime(document.updatedAt)}</td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
           </div>
-          {data && data.total > data.pageSize && <div className="mt-8 flex justify-center"><Pagination currentPage={page} totalPages={Math.ceil(data.total / data.pageSize)} onPageChange={changePage} /></div>}
+          {data && data.total > data.pageSize && (
+            <div className="admin-body">
+              <Pagination currentPage={page} totalPages={Math.ceil(data.total / data.pageSize)} onPageChange={changePage} />
+            </div>
+          )}
         </AsyncState>
-      </div>
+      </AdminPanel>
     </main>
   )
 }

@@ -1,5 +1,6 @@
 import { Link, useSearchParams } from 'react-router-dom'
 
+import { AdminPanel } from '../../../components/AdminPanel'
 import { AsyncState } from '../../../components/AsyncState'
 import { Button } from '../../../components/Button'
 import { buttonClass } from '../../../components/buttonClass'
@@ -96,147 +97,130 @@ export function AdminPostListPage() {
   const totalPages = Math.ceil((posts.data?.total ?? 0) / PAGE_SIZE)
 
   return (
-    <main className="flex flex-col gap-8">
-      <div className="flex flex-wrap items-end justify-between gap-4">
-        <div>
-          <h1 className="font-display text-[clamp(32px,4vw,56px)] font-extrabold leading-none tracking-[-0.03em]">
-            Bài viết và thông báo
-          </h1>
-          <p className="mt-3 max-w-[70ch] text-[17px] text-muted">
-            {board
-              ? 'Soạn, xem trước, công bố, gỡ và lưu trữ tin công khai lẫn thông báo nội bộ.'
-              : 'Soạn và xem trước bản nháp của ban; công bố thông báo nội bộ của ban. Tin công khai do Ban Chủ nhiệm công bố.'}
-          </p>
-        </div>
-        <Link to="/admin/content/posts/new" className={buttonClass('primary')}>
-          + Viết bài mới
-        </Link>
-      </div>
-
-      <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
-        <FilterSelect
-          id="post-status"
-          label="trạng thái"
-          value={status}
-          options={STATUSES.map((value) => ({ value, label: STATUS_LABEL[value] }))}
-          onChange={(value) => update({ status: value })}
-        />
-        <FilterSelect
-          id="post-scope"
-          label="phạm vi"
-          value={scope}
-          options={SCOPES.map((value) => ({ value, label: SCOPE_LABEL[value] }))}
-          onChange={(value) => update({ scope: value })}
-        />
-        <FilterSelect
-          id="post-category"
-          label="chuyên mục"
-          value={category}
-          options={NEWS_CATEGORIES.map((value) => ({ value, label: value }))}
-          onChange={(value) => update({ category: value })}
-        />
-        <FilterSelect
-          id="post-department"
-          label="ban"
-          value={departmentId}
-          options={departments.map((department) => ({ value: department.id, label: department.name }))}
-          onChange={(value) => update({ departmentId: value })}
-        />
-      </div>
-
-      <AsyncState
-        loading={posts.loading}
-        error={posts.error}
-        empty={items.length === 0}
-        emptyText={filtered ? 'Không có bài viết khớp bộ lọc.' : 'Chưa có bài viết nào.'}
-        onRetry={posts.reload}
+    <main>
+      <h1 className="sr-only">Bài viết và thông báo</h1>
+      <AdminPanel
+        filters={
+          <>
+            <FilterSelect
+              id="post-status"
+              label="trạng thái"
+              value={status}
+              options={STATUSES.map((value) => ({ value, label: STATUS_LABEL[value] }))}
+              onChange={(value) => update({ status: value })}
+            />
+            <FilterSelect
+              id="post-scope"
+              label="phạm vi"
+              value={scope}
+              options={SCOPES.map((value) => ({ value, label: SCOPE_LABEL[value] }))}
+              onChange={(value) => update({ scope: value })}
+            />
+            <FilterSelect
+              id="post-category"
+              label="chuyên mục"
+              value={category}
+              options={NEWS_CATEGORIES.map((value) => ({ value, label: value }))}
+              onChange={(value) => update({ category: value })}
+            />
+            <FilterSelect
+              id="post-department"
+              label="ban"
+              value={departmentId}
+              options={departments.map((department) => ({ value: department.id, label: department.name }))}
+              onChange={(value) => update({ departmentId: value })}
+            />
+            {filtered && (
+              <Button variant="outline" onClick={() => setSearchParams(new URLSearchParams())}>
+                Xóa bộ lọc
+              </Button>
+            )}
+          </>
+        }
+        actions={
+          <Link to="/admin/content/posts/new" className={buttonClass('primary')}>
+            + Viết bài mới
+          </Link>
+        }
       >
-        <div className="overflow-x-auto">
-          <table className="w-full min-w-[880px] border-collapse text-left text-[16px] text-ink">
-            <caption className="sr-only">Danh sách bài viết, sắp theo ngày tạo mới nhất</caption>
-            <thead>
-              <tr className="border-b-2 border-ink font-code text-[13px] font-bold uppercase text-muted">
-                <th scope="col" className="py-3 pr-4">
-                  Bài viết
-                </th>
-                <th scope="col" className="px-4 py-3">
-                  Trạng thái
-                </th>
-                <th scope="col" className="px-4 py-3">
-                  Phạm vi
-                </th>
-                <th scope="col" className="px-4 py-3">
-                  Ban
-                </th>
-                <th scope="col" className="px-4 py-3">
-                  Cập nhật
-                </th>
-                <th scope="col" className="py-3 pl-4 text-right">
-                  Thao tác
-                </th>
-              </tr>
-            </thead>
-            <tbody className="divide-y divide-ink/10">
-              {items.map((post) => (
-                <tr key={post.id} className="align-top transition-colors hover:bg-soft">
-                  <td className="py-4 pr-4">
-                    <Link
-                      to={`/admin/content/posts/${post.id}`}
-                      className="font-display text-[19px] font-extrabold leading-snug transition-colors hover:text-apc-red"
-                    >
-                      {post.title}
-                    </Link>
-                    <span className="mt-1 block truncate font-code text-[13px] text-muted">/{post.slug}</span>
-                    <span className="mt-1 block font-code text-[13px] text-muted">{post.category}</span>
-                  </td>
-                  <td className="px-4 py-4">
-                    <span className={statusBadgeClass(post.status)}>{STATUS_LABEL[post.status]}</span>
-                  </td>
-                  <td className="px-4 py-4">
-                    <span className={scopeBadgeClass(post.scope)}>{SCOPE_LABEL[post.scope]}</span>
-                  </td>
-                  <td className="px-4 py-4 text-[15px]">{departmentLabel(departments, post.departmentId)}</td>
-                  <td className="px-4 py-4 text-[15px] text-muted">
-                    <span className="block">{formatDateTime(post.updatedAt)}</span>
-                    {post.publishedAt ? (
-                      <span className="block font-code text-[13px]">công bố {formatDateTime(post.publishedAt)}</span>
-                    ) : null}
-                  </td>
-                  <td className="py-4 pl-4 text-right">
-                    <span className="inline-flex flex-wrap justify-end gap-x-4 gap-y-1 font-body text-[15px] font-extrabold">
-                      <Link to={`/admin/content/posts/${post.id}`} className="text-apc-blue underline decoration-2 underline-offset-4 hover:text-apc-red">
-                        Sửa
-                      </Link>
-                      <Link
-                        to={`/admin/content/posts/${post.id}/preview`}
-                        className="text-apc-blue underline decoration-2 underline-offset-4 hover:text-apc-red"
-                      >
-                        Xem trước
-                      </Link>
-                    </span>
-                  </td>
+        <AsyncState
+          loading={posts.loading}
+          error={posts.error}
+          empty={items.length === 0}
+          emptyText={filtered ? 'Không có bài viết khớp bộ lọc.' : 'Chưa có bài viết nào.'}
+          onRetry={posts.reload}
+        >
+          <div className="admin-scroll">
+            <table className="admin-table">
+              <caption className="sr-only">Danh sách bài viết, sắp theo ngày tạo mới nhất</caption>
+              <thead>
+                <tr>
+                  <th scope="col">
+                    Bài viết
+                  </th>
+                  <th scope="col">
+                    Trạng thái
+                  </th>
+                  <th scope="col">
+                    Phạm vi
+                  </th>
+                  <th scope="col">
+                    Ban
+                  </th>
+                  <th scope="col">
+                    Cập nhật
+                  </th>
+                  <th scope="col" className="text-right">
+                    <span className="sr-only">Thao tác</span>
+                  </th>
                 </tr>
-              ))}
-            </tbody>
-          </table>
-        </div>
-      </AsyncState>
-
-      {filtered && items.length === 0 && (
-        <div>
-          <Button variant="outline" onClick={() => setSearchParams(new URLSearchParams())}>
-            Xóa bộ lọc
-          </Button>
-        </div>
-      )}
-
-      <Pagination currentPage={page} totalPages={totalPages} onPageChange={(next) => update({ page: String(next) })} />
-
-      {!board && (
-        <p className="rounded-2xl bg-soft px-5 py-4 text-[15px] text-muted">
-          Bạn chỉ thấy bài thuộc ban mình quản lý. Bài toàn CLB (không thuộc ban nào) chỉ Ban Chủ nhiệm xem và công bố được.
-        </p>
-      )}
+              </thead>
+              <tbody>
+                {items.map((post) => (
+                  <tr key={post.id}>
+                    <td>
+                      <Link
+                        to={`/admin/content/posts/${post.id}`}
+                       
+                      >
+                        {post.title}
+                      </Link>
+                      <span className="block truncate text-[13px] text-muted">/{post.slug}</span>
+                      <span className="block text-[13px] text-muted">{post.category}</span>
+                    </td>
+                    <td>
+                      <span className={statusBadgeClass(post.status)}>{STATUS_LABEL[post.status]}</span>
+                    </td>
+                    <td>
+                      <span className={scopeBadgeClass(post.scope)}>{SCOPE_LABEL[post.scope]}</span>
+                    </td>
+                    <td>{departmentLabel(departments, post.departmentId)}</td>
+                    <td>
+                      <span className="block">{formatDateTime(post.updatedAt)}</span>
+                      {post.publishedAt ? (
+                        <span className="block text-[13px] text-muted">công bố {formatDateTime(post.publishedAt)}</span>
+                      ) : null}
+                    </td>
+                    <td className="text-right">
+                      <span className="whitespace-nowrap">
+                        <Link to={`/admin/content/posts/${post.id}/preview`}>
+                          Xem trước
+                        </Link>
+                      </span>
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+          {totalPages > 1 && (
+              <div className="admin-body">
+                <Pagination currentPage={page} totalPages={totalPages} onPageChange={(next) => update({ page: String(next) })} />
+              </div>
+          )}
+        </AsyncState>
+      </AdminPanel>
+      {!board && <p className="mt-2 text-[14px] text-muted">Chỉ gồm nội dung của ban bạn quản lý.</p>}
     </main>
   )
 }

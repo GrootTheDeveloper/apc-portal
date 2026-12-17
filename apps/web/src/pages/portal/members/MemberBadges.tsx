@@ -15,12 +15,10 @@ export function MemberAvatar({
   const [broken, setBroken] = useState(false)
   const src = broken ? null : safeAvatarSrc(avatarUrl)
   const initial = fullName.trim().charAt(0).toUpperCase() || '?'
-  const boxClass = size === 'lg' ? 'h-24 w-24 text-3xl' : 'h-14 w-14 text-xl'
+  const boxClass = size === 'lg' ? 'h-14 w-14 text-xl' : 'h-8 w-8 text-[13px]'
 
   return (
-    <div
-      className={`${boxClass} shrink-0 overflow-hidden rounded-full bg-apc-blue-pale shadow-[inset_0_0_0_2px_#081F3D]`}
-    >
+    <div className={`${boxClass} shrink-0 overflow-hidden rounded-full bg-apc-blue-pale`}>
       {src ? (
         <img
           src={src}
@@ -31,7 +29,7 @@ export function MemberAvatar({
       ) : (
         <div
           aria-hidden
-          className="flex h-full w-full items-center justify-center font-display font-extrabold text-apc-blue"
+          className="flex h-full w-full items-center justify-center font-bold text-apc-blue-deep"
         >
           {initial}
         </div>
@@ -51,20 +49,20 @@ export function DirectoryRoleBadges({
   const visible = showAll || elevated.length === 0 ? roles : elevated
 
   return (
-    <div className="flex flex-wrap gap-2">
+    <div className="flex flex-wrap gap-1">
       {visible.map((grant, index) => {
         const badgeClass =
           grant.role === 'BOARD'
-            ? 'bg-apc-red-pale text-apc-red'
+            ? 'admin-badge-blue'
             : grant.role === 'DEPARTMENT_MANAGER'
-              ? 'bg-apc-gold-pale text-apc-gold-deep'
+              ? 'admin-badge-gold'
               : grant.role === 'TECH_ADMIN'
-                ? 'bg-ink text-paper'
-                : 'bg-paper text-ink'
+                ? 'admin-badge-ink'
+                : ''
         return (
           <span
             key={`${grant.role}-${grant.departmentId ?? 'all'}-${index}`}
-            className={`rounded-md px-2.5 py-1 font-code text-[12px] font-bold ${badgeClass}`}
+            className={`admin-badge ${badgeClass}`}
           >
             {showAll ? formatDirectoryRole(grant) : ROLE_LABEL[grant.role]}
           </span>
@@ -78,34 +76,26 @@ export function DirectoryTagList({
   items,
   limit,
   emptyText,
-  tone = 'paper',
 }: {
   items: string[]
   limit?: number
   emptyText?: string
-  tone?: 'paper' | 'soft'
 }) {
   if (items.length === 0) {
-    return emptyText ? <p className="text-[15px] text-muted">{emptyText}</p> : null
+    return emptyText ? <p className="text-muted">{emptyText}</p> : null
   }
   const shown = limit ? items.slice(0, limit) : items
   const remaining = limit ? Math.max(0, items.length - limit) : 0
-  const chipBg = tone === 'soft' ? 'bg-soft text-ink' : 'bg-paper text-ink'
 
   return (
-    <div className="flex flex-wrap gap-2">
+    <div className="flex flex-wrap gap-1">
       {shown.map((item, index) => (
-        <span
-          key={`${item}-${index}`}
-          className={`max-w-full break-words rounded-md px-2.5 py-1 font-code text-[12px] font-bold ${chipBg}`}
-        >
+        <span key={`${item}-${index}`} className="admin-badge !whitespace-normal [overflow-wrap:anywhere]">
           {item}
         </span>
       ))}
       {remaining > 0 && (
-        <span className="rounded-md bg-apc-blue-pale px-2.5 py-1 font-code text-[12px] font-bold text-apc-blue">
-          +{remaining}
-        </span>
+        <span className="admin-badge admin-badge-blue">+{remaining}</span>
       )}
     </div>
   )

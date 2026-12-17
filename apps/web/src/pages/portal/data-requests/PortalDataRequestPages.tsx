@@ -1,6 +1,7 @@
 import { type FormEvent, useState } from 'react'
-import { Link, useLocation, useNavigate, useParams } from 'react-router-dom'
+import { Link, useNavigate, useParams } from 'react-router-dom'
 
+import { AdminPanel } from '../../../components/AdminPanel'
 import { AsyncState } from '../../../components/AsyncState'
 import { Button } from '../../../components/Button'
 import { buttonClass } from '../../../components/buttonClass'
@@ -14,23 +15,21 @@ import { type DataRequest, type DataRequestType, type DataScope, SCOPE_LABEL, TY
 import { fieldErrors } from '../../../lib/formErrors'
 import { useDirtyFormWarning } from '../../admin/content/projectTypes'
 
-const TITLE = 'font-display text-[clamp(32px,4vw,56px)] font-extrabold leading-none tracking-[-0.03em]'
-
 /** PAGE-MEM-13 — yêu cầu dữ liệu đã gửi. */
 export function PortalDataRequestListPage() {
   return (
     <main>
       <Seo title="Dữ liệu cá nhân — APC Portal" robots="noindex, nofollow" path="/portal/data-requests" />
-      <h1 className={TITLE}>Dữ liệu cá nhân</h1>
-      <p className="mt-4 max-w-[60ch] text-[18px] leading-relaxed text-muted">
-        Yêu cầu Ban Chủ nhiệm xuất, chỉnh sửa hoặc xóa dữ liệu cá nhân của bạn và theo dõi kết quả.
-      </p>
-      <div className="mb-10 mt-6">
-        <Link className={buttonClass('primary')} to="/portal/data-requests/new">
-          Gửi yêu cầu
-        </Link>
-      </div>
-      <DataRequestList base="/portal/data-requests" emptyText="Bạn chưa gửi yêu cầu nào." />
+      <h1 className="sr-only">Dữ liệu cá nhân</h1>
+      <DataRequestList
+        base="/portal/data-requests"
+        emptyText="Bạn chưa gửi yêu cầu nào."
+        actions={
+          <Link className={buttonClass('primary')} to="/portal/data-requests/new">
+            Gửi yêu cầu
+          </Link>
+        }
+      />
     </main>
   )
 }
@@ -76,68 +75,72 @@ export function PortalDataRequestNewPage() {
     ))
 
   return (
-    <main className="max-w-3xl">
+    <main>
       <Seo title="Gửi yêu cầu dữ liệu — APC Portal" robots="noindex, nofollow" path="/portal/data-requests/new" />
-      <h1 className={TITLE}>Gửi yêu cầu dữ liệu</h1>
-      <form noValidate onSubmit={handleSubmit} className="mt-8 flex flex-col gap-6">
-        <label className={labelClass}>
-          loại yêu cầu
-          <select className={inputClass} value={type} onChange={(event) => setType(event.target.value as DataRequestType)}>
-            {Object.entries(TYPE_LABEL).map(([value, label]) => (
-              <option key={value} value={value}>
-                {label}
-              </option>
-            ))}
-          </select>
-        </label>
-        <p className="rounded-xl bg-soft p-4 text-[16px] leading-relaxed">{TYPE_HINT[type]}</p>
+      <h1 className="sr-only">Gửi yêu cầu dữ liệu</h1>
+      <form noValidate onSubmit={handleSubmit}>
+        <AdminPanel>
+          <div className="admin-body grid gap-3">
+            <label className={labelClass}>
+              loại yêu cầu
+              <select className={inputClass} value={type} onChange={(event) => setType(event.target.value as DataRequestType)}>
+                {Object.entries(TYPE_LABEL).map(([value, label]) => (
+                  <option key={value} value={value}>
+                    {label}
+                  </option>
+                ))}
+              </select>
+            </label>
+            <p className="rounded-md bg-soft px-3 py-2">{TYPE_HINT[type]}</p>
 
-        {type !== 'DELETION' && (
-          <fieldset className="flex flex-col gap-2">
-            <legend className="mb-2 font-code text-[13px] font-bold">phạm vi dữ liệu</legend>
-            {(Object.entries(SCOPE_LABEL) as [DataScope, string][]).map(([scope, label]) => (
-              <label key={scope} className="flex min-h-11 items-center gap-3 text-[17px]">
-                <input
-                  type="checkbox"
-                  className="h-5 w-5 shrink-0 accent-apc-blue"
-                  checked={scopes.includes(scope)}
-                  onChange={(event) =>
-                    setScopes((current) => (event.target.checked ? [...current, scope] : current.filter((item) => item !== scope)))
-                  }
-                />
-                {label}
-              </label>
-            ))}
-            {fieldError('scopes')}
-          </fieldset>
-        )}
+            {type !== 'DELETION' && (
+              <fieldset className="grid sm:grid-cols-2">
+                <legend className="text-[13px] font-bold text-muted">phạm vi dữ liệu</legend>
+                {(Object.entries(SCOPE_LABEL) as [DataScope, string][]).map(([scope, label]) => (
+                  <label key={scope} className="flex min-h-9 items-center gap-2">
+                    <input
+                      type="checkbox"
+                      className="h-4 w-4 shrink-0 accent-apc-blue"
+                      checked={scopes.includes(scope)}
+                      onChange={(event) =>
+                        setScopes((current) => (event.target.checked ? [...current, scope] : current.filter((item) => item !== scope)))
+                      }
+                    />
+                    {label}
+                  </label>
+                ))}
+                {fieldError('scopes')}
+              </fieldset>
+            )}
 
-        <label className={labelClass}>
-          lý do
-          <textarea
-            className={`${inputClass} min-h-32 resize-y`}
-            value={reason}
-            maxLength={1000}
-            required
-            aria-invalid={!!fields.reason}
-            onChange={(event) => setReason(event.target.value)}
-          />
-          {fieldError('reason')}
-        </label>
+            <label className={labelClass}>
+              lý do
+              <textarea
+                className={`${inputClass} min-h-24 resize-y`}
+                value={reason}
+                maxLength={1000}
+                required
+                aria-invalid={!!fields.reason}
+                onChange={(event) => setReason(event.target.value)}
+              />
+              {fieldError('reason')}
+            </label>
 
-        {error !== null && Object.keys(fields).length === 0 && (
-          <p role="alert" className="rounded-xl bg-apc-red/10 px-4 py-3 font-bold text-apc-red">
-            {error instanceof ApiError ? error.message : 'Không gửi được yêu cầu. Vui lòng thử lại.'}
-          </p>
-        )}
-        <div className="flex flex-wrap gap-3">
-          <Button type="submit" disabled={pending}>
-            {pending ? 'Đang gửi…' : 'Gửi yêu cầu'}
-          </Button>
-          <Link className={buttonClass('outline')} to="/portal/data-requests">
-            Hủy
-          </Link>
-        </div>
+            {error !== null && Object.keys(fields).length === 0 && (
+              <p role="alert" className="admin-note admin-note-red">
+                {error instanceof ApiError ? error.message : 'Không gửi được yêu cầu. Vui lòng thử lại.'}
+              </p>
+            )}
+          </div>
+          <div className="admin-actions">
+            <Link className={buttonClass('outline')} to="/portal/data-requests">
+              Hủy
+            </Link>
+            <Button type="submit" disabled={pending}>
+              {pending ? 'Đang gửi…' : 'Gửi yêu cầu'}
+            </Button>
+          </div>
+        </AdminPanel>
       </form>
     </main>
   )
@@ -146,27 +149,26 @@ export function PortalDataRequestNewPage() {
 /** PAGE-MEM-15 — trạng thái, kết quả và file xuất của một yêu cầu. */
 export function PortalDataRequestDetailPage() {
   const { id = '' } = useParams()
-  const { search } = useLocation()
   const request = useApi<DataRequest>(`/portal/data-requests/${encodeURIComponent(id)}`)
   return (
     <main>
       <Seo title="Chi tiết yêu cầu dữ liệu — APC Portal" robots="noindex, nofollow" path="/portal/data-requests" />
-      <h1 className={TITLE}>Chi tiết yêu cầu</h1>
       <AsyncState loading={request.loading} error={request.error} empty={!request.data} onRetry={request.reload}>
         {request.data && (
-          <div className="mt-6 flex flex-col gap-6">
-            <div>
-              <DataRequestBadge status={request.data.status} />
-            </div>
-            <DataRequestInfo request={request.data} downloadable />
-          </div>
+          <AdminPanel
+            filters={
+              <>
+                <h1 className="admin-title">{TYPE_LABEL[request.data.type]}</h1>
+                <span className="self-center">
+                  <DataRequestBadge status={request.data.status} admin />
+                </span>
+              </>
+            }
+          >
+            <DataRequestInfo request={request.data} downloadable admin />
+          </AdminPanel>
         )}
       </AsyncState>
-      <div className="mt-8">
-        <Link className={buttonClass('outline')} to={{ pathname: '/portal/data-requests', search }}>
-          Về danh sách
-        </Link>
-      </div>
     </main>
   )
 }

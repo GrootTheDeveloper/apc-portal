@@ -1,10 +1,10 @@
 import { useMemo, useState } from 'react'
 import { Link, useSearchParams } from 'react-router-dom'
 
+import { AdminPanel } from '../../../components/AdminPanel'
 import { AsyncState } from '../../../components/AsyncState'
-import { Breadcrumb } from '../../../components/Breadcrumb'
 import { Button } from '../../../components/Button'
-import { inputClass } from '../../../components/formClass'
+import { inputClass, labelClass } from '../../../components/formClass'
 import { type IncidentAccess, IncidentGate } from '../../../components/IncidentGate'
 import { Pagination } from '../../../components/Pagination'
 import { Seo } from '../../../components/Seo'
@@ -17,7 +17,6 @@ import { StatusBadge } from './StatusBadge'
 import { type DeliveryItem, INCIDENT_NOTE, STATUS_LABEL, STATUSES, TYPE_LABEL, typeLabel, VIEWER_ROLES } from './types'
 
 const PAGE_SIZE = 20
-const SELECT = `${inputClass} w-auto py-2 text-[15px]`
 
 /**
  * Theo dõi email giao dịch (O3, NTF-04). Trưởng ban: ban mình; BOARD: tất cả; TECH_ADMIN: chỉ metadata, sau khi
@@ -66,51 +65,48 @@ export function AdminEmailDeliveriesListPage() {
   const incidentError = incidentMode && access && deliveries.error?.status === 422 ? deliveries.error.message : undefined
 
   return (
-    <main className="mx-auto max-w-container-max px-gutter py-10 md:py-14">
+    <main>
       <Seo title="Email giao dịch" description="Theo dõi trạng thái gửi email của hệ thống APC." path="/admin/email-deliveries" robots="noindex, nofollow" />
-      <Breadcrumb items={[{ label: 'quản trị', to: '/admin' }, { label: 'email giao dịch' }]} />
-      <div className="mt-4 border-b-2 border-ink pb-6">
-        <p className="font-code text-xs font-bold uppercase text-apc-blue">theo dõi gửi email</p>
-        <h1 className="mt-2 font-display text-3xl font-extrabold text-ink md:text-4xl">Email giao dịch</h1>
-      </div>
+      <h1 className="sr-only">Email giao dịch</h1>
 
       {incidentMode && (!access || incidentError) ? (
         <IncidentGate submitLabel="Xem email" onSubmit={setAccess} {...(incidentError ? { error: incidentError } : {})}>
           {INCIDENT_NOTE}
         </IncidentGate>
       ) : (
-        <>
-          <div className="mt-6 flex flex-wrap items-end gap-4">
-            <label className="flex flex-col gap-1 font-code text-xs font-bold uppercase">
-              Trạng thái
-              <select className={SELECT} value={status} onChange={(event) => update('status', event.target.value)}>
-                <option value="">Tất cả</option>
-                {STATUSES.map((value) => (
-                  <option key={value} value={value}>{STATUS_LABEL[value]}</option>
-                ))}
-              </select>
-            </label>
-            <label className="flex flex-col gap-1 font-code text-xs font-bold uppercase">
-              Loại email
-              <select className={SELECT} value={type} onChange={(event) => update('type', event.target.value)}>
-                <option value="">Tất cả</option>
-                {Object.entries(TYPE_LABEL).map(([value, label]) => (
-                  <option key={value} value={value}>{label}</option>
-                ))}
-              </select>
-            </label>
-            <label className="flex flex-col gap-1 font-code text-xs font-bold uppercase">
-              Từ ngày
-              <input type="date" className={SELECT} value={from} max={to || undefined} onChange={(event) => update('from', event.target.value)} />
-            </label>
-            <label className="flex flex-col gap-1 font-code text-xs font-bold uppercase">
-              Đến ngày
-              <input type="date" className={SELECT} value={to} min={from || undefined} onChange={(event) => update('to', event.target.value)} />
-            </label>
-            {filtered && <Button type="button" variant="outline" onClick={() => setParams(new URLSearchParams())}>Xóa bộ lọc</Button>}
-          </div>
-
-          <div className="mt-8">
+        <AdminPanel
+          filters={
+            <>
+              <label className={labelClass}>
+                Trạng thái
+                <select className={inputClass} value={status} onChange={(event) => update('status', event.target.value)}>
+                  <option value="">Tất cả</option>
+                  {STATUSES.map((value) => (
+                    <option key={value} value={value}>{STATUS_LABEL[value]}</option>
+                  ))}
+                </select>
+              </label>
+              <label className={labelClass}>
+                Loại email
+                <select className={inputClass} value={type} onChange={(event) => update('type', event.target.value)}>
+                  <option value="">Tất cả</option>
+                  {Object.entries(TYPE_LABEL).map(([value, label]) => (
+                    <option key={value} value={value}>{label}</option>
+                  ))}
+                </select>
+              </label>
+              <label className={labelClass}>
+                Từ ngày
+                <input type="date" className={inputClass} value={from} max={to || undefined} onChange={(event) => update('from', event.target.value)} />
+              </label>
+              <label className={labelClass}>
+                Đến ngày
+                <input type="date" className={inputClass} value={to} min={from || undefined} onChange={(event) => update('to', event.target.value)} />
+              </label>
+              {filtered && <Button type="button" variant="outline" onClick={() => setParams(new URLSearchParams())}>Xóa bộ lọc</Button>}
+            </>
+          }
+        >
             <AsyncState
               loading={deliveries.loading}
               error={deliveries.error}
@@ -119,40 +115,45 @@ export function AdminEmailDeliveriesListPage() {
               emptyAction={filtered ? <Button type="button" variant="outline" onClick={() => setParams(new URLSearchParams())}>Xóa bộ lọc</Button> : undefined}
               onRetry={deliveries.reload}
             >
-              <div className="grid gap-1">
-                {items.map((item) => (
-                  <article key={item.id} data-rv className="border-b-2 border-ink/20 py-5">
-                    <div className="flex flex-col justify-between gap-3 sm:flex-row sm:items-center">
-                      <div className="min-w-0">
-                        <p className="font-code text-xs font-bold uppercase text-apc-blue">{item.department?.name ?? 'Toàn câu lạc bộ'}</p>
-                        <h2 className="mt-1 font-display text-xl font-extrabold">
-                          <Link
-                            className="hover:text-apc-red"
-                            to={{ pathname: `/admin/email-deliveries/${item.id}`, search: params.toString() }}
-                            state={access ? { access } : undefined}
-                          >
+              <div className="admin-scroll">
+                <table className="admin-table">
+                  <thead>
+                    <tr>
+                      <th>Loại email</th>
+                      {!incidentMode && <th>Người nhận</th>}
+                      <th>Ban</th>
+                      <th>Trạng thái</th>
+                      <th className="text-right">Lần thử</th>
+                      <th>Tạo lúc</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {items.map((item) => (
+                      <tr key={item.id}>
+                        <td>
+                          <Link to={{ pathname: `/admin/email-deliveries/${item.id}`, search: params.toString() }} state={access ? { access } : undefined}>
                             {typeLabel(item.type)}
                           </Link>
-                        </h2>
-                        {item.recipient && <p className="mt-1 break-all text-sm text-muted">{item.recipient}</p>}
-                      </div>
-                      <div className="flex flex-wrap items-center gap-x-4 gap-y-2 text-sm">
-                        <StatusBadge status={item.status} />
-                        <span className="font-code text-xs text-muted">{item.attempts} lần thử</span>
-                        <span className="font-code text-xs text-muted">{formatDateTime(item.createdAt)}</span>
-                      </div>
-                    </div>
-                  </article>
-                ))}
+                        </td>
+                        {!incidentMode && <td className="break-all">{item.recipient ?? '—'}</td>}
+                        <td>{item.department?.name ?? 'Toàn câu lạc bộ'}</td>
+                        <td>
+                          <StatusBadge status={item.status} />
+                        </td>
+                        <td className="text-right">{item.attempts}</td>
+                        <td className="whitespace-nowrap">{formatDateTime(item.createdAt)}</td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
               </div>
               {deliveries.data && deliveries.data.total > deliveries.data.pageSize && (
-                <div className="mt-8 flex justify-center">
+                <div className="admin-body">
                   <Pagination currentPage={page} totalPages={Math.ceil(deliveries.data.total / deliveries.data.pageSize)} onPageChange={(next) => update('page', String(next))} />
                 </div>
               )}
             </AsyncState>
-          </div>
-        </>
+        </AdminPanel>
       )}
     </main>
   )

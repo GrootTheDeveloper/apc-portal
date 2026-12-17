@@ -1,6 +1,7 @@
 import { type FormEvent, useState } from 'react'
 import { Link, useNavigate } from 'react-router-dom'
 
+import { AdminPanel } from '../../../components/AdminPanel'
 import { Button } from '../../../components/Button'
 import { buttonClass } from '../../../components/buttonClass'
 import { useApi } from '../../../hooks/useApi.js'
@@ -57,27 +58,19 @@ export function AdminPostCreatePage() {
   }
 
   return (
-    <main className="flex flex-col gap-8">
-      <div>
-        <h1 className="font-display text-[clamp(32px,4vw,56px)] font-extrabold leading-none tracking-[-0.03em]">
-          Viết bài mới
-        </h1>
-        <p className="mt-3 max-w-[70ch] text-[17px] text-muted">
-          Bài mới lưu ở trạng thái Bản nháp, chưa hiện ra ngoài (BR-11). Tác giả là bạn;
-          {board
-            ? ' bài không gán ban nào nên thuộc toàn CLB và chỉ Ban Chủ nhiệm thấy được.'
-            : ' bài tự gán vào ban bạn quản lý.'}
-        </p>
-      </div>
+    <main>
+      <h1 className="sr-only">Viết bài mới</h1>
 
       {error && (
-        <p role="alert" className="rounded-xl bg-apc-red/10 px-4 py-3 text-[15px] font-bold text-apc-red">
+        <p role="alert" className="admin-note admin-note-red">
           {error.message}
         </p>
       )}
 
-      <form onSubmit={handleSubmit} noValidate className="flex flex-col gap-8">
+      <form onSubmit={handleSubmit} noValidate>
+        <AdminPanel>
         <PostForm
+          sidebar={<span className="admin-badge admin-badge-gold">Bản nháp</span>}
           values={values}
           onChange={onChange}
           fields={fields}
@@ -87,7 +80,7 @@ export function AdminPostCreatePage() {
           currentUser={user}
         />
 
-        <div className="flex flex-wrap items-center gap-3 border-t-2 border-ink pt-6">
+        <div className="admin-actions">
           <Button type="submit" disabled={pending}>
             {pending ? 'Đang lưu…' : 'Lưu bản nháp'}
           </Button>
@@ -95,6 +88,7 @@ export function AdminPostCreatePage() {
             Hủy
           </Link>
         </div>
+        </AdminPanel>
       </form>
     </main>
   )

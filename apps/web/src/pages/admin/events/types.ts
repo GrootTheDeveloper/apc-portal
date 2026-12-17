@@ -45,11 +45,11 @@ export type AdminEventPage = Page<AdminEvent>
 
 /** Nhãn trạng thái trên trang quản trị — DRAFT chỉ gặp ở /admin, khác các nhãn trang công khai. */
 export const ADMIN_EVENT_STATUS_LABELS: Record<AdminEventStatus, { label: string; className: string }> = {
-  DRAFT: { label: 'Bản nháp', className: 'bg-soft text-muted' },
-  PUBLISHED: { label: 'Đang công bố', className: 'bg-ink text-paper font-bold' },
-  CANCELLED: { label: 'Đã hủy', className: 'bg-apc-red-pale text-apc-red' },
-  ENDED: { label: 'Đã kết thúc', className: 'bg-soft text-ink' },
-  ARCHIVED: { label: 'Lưu trữ', className: 'bg-soft text-muted opacity-60' },
+  DRAFT: { label: 'Bản nháp', className: 'admin-badge-gold' },
+  PUBLISHED: { label: 'Đang công bố', className: 'admin-badge-blue' },
+  CANCELLED: { label: 'Đã hủy', className: 'admin-badge-red' },
+  ENDED: { label: 'Đã kết thúc', className: '' },
+  ARCHIVED: { label: 'Lưu trữ', className: '' },
 }
 
 export const AUDIENCE_LABELS: Record<EventAudience, string> = {

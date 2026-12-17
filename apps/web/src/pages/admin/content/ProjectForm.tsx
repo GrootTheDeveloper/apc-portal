@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { type ReactNode, useState } from 'react'
 
 import { Button } from '../../../components/Button.js'
 import { FileUpload } from '../../../components/FileUpload.js'
@@ -41,6 +41,7 @@ function urlIssue(value: string): string | null {
 }
 
 type ProjectFormProps = {
+  sidebar?: ReactNode
   values: ProjectFormValues
   onChange: (patch: Partial<ProjectFormValues>) => void
   /** lỗi theo tên trường, từ `fieldErrors(error)` */
@@ -59,6 +60,7 @@ type ProjectFormProps = {
  * tạo và đóng băng khi sửa (spec C4). Badge đồng ý công bố của thành viên chỉ đọc — không có chỗ bật/tắt ở đây.
  */
 export function ProjectForm({
+  sidebar,
   values,
   onChange,
   fields,
@@ -101,144 +103,90 @@ export function ProjectForm({
   }
 
   return (
-    <div className="flex flex-col gap-6">
-      <fieldset className="flex flex-col gap-2" disabled={disabled}>
-        <legend className={labelClass}>loại</legend>
-        <div className="flex flex-wrap gap-3">
-          {(['PROJECT', 'PRODUCT'] as ProjectType[]).map((type) => (
-            <label
-              key={type}
-              className={`flex min-h-12 flex-1 cursor-pointer items-center gap-3 rounded-xl px-4 text-[16px] font-bold transition-colors ${
-                values.type === type ? 'bg-ink text-paper' : 'bg-soft text-ink hover:bg-apc-blue-pale'
-              }`}
-            >
-              <input
-                type="radio"
-                name="project-type"
-                value={type}
-                checked={values.type === type}
-                onChange={() => onChange({ type })}
-                className="h-4 w-4 accent-apc-red"
-              />
-              {PROJECT_TYPE_LABEL[type]}
-            </label>
-          ))}
-        </div>
-        <FieldMessages messages={fields.type} />
-      </fieldset>
-
-      <label className={labelClass} htmlFor="project-title">
-        tiêu đề
-        <input
-          id="project-title"
-          className={inputClass}
-          value={values.title}
-          maxLength={200}
-          required
-          disabled={disabled}
-          aria-invalid={!!fields.title}
-          onChange={(event) => onChange({ title: event.target.value })}
-        />
-        <span className={counterClass}>{values.title.length}/200</span>
-        <FieldMessages messages={fields.title} />
-      </label>
-
-      <label className={labelClass} htmlFor="project-description">
-        mô tả
-        <textarea
-          id="project-description"
-          className={`${inputClass} min-h-32 resize-y`}
-          value={values.description}
-          rows={6}
-          disabled={disabled}
-          aria-invalid={!!fields.description}
-          onChange={(event) => onChange({ description: event.target.value })}
-        />
-        <FieldMessages messages={fields.description} />
-      </label>
-
-      <div className="flex flex-col gap-3">
-        <p className={labelClass}>ảnh bìa</p>
-        {thumbnail && (
-          <div className="flex flex-wrap items-end gap-4">
-            <img
-              src={thumbnail}
-              alt="Ảnh bìa hiện tại"
-              className="aspect-[16/9] w-full max-w-[320px] rounded-apc bg-soft object-cover"
-            />
-            {!disabled && (
-              <button
-                type="button"
-                onClick={() => onChange({ thumbnailUrl: null })}
-                className="font-body text-[15px] font-extrabold text-apc-red underline decoration-2 underline-offset-4"
-              >
-                Xóa ảnh
-              </button>
-            )}
-          </div>
-        )}
-        {!disabled && (
-          <FileUpload
-            purpose="CONTENT_IMAGE"
-            label={thumbnail ? 'Đổi ảnh bìa' : 'Chọn ảnh bìa'}
-            onUploaded={(id) => onChange({ thumbnailUrl: id })}
+    <div className="grid items-start gap-3 lg:grid-cols-[minmax(0,1fr)_320px]">
+      <div className="admin-body flex min-w-0 flex-col gap-3">
+        <label className={labelClass} htmlFor="project-title">
+          tiêu đề
+          <input
+            id="project-title"
+            className={inputClass}
+            value={values.title}
+            maxLength={200}
+            required
+            disabled={disabled}
+            aria-invalid={!!fields.title}
+            onChange={(event) => onChange({ title: event.target.value })}
           />
-        )}
-        <FieldMessages messages={fields.thumbnailUrl} />
+          <span className={counterClass}>{values.title.length}/200</span>
+          <FieldMessages messages={fields.title} />
+        </label>
+
+        <label className={labelClass} htmlFor="project-description">
+          mô tả
+          <textarea
+            id="project-description"
+            className={`${inputClass} min-h-32 resize-y`}
+            value={values.description}
+            rows={6}
+            disabled={disabled}
+            aria-invalid={!!fields.description}
+            onChange={(event) => onChange({ description: event.target.value })}
+          />
+          <FieldMessages messages={fields.description} />
+        </label>
+
+        <div className="flex flex-col gap-3">
+          <p className={labelClass}>công nghệ</p>
+          {values.technologies.length > 0 && (
+            <ul className="flex flex-wrap gap-2">
+              {values.technologies.map((tech) => (
+                <li key={tech} className="inline-flex items-center gap-2 admin-badge">
+                  {tech}
+                  {!disabled && (
+                    <button
+                      type="button"
+                      aria-label={`Bỏ công nghệ ${tech}`}
+                      onClick={() => onChange({ technologies: values.technologies.filter((item) => item !== tech) })}
+                      className="text-apc-red"
+                    >
+                      <span aria-hidden>✕</span>
+                    </button>
+                  )}
+                </li>
+              ))}
+            </ul>
+          )}
+          {!disabled && (
+            <div className="flex flex-wrap items-end gap-3">
+              <label className={`${labelClass} min-w-0 flex-1`} htmlFor="project-tech">
+                thêm công nghệ
+                <input
+                  id="project-tech"
+                  className={inputClass}
+                  value={tagDraft}
+                  placeholder="vd: React, TypeScript — Enter hoặc dấu phẩy để thêm"
+                  aria-invalid={!!fields.technologies}
+                  onChange={(event) => setTagDraft(event.target.value)}
+                  onKeyDown={(event) => {
+                    // Enter thêm công nghệ, không gửi cả form dự án.
+                    if (event.key !== 'Enter') return
+                    event.preventDefault()
+                    commitTags()
+                  }}
+                />
+              </label>
+              <Button type="button" variant="outline" onClick={commitTags}>
+                Thêm
+              </Button>
+            </div>
+          )}
+          <span className={counterClass}>
+            {values.technologies.length}/{MAX_TECHNOLOGIES}
+          </span>
+          <FieldMessages messages={fields.technologies} />
       </div>
 
-      <div className="flex flex-col gap-3">
-        <p className={labelClass}>công nghệ</p>
-        {values.technologies.length > 0 && (
-          <ul className="flex flex-wrap gap-2">
-            {values.technologies.map((tech) => (
-              <li key={tech} className="inline-flex items-center gap-2 rounded-full bg-soft px-3 py-1.5 text-[14px] font-bold">
-                {tech}
-                {!disabled && (
-                  <button
-                    type="button"
-                    aria-label={`Bỏ công nghệ ${tech}`}
-                    onClick={() => onChange({ technologies: values.technologies.filter((item) => item !== tech) })}
-                    className="text-apc-red"
-                  >
-                    <span aria-hidden>✕</span>
-                  </button>
-                )}
-              </li>
-            ))}
-          </ul>
-        )}
-        {!disabled && (
-          <form
-            className="flex flex-wrap items-end gap-3"
-            onSubmit={(event) => {
-              event.preventDefault()
-              commitTags()
-            }}
-          >
-            <label className={`${labelClass} min-w-[280px] flex-1`} htmlFor="project-tech">
-              thêm công nghệ
-              <input
-                id="project-tech"
-                className={inputClass}
-                value={tagDraft}
-                placeholder="vd: React, TypeScript — Enter hoặc dấu phẩy để thêm"
-                aria-invalid={!!fields.technologies}
-                onChange={(event) => setTagDraft(event.target.value)}
-              />
-            </label>
-            <Button type="submit" variant="outline">
-              Thêm
-            </Button>
-          </form>
-        )}
-        <span className={counterClass}>
-          {values.technologies.length}/{MAX_TECHNOLOGIES}
-        </span>
-        <FieldMessages messages={fields.technologies} />
-      </div>
-
-      <div className="grid gap-6 md:grid-cols-2">
+      <div className="admin-form">
         <label className={labelClass} htmlFor="project-url">
           link dùng thử / demo
           <input
@@ -281,7 +229,7 @@ export function ProjectForm({
               const member = memberConsent.get(id)
               const name = option?.fullName ?? member?.name ?? id
               return (
-                <li key={id} className="inline-flex items-center gap-3 rounded-full bg-soft px-4 py-1.5 text-[14px] font-bold">
+                <li key={id} className="inline-flex items-center gap-3 admin-badge whitespace-normal">
                   <span>{name}</span>
                   <span className="font-code text-[13px] font-bold">
                     Tên: {consentMark(member?.publicNameConsent)} · Ảnh: {consentMark(member?.publicPhotoConsent)}
@@ -303,7 +251,7 @@ export function ProjectForm({
         )}
         {!disabled && (
           <div className="flex flex-wrap items-end gap-3">
-            <label className={`${labelClass} min-w-[280px] flex-1`} htmlFor="project-member">
+            <label className={`${labelClass} min-w-0 flex-1`} htmlFor="project-member">
               chọn thành viên
               <select
                 id="project-member"
@@ -348,6 +296,62 @@ export function ProjectForm({
         <FieldMessages messages={fields.memberIds} />
       </div>
 
+      </div>
+      <div className="admin-body flex min-w-0 flex-col gap-3 bg-soft">
+        {sidebar}
+        <fieldset className="flex flex-col gap-2" disabled={disabled}>
+          <legend className={labelClass}>loại</legend>
+          <div className="flex flex-wrap gap-3">
+            {(['PROJECT', 'PRODUCT'] as ProjectType[]).map((type) => (
+              <label
+                key={type}
+                className="flex cursor-pointer items-center gap-2"
+              >
+                <input
+                  type="radio"
+                  name="project-type"
+                  value={type}
+                  checked={values.type === type}
+                  onChange={() => onChange({ type })}
+                  className="h-4 w-4 accent-apc-red"
+                />
+                {PROJECT_TYPE_LABEL[type]}
+              </label>
+            ))}
+          </div>
+          <FieldMessages messages={fields.type} />
+        </fieldset>
+
+        <div className="flex flex-col gap-3">
+          <p className={labelClass}>ảnh bìa</p>
+          {thumbnail && (
+            <div className="flex flex-wrap items-end gap-4">
+              <img
+                src={thumbnail}
+                alt="Ảnh bìa hiện tại"
+                className="aspect-[16/9] w-full max-w-[320px] rounded-md bg-soft object-cover"
+              />
+              {!disabled && (
+                <button
+                  type="button"
+                  onClick={() => onChange({ thumbnailUrl: null })}
+                  className="font-body text-[15px] font-extrabold text-apc-red underline decoration-2 underline-offset-4"
+                >
+                  Xóa ảnh
+                </button>
+              )}
+            </div>
+          )}
+          {!disabled && (
+            <FileUpload
+              purpose="CONTENT_IMAGE"
+              label={thumbnail ? 'Đổi ảnh bìa' : 'Chọn ảnh bìa'}
+              onUploaded={(id) => onChange({ thumbnailUrl: id })}
+            />
+          )}
+          <FieldMessages messages={fields.thumbnailUrl} />
+      </div>
+
       {board && (
         <label className={labelClass} htmlFor="project-department">
           ban sở hữu
@@ -369,6 +373,7 @@ export function ProjectForm({
           <FieldMessages messages={fields.departmentId} />
         </label>
       )}
+      </div>
     </div>
   )
 }

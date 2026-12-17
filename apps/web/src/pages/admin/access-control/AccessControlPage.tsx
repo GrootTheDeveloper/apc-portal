@@ -1,6 +1,7 @@
 import { useState } from 'react'
 import { Link } from 'react-router-dom'
 
+import { AdminPanel } from '../../../components/AdminPanel'
 import { AsyncState } from '../../../components/AsyncState'
 import { Button } from '../../../components/Button'
 import { ConfirmDialog, type ConfirmValues } from '../../../components/ConfirmDialog'
@@ -41,21 +42,12 @@ export function AccessControlPage() {
   }
 
   return (
-    <main className="flex flex-col gap-8">
-      <div>
-        <h1 className="font-display text-[clamp(32px,4vw,56px)] font-extrabold leading-none tracking-[-0.03em]">Phân quyền</h1>
-        <p className="mt-3 max-w-[64ch] text-[17px] text-muted">
-          Gán hoặc thu hồi Quản trị viên kỹ thuật cần hai người: Ban Chủ nhiệm ghi quyết định ở trang vai trò của tài khoản, một quản trị
-          viên kỹ thuật khác thực hiện ở đây. Vai trò khác do Ban Chủ nhiệm gán trực tiếp ở trang{' '}
-          <Link className="font-bold text-apc-blue underline" to="/admin/accounts">
-            Tài khoản
-          </Link>
-          .
-        </p>
-      </div>
+    <main>
+      <h1 className="sr-only">Phân quyền</h1>
+      <p className="admin-note">Cần hai người: Ban Chủ nhiệm ghi quyết định tại <Link className="underline" to="/admin/accounts">Tài khoản</Link>, một quản trị viên kỹ thuật khác thực hiện.</p>
 
       {done && (
-        <p role="status" className="rounded-xl bg-apc-blue-pale px-4 py-3 text-[15px] font-bold text-apc-blue">
+        <p role="status" className="admin-note">
           {done}
         </p>
       )}
@@ -66,18 +58,18 @@ export function AccessControlPage() {
         empty={false}
         onRetry={decisions.reload}
       >
-        <section aria-labelledby="pending" className="flex flex-col gap-3">
-          <h2 id="pending" className="font-display text-[24px] font-extrabold">Đang chờ thực hiện</h2>
+        <AdminPanel>
+          <h2 id="pending" className="admin-h2">Đang chờ thực hiện</h2>
           {decisions.data?.pending.length === 0 ? (
-            <p className="text-muted">Không có quyết định nào đang chờ.</p>
+            <p className="admin-body text-muted">Không có quyết định nào đang chờ.</p>
           ) : (
-            <ul className="flex flex-col divide-y-2 divide-ink/10 border-y-2 border-ink">
+            <div className="admin-scroll"><table className="admin-table"><thead><tr><th>Yêu cầu</th><th>Thao tác / trạng thái</th></tr></thead><tbody>
               {decisions.data?.pending.map((decision) => {
                 const own = decision.user?.id === user?.id
                 // Quyết định gán đã quá ngày hết hạn của vai trò: API trả 409, nên không cho bấm Thực hiện.
                 const expired = decision.action === 'GRANT' && !!decision.expiresAt && new Date(decision.expiresAt) <= new Date()
                 return (
-                  <li key={decision.id} className="flex flex-wrap items-center justify-between gap-3 py-4">
+                  <tr key={decision.id}><td>
                     <span className="min-w-0">
                       <span className="block font-bold">{describe(decision)}</span>
                       <span className="block text-[14px] text-muted">
@@ -85,7 +77,7 @@ export function AccessControlPage() {
                         {decision.expiresAt ? ` · hết hạn ${formatDate(decision.expiresAt)}` : ''} · {decision.reason}
                       </span>
                     </span>
-                    <span className="flex flex-wrap gap-2">
+                    </td><td><span className="flex flex-wrap gap-2">
                       {tech && !own && !expired && <Button onClick={() => setAction({ kind: 'execute', decision })}>Thực hiện</Button>}
                       {expired && <span className="text-[14px] font-bold text-apc-red">Đã quá ngày hết hạn: Ban Chủ nhiệm cần hủy và ghi quyết định mới.</span>}
                       {tech && own && <span className="text-[14px] text-muted">Quyết định về chính bạn: cần người khác thực hiện.</span>}
@@ -95,35 +87,36 @@ export function AccessControlPage() {
                         </Button>
                       )}
                     </span>
-                  </li>
+                  </td></tr>
                 )
               })}
-            </ul>
+            </tbody></table></div>
           )}
-        </section>
+        </AdminPanel>
 
-        <section aria-labelledby="recent" className="mt-8 flex flex-col gap-3">
-          <h2 id="recent" className="font-display text-[24px] font-extrabold">Đã xử lý gần đây</h2>
+        <TwoFactorResetQueue />
+
+        <AdminPanel>
+          <h2 id="recent" className="admin-h2">Đã xử lý gần đây</h2>
           {decisions.data?.recent.length === 0 ? (
-            <p className="text-muted">Chưa có.</p>
+            <p className="admin-body text-muted">Chưa có.</p>
           ) : (
-            <ul className="flex flex-col divide-y-2 divide-ink/10 border-y-2 border-ink">
+            <div className="admin-scroll"><table className="admin-table"><thead><tr><th>Yêu cầu</th><th>Thao tác / trạng thái</th></tr></thead><tbody>
               {decisions.data?.recent.map((decision) => (
-                <li key={decision.id} className="py-3 text-[15px]">
+                <tr key={decision.id}><td>
                   <span className="font-bold">{describe(decision)}</span>
-                  <span className="block text-muted">
+                  </td><td><span className="block text-muted">
                     {STATUS[decision.status]} · quyết định: {decision.decidedBy?.fullName}
                     {decision.executedBy ? ` · thực hiện: ${decision.executedBy.fullName}` : ''}
                     {decision.executedAt ? ` lúc ${formatDateTime(decision.executedAt)}` : ''}
                   </span>
-                </li>
+                </td></tr>
               ))}
-            </ul>
+            </tbody></table></div>
           )}
-        </section>
+        </AdminPanel>
       </AsyncState>
 
-      <TwoFactorResetQueue />
 
       <ConfirmDialog
         open={!!action}

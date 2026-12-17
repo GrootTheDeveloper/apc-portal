@@ -2,7 +2,6 @@ import { type FormEvent, useMemo, useState } from 'react'
 import { Link, useSearchParams } from 'react-router-dom'
 
 import { AsyncState } from '../../../components/AsyncState'
-import { Breadcrumb } from '../../../components/Breadcrumb'
 import { Button } from '../../../components/Button'
 import { pillClass } from '../../../components/buttonClass'
 import { inputClass, labelClass } from '../../../components/formClass'
@@ -80,16 +79,12 @@ export function AuditLogsListPage() {
   }
 
   return (
-    <main className="mx-auto max-w-container-max px-gutter py-10 md:py-14">
+    <main>
       <Seo title="Nhật ký thao tác" description="Tra cứu nhật ký thao tác của hệ thống APC." path="/admin/audit-logs" robots="noindex, nofollow" />
-      <Breadcrumb items={[{ label: 'quản trị', to: '/admin' }, { label: 'audit log' }]} />
-      <div className="mt-4 border-b-2 border-ink pb-6">
-        <p className="font-code text-xs font-bold uppercase text-apc-blue">chỉ xem, không sửa hay xóa</p>
-        <h1 className="mt-2 font-display text-3xl font-extrabold text-ink md:text-4xl">Nhật ký thao tác</h1>
-      </div>
+      <h1 className="sr-only">Nhật ký thao tác</h1>
 
       {scope && (
-        <div className="mt-6 flex flex-wrap gap-2" role="group" aria-label="Phạm vi nhật ký">
+        <div className="mb-2 flex flex-wrap gap-1" role="group" aria-label="Phạm vi nhật ký">
           <button type="button" aria-pressed={!incidentMode} className={pillClass(!incidentMode)} onClick={() => switchMode(false)}>
             Theo quyền của tôi
           </button>
@@ -104,8 +99,8 @@ export function AuditLogsListPage() {
           Nhật ký {scope} nằm ngoài quyền thường ngày của bạn, chỉ xem được khi có sự cố đã ghi trong sổ sự cố. Mỗi lần xem đều được ghi nhật ký.
         </IncidentGate>
       ) : (
-        <>
-          <form key={params.toString()} onSubmit={handleFilter} className="mt-6 grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
+        <section className="admin-panel">
+          <form key={params.toString()} onSubmit={handleFilter} className="admin-toolbar">
             <label className={labelClass}>
               Từ ngày
               <input type="date" name="from" className={inputClass} defaultValue={from} required />
@@ -145,8 +140,7 @@ export function AuditLogsListPage() {
             </div>
           </form>
 
-          <div className="mt-8">
-            <AsyncState
+          <AsyncState
               loading={logs.loading}
               error={logs.error}
               empty={items.length === 0}
@@ -154,38 +148,47 @@ export function AuditLogsListPage() {
               emptyAction={filtered ? <Button type="button" variant="outline" onClick={clear}>Xóa bộ lọc</Button> : undefined}
               onRetry={logs.reload}
             >
-              <ul className="grid gap-1">
-                {items.map((log) => (
-                  <li key={log.id} className="flex flex-col justify-between gap-3 border-b-2 border-ink/20 py-5 sm:flex-row sm:items-center">
-                    <div className="min-w-0">
-                      <p className="font-code text-xs font-bold uppercase text-apc-blue">{CATEGORY_LABEL[log.category]}</p>
-                      <h2 className="mt-1 break-all font-code text-lg font-bold">
-                        <Link
-                          className="hover:text-apc-red"
-                          to={{ pathname: `/admin/audit-logs/${log.id}`, search: params.toString() }}
-                          state={access ? { access } : undefined}
-                        >
-                          {log.action}
-                        </Link>
-                      </h2>
-                      <p className="mt-1 break-words text-[15px]">{actorLabel(log)}</p>
-                      <p className="mt-1 break-all font-code text-xs text-muted">{log.targetType}{log.targetId ? ` · ${log.targetId}` : ''}</p>
-                    </div>
-                    <div className="flex shrink-0 flex-wrap items-center gap-x-4 gap-y-2">
-                      <span className={`font-code text-xs font-bold ${log.result === 'FAILURE' ? 'text-apc-red' : 'text-ink'}`}>{RESULT_LABEL[log.result]}</span>
-                      <time dateTime={log.createdAt} className="font-code text-xs text-muted">{formatDateTime(log.createdAt)}</time>
-                    </div>
-                  </li>
-                ))}
-              </ul>
+              <div className="admin-scroll">
+                <table className="admin-table">
+                  <thead>
+                    <tr>
+                      <th>Thời gian</th>
+                      <th>Hành động</th>
+                      <th>Người thực hiện</th>
+                      <th>Đối tượng</th>
+                      <th>Loại</th>
+                      <th>Kết quả</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {items.map((log) => (
+                      <tr key={log.id}>
+                        <td className="whitespace-nowrap">
+                          <time dateTime={log.createdAt}>{formatDateTime(log.createdAt)}</time>
+                        </td>
+                        <td>
+                          <Link to={{ pathname: `/admin/audit-logs/${log.id}`, search: params.toString() }} state={access ? { access } : undefined}>
+                            {log.action}
+                          </Link>
+                        </td>
+                        <td>{actorLabel(log)}</td>
+                        <td className="break-all">{log.targetType}{log.targetId ? ` · ${log.targetId}` : ''}</td>
+                        <td>{CATEGORY_LABEL[log.category]}</td>
+                        <td>
+                          <span className={`admin-badge ${log.result === 'FAILURE' ? 'admin-badge-red' : 'admin-badge-blue'}`}>{RESULT_LABEL[log.result]}</span>
+                        </td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
               {logs.data && logs.data.total > PAGE_SIZE && (
-                <div className="mt-8 flex justify-center">
+                <div className="admin-body">
                   <Pagination currentPage={page} totalPages={Math.ceil(logs.data.total / PAGE_SIZE)} onPageChange={goToPage} />
                 </div>
               )}
             </AsyncState>
-          </div>
-        </>
+        </section>
       )}
     </main>
   )

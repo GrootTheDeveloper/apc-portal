@@ -39,15 +39,9 @@ export function AdminProjectPreviewPage() {
 
   return (
     <main>
-      <div className="sticky top-0 z-30 flex flex-wrap items-center justify-between gap-3 border-b-2 border-ink bg-apc-gold-pale px-5 py-3">
+      <div className="admin-note admin-note-gold flex flex-wrap items-center justify-between gap-2">
         <p className="flex min-w-0 flex-col gap-1 text-[15px] font-bold text-ink">
-          <span className="font-code text-[13px] font-bold uppercase text-apc-red">
-            <span aria-hidden>{'// '}</span>chế độ xem trước
-          </span>
           {note}
-          <span className="font-body text-[14px] font-semibold text-muted">
-            Trang này gắn thẻ noindex nên công cụ tìm kiếm không lập chỉ mục.
-          </span>
         </p>
         <span className="flex shrink-0 flex-wrap items-center gap-3">
           {detail && (
@@ -55,9 +49,6 @@ export function AdminProjectPreviewPage() {
           )}
           <Link to={`/admin/content/projects/${id}`} className={buttonClass('outline')}>
             Sửa dự án
-          </Link>
-          <Link to="/admin/content/projects" className={buttonClass('light')}>
-            Về danh sách
           </Link>
         </span>
       </div>

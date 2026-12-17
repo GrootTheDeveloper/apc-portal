@@ -1,9 +1,11 @@
 import { useState } from 'react'
+import { Link } from 'react-router-dom'
 
 import { AsyncState } from '../../../components/AsyncState'
 import { Button } from '../../../components/Button'
 import { FileUpload } from '../../../components/FileUpload'
 import { inputClass, labelClass } from '../../../components/formClass'
+import { RecordFrame, RecordRow, RecordSection } from '../../../components/Record'
 import { useApi } from '../../../hooks/useApi'
 import { api, ApiError } from '../../../lib/api'
 import { formatDate } from '../../../lib/format'
@@ -42,57 +44,57 @@ type ProfileData = {
 }
 
 const MEMBER_STATUS_LABELS: Record<string, { label: string; className: string }> = {
-  ACTIVE: { label: 'Đang hoạt động', className: 'bg-apc-blue-pale text-apc-blue' },
-  PAUSED: { label: 'Tạm ngưng', className: 'bg-muted/10 text-muted' },
-  LEFT: { label: 'Ngừng tham gia', className: 'bg-apc-red/10 text-apc-red' },
+  ACTIVE: { label: 'Đang hoạt động', className: 'admin-badge-blue' },
+  PAUSED: { label: 'Tạm ngưng', className: 'admin-badge-gold' },
+  LEFT: { label: 'Ngừng tham gia', className: '' },
 }
 
 export function ProfilePage() {
   const { data: fetchedProfile, loading, error, reload } = useApi<ProfileData>('/portal/me/profile')
   const [overrideProfile, setOverrideProfile] = useState<ProfileData | null>(null)
   const profile = overrideProfile ?? fetchedProfile
+  // Lưu xong form dựng lại theo `updatedAt`, nên lời báo phải giữ ở ngoài form.
+  const [saved, setSaved] = useState(false)
 
   const handleReload = () => {
+    setSaved(false)
     setOverrideProfile(null)
     reload()
   }
 
   return (
     <main>
-      <div>
-        <span className="font-code text-xs font-bold uppercase tracking-wider text-muted">
-          Hồ sơ cá nhân
-        </span>
-        <h1 className="mt-2 font-display text-[clamp(28px,3.5vw,48px)] font-extrabold leading-tight tracking-[-0.03em] text-ink">
-          Hồ sơ thành viên
-        </h1>
-        <p className="mt-2 text-[17px] leading-relaxed text-muted">
-          Xem thông tin thành viên của bạn. Bạn có thể tự cập nhật email liên hệ, ảnh đại diện, kỹ năng và lĩnh vực quan tâm.
-        </p>
-      </div>
-
-      <div className="mt-8">
-        <AsyncState loading={loading} error={error} empty={!profile} onRetry={handleReload}>
-          {profile && (
-            <ProfileEditor
-              key={profile.updatedAt}
-              profile={profile}
-              onProfileUpdated={(updated) => setOverrideProfile(updated)}
-              onReloadRequired={handleReload}
-            />
-          )}
-        </AsyncState>
-      </div>
+      <h1 className="sr-only">Hồ sơ của tôi</h1>
+      <AsyncState loading={loading} error={error} empty={!profile} onRetry={handleReload}>
+        {profile && (
+          <ProfileEditor
+            key={profile.updatedAt}
+            profile={profile}
+            saved={saved}
+            onEditAgain={() => setSaved(false)}
+            onProfileUpdated={(updated) => {
+              setOverrideProfile(updated)
+              setSaved(true)
+            }}
+            onReloadRequired={handleReload}
+          />
+        )}
+      </AsyncState>
     </main>
   )
 }
 
 function ProfileEditor({
   profile,
+  saved,
+  onEditAgain,
   onProfileUpdated,
   onReloadRequired,
 }: {
   profile: ProfileData
+  /** vừa lưu xong: hiện lời báo cho tới lần sửa kế tiếp */
+  saved: boolean
+  onEditAgain: () => void
   onProfileUpdated: (updated: ProfileData) => void
   onReloadRequired: () => void
 }) {
@@ -105,13 +107,12 @@ function ProfileEditor({
   const [saving, setSaving] = useState(false)
   const [conflictError, setConflictError] = useState<string | null>(null)
   const [errorMessage, setErrorMessage] = useState<string | null>(null)
-  const [successMessage, setSuccessMessage] = useState<string | null>(null)
 
   const handleAvatarUploaded = (fileId: string) => {
     setAvatarFileId(fileId)
     // Tạm thời hiển thị preview qua endpoint API file nội bộ
     setAvatarPreviewUrl(`/api/portal/files/${fileId}`)
-    setSuccessMessage(null)
+    onEditAgain()
   }
 
   const handleRemoveAvatar = () => {
@@ -124,7 +125,7 @@ function ProfileEditor({
     setSaving(true)
     setConflictError(null)
     setErrorMessage(null)
-    setSuccessMessage(null)
+    onEditAgain()
 
     const skills = skillsText
       .split(',')
@@ -159,7 +160,6 @@ function ProfileEditor({
       })
       onProfileUpdated(updated)
       setAvatarFileId(undefined)
-      setSuccessMessage('Cập nhật hồ sơ thành công!')
     } catch (err: unknown) {
       if (err instanceof ApiError) {
         if (err.status === 409) {
@@ -177,233 +177,95 @@ function ProfileEditor({
 
   const statusInfo = MEMBER_STATUS_LABELS[profile.memberStatus] ?? {
     label: profile.memberStatus,
-    className: 'bg-soft text-ink',
+    className: '',
   }
 
   return (
-    <div className="grid gap-8 lg:grid-cols-3">
-      {/* Cột trái: Tóm tắt thông tin & Ảnh đại diện */}
-      <div className="space-y-6">
-        <div className="rounded-2xl bg-paper p-6 text-center shadow-[inset_0_0_0_2px_#081F3D]">
-          <div className="mx-auto mb-4 h-28 w-28 overflow-hidden rounded-full shadow-[inset_0_0_0_2px_#081F3D]">
+    <RecordFrame
+      side={
+        <>
+          <div className="record-group flex flex-col items-center gap-1 text-center">
             {avatarPreviewUrl ? (
-              <img
-                src={avatarPreviewUrl}
-                alt={profile.fullName}
-                className="h-full w-full object-cover"
-                onError={(e) => {
-                  ;(e.target as HTMLImageElement).src =
-                    'data:image/svg+xml,<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="%23081F3D"><path d="M12 12c2.21 0 4-1.79 4-4s-1.79-4-4-4-4 1.79-4 4 1.79 4 4 4zm0 2c-2.67 0-8 1.34-8 4v2h16v-2c0-2.66-5.33-4-8-4z"/></svg>'
-                }}
-              />
+                <img
+                  src={avatarPreviewUrl}
+                  alt=""
+                  className="h-20 w-20 rounded-full bg-soft object-cover"
+                  onError={(e) => {
+                    ;(e.target as HTMLImageElement).src =
+                      'data:image/svg+xml,<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="%23081F3D"><path d="M12 12c2.21 0 4-1.79 4-4s-1.79-4-4-4-4 1.79-4 4 1.79 4 4 4zm0 2c-2.67 0-8 1.34-8 4v2h16v-2c0-2.66-5.33-4-8-4z"/></svg>'
+                  }}
+                />
             ) : (
-              <div className="flex h-full w-full items-center justify-center bg-soft font-display text-2xl font-bold text-ink">
-                {profile.fullName.slice(0, 1)}
-              </div>
-            )}
-          </div>
-
-          <h2 className="font-display text-xl font-bold text-ink">{profile.fullName}</h2>
-          <p className="font-code text-xs text-muted">@{profile.username}</p>
-
-          <div className="mt-3 flex flex-wrap items-center justify-center gap-2">
-            <span className={`rounded-full px-3 py-1 font-code text-xs font-bold ${statusInfo.className}`}>
-              {statusInfo.label}
-            </span>
-            {profile.department && (
-              <span className="rounded-full bg-soft px-3 py-1 font-code text-xs font-bold text-ink">
-                {profile.department.name}
+              <span aria-hidden className="grid h-20 w-20 place-items-center rounded-full bg-apc-blue-pale text-[30px] font-bold text-apc-blue-deep">
+                {profile.fullName.trim().split(' ').at(-1)?.charAt(0).toUpperCase()}
               </span>
             )}
+            <h2 className="mt-1 text-[17px] font-bold [overflow-wrap:anywhere]">
+              {profile.fullName} {profile.studentId && <span className="text-muted">#{profile.studentId}</span>}
+            </h2>
+            <p className="text-apc-blue">{profile.department?.name ?? 'Chưa vào ban'}</p>
+            {profile.avatarProcessing && <p className="admin-note">Ảnh đại diện đang được quét an toàn mã độc và sẽ cập nhật tự động sau khi hoàn tất.</p>}
           </div>
-
-          {profile.avatarProcessing && (
-            <div className="mt-4 rounded-xl bg-apc-blue-pale p-3 text-left font-code text-xs text-apc-blue">
-              Ảnh đại diện đang được quét an toàn mã độc và sẽ cập nhật tự động sau khi hoàn tất.
-            </div>
-          )}
-
-          <div className="mt-6 border-t-2 border-ink/10 pt-4 text-left font-code text-xs text-muted">
-            <p>
-              Cập nhật lần cuối: <span className="font-bold text-ink">{formatDate(profile.updatedAt)}</span>
-            </p>
-          </div>
-        </div>
-      </div>
-
-      {/* Cột phải: Form chỉnh sửa */}
-      <div className="lg:col-span-2">
-        <form
-          onSubmit={handleSubmit}
-          className="space-y-6 rounded-2xl bg-paper p-6 shadow-[inset_0_0_0_2px_#081F3D]"
-        >
-          {successMessage && (
-            <div
-              role="alert"
-              className="rounded-xl bg-apc-blue-pale p-4 font-body text-sm font-bold text-apc-blue"
-            >
-              {successMessage}
-            </div>
-          )}
-
-          {conflictError && (
-            <div
-              role="alert"
-              className="flex flex-col gap-3 rounded-xl bg-apc-red/10 p-4 font-body text-sm text-apc-red"
-            >
-              <p className="font-bold">{conflictError}</p>
-              <Button
-                type="button"
-                variant="outline"
-                onClick={onReloadRequired}
-                className="self-start text-xs font-bold"
-              >
-                Tải lại dữ liệu mới nhất
-              </Button>
-            </div>
-          )}
-
-          {errorMessage && (
-            <div
-              role="alert"
-              className="rounded-xl bg-apc-red/10 p-4 font-body text-sm font-bold text-apc-red"
-            >
-              {errorMessage}
-            </div>
-          )}
-
-          {/* Nhóm trường chỉ đọc */}
-          <div>
-            <h3 className="font-display text-lg font-bold text-ink">Thông tin tài khoản (Chỉ đọc)</h3>
-            <p className="mt-1 text-sm text-muted">
-              Các trường này do Ban Chủ nhiệm quản lý. Nếu cần chỉnh sửa, vui lòng gửi yêu cầu đến Ban Chủ nhiệm.
-            </p>
-
-            <div className="mt-4 grid gap-4 sm:grid-cols-2">
-              <div>
-                <label htmlFor="field-fullName" className={labelClass}>
-                  Họ và tên
-                </label>
-                <input
-                  id="field-fullName"
-                  type="text"
-                  readOnly
-                  disabled
-                  value={profile.fullName}
-                  className={`${inputClass} cursor-not-allowed opacity-60`}
-                />
+          <dl className="record-group">
+            <RecordRow label="Trạng thái">
+              <span className={`admin-badge ${statusInfo.className}`}>{statusInfo.label}</span>
+            </RecordRow>
+            <RecordRow label="Tên đăng nhập">{profile.username}</RecordRow>
+            <RecordRow label="Email tài khoản">{profile.email}</RecordRow>
+          </dl>
+          <dl className="record-group">
+            <RecordRow label="Khoa">{profile.faculty}</RecordRow>
+            <RecordRow label="Ngành">{profile.major}</RecordRow>
+            <RecordRow label="Niên khóa">{profile.cohort}</RecordRow>
+          </dl>
+          <dl className="record-group">
+            <RecordRow label="Cập nhật lần cuối">{formatDate(profile.updatedAt)}</RecordRow>
+            <RecordRow label="Có chỗ sai?">
+              <Link to="/portal/data-requests/new" className="font-bold text-apc-blue hover:underline">
+                Gửi yêu cầu chỉnh sửa
+              </Link>
+            </RecordRow>
+          </dl>
+        </>
+      }
+    >
+      <form onSubmit={handleSubmit}>
+        <RecordSection icon="edit" title="Thông tin tự cập nhật">
+          <div className="pt-2">
+            {saved && (
+              <p role="status" className="admin-note">
+                Cập nhật hồ sơ thành công!
+              </p>
+            )}
+            {conflictError && (
+              <div role="alert" className="admin-note admin-note-red flex flex-wrap items-center justify-between gap-2">
+                <p>{conflictError}</p>
+                <Button type="button" variant="outline" onClick={onReloadRequired}>
+                  Tải lại dữ liệu mới nhất
+                </Button>
               </div>
+            )}
+            {errorMessage && (
+              <p role="alert" className="admin-note admin-note-red">
+                {errorMessage}
+              </p>
+            )}
 
-              <div>
-                <label htmlFor="field-email" className={labelClass}>
-                  Email tài khoản
-                </label>
-                <input
-                  id="field-email"
-                  type="email"
-                  readOnly
-                  disabled
-                  value={profile.email}
-                  className={`${inputClass} cursor-not-allowed opacity-60`}
-                />
-                <span className="mt-1 block font-code text-xs text-muted">Dùng cho đăng nhập & bảo mật</span>
-              </div>
-
-              <div>
-                <label htmlFor="field-studentId" className={labelClass}>
-                  Mã số sinh viên (MSSV)
-                </label>
-                <input
-                  id="field-studentId"
-                  type="text"
-                  readOnly
-                  disabled
-                  value={profile.studentId ?? '—'}
-                  className={`${inputClass} cursor-not-allowed opacity-60`}
-                />
-              </div>
-
-              <div>
-                <label htmlFor="field-department" className={labelClass}>
-                  Ban chuyên môn
-                </label>
-                <input
-                  id="field-department"
-                  type="text"
-                  readOnly
-                  disabled
-                  value={profile.department?.name ?? '—'}
-                  className={`${inputClass} cursor-not-allowed opacity-60`}
-                />
-              </div>
-
-              <div>
-                <label htmlFor="field-faculty" className={labelClass}>
-                  Khoa / Ngành
-                </label>
-                <input
-                  id="field-faculty"
-                  type="text"
-                  readOnly
-                  disabled
-                  value={
-                    [profile.faculty, profile.major].filter(Boolean).join(' • ') || '—'
-                  }
-                  className={`${inputClass} cursor-not-allowed opacity-60`}
-                />
-              </div>
-
-              <div>
-                <label htmlFor="field-cohort" className={labelClass}>
-                  Niên khóa
-                </label>
-                <input
-                  id="field-cohort"
-                  type="text"
-                  readOnly
-                  disabled
-                  value={profile.cohort ?? '—'}
-                  className={`${inputClass} cursor-not-allowed opacity-60`}
-                />
-              </div>
-            </div>
-          </div>
-
-          {/* Nhóm trường được phép chỉnh sửa */}
-          <div className="border-t-2 border-ink/10 pt-6">
-            <h3 className="font-display text-lg font-bold text-ink">Thông tin cá nhân (Có thể chỉnh sửa)</h3>
-            <p className="mt-1 text-sm text-muted">
-              Bạn có thể cập nhật ảnh đại diện (qua hệ thống kiểm tra an toàn), email liên hệ, kỹ năng và lĩnh vực quan tâm.
-            </p>
-
-            <div className="mt-4 space-y-5">
-              <div>
-                <label className={labelClass}>
-                  Ảnh đại diện
-                </label>
-                <div className="mt-2 flex flex-wrap items-center gap-4">
-                  <FileUpload
-                    purpose="AVATAR"
-                    label="Tải ảnh mới (JPG, PNG, WebP)"
-                    onUploaded={handleAvatarUploaded}
-                  />
+            <div className="admin-form">
+              <div className="admin-wide">
+                <p className={labelClass}>Ảnh đại diện</p>
+                <div className="mt-1 flex flex-wrap items-center gap-3 [&_label]:px-4 [&_label]:py-3">
+                  <FileUpload purpose="AVATAR" label="Tải ảnh mới" onUploaded={handleAvatarUploaded} />
                   {avatarPreviewUrl && (
-                    <Button
-                      type="button"
-                      variant="outline"
-                      onClick={handleRemoveAvatar}
-                      className="text-xs"
-                    >
+                    <Button type="button" variant="outline" onClick={handleRemoveAvatar}>
                       Xóa ảnh hiện tại
                     </Button>
                   )}
                 </div>
-                <span className="mt-1 block font-code text-xs text-muted">
-                  Tệp ảnh được quét an toàn mã độc trước khi áp dụng chính thức (D2).
-                </span>
+                <span className="mt-1 block text-[13px] text-muted">Ảnh được quét mã độc trước khi hiện trên hồ sơ.</span>
               </div>
 
-              <div>
+              <div className="admin-wide">
                 <label htmlFor="field-contactEmail" className={labelClass}>
                   Email liên hệ
                 </label>
@@ -416,9 +278,7 @@ function ProfileEditor({
                   onChange={(e) => setContactEmail(e.target.value)}
                   className={inputClass}
                 />
-                <span className="mt-1 block font-code text-xs text-muted">
-                  Email dùng để nhận thông tin liên lạc nội bộ từ ban chuyên môn.
-                </span>
+                <span className="mt-1 block text-[13px] text-muted">Nhận thông tin liên lạc nội bộ từ ban chuyên môn.</span>
               </div>
 
               <div>
@@ -428,13 +288,13 @@ function ProfileEditor({
                 <input
                   id="field-skills"
                   type="text"
-                  placeholder="vd: React, TypeScript, Python, Figma (phân cách bằng dấu phẩy)"
+                  placeholder="vd: React, TypeScript, Python, Figma"
                   value={skillsText}
                   onChange={(e) => setSkillsText(e.target.value)}
                   className={inputClass}
                 />
-                <span className="mt-1 block font-code text-xs text-muted">
-                  Tối đa 20 kỹ năng, mỗi kỹ năng tối đa 50 ký tự.
+                <span className="mt-1 block text-[13px] text-muted">
+                  Phân cách bằng dấu phẩy. Tối đa 20 kỹ năng, mỗi kỹ năng tối đa 50 ký tự.
                 </span>
               </div>
 
@@ -450,20 +310,19 @@ function ProfileEditor({
                   onChange={(e) => setInterestAreasText(e.target.value)}
                   className={inputClass}
                 />
-                <span className="mt-1 block font-code text-xs text-muted">
-                  Tối đa 20 lĩnh vực quan tâm, mỗi lĩnh vực tối đa 50 ký tự.
+                <span className="mt-1 block text-[13px] text-muted">
+                  Phân cách bằng dấu phẩy. Tối đa 20 lĩnh vực, mỗi lĩnh vực tối đa 50 ký tự.
                 </span>
               </div>
             </div>
           </div>
-
-          <div className="flex justify-end pt-4">
+          <div className="mt-4 flex justify-end">
             <Button type="submit" disabled={saving}>
               {saving ? 'Đang lưu...' : 'Lưu thay đổi'}
             </Button>
           </div>
-        </form>
-      </div>
-    </div>
+        </RecordSection>
+      </form>
+    </RecordFrame>
   )
 }

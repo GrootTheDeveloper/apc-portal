@@ -1,5 +1,6 @@
 import { Link, useSearchParams } from 'react-router-dom'
 
+import { AdminPanel } from '../../../components/AdminPanel'
 import { AsyncState } from '../../../components/AsyncState.js'
 import { Button } from '../../../components/Button.js'
 import { buttonClass } from '../../../components/buttonClass.js'
@@ -93,151 +94,123 @@ export function AdminProjectListPage() {
   const totalPages = Math.ceil((projects.data?.total ?? 0) / PAGE_SIZE)
 
   return (
-    <main className="flex flex-col gap-8">
-      <div className="flex flex-wrap items-end justify-between gap-4">
-        <div>
-          <h1 className="font-display text-[clamp(32px,4vw,56px)] font-extrabold leading-none tracking-[-0.03em]">
-            Dự án và sản phẩm
-          </h1>
-          <p className="mt-3 max-w-[70ch] text-[17px] text-muted">
-            {board
-              ? 'Soạn, xem trước, công bố, gỡ và lưu trữ dự án và sản phẩm của toàn CLB.'
-              : 'Soạn và sửa dự án ở trạng thái Ẩn của ban; công bố, gỡ và lưu trữ do Ban Chủ nhiệm thực hiện.'}
-          </p>
-        </div>
-        <Link to="/admin/content/projects/new" className={buttonClass('primary')}>
-          + Thêm dự án
-        </Link>
-      </div>
-
-      <div className={board ? 'grid gap-4 sm:grid-cols-2 lg:grid-cols-3' : 'grid gap-4 sm:grid-cols-2'}>
-        <FilterSelect
-          id="project-status"
-          label="trạng thái"
-          value={status}
-          options={STATUSES.map((value) => ({ value, label: PROJECT_STATUS_LABEL[value] }))}
-          onChange={(value) => update({ status: value })}
-        />
-        <FilterSelect
-          id="project-type"
-          label="loại"
-          value={type}
-          options={TYPES.map((value) => ({ value, label: PROJECT_TYPE_LABEL[value] }))}
-          onChange={(value) => update({ type: value })}
-        />
-        {board && (
-          <FilterSelect
-            id="project-department"
-            label="ban"
-            value={departmentId}
-            options={departments.map((department) => ({ value: department.id, label: department.name }))}
-            onChange={(value) => update({ departmentId: value })}
-          />
-        )}
-      </div>
-
-      <AsyncState
-        loading={projects.loading}
-        error={projects.error}
-        empty={items.length === 0}
-        emptyText={filtered ? 'Không có dự án khớp bộ lọc.' : 'Chưa có dự án nào.'}
-        emptyAction={
-          !filtered ? (
-            <Link to="/admin/content/projects/new" className={buttonClass('primary')}>
-              + Thêm dự án đầu tiên
-            </Link>
-          ) : undefined
+    <main>
+      <h1 className="sr-only">Dự án và sản phẩm</h1>
+      <AdminPanel
+        filters={
+          <>
+            <FilterSelect
+              id="project-status"
+              label="trạng thái"
+              value={status}
+              options={STATUSES.map((value) => ({ value, label: PROJECT_STATUS_LABEL[value] }))}
+              onChange={(value) => update({ status: value })}
+            />
+            <FilterSelect
+              id="project-type"
+              label="loại"
+              value={type}
+              options={TYPES.map((value) => ({ value, label: PROJECT_TYPE_LABEL[value] }))}
+              onChange={(value) => update({ type: value })}
+            />
+            {board && (
+              <FilterSelect
+                id="project-department"
+                label="ban"
+                value={departmentId}
+                options={departments.map((department) => ({ value: department.id, label: department.name }))}
+                onChange={(value) => update({ departmentId: value })}
+              />
+            )}
+            {filtered && (
+              <Button variant="outline" onClick={() => setSearchParams(new URLSearchParams())}>
+                Xóa bộ lọc
+              </Button>
+            )}
+          </>
         }
-        onRetry={projects.reload}
+        actions={
+          <Link to="/admin/content/projects/new" className={buttonClass('primary')}>
+            + Thêm dự án
+          </Link>
+        }
       >
-        <div className="overflow-x-auto">
-          <table className="w-full min-w-[880px] border-collapse text-left text-[16px] text-ink">
-            <caption className="sr-only">Danh sách dự án, sắp theo ngày tạo mới nhất</caption>
-            <thead>
-              <tr className="border-b-2 border-ink font-code text-[13px] font-bold uppercase text-muted">
-                <th scope="col" className="py-3 pr-4">
-                  Dự án
-                </th>
-                <th scope="col" className="px-4 py-3">
-                  Trạng thái
-                </th>
-                <th scope="col" className="px-4 py-3">
-                  Ban
-                </th>
-                <th scope="col" className="px-4 py-3">
-                  Cập nhật
-                </th>
-                <th scope="col" className="py-3 pl-4 text-right">
-                  Thao tác
-                </th>
-              </tr>
-            </thead>
-            <tbody className="divide-y divide-ink/10">
-              {items.map((project) => (
-                <tr key={project.id} className="align-top transition-colors hover:bg-soft">
-                  <td className="py-4 pr-4">
-                    <Link
-                      to={`/admin/content/projects/${project.id}`}
-                      className="font-display text-[19px] font-extrabold leading-snug transition-colors hover:text-apc-red"
-                    >
-                      {project.title}
-                    </Link>
-                    <span className="mt-1 block truncate font-code text-[13px] text-muted">/{project.slug}</span>
-                    <span className="mt-2 block">
-                      <span className={projectTypeBadgeClass(project.type)}>{PROJECT_TYPE_LABEL[project.type]}</span>
-                    </span>
-                  </td>
-                  <td className="px-4 py-4">
-                    <span className={projectStatusBadgeClass(project.status)}>
-                      {PROJECT_STATUS_LABEL[project.status]}
-                    </span>
-                  </td>
-                  <td className="px-4 py-4 text-[15px]">{departmentLabel(departments, project.departmentId)}</td>
-                  <td className="px-4 py-4 text-[15px] text-muted">
-                    <span className="block">{formatDateTime(project.updatedAt)}</span>
-                    {project.publishedAt ? (
-                      <span className="block font-code text-[13px]">công bố {formatDateTime(project.publishedAt)}</span>
-                    ) : null}
-                  </td>
-                  <td className="py-4 pl-4 text-right">
-                    <span className="inline-flex flex-wrap justify-end gap-x-4 gap-y-1 font-body text-[15px] font-extrabold">
+        <AsyncState
+          loading={projects.loading}
+          error={projects.error}
+          empty={items.length === 0}
+          emptyText={filtered ? 'Không có dự án khớp bộ lọc.' : 'Chưa có dự án nào.'}
+          onRetry={projects.reload}
+        >
+          <div className="admin-scroll">
+            <table className="admin-table">
+              <caption className="sr-only">Danh sách dự án, sắp theo ngày tạo mới nhất</caption>
+              <thead>
+                <tr>
+                  <th scope="col">
+                    Dự án
+                  </th>
+                  <th scope="col">
+                    Trạng thái
+                  </th>
+                  <th scope="col">
+                    Ban
+                  </th>
+                  <th scope="col">
+                    Cập nhật
+                  </th>
+                  <th scope="col" className="text-right">
+                    <span className="sr-only">Thao tác</span>
+                  </th>
+                </tr>
+              </thead>
+              <tbody>
+                {items.map((project) => (
+                  <tr key={project.id}>
+                    <td>
                       <Link
                         to={`/admin/content/projects/${project.id}`}
-                        className="text-apc-blue underline decoration-2 underline-offset-4 hover:text-apc-red"
+                       
                       >
-                        Sửa
+                        {project.title}
                       </Link>
-                      <Link
-                        to={`/admin/content/projects/${project.id}/preview`}
-                        className="text-apc-blue underline decoration-2 underline-offset-4 hover:text-apc-red"
-                      >
-                        Xem trước
-                      </Link>
-                    </span>
-                  </td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
-        </div>
-      </AsyncState>
-
-      {filtered && items.length === 0 && (
-        <div>
-          <Button variant="outline" onClick={() => setSearchParams(new URLSearchParams())}>
-            Xóa bộ lọc
-          </Button>
-        </div>
-      )}
-
-      <Pagination currentPage={page} totalPages={totalPages} onPageChange={(next) => update({ page: String(next) })} />
-
-      {!board && (
-        <p className="rounded-2xl bg-soft px-5 py-4 text-[15px] text-muted">
-          Bạn chỉ thấy dự án thuộc ban mình quản lý. Dự án toàn CLB (không thuộc ban nào) chỉ Ban Chủ nhiệm xem và
-          công bố được.
-        </p>
-      )}
+                      <span className="block truncate text-[13px] text-muted">/{project.slug}</span>
+                      <span className="block">
+                        <span className={projectTypeBadgeClass(project.type)}>{PROJECT_TYPE_LABEL[project.type]}</span>
+                      </span>
+                    </td>
+                    <td>
+                      <span className={projectStatusBadgeClass(project.status)}>
+                        {PROJECT_STATUS_LABEL[project.status]}
+                      </span>
+                    </td>
+                    <td>{departmentLabel(departments, project.departmentId)}</td>
+                    <td>
+                      <span className="block">{formatDateTime(project.updatedAt)}</span>
+                      {project.publishedAt ? (
+                        <span className="block text-[13px] text-muted">công bố {formatDateTime(project.publishedAt)}</span>
+                      ) : null}
+                    </td>
+                    <td className="text-right">
+                      <span className="whitespace-nowrap">
+                        <Link to={`/admin/content/projects/${project.id}/preview`}>
+                          Xem trước
+                        </Link>
+                      </span>
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+          {totalPages > 1 && (
+              <div className="admin-body">
+                <Pagination currentPage={page} totalPages={totalPages} onPageChange={(next) => update({ page: String(next) })} />
+              </div>
+          )}
+        </AsyncState>
+      </AdminPanel>
+      {!board && <p className="mt-2 text-[14px] text-muted">Chỉ gồm nội dung của ban bạn quản lý.</p>}
     </main>
   )
 }

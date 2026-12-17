@@ -1,6 +1,7 @@
 import { useState } from 'react'
 import { Link } from 'react-router-dom'
 
+import { AdminPanel } from '../../../components/AdminPanel'
 import { AsyncState } from '../../../components/AsyncState'
 import { Button } from '../../../components/Button'
 import { buttonClass } from '../../../components/buttonClass'
@@ -35,72 +36,69 @@ export function PortalPrivacyPage() {
   return (
     <main>
       <Seo title="Quyền riêng tư — APC Portal" robots="noindex, nofollow" path="/portal/privacy" />
-      <h1 className="font-display text-[clamp(32px,4vw,56px)] font-extrabold leading-none tracking-[-0.03em]">Quyền riêng tư</h1>
-      <p className="mt-4 max-w-[60ch] text-[18px] leading-relaxed text-muted">
-        Chọn thông tin nào của bạn được hiện trên trang công khai. Chỉ bạn đổi được; tắt là ẩn từ lần tải trang tiếp theo.
-      </p>
-      <div className="mt-6 flex flex-wrap gap-3">
-        <Link className={buttonClass('outline')} to="/privacy">
-          Đọc chính sách
-        </Link>
-        <Link className={buttonClass('outline')} to="/portal/data-requests">
-          Yêu cầu dữ liệu
-        </Link>
-      </div>
-
-      <AsyncState loading={consents.loading} error={consents.error} empty={!data} onRetry={consents.reload}>
-        {data && (
-          <div className="mt-10 flex flex-col gap-8">
-            <p className="font-code text-[14px] font-bold text-muted">Phiên bản chính sách hiện hành: {data.policyVersion}</p>
-            {data.targets.map(({ project, consents: items }) => (
-              <section key={project?.id ?? 'general'} className="rounded-[20px] bg-soft p-5 sm:p-8">
-                <h2 className="break-words font-display text-[26px] font-extrabold leading-tight">
-                  {project ? `Dự án: ${project.title}` : 'Đồng ý chung'}
-                </h2>
-                <p className="mt-2 text-[16px] text-muted">
+      <h1 className="sr-only">Quyền riêng tư</h1>
+      <AdminPanel
+        filters={
+          <p className="self-center text-muted">
+            Chọn thông tin nào của bạn được hiện trên trang công khai. Chỉ bạn đổi được; tắt là ẩn từ lần tải trang tiếp theo.
+          </p>
+        }
+        actions={
+          <>
+            {data && <span className="text-muted">Phiên bản chính sách hiện hành: {data.policyVersion}</span>}
+            <Link className={buttonClass('outline')} to="/privacy">
+              Đọc chính sách
+            </Link>
+          </>
+        }
+      >
+        <AsyncState loading={consents.loading} error={consents.error} empty={!data} onRetry={consents.reload}>
+          {data?.targets.map(({ project, consents: items }) => (
+            <section key={project?.id ?? 'general'}>
+              <h2 className="admin-h2 bg-soft [overflow-wrap:anywhere]">
+                {project ? `Dự án: ${project.title}` : 'Đồng ý chung'}
+                <span className="block text-[14px] font-normal text-muted">
                   {project
                     ? 'Chỉ áp dụng cho trang của dự án này.'
                     : 'Áp dụng cho mọi nội dung công khai của APC. Tắt ở đây không tắt đồng ý riêng của từng dự án bên dưới.'}
-                </p>
-                <ul className="mt-4">
-                  {items.map((consent) => {
-                    const text = PURPOSE_LABEL[consent.purpose]
-                    return (
-                      <li
-                        key={consent.purpose}
-                        className="flex flex-col gap-4 border-t-2 border-ink/10 py-5 sm:flex-row sm:items-center sm:justify-between"
+                </span>
+              </h2>
+              <ul>
+                {items.map((consent) => {
+                  const text = PURPOSE_LABEL[consent.purpose]
+                  return (
+                    <li key={consent.purpose} className="flex items-center justify-between gap-3 border-b border-[var(--line)] px-3 py-2">
+                      <div className="min-w-0">
+                        <h3 className="font-bold">
+                          {text.title}: {consent.effective ? 'đang công khai' : 'không công khai'}
+                        </h3>
+                        <p className="text-muted">{text.text}</p>
+                        {consent.grantedAt && (
+                          <p className="text-[14px] text-muted">
+                            Đồng ý lúc {formatDateTime(consent.grantedAt)}, theo chính sách {consent.policyVersion}.
+                          </p>
+                        )}
+                        {!consent.active && consent.effective && (
+                          <p className="text-[14px] font-bold text-apc-blue">Đang áp dụng theo đồng ý chung.</p>
+                        )}
+                      </div>
+                      <Button
+                        type="button"
+                        variant="outline"
+                        className="shrink-0"
+                        aria-label={`${consent.active ? 'Tắt' : 'Bật'} công khai ${text.title.toLowerCase()} ${project ? `cho dự án ${project.title}` : 'chung'}`}
+                        onClick={() => setTarget({ project, consent })}
                       >
-                        <div className="min-w-0">
-                          <h3 className="text-[18px] font-extrabold">
-                            {text.title}: {consent.effective ? 'đang công khai' : 'không công khai'}
-                          </h3>
-                          <p className="text-[16px] text-muted">{text.text}</p>
-                          {consent.grantedAt && (
-                            <p className="mt-1 text-[15px] text-muted">
-                              Đồng ý lúc {formatDateTime(consent.grantedAt)}, theo chính sách {consent.policyVersion}.
-                            </p>
-                          )}
-                          {!consent.active && consent.effective && (
-                            <p className="mt-1 text-[15px] font-bold text-apc-blue">Đang áp dụng theo đồng ý chung.</p>
-                          )}
-                        </div>
-                        <Button
-                          type="button"
-                          variant="outline"
-                          aria-label={`${consent.active ? 'Tắt' : 'Bật'} công khai ${text.title.toLowerCase()} ${project ? `cho dự án ${project.title}` : 'chung'}`}
-                          onClick={() => setTarget({ project, consent })}
-                        >
-                          {consent.active ? 'Tắt' : 'Bật'}
-                        </Button>
-                      </li>
-                    )
-                  })}
-                </ul>
-              </section>
-            ))}
-          </div>
-        )}
-      </AsyncState>
+                        {consent.active ? 'Tắt' : 'Bật'}
+                      </Button>
+                    </li>
+                  )
+                })}
+              </ul>
+            </section>
+          ))}
+        </AsyncState>
+      </AdminPanel>
 
       <ConfirmDialog
         open={target !== null}

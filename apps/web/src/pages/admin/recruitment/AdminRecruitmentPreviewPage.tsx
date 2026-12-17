@@ -1,9 +1,17 @@
 import { Link, useParams } from 'react-router-dom'
 import { AsyncState } from '../../../components/AsyncState'
 import { buttonClass } from '../../../components/buttonClass'
+import { Seo } from '../../../components/Seo'
 import { useApi } from '../../../hooks/useApi'
 import { RecruitmentDetailContent } from '../../recruitment/detail/RecruitmentDetailPage'
-import type { RecruitmentRound } from '../../recruitment/types'
+import type { RecruitmentRound, RecruitmentRoundStatus } from '../../recruitment/types'
+
+const STATUS_LABELS: Record<RecruitmentRoundStatus, string> = {
+  DRAFT: 'Bản nháp',
+  OPEN: 'Đang mở nhận đơn',
+  CLOSED: 'Đã đóng nhận đơn',
+  ARCHIVED: 'Đã lưu trữ',
+}
 
 export function AdminRecruitmentPreviewPage() {
   const { id } = useParams<{ id: string }>()
@@ -17,45 +25,32 @@ export function AdminRecruitmentPreviewPage() {
     ? { ...round, status: 'OPEN' as const }
     : round
 
- return (
-    <div className="min-h-screen">
-      {/* Banner xem trước chế độ Admin */}
-      <div className="sticky top-0 z-30 flex flex-wrap items-center justify-between gap-3 border-b-2 border-ink bg-soft px-6 py-3">
-        <div className="flex items-center gap-3 text-sm font-bold text-ink">
-          <span className="font-code text-xs uppercase text-apc-blue">{'// xem trước'}</span>
-          <span>Chế độ xem trước đợt tuyển (Admin Preview)</span>
-          {round && (
-            <span className="rounded-md bg-ink px-2.5 py-0.5 font-code text-xs text-paper">
-              Trạng thái thực: {round.status}
-            </span>
-          )}
-        </div>
-        <div className="flex items-center gap-3">
-          {round && (
+  // Reviewer Item 20: Không lồng thêm thẻ <main> vì bên trong RecruitmentDetailContent đã có <main>
+  return (
+    <AsyncState
+      loading={loading}
+      error={error}
+      empty={!round}
+      onRetry={reload}
+      emptyText="Không tìm thấy đợt tuyển để xem trước."
+    >
+      {round && previewRound && (
+        <>
+          <Seo
+            title={round.title}
+            description={round.description.slice(0, 160)}
+            path={`/admin/recruitment/${round.id}/preview`}
+            robots="noindex, nofollow"
+          />
+          <div className="admin-note admin-note-gold flex flex-wrap items-center justify-between gap-2">
+            <p>Bản xem trước. Trạng thái thực: {STATUS_LABELS[round.status]}.</p>
             <Link to={`/admin/recruitment/${round.id}/edit`} className={buttonClass('outline')}>
               Chỉnh sửa
             </Link>
-          )}
-          <Link
-            to={round ? `/admin/recruitment/${round.id}` : '/admin/recruitment'}
-            className={buttonClass('primary')}
-          >
-            ← Quay lại quản lý
-          </Link>
-        </div>
-      </div>
-      {/* Reviewer Item 20: Không lồng thêm thẻ <main> vì bên trong RecruitmentDetailContent đã có <main> */}
-      <div className="mx-auto w-full">
-        <AsyncState
-          loading={loading}
-          error={error}
-          empty={!round}
-          onRetry={reload}
-          emptyText="Không tìm thấy đợt tuyển để xem trước."
-        >
-          {previewRound && <RecruitmentDetailContent round={previewRound} />}
-        </AsyncState>
-      </div>
-    </div>
+          </div>
+          <RecruitmentDetailContent round={previewRound} />
+        </>
+      )}
+    </AsyncState>
   )
 }

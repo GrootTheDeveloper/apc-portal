@@ -1,10 +1,10 @@
 import { useState, type FormEvent } from 'react'
 import { Link, useNavigate } from 'react-router-dom'
+import { AdminPanel } from '../../../components/AdminPanel'
 import { AsyncState } from '../../../components/AsyncState'
-import { Breadcrumb } from '../../../components/Breadcrumb'
-import {Button} from '../../../components/Button'
+import { Button } from '../../../components/Button'
 import { buttonClass } from '../../../components/buttonClass'
-import { Eyebrow } from '../../../components/Eyebrow'
+import { inputClass, labelClass } from '../../../components/formClass'
 import { useApi } from '../../../hooks/useApi'
 import { api, ApiError } from '../../../lib/api'
 import type { QuestionType, RecruitmentQuestion } from '../../recruitment/types'
@@ -12,6 +12,13 @@ import { fromVnDatetimeInput } from '../../../lib/format'
 
 type AboutData = {
   departments: { id: string; name: string }[]
+}
+
+const QUESTION_TYPE_LABELS: Record<QuestionType, string> = {
+  short_text: 'đoạn ngắn',
+  long_text: 'đoạn dài',
+  single_choice: 'một lựa chọn',
+  multiple_choice: 'nhiều lựa chọn',
 }
 
 export function AdminRecruitmentNewPage() {
@@ -129,275 +136,218 @@ export function AdminRecruitmentNewPage() {
   }
 
   return (
-    <main className="mx-auto max-w-4xl px-gutter py-10 md:py-14">
-      <Breadcrumb
-        items={[
-          { label: 'quản trị', to: '/admin' },
-          { label: 'tuyển thành viên', to: '/admin/recruitment' },
-          { label: 'tạo đợt tuyển mới' },
-        ]}
-      />
-
-      <Eyebrow>Ban Chủ nhiệm</Eyebrow>
-      <h1 className="mt-2 text-3xl font-extrabold text-on-surface">Tạo đợt tuyển thành viên mới</h1>
+    <main>
+      <h1 className="sr-only">Tạo đợt tuyển thành viên mới</h1>
 
       {errorMessage && (
-        <div className="mt-6 rounded-xl border-2 border-apc-red bg-apc-red-pale/40 p-4 font-bold text-apc-red">
+        <p role="alert" className="admin-note admin-note-red">
           {errorMessage}
-        </div>
+        </p>
       )}
 
-      <form onSubmit={handleSubmit} className="mt-8 space-y-8">
-        {/* Thông tin cơ bản */}
-        <section className="rounded-xl border-2 border-ink bg-paper p-6 space-y-5">
-          <h2 className="text-lg font-bold text-on-surface">1. Thông tin chung</h2>
-
-          <div>
-            <label className="block text-xs font-semibold uppercase text-on-surface-variant mb-1">
+      <form onSubmit={handleSubmit}>
+        <AdminPanel>
+          <h2 className="admin-h2">Thông tin chung</h2>
+          <div className="admin-body admin-form">
+            <label className={labelClass}>
               Tiêu đề đợt tuyển *
+              <input
+                type="text"
+                required
+                value={title}
+                onChange={(e) => handleTitleChange(e.target.value)}
+                placeholder="VD: Tuyển thành viên Gen 5 - Khơi nguồn sáng tạo"
+                className={inputClass}
+              />
             </label>
-            <input
-              type="text"
-              required
-              value={title}
-              onChange={(e) => handleTitleChange(e.target.value)}
-              placeholder="VD: Tuyển thành viên Gen 5 - Khơi nguồn sáng tạo"
-              className="w-full rounded-apc border border-outline-variant px-4 py-2.5 text-sm outline-none focus:border-apc-blue"
-            />
-          </div>
-
-          <div>
-            <label className="block text-xs font-semibold uppercase text-on-surface-variant mb-1">
+            <label className={labelClass}>
               Slug đường dẫn *
-            </label>
-            <input
-              type="text"
-              required
-              value={slug}
-              onChange={(e) => setSlug(e.target.value)}
-              placeholder="VD: tuyen-thanh-vien-gen-5"
-              className="w-full rounded-apc border border-outline-variant px-4 py-2.5 text-sm outline-none focus:border-apc-blue"
-            />
-          </div>
-
-          <div>
-            <label className="block text-xs font-semibold uppercase text-on-surface-variant mb-1">
-              Mô tả ngắn *
-            </label>
-            <textarea
-              required
-              rows={3}
-              value={description}
-              onChange={(e) => setDescription(e.target.value)}
-              placeholder="Giới thiệu mục tiêu của đợt tuyển..."
-              className="w-full rounded-apc border border-outline-variant px-4 py-2.5 text-sm outline-none focus:border-apc-blue"
-            />
-          </div>
-
-          <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-            <div>
-              <label className="block text-xs font-semibold uppercase text-on-surface-variant mb-1">
-                Đối tượng tuyển chọn *
-              </label>
-              <textarea
+              <input
+                type="text"
                 required
-                rows={2}
-                value={audience}
-                onChange={(e) => setAudience(e.target.value)}
-                placeholder="VD: Sinh viên trường UMT khóa 2024 - 2026..."
-                className="w-full rounded-apc border border-outline-variant px-4 py-2.5 text-sm outline-none focus:border-apc-blue"
+                value={slug}
+                onChange={(e) => setSlug(e.target.value)}
+                placeholder="VD: tuyen-thanh-vien-gen-5"
+                className={inputClass}
               />
-            </div>
-            <div>
-              <label className="block text-xs font-semibold uppercase text-on-surface-variant mb-1">
-                Yêu cầu & Điều kiện *
-              </label>
-              <textarea
-                required
-                rows={2}
-                value={requirements}
-                onChange={(e) => setRequirements(e.target.value)}
-                placeholder="VD: Đam mê lập trình, cam kết tham gia sinh hoạt..."
-                className="w-full rounded-apc border border-outline-variant px-4 py-2.5 text-sm outline-none focus:border-apc-blue"
-              />
-            </div>
-          </div>
-
-          <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-            <div>
-              <label className="block text-xs font-semibold uppercase text-on-surface-variant mb-1">
-                Thời gian mở nhận đơn *
-              </label>
+            </label>
+            <label className={labelClass}>
+              Thời gian mở nhận đơn *
               <input
                 type="datetime-local"
                 required
                 value={opensAt}
                 onChange={(e) => setOpensAt(e.target.value)}
-                className="w-full rounded-apc border border-outline-variant px-4 py-2.5 text-sm outline-none focus:border-apc-blue"
+                className={inputClass}
               />
-            </div>
-            <div>
-              <label className="block text-xs font-semibold uppercase text-on-surface-variant mb-1">
-                Thời gian đóng nhận đơn *
-              </label>
+            </label>
+            <label className={labelClass}>
+              Thời gian đóng nhận đơn *
               <input
                 type="datetime-local"
                 required
                 value={closesAt}
                 onChange={(e) => setClosesAt(e.target.value)}
-                className="w-full rounded-apc border border-outline-variant px-4 py-2.5 text-sm outline-none focus:border-apc-blue"
+                className={inputClass}
               />
-            </div>
+            </label>
+            <label className={`${labelClass} admin-wide`}>
+              Mô tả ngắn *
+              <textarea
+                rows={3}
+                required
+                value={description}
+                onChange={(e) => setDescription(e.target.value)}
+                placeholder="Giới thiệu mục tiêu của đợt tuyển..."
+                className={inputClass}
+              />
+            </label>
+            <label className={labelClass}>
+              Đối tượng tuyển chọn *
+              <textarea
+                rows={3}
+                required
+                value={audience}
+                onChange={(e) => setAudience(e.target.value)}
+                placeholder="VD: Sinh viên trường UMT khóa 2024 - 2026..."
+                className={inputClass}
+              />
+            </label>
+            <label className={labelClass}>
+              Yêu cầu & Điều kiện *
+              <textarea
+                rows={3}
+                required
+                value={requirements}
+                onChange={(e) => setRequirements(e.target.value)}
+                placeholder="VD: Đam mê lập trình, cam kết tham gia sinh hoạt..."
+                className={inputClass}
+              />
+            </label>
           </div>
-        </section>
+        </AdminPanel>
 
-        {/* Các ban tuyển */}
-        <section className="rounded-xl border-2 border-ink bg-paper p-6">
-          <h2 className="text-lg font-bold text-on-surface">2. Ban chuyên môn tuyển đợt này *</h2>
-          <p className="mt-1 text-xs text-on-surface-variant">Chọn ít nhất một ban chuyên môn mở nhận đơn.</p>
-
-          <div className="mt-4">
-            <AsyncState
-              loading={loadingAbout}
-              error={errorAbout}
-              empty={departments.length === 0}
-              emptyText="Không tìm thấy danh sách ban chuyên môn."
-              onRetry={reloadAbout}
-            >
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-                {departments.map((dept) => (
-                  <label
-                    key={dept.id}
-                    className={`flex items-center gap-3 p-3 rounded-xl border-2 cursor-pointer transition-colors ${
-                      selectedDeptIds.includes(dept.id)
-                        ? 'border-ink bg-soft text-ink font-bold'
-                        : 'border-ink/20 hover:bg-soft text-ink'
-                    }`}
-                  >
-                    <input
-                      type="checkbox"
-                      checked={selectedDeptIds.includes(dept.id)}
-                      onChange={() => toggleDept(dept.id)}
-                      className="accent-ink h-4 w-4"
-                    />
-                    <span className="text-sm">{dept.name}</span>
-                  </label>
-                ))}
-              </div>
-            </AsyncState>
-          </div>
-        </section>
-
-        {/* Cấu hình câu hỏi bổ sung */}
-        <section className="rounded-xl border-2 border-ink bg-paper p-6 space-y-4">
-          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
-            <div>
-              <h2 className="text-lg font-bold text-on-surface">3. Câu hỏi bổ sung của biểu mẫu</h2>
-              <p className="text-xs text-on-surface-variant">Cấu hình các câu hỏi ứng viên phải trả lời khi nộp đơn.</p>
+        <AdminPanel>
+          <h2 className="admin-h2">Ban chuyên môn tuyển đợt này * (chọn ít nhất một)</h2>
+          <AsyncState
+            loading={loadingAbout}
+            error={errorAbout}
+            empty={departments.length === 0}
+            emptyText="Không tìm thấy danh sách ban chuyên môn."
+            onRetry={reloadAbout}
+          >
+            <div className="admin-body flex flex-wrap gap-x-6 gap-y-2">
+              {departments.map((dept) => (
+                <label key={dept.id} className="flex cursor-pointer items-center gap-2">
+                  <input
+                    type="checkbox"
+                    checked={selectedDeptIds.includes(dept.id)}
+                    onChange={() => toggleDept(dept.id)}
+                    className="h-4 w-4 accent-ink"
+                  />
+                  {dept.name}
+                </label>
+              ))}
             </div>
+          </AsyncState>
+        </AdminPanel>
 
-            <div className="flex flex-wrap gap-2">
-              <Button type="button" variant="outline" className="text-xs px-3 py-1.5" onClick={() => addQuestion('short_text')}>
+        <AdminPanel
+          filters={<h2 className="self-center text-[16px] font-extrabold">Câu hỏi bổ sung của biểu mẫu ({questions.length})</h2>}
+          actions={
+            <>
+              <Button type="button" variant="outline" onClick={() => addQuestion('short_text')}>
                 + Đoạn ngắn
               </Button>
-              <Button type="button" variant="outline" className="text-xs px-3 py-1.5" onClick={() => addQuestion('long_text')}>
+              <Button type="button" variant="outline" onClick={() => addQuestion('long_text')}>
                 + Đoạn dài
               </Button>
-              <Button type="button" variant="outline" className="text-xs px-3 py-1.5" onClick={() => addQuestion('single_choice')}>
+              <Button type="button" variant="outline" onClick={() => addQuestion('single_choice')}>
                 + 1 Lựa chọn
               </Button>
-              <Button type="button" variant="outline" className="text-xs px-3 py-1.5" onClick={() => addQuestion('multiple_choice')}>
+              <Button type="button" variant="outline" onClick={() => addQuestion('multiple_choice')}>
                 + Nhiều lựa chọn
               </Button>
-            </div>
-          </div>
-
+            </>
+          }
+        >
           {questions.length === 0 ? (
-            <div className="py-8 text-center text-xs text-on-surface-variant border border-dashed rounded-apc border-outline-variant">
-              Chưa có câu hỏi bổ sung nào. Hãy bấm các nút trên để thêm câu hỏi nếu cần.
-            </div>
+            <p className="admin-body text-muted">Chưa có câu hỏi bổ sung nào. Hãy bấm các nút trên để thêm câu hỏi nếu cần.</p>
           ) : (
-            <div className="space-y-4 pt-2">
+            <ol className="divide-y divide-[#d5dde8]">
               {questions.map((q, qIndex) => (
-                <div key={q.id} className="rounded-apc border border-outline-variant bg-surface-container p-4 space-y-3">
-                  <div className="flex items-center justify-between gap-3">
-                    <span className="text-xs font-bold uppercase text-apc-blue">
-                      Câu {qIndex + 1}: {q.type}
-                    </span>
-                    <button
-                      type="button"
-                      onClick={() => removeQuestion(qIndex)}
-                      className="text-xs text-red-600 hover:underline font-semibold"
-                    >
-                      Xóa câu hỏi
-                    </button>
-                  </div>
-
-                  <input
-                    type="text"
-                    required
-                    value={q.label}
-                    onChange={(e) => updateQuestion(qIndex, { label: e.target.value })}
-                    placeholder="Nhập nội dung câu hỏi..."
-                    className="w-full rounded border border-outline-variant px-3 py-2 text-sm bg-surface-container-lowest outline-none focus:border-apc-blue"
-                  />
-
-                  <div className="flex items-center gap-4 text-xs">
-                    <label className="flex items-center gap-1.5 cursor-pointer font-medium">
+                <li key={q.id} className="px-3 py-3">
+                  <div className="flex flex-wrap items-end gap-x-3 gap-y-2">
+                    <label className={`${labelClass} min-w-[200px] flex-1`}>
+                      Câu {qIndex + 1}: {QUESTION_TYPE_LABELS[q.type]} *
+                      <input
+                        type="text"
+                        required
+                        value={q.label}
+                        onChange={(e) => updateQuestion(qIndex, { label: e.target.value })}
+                        placeholder="Nhập nội dung câu hỏi..."
+                        className={inputClass}
+                      />
+                    </label>
+                    <label className="flex min-h-[38px] cursor-pointer items-center gap-2">
                       <input
                         type="checkbox"
                         checked={q.required}
                         onChange={(e) => updateQuestion(qIndex, { required: e.target.checked })}
+                        className="h-4 w-4 accent-ink"
                       />
                       Bắt buộc trả lời
                     </label>
+                    <Button type="button" variant="outline" onClick={() => removeQuestion(qIndex)}>
+                      Xóa câu hỏi
+                    </Button>
                   </div>
 
-                  {/* Lựa chọn cho trắc nghiệm */}
+                  {/* Các lựa chọn cho trắc nghiệm */}
                   {(q.type === 'single_choice' || q.type === 'multiple_choice') && (
-                    <div className="pl-4 border-l-2 border-outline-variant space-y-2 pt-1">
-                      <p className="text-xs font-semibold text-on-surface-variant">Các lựa chọn:</p>
-                      {q.options?.map((opt) => (
-                        <div key={opt.id} className="flex items-center gap-2">
+                    <div className="mt-2 flex flex-wrap items-center gap-2">
+                      {(q.options ?? []).map((opt, optIndex) => (
+                        <span key={opt.id} className="flex w-[240px] max-w-full items-center">
                           <input
                             type="text"
                             required
+                            aria-label={`Câu ${qIndex + 1}, lựa chọn ${optIndex + 1}`}
                             value={opt.label}
                             onChange={(e) => updateOptionLabel(qIndex, opt.id, e.target.value)}
-                            className="w-full max-w-sm rounded border border-outline-variant px-2.5 py-1 text-xs bg-surface-container-lowest outline-none focus:border-apc-blue"
+                            className={inputClass}
                           />
                           {(q.options?.length ?? 0) > 1 && (
                             <button
                               type="button"
+                              aria-label={`Xóa lựa chọn ${optIndex + 1}`}
                               onClick={() => removeOption(qIndex, opt.id)}
-                              className="text-xs text-red-500 hover:text-red-700"
+                              className="h-9 w-9 shrink-0 text-muted hover:text-apc-red"
                             >
                               ✕
                             </button>
                           )}
-                        </div>
+                        </span>
                       ))}
                       <button
                         type="button"
                         onClick={() => addOption(qIndex)}
-                        className="text-xs text-apc-blue hover:underline font-medium pt-1"
+                        className="min-h-9 font-bold text-apc-blue hover:underline"
                       >
                         + Thêm lựa chọn
                       </button>
                     </div>
                   )}
-                </div>
+                </li>
               ))}
-            </div>
+            </ol>
           )}
-        </section>
+        </AdminPanel>
 
-        {/* Nút hành động */}
-        <div className="flex items-center justify-end gap-3 pt-4">
+        <div className="admin-actions mt-2">
           <Link to="/admin/recruitment" className={buttonClass('outline')}>
             Hủy bỏ
           </Link>
-          <Button type="submit" variant="primary" disabled={submitting}>
+          <Button type="submit" disabled={submitting}>
             {submitting ? 'Đang lưu…' : 'Lưu bản nháp'}
           </Button>
         </div>

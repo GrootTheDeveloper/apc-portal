@@ -1,6 +1,7 @@
 import { type FormEvent, useState } from 'react'
 import { Link, useNavigate } from 'react-router-dom'
 
+import { AdminPanel } from '../../../components/AdminPanel'
 import { Button } from '../../../components/Button.js'
 import { buttonClass } from '../../../components/buttonClass.js'
 import { useApi } from '../../../hooks/useApi.js'
@@ -53,27 +54,19 @@ export function AdminProjectCreatePage() {
   }
 
   return (
-    <main className="flex flex-col gap-8">
-      <div>
-        <h1 className="font-display text-[clamp(32px,4vw,56px)] font-extrabold leading-none tracking-[-0.03em]">
-          Thêm dự án
-        </h1>
-        <p className="mt-3 max-w-[70ch] text-[17px] text-muted">
-          Dự án mới lưu ở trạng thái Ẩn, chưa hiện ra ngoài.{' '}
-          {board
-            ? 'Bạn chọn ban sở hữu; bỏ trống nghĩa là dự án toàn CLB.'
-            : 'Dự án tự gán vào ban bạn quản lý.'}
-        </p>
-      </div>
+    <main>
+      <h1 className="sr-only">Thêm dự án</h1>
 
       {error && (
-        <p role="alert" className="rounded-xl bg-apc-red/10 px-4 py-3 text-[15px] font-bold text-apc-red">
+        <p role="alert" className="admin-note admin-note-red">
           {error.message}
         </p>
       )}
 
-      <form onSubmit={handleSubmit} noValidate className="flex flex-col gap-8">
+      <form onSubmit={handleSubmit} noValidate>
+        <AdminPanel>
         <ProjectForm
+          sidebar={<span className="admin-badge admin-badge-gold">Ẩn</span>}
           values={values}
           onChange={onChange}
           fields={fields}
@@ -82,7 +75,7 @@ export function AdminProjectCreatePage() {
           departments={departments}
         />
 
-        <div className="flex flex-wrap items-center gap-3 border-t-2 border-ink pt-6">
+        <div className="admin-actions">
           <Button type="submit" disabled={pending}>
             {pending ? 'Đang lưu…' : 'Tạo dự án'}
           </Button>
@@ -90,6 +83,7 @@ export function AdminProjectCreatePage() {
             Hủy
           </Link>
         </div>
+        </AdminPanel>
       </form>
     </main>
   )

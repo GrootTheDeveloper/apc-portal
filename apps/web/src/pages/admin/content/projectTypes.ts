@@ -66,17 +66,17 @@ export const ACTION_LABEL: Record<ProjectAction, string> = {
 
 // Class literal đầy đủ để Tailwind JIT nhận diện (AGENTS.md): không nối chuỗi động từ biến trạng thái.
 export const PROJECT_STATUS_BADGE: Record<ProjectStatus, string> = {
-  DRAFT: 'bg-apc-gold-pale text-ink',
-  PUBLISHED: 'bg-apc-blue-pale text-apc-blue',
-  ARCHIVED: 'bg-soft text-muted',
+  DRAFT: 'admin-badge-gold',
+  PUBLISHED: 'admin-badge-blue',
+  ARCHIVED: '',
 }
 
 const TYPE_CLASS: Record<ProjectType, string> = {
-  PROJECT: 'bg-ink text-paper',
-  PRODUCT: 'bg-soft text-ink',
+  PROJECT: '',
+  PRODUCT: '',
 }
 
-const BADGE_CLASS = 'inline-flex shrink-0 rounded-full px-3 py-1 text-[14px] font-extrabold'
+const BADGE_CLASS = 'admin-badge'
 
 export const projectStatusBadgeClass = (status: ProjectStatus) => `${BADGE_CLASS} ${PROJECT_STATUS_BADGE[status]}`
 export const projectTypeBadgeClass = (type: ProjectType) => `${BADGE_CLASS} ${TYPE_CLASS[type]}`

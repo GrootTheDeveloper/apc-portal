@@ -1,12 +1,13 @@
 import { useState, type FormEvent } from 'react'
 import { Link, useParams } from 'react-router-dom'
 
+import { AdminModal } from '../../../components/AdminModal'
+import { AdminPanel } from '../../../components/AdminPanel'
 import { AsyncState } from '../../../components/AsyncState'
-import { Breadcrumb } from '../../../components/Breadcrumb'
+import { Icon } from '../../../components/Icon'
+import { type RecordAction, RecordBar, RecordFrame, RecordRow, RecordSection } from '../../../components/Record'
 import { Button } from '../../../components/Button'
-import { buttonClass } from '../../../components/buttonClass'
 import { ConfirmDialog } from '../../../components/ConfirmDialog'
-import { Eyebrow } from '../../../components/Eyebrow'
 import { FileUpload } from '../../../components/FileUpload'
 import { inputClass, labelClass } from '../../../components/formClass'
 import { useApi } from '../../../hooks/useApi'
@@ -40,92 +41,15 @@ function InlineError({ message }: { message: string | undefined }) {
 }
 
 /**
- * PAGE-ADM-EVT-03 — chi tiết và sửa sự kiện cho quản trị (E4, FLOW-15). Nội dung tách thành
- * `AdminEventDetailContent` để trang xem trước dùng lại (giống RecruitmentDetailContent).
+ * PAGE-ADM-EVT-03 — trang hồ sơ sự kiện (E4, FLOW-15): xem, sửa, công bố, hủy và lưu trữ.
  *
- * Luồng chỉnh sửa: chỉ DRAFT và PUBLISHED sửa được (API 409 các trạng thái khác — BR-16). Khi sự kiện
- * đang có người đăng ký, đổi thời gian diễn ra, sức chứa hay đối tượng phải qua hộp xác nhận kèm số
+ * Luồng chỉnh sửa (form trong modal): chỉ DRAFT và PUBLISHED sửa được (API 409 các trạng thái khác — BR-16). Khi sự
+ * kiện đang có người đăng ký, đổi thời gian diễn ra, sức chứa hay đối tượng phải qua hộp xác nhận kèm số
  * người bị ảnh hưởng (FLOW-15 nhánh thay thế). Các bước chuyển trạng thái — Công bố (DRAFT → PUBLISHED),
  * Hủy bắt buộc lý do (PUBLISHED → CANCELLED, EVT-09), Lưu trữ (CANCELLED/ENDED → ARCHIVED) — đều qua
  * hộp xác nhận ConfirmDialog; 409 do người khác vừa sửa thì hộp hiện nút "Tải lại" (STATE-09).
  * Ảnh bìa upload qua module tệp D2 (FileUpload); API nhận coverImageUrl dạng "/api/public/files/<id>".
  */
-export function AdminEventDetailContent({ event }: { event: AdminEvent }) {
-  const badge = ADMIN_EVENT_STATUS_LABELS[event.status]
-
-  const rows: { label: string; value: string }[] = [
-    { label: 'Loại sự kiện', value: event.eventType },
-    { label: 'Đối tượng', value: AUDIENCE_LABELS[event.audience] },
-    {
-      label: 'Ban quản lý',
-      value: event.department ? `${event.department.name} (${event.department.code})` : 'Toàn CLB',
-    },
-    { label: 'Thời gian diễn ra', value: `${formatDateTime(event.startAt)} → ${formatDateTime(event.endAt)}` },
-    {
-      label: 'Địa điểm / trực tuyến',
-      value: event.location ?? (event.onlineUrl ? 'Trực tuyến' : 'Chưa cập nhật'),
-    },
-    { label: 'Đầu mối liên hệ', value: event.contactPoint ?? '—' },
-    {
-      label: 'Cửa sổ đăng ký',
-      value:
-        event.registrationOpensAt || event.registrationClosesAt
-          ? `${event.registrationOpensAt ? formatDate(event.registrationOpensAt) : '—'} → ${
-              event.registrationClosesAt ? formatDateTime(event.registrationClosesAt) : '—'
-            }`
-          : 'Không nhận đăng ký qua hệ thống',
-    },
-    {
-      label: 'Sức chứa',
-      value:
-        event.capacity === null
-          ? `Không giới hạn (đã đăng ký: ${event.registeredCount})`
-          : `${event.registeredCount} / ${event.capacity} người đã đăng ký`,
-    },
-    { label: 'Khách ngoại', value: event.allowGuestRegistration ? 'Cho phép đăng ký' : 'Chỉ thành viên' },
-    { label: 'Người tạo', value: event.createdBy.fullName },
-    { label: 'Cập nhật lần cuối', value: formatDateTime(event.updatedAt) },
-  ]
-
-  return (
-    <main className="mx-auto max-w-4xl px-gutter py-10 md:py-14">
-      <div className="flex flex-col gap-4 border-b-2 border-ink pb-6">
-        <div className="flex flex-wrap items-center gap-3">
-          <span className={`inline-block rounded-md px-2.5 py-1 font-code text-xs ${badge.className}`}>{badge.label}</span>
-          {event.status === 'CANCELLED' && (
-            <p className="font-bold text-apc-red">Lý do hủy: {event.cancelReason ?? '—'}</p>
-          )}
-        </div>
-        <h1 className="font-display text-3xl font-extrabold text-ink md:text-4xl">{event.title}</h1>
-        <p className="font-code text-sm text-muted">
-          /{event.slug} · tạo {formatDate(event.createdAt)}
-        </p>
-      </div>
-
-      <dl className="mt-6 grid grid-cols-1 gap-x-8 gap-y-4 sm:grid-cols-2">
-        {rows.map((row) => (
-          <div key={row.label} className="border-b border-ink/10 pb-3">
-            <dt className="font-code text-[13px] font-bold uppercase text-muted">{row.label}</dt>
-            <dd className="mt-1 font-bold text-ink">{row.value}</dd>
-          </div>
-        ))}
-      </dl>
-
-      <section className="mt-10">
-        <h2 className="font-display text-xl font-extrabold text-ink">Mô tả</h2>
-        <div className="mt-4 flex max-w-[68ch] flex-col gap-4 text-[16px] leading-relaxed text-ink">
-          {event.description.split('\n\n').map((paragraph, index) => (
-            <p key={index}>{paragraph}</p>
-          ))}
-        </div>
-      </section>
-
-      {/* Các bước chuyển trạng thái (Công bố / Hủy / Lưu trữ) nằm ở khối thao tác của trang chi tiết. */}
-    </main>
-  )
-}
-
-/** PAGE-ADM-EVT-03 — trang chi tiết: xem, sửa (FLOW-15), công bố, hủy và lưu trữ sự kiện. */
 export function AdminEventDetailPage() {
   const { id } = useParams<{ id: string }>()
   const { user } = useAuth()
@@ -155,140 +79,182 @@ export function AdminEventDetailPage() {
     },
   }
 
-  return (
-    <>
-      <Breadcrumb
-        items={[
-          { label: 'quản trị', to: '/admin' },
-          { label: 'sự kiện', to: '/admin/events' },
-          { label: event?.title ?? 'chi tiết' },
-        ]}
-      />
+  function startEditing() {
+    setNotice(null)
+    setEditing(true)
+  }
 
+  const actions: RecordAction[] = event
+    ? [
+        ...(editable ? [{ group: 'Nội dung', label: 'Chỉnh sửa', icon: 'edit', onClick: startEditing }] : []),
+        { group: 'Nội dung', label: 'Xem trước', icon: 'visibility', to: `/admin/events/${event.id}/preview` },
+        // Công bố (DRAFT → PUBLISHED): FLOW-15 bước 5 — quản lý ban chỉ công bố sự kiện nội bộ ban.
+        ...(event.status === 'DRAFT' && (isBoard || event.audience === 'DEPARTMENT')
+          ? [{ group: 'Trạng thái', label: 'Công bố', icon: 'campaign', onClick: () => setAction('publish') }]
+          : []),
+        ...(event.status === 'PUBLISHED' ? [{ group: 'Trạng thái', label: 'Hủy sự kiện', icon: 'event_busy', danger: true, onClick: () => setAction('cancel') }] : []),
+        // Lưu trữ chỉ từ CANCELLED hoặc ENDED (docs/01 §9.2, BR-16); ENDED do tác vụ event-end chuyển.
+        ...(event.status === 'CANCELLED' || event.status === 'ENDED'
+          ? [{ group: 'Trạng thái', label: 'Lưu trữ', icon: 'archive', onClick: () => setAction('archive') }]
+          : []),
+      ]
+    : []
+
+  return (
+    <main>
       {notice && (
-        <div className="mx-auto max-w-4xl px-gutter pt-4">
-          <div role="status" className="rounded-xl bg-soft p-4 font-bold text-ink">{notice}</div>
-        </div>
+        <p role="status" className="admin-note">
+          {notice}
+        </p>
       )}
 
       <AsyncState loading={loading} error={error} empty={!event} emptyText="Không tìm thấy sự kiện." onRetry={reload}>
-        {event &&
-          (editing ? (
-            <EventEditForm
-              // Đổi key theo updatedAt để form nạp lại dữ liệu mới sau khi lưu hoặc "Tải lại".
-              key={event.updatedAt}
-              event={event}
-              registeredCount={registeredCount}
-              onClose={() => setEditing(false)}
-              onSaved={() => {
-                setEditing(false)
-                setNotice('Đã lưu các thay đổi.')
-                reload()
-              }}
-            />
-          ) : (
-            <>
-              <div className="mx-auto max-w-4xl px-gutter pt-6">
-                <Eyebrow className="text-apc-blue">quản lý sự kiện</Eyebrow>
-              </div>
-              <AdminEventDetailContent event={event} />
-              <div className="mx-auto flex max-w-4xl flex-wrap items-center gap-3 px-gutter pb-10">
-                {/* Công bố (DRAFT → PUBLISHED): FLOW-15 bước 5 — quản lý ban chỉ công bố sự kiện nội bộ ban. */}
-                {event.status === 'DRAFT' && (isBoard || event.audience === 'DEPARTMENT') && (
-                  <Button onClick={() => setAction('publish')}>Công bố</Button>
-                )}
-                {editable && (
-                  <Button
-                    variant="outline"
-                    onClick={() => {
-                      setNotice(null)
-                      setEditing(true)
-                    }}
-                  >
-                    Chỉnh sửa
-                  </Button>
-                )}
-                {event.status === 'PUBLISHED' && (
-                  <Button variant="outline" onClick={() => setAction('cancel')}>
-                    Hủy sự kiện
-                  </Button>
-                )}
-                {/* Lưu trữ chỉ từ CANCELLED hoặc ENDED (docs/01 §9.2, BR-16); ENDED do tác vụ event-end chuyển. */}
-                {(event.status === 'CANCELLED' || event.status === 'ENDED') && (
-                  <Button variant="outline" onClick={() => setAction('archive')}>
-                    Lưu trữ
-                  </Button>
-                )}
-                <Link to={`/admin/events/${event.id}/preview`} className={buttonClass('outline')}>
-                  Xem trước
-                </Link>
-                {/* E6 (FLOW-16): quản lý đăng ký và điểm danh của sự kiện này */}
-                <Link to={`/admin/events/${event.id}/registrations`} className={buttonClass('outline')}>
-                  Danh sách đăng ký
-                </Link>
-                <Link to={`/admin/events/${event.id}/attendance`} className={buttonClass('outline')}>
-                  Điểm danh
-                </Link>
-                <Link to="/admin/events" className={buttonClass('outline')}>
-                  ← Về danh sách
-                </Link>
-                {!editable && (
-                  <p className="w-full text-sm text-muted">
-                    Sự kiện đã {ADMIN_EVENT_STATUS_LABELS[event.status].label.toLowerCase()} nên không sửa được nữa
-                    (BR-16).
+        {event && (
+          <>
+            <RecordBar actions={actions} />
+            <RecordFrame
+              side={
+                <>
+                  <div className="record-group">
+                    {editable && (
+                      <div className="flex justify-end">
+                        <button type="button" className="admin-icon bg-soft" aria-label="Chỉnh sửa" title="Chỉnh sửa" onClick={startEditing}>
+                          <Icon name="edit" className="text-[20px]" />
+                        </button>
+                      </div>
+                    )}
+                    {event.coverImageUrl && <img src={event.coverImageUrl} alt="" className="my-2 aspect-video w-full rounded-md object-cover" />}
+                    <h1 className="text-center text-[18px] font-bold [overflow-wrap:anywhere]">{event.title}</h1>
+                    <p className="mt-1 text-center">
+                      <span className={`admin-badge ${ADMIN_EVENT_STATUS_LABELS[event.status].className}`}>{ADMIN_EVENT_STATUS_LABELS[event.status].label}</span>
+                    </p>
+                  </div>
+                  <dl className="record-group">
+                    <RecordRow label="Bắt đầu">{formatDateTime(event.startAt)}</RecordRow>
+                    <RecordRow label="Kết thúc">{formatDateTime(event.endAt)}</RecordRow>
+                    <RecordRow label="Địa điểm">{event.location ?? (event.onlineUrl ? 'Trực tuyến' : null)}</RecordRow>
+                  </dl>
+                  <dl className="record-group">
+                    <RecordRow label="Loại sự kiện">{event.eventType}</RecordRow>
+                    <RecordRow label="Đối tượng">{AUDIENCE_LABELS[event.audience]}</RecordRow>
+                    <RecordRow label="Khách ngoài">{event.allowGuestRegistration ? 'Được đăng ký' : 'Không nhận'}</RecordRow>
+                  </dl>
+                  <dl className="record-group">
+                    <RecordRow label="Ban quản lý">{event.department?.name ?? 'Toàn CLB'}</RecordRow>
+                    <RecordRow label="Đầu mối liên hệ">{event.contactPoint}</RecordRow>
+                  </dl>
+                  <dl className="record-group">
+                    <RecordRow label="Đường dẫn">/events/{event.slug}</RecordRow>
+                    <RecordRow label="Người tạo">
+                      {event.createdBy.fullName}, {formatDate(event.createdAt)}
+                    </RecordRow>
+                    <RecordRow label="Cập nhật">{formatDateTime(event.updatedAt)}</RecordRow>
+                  </dl>
+                </>
+              }
+            >
+              <RecordSection icon="how_to_reg" title="Đăng ký">
+                <dl>
+                  <RecordRow label="Đã đăng ký" action={<Link to={`/admin/events/${event.id}/registrations`}>Xem danh sách</Link>}>
+                    <b className="text-[18px] text-apc-blue">{event.registeredCount}</b>
+                    <span className="text-muted">{event.capacity === null ? ' · không giới hạn' : ` / ${event.capacity} chỗ`}</span>
+                  </RecordRow>
+                  {event.registrationOpensAt || event.registrationClosesAt ? (
+                    <>
+                      <RecordRow label="Mở đăng ký">{event.registrationOpensAt && formatDateTime(event.registrationOpensAt)}</RecordRow>
+                      <RecordRow label="Đóng đăng ký">{event.registrationClosesAt && formatDateTime(event.registrationClosesAt)}</RecordRow>
+                    </>
+                  ) : (
+                    <RecordRow label="Thời gian nhận" empty="Không nhận đăng ký qua hệ thống" />
+                  )}
+                  <RecordRow label="Điểm danh" action={<Link to={`/admin/events/${event.id}/attendance`}>Mở điểm danh</Link>} empty="Chưa chốt">
+                    {event.attendanceFinalizedAt && `Đã chốt ${formatDateTime(event.attendanceFinalizedAt)}`}
+                  </RecordRow>
+                </dl>
+              </RecordSection>
+              {(event.status === 'CANCELLED' || !editable) && (
+                <RecordSection icon="info" title="Tình trạng">
+                  {event.status === 'CANCELLED' && <p className="py-1 font-bold text-apc-red">Lý do hủy: {event.cancelReason ?? '—'}</p>}
+                  <p className="py-1 text-muted">
+                    Sự kiện đã {ADMIN_EVENT_STATUS_LABELS[event.status].label.toLowerCase().replace(/^đã /, '')} nên không sửa được nữa.
                   </p>
-                )}
-              </div>
+                </RecordSection>
+              )}
+              <RecordSection icon="notes" title="Mô tả">
+                <div className="flex max-w-[90ch] flex-col gap-3 py-1">
+                  {event.description.split('\n\n').map((paragraph, index) => (
+                    <p key={index} className="whitespace-pre-line [overflow-wrap:anywhere]">{paragraph}</p>
+                  ))}
+                </div>
+              </RecordSection>
+            </RecordFrame>
 
-              {/* Một hộp xác nhận chung cho ba bước chuyển trạng thái; hủy là bước duy nhất bắt buộc lý do (EVT-09). */}
-              {action !== null && (
-                <ConfirmDialog
-                  open
-                  title={ACTION_DIALOG[action].title}
-                  confirmLabel={ACTION_DIALOG[action].confirmLabel}
-                  danger={action === 'cancel'}
-                  reason={action === 'cancel' ? 'required' : 'none'}
-                  description={
-                    action === 'publish' ? (
-                      <>
-                        Sự kiện <b>{event.title}</b> sẽ chuyển sang <b>Đang công bố</b>, hiển thị ở trang công khai với
-                        đối tượng <b>{AUDIENCE_LABELS[event.audience]}</b>.
-                      </>
-                    ) : action === 'cancel' ? (
-                      <>
-                        Sự kiện <b>{event.title}</b> sẽ chuyển sang trạng thái <b>Đã hủy</b> và không nhận thêm đăng ký.
-                        {registeredCount > 0 && (
-                          <> {registeredCount} đăng ký còn hiệu lực sẽ được giữ nguyên và nhận email báo hủy.</>
-                        )}{' '}
-                        Lý do hủy sẽ hiển thị trên trang sự kiện công khai.
-                      </>
-                    ) : (
-                      <>
-                        Sự kiện <b>{event.title}</b> sẽ chuyển sang <b>Lưu trữ</b> và bị gỡ khỏi trang công khai; dữ liệu
-                        đăng ký vẫn được giữ nguyên.
-                      </>
-                    )
-                  }
-                  onConfirm={async (values) => {
-                    if (action === 'publish') {
-                      await api(`/admin/events/${event.id}/publish`, { method: 'POST' })
-                    } else if (action === 'cancel') {
-                      await api(`/admin/events/${event.id}/cancel`, { method: 'POST', body: { reason: values.reason } })
-                    } else {
-                      await api(`/admin/events/${event.id}/archive`, { method: 'POST' })
-                    }
-                    setAction(null)
-                    setNotice(ACTION_DIALOG[action].notice)
+            {editing && (
+              <AdminModal title="Sửa sự kiện" onClose={() => setEditing(false)}>
+                <EventEditForm
+                  // Đổi key theo updatedAt để form nạp lại dữ liệu mới sau khi lưu hoặc "Tải lại".
+                  key={event.updatedAt}
+                  event={event}
+                  registeredCount={registeredCount}
+                  onClose={() => setEditing(false)}
+                  onSaved={() => {
+                    setEditing(false)
+                    setNotice('Đã lưu các thay đổi.')
                     reload()
                   }}
-                  onClose={() => setAction(null)}
-                  onReload={reload}
                 />
-              )}
-            </>
-          ))}
+              </AdminModal>
+            )}
+
+            {/* Một hộp xác nhận chung cho ba bước chuyển trạng thái; hủy là bước duy nhất bắt buộc lý do (EVT-09). */}
+            {action !== null && (
+              <ConfirmDialog
+                open
+                title={ACTION_DIALOG[action].title}
+                confirmLabel={ACTION_DIALOG[action].confirmLabel}
+                danger={action === 'cancel'}
+                reason={action === 'cancel' ? 'required' : 'none'}
+                description={
+                  action === 'publish' ? (
+                    <>
+                      Sự kiện <b>{event.title}</b> sẽ chuyển sang <b>Đang công bố</b>, hiển thị ở trang công khai với
+                      đối tượng <b>{AUDIENCE_LABELS[event.audience]}</b>.
+                    </>
+                  ) : action === 'cancel' ? (
+                    <>
+                      Sự kiện <b>{event.title}</b> sẽ chuyển sang trạng thái <b>Đã hủy</b> và không nhận thêm đăng ký.
+                      {registeredCount > 0 && (
+                        <> {registeredCount} đăng ký còn hiệu lực sẽ được giữ nguyên và nhận email báo hủy.</>
+                      )}{' '}
+                      Lý do hủy sẽ hiển thị trên trang sự kiện công khai.
+                    </>
+                  ) : (
+                    <>
+                      Sự kiện <b>{event.title}</b> sẽ chuyển sang <b>Lưu trữ</b> và bị gỡ khỏi trang công khai; dữ liệu
+                      đăng ký vẫn được giữ nguyên.
+                    </>
+                  )
+                }
+                onConfirm={async (values) => {
+                  if (action === 'publish') {
+                    await api(`/admin/events/${event.id}/publish`, { method: 'POST' })
+                  } else if (action === 'cancel') {
+                    await api(`/admin/events/${event.id}/cancel`, { method: 'POST', body: { reason: values.reason } })
+                  } else {
+                    await api(`/admin/events/${event.id}/archive`, { method: 'POST' })
+                  }
+                  setAction(null)
+                  setNotice(ACTION_DIALOG[action].notice)
+                  reload()
+                }}
+                onClose={() => setAction(null)}
+                onReload={reload}
+              />
+            )}
+          </>
+        )}
       </AsyncState>
-    </>
+    </main>
   )
 }
 
@@ -417,56 +383,44 @@ function EventEditForm({
   }
 
   return (
-    <main className="mx-auto max-w-4xl px-gutter py-10 md:py-14">
-      <Eyebrow className="text-apc-blue">chỉnh sửa sự kiện</Eyebrow>
-      <h1 className="mt-2 font-display text-3xl font-extrabold text-ink md:text-4xl">{event.title}</h1>
-      <p className="mt-3 text-sm text-muted">
-        Trạng thái:{' '}
-        <span className={`inline-block rounded-md px-2.5 py-1 font-code text-xs ${ADMIN_EVENT_STATUS_LABELS[event.status].className}`}>
-          {ADMIN_EVENT_STATUS_LABELS[event.status].label}
-        </span>{' '}
-        · Hiện có <b>{registeredCount}</b> đăng ký còn hiệu lực.
-      </p>
+    <>
+      <h1 className="sr-only">Sửa sự kiện {event.title}</h1>
 
       {errorMessage && (
-        <div role="alert" className="mt-6 rounded-xl bg-apc-red-pale p-4 font-bold text-apc-red">
+        <div role="alert" className="admin-note admin-note-red">
           {errorMessage}
         </div>
       )}
 
-      <form onSubmit={handleSubmit} noValidate className="mt-8 space-y-8">
-        {/* 1. Nội dung — khối màu đặc, không viền (DESIGN.md) */}
-        <section className="space-y-5 rounded-xl bg-soft p-6">
-          <h2 className="text-lg font-bold text-on-surface">1. Nội dung sự kiện</h2>
-
-          <label className={labelClass}>
-            Tiêu đề *
-            <input
-              type="text"
-              required
-              maxLength={200}
-              value={title}
-              onChange={(e) => setTitle(e.target.value)}
-              className={inputClass}
-              aria-invalid={!!errors.title}
-            />
-            <InlineError message={errors.title} />
-          </label>
-
-          <label className={labelClass}>
-            Mô tả *
-            <textarea
-              required
-              rows={6}
-              value={description}
-              onChange={(e) => setDescription(e.target.value)}
-              className={inputClass}
-              aria-invalid={!!errors.description}
-            />
-            <InlineError message={errors.description} />
-          </label>
-
-          <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
+      <form onSubmit={handleSubmit} noValidate>
+        <AdminPanel>
+          <h2 className="admin-h2">Nội dung sự kiện</h2>
+          <div className="admin-body admin-form">
+            <label className={`${labelClass} admin-wide`}>
+              Tiêu đề *
+              <input
+                type="text"
+                required
+                maxLength={200}
+                value={title}
+                onChange={(e) => setTitle(e.target.value)}
+                className={inputClass}
+                aria-invalid={!!errors.title}
+              />
+              <InlineError message={errors.title} />
+            </label>
+            <label className={`${labelClass} admin-wide`}>
+              Mô tả *
+              <textarea
+                required
+                rows={6}
+                value={description}
+                onChange={(e) => setDescription(e.target.value)}
+                className={inputClass}
+                aria-invalid={!!errors.description}
+              />
+              <InlineError message={errors.description} />
+            </label>
             <label className={labelClass}>
               Loại sự kiện *
               <select className={inputClass} value={eventType} onChange={(e) => setEventType(e.target.value)}>
@@ -496,29 +450,26 @@ function EventEditForm({
                 ))}
               </select>
             </label>
-          </div>
-
-          {/* Ảnh bìa upload qua D2; API nhận coverImageUrl dạng "/api/public/files/<id>". */}
-          <div>
-            <p className={labelClass}>Ảnh bìa</p>
-            {coverImageUrl && (
-              <img src={coverImageUrl} alt="Ảnh bìa hiện tại" className="mt-2 max-h-48 w-auto rounded-xl object-contain" />
-            )}
-            <div className="mt-2">
-              <FileUpload
-                purpose="CONTENT_IMAGE"
-                label={coverImageUrl ? 'Thay ảnh bìa khác' : 'Chọn ảnh bìa'}
-                onUploaded={(id) => setCoverImageUrl(`/api/public/files/${id}`)}
-              />
+            {/* Ảnh bìa upload qua D2; API nhận coverImageUrl dạng "/api/public/files/<id>". */}
+            <div className="admin-wide">
+              <p className={labelClass}>Ảnh bìa</p>
+              {coverImageUrl && (
+                <img src={coverImageUrl} alt="Ảnh bìa hiện tại" className="mt-2 max-h-40 w-auto rounded-md object-contain" />
+              )}
+              <div className="mt-2">
+                <FileUpload
+                  purpose="CONTENT_IMAGE"
+                  label={coverImageUrl ? 'Thay ảnh bìa khác' : 'Chọn ảnh bìa'}
+                  onUploaded={(id) => setCoverImageUrl(`/api/public/files/${id}`)}
+                />
+              </div>
             </div>
           </div>
-        </section>
+        </AdminPanel>
 
-        {/* 2. Thời gian, địa điểm, liên hệ */}
-        <section className="space-y-5 rounded-xl bg-soft p-6">
-          <h2 className="text-lg font-bold text-on-surface">2. Thời gian và địa điểm</h2>
-
-          <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
+        <AdminPanel>
+          <h2 className="admin-h2">Thời gian và địa điểm</h2>
+          <div className="admin-body admin-form">
             <label className={labelClass}>
               Bắt đầu *
               <input
@@ -543,9 +494,6 @@ function EventEditForm({
               />
               <InlineError message={errors.endAt} />
             </label>
-          </div>
-
-          <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
             <label className={labelClass}>
               Địa điểm
               <input
@@ -566,58 +514,54 @@ function EventEditForm({
                 className={inputClass}
               />
             </label>
-          </div>
-
-          <label className={labelClass}>
-            Đầu mối liên hệ
-            <input
-              type="text"
-              maxLength={200}
-              value={contactPoint}
-              onChange={(e) => setContactPoint(e.target.value)}
-              className={inputClass}
-            />
-          </label>
-
-          <AsyncState loading={loadingAbout} error={errorAbout} empty={false} onRetry={reloadAbout}>
             <label className={labelClass}>
-              Ban quản lý sự kiện{!isBoard && ' *'}
-              <select
+              Đầu mối liên hệ
+              <input
+                type="text"
+                maxLength={200}
+                value={contactPoint}
+                onChange={(e) => setContactPoint(e.target.value)}
                 className={inputClass}
-                value={departmentValue}
-                onChange={(e) => setDepartmentId(e.target.value)}
-                disabled={departmentLocked}
-                aria-invalid={!!errors.departmentId}
-              >
-                {departmentLocked && !selectableDepartments.some((d) => d.id === departmentValue) && (
-                  <option value={departmentValue}>{loadingAbout ? 'Đang tải…' : 'Ban của bạn'}</option>
-                )}
-                {isBoard && (
-                  <option value="" disabled={audience === 'DEPARTMENT'}>
-                    Toàn CLB (không thuộc ban — chỉ Ban Chủ nhiệm xem được)
-                  </option>
-                )}
-                {selectableDepartments.map((department) => (
-                  <option key={department.id} value={department.id}>
-                    {department.name}
-                  </option>
-                ))}
-              </select>
-              <InlineError message={errors.departmentId} />
-              {departmentLocked && (
-                <span className="font-body text-[15px] text-muted">
-                  Đã gán sẵn theo ban bạn đang quản lý (EVT-02).
-                </span>
-              )}
+              />
             </label>
-          </AsyncState>
-        </section>
+            <AsyncState loading={loadingAbout} error={errorAbout} empty={false} onRetry={reloadAbout}>
+              <label className={labelClass}>
+                Ban quản lý sự kiện{!isBoard && ' *'}
+                <select
+                  className={inputClass}
+                  value={departmentValue}
+                  onChange={(e) => setDepartmentId(e.target.value)}
+                  disabled={departmentLocked}
+                  aria-invalid={!!errors.departmentId}
+                >
+                  {departmentLocked && !selectableDepartments.some((d) => d.id === departmentValue) && (
+                    <option value={departmentValue}>{loadingAbout ? 'Đang tải…' : 'Ban của bạn'}</option>
+                  )}
+                  {isBoard && (
+                    <option value="" disabled={audience === 'DEPARTMENT'}>
+                      Toàn CLB (không thuộc ban — chỉ Ban Chủ nhiệm xem được)
+                    </option>
+                  )}
+                  {selectableDepartments.map((department) => (
+                    <option key={department.id} value={department.id}>
+                      {department.name}
+                    </option>
+                  ))}
+                </select>
+                <InlineError message={errors.departmentId} />
+                {departmentLocked && (
+                  <span className="font-body text-[15px] text-muted">
+                    Đã gán sẵn theo ban bạn đang quản lý.
+                  </span>
+                )}
+              </label>
+            </AsyncState>
+          </div>
+        </AdminPanel>
 
-        {/* 3. Đăng ký */}
-        <section className="space-y-5 rounded-xl bg-soft p-6">
-          <h2 className="text-lg font-bold text-on-surface">3. Cửa sổ đăng ký</h2>
-
-          <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
+        <AdminPanel>
+          <h2 className="admin-h2">Cửa sổ đăng ký</h2>
+          <div className="admin-body admin-form">
             <label className={labelClass}>
               Mở đăng ký
               <input
@@ -638,10 +582,7 @@ function EventEditForm({
               />
               <InlineError message={errors.registrationClosesAt} />
             </label>
-          </div>
-          <p className="text-sm text-muted">Bỏ trống nếu sự kiện không nhận đăng ký qua hệ thống.</p>
-
-          <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
+            <p className="admin-wide text-muted">Bỏ trống nếu sự kiện không nhận đăng ký qua hệ thống.</p>
             <label className={labelClass}>
               Sức chứa
               <input
@@ -655,10 +596,10 @@ function EventEditForm({
               />
               <InlineError message={errors.capacity} />
               <span className="font-body text-[15px] text-muted">
-                Hiện có {registeredCount} đăng ký — sức chứa mới không được nhỏ hơn số này (FLOW-15).
+                Hiện có {registeredCount} đăng ký — sức chứa mới không được nhỏ hơn số này.
               </span>
             </label>
-            <label className="flex cursor-pointer items-start gap-3 rounded-xl bg-paper p-4">
+            <label className="flex cursor-pointer items-start gap-2 md:pt-6">
               <input
                 type="checkbox"
                 disabled={audience !== 'PUBLIC'}
@@ -666,17 +607,17 @@ function EventEditForm({
                 onChange={(e) => setAllowGuestRegistration(e.target.checked)}
                 className="mt-1 h-4 w-4 accent-ink"
               />
-              <span className="text-sm text-ink">
+              <span>
                 <b>Cho phép khách đăng ký</b>
-                <span className="mt-1 block text-xs text-muted">
-                  Chỉ áp dụng cho sự kiện Công khai (EVT-02); nội bộ ban hay toàn CLB thì chỉ thành viên đăng ký.
+                <span className="block text-[14px] text-muted">
+                  Chỉ áp dụng cho sự kiện Công khai; nội bộ ban hay toàn CLB thì chỉ thành viên đăng ký.
                 </span>
               </span>
             </label>
           </div>
-        </section>
+        </AdminPanel>
 
-        <div className="flex items-center justify-end gap-3 pt-4">
+        <div className="admin-actions mt-2">
           <Button type="button" variant="outline" onClick={onClose} disabled={submitting}>
             Đóng, không lưu
           </Button>
@@ -712,6 +653,6 @@ function EventEditForm({
         }}
         onClose={() => setConfirmUpdateOpen(false)}
       />
-    </main>
+    </>
   )
 }

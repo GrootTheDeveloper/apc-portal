@@ -5,7 +5,7 @@ import { AsyncState } from '../../../../components/AsyncState'
 import { Button } from '../../../../components/Button'
 import { buttonClass } from '../../../../components/buttonClass'
 import { inputClass, labelClass } from '../../../../components/formClass'
-import { PageHero } from '../../../../components/PageHero'
+import { AdminPanel } from '../../../../components/AdminPanel'
 import { Pagination } from '../../../../components/Pagination'
 import { useApi } from '../../../../hooks/useApi'
 import { useAuth } from '../../../../hooks/useAuth'
@@ -73,48 +73,11 @@ export function AdminMemberListPage() {
   }
 
   return (
-    <div className="space-y-6">
-      <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
-        <PageHero
-          comment="quản trị thành viên"
-          title="Danh sách thành viên"
-          lede="Xem, tìm kiếm, lọc và quản lý thông tin thành viên câu lạc bộ APC."
-        />
-
-        {/* Nút Xuất CSV cho D5 — CHỈ HIỂN THỊ VỚI BOARD */}
-        {isBoard && (
-          <div className="flex-shrink-0">
-            <Button
-              variant="outline"
-              disabled={exporting}
-              onClick={async () => {
-                setExporting(true)
-                setExportError('')
-                try {
-                  const result = await api<{ id: string }>('/admin/members/export', { method: 'POST' })
-                  window.location.assign(`/api/portal/exports/${encodeURIComponent(result.id)}/download`)
-                } catch (error) {
-                  setExportError(error instanceof ApiError ? error.message : 'Không tạo được file xuất. Vui lòng thử lại.')
-                } finally {
-                  setExporting(false)
-                }
-              }}
-              title="Xuất danh sách thành viên ra CSV bảo vệ"
-            >
-              <svg className="w-4 h-4 mr-2" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-                <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M12 10v6m0 0l-3-3m3 3l3-3m2 8H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z" />
-              </svg>
-              {exporting ? 'Đang tạo CSV…' : 'Xuất CSV'}
-            </Button>
-            <Link className={`${buttonClass('outline')} ml-2`} to="/admin/members/import">Nhập CSV</Link>
-          </div>
-        )}
-      </div>
-      {exportError && <p role="alert" className="rounded-xl bg-apc-red px-4 py-3 font-bold text-paper">{exportError}</p>}
-
-      {/* Bộ lọc */}
-      <div className="bg-white p-4 rounded-lg border border-neutral-200 space-y-4">
-        <form onSubmit={handleSearchSubmit} className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+    <main>
+      <h1 className="sr-only">Danh sách thành viên</h1>
+      {exportError && <p role="alert" className="admin-note admin-note-red">{exportError}</p>}
+      <AdminPanel filters={
+        <form onSubmit={handleSearchSubmit} role="search" className="flex flex-wrap items-end gap-2">
           <div>
             <label className={labelClass}>Tìm kiếm</label>
             <div className="flex gap-2">
@@ -125,7 +88,7 @@ export function AdminMemberListPage() {
                 value={searchDraft}
                 onChange={(e) => setSearchDraft(e.target.value)}
               />
-              <Button type="submit" variant="primary">
+              <Button type="submit" variant="outline">
                 Tìm
               </Button>
             </div>
@@ -189,8 +152,36 @@ export function AdminMemberListPage() {
             </select>
           </div>
         </form>
-      </div>
-
+      } actions={<>
+        {/* Nút Xuất CSV cho D5 — CHỈ HIỂN THỊ VỚI BOARD */}
+        {isBoard && (
+          <div className="flex-shrink-0">
+            <Button
+              variant="outline"
+              disabled={exporting}
+              onClick={async () => {
+                setExporting(true)
+                setExportError('')
+                try {
+                  const result = await api<{ id: string }>('/admin/members/export', { method: 'POST' })
+                  window.location.assign(`/api/portal/exports/${encodeURIComponent(result.id)}/download`)
+                } catch (error) {
+                  setExportError(error instanceof ApiError ? error.message : 'Không tạo được file xuất. Vui lòng thử lại.')
+                } finally {
+                  setExporting(false)
+                }
+              }}
+              title="Xuất danh sách thành viên ra CSV bảo vệ"
+            >
+              <svg className="w-4 h-4 mr-2" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M12 10v6m0 0l-3-3m3 3l3-3m2 8H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z" />
+              </svg>
+              {exporting ? 'Đang tạo CSV…' : 'Xuất CSV'}
+            </Button>
+            <Link className={`${buttonClass('outline')} ml-2`} to="/admin/members/import">Nhập CSV</Link>
+          </div>
+        )}
+      </>}>
       {/* Danh sách thành viên */}
       <AsyncState
         loading={membersApi.loading}
@@ -200,98 +191,100 @@ export function AdminMemberListPage() {
         onRetry={membersApi.reload}
       >
         {membersApi.data && (
-          <div className="space-y-4">
-            <div className="overflow-x-auto bg-white rounded-lg border border-neutral-200">
-              <table className="min-w-full divide-y divide-neutral-200 text-sm">
-                <thead className="bg-neutral-50 text-neutral-600 font-medium text-left">
+          <>
+            <div className="admin-scroll">
+              <table className="admin-table">
+                <thead>
                   <tr>
-                    <th className="px-4 py-3">Họ và tên</th>
-                    <th className="px-4 py-3">MSSV</th>
-                    <th className="px-4 py-3">Ban</th>
-                    <th className="px-4 py-3">Vai trò</th>
-                    <th className="px-4 py-3">Trạng thái</th>
-                    <th className="px-4 py-3">Tài khoản</th>
-                    <th className="px-4 py-3">Ngày tham gia</th>
-                    <th className="px-4 py-3 text-right">Chi tiết</th>
+                    <th>Họ và tên</th>
+                    <th>MSSV</th>
+                    <th>Ban</th>
+                    <th>Vai trò</th>
+                    <th>Trạng thái</th>
+                    <th>Tài khoản</th>
+                    <th>Ngày tham gia</th>
+                    <th className="text-right">Thao tác</th>
                   </tr>
                 </thead>
-                <tbody className="divide-y divide-neutral-200">
+                <tbody>
                   {membersApi.data.items.map((member: MemberListItem) => (
-                    <tr key={member.id} className="hover:bg-neutral-50 transition-colors">
-                      <td className="px-4 py-3 font-medium text-neutral-900">
+                    <tr key={member.id}>
+                      <td>
                         <div className="flex items-center gap-2">
                           {member.avatarUrl ? (
                             <img
                               src={member.avatarUrl}
                               alt={member.fullName}
-                              className="w-8 h-8 rounded-full object-cover bg-neutral-100"
+                              className="w-8 h-8 rounded-full object-cover bg-soft"
                             />
                           ) : (
-                            <div className="w-8 h-8 rounded-full bg-neutral-200 flex items-center justify-center font-bold text-xs text-neutral-600">
+                            <div className="w-8 h-8 rounded-full bg-soft flex items-center justify-center font-bold text-xs text-muted">
                               {member.fullName.charAt(0).toUpperCase()}
                             </div>
                           )}
                           <div>
-                            <div>{member.fullName}</div>
-                            <div className="text-xs text-neutral-500 font-normal">{member.email}</div>
+                            <Link to={`/admin/members/${member.id}`}>{member.fullName}</Link>
+                            <div className="text-xs text-muted font-normal">{member.email}</div>
                           </div>
                         </div>
                       </td>
-                      <td className="px-4 py-3 text-neutral-700 font-mono text-xs">
+                      <td>
                         {member.studentId || '—'}
                       </td>
-                      <td className="px-4 py-3 text-neutral-700">
+                      <td>
                         {member.department?.name || 'Chưa gán'}
                       </td>
-                      <td className="px-4 py-3 text-neutral-700">
+                      <td>
                         <div className="flex flex-wrap gap-1">
                           {member.roles.map((r, idx) => (
                             <span
                               key={idx}
-                              className="inline-block px-2 py-0.5 text-xs rounded bg-neutral-100 text-neutral-700"
+                              className="admin-badge"
                             >
                               {ROLE_LABEL[r.role]}
                             </span>
                           ))}
                         </div>
                       </td>
-                      <td className="px-4 py-3">
+                      <td>
                         <span
-                          className={`inline-block px-2 py-0.5 text-xs font-medium rounded ${
+                          className={`admin-badge ${
                             member.memberStatus === 'ACTIVE'
-                              ? 'bg-emerald-100 text-emerald-800'
+                              ? 'admin-badge-blue'
                               : member.memberStatus === 'PAUSED'
-                                ? 'bg-amber-100 text-amber-800'
-                                : 'bg-neutral-200 text-neutral-700'
+                                ? 'admin-badge-gold'
+                                : ''
                           }`}
                         >
                           {MEMBER_STATUS_LABEL[member.memberStatus]}
                         </span>
                       </td>
-                      <td className="px-4 py-3">
+                      <td>
                         <span
-                          className={`inline-block px-2 py-0.5 text-xs font-medium rounded ${
+                          className={`admin-badge ${
                             member.accountStatus === 'ACTIVE'
-                              ? 'bg-emerald-100 text-emerald-800'
+                              ? 'admin-badge-blue'
                               : member.accountStatus === 'PENDING_ACTIVATION'
-                                ? 'bg-blue-100 text-blue-800'
+                                ? 'admin-badge-gold'
                                 : member.accountStatus === 'LOCKED'
-                                  ? 'bg-rose-100 text-rose-800'
-                                  : 'bg-neutral-200 text-neutral-700'
+                                  ? 'admin-badge-red'
+                                  : ''
                           }`}
                         >
                           {ACCOUNT_STATUS_LABEL[member.accountStatus]}
                         </span>
                       </td>
-                      <td className="px-4 py-3 text-neutral-500 text-xs">
+                      <td className="whitespace-nowrap">
                         {formatDate(member.createdAt)}
                       </td>
-                      <td className="px-4 py-3 text-right">
-                        <Link
-                          to={`/admin/members/${member.id}`}
-                          className={buttonClass('outline', 'text-xs !min-h-8 !px-3 !py-1')}
-                        >
-                          Xem
+                      <td className="whitespace-nowrap text-right">
+                        {isBoard && (
+                          <Link className="admin-icon" to={`/admin/members/account/${member.id}`} aria-label={`Tài khoản của ${member.fullName}`} title="Tài khoản">
+                            <span aria-hidden className="material-symbols-outlined">manage_accounts</span>
+                          </Link>
+                        )}
+                        <Link className="admin-icon" to={`/admin/members/${member.id}`} aria-label={`Hồ sơ của ${member.fullName}`} title="Hồ sơ">
+                          <span aria-hidden className="material-symbols-outlined">badge</span>
                         </Link>
                       </td>
                     </tr>
@@ -300,14 +293,19 @@ export function AdminMemberListPage() {
               </table>
             </div>
 
-            <Pagination
-              currentPage={membersApi.data.page}
-              totalPages={Math.ceil(membersApi.data.total / membersApi.data.pageSize)}
-              onPageChange={(p) => updateQuery({ page: String(p) })}
-            />
-          </div>
+            {membersApi.data.total > membersApi.data.pageSize && (
+              <div className="admin-body">
+                <Pagination
+                  currentPage={membersApi.data.page}
+                  totalPages={Math.ceil(membersApi.data.total / membersApi.data.pageSize)}
+                  onPageChange={(p) => updateQuery({ page: String(p) })}
+                />
+              </div>
+            )}
+          </>
         )}
       </AsyncState>
-    </div>
+      </AdminPanel>
+    </main>
   )
 }

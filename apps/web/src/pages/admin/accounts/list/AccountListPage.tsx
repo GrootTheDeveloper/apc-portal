@@ -1,6 +1,8 @@
 import { type FormEvent, useState } from 'react'
 import { Link, useLocation, useNavigate, useSearchParams } from 'react-router-dom'
 
+import { AdminPanel } from '../../../../components/AdminPanel'
+import { AdminModal } from '../../../../components/AdminModal'
 import { AsyncState } from '../../../../components/AsyncState'
 import { Button } from '../../../../components/Button'
 import { inputClass, labelClass } from '../../../../components/formClass'
@@ -68,8 +70,7 @@ function CreateAccountForm({ onCreated, onCancel }: { onCreated: (created: Creat
   )
 
   return (
-    <form onSubmit={handleSubmit} noValidate className="grid gap-5 rounded-2xl bg-soft p-5 md:grid-cols-2">
-      <h2 className="font-display text-[24px] font-extrabold md:col-span-2">Tạo tài khoản</h2>
+    <form onSubmit={handleSubmit} noValidate className="grid gap-4 md:grid-cols-2">
       {text('username', 'tên đăng nhập')}
       {text('email', 'email tài khoản', 'email')}
       {text('fullName', 'họ tên')}
@@ -125,14 +126,13 @@ function ExpiringRolesBox() {
   const items = expiring.data?.items ?? []
   if (items.length === 0) return null
   return (
-    <section aria-labelledby="expiring-roles" className="rounded-2xl bg-apc-gold-pale p-5">
-      <h2 id="expiring-roles" className="font-display text-[24px] font-extrabold">
+    <section aria-labelledby="expiring-roles" className="mb-2 rounded-md bg-apc-gold-pale px-3 py-2">
+      <h2 id="expiring-roles" className="text-[16px] font-extrabold">
         Vai trò sắp hết hạn
       </h2>
-      <p className="mt-2 text-[15px]">Bàn giao cho người kế nhiệm hoặc gia hạn trước ngày hết hạn. Danh sách tự cập nhật khi đã xử lý.</p>
-      <ul className="mt-3 flex flex-col divide-y-2 divide-ink/10">
+      <ul className="flex flex-col divide-y divide-ink/10">
         {items.map((item) => (
-          <li key={item.id} className="flex flex-wrap items-center justify-between gap-2 py-3">
+          <li key={item.id} className="flex flex-wrap items-center justify-between gap-2 py-1.5">
             <span>
               <strong>{item.fullName}</strong> <span className="font-code text-[14px] text-muted">{item.username}</span> · {ROLE_LABEL[item.role]}
             </span>
@@ -180,20 +180,122 @@ export function AccountListPage() {
   const totalPages = Math.ceil((accounts.data?.total ?? 0) / PAGE_SIZE)
 
   return (
-    <main className="flex flex-col gap-8">
-      <div className="flex flex-wrap items-end justify-between gap-4">
-        <div>
-          <h1 className="font-display text-[clamp(32px,4vw,56px)] font-extrabold leading-none tracking-[-0.03em]">Tài khoản</h1>
-          <p className="mt-3 text-[17px] text-muted">
-            {board ? 'Tạo, khóa, mở khóa, cấp lại mật khẩu tạm và ngừng hoạt động tài khoản.' : 'Trạng thái kỹ thuật: phiên đăng nhập và lần đăng nhập sai.'}
-          </p>
-        </div>
-        {board && !creating && <Button onClick={() => setCreating(true)}>+ Tạo tài khoản</Button>}
-      </div>
-
+    <main>
+      <h1 className="sr-only">Tài khoản</h1>
       {board && <ExpiringRolesBox />}
 
+      <AdminPanel
+        filters={
+          <form
+            role="search"
+            className="flex flex-wrap items-center gap-2"
+            onSubmit={(event) => {
+              event.preventDefault()
+              update({ q: draft.trim() })
+            }}
+          >
+            <label className="sr-only" htmlFor="account-q">
+              Tìm theo tên
+            </label>
+            <input id="account-q" className={inputClass} placeholder="Tên đăng nhập, họ tên" value={draft} onChange={(event) => setDraft(event.target.value)} />
+            <label className="sr-only" htmlFor="account-status">
+              Trạng thái
+            </label>
+            <select id="account-status" className={inputClass} value={status} onChange={(event) => update({ status: event.target.value })}>
+              <option value="">Mọi trạng thái</option>
+              {STATUSES.map((value) => (
+                <option key={value} value={value}>
+                  {STATUS_LABEL[value]}
+                </option>
+              ))}
+            </select>
+            <Button type="submit" variant="outline">
+              Tìm
+            </Button>
+            {filtered && (
+              <Button
+                type="button"
+                variant="outline"
+                onClick={() => {
+                  setDraft('')
+                  setSearchParams(new URLSearchParams())
+                }}
+              >
+                Xóa bộ lọc
+              </Button>
+            )}
+          </form>
+        }
+        actions={board && <Button onClick={() => setCreating(true)}>+ Tạo tài khoản</Button>}
+      >
+        <AsyncState
+          loading={accounts.loading}
+          error={accounts.error}
+          empty={accounts.data?.items.length === 0}
+          emptyText={filtered ? 'Không có tài khoản khớp bộ lọc.' : 'Chưa có tài khoản nào.'}
+          onRetry={accounts.reload}
+        >
+          <div className="admin-scroll">
+            <table className="admin-table">
+              <thead>
+                <tr>
+                  <th>Họ tên</th>
+                  <th>Tên đăng nhập</th>
+                  {board ? (
+                    <>
+                      <th>Email</th>
+                      <th>Ban</th>
+                    </>
+                  ) : (
+                    <>
+                      <th className="text-right">Phiên đang mở</th>
+                      <th className="text-right">Lần sai</th>
+                      <th>Chặn đến</th>
+                    </>
+                  )}
+                  <th>Trạng thái</th>
+                </tr>
+              </thead>
+              <tbody>
+                {accounts.data?.items.map((account) => (
+                  <tr key={account.id}>
+                    <td>
+                      <Link to={`/admin/accounts/${account.id}`} state={{ listSearch: location.search } satisfies AccountLocationState}>
+                        {account.fullName}
+                      </Link>
+                    </td>
+                    <td>{account.username}</td>
+                    {board ? (
+                      <>
+                        <td>{account.email}</td>
+                        <td>{account.department?.name ?? '—'}</td>
+                      </>
+                    ) : (
+                      <>
+                        <td className="text-right">{account.activeSessions ?? 0}</td>
+                        <td className="text-right">{account.failedLoginAttempts ?? 0}</td>
+                        <td className="whitespace-nowrap">
+                          {account.lockoutUntil && new Date(account.lockoutUntil) > new Date() ? formatDateTime(account.lockoutUntil) : '—'}
+                        </td>
+                      </>
+                    )}
+                    <td>
+                      <StatusBadge status={account.status} />
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+          {totalPages > 1 && (
+            <div className="admin-body">
+              <Pagination currentPage={page} totalPages={totalPages} onPageChange={(next) => update({ page: String(next) })} />
+            </div>
+          )}
+        </AsyncState>
+      </AdminPanel>
       {creating && (
+        <AdminModal title="Tạo tài khoản" onClose={() => setCreating(false)}>
         <CreateAccountForm
           onCancel={() => setCreating(false)}
           onCreated={(result) => {
@@ -205,87 +307,8 @@ export function AccountListPage() {
             navigate(`/admin/accounts/${result.user.id}`, { state })
           }}
         />
+        </AdminModal>
       )}
-
-      <form
-        role="search"
-        className="grid gap-3 sm:grid-cols-[minmax(0,1fr)_220px_auto]"
-        onSubmit={(event) => {
-          event.preventDefault()
-          update({ q: draft.trim() })
-        }}
-      >
-        <label className="sr-only" htmlFor="account-q">
-          Tìm theo tên
-        </label>
-        <input id="account-q" className={inputClass} placeholder="Tìm tên đăng nhập, họ tên…" value={draft} onChange={(event) => setDraft(event.target.value)} />
-        <label className="sr-only" htmlFor="account-status">
-          Trạng thái
-        </label>
-        <select id="account-status" className={inputClass} value={status} onChange={(event) => update({ status: event.target.value })}>
-          <option value="">Mọi trạng thái</option>
-          {STATUSES.map((value) => (
-            <option key={value} value={value}>
-              {STATUS_LABEL[value]}
-            </option>
-          ))}
-        </select>
-        <Button type="submit" variant="outline">
-          Tìm
-        </Button>
-      </form>
-
-      <AsyncState
-        loading={accounts.loading}
-        error={accounts.error}
-        empty={accounts.data?.items.length === 0}
-        emptyText={filtered ? 'Không có tài khoản khớp bộ lọc.' : 'Chưa có tài khoản nào.'}
-        onRetry={accounts.reload}
-      >
-        <ul className="flex flex-col divide-y-2 divide-ink/10 border-y-2 border-ink">
-          {accounts.data?.items.map((account) => (
-            <li key={account.id}>
-              <Link
-                to={`/admin/accounts/${account.id}`}
-                state={{ listSearch: location.search } satisfies AccountLocationState}
-                className="grid gap-2 py-4 transition-colors hover:bg-soft sm:grid-cols-[minmax(0,1fr)_auto] sm:items-center sm:px-3"
-              >
-                <span className="min-w-0">
-                  <span className="block truncate font-bold">{account.fullName}</span>
-                  <span className="block truncate font-code text-[14px] text-muted">
-                    {account.username}
-                    {board && account.email ? ` · ${account.email}` : ''}
-                    {board ? ` · ${account.department?.name ?? 'Chưa thuộc ban'}` : ''}
-                  </span>
-                  {!board && (
-                    <span className="block text-[14px] text-muted">
-                      {account.activeSessions ?? 0} phiên đang mở · {account.failedLoginAttempts ?? 0} lần sai
-                      {account.lockoutUntil && new Date(account.lockoutUntil) > new Date()
-                        ? ` · chặn đến ${formatDateTime(account.lockoutUntil)}`
-                        : ''}
-                    </span>
-                  )}
-                </span>
-                <StatusBadge status={account.status} />
-              </Link>
-            </li>
-          ))}
-        </ul>
-      </AsyncState>
-      {filtered && accounts.data?.items.length === 0 && (
-        <div>
-          <Button
-            variant="outline"
-            onClick={() => {
-              setDraft('')
-              setSearchParams(new URLSearchParams())
-            }}
-          >
-            Xóa bộ lọc
-          </Button>
-        </div>
-      )}
-      <Pagination currentPage={page} totalPages={totalPages} onPageChange={(next) => update({ page: String(next) })} />
     </main>
   )
 }

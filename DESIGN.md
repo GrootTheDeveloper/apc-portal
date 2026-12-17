@@ -199,3 +199,31 @@ Don't
 - Portal and admin layouts (A3) use `AreaLayout` (role-filtered side menu + breadcrumb) but have no dedicated visual design yet; menu items without a real page show `AreaPlaceholder` (compact `StatusScreen`).
 - Modal/dialog and toast styles are not defined.
 - `tailwind.config.cjs` keeps temporary aliases for the v01 tokens (`on-surface`, `surface-container-*`, `outline-variant`, `font-headline-*`, `rounded-apc`…) so pages written before v02 still render in the new palette. New code uses the v02 tokens; remove the aliases once no file uses them.
+
+## Khu quản trị và portal (`/admin/*`, `/portal/*`)
+
+Hai khu này là công cụ làm việc: dày thông tin, vào thẳng việc. Phần này **thay** các quy tắc tiêu đề lớn, mảng màu, phím bấm nổi ở trên.
+
+**Khung** (`AreaLayout`): không có header và footer của trang web. Thanh icon dọc theo phân hệ; một hàng trên cùng gồm tìm nhanh, tab của phân hệ, tài khoản; nội dung rộng hết màn hình. Trang con **không** tự đặt breadcrumb, link "← Quay lại", `max-w-*`, `mx-auto`, `px-gutter`, `py-*` ở `<main>`.
+
+**Hai kiểu trang con**, khai báo ở `src/lib/menu.ts`, trang không tự quyết:
+- **Modal** (mặc định): chi tiết nhanh, tạo, sửa. Tự mở trên trang cha (`AdminListShell`, `AdminModal`), tiêu đề modal lấy từ `label` của menu.
+- **Trang hồ sơ** (`view: 'page'`): đối tượng có nhiều mục để làm việc lâu: thành viên, sự kiện, đợt tuyển. Bố cục riêng, xem mục Trang hồ sơ.
+
+**Không có**: `Eyebrow` (`// …`), `PageHero`, khối nền màu đầu trang, đoạn mô tả trang làm gì, mã đặc tả (FLOW-…, BR-…), chữ lặp lại điều đã thấy. Chỉ giữ chữ người dùng cần để quyết định: cảnh báo, lỗi, hậu quả thao tác, ràng buộc nhập liệu, lý do không bấm được nút.
+
+**Danh sách**: `<h1 className="sr-only">`, một `<AdminPanel filters={…} actions={…}>` chứa `.admin-scroll > table.admin-table`. Bộ lọc trái, nút tạo/xuất phải, cùng hàng. Danh sách bản ghi luôn là bảng. Cột đầu là tên và là liên kết mở chi tiết, không có cột "Chi tiết". Số căn phải, ngày giờ không xuống dòng.
+
+**Chi tiết trong modal**: `AdminPanel` đầu có tên (`h1.admin-title`), nhãn trạng thái và nút thao tác cùng một hàng; các `AdminPanel` sau là nội dung, mỗi khối có `h2.admin-h2`. Trường thông tin là `dl.admin-fields` (tự chia cột): `<div><dt>…</dt><dd>…</dd></div>`.
+
+**Trang hồ sơ** (`src/components/Record.tsx`):
+- Hàng trên cùng là của hồ sơ đó: nút về danh sách, các tab kèm số đếm, nút **Thao tác** ở bên phải. Tab là route riêng thì khai báo `tab`/`count` trong menu; tab cùng trang thì truyền `tabs` cho `RecordBar` và giữ trên URL bằng `?tab=`.
+- Mọi việc làm được trên hồ sơ nằm trong nút Thao tác (`RecordBar actions`), chia nhóm, mỗi mục có icon. Không rải nút trong nội dung; việc hay dùng có thêm nút icon ở góc cột trái.
+- Nội dung là một khung liền hai cột (`RecordFrame`): trái là ảnh tròn, tên, mã và thông tin nền chia nhóm; phải là các mục tóm tắt `RecordSection` (icon, tên mục viết hoa, thao tác của mục) gồm các dòng `RecordRow` (nhãn, giá trị, thao tác của dòng). Bảng để ở tab riêng, không để ở tab Thông tin.
+- Giá trị trống ghi nghiêng "Chưa có thông tin", không dùng dấu gạch.
+
+**Form**: các `AdminPanel` với `.admin-body`, `.admin-form` (lưới 2 cột; trường dài thêm `admin-wide`). Nút Lưu/Hủy ở `.admin-actions` cuối form.
+
+**Trạng thái**: `.admin-badge` kèm `-blue` (đang chạy, thành công), `-gold` (chờ, nháp), `-red` (lỗi, khóa, từ chối, hủy), `-ink` (đã chấp nhận), không hậu tố (đã đóng, lưu trữ). Thông báo: `.admin-note` (thành công), `.admin-note-red`, `.admin-note-gold`.
+
+Nút, ô nhập, nhãn, pill chung tự thu gọn trong `.admin-area` (`src/index.css`), không đặt cỡ riêng ở từng trang. Không viền đen 2px, không bo góc lớn, không đổ bóng.
