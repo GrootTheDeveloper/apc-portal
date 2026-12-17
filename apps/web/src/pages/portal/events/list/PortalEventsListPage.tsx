@@ -41,7 +41,7 @@ export function PortalEventsListPage() {
     setSearchParams(next)
   }
 
-  // Chế độ lịch lấy cả tháng hiện tại (?month=), chế độ danh sách lấy từng trang (?page=, ?type=).
+  // Chế độ lịch lấy cả tháng hiện tại (?month=), chế độ danh sách lấy từng trang (?page=); cả hai lọc theo ?type=.
   const query = new URLSearchParams()
   if (view === 'calendar') {
     query.set('month', month)
@@ -49,8 +49,8 @@ export function PortalEventsListPage() {
   } else {
     query.set('page', String(page))
     query.set('pageSize', String(PAGE_SIZE))
-    if (type) query.set('type', type)
   }
+  if (type) query.set('type', type)
   const events = useApi<Page<PortalEventListItem>>(`/portal/events?${query}`)
 
   const items = events.data?.items ?? []

@@ -53,8 +53,11 @@ export function ProfilePage() {
   const { data: fetchedProfile, loading, error, reload } = useApi<ProfileData>('/portal/me/profile')
   const [overrideProfile, setOverrideProfile] = useState<ProfileData | null>(null)
   const profile = overrideProfile ?? fetchedProfile
+  // Lưu xong form dựng lại theo `updatedAt`, nên lời báo phải giữ ở ngoài form.
+  const [saved, setSaved] = useState(false)
 
   const handleReload = () => {
+    setSaved(false)
     setOverrideProfile(null)
     reload()
   }
@@ -67,7 +70,12 @@ export function ProfilePage() {
           <ProfileEditor
             key={profile.updatedAt}
             profile={profile}
-            onProfileUpdated={(updated) => setOverrideProfile(updated)}
+            saved={saved}
+            onEditAgain={() => setSaved(false)}
+            onProfileUpdated={(updated) => {
+              setOverrideProfile(updated)
+              setSaved(true)
+            }}
             onReloadRequired={handleReload}
           />
         )}
@@ -78,10 +86,15 @@ export function ProfilePage() {
 
 function ProfileEditor({
   profile,
+  saved,
+  onEditAgain,
   onProfileUpdated,
   onReloadRequired,
 }: {
   profile: ProfileData
+  /** vừa lưu xong: hiện lời báo cho tới lần sửa kế tiếp */
+  saved: boolean
+  onEditAgain: () => void
   onProfileUpdated: (updated: ProfileData) => void
   onReloadRequired: () => void
 }) {
@@ -94,13 +107,12 @@ function ProfileEditor({
   const [saving, setSaving] = useState(false)
   const [conflictError, setConflictError] = useState<string | null>(null)
   const [errorMessage, setErrorMessage] = useState<string | null>(null)
-  const [successMessage, setSuccessMessage] = useState<string | null>(null)
 
   const handleAvatarUploaded = (fileId: string) => {
     setAvatarFileId(fileId)
     // Tạm thời hiển thị preview qua endpoint API file nội bộ
     setAvatarPreviewUrl(`/api/portal/files/${fileId}`)
-    setSuccessMessage(null)
+    onEditAgain()
   }
 
   const handleRemoveAvatar = () => {
@@ -113,7 +125,7 @@ function ProfileEditor({
     setSaving(true)
     setConflictError(null)
     setErrorMessage(null)
-    setSuccessMessage(null)
+    onEditAgain()
 
     const skills = skillsText
       .split(',')
@@ -148,7 +160,6 @@ function ProfileEditor({
       })
       onProfileUpdated(updated)
       setAvatarFileId(undefined)
-      setSuccessMessage('Cập nhật hồ sơ thành công!')
     } catch (err: unknown) {
       if (err instanceof ApiError) {
         if (err.status === 409) {
@@ -239,9 +250,9 @@ function ProfileEditor({
         <AdminPanel>
           <h2 className="admin-h2">Thông tin tự cập nhật</h2>
           <div className="admin-body">
-            {successMessage && (
-              <p role="alert" className="admin-note">
-                {successMessage}
+            {saved && (
+              <p role="status" className="admin-note">
+                Cập nhật hồ sơ thành công!
               </p>
             )}
             {conflictError && (

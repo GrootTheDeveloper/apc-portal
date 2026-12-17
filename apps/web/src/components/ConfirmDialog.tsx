@@ -81,6 +81,7 @@ export function ConfirmDialog(props: ConfirmDialogProps) {
   return (
     <dialog
       ref={ref}
+      aria-label={title}
       onClose={onClose}
       className="w-[min(560px,calc(100vw-32px))] rounded-2xl bg-paper p-0 text-ink backdrop:bg-ink/60"
     >

@@ -1,23 +1,13 @@
+import { useState } from 'react'
 import { Link } from 'react-router-dom'
 
 import { AdminPanel } from '../../../components/AdminPanel'
 import { AsyncState } from '../../../components/AsyncState'
 import { useApi } from '../../../hooks/useApi'
 import { useAuth } from '../../../hooks/useAuth'
+import type { Page } from '../../../lib/api'
 import { formatDate } from '../../../lib/format'
-
-type PublicEventsResponse = {
-  items: Array<{
-    title: string
-    slug: string
-    eventType: string
-    startAt: string
-    endAt: string
-    location?: string | null
-    onlineUrl?: string | null
-  }>
-  total: number
-}
+import type { PortalEventListItem } from '../events/types'
 
 type ActivityResponse = {
   items: Array<{
@@ -51,8 +41,12 @@ export function PortalDashboard() {
   const { user } = useAuth()
 
   // STATE-12: Mỗi khối gọi API riêng, lỗi khối nào hiện nút Thử lại ở khối đó
-  const eventsApi = useApi<PublicEventsResponse>('/public/events?upcoming=1&pageSize=4')
+  const eventsApi = useApi<Page<PortalEventListItem>>('/portal/events?pageSize=12')
   const activityApi = useApi<ActivityResponse>('/portal/me/activity?page=1&pageSize=4')
+
+  // API xếp sự kiện sắp tới lên đầu; bỏ các sự kiện đã qua hoặc đã hủy đi kèm phía sau.
+  const [now] = useState(() => Date.now())
+  const upcoming = (eventsApi.data?.items ?? []).filter((event) => event.status === 'PUBLISHED' && Date.parse(event.endAt) > now).slice(0, 4)
 
   return (
     <main>
@@ -71,7 +65,7 @@ export function PortalDashboard() {
             <AsyncState
               loading={eventsApi.loading}
               error={eventsApi.error}
-              empty={!eventsApi.data || eventsApi.data.items.length === 0}
+              empty={upcoming.length === 0}
               emptyText="Hiện chưa có sự kiện nào sắp diễn ra."
               onRetry={eventsApi.reload}
             >
@@ -86,10 +80,11 @@ export function PortalDashboard() {
                     </tr>
                   </thead>
                   <tbody>
-                    {/* API công khai không trả id nên khóa theo slug (duy nhất). */}
-                    {eventsApi.data?.items.map((event) => (
-                      <tr key={event.slug}>
-                        <td className="font-bold">{event.title}</td>
+                    {upcoming.map((event) => (
+                      <tr key={event.id}>
+                        <td>
+                          <Link to={`/portal/events/${event.id}`}>{event.title}</Link>
+                        </td>
                         <td className="whitespace-nowrap">{formatDate(event.startAt)}</td>
                         <td>{event.location || (event.onlineUrl ? 'Trực tuyến' : 'Chưa cập nhật')}</td>
                         <td>

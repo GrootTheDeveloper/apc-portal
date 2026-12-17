@@ -42,3 +42,27 @@ test('mở thẳng link chi tiết thì danh sách vẫn nằm phía sau, bấm 
   await page.goBack()
   await expect(page.getByRole('dialog')).toHaveCount(0)
 })
+
+test('hồ sơ thành viên: tab trên hàng đầu, nút Thao tác mở modal ngay trên hồ sơ', async ({ page }) => {
+  await loginAsAdmin(page, 'board')
+  await page.goto('/admin/members')
+  await page.getByRole('link', { name: 'User member.a', exact: true }).click()
+  await expect(page.getByRole('heading', { name: /User member\.a/ })).toBeVisible()
+
+  const tabs = page.getByRole('navigation', { name: 'Chi tiết thành viên' })
+  await tabs.getByRole('link', { name: 'Vai trò' }).click()
+  await expect(page).toHaveURL(/\?tab=roles$/)
+  await expect(page.getByRole('columnheader', { name: 'Ngày hết hạn' })).toBeVisible()
+
+  const menu = page.getByText('Thao tác', { exact: false }).first()
+  await menu.click()
+  await page.keyboard.press('Escape')
+  await expect(page.getByRole('link', { name: 'Vai trò và phạm vi' })).toBeHidden()
+  await menu.click()
+  await page.locator('#record-actions').getByRole('link', { name: 'Tài khoản đăng nhập' }).click()
+  const modal = page.getByRole('dialog', { name: 'Tài khoản' })
+  await expect(modal).toBeVisible()
+  // Đóng modal thì về đúng tab đang xem.
+  await modal.getByRole('button', { name: 'Đóng' }).click()
+  await expect(page).toHaveURL(/\?tab=roles$/)
+})

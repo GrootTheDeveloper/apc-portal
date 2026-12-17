@@ -136,10 +136,10 @@ export function RecordSection({ icon, title, action, children }: { icon: string;
   )
 }
 
-/** Khung hai cột của trang hồ sơ. */
-export function RecordFrame({ side, children }: { side: ReactNode; children: ReactNode }) {
+/** Khung hai cột của trang hồ sơ. `brief`: trên điện thoại cột trái chỉ còn phần nhận diện, để nội dung tab đang mở hiện ngay. */
+export function RecordFrame({ side, brief, children }: { side: ReactNode; brief?: boolean; children: ReactNode }) {
   return (
-    <div className="record">
+    <div className={`record ${brief ? 'record-brief' : ''}`}>
       <aside className="record-side">{side}</aside>
       <div className="record-main">{children}</div>
     </div>

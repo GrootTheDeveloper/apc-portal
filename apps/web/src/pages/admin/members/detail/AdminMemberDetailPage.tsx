@@ -412,6 +412,7 @@ function MemberRecord({ detail, onReload }: { detail: MemberDetail; onReload: ()
         }
       />
       <RecordFrame
+        brief={tab !== ''}
         side={
           <>
             <div className="record-group">
