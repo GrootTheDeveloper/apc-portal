@@ -13,6 +13,8 @@ export class ApiError extends Error {
   readonly code: string
   readonly issues: unknown[]
   readonly data?: Record<string, unknown>
+  /** Mã tham chiếu của lỗi 500 (C6); API đã ghi sẵn mã này trong `message`. */
+  readonly requestId?: string
 
   constructor(status: number, code: string, message: string, issues: unknown[] = [], data?: Record<string, unknown>) {
     super(message)
@@ -20,6 +22,7 @@ export class ApiError extends Error {
     this.code = code
     this.issues = issues
     this.data = data
+    this.requestId = typeof data?.requestId === 'string' ? data.requestId : undefined
   }
 }
 

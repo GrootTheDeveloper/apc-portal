@@ -1,3 +1,5 @@
+import { randomUUID } from 'node:crypto'
+
 import cookie from '@fastify/cookie'
 import cors from '@fastify/cors'
 import rateLimit from '@fastify/rate-limit'
@@ -26,14 +28,41 @@ import { documentsRoutes } from './modules/documents/routes.js'
 import { memberRoutes } from './modules/members/routes.js'
 import { portalRoutes } from './modules/portal/routes.js'
 import { recruitmentRoutes } from './modules/recruitment/routes.js'
+import { seoRoutes } from './modules/seo/routes.js'
 
-/** Phụ thuộc thay được khi test (vd kho tệp trong bộ nhớ: `createMemoryStorage()`). */
-export type AppDeps = { storage?: FileStorage }
+/** Phụ thuộc thay được khi test (vd kho tệp trong bộ nhớ: `createMemoryStorage()`, nơi nhận log). */
+export type AppDeps = { storage?: FileStorage; logStream?: { write(line: string): void } }
+
+// Mã tham chiếu nhận từ Nginx (OPS-11, C6): UUID, hoặc 32 ký tự hex không gạch nối như biến `$request_id` của Nginx.
+const REQUEST_ID = /^[0-9a-f]{8}(-?)[0-9a-f]{4}\1[0-9a-f]{4}\1[0-9a-f]{4}\1[0-9a-f]{12}$/i
 
 export function buildApp(config: AppConfig, deps: AppDeps = {}) {
-  const app = Fastify({ logger: config.NODE_ENV !== 'test' })
+  const app = Fastify({
+    // Giữ nguyên mã của Nginx để log hai bên khớp nhau; thiếu hoặc sai dạng thì tự sinh.
+    genReqId: (req) => {
+      const id = req.headers['x-request-id']
+      return typeof id === 'string' && REQUEST_ID.test(id) ? id : randomUUID()
+    },
+    logger:
+      config.NODE_ENV === 'test' && !deps.logStream
+        ? false
+        : {
+            // Fastify mặc định không ghi header; chặn thêm cho chỗ nào tự ghi `headers` hoặc `{ req: { headers } }`.
+            redact: {
+              paths: ['headers.cookie', 'headers.authorization', '*.headers.cookie', '*.headers.authorization'],
+              censor: '[REDACTED]',
+            },
+            ...(deps.logStream ? { stream: deps.logStream } : {}),
+          },
+  })
   const storage = deps.storage ?? createS3Storage(config)
   const scanner = createScanner(config)
+
+  // Trả lại mã tham chiếu trong header của mọi phản hồi để người dùng báo mã khi gặp lỗi hệ thống.
+  app.addHook('onSend', async (request, reply, payload) => {
+    reply.header('x-request-id', request.id)
+    return payload
+  })
 
   app.register(cors, { origin: config.WEB_URL, credentials: true })
   app.register(cookie)
@@ -62,6 +91,14 @@ export function buildApp(config: AppConfig, deps: AppDeps = {}) {
   app.register(documentsRoutes({ storage, scanner }))
 
   app.register(recruitmentRoutes(config, { storage }))
+  app.register(seoRoutes(config))
+
+  // Route chỉ để kiểm tra mã tham chiếu lỗi 500 ở bản phát triển (C6); không tồn tại ở production.
+  if (config.NODE_ENV !== 'production') {
+    app.get('/public/_test/500', async () => {
+      throw new Error('C6 test error — trigger 500')
+    })
+  }
 
   return app
 }
