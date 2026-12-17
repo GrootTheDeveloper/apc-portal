@@ -1,3 +1,4 @@
+import type { ReactNode } from 'react'
 import { Link, useSearchParams } from 'react-router-dom'
 
 import { useApi } from '../hooks/useApi'
@@ -17,10 +18,12 @@ type Props = {
   /** Cũng là đường dẫn API và tiền tố trang chi tiết. */
   base: '/portal/data-requests' | '/admin/data-requests'
   emptyText: string
+  /** nút bên phải hàng bộ lọc */
+  actions?: ReactNode
 }
 
 /** Danh sách yêu cầu dữ liệu, dùng cho cả thành viên và quản trị; bộ lọc và trang nằm trên URL. */
-export function DataRequestList({ base, emptyText }: Props) {
+export function DataRequestList({ base, emptyText, actions }: Props) {
   const admin = base === '/admin/data-requests'
   const [params, setParams] = useSearchParams()
   const page = Math.max(1, Number(params.get('page')) || 1)
@@ -91,57 +94,30 @@ export function DataRequestList({ base, emptyText }: Props) {
         emptyAction={filtered ? clear : undefined}
         onRetry={requests.reload}
       >
-        {admin ? (
-          <div className="admin-scroll">
-            <table className="admin-table">
-              <thead>
-                <tr><th>Người gửi</th><th>Loại yêu cầu</th><th>Trạng thái</th><th>Gửi lúc</th></tr>
-              </thead>
-              <tbody>
-                {items.map((item) => (
-                  <tr key={item.id}>
-                    <td>
-                      <Link to={{ pathname: `${base}/${item.id}`, search: params.toString() }}>
-                        {'requester' in item ? item.requester.fullName : TYPE_LABEL[item.type]}
-                      </Link>
-                      {'requester' in item && item.requester.studentId && <div className="text-[13px] text-muted">{item.requester.studentId}</div>}
-                    </td>
-                    <td>{TYPE_LABEL[item.type]}</td>
-                    <td><DataRequestBadge status={item.status} admin /></td>
-                    <td className="whitespace-nowrap">{formatDateTime(item.createdAt)}</td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-          </div>
-        ) : (
-        <ul className="mt-8 flex flex-col gap-4">
-          {items.map((item) => (
-            <li key={item.id} className="rounded-[20px] bg-soft p-5 sm:p-6">
-              <div className="flex flex-wrap items-center justify-between gap-3">
-                <h2 className="font-display text-[22px] font-extrabold leading-tight">
-                  <Link
-                    to={{ pathname: `${base}/${item.id}`, search: params.toString() }}
-                    className="underline decoration-2 underline-offset-4 hover:text-apc-red"
-                  >
-                    {TYPE_LABEL[item.type]}
-                  </Link>
-                </h2>
-                <DataRequestBadge status={item.status} />
-              </div>
-              {'requester' in item && (
-                <p className="mt-2 break-words text-[16px] font-bold">
-                  {item.requester.fullName}
-                  {item.requester.studentId && ` · ${item.requester.studentId}`}
-                </p>
-              )}
-              <p className="mt-1 text-[15px] text-muted">Gửi lúc {formatDateTime(item.createdAt)}</p>
-            </li>
-          ))}
-        </ul>
-        )}
+        <div className="admin-scroll">
+          <table className="admin-table">
+            <thead>
+              <tr>{admin && <th>Người gửi</th>}<th>Loại yêu cầu</th><th>Trạng thái</th><th>Gửi lúc</th></tr>
+            </thead>
+            <tbody>
+              {items.map((item) => (
+                <tr key={item.id}>
+                  <td>
+                    <Link to={{ pathname: `${base}/${item.id}`, search: params.toString() }}>
+                      {'requester' in item ? item.requester.fullName : TYPE_LABEL[item.type]}
+                    </Link>
+                    {'requester' in item && item.requester.studentId && <div className="text-[13px] text-muted">{item.requester.studentId}</div>}
+                  </td>
+                  {admin && <td>{TYPE_LABEL[item.type]}</td>}
+                  <td><DataRequestBadge status={item.status} admin /></td>
+                  <td className="whitespace-nowrap">{formatDateTime(item.createdAt)}</td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
         {total > PAGE_SIZE && (
-          <div className={admin ? 'admin-body' : 'mt-10'}>
+          <div className="admin-body">
             <Pagination
               currentPage={page}
               totalPages={Math.ceil(total / PAGE_SIZE)}
@@ -153,5 +129,5 @@ export function DataRequestList({ base, emptyText }: Props) {
     </>
   )
 
-  return admin ? <AdminPanel filters={filters}>{content}</AdminPanel> : <div>{filters}{content}</div>
+  return <AdminPanel filters={filters} actions={actions}>{content}</AdminPanel>
 }

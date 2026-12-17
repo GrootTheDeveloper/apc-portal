@@ -1,6 +1,7 @@
-import { useState, type CSSProperties, type ReactNode } from 'react'
+import { useState, type ReactNode } from 'react'
 import { Link, useParams } from 'react-router-dom'
 
+import { AdminPanel } from '../../../../components/AdminPanel'
 import { AsyncState } from '../../../../components/AsyncState'
 import { Button } from '../../../../components/Button'
 import { ConfirmDialog } from '../../../../components/ConfirmDialog'
@@ -17,8 +18,6 @@ import {
   type MemberRegistrationResult,
   type PortalEventDetail,
 } from '../types'
-
-const delay = (ms: number) => ({ '--d': `${ms}ms` }) as CSSProperties
 
 /** URL do người dùng nhập chỉ nhận http/https (Sitemap §7.2). */
 const safeHttpUrl = (value: string | null): string | null => (value && /^https?:\/\//.test(value) ? value : null)
@@ -155,94 +154,69 @@ function PortalEventDetail({ eventId }: { eventId: string }) {
   }
 
   const metaRows: { label: string; content: ReactNode }[] = [
-    { label: 'thời gian', content: timeText },
+    { label: 'Thời gian', content: timeText },
     {
-      label: detail.location ? 'địa điểm' : 'hình thức',
+      label: detail.location ? 'Địa điểm' : 'Hình thức',
       content: detail.location
         ? detail.location
         : onlineUrl
           ? (
-              <a href={onlineUrl} target="_blank" rel="noopener noreferrer" className="text-apc-blue underline decoration-2 underline-offset-4">
+              <a href={onlineUrl} target="_blank" rel="noopener noreferrer" className="text-apc-blue underline">
                 Trực tuyến ↗<span className="sr-only"> (mở tab mới)</span>
               </a>
             )
           : 'Trực tuyến',
     },
-    { label: 'ban tổ chức', content: detail.departmentName ?? 'CLB APC' },
-    { label: 'đầu mối liên hệ', content: detail.contactPoint ?? 'CLB APC' },
+    { label: 'Ban tổ chức', content: detail.departmentName ?? 'CLB APC' },
+    { label: 'Đầu mối liên hệ', content: detail.contactPoint ?? 'CLB APC' },
     {
-      label: 'đối tượng',
+      label: 'Đối tượng',
       content:
         detail.audience === 'DEPARTMENT' && detail.departmentName
           ? `Nội bộ ${detail.departmentName}`
           : AUDIENCE_LABELS[detail.audience],
     },
+    ...(detail.registrationOpensAt || detail.registrationClosesAt
+      ? [
+          {
+            label: 'Nhận đăng ký',
+            content: `${detail.registrationOpensAt ? formatDate(detail.registrationOpensAt) : '—'} → ${detail.registrationClosesAt ? formatDateTime(detail.registrationClosesAt) : '—'}`,
+          },
+        ]
+      : []),
   ]
 
   return (
     <main>
-      <p className="font-code text-[16px] font-bold text-muted">
-        <span aria-hidden>{'// '}</span>
-        {detail.eventType.toLowerCase()}
-      </p>
-      <h1 className="mt-3 font-display text-[clamp(30px,3.6vw,48px)] font-extrabold leading-none tracking-[-0.03em]">
-        {detail.title}
-      </h1>
-      <p className="mt-5 flex flex-wrap items-center gap-3">
-        <b className="font-display text-[clamp(18px,1.8vw,24px)] font-bold">{timeText}</b>
-        {statusStyle && detail.status !== 'PUBLISHED' && (
-          <span className={`rounded-md px-2 py-1 font-code text-[13px] font-bold ${statusStyle.chipClass}`}>
-            {statusStyle.label}
-          </span>
-        )}
-        <span className="rounded-md bg-soft px-2 py-1 font-code text-[13px] font-bold text-muted">
-          {AUDIENCE_LABELS[detail.audience]}
-        </span>
-      </p>
-      {detail.status === 'CANCELLED' && detail.cancelReason && (
-        <p role="alert" className="mt-4 max-w-[60ch] rounded-xl bg-apc-red-pale px-4 py-3 text-[16px] font-bold text-apc-red">
-          Sự kiện đã bị hủy: {detail.cancelReason}
-        </p>
-      )}
+      <AdminPanel
+        filters={
+          <>
+            <h1 className="admin-title">{detail.title}</h1>
+            <span className="admin-badge self-center">{detail.eventType}</span>
+            {statusStyle && detail.status !== 'PUBLISHED' && (
+              <span className={`admin-badge self-center ${detail.status === 'CANCELLED' ? 'admin-badge-red' : ''}`}>{statusStyle.label}</span>
+            )}
+          </>
+        }
+      >
+        <div className="admin-body">
+          {detail.status === 'CANCELLED' && detail.cancelReason && (
+            <p role="alert" className="admin-note admin-note-red">
+              Sự kiện đã bị hủy: {detail.cancelReason}
+            </p>
+          )}
+          {notice && (
+            <p
+              role={notice.kind === 'success' ? 'status' : 'alert'}
+              className={`admin-note ${notice.kind === 'success' ? '' : 'admin-note-red'}`}
+            >
+              {notice.text}
+            </p>
+          )}
 
-      <section className="mt-10 grid gap-10 lg:grid-cols-[minmax(0,1fr)_360px] lg:gap-14">
-        <div data-rv className="min-w-0">
-          <div className="photo aspect-[16/9] bg-soft">
-            <img
-              alt=""
-              className={`h-full ${detail.status === 'PUBLISHED' ? '' : 'opacity-60 grayscale'}`}
-              src={eventPhoto(detail.eventType, detail.coverImageUrl)}
-            />
-          </div>
-          <div aria-label="Mô tả sự kiện" className="mt-8 flex max-w-[68ch] flex-col gap-5 text-[17px] leading-relaxed">
-            {detail.description.split('\n\n').map((paragraph, index) => (
-              <p key={index}>{paragraph}</p>
-            ))}
-          </div>
-        </div>
-
-        <aside data-rv style={delay(90)} className="flex flex-col gap-6 lg:sticky lg:top-24 lg:self-start">
-          <dl className="rounded-[20px] bg-soft p-6">
-            {metaRows.map((row) => (
-              <div key={row.label} className="border-b-2 border-ink/10 py-3 first:pt-0 last:border-0 last:pb-0">
-                <dt className="font-code text-[13px] font-bold text-muted">{row.label}</dt>
-                <dd className="mt-0.5 text-[16px] font-bold">{row.content}</dd>
-              </div>
-            ))}
-          </dl>
-
-          <div className="rounded-[20px] bg-ink p-6 text-paper">
-            <p className="font-code text-[14px] font-bold text-apc-gold-soft">{'// đăng ký của bạn'}</p>
-            <div className="mt-3 flex flex-col gap-3 text-[16px]" aria-live="polite">
-              {(detail.registrationOpensAt || detail.registrationClosesAt) && (
-                <p>
-                  Nhận đăng ký:{' '}
-                  <b>
-                    {detail.registrationOpensAt ? formatDate(detail.registrationOpensAt) : '—'} →{' '}
-                    {detail.registrationClosesAt ? formatDateTime(detail.registrationClosesAt) : '—'}
-                  </b>
-                </p>
-              )}
+          {/* Trạng thái đăng ký và nút nằm trên cùng để thấy ngay khi mở modal. */}
+          <div aria-live="polite" className="mb-3 flex flex-wrap items-center justify-between gap-x-4 gap-y-2 rounded-md bg-soft px-3 py-2">
+            <div className="min-w-0">
               <p>
                 Đã đăng ký: <b>{detail.registeredCount}</b>
                 {detail.capacity !== null && (
@@ -252,71 +226,80 @@ function PortalEventDetail({ eventId }: { eventId: string }) {
                   </>
                 )}
               </p>
-
               {registered ? (
                 <>
-                  <p className="font-bold text-apc-gold-soft">
+                  <p className="font-bold">
                     Bạn đã đăng ký sự kiện này
                     {detail.myRegistration?.registeredAt ? ` từ ${formatDateTime(detail.myRegistration.registeredAt)}` : ''}.
                   </p>
-                  {canCancel ? (
-                    <Button variant="light" className="mt-2 w-full" onClick={() => setConfirming(true)}>
-                      Hủy đăng ký
-                    </Button>
-                  ) : (
-                    <p className="text-[15px] leading-relaxed text-paper/80">
+                  {!canCancel && (
+                    <p className="text-muted">
                       Đã hết thời hạn hủy đăng ký cho sự kiện này. Vui lòng liên hệ đầu mối liên hệ nếu cần hỗ trợ.
                     </p>
                   )}
                 </>
               ) : cancelled ? (
-                <>
-                  <p className="font-bold text-apc-gold-soft">
-                    Bạn đã hủy đăng ký
-                    {detail.myRegistration?.cancelledAt ? ` từ ${formatDateTime(detail.myRegistration.cancelledAt)}` : ''}.
-                  </p>
-                  {registration === 'open' && (detail.capacity === null || seatsLeft === null || seatsLeft > 0) && (
-                    <Button className="mt-2 w-full" onClick={handleRegister} disabled={pending}>
-                      {pending ? 'Đang xử lý…' : 'Đăng ký lại'}
-                    </Button>
-                  )}
-                </>
-              ) : registration === null ? (
-                <p>{detail.status === 'CANCELLED' ? 'Sự kiện đã hủy, không nhận đăng ký.' : 'Sự kiện đã kết thúc, không nhận đăng ký.'}</p>
-              ) : registration === 'not_open' ? (
-                <p className="font-bold text-apc-gold-soft">
-                  Đăng ký mở vào {formatDateTime(detail.registrationOpensAt ?? detail.startAt)}.
+                <p className="font-bold">
+                  Bạn đã hủy đăng ký
+                  {detail.myRegistration?.cancelledAt ? ` từ ${formatDateTime(detail.myRegistration.cancelledAt)}` : ''}.
                 </p>
+              ) : registration === null ? (
+                <p className="font-bold">
+                  {detail.status === 'CANCELLED' ? 'Sự kiện đã hủy, không nhận đăng ký.' : 'Sự kiện đã kết thúc, không nhận đăng ký.'}
+                </p>
+              ) : registration === 'not_open' ? (
+                <p className="font-bold">Đăng ký mở vào {formatDateTime(detail.registrationOpensAt ?? detail.startAt)}.</p>
               ) : registration === 'closed' ? (
-                <p className="font-bold text-apc-gold-soft">
+                <p className="font-bold">
                   Đã hết hạn đăng ký{detail.registrationClosesAt ? ` từ ${formatDateTime(detail.registrationClosesAt)}` : ''}.
                 </p>
               ) : (
-                <>
-                  {detail.capacity !== null && seatsLeft === 0 ? (
-                    <p className="font-bold text-apc-gold-soft">Sự kiện đã hết chỗ.</p>
-                  ) : (
-                    <Button className="mt-2 w-full" onClick={handleRegister} disabled={pending}>
-                      {pending ? 'Đang xử lý…' : 'Đăng ký'}
-                    </Button>
-                  )}
-                </>
+                seatsLeft === 0 && <p className="font-bold">Sự kiện đã hết chỗ.</p>
               )}
             </div>
-
-            {notice && (
-              <p
-                role={notice.kind === 'success' ? 'status' : 'alert'}
-                className={`mt-4 rounded-xl px-4 py-3 text-[15px] font-bold ${
-                  notice.kind === 'success' ? 'bg-apc-blue-pale text-ink' : 'bg-apc-red text-paper'
-                }`}
-              >
-                {notice.text}
-              </p>
+            {canCancel ? (
+              <Button variant="outline" onClick={() => setConfirming(true)}>
+                Hủy đăng ký
+              </Button>
+            ) : (
+              !registered &&
+              registration === 'open' &&
+              seatsLeft !== 0 && (
+                <Button onClick={handleRegister} disabled={pending}>
+                  {pending ? 'Đang xử lý…' : cancelled ? 'Đăng ký lại' : 'Đăng ký'}
+                </Button>
+              )
             )}
           </div>
-        </aside>
-      </section>
+
+          <div className="grid items-start gap-3 sm:grid-cols-[200px_minmax(0,1fr)] sm:gap-4">
+            <img
+              alt=""
+              className={`aspect-[16/9] w-full max-w-[200px] rounded-md bg-soft object-cover ${detail.status === 'PUBLISHED' ? '' : 'opacity-60 grayscale'}`}
+              src={eventPhoto(detail.eventType, detail.coverImageUrl)}
+            />
+            <dl className="admin-fields">
+              {metaRows.map((row) => (
+                <div key={row.label}>
+                  <dt>{row.label}</dt>
+                  <dd>{row.content}</dd>
+                </div>
+              ))}
+            </dl>
+          </div>
+        </div>
+      </AdminPanel>
+
+      <AdminPanel>
+        <h2 className="admin-h2">Mô tả</h2>
+        <div className="admin-body flex flex-col gap-3 leading-relaxed">
+          {detail.description.split('\n\n').map((paragraph, index) => (
+            <p key={index} className="[overflow-wrap:anywhere]">
+              {paragraph}
+            </p>
+          ))}
+        </div>
+      </AdminPanel>
 
       {/* Hộp xác nhận hành động nhạy cảm: nêu đối tượng và ảnh hưởng (STATE-07); lỗi 409 có nút Tải lại */}
       <ConfirmDialog

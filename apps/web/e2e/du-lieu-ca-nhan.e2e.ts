@@ -22,7 +22,7 @@ test('thành viên bật/tắt đồng ý, gửi yêu cầu chỉnh sửa; board
   await expect(member.getByText('Nhập lý do.')).toBeVisible()
   await member.getByLabel('lý do').fill(reason)
   await member.getByRole('button', { name: 'Gửi yêu cầu' }).click()
-  await expect(member.getByRole('heading', { name: 'Chi tiết yêu cầu' })).toBeVisible()
+  await expect(member.getByRole('dialog', { name: 'Chi tiết yêu cầu' }).getByRole('heading', { name: 'Chỉnh sửa dữ liệu' })).toBeVisible()
   await expect(member.getByText(reason)).toBeVisible()
   // Không tràn ngang ở 360 px (UX-01).
   expect(await member.evaluate('document.documentElement.scrollWidth')).toBeLessThanOrEqual(360)
@@ -33,10 +33,10 @@ test('thành viên bật/tắt đồng ý, gửi yêu cầu chỉnh sửa; board
   await board.goto('/admin/data-requests?status=NEW')
   await board.locator(`a[href^="/admin/data-requests/${id}"]`).click()
   await board.getByRole('button', { name: 'Nhận xử lý' }).click()
-  await board.getByRole('dialog').getByRole('button', { name: 'Nhận xử lý' }).click()
+  await board.getByRole('dialog').last().getByRole('button', { name: 'Nhận xử lý' }).click()
   await board.getByLabel(/kết quả xử lý/).fill('Đã sửa MSSV')
   await board.getByRole('button', { name: 'Hoàn thành' }).click()
-  await board.getByRole('dialog').getByRole('button', { name: 'Hoàn thành' }).click()
+  await board.getByRole('dialog').last().getByRole('button', { name: 'Hoàn thành' }).click()
   await expect(board.getByText('Đã sửa MSSV')).toBeVisible()
 
   await member.reload()
