@@ -53,7 +53,9 @@ ok "deploy: database trống -> migrate -> healthy"
 db() { docker exec "$project-postgres-1" psql -U apc -d apc_portal -Atc "$1" | tr -d '\r'; }
 docker exec "$project-api-1" node dist/db/seed.js > "$work/log" 2>&1 || { cat "$work/log"; fail "seed"; }
 [ "$(db 'select count(*) from users')" -gt 0 ] && ok "seed chạy trong image API"
-docker exec "$project-api-1" node dist/scripts/bootstrap.js --help 2>&1 | grep -qi 'bootstrap\|terminal\|board' && ok "lệnh bootstrap có trong image API" || fail bootstrap
+# Không có terminal tương tác thì bootstrap từ chối chạy (thoát khác 0): chỉ cần thấy đúng thông báo của lệnh.
+boot=$(docker exec "$project-api-1" node dist/scripts/bootstrap.js --help 2>&1 || true)
+has "$boot" 'bootstrap|terminal|board' "lệnh bootstrap có trong image API"
 [ "$(db "select count(*) from audit_logs where action='system.deploy' and category='OPERATIONS' and \"targetId\"='smoke-1'")" = 1 ] &&
   ok "nhật ký OPERATIONS có lượt triển khai" || fail "nhật ký triển khai"
 
