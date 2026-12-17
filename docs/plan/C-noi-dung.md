@@ -176,7 +176,7 @@ Quyền theo [Vai trò & quyền](../02-roles-permissions.md) §8.4:
 **Làm:**
 
 - **Mã tham chiếu (correlation ID)** trong `apps/api/src/app.ts` và `src/lib/errors.ts`:
-  - Mỗi request có mã ngẫu nhiên (`randomUUID()`); nhận header `x-request-id` do Nginx gửi nếu đúng dạng UUID, không thì tự sinh. Trả lại header `x-request-id` trong mọi phản hồi.
+  - Mỗi request có mã ngẫu nhiên (`randomUUID()`); nhận header `x-request-id` do Nginx gửi nếu đúng dạng UUID (kể cả 32 ký tự hex không gạch nối như `$request_id`), không thì tự sinh. Trả lại header `x-request-id` trong mọi phản hồi.
   - Log của Fastify đã kèm mã này; thêm cấu hình `redact` bỏ header `cookie`, `authorization` khỏi log (OPS-11).
   - Phản hồi 500 thêm trường `requestId`; `ApiError` ở web đọc trường này.
 - **Trang lỗi 500** (`PAGE-SYS-04`): `<AsyncState>` ở trạng thái lỗi 500 hiện "Mã tham chiếu: …" để người dùng gửi cho Ban Chủ nhiệm. Thêm error boundary cấp route cho lỗi giao diện, không hiện stack trace.
@@ -187,11 +187,11 @@ Quyền theo [Vai trò & quyền](../02-roles-permissions.md) §8.4:
 
 **Xong khi:**
 
-- [ ] Mọi phản hồi API có header `x-request-id`; cùng mã đó có trong dòng log của request.
-- [ ] Log không chứa cookie phiên.
+- [x] Mọi phản hồi API có header `x-request-id`; cùng mã đó có trong dòng log của request.
+- [x] Log không chứa cookie phiên.
 - [ ] Gây lỗi 500 thử (route test) thì web hiện mã tham chiếu khớp với log.
-- [ ] `sitemap.xml` hợp lệ, có bài `PUBLISHED`, không có bài `DRAFT`/`ARCHIVED`, không có thông báo nội bộ.
-- [ ] `robots.txt` có đủ các đường dẫn bị chặn và dòng `Sitemap:`.
+- [x] `sitemap.xml` hợp lệ, có bài `PUBLISHED`, không có bài `DRAFT`/`ARCHIVED`, không có thông báo nội bộ.
+- [x] `robots.txt` có đủ các đường dẫn bị chặn và dòng `Sitemap:`.
 - [ ] Mở `maintenance.html` trực tiếp hiển thị đúng ở 360 px, không lỗi khi API tắt.
 
 ## Lưu ý

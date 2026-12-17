@@ -1,5 +1,6 @@
 import type { AppConfig } from '../../config.js'
 import { db } from '../../db/client.js'
+import { publicVisible } from '../events/service.js'
 
 // Trang tĩnh luôn có trong sitemap; không đưa tìm kiếm, biểu mẫu, tra cứu, đăng nhập, portal, admin
 // (docs/04-sitemap.md §16, PAGE-SYS-05).
@@ -25,9 +26,9 @@ export async function buildSitemap(config: AppConfig): Promise<string> {
       select: { slug: true, updatedAt: true },
       orderBy: { updatedAt: 'desc' },
     }),
-    // Sự kiện đã kết thúc vẫn là nội dung công khai còn giá trị, khác với DRAFT/CANCELLED/ARCHIVED.
+    // Chỉ sự kiện công khai (không lộ slug sự kiện nội bộ); bỏ sự kiện đã hủy, giữ sự kiện đã kết thúc.
     db.event.findMany({
-      where: { status: { in: ['PUBLISHED', 'ENDED'] } },
+      where: { ...publicVisible, status: { in: ['PUBLISHED', 'ENDED'] } },
       select: { slug: true, updatedAt: true },
       orderBy: { updatedAt: 'desc' },
     }),

@@ -70,6 +70,7 @@ async function createProject(slug: string, status: 'PUBLISHED' | 'DRAFT' | 'ARCH
 async function createEvent(
   slug: string,
   status: 'PUBLISHED' | 'ENDED' | 'DRAFT' | 'CANCELLED' | 'ARCHIVED',
+  audience: 'PUBLIC' | 'CLUB' | 'DEPARTMENT' = 'PUBLIC',
 ) {
   const startAt = new Date(Date.now() + 7 * 24 * 60 * 60 * 1000)
   const event = await db.event.create({
@@ -79,6 +80,7 @@ async function createEvent(
       description: 'Mô tả test sitemap.',
       eventType: 'Workshop',
       status,
+      audience,
       createdById: authorId,
       startAt,
       endAt: new Date(startAt.getTime() + 2 * 60 * 60 * 1000),
@@ -99,12 +101,14 @@ beforeAll(async () => {
   await createProject(`duan-pub-${tag}`, 'PUBLISHED')
   await createProject(`duan-draft-${tag}`, 'DRAFT')
   await createProject(`duan-archived-${tag}`, 'ARCHIVED')
-  // Event: 2 đủ điều kiện (PUBLISHED, ENDED), 3 không (DRAFT / CANCELLED / ARCHIVED).
+  // Event: 2 đủ điều kiện (PUBLISHED, ENDED), 5 không (DRAFT / CANCELLED / ARCHIVED / nội bộ CLUB, DEPARTMENT).
   await createEvent(`sk-pub-${tag}`, 'PUBLISHED')
   await createEvent(`sk-ended-${tag}`, 'ENDED')
   await createEvent(`sk-draft-${tag}`, 'DRAFT')
   await createEvent(`sk-cancelled-${tag}`, 'CANCELLED')
   await createEvent(`sk-archived-${tag}`, 'ARCHIVED')
+  await createEvent(`sk-club-${tag}`, 'PUBLISHED', 'CLUB')
+  await createEvent(`sk-dept-${tag}`, 'ENDED', 'DEPARTMENT')
 })
 
 afterAll(async () => {
@@ -150,7 +154,7 @@ describe('GET /public/sitemap.xml', () => {
     expect(body).not.toContain(`duan-archived-${tag}`)
   })
 
-  it('chỉ chứa Event PUBLISHED và ENDED; không có DRAFT, CANCELLED, ARCHIVED', async () => {
+  it('chỉ chứa Event công khai PUBLISHED và ENDED; không có DRAFT, CANCELLED, ARCHIVED, sự kiện nội bộ', async () => {
     const res = await app.inject({ method: 'GET', url: '/public/sitemap.xml' })
     expect(res.statusCode).toBe(200)
     const body = res.body
@@ -159,6 +163,8 @@ describe('GET /public/sitemap.xml', () => {
     expect(body).not.toContain(`sk-draft-${tag}`)
     expect(body).not.toContain(`sk-cancelled-${tag}`)
     expect(body).not.toContain(`sk-archived-${tag}`)
+    expect(body).not.toContain(`sk-club-${tag}`)
+    expect(body).not.toContain(`sk-dept-${tag}`)
   })
 })
 
@@ -174,13 +180,10 @@ describe('GET /public/robots.txt', () => {
       'Disallow: /account',
       'Disallow: /portal',
       'Disallow: /admin',
-      'Disallow: /news/*/preview',
-      'Disallow: /projects/*/preview',
-      'Disallow: /events/*/preview',
       'Disallow: /recruitment/*/apply',
-      'Disallow: /recruitment/lookup',
+      'Disallow: /recruitment/application-lookup',
       'Disallow: /events/*/register',
-      'Disallow: /events/lookup',
+      'Disallow: /events/registration-lookup',
       `Sitemap: ${expectedBase}/sitemap.xml`,
     ]) {
       expect(body).toContain(line)
