@@ -53,8 +53,13 @@ export function registerErrorHandler(app: FastifyInstance) {
       return reply.code(error.statusCode).send({ error: 'bad_request', message: 'Yêu cầu không hợp lệ.' })
     }
 
-    // ERR-500: ghi log đầy đủ, trả mã tham chiếu, không lộ stack trace.
+    // ERR-500: ghi log đầy đủ, không lộ stack trace. Mã tham chiếu trùng header x-request-id và `reqId` trong log;
+    // nằm luôn trong message vì các form chỉ hiện `error.message`.
     request.log.error(error)
-    return reply.code(500).send({ error: 'internal', message: `Lỗi hệ thống. Mã tham chiếu: ${request.id}` })
+    return reply.code(500).send({
+      error: 'internal',
+      message: `Lỗi hệ thống. Mã tham chiếu: ${request.id}`,
+      requestId: request.id,
+    })
   })
 }

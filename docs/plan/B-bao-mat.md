@@ -218,10 +218,10 @@ Mảng này làm các phần bảo vệ dữ liệu dùng chung cho cả hệ th
 
 **Xong khi:**
 
-- [ ] Test: bản ghi mẫu quá hạn 1 ngày được đếm; bản ghi còn 1 ngày mới hết hạn không được đếm; cho từng nhóm trong bảng.
-- [ ] Chạy lệnh xong, số dòng trong mọi bảng nghiệp vụ không đổi.
-- [ ] Nhật ký có dòng `retention.dry_run` với `actorType = SERVICE`.
-- [ ] Có `docs/ops/retention-dry-run.md` với kết quả chạy trên staging.
+- [x] Test: bản ghi mẫu quá hạn 1 ngày được đếm; bản ghi còn 1 ngày mới hết hạn không được đếm; cho từng nhóm trong bảng.
+- [x] Chạy lệnh xong, số dòng trong mọi bảng nghiệp vụ không đổi.
+- [x] Nhật ký có dòng `retention.dry_run` với `actorType = SERVICE`.
+- [ ] Có `docs/ops/retention-dry-run.md` với kết quả chạy trên staging. (Đã có file mẫu và kết quả local; chưa chạy trên staging vì chưa có staging, chờ O4.)
 
 ## Lưu ý
 
