@@ -21,7 +21,6 @@ import {
   type ProjectAction,
   type ProjectFormValues,
   PROJECT_STATUS_LABEL,
-  PROJECT_TYPE_LABEL,
   initialProjectValues,
   updateProjectPayload,
   useDirtyFormWarning,
@@ -207,19 +206,16 @@ function EditProject({
           sidebar={<>
             <div className="flex flex-wrap items-center gap-2">
             <span className={`admin-badge ${detail.status === 'DRAFT' ? 'admin-badge-gold' : detail.status === 'PUBLISHED' ? 'admin-badge-blue' : ''}`}>{PROJECT_STATUS_LABEL[detail.status]}</span>
-            <span className="admin-badge">{PROJECT_TYPE_LABEL[detail.type]}</span>
             <span className="font-code text-[13px] text-muted">/{detail.slug}</span>
 
             </div>
       <dl className="admin-fields">
-        <div>
-          <dt>loại</dt>
-          <dd>{PROJECT_TYPE_LABEL[detail.type]}</dd>
-        </div>
-        <div>
-          <dt>ban sở hữu</dt>
-          <dd>{departmentLabel(departments, detail.departmentId)}</dd>
-        </div>
+        {!board && (
+          <div>
+            <dt>ban sở hữu</dt>
+            <dd>{departmentLabel(departments, detail.departmentId)}</dd>
+          </div>
+        )}
         <div>
           <dt>cập nhật</dt>
           <dd>{formatDateTime(detail.updatedAt)}</dd>

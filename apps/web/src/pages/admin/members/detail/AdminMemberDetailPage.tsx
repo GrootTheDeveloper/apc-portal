@@ -309,19 +309,15 @@ export function AdminMemberDetailPage() {
               </dl>
                 <dl className="grid gap-2 [&>div]:grid [&>div]:grid-cols-[110px_minmax(0,1fr)] [&>div]:gap-2 [&_dt]:text-muted [&_dd]:break-words [&_dd]:text-right">
                   <div>
-                    <dt className="text-muted">Họ và tên</dt>
-                    <dd className="text-ink">{detail.profile.fullName}</dd>
-                  </div>
-                  <div>
-                    <dt className="text-muted">Mã số sinh viên (MSSV)</dt>
+                    <dt className="text-muted">MSSV</dt>
                     <dd className="text-ink">{detail.profile.studentId || '—'}</dd>
                   </div>
                   <div>
-                    <dt className="text-muted">Email tài khoản (nhận thông báo hệ thống)</dt>
+                    <dt className="text-muted">Email tài khoản</dt>
                     <dd className="text-ink">{detail.profile.email}</dd>
                   </div>
                   <div>
-                    <dt className="text-muted">Email liên hệ (thành viên tự cập nhật)</dt>
+                    <dt className="text-muted">Email liên hệ</dt>
                     <dd className="text-ink">{detail.profile.contactEmail || '—'}</dd>
                   </div>
                   <div>
@@ -339,13 +335,13 @@ export function AdminMemberDetailPage() {
                     <dd className="text-ink">{detail.profile.phoneNumber || '—'}</dd>
                   </div>
                   <div>
-                    <dt className="text-muted">Trạng thái tài khoản</dt>
+                    <dt className="text-muted">Tài khoản</dt>
                     <dd className="text-ink">
                       {ACCOUNT_STATUS_LABEL[detail.profile.accountStatus]}
                     </dd>
                   </div>
                   <div>
-                    <dt className="text-muted">Ngày tạo hồ sơ</dt>
+                    <dt className="text-muted">Ngày tham gia</dt>
                     <dd className="text-ink">{formatDate(detail.profile.createdAt)}</dd>
                   </div>
                   {detail.profile.deactivatedAt && (
@@ -381,7 +377,7 @@ export function AdminMemberDetailPage() {
 
             </div>
             {isBoard && <div className="admin-actions">
-              <Link className={buttonClass('outline')} to={`/admin/accounts/${detail.profile.id}`}>Tài khoản</Link>
+              <Link className={buttonClass('outline')} to={`/admin/members/${detail.profile.id}/account`}>Tài khoản</Link>
               <Button onClick={() => setEditing(true)}>Sửa</Button>
             </div>}
           </AdminPanel>
@@ -424,7 +420,7 @@ export function AdminMemberDetailPage() {
             <AdminPanel>
               <h2 className="admin-h2">Sự kiện và điểm danh</h2>
                 {detail.activity.eventRegistrations.length === 0 ? (
-                  <p className="text-sm text-muted">Thành viên chưa đăng ký tham gia sự kiện nào.</p>
+                  <p className="admin-body text-muted">Chưa đăng ký sự kiện nào.</p>
                 ) : (
                   <div className="admin-scroll">
                     <table className="admin-table">
@@ -476,7 +472,7 @@ export function AdminMemberDetailPage() {
                 )}
             </AdminPanel>
           </div>
-          {isBoard && editing && <AdminModal title="Sửa th?nh vi?n" onClose={() => setEditing(false)}>
+          {isBoard && editing && <AdminModal title="Sửa thành viên" onClose={() => setEditing(false)}>
             <MemberEditForm key={detail.profile.id} detail={detail} departments={departmentsApi.data ?? []} onReload={memberApi.reload} />
           </AdminModal>}
         </div>}

@@ -264,7 +264,7 @@ export function AdminEventAttendancePage() {
           description={
             <>
               Sự kiện <b>{event.title}</b> sẽ chốt kết quả điểm danh của <b>{event.registeredCount}</b> đăng ký còn
-              hiệu lực. Người chưa được đánh dấu sẽ giữ trạng thái <b>Chưa điểm danh</b> (FLOW-16). Sau khi chốt,
+              hiệu lực. Người chưa được đánh dấu sẽ giữ trạng thái <b>Chưa điểm danh</b>. Sau khi chốt,
               chỉ Ban Chủ nhiệm sửa được kết quả và mỗi thay đổi bắt buộc nhập lý do.
             </>
           }

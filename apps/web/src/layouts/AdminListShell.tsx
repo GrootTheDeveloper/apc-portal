@@ -39,7 +39,7 @@ export function AdminListShell({ item, children }: { item: MenuItem; children: R
         <div key={version}>{children}</div>
       </LocationContext.Provider>
       {!isList && (
-        <AdminModal key="modal" title={child?.label ?? item.label} onClose={() => navigate({ pathname: listPath, search: listLocation.search })}>
+        <AdminModal key="modal" narrow={child?.narrow ?? false} title={child?.label ?? item.label} onClose={() => navigate({ pathname: listPath, search: listLocation.search })}>
           <Outlet />
         </AdminModal>
       )}

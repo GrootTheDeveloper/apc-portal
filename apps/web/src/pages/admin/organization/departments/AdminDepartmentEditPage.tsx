@@ -20,7 +20,7 @@ export function AdminDepartmentEditPage() {
 
   return (
     <div >
-      <h1 className="sr-only">{isNew ? 'T?o Ban chuy?n m?n m?i' : `Ban: ${data?.name ?? ''}`}</h1>
+      <h1 className="sr-only">{isNew ? 'Tạo Ban chuyên môn mới' : `Ban: ${data?.name ?? ''}`}</h1>
 
       <div >
         {isNew ? (
@@ -125,7 +125,7 @@ function DepartmentForm({
               Danh sách thành viên cần chuyển ban ({conflictMembers.length})
             </h4>
             <p className="mt-1 font-sans text-sm text-ink/80">
-              Theo quy định FLOW-24 và ORG-03, bạn cần chuyển ban hoặc cập nhật trạng thái cho các thành viên sau trước khi
+              Cần chuyển ban hoặc cập nhật trạng thái cho các thành viên sau trước khi
               có thể lưu trữ ban này:
             </p>
             <ul className="mt-3 divide-y divide-ink/20 font-code text-sm">
@@ -156,7 +156,7 @@ function DepartmentForm({
           </label>
 
           <label className={labelClass}>
-            <span>Mã định danh (code)</span>
+            <span>Mã định danh</span>
             <p className="font-sans text-xs font-normal text-ink/70">
               Dùng cho URL và tham chiếu. Để trống hệ thống sẽ tự sinh từ tên ban.
             </p>
@@ -200,8 +200,8 @@ function DepartmentForm({
                 value={status}
                 onChange={(e) => setStatus(e.target.value as 'ACTIVE' | 'ARCHIVED')}
               >
-                <option value="ACTIVE">Đang hoạt động (ACTIVE)</option>
-                <option value="ARCHIVED">Lưu trữ (ARCHIVED)</option>
+                <option value="ACTIVE">Đang hoạt động</option>
+                <option value="ARCHIVED">Lưu trữ</option>
               </select>
             </label>
           )}

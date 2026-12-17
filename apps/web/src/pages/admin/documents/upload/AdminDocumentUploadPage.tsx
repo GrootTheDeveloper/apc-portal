@@ -15,7 +15,7 @@ export function AdminDocumentUploadPage() {
     <main>
       <Seo title="Tải tài liệu lên" description="Tải tài liệu nội bộ APC." path="/admin/documents/upload" robots="noindex, nofollow" />
       <h1 className="sr-only">Tải tài liệu lên</h1>
-      <p className="admin-note">T?p ???c qu?t tr??c khi th?nh vi?n c? th? t?i.</p>
+      <p className="admin-note">Tệp được quét mã độc trước khi thành viên tải được.</p>
       <AdminPanel>
         <AsyncState loading={about.loading} error={about.error} empty={!about.data} emptyText="Chưa tải được danh sách ban." onRetry={about.reload}>
           {about.data && <DocumentForm departments={about.data.departments} onSaved={(document: DocumentItem) => navigate(`/admin/documents/${document.id}`)} />}

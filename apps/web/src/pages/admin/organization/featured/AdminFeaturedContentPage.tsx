@@ -15,7 +15,7 @@ export function AdminFeaturedContentPage() {
 
   return (
     <div >
-      <h1 className="sr-only">N?i dung n?i b?t trang ch?</h1>
+      <h1 className="sr-only">Nội dung nổi bật trang chủ</h1>
 
       <div >
         <AsyncState loading={loading} error={error} empty={!data} onRetry={reload}>
@@ -107,7 +107,7 @@ function FeaturedContentForm({
         <AdminPanel><div className="admin-body">
           <div className="flex flex-wrap items-center justify-between gap-2">
             <div>
-              <h3 className="text-base font-bold">1. Tin tức nổi bật trên trang chủ</h3>
+              <h3 className="text-base font-bold">Tin tức nổi bật trên trang chủ</h3>
               <p className="font-sans text-sm text-ink/75">
                 Chọn tối đa 3 bài viết công khai để ghim. Nếu không chọn, trang chủ sẽ hiển thị 3 bài viết mới nhất.
               </p>
@@ -159,7 +159,7 @@ function FeaturedContentForm({
         <AdminPanel><div className="admin-body">
           <div className="flex flex-wrap items-center justify-between gap-2">
             <div>
-              <h3 className="text-base font-bold">2. Sự kiện nổi bật trên trang chủ</h3>
+              <h3 className="text-base font-bold">Sự kiện nổi bật trên trang chủ</h3>
               <p className="font-sans text-sm text-ink/75">
                 Chọn tối đa 3 sự kiện công khai để ghim. Nếu không chọn, trang chủ sẽ hiển thị 3 sự kiện sắp diễn ra gần
                 nhất.
@@ -212,7 +212,7 @@ function FeaturedContentForm({
         <AdminPanel><div className="admin-body">
           <div className="flex flex-wrap items-center justify-between gap-2">
             <div>
-              <h3 className="text-base font-bold">3. Dự án nổi bật trên trang chủ</h3>
+              <h3 className="text-base font-bold">Dự án nổi bật trên trang chủ</h3>
               <p className="font-sans text-sm text-ink/75">
                 Chọn tối đa 3 dự án công bố để ghim vào khung ảnh chính. Nếu không chọn, trang chủ sẽ hiển thị các dự án
                 mới nhất.

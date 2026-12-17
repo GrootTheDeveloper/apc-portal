@@ -204,7 +204,7 @@ export function AccountRolesPage() {
                 </div>
               }
               actions={
-                <Link className={buttonClass('outline')} to={`/admin/accounts/${data.user.id}`}>
+                <Link className={buttonClass('outline')} relative="path" to="..">
                   Thông tin tài khoản
                 </Link>
               }

@@ -157,13 +157,7 @@ export function ProjectForm({
             </ul>
           )}
           {!disabled && (
-            <form
-              className="flex flex-wrap items-end gap-3"
-              onSubmit={(event) => {
-                event.preventDefault()
-                commitTags()
-              }}
-            >
+            <div className="flex flex-wrap items-end gap-3">
               <label className={`${labelClass} min-w-0 flex-1`} htmlFor="project-tech">
                 thêm công nghệ
                 <input
@@ -173,12 +167,18 @@ export function ProjectForm({
                   placeholder="vd: React, TypeScript — Enter hoặc dấu phẩy để thêm"
                   aria-invalid={!!fields.technologies}
                   onChange={(event) => setTagDraft(event.target.value)}
+                  onKeyDown={(event) => {
+                    // Enter thêm công nghệ, không gửi cả form dự án.
+                    if (event.key !== 'Enter') return
+                    event.preventDefault()
+                    commitTags()
+                  }}
                 />
               </label>
-              <Button type="submit" variant="outline">
+              <Button type="button" variant="outline" onClick={commitTags}>
                 Thêm
               </Button>
-            </form>
+            </div>
           )}
           <span className={counterClass}>
             {values.technologies.length}/{MAX_TECHNOLOGIES}

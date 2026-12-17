@@ -250,10 +250,6 @@ function EditPost({
             </div>
       <dl className="admin-fields">
         <div>
-          <dt>chuyên mục</dt>
-          <dd>{detail.category}</dd>
-        </div>
-        <div>
           <dt>ban sở hữu</dt>
           <dd>{departmentLabel(departments, detail.departmentId)}</dd>
         </div>

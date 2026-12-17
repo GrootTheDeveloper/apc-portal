@@ -95,7 +95,11 @@ button, a { -webkit-tap-highlight-color: transparent; }
 .admin-h2 { padding: 8px 12px; border-bottom: 1px solid var(--line); font-size: 16px; font-weight: 800; }
 .admin-area .state-text { font-family: inherit; font-size: 15px; }
 .admin-area .state-box { padding: 28px 12px; gap: 10px; }
-.admin-scroll { overflow-x: auto; }
+.admin-scroll { overflow: auto; }
+/* Danh sách chính của trang (không phải trong modal): bảng cuộn bên trong, tiêu đề cột và phân trang luôn thấy. */
+@media (min-width: 1024px) and (min-height: 600px) {
+  .admin-area main > .admin-panel:only-of-type > .admin-scroll:not(.admin-modal *) { max-height: calc(100dvh - 190px); }
+}
 .admin-fields { display: grid; grid-template-columns: repeat(auto-fill, minmax(220px, 1fr)); gap: 14px 24px; }
 .admin-fields dt { font-size: 13px; font-weight: 700; color: var(--muted); }
 .admin-fields dd { margin: 0; overflow-wrap: anywhere; }
@@ -106,7 +110,7 @@ button, a { -webkit-tap-highlight-color: transparent; }
 .admin-note-red { background: #f6ded6; color: var(--red-deep); }
 .admin-note-gold { background: #fceaca; color: #6b4700; }
 .admin-table { width: 100%; border-collapse: collapse; text-align: left; font-size: 15px; }
-.admin-table th { padding: 8px 12px; border-bottom: 1px solid var(--line); font-size: 12px; font-weight: 700; letter-spacing: 0.04em; text-transform: uppercase; white-space: nowrap; color: var(--muted); }
+.admin-table th { position: sticky; top: 0; z-index: 1; background: var(--soft); padding: 8px 12px; border-bottom: 1px solid var(--line); font-size: 12px; font-weight: 700; letter-spacing: 0.04em; text-transform: uppercase; white-space: nowrap; color: var(--muted); }
 .admin-table td { padding: 8px 12px; border-bottom: 1px solid var(--line); vertical-align: top; }
 @media (max-width: 639px) {
   .admin-area .admin-toolbar .field-label, .admin-area .admin-toolbar .field { flex: 1 1 130px; width: 100%; min-width: 0; }
@@ -118,6 +122,12 @@ button, a { -webkit-tap-highlight-color: transparent; }
 .admin-table td a:not(.btn):hover { text-decoration: underline; }
 
 .admin-modal { width: min(1180px, calc(100vw - 24px)); max-width: none; max-height: calc(100dvh - 24px); padding: 0; border-radius: 8px; background: var(--paper); color: var(--ink); }
+.admin-modal-narrow { width: min(760px, calc(100vw - 24px)); }
+.admin-modal .admin-actions { position: sticky; bottom: -12px; z-index: 2; background: var(--paper); border-radius: 0 0 6px 6px; }
+.admin-area nav[aria-label='Phân trang'] { justify-content: flex-end; gap: 4px; }
+.admin-area nav[aria-label='Phân trang'] > * { height: 32px; min-width: 32px; padding: 0 8px; border-radius: 6px; font-family: inherit; box-shadow: inset 0 0 0 1px var(--line); translate: none; transform: none; }
+.admin-icon { display: inline-grid; place-items: center; width: 34px; height: 34px; border-radius: 6px; color: var(--blue); }
+.admin-icon:hover { background: var(--blue-pale); }
 .admin-modal::backdrop { background: rgb(8 31 61 / 0.55); }
 .admin-badge { display: inline-flex; align-items: center; padding: 2px 8px; border-radius: 6px; font-size: 13px; font-weight: 700; white-space: nowrap; background: var(--soft); color: var(--muted); }
 .admin-badge-blue { background: var(--blue-pale); color: var(--blue-deep); }

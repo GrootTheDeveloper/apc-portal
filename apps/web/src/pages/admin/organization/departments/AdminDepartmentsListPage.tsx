@@ -14,7 +14,7 @@ export function AdminDepartmentsListPage() {
 
   return (
     <main>
-      <h1 className="sr-only">Ban chuy?n m?n</h1>
+      <h1 className="sr-only">Ban chuyên môn</h1>
       <AsyncState loading={loading} error={error} empty={false} onRetry={reload}>
         {data && <DepartmentsTable initialDepartments={data} reload={reload} />}
       </AsyncState>
@@ -72,12 +72,12 @@ function DepartmentsTable({
 
   return (
     <AdminPanel actions={<>
-      {hasOrderChanges && <Button disabled={savingOrder} variant="outline" onClick={handleSaveOrder}>{savingOrder ? '?ang l?u...' : 'L?u th? t? m?i'}</Button>}
-      <Link className={buttonClass('primary')} to="/admin/organization/departments/new">+ Th?m ban chuy?n m?n</Link>
+      {hasOrderChanges && <Button disabled={savingOrder} variant="outline" onClick={handleSaveOrder}>{savingOrder ? 'Đang lưu...' : 'Lưu thứ tự mới'}</Button>}
+      <Link className={buttonClass('primary')} to="/admin/organization/departments/new">+ Thêm ban chuyên môn</Link>
     </>}>
       {orderMessage && <div className="admin-note">{orderMessage}</div>}
-      {hasOrderChanges && <p className="admin-note admin-note-gold">Th? t? hi?n th? c?c ban ?? thay ??i.</p>}
-      {departments.length === 0 && <p className="admin-body text-muted">Ch?a c? ban chuy?n m?n.</p>}
+      {hasOrderChanges && <p className="admin-note admin-note-gold">Thứ tự hiển thị các ban đã thay đổi.</p>}
+      {departments.length === 0 && <p className="admin-body text-muted">Chưa có ban chuyên môn.</p>}
       <div className="admin-scroll">
         <table className="admin-table">
           <thead>
@@ -88,7 +88,6 @@ function DepartmentsTable({
               <th>Đầu mối liên hệ</th>
               <th className="text-right">Thành viên hoạt động</th>
               <th>Trạng thái</th>
-              <th className="text-right">Thao tác</th>
             </tr>
           </thead>
           <tbody>

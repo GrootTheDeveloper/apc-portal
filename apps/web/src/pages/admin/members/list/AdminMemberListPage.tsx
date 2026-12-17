@@ -191,7 +191,7 @@ export function AdminMemberListPage() {
         onRetry={membersApi.reload}
       >
         {membersApi.data && (
-          <div className="space-y-4">
+          <>
             <div className="admin-scroll">
               <table className="admin-table">
                 <thead>
@@ -203,6 +203,7 @@ export function AdminMemberListPage() {
                     <th>Trạng thái</th>
                     <th>Tài khoản</th>
                     <th>Ngày tham gia</th>
+                    <th className="text-right">Thao tác</th>
                   </tr>
                 </thead>
                 <tbody>
@@ -238,7 +239,7 @@ export function AdminMemberListPage() {
                           {member.roles.map((r, idx) => (
                             <span
                               key={idx}
-                              className="admin-badge "
+                              className="admin-badge"
                             >
                               {ROLE_LABEL[r.role]}
                             </span>
@@ -276,18 +277,32 @@ export function AdminMemberListPage() {
                       <td className="whitespace-nowrap">
                         {formatDate(member.createdAt)}
                       </td>
+                      <td className="whitespace-nowrap text-right">
+                        {isBoard && (
+                          <Link className="admin-icon" to={`/admin/members/${member.id}/account`} aria-label={`Tài khoản của ${member.fullName}`} title="Tài khoản">
+                            <span aria-hidden className="material-symbols-outlined">manage_accounts</span>
+                          </Link>
+                        )}
+                        <Link className="admin-icon" to={`/admin/members/${member.id}`} aria-label={`Hồ sơ của ${member.fullName}`} title="Hồ sơ">
+                          <span aria-hidden className="material-symbols-outlined">badge</span>
+                        </Link>
+                      </td>
                     </tr>
                   ))}
                 </tbody>
               </table>
             </div>
 
-            <Pagination
-              currentPage={membersApi.data.page}
-              totalPages={Math.ceil(membersApi.data.total / membersApi.data.pageSize)}
-              onPageChange={(p) => updateQuery({ page: String(p) })}
-            />
-          </div>
+            {membersApi.data.total > membersApi.data.pageSize && (
+              <div className="admin-body">
+                <Pagination
+                  currentPage={membersApi.data.page}
+                  totalPages={Math.ceil(membersApi.data.total / membersApi.data.pageSize)}
+                  onPageChange={(p) => updateQuery({ page: String(p) })}
+                />
+              </div>
+            )}
+          </>
         )}
       </AsyncState>
       </AdminPanel>

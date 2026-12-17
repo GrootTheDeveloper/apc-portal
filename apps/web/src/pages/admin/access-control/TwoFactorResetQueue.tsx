@@ -49,7 +49,7 @@ export function TwoFactorResetQueue() {
         {resets.data?.items.length === 0 ? (
           <p className="admin-body text-muted">Không có yêu cầu khôi phục nào đang chờ.</p>
         ) : (
-          <div className="admin-scroll"><table className="admin-table"><thead><tr><th>Y?u c?u</th><th>Thao t?c / tr?ng th?i</th></tr></thead><tbody>
+          <div className="admin-scroll"><table className="admin-table"><thead><tr><th>Yêu cầu</th><th>Thao tác / trạng thái</th></tr></thead><tbody>
             {resets.data?.items.map((reset) => {
               const involved = reset.user.id === user?.id || reset.requestedBy.id === user?.id
               return (

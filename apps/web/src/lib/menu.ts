@@ -31,6 +31,8 @@ export type MenuItem = MenuPage & {
    */
   children?: readonly MenuItem[]
   view?: 'page'
+  /** modal hẹp cho màn ít thông tin, ví dụ tài khoản */
+  narrow?: boolean
   /** nhãn trên hàng tab của trang hồ sơ, ví dụ Thông tin · Đăng ký · Điểm danh */
   tab?: string
 }
@@ -268,6 +270,21 @@ export const ADMIN_MENU: readonly MenuGroup[] = [
               })),
             view: 'page',
           },
+          // Tài khoản của thành viên mở ngay trên danh sách: cùng trang với /admin/accounts/:id.
+          {
+            label: 'Tài khoản',
+            to: '/admin/members/:id/account',
+            roles: BOARD,
+            narrow: true,
+            page: () => import('../pages/admin/accounts/detail/AccountDetailPage').then((m) => ({ Component: m.AccountDetailPage })),
+          },
+          {
+            label: 'Vai trò và phạm vi',
+            to: '/admin/members/:id/account/roles',
+            roles: BOARD,
+            narrow: true,
+            page: () => import('../pages/admin/accounts/roles/AccountRolesPage').then((m) => ({ Component: m.AccountRolesPage })),
+          },
           {
             label: 'Nhập thành viên từ CSV',
             to: '/admin/members/import',
@@ -291,6 +308,7 @@ export const ADMIN_MENU: readonly MenuGroup[] = [
             label: 'Chi tiết tài khoản',
             to: '/admin/accounts/:id',
             roles: BOARD_OR_TECH,
+            narrow: true,
             page: () =>
               import('../pages/admin/accounts/detail/AccountDetailPage').then((m) => ({ Component: m.AccountDetailPage })),
           },
@@ -298,6 +316,7 @@ export const ADMIN_MENU: readonly MenuGroup[] = [
             label: 'Vai trò và phạm vi',
             to: '/admin/accounts/:id/roles',
             roles: BOARD_OR_TECH,
+            narrow: true,
             page: () =>
               import('../pages/admin/accounts/roles/AccountRolesPage').then((m) => ({ Component: m.AccountRolesPage })),
           },

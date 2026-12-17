@@ -15,7 +15,7 @@ export function AdminOrganizationProfilePage() {
 
   return (
     <div >
-      <h1 className="sr-only">Th?ng tin APC</h1>
+      <h1 className="sr-only">Thông tin APC</h1>
 
       <div >
         <AsyncState loading={loading} error={error} empty={!data} onRetry={reload}>
@@ -228,9 +228,9 @@ function ProfileForm({ initial }: { initial: OrganizationProfile }) {
 
         <div className="admin-wide">
           <label className={labelClass}>
-            <span>Ngày kết thúc nhiệm kỳ Ban Chủ nhiệm (termEndsAt)</span>
+            <span>Ngày kết thúc nhiệm kỳ Ban Chủ nhiệm</span>
             <p className="font-sans text-sm font-normal text-ink/75">
-              Dùng để giới hạn thời hạn vai trò đặc quyền (RP-03, QĐ-6). Tuyệt đối không để lộ ra API công khai.
+              Vai trò Ban Chủ nhiệm và Quản trị viên kỹ thuật không được dài hơn ngày này.
             </p>
             <input
               className={`${inputClass} max-w-xs`}

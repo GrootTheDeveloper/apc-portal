@@ -43,8 +43,8 @@ export function AccessControlPage() {
 
   return (
     <main>
-      <h1 className="sr-only">Ph?n quy?n</h1>
-      <p className="admin-note">C?n hai ng??i: Ban Ch? nhi?m ghi quy?t ??nh t?i <Link className="underline" to="/admin/accounts">T?i kho?n</Link>, m?t qu?n tr? vi?n k? thu?t kh?c th?c hi?n.</p>
+      <h1 className="sr-only">Phân quyền</h1>
+      <p className="admin-note">Cần hai người: Ban Chủ nhiệm ghi quyết định tại <Link className="underline" to="/admin/accounts">Tài khoản</Link>, một quản trị viên kỹ thuật khác thực hiện.</p>
 
       {done && (
         <p role="status" className="admin-note">
@@ -63,7 +63,7 @@ export function AccessControlPage() {
           {decisions.data?.pending.length === 0 ? (
             <p className="admin-body text-muted">Không có quyết định nào đang chờ.</p>
           ) : (
-            <div className="admin-scroll"><table className="admin-table"><thead><tr><th>Y?u c?u</th><th>Thao t?c / tr?ng th?i</th></tr></thead><tbody>
+            <div className="admin-scroll"><table className="admin-table"><thead><tr><th>Yêu cầu</th><th>Thao tác / trạng thái</th></tr></thead><tbody>
               {decisions.data?.pending.map((decision) => {
                 const own = decision.user?.id === user?.id
                 // Quyết định gán đã quá ngày hết hạn của vai trò: API trả 409, nên không cho bấm Thực hiện.
@@ -101,7 +101,7 @@ export function AccessControlPage() {
           {decisions.data?.recent.length === 0 ? (
             <p className="admin-body text-muted">Chưa có.</p>
           ) : (
-            <div className="admin-scroll"><table className="admin-table"><thead><tr><th>Y?u c?u</th><th>Thao t?c / tr?ng th?i</th></tr></thead><tbody>
+            <div className="admin-scroll"><table className="admin-table"><thead><tr><th>Yêu cầu</th><th>Thao tác / trạng thái</th></tr></thead><tbody>
               {decisions.data?.recent.map((decision) => (
                 <tr key={decision.id}><td>
                   <span className="font-bold">{describe(decision)}</span>

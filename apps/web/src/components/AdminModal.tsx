@@ -2,13 +2,13 @@ import { type FormEvent, type MouseEvent, type ReactNode, useEffect, useRef } fr
 
 import { writeCount } from '../lib/api'
 
-type AdminModalProps = { title: string; onClose: () => void; children: ReactNode }
+type AdminModalProps = { title: string; onClose: () => void; children: ReactNode; narrow?: boolean }
 
 /**
  * Modal rộng của khu quản trị: chi tiết, tạo, sửa đều mở ở đây, danh sách vẫn nằm phía sau. Đóng bằng ×, Esc hoặc bấm ra
  * ngoài. Đã nhập dở mà chưa lưu thì hỏi lại trước khi đóng (STATE-08); lưu thành công (API ghi dữ liệu) thì thôi hỏi.
  */
-export function AdminModal({ title, onClose, children }: AdminModalProps) {
+export function AdminModal({ title, onClose, children, narrow = false }: AdminModalProps) {
   const ref = useRef<HTMLDialogElement>(null)
   const editedAt = useRef<number | null>(null)
 
@@ -41,7 +41,7 @@ export function AdminModal({ title, onClose, children }: AdminModalProps) {
     <dialog
       ref={ref}
       aria-label={title}
-      className="admin-modal"
+      className={`admin-modal ${narrow ? 'admin-modal-narrow' : ''}`}
       onInput={handleInput}
       onCancel={(event) => {
         if (event.target !== ref.current) return

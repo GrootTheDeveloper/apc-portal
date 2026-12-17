@@ -193,14 +193,14 @@ export function AccountDetailPage() {
                 </div>
               }
               actions={
-                <Link className={buttonClass('outline')} to={`/admin/accounts/${data.id}/roles`}>
+                <Link className={buttonClass('outline')} relative="path" to="roles">
                   Vai trò và phạm vi
                 </Link>
               }
             >
               <div className="admin-body">
                 {tab === 'status' && (
-                  <dl className="grid gap-x-6 gap-y-4 sm:grid-cols-2 xl:grid-cols-4">
+                  <dl className="admin-fields">
                     <Field label="tên đăng nhập">{data.username}</Field>
                     {board && <Field label="email tài khoản">{data.email}</Field>}
                     {board && <Field label="ban">{data.department?.name ?? 'Chưa thuộc ban'}</Field>}
