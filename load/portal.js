@@ -1,202 +1,158 @@
-﻿import http from 'k6/http';
+// Kiểm thử tải Q6: 20 người dùng ảo đồng thời (14 xem trang công khai, 4 thành viên, 2 nộp đơn và đăng ký).
+//   docker run --rm -i -e BASE_URL=https://<staging> -e SEED_PASSWORD=<mật khẩu> grafana/k6 run - < load/portal.js
+// Mọi VU đi ra từ một IP nên nhịp dưới đây giữ TỔNG lượt gọi dưới giới hạn của API, không cần nới giới hạn:
+//   đăng nhập 20/phút · tìm kiếm 60/phút · nộp đơn 30/15 phút · đăng ký sự kiện 30/15 phút.
+// Chạy lại phải cách lần trước ít nhất 15 phút. Mỗi lần 10 phút tạo khoảng 20 đơn và 20 đăng ký
+// (EVENT_SLUG phải còn đủ chỗ), mỗi lượt gửi một email: trỏ SMTP của môi trường thử vào Mailpit.
+import http from 'k6/http';
 import { check, group, sleep } from 'k6';
 import { Trend } from 'k6/metrics';
 
 const BASE_URL = (__ENV.BASE_URL || 'http://host.docker.internal:5173').replace(/\/$/, '');
-const API_BASE = (__ENV.API_BASE || `${BASE_URL}/api`).replace(/\/$/, '');
+const API_BASE = `${BASE_URL}/api`;
+// Phải trùng WEB_URL của API (chống CSRF).
+const ORIGIN = (__ENV.ORIGIN || __ENV.BASE_URL || 'http://localhost:5173').replace(/\/$/, '');
 const SEED_PASSWORD = __ENV.SEED_PASSWORD || 'apc_local_seed_only';
 const DURATION = __ENV.DURATION || '10m';
-const ORIGIN = (__ENV.ORIGIN || BASE_URL).replace(/\/$/, '');
 const ROUND_SLUG = __ENV.ROUND_SLUG || 'round-open';
 const EVENT_SLUG = __ENV.EVENT_SLUG || 'event-upcoming';
+const SUBMIT_INTERVAL_SECONDS = 60; // 2 VU x 10 phút = khoảng 20 lượt mỗi loại
 
 const publicPageDuration = new Trend('public_page_duration', true);
 const businessOpDuration = new Trend('business_op_duration', true);
 
+const scenario = (exec, vus) => ({ executor: 'constant-vus', exec, vus, duration: DURATION });
+
 export const options = {
+  // k6 mặc định xóa cookie sau mỗi vòng lặp; giữ lại để thành viên chỉ đăng nhập một lần.
+  noCookiesReset: true,
   scenarios: {
-    public_browsing: {
-      executor: 'constant-vus',
-      vus: 14,
-      duration: DURATION,
-      exec: 'publicBrowsing',
-    },
-    member_portal: {
-      executor: 'constant-vus',
-      vus: 4,
-      duration: DURATION,
-      exec: 'memberPortal',
-    },
-    public_submissions: {
-      executor: 'constant-vus',
-      vus: 2,
-      duration: DURATION,
-      exec: 'publicSubmissions',
-    },
+    public_browsing: scenario('publicBrowsing', 14),
+    member_portal: scenario('memberPortal', 4),
+    public_submissions: scenario('publicSubmissions', 2),
   },
   thresholds: {
     http_req_failed: ['rate==0'],
+    checks: ['rate==1'],
     public_page_duration: ['p(95)<=2500'],
     business_op_duration: ['p(95)<=3000'],
   },
 };
 
-function safeJson(res, path, fallback) {
-  if (res.status !== 200 || !res.body) return fallback;
-  try {
-    const val = res.json(path);
-    return val ?? fallback;
-  } catch (_) {
-    return fallback;
+const jsonHeaders = { 'Content-Type': 'application/json', Origin: ORIGIN };
+
+/** Thời gian người dùng đọc trang trước khi bấm tiếp. */
+const read = () => sleep(2 + Math.random() * 3);
+
+function track(trend, res, name, status = 200) {
+  trend.add(res.timings.duration);
+  return check(res, { [`${name}: ${status}`]: (r) => r.status === status });
+}
+
+const getPublic = (path, name) => {
+  const res = http.get(`${API_BASE}${path}`, { tags: { name } });
+  track(publicPageDuration, res, name);
+  return res;
+};
+
+const getPortal = (path, name) =>
+  track(businessOpDuration, http.get(`${API_BASE}${path}`, { tags: { name } }), name);
+
+const post = (path, body, name, status) =>
+  track(
+    businessOpDuration,
+    http.post(`${API_BASE}${path}`, JSON.stringify(body), { headers: jsonHeaders, tags: { name } }),
+    name,
+    status,
+  );
+
+/** Mở danh sách rồi mở chi tiết một mục bất kỳ trong đó. */
+function browse(path, label) {
+  const list = getPublic(`${path}?page=1&pageSize=12`, `Danh sách ${label}`);
+  read();
+  const items = list.status === 200 ? list.json('items') : [];
+  if (check(items, { [`Danh sách ${label}: có dữ liệu`]: (i) => i.length > 0 })) {
+    getPublic(`${path}/${items[Math.floor(Math.random() * items.length)].slug}`, `Chi tiết ${label}`);
   }
-}
-
-function trackPublic(res, name) {
-  publicPageDuration.add(res.timings.duration);
-  check(res, {
-    [`${name}: status 200`]: (r) => r.status === 200,
-  });
-}
-
-function trackBusiness(res, name, expectedStatuses = [200, 201]) {
-  businessOpDuration.add(res.timings.duration);
-  check(res, {
-    [`${name}: status há»£p lá»‡`]: (r) => expectedStatuses.includes(r.status),
-  });
+  read();
 }
 
 export function publicBrowsing() {
-  group('Trang cĂ´ng khai', () => {
-    const home = http.get(`${BASE_URL}/`, { tags: { group: 'public' } });
-    trackPublic(home, 'Trang chá»§');
-    sleep(0.5);
-
-    const newsList = http.get(`${API_BASE}/public/news?page=1&pageSize=12`, { tags: { group: 'public' } });
-    trackPublic(newsList, 'Danh sĂ¡ch tin tá»©c');
-    const newsItems = safeJson(newsList, 'items', []);
-    const newsSlug = newsItems.length > 0 ? newsItems[0].slug : 'post-1';
-
-    const newsDetail = http.get(`${API_BASE}/public/news/${newsSlug}`, { tags: { group: 'public' } });
-    trackPublic(newsDetail, 'Chi tiáº¿t tin tá»©c');
-    sleep(0.5);
-
-    const eventList = http.get(`${API_BASE}/public/events?page=1&pageSize=12`, { tags: { group: 'public' } });
-    trackPublic(eventList, 'Danh sĂ¡ch sá»± kiá»‡n');
-    const eventItems = safeJson(eventList, 'items', []);
-    const eventSlug = eventItems.length > 0 ? eventItems[0].slug : EVENT_SLUG;
-
-    const eventDetail = http.get(`${API_BASE}/public/events/${eventSlug}`, { tags: { group: 'public' } });
-    trackPublic(eventDetail, 'Chi tiáº¿t sá»± kiá»‡n');
-    sleep(0.5);
-
-    const projectList = http.get(`${API_BASE}/public/projects?page=1&pageSize=12`, { tags: { group: 'public' } });
-    trackPublic(projectList, 'Danh sĂ¡ch dá»± Ă¡n');
-    const projectItems = safeJson(projectList, 'items', []);
-    const projectSlug = projectItems.length > 0 ? projectItems[0].slug : 'project-1';
-
-    const projectDetail = http.get(`${API_BASE}/public/projects/${projectSlug}`, { tags: { group: 'public' } });
-    trackPublic(projectDetail, 'Chi tiáº¿t dá»± Ă¡n');
-    sleep(0.5);
-
-    const search = http.get(`${API_BASE}/public/search?q=APC`, { tags: { group: 'public' } });
-    trackPublic(search, 'TĂ¬m kiáº¿m cĂ´ng khai');
-  });
-
-  sleep(1);
-}
-
-export function memberPortal() {
-  const username = __VU % 2 === 0 ? 'member.a' : 'member.b';
-  const jsonHeaders = { 'Content-Type': 'application/json', Origin: ORIGIN };
-
-  group('ThĂ nh viĂªn Portal', () => {
-    const loginRes = http.post(
-      `${API_BASE}/auth/login`,
-      JSON.stringify({ username, password: SEED_PASSWORD }),
-      { headers: jsonHeaders, tags: { group: 'business' } },
-    );
-    trackBusiness(loginRes, 'ÄÄƒng nháº­p thĂ nh viĂªn', [200]);
-
-    if (loginRes.status === 200) {
-      const profile = http.get(`${API_BASE}/portal/me/profile`, { tags: { group: 'business' } });
-      trackBusiness(profile, 'Dashboard há»“ sÆ¡', [200]);
-
-      const roles = http.get(`${API_BASE}/portal/me/roles`, { tags: { group: 'business' } });
-      trackBusiness(roles, 'Dashboard vai trĂ²', [200]);
-
-      const activity = http.get(`${API_BASE}/portal/me/activity?page=1&pageSize=10`, { tags: { group: 'business' } });
-      trackBusiness(activity, 'Dashboard hoáº¡t Ä‘á»™ng', [200]);
-      sleep(0.5);
-
-      const events = http.get(`${API_BASE}/portal/events?page=1&pageSize=12`, { tags: { group: 'business' } });
-      trackBusiness(events, 'Danh sĂ¡ch sá»± kiá»‡n ná»™i bá»™', [200]);
-
-      const docs = http.get(`${API_BASE}/portal/documents?page=1&pageSize=12`, { tags: { group: 'business' } });
-      trackBusiness(docs, 'Danh sĂ¡ch tĂ i liá»‡u ná»™i bá»™', [200]);
-      sleep(0.5);
-
-      const logoutRes = http.post(`${API_BASE}/auth/logout`, null, { headers: { Origin: ORIGIN }, tags: { group: 'business' } });
-      trackBusiness(logoutRes, 'ÄÄƒng xuáº¥t thĂ nh viĂªn', [204]);
+  group('Trang công khai', () => {
+    track(publicPageDuration, http.get(`${BASE_URL}/`), 'Trang chủ');
+    read();
+    browse('/public/news', 'tin tức');
+    browse('/public/events', 'sự kiện');
+    browse('/public/projects', 'dự án');
+    // Một vòng mất ít nhất 14 giây, tìm kiếm cách vòng: 14 VU tối đa khoảng 30 lượt/phút.
+    if (__ITER % 2 === 0) {
+      getPublic('/public/search?q=APC', 'Tìm kiếm công khai');
+      read();
     }
   });
+}
 
-  sleep(1.5);
+let loggedIn = false; // mỗi VU có bản riêng
+
+export function memberPortal() {
+  group('Thành viên', () => {
+    if (!loggedIn) {
+      const username = __VU % 2 === 0 ? 'member.a' : 'member.b';
+      loggedIn = post('/auth/login', { username, password: SEED_PASSWORD }, 'Đăng nhập', 200);
+      if (!loggedIn) return sleep(15); // đăng nhập lỗi: thử lại thưa để không chạm giới hạn
+    }
+    getPortal('/portal/me/profile', 'Dashboard hồ sơ');
+    getPortal('/portal/me/roles', 'Dashboard vai trò');
+    getPortal('/portal/me/activity?page=1&pageSize=10', 'Dashboard hoạt động');
+    read();
+    getPortal('/portal/events?page=1&pageSize=12', 'Sự kiện nội bộ');
+    read();
+    getPortal('/portal/documents?page=1&pageSize=12', 'Tài liệu nội bộ');
+    read();
+  });
 }
 
 export function publicSubmissions() {
-  const jsonHeaders = { 'Content-Type': 'application/json', Origin: ORIGIN };
-  const suffix = `${__VU}_${__ITER}_${Date.now()}`;
+  const startedAt = Date.now();
+  const suffix = `${__VU}.${__ITER}.${startedAt}`;
+  const studentId = `${__VU}${__ITER}${String(startedAt).slice(-7)}`;
 
-  group('Ná»™p Ä‘Æ¡n & ÄÄƒng kĂ½ sá»± kiá»‡n', () => {
-    const roundRes = http.get(`${API_BASE}/public/recruitment-rounds/${ROUND_SLUG}`, {
-      tags: { group: 'public' },
-    });
-    trackPublic(roundRes, 'Chi tiáº¿t Ä‘á»£t tuyá»ƒn');
-
-    const departments = safeJson(roundRes, 'departments', []);
-    const desiredDepartmentId = departments.length > 0 ? departments[0].id : null;
-
-    if (roundRes.status === 200 && desiredDepartmentId) {
-      const applyPayload = JSON.stringify({
-        applicantName: `á»¨ng viĂªn LoadTest ${suffix}`,
-        applicantEmail: `loadtest.apply.${suffix}@example.com`,
-        studentId: `LT${String(__VU)}${String(__ITER).padStart(4, '0')}${String(Date.now()).slice(-4)}`,
-        faculty: 'CĂ´ng nghá»‡ thĂ´ng tin',
-        major: 'An toĂ n thĂ´ng tin',
-        cohort: 'K25',
-        desiredDepartmentId,
-        skills: 'Python, Kiá»ƒm thá»­ pháº§n má»m',
-        experience: 'Tham gia dá»± Ă¡n há»c thuáº­t táº¡i trÆ°á»ng',
-        answers: {},
-        consent: true,
-      });
-
-      const applyRes = http.post(
-        `${API_BASE}/public/recruitment-rounds/${ROUND_SLUG}/applications`,
-        applyPayload,
-        { headers: jsonHeaders, tags: { group: 'business' } },
+  group('Nộp đơn và đăng ký sự kiện', () => {
+    const round = getPublic(`/public/recruitment-rounds/${ROUND_SLUG}`, 'Chi tiết đợt tuyển');
+    read();
+    if (round.status === 200) {
+      post(
+        `/public/recruitment-rounds/${ROUND_SLUG}/applications`,
+        {
+          applicantName: 'Ứng viên thử tải',
+          applicantEmail: `loadtest.apply.${suffix}@example.com`,
+          studentId: `LT${studentId}`,
+          faculty: 'Công nghệ thông tin',
+          major: 'An toàn thông tin',
+          cohort: 'K25',
+          desiredDepartmentId: round.json('departments.0.id'),
+          skills: 'Python, kiểm thử phần mềm',
+          experience: 'Tham gia dự án học thuật tại trường',
+          answers: {},
+          consent: true,
+        },
+        'Nộp đơn ứng tuyển',
+        201,
       );
-      trackBusiness(applyRes, 'Ná»™p Ä‘Æ¡n á»©ng tuyá»ƒn', [201]);
     }
-
-    sleep(0.5);
-
-    const regPayload = JSON.stringify({
-      fullName: `KhĂ¡ch LoadTest ${suffix}`,
-      email: `loadtest.event.${suffix}@example.com`,
-      studentId: `EV${String(__VU)}${String(__ITER).padStart(4, '0')}${String(Date.now()).slice(-4)}`,
-      consent: true,
-    });
-
-    const regRes = http.post(
-      `${API_BASE}/public/events/${EVENT_SLUG}/registrations`,
-      regPayload,
-      { headers: jsonHeaders, tags: { group: 'business' } },
+    read();
+    post(
+      `/public/events/${EVENT_SLUG}/registrations`,
+      {
+        fullName: 'Khách thử tải',
+        email: `loadtest.event.${suffix}@example.com`,
+        studentId: `EV${studentId}`,
+        consent: true,
+      },
+      'Đăng ký sự kiện',
+      201,
     );
-    trackBusiness(regRes, 'ÄÄƒng kĂ½ sá»± kiá»‡n cĂ´ng khai', [201]);
   });
 
-  sleep(2);
+  sleep(Math.max(0, SUBMIT_INTERVAL_SECONDS - (Date.now() - startedAt) / 1000));
 }
-
-
