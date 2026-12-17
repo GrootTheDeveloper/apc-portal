@@ -53,6 +53,9 @@ jobs:
       - name: Verify repository
         run: pnpm check
 
+      - name: Check backup retention
+        run: bash ops/backup/retention.test.sh
+
   # Test giao diện tự động (Q2): DB trống → migrate → seed D1 → Playwright tự bật API và web.
   e2e:
     runs-on: ubuntu-latest
