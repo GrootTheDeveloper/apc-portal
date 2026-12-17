@@ -1,4 +1,5 @@
 import type { Role } from '../../../lib/auth'
+import { ROLE_LABEL } from '../../admin/members/members.types'
 
 export type DirectoryDepartment = {
   id: string
@@ -22,13 +23,6 @@ export type DirectoryMember = {
   interestAreas: string[]
 }
 
-export const DIRECTORY_ROLE_LABEL: Record<Role, string> = {
-  MEMBER: 'Thành viên',
-  DEPARTMENT_MANAGER: 'Quản lý ban',
-  BOARD: 'Ban Chủ nhiệm',
-  TECH_ADMIN: 'Quản trị viên kỹ thuật',
-}
-
 export function safeAvatarSrc(avatarUrl: string | null): string | null {
   if (!avatarUrl) return null
   if (avatarUrl.startsWith('/api/portal/files/') || avatarUrl.startsWith('/api/public/files/')) {
@@ -38,7 +32,7 @@ export function safeAvatarSrc(avatarUrl: string | null): string | null {
 }
 
 export function formatDirectoryRole(grant: DirectoryRole): string {
-  const label = DIRECTORY_ROLE_LABEL[grant.role] ?? grant.role
+  const label = ROLE_LABEL[grant.role]
   if (grant.role === 'DEPARTMENT_MANAGER' && grant.department) {
     return `${label} · ${grant.department.name}`
   }

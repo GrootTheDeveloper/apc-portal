@@ -1,6 +1,7 @@
 import { useState } from 'react'
 
-import { DIRECTORY_ROLE_LABEL, type DirectoryRole, formatDirectoryRole, safeAvatarSrc } from './types'
+import { ROLE_LABEL } from '../../admin/members/members.types'
+import { type DirectoryRole, formatDirectoryRole, safeAvatarSrc } from './types'
 
 export function MemberAvatar({
   fullName,
@@ -65,7 +66,7 @@ export function DirectoryRoleBadges({
             key={`${grant.role}-${grant.departmentId ?? 'all'}-${index}`}
             className={`rounded-md px-2.5 py-1 font-code text-[12px] font-bold ${badgeClass}`}
           >
-            {showAll ? formatDirectoryRole(grant) : (DIRECTORY_ROLE_LABEL[grant.role] ?? grant.role)}
+            {showAll ? formatDirectoryRole(grant) : ROLE_LABEL[grant.role]}
           </span>
         )
       })}
@@ -93,10 +94,10 @@ export function DirectoryTagList({
 
   return (
     <div className="flex flex-wrap gap-2">
-      {shown.map((item) => (
+      {shown.map((item, index) => (
         <span
-          key={item}
-          className={`rounded-md px-2.5 py-1 font-code text-[12px] font-bold ${chipBg}`}
+          key={`${item}-${index}`}
+          className={`max-w-full break-words rounded-md px-2.5 py-1 font-code text-[12px] font-bold ${chipBg}`}
         >
           {item}
         </span>

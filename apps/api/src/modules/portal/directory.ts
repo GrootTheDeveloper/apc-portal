@@ -6,6 +6,7 @@ import type { Role } from '../../db/generated/enums.js'
 import { notFound } from '../../lib/errors.js'
 import { pageArgs, pageQuery, toPage } from '../../lib/pagination.js'
 import { activeRoleWhere } from '../accounts/privileged.js'
+import { escapeLikeQuery } from '../content/service.js'
 
 /** Query danh bạ thành viên (T6, OPS-11): chỉ tìm theo tên, lọc ban, phân trang — không tìm theo email/MSSV. */
 export const directoryQuerySchema = pageQuery.extend({
@@ -103,7 +104,7 @@ export async function listDirectoryMembers(rawQuery: unknown, now = new Date()) 
   const where: Prisma.UserWhereInput = {
     ...directoryVisibleWhere,
     ...(query.departmentId ? { departmentId: query.departmentId } : {}),
-    ...(query.q ? { fullName: { contains: query.q, mode: 'insensitive' } } : {}),
+    ...(query.q ? { fullName: { contains: escapeLikeQuery(query.q), mode: 'insensitive' } } : {}),
   }
 
   const select = directorySelect(now)

@@ -305,6 +305,18 @@ describe('T6: Danh bạ thành viên (/portal/members)', () => {
       expect(byEmail.json().total).toBe(0)
     })
 
+    it('ký tự % và _ trong từ khóa được tìm đúng nghĩa đen, không thành ký tự đại diện', async () => {
+      for (const q of [`Nguyễn%${tag}`, `Nguyễn_Minh Anh ${tag}`]) {
+        const res = await app.inject({
+          method: 'GET',
+          url: `/portal/members?q=${encodeURIComponent(q)}`,
+          cookies: viewerCookies,
+        })
+        expect(res.statusCode).toBe(200)
+        expect(res.json().total).toBe(0)
+      }
+    })
+
     it('lọc theo ban chuyên môn và phân trang đúng', async () => {
       const deptBRes = await app.inject({
         method: 'GET',

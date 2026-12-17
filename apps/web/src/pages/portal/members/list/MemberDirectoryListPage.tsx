@@ -90,7 +90,7 @@ export function MemberDirectoryListPage() {
           onSubmit={handleSearchSubmit}
           role="search"
           aria-label="Tìm kiếm thành viên"
-          className="grid gap-4 rounded-[20px] bg-soft p-5 sm:grid-cols-[minmax(0,1fr)_240px_auto] sm:items-end"
+          className="grid gap-4 rounded-[20px] bg-soft p-5 sm:grid-cols-2 xl:grid-cols-[minmax(0,1fr)_240px_auto] xl:items-end"
         >
           <label className={`${labelClass} min-w-0`}>
             Tìm theo tên
@@ -120,7 +120,7 @@ export function MemberDirectoryListPage() {
             </select>
           </label>
 
-          <div className="flex flex-wrap gap-2">
+          <div className="flex flex-wrap gap-2 sm:col-span-2 xl:col-span-1">
             <Button type="submit">Tìm kiếm</Button>
             {isFiltered && (
               <Button type="button" variant="outline" onClick={clearFilters}>
@@ -134,11 +134,20 @@ export function MemberDirectoryListPage() {
           <AsyncState
             loading={members.loading}
             error={members.error}
-            empty={listEmpty && !isFiltered}
+            empty={listEmpty && !isFiltered && total === 0}
             emptyText="Chưa có thành viên nào trong danh bạ."
             onRetry={members.reload}
           >
-            {listEmpty && isFiltered ? (
+            {listEmpty && total > 0 ? (
+              <div className="flex flex-col items-center gap-5 py-20 text-center">
+                <p className="font-display text-[clamp(22px,2.4vw,30px)] font-bold leading-tight text-muted">
+                  Trang này không có thành viên nào.
+                </p>
+                <Button variant="outline" onClick={() => updateParams({ page: null })}>
+                  Về trang đầu
+                </Button>
+              </div>
+            ) : listEmpty && isFiltered ? (
               <div className="flex flex-col items-center gap-5 py-20 text-center">
                 <p className="font-display text-[clamp(22px,2.4vw,30px)] font-bold leading-tight text-muted">
                   Không tìm thấy thành viên nào khớp bộ lọc.
