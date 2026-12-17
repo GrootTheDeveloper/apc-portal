@@ -7,6 +7,9 @@ import type { ConsentPurpose, ConsentSubjectType, Prisma } from '../../db/genera
  */
 export const PRIVACY_POLICY_VERSION = '2026-10'
 
+/** Các mục đích công khai thành viên tự bật/tắt (MEM-12). */
+export const PUBLIC_PURPOSES = ['PUBLIC_NAME', 'PUBLIC_PHOTO', 'PUBLIC_PROFILE'] as const satisfies readonly ConsentPurpose[]
+
 export type ConsentKey = {
   subjectType: ConsentSubjectType
   subjectId: string
@@ -44,6 +47,15 @@ export function recordConsent(tx: Prisma.TransactionClient, key: ConsentKey) {
 export async function revokeConsent(tx: Prisma.TransactionClient, key: ConsentKey) {
   const { count } = await tx.consentRecord.updateMany({
     where: { subjectType: key.subjectType, subjectId: key.subjectId, purpose: key.purpose, ...sameTarget(key), revokedAt: null },
+    data: { revokedAt: new Date() },
+  })
+  return count
+}
+
+/** Thu hồi mọi đồng ý công khai của một thành viên, cả chung lẫn theo từng đối tượng (B5: ẩn danh hồ sơ). */
+export async function revokeAllPublicConsents(tx: Prisma.TransactionClient, userId: string) {
+  const { count } = await tx.consentRecord.updateMany({
+    where: { subjectType: 'USER', subjectId: userId, purpose: { in: [...PUBLIC_PURPOSES] }, revokedAt: null },
     data: { revokedAt: new Date() },
   })
   return count

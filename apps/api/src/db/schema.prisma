@@ -168,6 +168,28 @@ enum ConsentPurpose {
   PUBLIC_PROFILE // thông tin cá nhân khác: kỹ năng, lĩnh vực quan tâm
 }
 
+// Yêu cầu về dữ liệu cá nhân (B5, QĐ-2, DATA-10)
+enum DataRequestType {
+  EXPORT
+  CORRECTION
+  DELETION
+}
+
+enum DataRequestStatus {
+  NEW
+  PROCESSING
+  COMPLETED
+  REJECTED
+}
+
+// Phạm vi dữ liệu của yêu cầu (FLOW-28 bước 2)
+enum DataScope {
+  PROFILE // Tài khoản, hồ sơ thành viên, vai trò
+  ACTIVITY // Đăng ký sự kiện, điểm danh, dự án tham gia
+  RECRUITMENT // Hồ sơ ứng tuyển đã chuyển thành tài khoản này
+  CONSENT // Các lần đồng ý và thu hồi
+}
+
 // Mục đích tệp tải lên (D2)
 enum FilePurpose {
   CONTENT_IMAGE // Ảnh bài viết, dự án, sự kiện
@@ -318,6 +340,9 @@ model User {
   uploadedFiles       StoredFile[] @relation("FileUploader")
   createdExports      ExportFile[] @relation("ExportCreator")
   downloadableExports ExportFile[] @relation("ExportDownloader")
+
+  dataRequests        DataRequest[] @relation("DataRequester")
+  handledDataRequests DataRequest[] @relation("DataRequestHandler")
 
   @@map("users")
 }
@@ -786,6 +811,32 @@ model ConsentRecord {
   @@map("consent_records")
 }
 
+// Yêu cầu xuất, chỉnh sửa, xóa dữ liệu của thành viên (B5, FLOW-28). Không xóa dòng: yêu cầu xóa đã hoàn thành là
+// dấu vết để áp lại sau khi restore bản sao lưu (PRD §10.5).
+model DataRequest {
+  id           String            @id @default(cuid())
+  requesterId  String
+  requester    User              @relation("DataRequester", fields: [requesterId], references: [id])
+  type         DataRequestType
+  reason       String
+  scopes       DataScope[]
+  status       DataRequestStatus @default(NEW)
+  rejectReason String? // Bắt buộc khi REJECTED (DATA-10)
+  result       String? // Bắt buộc khi COMPLETED
+  handledById  String?
+  handledBy    User?             @relation("DataRequestHandler", fields: [handledById], references: [id])
+  exportFileId String?           @unique
+  exportFile   ExportFile?       @relation(fields: [exportFileId], references: [id])
+  processingAt DateTime?
+  closedAt     DateTime? // Lúc Hoàn thành hoặc Từ chối
+  createdAt    DateTime          @default(now())
+  updatedAt    DateTime          @updatedAt
+
+  @@index([requesterId, createdAt])
+  @@index([status, createdAt])
+  @@map("data_requests")
+}
+
 // MODELS — TỆP (D2)
 
 // Một tệp trong kho S3. Khóa kho ngẫu nhiên, không dùng tên gốc; không bao giờ trả khóa/URL kho ra API.
@@ -865,6 +916,8 @@ model ExportFile {
   expiresAt    DateTime
   createdAt    DateTime         @default(now())
   updatedAt    DateTime         @updatedAt
+
+  dataRequest DataRequest?
 
   @@index([downloaderId, status, expiresAt])
   @@index([status, expiresAt])
