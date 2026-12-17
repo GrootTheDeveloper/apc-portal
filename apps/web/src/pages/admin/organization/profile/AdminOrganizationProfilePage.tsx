@@ -5,7 +5,7 @@ import { AsyncState } from '../../../../components/AsyncState'
 import { Button } from '../../../../components/Button'
 import { buttonClass } from '../../../../components/buttonClass'
 import { inputClass, labelClass } from '../../../../components/formClass'
-import { PageHero } from '../../../../components/PageHero'
+import { AdminPanel } from '../../../../components/AdminPanel'
 import { useApi } from '../../../../hooks/useApi'
 import { api, ApiError } from '../../../../lib/api'
 import type { OfficialLink, OrganizationProfile } from '../types'
@@ -14,14 +14,10 @@ export function AdminOrganizationProfilePage() {
   const { data, loading, error, reload } = useApi<OrganizationProfile>('/admin/organization/profile')
 
   return (
-    <div className="min-h-screen bg-soft pb-16">
-      <PageHero
-        comment="cấu hình tổ chức"
-        title="Thông tin APC"
-        lede="Quản lý thông tin giới thiệu câu lạc bộ, liên kết chính thức và ngày kết thúc nhiệm kỳ Ban Chủ nhiệm."
-      />
+    <div >
+      <h1 className="sr-only">Th?ng tin APC</h1>
 
-      <div className="mx-auto mt-8 max-w-container-max px-4 md:px-8">
+      <div >
         <AsyncState loading={loading} error={error} empty={!data} onRetry={reload}>
           {data && <ProfileForm initial={data} />}
         </AsyncState>
@@ -106,20 +102,16 @@ function ProfileForm({ initial }: { initial: OrganizationProfile }) {
   }
 
   return (
-    <form className="rounded-2xl border-2 border-ink bg-paper p-6 md:p-8" onSubmit={handleSubmit}>
+    <AdminPanel><form onSubmit={handleSubmit}>
       {statusMessage && (
         <div
-          className={`mb-6 rounded-xl border-2 p-4 font-bold ${
-            statusMessage.type === 'success'
-              ? 'border-ink bg-apc-gold text-ink'
-              : 'border-apc-red bg-apc-red/10 text-apc-red'
-          }`}
+          className={`admin-note ${statusMessage.type === 'success' ? '' : 'admin-note-red'}`}
         >
           {statusMessage.text}
         </div>
       )}
 
-      <div className="space-y-6">
+      <div className="admin-body admin-form">
         <label className={labelClass}>
           <span>
             Tên câu lạc bộ <span className="text-apc-red">*</span>
@@ -158,7 +150,7 @@ function ProfileForm({ initial }: { initial: OrganizationProfile }) {
           />
         </label>
 
-        <div className="grid gap-6 md:grid-cols-2">
+        <div className="admin-wide admin-form">
           <label className={labelClass}>
             <span>
               Email liên hệ công khai <span className="text-apc-red">*</span>
@@ -187,10 +179,10 @@ function ProfileForm({ initial }: { initial: OrganizationProfile }) {
           </label>
         </div>
 
-        <div className="border-t-2 border-ink pt-6">
+        <div className="admin-wide">
           <div className="mb-4 flex items-center justify-between">
             <div>
-              <h3 className="font-display text-xl font-bold">Liên kết chính thức</h3>
+              <h3 className="text-base font-bold">Liên kết chính thức</h3>
               <p className="font-code text-sm text-ink/70">
                 Các liên kết như UMTOJ, website trường (chỉ nhận URL http/https).
               </p>
@@ -201,7 +193,7 @@ function ProfileForm({ initial }: { initial: OrganizationProfile }) {
           </div>
 
           {officialLinks.length === 0 ? (
-            <p className="rounded-xl border-2 border-dashed border-ink/40 p-4 text-center font-code text-sm">
+            <p className="admin-note">
               Chưa có liên kết nào. Bấm &quot;Thêm liên kết&quot; để bổ sung.
             </p>
           ) : (
@@ -222,7 +214,7 @@ function ProfileForm({ initial }: { initial: OrganizationProfile }) {
                     onChange={(e) => handleUpdateLink(idx, 'url', e.target.value)}
                   />
                   <button
-                    className="rounded-xl border-2 border-ink px-3 py-3 font-bold text-apc-red hover:bg-apc-red hover:text-paper"
+                    className="btn btn-outline text-apc-red"
                     type="button"
                     onClick={() => handleRemoveLink(idx)}
                   >
@@ -234,7 +226,7 @@ function ProfileForm({ initial }: { initial: OrganizationProfile }) {
           )}
         </div>
 
-        <div className="border-t-2 border-ink pt-6">
+        <div className="admin-wide">
           <label className={labelClass}>
             <span>Ngày kết thúc nhiệm kỳ Ban Chủ nhiệm (termEndsAt)</span>
             <p className="font-sans text-sm font-normal text-ink/75">
@@ -250,7 +242,7 @@ function ProfileForm({ initial }: { initial: OrganizationProfile }) {
         </div>
       </div>
 
-      <div className="mt-8 flex flex-wrap items-center justify-end gap-4 border-t-2 border-ink pt-6">
+      <div className="admin-actions">
         <button
           className={buttonClass('outline')}
           type="button"
@@ -262,6 +254,6 @@ function ProfileForm({ initial }: { initial: OrganizationProfile }) {
           {saving ? 'Đang lưu...' : 'Lưu thay đổi'}
         </Button>
       </div>
-    </form>
+    </form></AdminPanel>
   )
 }

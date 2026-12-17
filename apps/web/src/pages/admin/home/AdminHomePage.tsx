@@ -13,7 +13,7 @@ export function AdminHomePage() {
       <ul className="grid gap-2 sm:grid-cols-2 lg:grid-cols-3 2xl:grid-cols-4">
         {items.map((item) => (
           <li key={item.to}>
-            <Link to={item.to} className="flex min-h-14 items-center justify-between rounded-[10px] border border-[#d5dde8] px-4 font-bold hover:bg-apc-blue-pale">
+            <Link to={item.to} className="admin-panel admin-body flex items-center justify-between font-bold hover:bg-apc-blue-pale">
               {item.label}
               <span aria-hidden>→</span>
             </Link>

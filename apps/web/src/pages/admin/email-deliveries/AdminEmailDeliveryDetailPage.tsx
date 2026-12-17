@@ -1,6 +1,7 @@
 import { useMemo, useState } from 'react'
 import { useLocation, useParams } from 'react-router-dom'
 
+import { AdminPanel } from '../../../components/AdminPanel'
 import { AsyncState } from '../../../components/AsyncState'
 import { Button } from '../../../components/Button'
 import { ConfirmDialog } from '../../../components/ConfirmDialog'
@@ -60,39 +61,31 @@ export function AdminEmailDeliveryDetailPage() {
           {INCIDENT_NOTE}
         </IncidentGate>
       ) : (
-        <div className="mt-6">
+        <div>
           <AsyncState loading={delivery.loading} error={delivery.error} empty={!item} emptyText="Không tìm thấy email." onRetry={delivery.reload}>
             {item && (
               <>
                 <Seo title="Chi tiết email" description="Trạng thái gửi một email của hệ thống APC." path={`/admin/email-deliveries/${item.id}`} robots="noindex, nofollow" />
-                <div className="flex flex-col justify-between gap-5 border-b-2 border-ink pb-6 sm:flex-row sm:items-end">
-                  <div>
-                    <h1 className="admin-title">{typeLabel(item.type)}</h1>
-                    <div className="mt-3">
-                      <StatusBadge status={item.status} />
-                    </div>
-                  </div>
-                  {canRetry && item.status === 'FAILED' && (
-                    <Button type="button" onClick={() => setRetrying(true)}>
-                      Gửi lại
-                    </Button>
-                  )}
-                </div>
-                <dl data-rv className="mt-7 grid gap-x-8 gap-y-4 sm:grid-cols-[200px_1fr]">
+                <AdminPanel
+                  filters={<><h1 className="admin-title">{typeLabel(item.type)}</h1><StatusBadge status={item.status} /></>}
+                  actions={canRetry && item.status === 'FAILED' && <Button type="button" onClick={() => setRetrying(true)}>Gửi lại</Button>}
+                >
+                <dl className="admin-body admin-fields">
                   {rows.map(([label, value]) =>
                     value === undefined ? null : (
-                      <div key={label} className="contents">
-                        <dt className="font-code text-xs font-bold uppercase text-muted">{label}</dt>
-                        <dd className="break-all text-[17px]">{value}</dd>
+                      <div key={label}>
+                        <dt>{label}</dt>
+                        <dd>{value}</dd>
                       </div>
                     ),
                   )}
                 </dl>
+                </AdminPanel>
                 {item.lastError && (
-                  <section data-rv className="mt-7 rounded-2xl bg-apc-red/10 p-5">
-                    <h2 className="font-code text-xs font-bold uppercase text-apc-red">Lỗi gần nhất</h2>
-                    <p className="mt-2 break-words font-code text-[15px]">{item.lastError}</p>
-                  </section>
+                  <AdminPanel>
+                    <h2 className="admin-h2">Lỗi gần nhất</h2>
+                    <p className="admin-body break-words text-apc-red-deep">{item.lastError}</p>
+                  </AdminPanel>
                 )}
                 <ConfirmDialog
                   open={retrying}

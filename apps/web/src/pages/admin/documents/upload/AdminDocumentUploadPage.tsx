@@ -1,5 +1,6 @@
 import { useNavigate } from 'react-router-dom'
 
+import { AdminPanel } from '../../../../components/AdminPanel'
 import { AsyncState } from '../../../../components/AsyncState'
 import { Seo } from '../../../../components/Seo'
 import { useApi } from '../../../../hooks/useApi'
@@ -13,14 +14,13 @@ export function AdminDocumentUploadPage() {
   return (
     <main>
       <Seo title="Tải tài liệu lên" description="Tải tài liệu nội bộ APC." path="/admin/documents/upload" robots="noindex, nofollow" />
-      <p className="mt-5 font-code text-xs font-bold uppercase text-apc-blue">thư viện nội bộ</p>
-      <h1 className="admin-title">Tải tài liệu lên</h1>
-      <p className="mt-3 max-w-2xl text-muted">Tệp được quét trước khi thành viên có thể tải. Tệp nội bộ không có đường dẫn kho công khai.</p>
-      <div className="mt-8">
+      <h1 className="sr-only">Tải tài liệu lên</h1>
+      <p className="admin-note">T?p ???c qu?t tr??c khi th?nh vi?n c? th? t?i.</p>
+      <AdminPanel>
         <AsyncState loading={about.loading} error={about.error} empty={!about.data} emptyText="Chưa tải được danh sách ban." onRetry={about.reload}>
           {about.data && <DocumentForm departments={about.data.departments} onSaved={(document: DocumentItem) => navigate(`/admin/documents/${document.id}`)} />}
         </AsyncState>
-      </div>
+      </AdminPanel>
     </main>
   )
 }

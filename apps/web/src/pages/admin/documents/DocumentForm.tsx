@@ -76,7 +76,7 @@ export function DocumentForm({
   }
 
   return (
-    <form onSubmit={submit} className="flex flex-col gap-6">
+    <form onSubmit={submit} className="admin-form admin-body">
       <label className={labelClass}>
         Tên tài liệu
         <input className={inputClass} value={title} onChange={(event) => setTitle(event.target.value)} required maxLength={160} aria-invalid={!!fieldErrorsByName.title} />
@@ -91,7 +91,7 @@ export function DocumentForm({
         <input className={inputClass} value={category} onChange={(event) => setCategory(event.target.value)} required maxLength={80} placeholder="Ví dụ: Quy trình" aria-invalid={!!fieldErrorsByName.category} />
         {fieldErrorsByName.category?.map((message) => <span key={message} className="font-body text-apc-red">{message}</span>)}
       </label>
-      <div className="grid gap-5 sm:grid-cols-2">
+      <div className="admin-form">
         <label className={labelClass}>
           Phạm vi xem
           <select className={inputClass} value={scope} onChange={(event) => setScope(event.target.value as 'DEPARTMENT' | 'CLUB')}>
@@ -110,7 +110,7 @@ export function DocumentForm({
           </label>
         )}
       </div>
-      <fieldset className="flex flex-col gap-3">
+      <fieldset className="admin-wide flex flex-col gap-2">
         <legend className="font-code text-[13px] font-bold">Giới hạn vai trò (để trống nếu mọi thành viên trong phạm vi đều xem được)</legend>
         <div className="flex flex-wrap gap-4">
           {ROLES.map((role) => (
@@ -128,8 +128,8 @@ export function DocumentForm({
         <textarea className={`${inputClass} min-h-20 resize-y`} value={reason} onChange={(event) => setReason(event.target.value)} required minLength={3} maxLength={500} aria-invalid={!!fieldErrorsByName.reason} />
         {fieldErrorsByName.reason?.map((message) => <span key={message} className="font-body text-apc-red">{message}</span>)}
       </label>
-      {error && <p role="alert" className="font-body font-bold text-apc-red">{error.message}</p>}
-      <Button type="submit" disabled={pending || (!document && !storedFileId)}>{pending ? 'Đang lưu…' : document ? 'Lưu thay đổi' : 'Tạo tài liệu'}</Button>
+      {error && <p role="alert" className="admin-note admin-note-red admin-wide">{error.message}</p>}
+      <div className="admin-actions admin-wide"><Button type="submit" disabled={pending || (!document && !storedFileId)}>{pending ? 'Đang lưu…' : document ? 'Lưu thay đổi' : 'Tạo tài liệu'}</Button></div>
     </form>
   )
 }

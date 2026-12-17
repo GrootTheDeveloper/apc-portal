@@ -78,8 +78,10 @@ function GrantForm({ data, accountId, onDone }: { data: AccountRoles; accountId:
 
   const fields = error?.fields ?? {}
   return (
-    <form onSubmit={handleSubmit} noValidate className="grid gap-5 rounded-2xl bg-soft p-5 md:grid-cols-2">
-      <h2 className="font-display text-[24px] font-extrabold md:col-span-2">Gán vai trò</h2>
+    <AdminPanel>
+    <form onSubmit={handleSubmit} noValidate>
+      <h2 className="admin-h2">Gán vai trò</h2>
+      <div className="admin-body admin-form">
       <label className={labelClass}>
         vai trò
         <select className={inputClass} value={role} onChange={(event) => setRole(event.target.value as ManagedRole)} disabled={pending}>
@@ -122,27 +124,29 @@ function GrantForm({ data, accountId, onDone }: { data: AccountRoles; accountId:
           <ErrorList messages={fields.departmentId} />
         </label>
       )}
-      <label className={`${labelClass} md:col-span-2`}>
+      <label className={`${labelClass} admin-wide`}>
         lý do
         <textarea className={`${inputClass} min-h-20`} value={reason} maxLength={500} onChange={(event) => setReason(event.target.value)} aria-invalid={!!fields.reason} disabled={pending} />
         <ErrorList messages={fields.reason} />
       </label>
       {role === 'TECH_ADMIN' && (
-        <p className="text-[15px] text-muted md:col-span-2">
+        <p className="text-[15px] text-muted admin-wide">
           Gán Quản trị viên kỹ thuật cần hai người: bạn ghi quyết định, một quản trị viên kỹ thuật khác đang hoạt động thực hiện.
         </p>
       )}
       {error && (
-        <p role="alert" className="rounded-xl bg-apc-red/10 px-4 py-3 text-[15px] font-bold text-apc-red md:col-span-2">
+        <p role="alert" className="admin-note admin-note-red admin-wide">
           {error.message}
         </p>
       )}
-      <div className="md:col-span-2">
+      </div>
+      <div className="admin-actions">
         <Button type="submit" disabled={pending || !reason.trim()}>
           {pending ? 'Đang lưu…' : role === 'TECH_ADMIN' ? 'Ghi quyết định' : 'Gán vai trò'}
         </Button>
       </div>
     </form>
+    </AdminPanel>
   )
 }
 

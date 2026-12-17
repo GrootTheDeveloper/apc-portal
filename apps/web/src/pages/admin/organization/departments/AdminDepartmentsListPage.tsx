@@ -4,7 +4,7 @@ import { Link } from 'react-router-dom'
 import { AsyncState } from '../../../../components/AsyncState'
 import { Button } from '../../../../components/Button'
 import { buttonClass } from '../../../../components/buttonClass'
-import { PageHero } from '../../../../components/PageHero'
+import { AdminPanel } from '../../../../components/AdminPanel'
 import { useApi } from '../../../../hooks/useApi'
 import { api, ApiError } from '../../../../lib/api'
 import type { AdminDepartment } from '../types'
@@ -13,24 +13,12 @@ export function AdminDepartmentsListPage() {
   const { data, loading, error, reload } = useApi<AdminDepartment[]>('/admin/organization/departments')
 
   return (
-    <div className="min-h-screen bg-soft pb-16">
-      <PageHero
-        comment="cấu hình tổ chức"
-        title="Ban chuyên môn"
-        lede="Quản lý danh sách các ban, sắp xếp thứ tự hiển thị và quản lý trạng thái hoạt động."
-        aside={
-          <Link className={buttonClass('primary')} to="/admin/organization/departments/new">
-            + Thêm ban chuyên môn
-          </Link>
-        }
-      />
-
-      <div className="mx-auto mt-8 max-w-container-max px-4 md:px-8">
-        <AsyncState loading={loading} error={error} empty={!data || data.length === 0} onRetry={reload}>
-          {data && <DepartmentsTable initialDepartments={data} reload={reload} />}
-        </AsyncState>
-      </div>
-    </div>
+    <main>
+      <h1 className="sr-only">Ban chuy?n m?n</h1>
+      <AsyncState loading={loading} error={error} empty={false} onRetry={reload}>
+        {data && <DepartmentsTable initialDepartments={data} reload={reload} />}
+      </AsyncState>
+    </main>
   )
 }
 
@@ -83,22 +71,13 @@ function DepartmentsTable({
   }
 
   return (
-    <div>
-      {orderMessage && (
-        <div className="mb-6 rounded-xl border-2 border-ink bg-apc-gold p-4 font-bold text-ink">
-          {orderMessage}
-        </div>
-      )}
-
-      {hasOrderChanges && (
-        <div className="mb-6 flex items-center justify-between rounded-xl border-2 border-ink bg-paper p-4">
-          <span className="font-bold text-ink">Thứ tự hiển thị các ban đã thay đổi.</span>
-          <Button disabled={savingOrder} variant="primary" onClick={handleSaveOrder}>
-            {savingOrder ? 'Đang lưu...' : 'Lưu thứ tự mới'}
-          </Button>
-        </div>
-      )}
-
+    <AdminPanel actions={<>
+      {hasOrderChanges && <Button disabled={savingOrder} variant="outline" onClick={handleSaveOrder}>{savingOrder ? '?ang l?u...' : 'L?u th? t? m?i'}</Button>}
+      <Link className={buttonClass('primary')} to="/admin/organization/departments/new">+ Th?m ban chuy?n m?n</Link>
+    </>}>
+      {orderMessage && <div className="admin-note">{orderMessage}</div>}
+      {hasOrderChanges && <p className="admin-note admin-note-gold">Th? t? hi?n th? c?c ban ?? thay ??i.</p>}
+      {departments.length === 0 && <p className="admin-body text-muted">Ch?a c? ban chuy?n m?n.</p>}
       <div className="admin-scroll">
         <table className="admin-table">
           <thead>
@@ -107,7 +86,7 @@ function DepartmentsTable({
               <th>Tên ban</th>
               <th>Mã ban</th>
               <th>Đầu mối liên hệ</th>
-              <th className="text-center">Thành viên hoạt động</th>
+              <th className="text-right">Thành viên hoạt động</th>
               <th>Trạng thái</th>
               <th className="text-right">Thao tác</th>
             </tr>
@@ -147,23 +126,15 @@ function DepartmentsTable({
                   </td>
                   <td>{dept.code}</td>
                   <td>{dept.contactPoint || '—'}</td>
-                  <td className="text-center">{dept.activeMemberCount ?? 0}</td>
+                  <td className="text-right">{dept.activeMemberCount ?? 0}</td>
                   <td>
                     <span
-                      className={`rounded-full px-2.5 py-0.5 font-code text-xs font-bold ${
-                        isActive ? 'bg-apc-blue/10 text-apc-blue' : 'bg-soft text-muted'
+                      className={`admin-badge ${
+                        isActive ? 'admin-badge-blue' : ''
                       }`}
                     >
                       {isActive ? 'Đang hoạt động' : 'Lưu trữ'}
                     </span>
-                  </td>
-                  <td className="text-right">
-                    <Link
-                      className={buttonClass('outline')}
-                      to={`/admin/organization/departments/${dept.id}`}
-                    >
-                      Chỉnh sửa
-                    </Link>
                   </td>
                 </tr>
               )
@@ -171,6 +142,6 @@ function DepartmentsTable({
           </tbody>
         </table>
       </div>
-    </div>
+    </AdminPanel>
   )
 }

@@ -1,9 +1,9 @@
 import { useState } from 'react'
-import { Link, useLocation, useParams } from 'react-router-dom'
+import { Link, useParams } from 'react-router-dom'
 
+import { AdminPanel } from '../../../components/AdminPanel'
 import { AsyncState } from '../../../components/AsyncState'
 import { Button } from '../../../components/Button'
-import { buttonClass } from '../../../components/buttonClass'
 import { ConfirmDialog, type ConfirmValues } from '../../../components/ConfirmDialog'
 import { DataRequestBadge, DataRequestInfo } from '../../../components/DataRequestInfo'
 import { DataRequestList } from '../../../components/DataRequestList'
@@ -20,10 +20,7 @@ export function AdminDataRequestListPage() {
   return (
     <main>
       <Seo title="Yêu cầu dữ liệu cá nhân" robots="noindex, nofollow" path="/admin/data-requests" />
-      <h1 className="admin-title">Yêu cầu dữ liệu cá nhân</h1>
-      <p className="mb-8 mt-4 max-w-[60ch] text-[18px] leading-relaxed text-muted">
-        Xác minh người gửi, xử lý và ghi kết quả. Mọi thao tác đều được ghi nhật ký.
-      </p>
+      <h1 className="sr-only">Yêu cầu dữ liệu cá nhân</h1>
       <DataRequestList base="/admin/data-requests" emptyText="Chưa có yêu cầu nào." />
     </main>
   )
@@ -34,21 +31,14 @@ type Action = 'start' | 'complete' | 'export' | 'anonymize' | 'reject'
 /** PAGE-MGT-DATA-02 — xử lý một yêu cầu. */
 export function AdminDataRequestDetailPage() {
   const { id = '' } = useParams()
-  const { search } = useLocation()
   const path = `/admin/data-requests/${encodeURIComponent(id)}`
   const request = useApi<AdminDataRequest>(path)
   return (
     <main>
       <Seo title="Xử lý yêu cầu dữ liệu" robots="noindex, nofollow" path="/admin/data-requests" />
-      <h1 className="admin-title">Xử lý yêu cầu dữ liệu</h1>
       <AsyncState loading={request.loading} error={request.error} empty={!request.data} onRetry={request.reload}>
         {request.data && <Detail key={request.data.updatedAt} request={request.data} path={path} onChanged={request.reload} />}
       </AsyncState>
-      <div className="mt-8">
-        <Link className={buttonClass('outline')} to={{ pathname: '/admin/data-requests', search }}>
-          Về danh sách
-        </Link>
-      </div>
     </main>
   )
 }
@@ -109,43 +99,18 @@ function Detail({ request, path, onChanged }: { request: AdminDataRequest; path:
   }
 
   return (
-    <div className="mt-6 flex flex-col gap-6">
-      <div className="flex flex-wrap items-center gap-3">
-        <DataRequestBadge status={status} />
-        <Link className="break-words text-[18px] font-extrabold underline decoration-2 underline-offset-4" to={`/admin/members/${requester.id}`}>
-          {requester.fullName}
-          {requester.studentId && ` · ${requester.studentId}`}
-        </Link>
-        {request.handledBy && <span className="text-[16px] text-muted">Người xử lý: {request.handledBy.fullName}</span>}
-      </div>
-      <DataRequestInfo request={request} downloadable={false} />
-
-      {own && (status === 'NEW' || status === 'PROCESSING') && (
-        <p className="rounded-xl bg-soft p-4 text-[16px] font-bold">
-          Đây là yêu cầu của chính bạn. Cần một thành viên Ban Chủ nhiệm khác xử lý.
-        </p>
-      )}
+    <div>
+      <AdminPanel
+        actions={<>
       {!own && status === 'NEW' && (
-        <div>
+        <div className="flex flex-wrap gap-2">
           <Button type="button" onClick={() => setAction('start')}>
             Nhận xử lý
           </Button>
         </div>
       )}
-      {!own && status === 'PROCESSING' && (
-        <section className="flex flex-col gap-5">
-          {type === 'CORRECTION' && (
-            <label className={labelClass}>
-              kết quả xử lý (sửa dữ liệu ở trang thành viên trước, rồi ghi đã sửa gì)
-              <textarea
-                className={`${inputClass} min-h-28 resize-y`}
-                value={result}
-                maxLength={1000}
-                onChange={(event) => setResult(event.target.value)}
-              />
-            </label>
-          )}
-          <div className="flex flex-wrap gap-3">
+          {!own && status === 'PROCESSING' && (
+          <div className="admin-actions">
             {type === 'CORRECTION' && (
               <Button type="button" disabled={result.trim() === ''} onClick={() => setAction('complete')}>
                 Hoàn thành
@@ -165,6 +130,39 @@ function Detail({ request, path, onChanged }: { request: AdminDataRequest; path:
               Từ chối
             </Button>
           </div>
+          )}
+        </>}
+        filters={<>
+        <DataRequestBadge status={status} admin />
+        <h1 className="admin-title"><Link className="hover:underline" to={`/admin/members/${requester.id}`}>
+          {requester.fullName}
+          {requester.studentId && ` · ${requester.studentId}`}
+        </Link></h1>
+        {request.handledBy && <span className="text-muted">Người xử lý: {request.handledBy.fullName}</span>}
+        </>}
+      >
+      <DataRequestInfo request={request} downloadable={false} admin />
+      </AdminPanel>
+
+      {own && (status === 'NEW' || status === 'PROCESSING') && (
+        <p className="admin-note admin-note-gold">
+          Đây là yêu cầu của chính bạn. Cần một thành viên Ban Chủ nhiệm khác xử lý.
+        </p>
+      )}
+      {!own && status === 'PROCESSING' && type === 'CORRECTION' && (
+        <section className="admin-panel admin-body flex flex-col gap-3">
+          {type === 'CORRECTION' && (
+            <label className={labelClass}>
+              kết quả xử lý (sửa dữ liệu ở trang thành viên trước, rồi ghi đã sửa gì)
+              <textarea
+                className={`${inputClass} min-h-28 resize-y`}
+                value={result}
+                maxLength={1000}
+                onChange={(event) => setResult(event.target.value)}
+              />
+            </label>
+          )}
+
         </section>
       )}
 

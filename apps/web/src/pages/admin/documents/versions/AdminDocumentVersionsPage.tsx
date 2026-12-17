@@ -1,6 +1,8 @@
 import { useState } from 'react'
-import { Link, useParams } from 'react-router-dom'
+import { useParams } from 'react-router-dom'
 
+import { AdminPanel } from '../../../../components/AdminPanel'
+import { buttonClass } from '../../../../components/buttonClass'
 import { AsyncState } from '../../../../components/AsyncState'
 import { Button } from '../../../../components/Button'
 import { ConfirmDialog } from '../../../../components/ConfirmDialog'
@@ -34,28 +36,25 @@ export function AdminDocumentVersionsPage() {
       <AsyncState loading={document.loading || versions.loading} error={document.error ?? versions.error} empty={!document.data} emptyText="Không tìm thấy tài liệu." onRetry={() => { document.reload(); versions.reload() }}>
         {document.data && <>
           <Seo title={`Phiên bản · ${document.data.title}`} description="Lịch sử phiên bản tài liệu nội bộ APC." path={`/admin/documents/${id}/versions`} robots="noindex, nofollow" />
-          <p className="mt-5 font-code text-xs font-bold uppercase text-apc-blue">lịch sử tệp</p>
-          <h1 className="admin-title">Các phiên bản · {document.data.title}</h1>
-          <div className="mt-7">
+          <AdminPanel filters={<h1 className="admin-title">Các phiên bản · {document.data.title}</h1>}>
             <AsyncState loading={versions.loading} error={versions.error} empty={items.length === 0} emptyText="Tài liệu chưa có phiên bản." onRetry={versions.reload}>
-              <div className="divide-y-2 divide-ink/20 border-y-2 border-ink/20">
+              <div className="admin-scroll"><table className="admin-table"><thead><tr><th>Phiên bản</th><th>Thao tác</th></tr></thead><tbody>
                 {items.map((version) => (
-                  <article key={version.id} className="flex flex-col justify-between gap-4 py-5 sm:flex-row sm:items-center">
+                  <tr key={version.id}><td>
                     <div>
                       <h2 className="font-display text-lg font-extrabold">Phiên bản {version.versionNumber}{version.isCurrent ? ' · hiện hành' : ''}</h2>
                       <p className="mt-1 text-sm text-muted">{version.storedFile.originalName} · {fileSize(version.storedFile.size)} · {version.storedFile.scanStatus === 'CLEAN' ? 'Đã quét sạch' : 'Đang cách ly'}</p>
                       <p className="mt-1 text-xs text-muted">Tải lên bởi {version.uploadedBy.fullName} · {formatDateTime(version.createdAt)}</p>
                     </div>
-                    <div className="flex flex-wrap gap-3">
-                      {version.storedFile.scanStatus === 'CLEAN' && <a className="inline-flex min-h-12 items-center rounded-xl bg-paper px-5 font-bold text-apc-blue shadow-[inset_0_0_0_2px_#081F3D]" href={`/api/portal/documents/${id}/versions/${version.id}/download`}>Tải bản này</a>}
+                    </td><td><div className="flex flex-wrap gap-2">
+                      {version.storedFile.scanStatus === 'CLEAN' && <a className={buttonClass('outline')} href={`/api/portal/documents/${id}/versions/${version.id}/download`}>Tải bản này</a>}
                       {!version.isCurrent && <Button type="button" variant="outline" onClick={() => setRestoreVersion(version)}>Khôi phục bản này</Button>}
                     </div>
-                  </article>
+                  </td></tr>
                 ))}
-              </div>
+              </tbody></table></div>
             </AsyncState>
-          </div>
-          <Link to={`/admin/documents/${id}`} className="mt-8 inline-flex font-bold text-apc-blue hover:underline">← Trở về tài liệu</Link>
+          </AdminPanel>
           <ConfirmDialog
             open={!!restoreVersion}
             title="Khôi phục phiên bản?"

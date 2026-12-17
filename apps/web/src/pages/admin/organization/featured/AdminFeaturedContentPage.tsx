@@ -4,7 +4,7 @@ import { useNavigate } from 'react-router-dom'
 import { AsyncState } from '../../../../components/AsyncState'
 import { Button } from '../../../../components/Button'
 import { buttonClass } from '../../../../components/buttonClass'
-import { PageHero } from '../../../../components/PageHero'
+import { AdminPanel } from '../../../../components/AdminPanel'
 import { useApi } from '../../../../hooks/useApi'
 import { api, ApiError } from '../../../../lib/api'
 import { formatDate } from '../../../../lib/format'
@@ -14,14 +14,10 @@ export function AdminFeaturedContentPage() {
   const { data, loading, error, reload } = useApi<FeaturedContentData>('/admin/organization/featured-content')
 
   return (
-    <div className="min-h-screen bg-soft pb-16">
-      <PageHero
-        comment="cấu hình tổ chức"
-        title="Nội dung nổi bật trang chủ"
-        lede="Chọn tin tức, sự kiện và dự án nổi bật hiển thị trên trang chủ (FLOW-24, ORG-04, QĐ-4). Khối chưa chọn sẽ tự động hiển thị mục mới nhất đang công khai."
-      />
+    <div >
+      <h1 className="sr-only">N?i dung n?i b?t trang ch?</h1>
 
-      <div className="mx-auto mt-8 max-w-container-max px-4 md:px-8">
+      <div >
         <AsyncState loading={loading} error={error} empty={!data} onRetry={reload}>
           {data && <FeaturedContentForm initial={data} reload={reload} />}
         </AsyncState>
@@ -100,22 +96,18 @@ function FeaturedContentForm({
     <form onSubmit={handleSubmit}>
       {statusMessage && (
         <div
-          className={`mb-6 rounded-xl border-2 p-4 font-bold ${
-            statusMessage.type === 'success'
-              ? 'border-ink bg-apc-gold text-ink'
-              : 'border-apc-red bg-apc-red/10 text-apc-red'
-          }`}
+          className={`admin-note ${statusMessage.type === 'success' ? '' : 'admin-note-red'}`}
         >
           {statusMessage.text}
         </div>
       )}
 
-      <div className="space-y-8">
+      <div className="grid items-start gap-2 xl:grid-cols-3">
         {/* 1. Tin tức nổi bật */}
-        <div className="rounded-2xl border-2 border-ink bg-paper p-6 md:p-8">
-          <div className="flex flex-wrap items-center justify-between gap-4 border-b-2 border-ink pb-4">
+        <AdminPanel><div className="admin-body">
+          <div className="flex flex-wrap items-center justify-between gap-2">
             <div>
-              <h3 className="font-display text-xl font-bold">1. Tin tức nổi bật trên trang chủ</h3>
+              <h3 className="text-base font-bold">1. Tin tức nổi bật trên trang chủ</h3>
               <p className="font-sans text-sm text-ink/75">
                 Chọn tối đa 3 bài viết công khai để ghim. Nếu không chọn, trang chủ sẽ hiển thị 3 bài viết mới nhất.
               </p>
@@ -123,7 +115,7 @@ function FeaturedContentForm({
             <span className="font-code text-sm font-bold">Đã chọn: {selectedPosts.length}/3</span>
           </div>
 
-          <div className="mt-4 divide-y divide-ink/20">
+          <div className="mt-2 divide-y divide-[#d5dde8]">
             {initial.candidates.posts.length === 0 ? (
               <p className="py-4 text-center font-code text-sm text-ink/60">Không có bài viết công khai nào.</p>
             ) : (
@@ -132,8 +124,8 @@ function FeaturedContentForm({
                 return (
                   <label
                     key={post.id}
-                    className={`flex cursor-pointer items-center justify-between py-3 transition-colors ${
-                      isSelected ? '-mx-3 rounded-lg bg-apc-gold/20 px-3' : ''
+                    className={`flex cursor-pointer items-center justify-between py-2 transition-colors ${
+                      isSelected ? 'bg-soft' : ''
                     }`}
                   >
                     <div className="flex items-center gap-3">
@@ -152,7 +144,7 @@ function FeaturedContentForm({
                       </div>
                     </div>
                     {isSelected && (
-                      <span className="rounded-full bg-apc-blue/10 px-2.5 py-0.5 font-code text-xs font-bold text-apc-blue">
+                      <span className="admin-badge admin-badge-blue">
                         Nổi bật
                       </span>
                     )}
@@ -161,13 +153,13 @@ function FeaturedContentForm({
               })
             )}
           </div>
-        </div>
+        </div></AdminPanel>
 
         {/* 2. Sự kiện nổi bật */}
-        <div className="rounded-2xl border-2 border-ink bg-paper p-6 md:p-8">
-          <div className="flex flex-wrap items-center justify-between gap-4 border-b-2 border-ink pb-4">
+        <AdminPanel><div className="admin-body">
+          <div className="flex flex-wrap items-center justify-between gap-2">
             <div>
-              <h3 className="font-display text-xl font-bold">2. Sự kiện nổi bật trên trang chủ</h3>
+              <h3 className="text-base font-bold">2. Sự kiện nổi bật trên trang chủ</h3>
               <p className="font-sans text-sm text-ink/75">
                 Chọn tối đa 3 sự kiện công khai để ghim. Nếu không chọn, trang chủ sẽ hiển thị 3 sự kiện sắp diễn ra gần
                 nhất.
@@ -176,7 +168,7 @@ function FeaturedContentForm({
             <span className="font-code text-sm font-bold">Đã chọn: {selectedEvents.length}/3</span>
           </div>
 
-          <div className="mt-4 divide-y divide-ink/20">
+          <div className="mt-2 divide-y divide-[#d5dde8]">
             {initial.candidates.events.length === 0 ? (
               <p className="py-4 text-center font-code text-sm text-ink/60">Không có sự kiện công khai nào.</p>
             ) : (
@@ -185,8 +177,8 @@ function FeaturedContentForm({
                 return (
                   <label
                     key={evt.id}
-                    className={`flex cursor-pointer items-center justify-between py-3 transition-colors ${
-                      isSelected ? '-mx-3 rounded-lg bg-apc-gold/20 px-3' : ''
+                    className={`flex cursor-pointer items-center justify-between py-2 transition-colors ${
+                      isSelected ? 'bg-soft' : ''
                     }`}
                   >
                     <div className="flex items-center gap-3">
@@ -205,7 +197,7 @@ function FeaturedContentForm({
                       </div>
                     </div>
                     {isSelected && (
-                      <span className="rounded-full bg-apc-blue/10 px-2.5 py-0.5 font-code text-xs font-bold text-apc-blue">
+                      <span className="admin-badge admin-badge-blue">
                         Nổi bật
                       </span>
                     )}
@@ -214,13 +206,13 @@ function FeaturedContentForm({
               })
             )}
           </div>
-        </div>
+        </div></AdminPanel>
 
         {/* 3. Dự án nổi bật */}
-        <div className="rounded-2xl border-2 border-ink bg-paper p-6 md:p-8">
-          <div className="flex flex-wrap items-center justify-between gap-4 border-b-2 border-ink pb-4">
+        <AdminPanel><div className="admin-body">
+          <div className="flex flex-wrap items-center justify-between gap-2">
             <div>
-              <h3 className="font-display text-xl font-bold">3. Dự án nổi bật trên trang chủ</h3>
+              <h3 className="text-base font-bold">3. Dự án nổi bật trên trang chủ</h3>
               <p className="font-sans text-sm text-ink/75">
                 Chọn tối đa 3 dự án công bố để ghim vào khung ảnh chính. Nếu không chọn, trang chủ sẽ hiển thị các dự án
                 mới nhất.
@@ -229,7 +221,7 @@ function FeaturedContentForm({
             <span className="font-code text-sm font-bold">Đã chọn: {selectedProjects.length}/3</span>
           </div>
 
-          <div className="mt-4 divide-y divide-ink/20">
+          <div className="mt-2 divide-y divide-[#d5dde8]">
             {initial.candidates.projects.length === 0 ? (
               <p className="py-4 text-center font-code text-sm text-ink/60">Không có dự án công bố nào.</p>
             ) : (
@@ -238,8 +230,8 @@ function FeaturedContentForm({
                 return (
                   <label
                     key={proj.id}
-                    className={`flex cursor-pointer items-center justify-between py-3 transition-colors ${
-                      isSelected ? '-mx-3 rounded-lg bg-apc-gold/20 px-3' : ''
+                    className={`flex cursor-pointer items-center justify-between py-2 transition-colors ${
+                      isSelected ? 'bg-soft' : ''
                     }`}
                   >
                     <div className="flex items-center gap-3">
@@ -257,7 +249,7 @@ function FeaturedContentForm({
                       </div>
                     </div>
                     {isSelected && (
-                      <span className="rounded-full bg-apc-blue/10 px-2.5 py-0.5 font-code text-xs font-bold text-apc-blue">
+                      <span className="admin-badge admin-badge-blue">
                         Nổi bật
                       </span>
                     )}
@@ -266,10 +258,10 @@ function FeaturedContentForm({
               })
             )}
           </div>
-        </div>
+        </div></AdminPanel>
       </div>
 
-      <div className="mt-8 flex flex-wrap items-center justify-end gap-4 border-t-2 border-ink pt-6">
+      <div className="admin-actions">
         <button
           className={buttonClass('outline')}
           type="button"

@@ -2,6 +2,7 @@ import { useState, type FormEvent } from 'react'
 import { Link, useNavigate } from 'react-router-dom'
 
 import { Button } from '../../../components/Button'
+import { AdminPanel } from '../../../components/AdminPanel'
 import { AsyncState } from '../../../components/AsyncState'
 import { buttonClass } from '../../../components/buttonClass'
 import { FileUpload } from '../../../components/FileUpload'
@@ -26,7 +27,7 @@ const AUDIENCE_OPTIONS: EventAudience[] = ['PUBLIC', 'CLUB', 'DEPARTMENT']
  * slug tự sinh từ tiêu đề. Thời gian và trường bắt buộc được kiểm ngay trên form qua
  * `validateEventForm` (eventForm.ts), khớp `eventCreateSchema` của API — sai bước API vẫn chặn 422.
  *
- * Phân quyền (EVT-02): BOARD chọn được ban nào hoặc bỏ trống cho sự kiện toàn CLB; quản lý ban
+ * Phân quyền: BOARD chọn được ban nào hoặc bỏ trống cho sự kiện toàn CLB; quản lý ban
  * bị khóa vào đúng ban mình đang quản lý (một ban) hoặc chọn trong các ban mình quản lý (nhiều ban).
  * Sự kiện đối tượng "Nội bộ ban" bắt buộc chọn ban cụ thể, kể cả với BOARD.
  * Danh sách ban lấy từ /public/about — API chỉ trả ban ACTIVE nên ban ARCHIVED không xuất hiện.
@@ -142,22 +143,23 @@ export function AdminEventNewPage() {
   return (
     <main>
 
-      <h1 className="admin-title">Tạo sự kiện mới</h1>
+      <h1 className="sr-only">Tạo sự kiện mới</h1>
       <p className="mt-3 text-sm text-muted">
         Sự kiện mới luôn ở trạng thái <b>Bản nháp</b>, chỉ người quản trị xem được; công bố sau ở trang chi tiết.
       </p>
 
       {errorMessage && (
-        <div role="alert" className="mt-6 rounded-xl bg-apc-red-pale p-4 font-bold text-apc-red">
+        <div role="alert" className="admin-note admin-note-red">
           {errorMessage}
         </div>
       )}
 
       {/* noValidate: dùng thông báo lỗi riêng của form thay vì bong bóng mặc định của trình duyệt. */}
-      <form onSubmit={handleSubmit} noValidate className="mt-8 space-y-8">
+      <form onSubmit={handleSubmit} noValidate className="space-y-2">
         {/* 1. Nội dung — khối màu đặc, không viền (DESIGN.md) */}
-        <section className="space-y-5 rounded-xl bg-soft p-6">
-          <h2 className="text-lg font-bold text-on-surface">1. Nội dung sự kiện</h2>
+        <AdminPanel>
+          <h2 className="admin-h2">Nội dung sự kiện</h2>
+          <div className="admin-body space-y-3">
 
           <label className={labelClass}>
             Tiêu đề *
@@ -188,7 +190,7 @@ export function AdminEventNewPage() {
             <InlineError message={errors.description} />
           </label>
 
-          <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
+          <div className="admin-form">
             <label className={labelClass}>
               Loại sự kiện *
               <select className={inputClass} value={eventType} onChange={(e) => setEventType(e.target.value)}>
@@ -219,7 +221,7 @@ export function AdminEventNewPage() {
           <div>
             <p className={labelClass}>Ảnh bìa</p>
             {coverImageUrl && (
-              <img src={coverImageUrl} alt="Ảnh bìa đã chọn" className="mt-2 max-h-48 w-auto rounded-xl object-contain" />
+              <img src={coverImageUrl} alt="Ảnh bìa đã chọn" className="mt-2 max-h-48 w-auto rounded-md object-contain" />
             )}
             <div className="mt-2">
               <FileUpload
@@ -229,13 +231,15 @@ export function AdminEventNewPage() {
               />
             </div>
           </div>
-        </section>
+        </div>
+        </AdminPanel>
 
         {/* 2. Thời gian, địa điểm, liên hệ */}
-        <section className="space-y-5 rounded-xl bg-soft p-6">
-          <h2 className="text-lg font-bold text-on-surface">2. Thời gian và địa điểm</h2>
+        <AdminPanel>
+          <h2 className="admin-h2">Thời gian và địa điểm</h2>
+          <div className="admin-body space-y-3">
 
-          <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
+          <div className="admin-form">
             <label className={labelClass}>
               Bắt đầu *
               <input
@@ -262,7 +266,7 @@ export function AdminEventNewPage() {
             </label>
           </div>
 
-          <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
+          <div className="admin-form">
             <label className={labelClass}>
               Địa điểm
               <input
@@ -328,18 +332,20 @@ export function AdminEventNewPage() {
               <InlineError message={errors.departmentId} />
               {departmentLocked && (
                 <span className="font-body text-[15px] text-muted">
-                  Đã gán sẵn theo ban bạn đang quản lý (EVT-02).
+                  Đã gán sẵn theo ban bạn đang quản lý.
                 </span>
               )}
             </label>
           </AsyncState>
-        </section>
+        </div>
+        </AdminPanel>
 
         {/* 3. Đăng ký */}
-        <section className="space-y-5 rounded-xl bg-soft p-6">
-          <h2 className="text-lg font-bold text-on-surface">3. Cửa sổ đăng ký</h2>
+        <AdminPanel>
+          <h2 className="admin-h2">Cửa sổ đăng ký</h2>
+          <div className="admin-body space-y-3">
 
-          <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
+          <div className="admin-form">
             <label className={labelClass}>
               Mở đăng ký
               <input
@@ -363,7 +369,7 @@ export function AdminEventNewPage() {
           </div>
           <p className="text-sm text-muted">Bỏ trống nếu sự kiện không nhận đăng ký qua hệ thống.</p>
 
-          <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
+          <div className="admin-form">
             <label className={labelClass}>
               Sức chứa
               <input
@@ -377,7 +383,7 @@ export function AdminEventNewPage() {
               />
               <InlineError message={errors.capacity} />
             </label>
-            <label className="flex cursor-pointer items-start gap-3 rounded-xl bg-paper p-4">
+            <label className="flex cursor-pointer items-start gap-3 rounded-md bg-paper p-4">
               <input
                 type="checkbox"
                 disabled={audience !== 'PUBLIC'}
@@ -388,14 +394,15 @@ export function AdminEventNewPage() {
               <span className="text-sm text-ink">
                 <b>Cho phép khách đăng ký</b>
                 <span className="mt-1 block text-xs text-muted">
-                  Chỉ áp dụng cho sự kiện Công khai (EVT-02); nội bộ ban hay toàn CLB thì chỉ thành viên đăng ký.
+                  Chỉ áp dụng cho sự kiện Công khai; nội bộ ban hay toàn CLB thì chỉ thành viên đăng ký.
                 </span>
               </span>
             </label>
           </div>
-        </section>
+        </div>
+        </AdminPanel>
 
-        <div className="flex items-center justify-end gap-3 pt-4">
+        <div className="admin-actions">
           <Link to="/admin/events" className={buttonClass('outline')}>
             Hủy bỏ
           </Link>

@@ -1,5 +1,6 @@
 import { useState } from 'react'
 
+import { AdminPanel } from '../../../components/AdminPanel'
 import { AsyncState } from '../../../components/AsyncState'
 import { Button } from '../../../components/Button'
 import { ConfirmDialog, type ConfirmValues } from '../../../components/ConfirmDialog'
@@ -37,22 +38,22 @@ export function TwoFactorResetQueue() {
   }
 
   return (
-    <section aria-labelledby="two-factor-resets" className="flex flex-col gap-3">
-      <h2 id="two-factor-resets" className="font-display text-[24px] font-extrabold">Khôi phục 2 lớp đang chờ</h2>
+    <AdminPanel>
+      <h2 id="two-factor-resets" className="admin-h2">Khôi phục 2 lớp đang chờ</h2>
       {done && (
-        <p role="status" className="rounded-xl bg-apc-blue-pale px-4 py-3 text-[15px] font-bold text-apc-blue">
+        <p role="status" className="admin-note">
           {done}
         </p>
       )}
       <AsyncState loading={resets.loading} error={resets.error} empty={false} onRetry={resets.reload}>
         {resets.data?.items.length === 0 ? (
-          <p className="text-muted">Không có yêu cầu khôi phục nào đang chờ.</p>
+          <p className="admin-body text-muted">Không có yêu cầu khôi phục nào đang chờ.</p>
         ) : (
-          <ul className="flex flex-col divide-y-2 divide-ink/10 border-y-2 border-ink">
+          <div className="admin-scroll"><table className="admin-table"><thead><tr><th>Y?u c?u</th><th>Thao t?c / tr?ng th?i</th></tr></thead><tbody>
             {resets.data?.items.map((reset) => {
               const involved = reset.user.id === user?.id || reset.requestedBy.id === user?.id
               return (
-                <li key={reset.id} className="flex flex-wrap items-center justify-between gap-3 py-4">
+                <tr key={reset.id}><td>
                   <span className="min-w-0 break-words">
                     <span className="block font-bold">
                       {reset.user.fullName} ({reset.user.username})
@@ -61,7 +62,7 @@ export function TwoFactorResetQueue() {
                       {reset.requestedBy.fullName} xác nhận danh tính lúc {formatDateTime(reset.createdAt)} · {reset.identityCheck}
                     </span>
                   </span>
-                  <span className="flex flex-wrap gap-2">
+                  </td><td><span className="flex flex-wrap gap-2">
                     {tech && !involved && <Button onClick={() => setAction({ kind: 'execute', reset })}>Thực hiện khôi phục</Button>}
                     {tech && involved && <span className="text-[14px] text-muted">Yêu cầu liên quan đến chính bạn: cần người khác thực hiện.</span>}
                     {board && (
@@ -70,10 +71,10 @@ export function TwoFactorResetQueue() {
                       </Button>
                     )}
                   </span>
-                </li>
+                </td></tr>
               )
             })}
-          </ul>
+          </tbody></table></div>
         )}
       </AsyncState>
 
@@ -99,6 +100,6 @@ export function TwoFactorResetQueue() {
           resets.reload()
         }}
       />
-    </section>
+    </AdminPanel>
   )
 }

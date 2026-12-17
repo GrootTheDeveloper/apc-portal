@@ -1,6 +1,10 @@
 import { type FormEvent, useState } from 'react'
 import { Link, useParams } from 'react-router-dom'
 
+import { AdminPanel } from '../../../../components/AdminPanel'
+import { AdminModal } from '../../../../components/AdminModal'
+import { buttonClass } from '../../../../components/buttonClass'
+import { ROLE_STATUS_LABEL, type RoleStatus } from '../../accounts/accountTypes'
 import { AsyncState } from '../../../../components/AsyncState'
 import { Button } from '../../../../components/Button'
 import { ConfirmDialog } from '../../../../components/ConfirmDialog'
@@ -20,7 +24,6 @@ import {
   ROLE_LABEL,
 } from '../members.types'
 
-type TabKey = 'profile' | 'organization' | 'activity'
 
 function MemberEditForm({
   detail,
@@ -114,25 +117,24 @@ function MemberEditForm({
   }
 
   return (
-    <div className="bg-white p-6 rounded-lg border border-neutral-200">
-      <h2 className="text-lg font-semibold text-neutral-900 mb-4">
-        Cập nhật ban, trạng thái và thông tin quản lý (BOARD)
-      </h2>
+    <AdminPanel>
+      <h1 className="sr-only">Sửa thành viên</h1>
 
       {errorMessage && (
-        <div className="mb-4 p-3 bg-rose-50 border border-rose-200 text-rose-800 text-sm rounded">
+        <div className="admin-note admin-note-red">
           {errorMessage}
         </div>
       )}
 
       {successMessage && (
-        <div className="mb-4 p-3 bg-emerald-50 border border-emerald-200 text-emerald-800 text-sm rounded">
+        <div className="admin-note">
           {successMessage}
         </div>
       )}
 
-      <form onSubmit={handleFormSubmit} className="space-y-4">
-        <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+      <form onSubmit={handleFormSubmit}>
+        <div className="admin-body">
+        <div className="admin-form">
           <div>
             <label className={labelClass}>Mã số sinh viên (MSSV)</label>
             <input
@@ -144,7 +146,7 @@ function MemberEditForm({
               disabled={pending}
             />
             {fieldIssueMap.studentId && (
-              <p className="text-xs text-rose-600 mt-1">{fieldIssueMap.studentId[0]}</p>
+              <p className="text-xs text-apc-red mt-1">{fieldIssueMap.studentId[0]}</p>
             )}
           </div>
 
@@ -159,7 +161,7 @@ function MemberEditForm({
               disabled={pending}
             />
             {fieldIssueMap.email && (
-              <p className="text-xs text-rose-600 mt-1">{fieldIssueMap.email[0]}</p>
+              <p className="text-xs text-apc-red mt-1">{fieldIssueMap.email[0]}</p>
             )}
           </div>
 
@@ -178,8 +180,8 @@ function MemberEditForm({
                 </option>
               ))}
             </select>
-            <p className="text-xs text-neutral-500 mt-1">
-              Chú ý: Đổi sang ban khác sẽ tự động thu hồi vai trò Quản lý ban cũ nếu có (RP-08).
+            <p className="text-xs text-muted mt-1">
+              Chú ý: Đổi sang ban khác sẽ tự động thu hồi vai trò Quản lý ban cũ nếu có.
             </p>
           </div>
 
@@ -207,7 +209,7 @@ function MemberEditForm({
               )}
             </select>
             {detail.organization.memberStatus === 'LEFT' && (
-              <p className="text-xs text-neutral-500 mt-1">
+              <p className="text-xs text-muted mt-1">
                 Thành viên đã ngừng tham gia không thể kích hoạt lại.
               </p>
             )}
@@ -216,7 +218,7 @@ function MemberEditForm({
 
         <div>
           <label className={labelClass}>
-            Lý do thay đổi <span className="text-rose-500">*</span>
+            Lý do thay đổi <span className="text-apc-red">*</span>
           </label>
           <textarea
             className={inputClass}
@@ -228,11 +230,12 @@ function MemberEditForm({
             disabled={pending}
           />
           {fieldIssueMap.reason && (
-            <p className="text-xs text-rose-600 mt-1">{fieldIssueMap.reason[0]}</p>
+            <p className="text-xs text-apc-red mt-1">{fieldIssueMap.reason[0]}</p>
           )}
         </div>
 
-        <div className="flex justify-end gap-2 pt-2">
+        </div>
+        <div className="admin-actions">
           <Button type="button" variant="outline" onClick={resetForm} disabled={pending}>
             Khôi phục
           </Button>
@@ -247,17 +250,17 @@ function MemberEditForm({
         open={confirmLeftOpen}
         title="Xác nhận chuyển sang Ngừng tham gia"
         description={
-          <div className="space-y-2 text-sm text-neutral-700">
-            <p className="font-semibold text-rose-700">
+          <div className="space-y-2 text-sm text-muted">
+            <p className="font-semibold text-apc-red">
               Cảnh báo: Hành động này có tính chất vĩnh viễn và không thể hoàn tác!
             </p>
             <p>
               Khi thành viên chuyển sang <strong>Ngừng tham gia</strong>:
             </p>
             <ul className="list-disc pl-5 space-y-1">
-              <li>Tài khoản sẽ lập tức chuyển sang trạng thái <strong>Ngừng hoạt động (INACTIVE)</strong>.</li>
+              <li>Tài khoản sẽ lập tức chuyển sang trạng thái <strong>Ngừng hoạt động</strong>.</li>
               <li>Toàn bộ phiên đăng nhập trên mọi thiết bị sẽ bị thu hồi ngay lập tức (đăng xuất).</li>
-              <li>Mọi vai trò quản lý và đặc quyền của người này sẽ bị thu hồi vĩnh viễn (`REVOKED`).</li>
+              <li>Mọi vai trò quản lý và đặc quyền của người này sẽ bị thu hồi vĩnh viễn.</li>
               <li>Hồ sơ lịch sử tham gia sự kiện vẫn được giữ lại.</li>
             </ul>
           </div>
@@ -277,7 +280,7 @@ function MemberEditForm({
         }}
         onClose={() => setConfirmLeftOpen(false)}
       />
-    </div>
+    </AdminPanel>
   )
 }
 
@@ -285,168 +288,78 @@ export function AdminMemberDetailPage() {
   const { id } = useParams<{ id: string }>()
   const { user } = useAuth()
   const isBoard = hasRole(user, 'BOARD')
-
-  const [activeTab, setActiveTab] = useState<TabKey>('profile')
+  const [editing, setEditing] = useState(false)
   const memberApi = useApi<MemberDetail>(id ? `/admin/members/${id}` : null)
   const departmentsApi = useApi<{ id: string; name: string }[]>(isBoard ? '/admin/accounts/departments' : null)
-
   const detail = memberApi.data
 
   return (
-    <div className="space-y-6">
-
-      <AsyncState
-        loading={memberApi.loading}
-        error={memberApi.error}
-        empty={!detail}
-        emptyText="Không tìm thấy thông tin thành viên."
-        onRetry={memberApi.reload}
-      >
-        {detail && (
-          <div className="space-y-6">
-            {/* Header chi tiết */}
-            <div className="bg-white p-6 rounded-lg border border-neutral-200 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
-              <div className="flex items-center gap-4">
-                {detail.profile.avatarUrl ? (
-                  <img
-                    src={detail.profile.avatarUrl}
-                    alt={detail.profile.fullName}
-                    className="w-16 h-16 rounded-full object-cover bg-neutral-100"
-                  />
-                ) : (
-                  <div className="w-16 h-16 rounded-full bg-neutral-200 flex items-center justify-center font-bold text-xl text-neutral-600">
-                    {detail.profile.fullName.charAt(0).toUpperCase()}
-                  </div>
-                )}
-                <div>
-                  <h1 className="admin-title">{detail.profile.fullName}</h1>
-                  <div className="text-sm text-neutral-500 font-mono">
-                    MSSV: {detail.profile.studentId || 'Chưa cập nhật'}
-                  </div>
-                  <div className="flex flex-wrap gap-2 mt-2">
-                    <span
-                      className={`inline-block px-2.5 py-0.5 text-xs font-medium rounded ${
-                        detail.organization.memberStatus === 'ACTIVE'
-                          ? 'bg-emerald-100 text-emerald-800'
-                          : detail.organization.memberStatus === 'PAUSED'
-                            ? 'bg-amber-100 text-amber-800'
-                            : 'bg-neutral-200 text-neutral-700'
-                      }`}
-                    >
-                      {MEMBER_STATUS_LABEL[detail.organization.memberStatus]}
-                    </span>
-                    <span className="inline-block px-2.5 py-0.5 text-xs font-medium rounded bg-neutral-100 text-neutral-800">
-                      {detail.organization.department?.name || 'Chưa vào ban'}
-                    </span>
-                  </div>
-                </div>
+    <main>
+      <AsyncState loading={memberApi.loading} error={memberApi.error} empty={!detail} emptyText="Không tìm thấy thông tin thành viên." onRetry={memberApi.reload}>
+        {detail && <div className="grid items-start gap-2 lg:grid-cols-[320px_minmax(0,1fr)]">
+          <AdminPanel>
+            <div className="admin-body">
+              <div className="flex items-center gap-3 mb-3">
+                {detail.profile.avatarUrl ? <img src={detail.profile.avatarUrl} alt={detail.profile.fullName} className="h-14 w-14 rounded-md object-cover" /> : <div aria-hidden className="grid h-14 w-14 shrink-0 place-items-center rounded-md bg-soft font-bold">{detail.profile.fullName.charAt(0).toUpperCase()}</div>}
+                <h1 className="admin-title">{detail.profile.fullName}</h1>
               </div>
-
-              <div className="flex items-center gap-2">
-                <Link
-                  to="/admin/members"
-                  className="text-sm text-neutral-600 hover:text-neutral-900 px-3 py-1.5 rounded border border-neutral-300"
-                >
-                  ← Quay lại danh sách
-                </Link>
-              </div>
-            </div>
-
-            {/* Tabs navigation */}
-            <div className="border-b border-neutral-200 flex gap-4">
-              <button
-                type="button"
-                className={`pb-3 text-sm font-medium border-b-2 transition-colors ${
-                  activeTab === 'profile'
-                    ? 'border-neutral-900 text-neutral-900'
-                    : 'border-transparent text-neutral-500 hover:text-neutral-700'
-                }`}
-                onClick={() => setActiveTab('profile')}
-              >
-                Hồ sơ quản lý
-              </button>
-              <button
-                type="button"
-                className={`pb-3 text-sm font-medium border-b-2 transition-colors ${
-                  activeTab === 'organization'
-                    ? 'border-neutral-900 text-neutral-900'
-                    : 'border-transparent text-neutral-500 hover:text-neutral-700'
-                }`}
-                onClick={() => setActiveTab('organization')}
-              >
-                Ban và trạng thái
-              </button>
-              <button
-                type="button"
-                className={`pb-3 text-sm font-medium border-b-2 transition-colors ${
-                  activeTab === 'activity'
-                    ? 'border-neutral-900 text-neutral-900'
-                    : 'border-transparent text-neutral-500 hover:text-neutral-700'
-                }`}
-                onClick={() => setActiveTab('activity')}
-              >
-                Lịch sử hoạt động
-              </button>
-            </div>
-
-            {/* Tab 1: Hồ sơ quản lý */}
-            {activeTab === 'profile' && (
-              <div className="bg-white p-6 rounded-lg border border-neutral-200">
-                <h2 className="text-lg font-semibold text-neutral-900 mb-4">Thông tin cá nhân & tài khoản</h2>
-                <dl className="grid grid-cols-1 sm:grid-cols-2 gap-x-6 gap-y-4 text-sm">
+              <dl className="mb-2 grid gap-2 [&>div]:flex [&>div]:justify-between [&>div]:gap-2 [&_dt]:text-muted [&_dd]:text-right">
+                <div><dt>Trạng thái</dt><dd><span className={`admin-badge ${detail.organization.memberStatus === 'ACTIVE' ? 'admin-badge-blue' : detail.organization.memberStatus === 'PAUSED' ? 'admin-badge-gold' : ''}`}>{MEMBER_STATUS_LABEL[detail.organization.memberStatus]}</span></dd></div>
+                <div><dt>Ban</dt><dd>{detail.organization.department?.name || 'Chưa vào ban'}</dd></div>
+              </dl>
+                <dl className="grid gap-2 [&>div]:grid [&>div]:grid-cols-[110px_minmax(0,1fr)] [&>div]:gap-2 [&_dt]:text-muted [&_dd]:break-words [&_dd]:text-right">
                   <div>
-                    <dt className="text-neutral-500">Họ và tên</dt>
-                    <dd className="font-medium text-neutral-900 mt-1">{detail.profile.fullName}</dd>
+                    <dt className="text-muted">Họ và tên</dt>
+                    <dd className="text-ink">{detail.profile.fullName}</dd>
                   </div>
                   <div>
-                    <dt className="text-neutral-500">Mã số sinh viên (MSSV)</dt>
-                    <dd className="font-medium text-neutral-900 mt-1">{detail.profile.studentId || '—'}</dd>
+                    <dt className="text-muted">Mã số sinh viên (MSSV)</dt>
+                    <dd className="text-ink">{detail.profile.studentId || '—'}</dd>
                   </div>
                   <div>
-                    <dt className="text-neutral-500">Email tài khoản (nhận thông báo hệ thống)</dt>
-                    <dd className="font-medium text-neutral-900 mt-1">{detail.profile.email}</dd>
+                    <dt className="text-muted">Email tài khoản (nhận thông báo hệ thống)</dt>
+                    <dd className="text-ink">{detail.profile.email}</dd>
                   </div>
                   <div>
-                    <dt className="text-neutral-500">Email liên hệ (thành viên tự cập nhật)</dt>
-                    <dd className="font-medium text-neutral-900 mt-1">{detail.profile.contactEmail || '—'}</dd>
+                    <dt className="text-muted">Email liên hệ (thành viên tự cập nhật)</dt>
+                    <dd className="text-ink">{detail.profile.contactEmail || '—'}</dd>
                   </div>
                   <div>
-                    <dt className="text-neutral-500">Khoa / Ngành</dt>
-                    <dd className="font-medium text-neutral-900 mt-1">
+                    <dt className="text-muted">Khoa / Ngành</dt>
+                    <dd className="text-ink">
                       {[detail.profile.faculty, detail.profile.major].filter(Boolean).join(' - ') || '—'}
                     </dd>
                   </div>
                   <div>
-                    <dt className="text-neutral-500">Niên khóa</dt>
-                    <dd className="font-medium text-neutral-900 mt-1">{detail.profile.cohort || '—'}</dd>
+                    <dt className="text-muted">Niên khóa</dt>
+                    <dd className="text-ink">{detail.profile.cohort || '—'}</dd>
                   </div>
                   <div>
-                    <dt className="text-neutral-500">Số điện thoại</dt>
-                    <dd className="font-medium text-neutral-900 mt-1">{detail.profile.phoneNumber || '—'}</dd>
+                    <dt className="text-muted">Số điện thoại</dt>
+                    <dd className="text-ink">{detail.profile.phoneNumber || '—'}</dd>
                   </div>
                   <div>
-                    <dt className="text-neutral-500">Trạng thái tài khoản</dt>
-                    <dd className="font-medium text-neutral-900 mt-1">
+                    <dt className="text-muted">Trạng thái tài khoản</dt>
+                    <dd className="text-ink">
                       {ACCOUNT_STATUS_LABEL[detail.profile.accountStatus]}
                     </dd>
                   </div>
                   <div>
-                    <dt className="text-neutral-500">Ngày tạo hồ sơ</dt>
-                    <dd className="font-medium text-neutral-900 mt-1">{formatDate(detail.profile.createdAt)}</dd>
+                    <dt className="text-muted">Ngày tạo hồ sơ</dt>
+                    <dd className="text-ink">{formatDate(detail.profile.createdAt)}</dd>
                   </div>
                   {detail.profile.deactivatedAt && (
                     <div>
-                      <dt className="text-neutral-500">Ngày ngừng hoạt động</dt>
-                      <dd className="font-medium text-neutral-900 mt-1">
+                      <dt className="text-muted">Ngày ngừng hoạt động</dt>
+                      <dd className="text-ink">
                         {formatDateTime(detail.profile.deactivatedAt)}
                       </dd>
                     </div>
                   )}
                 </dl>
-
-                <div className="mt-6 pt-6 border-t border-neutral-200">
-                  <h3 className="text-sm font-semibold text-neutral-900 mb-2">Kỹ năng</h3>
-                  <p className="text-sm text-neutral-700">
+                <div className="grid grid-cols-[110px_minmax(0,1fr)] gap-2 mt-2">
+                  <h3 className="text-sm text-muted">Kỹ năng</h3>
+                  <p className="text-right break-words">
                     {Array.isArray(detail.profile.skills)
                       ? detail.profile.skills.join(', ')
                       : typeof detail.profile.skills === 'string'
@@ -455,9 +368,9 @@ export function AdminMemberDetailPage() {
                   </p>
                 </div>
 
-                <div className="mt-4">
-                  <h3 className="text-sm font-semibold text-neutral-900 mb-2">Lĩnh vực quan tâm</h3>
-                  <p className="text-sm text-neutral-700">
+                <div className="grid grid-cols-[110px_minmax(0,1fr)] gap-2 mt-2">
+                  <h3 className="text-sm text-muted">Lĩnh vực quan tâm</h3>
+                  <p className="text-right break-words">
                     {Array.isArray(detail.profile.interestAreas)
                       ? detail.profile.interestAreas.join(', ')
                       : typeof detail.profile.interestAreas === 'string'
@@ -465,15 +378,17 @@ export function AdminMemberDetailPage() {
                         : 'Chưa cập nhật'}
                   </p>
                 </div>
-              </div>
-            )}
 
-            {/* Tab 2: Ban và trạng thái */}
-            {activeTab === 'organization' && (
-              <div className="space-y-6">
-                {/* Danh sách vai trò hiện tại */}
-                <div className="bg-white p-6 rounded-lg border border-neutral-200">
-                  <h2 className="text-lg font-semibold text-neutral-900 mb-4">Các vai trò hiện tại</h2>
+            </div>
+            {isBoard && <div className="admin-actions">
+              <Link className={buttonClass('outline')} to={`/admin/accounts/${detail.profile.id}`}>Tài khoản</Link>
+              <Button onClick={() => setEditing(true)}>Sửa</Button>
+            </div>}
+          </AdminPanel>
+          <div className="min-w-0">
+            <AdminPanel>
+              <h2 className="admin-h2">Vai trò</h2>
+              {detail.organization.roles.length === 0 ? <p className="admin-body text-muted">Chỉ có vai trò Thành viên.</p> : <>
                   <div className="admin-scroll">
                     <table className="admin-table">
                       <thead>
@@ -491,45 +406,25 @@ export function AdminMemberDetailPage() {
                             <td>{ROLE_LABEL[r.role]}</td>
                             <td>{r.department?.name || '—'}</td>
                             <td>
-                              <span className="inline-block px-2 py-0.5 text-xs rounded bg-neutral-100 text-neutral-800">
-                                {r.status}
+                              <span className="admin-badge">
+                                {ROLE_STATUS_LABEL[r.status as RoleStatus] ?? r.status}
                               </span>
                             </td>
-                            <td>
-                              {formatDate(r.startsAt)}
+                            <td className="whitespace-nowrap">{formatDate(r.startsAt)}
                             </td>
-                            <td>
-                              {r.expiresAt ? formatDate(r.expiresAt) : 'Vô thời hạn'}
+                            <td className="whitespace-nowrap">{r.expiresAt ? formatDate(r.expiresAt) : 'Vô thời hạn'}
                             </td>
                           </tr>
                         ))}
                       </tbody>
                     </table>
                   </div>
-                </div>
-
-                {/* Form chỉnh sửa: CHỈ BOARD MỚI ĐƯỢC PHÉP SỬA */}
-                {isBoard ? (
-                  <MemberEditForm
-                    key={detail.profile.id}
-                    detail={detail}
-                    departments={departmentsApi.data ?? []}
-                    onReload={memberApi.reload}
-                  />
-                ) : (
-                  <div className="bg-neutral-50 p-4 rounded border border-neutral-200 text-sm text-neutral-600">
-                    Chỉ Ban Chủ nhiệm (`BOARD`) mới có quyền chỉnh sửa ban, MSSV, email tài khoản và trạng thái thành viên.
-                  </div>
-                )}
-              </div>
-            )}
-
-            {/* Tab 3: Lịch sử hoạt động */}
-            {activeTab === 'activity' && (
-              <div className="bg-white p-6 rounded-lg border border-neutral-200">
-                <h2 className="text-lg font-semibold text-neutral-900 mb-4">Lịch sử sự kiện & Điểm danh</h2>
+              </>}
+            </AdminPanel>
+            <AdminPanel>
+              <h2 className="admin-h2">Sự kiện và điểm danh</h2>
                 {detail.activity.eventRegistrations.length === 0 ? (
-                  <p className="text-sm text-neutral-500">Thành viên chưa đăng ký tham gia sự kiện nào.</p>
+                  <p className="text-sm text-muted">Thành viên chưa đăng ký tham gia sự kiện nào.</p>
                 ) : (
                   <div className="admin-scroll">
                     <table className="admin-table">
@@ -548,27 +443,26 @@ export function AdminMemberDetailPage() {
                             <td>
                               {reg.event.title}
                             </td>
-                            <td>
-                              {formatDateTime(reg.event.startAt)}
+                            <td className="whitespace-nowrap">{formatDateTime(reg.event.startAt)}
                             </td>
                             <td>
                               {reg.event.location || 'Online'}
                             </td>
                             <td>
-                              <span className="inline-block px-2 py-0.5 text-xs rounded bg-neutral-100 text-neutral-800">
-                                {reg.status}
+                              <span className="admin-badge">
+                                {reg.status === 'REGISTERED' ? 'Đã đăng ký' : reg.status === 'CANCELLED' ? 'Đã hủy' : reg.status}
                               </span>
                             </td>
                             <td>
                               <span
-                                className={`inline-block px-2 py-0.5 text-xs font-medium rounded ${
+                                className={`admin-badge ${
                                   reg.attendanceStatus === 'PRESENT'
-                                    ? 'bg-emerald-100 text-emerald-800'
+                                    ? 'admin-badge-blue'
                                     : reg.attendanceStatus === 'EXCUSED'
-                                      ? 'bg-blue-100 text-blue-800'
+                                      ? 'admin-badge-blue'
                                       : reg.attendanceStatus === 'ABSENT'
-                                        ? 'bg-rose-100 text-rose-800'
-                                        : 'bg-neutral-100 text-neutral-700'
+                                        ? 'admin-badge-red'
+                                        : 'admin-badge'
                                 }`}
                               >
                                 {ATTENDANCE_STATUS_LABEL[reg.attendanceStatus]}
@@ -580,11 +474,13 @@ export function AdminMemberDetailPage() {
                     </table>
                   </div>
                 )}
-              </div>
-            )}
+            </AdminPanel>
           </div>
-        )}
+          {isBoard && editing && <AdminModal title="Sửa th?nh vi?n" onClose={() => setEditing(false)}>
+            <MemberEditForm key={detail.profile.id} detail={detail} departments={departmentsApi.data ?? []} onReload={memberApi.reload} />
+          </AdminModal>}
+        </div>}
       </AsyncState>
-    </div>
+    </main>
   )
 }

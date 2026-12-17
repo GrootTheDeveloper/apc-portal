@@ -1,6 +1,7 @@
 import { useState } from 'react'
 import { Link, useParams } from 'react-router-dom'
 
+import { AdminPanel } from '../../../../components/AdminPanel'
 import { AsyncState } from '../../../../components/AsyncState'
 import { Button } from '../../../../components/Button'
 import { buttonClass } from '../../../../components/buttonClass'
@@ -54,41 +55,42 @@ export function AdminDocumentDetailPage() {
       <AsyncState loading={document.loading} error={document.error} empty={!document.data} emptyText="Không tìm thấy tài liệu." onRetry={document.reload}>
         {document.data && <>
           <Seo title={document.data.title} description="Quản lý tài liệu nội bộ APC." path={`/admin/documents/${id}`} robots="noindex, nofollow" />
-          <div className="mt-5 flex flex-col justify-between gap-5 border-b-2 border-ink pb-6 sm:flex-row sm:items-end">
-            <div>
-              <p className="font-code text-xs font-bold uppercase text-apc-blue">{document.data.category} · {document.data.scope === 'CLUB' ? 'toàn câu lạc bộ' : document.data.department?.name}</p>
-              <h1 className="admin-title">{document.data.title}</h1>
-              {document.data.description && <p className="mt-3 max-w-2xl text-muted">{document.data.description}</p>}
-              <p className="mt-3 text-sm text-muted">Cập nhật {formatDateTime(document.data.updatedAt)} · {document.data.status === 'ACTIVE' ? 'Đang hoạt động' : 'Đã lưu trữ'}</p>
-            </div>
-            <div className="flex flex-wrap gap-3">
+          <AdminPanel filters={<h1 className="admin-title">{document.data.title}</h1>} actions={<>
+
               <Link to={`/admin/documents/${id}/versions`} className={buttonClass('outline')}>Lịch sử phiên bản</Link>
               <Button type="button" variant={document.data.status === 'ACTIVE' ? 'primary' : 'outline'} onClick={() => setAction(document.data?.status === 'ACTIVE' ? 'archive' : 'restore')}>
                 {document.data.status === 'ACTIVE' ? 'Lưu trữ' : 'Khôi phục tài liệu'}
               </Button>
-            </div>
-          </div>
-          <section data-rv className="mt-7 border-b-2 border-ink/20 pb-7">
-            <h2 className="font-display text-xl font-extrabold">Tệp hiện hành</h2>
-            {document.data.currentVersion ? <div className="mt-3 flex flex-wrap items-center gap-4">
+          </>}>
+            <dl className="admin-body admin-fields">
+              <div><dt>Chuyên mục</dt><dd>{document.data.category}</dd></div>
+              <div><dt>Phạm vi</dt><dd>{document.data.scope === 'CLUB' ? 'Toàn câu lạc bộ' : document.data.department?.name}</dd></div>
+              <div><dt>Cập nhật</dt><dd>{formatDateTime(document.data.updatedAt)}</dd></div>
+              <div><dt>Trạng thái</dt><dd><span className={`admin-badge ${document.data.status === 'ACTIVE' ? 'admin-badge-blue' : ''}`}>{document.data.status === 'ACTIVE' ? 'Đang hoạt động' : 'Đã lưu trữ'}</span></dd></div>
+              {document.data.description && <div><dt>Mô tả</dt><dd>{document.data.description}</dd></div>}
+            </dl>
+          </AdminPanel>
+          <AdminPanel>
+            <h2 className="admin-h2">Tệp hiện hành</h2>
+            {document.data.currentVersion ? <div className="admin-body flex flex-wrap items-center gap-2">
               <p>{document.data.currentVersion.originalName} · phiên bản {document.data.currentVersion.versionNumber} · {document.data.currentVersion.scanStatus === 'CLEAN' ? 'Đã quét sạch' : 'Đang cách ly để quét'}</p>
               {document.data.currentVersion.scanStatus === 'CLEAN' && <a className={buttonClass('light')} href={`/api/portal/documents/${id}/versions/${document.data.currentVersion.id}/download`}>Tải tệp</a>}
-            </div> : <p className="mt-3 text-muted">Chưa có phiên bản.</p>}
-          </section>
-          {document.data.status === 'ACTIVE' && <section data-rv className="mt-7 border-b-2 border-ink/20 pb-7">
-            <h2 className="font-display text-xl font-extrabold">Thay tệp</h2>
-            <p className="mt-2 text-sm text-muted">Tệp cũ vẫn được giữ trong lịch sử phiên bản.</p>
-            <form onSubmit={replaceFile} className="mt-4 flex max-w-2xl flex-col gap-5">
+            </div> : <p className="admin-body text-muted">Chưa có phiên bản.</p>}
+          </AdminPanel>
+          {document.data.status === 'ACTIVE' && <AdminPanel>
+            <h2 className="admin-h2">Thay tệp</h2>
+            <p className="admin-body text-muted">Tệp cũ vẫn được giữ trong lịch sử phiên bản.</p>
+            <form onSubmit={replaceFile} className="admin-form admin-body">
               <FileUpload purpose="DOCUMENT" label="Chọn tệp phiên bản mới" onUploaded={setReplacementId} />
               <label className={labelClass}>Lý do thay tệp<textarea className={`${inputClass} min-h-20 resize-y`} required minLength={3} maxLength={500} value={replacementReason} onChange={(event) => setReplacementReason(event.target.value)} /></label>
               {replaceError && <p role="alert" className="font-bold text-apc-red">{replaceError}</p>}
-              <Button type="submit" disabled={!replacementId || replacePending}>{replacePending ? 'Đang lưu…' : 'Tạo phiên bản mới'}</Button>
+              <div className="admin-actions admin-wide"><Button type="submit" disabled={!replacementId || replacePending}>{replacePending ? 'Đang lưu…' : 'Tạo phiên bản mới'}</Button></div>
             </form>
-          </section>}
-          {about.data && <section data-rv className="mt-7">
-            <h2 className="mb-4 font-display text-xl font-extrabold">Thông tin và quyền xem</h2>
+          </AdminPanel>}
+          {about.data && <AdminPanel>
+            <h2 className="admin-h2">Thông tin và quyền xem</h2>
             <DocumentForm key={`${document.data.id}-${document.data.updatedAt}`} departments={about.data.departments} document={document.data} onSaved={() => document.reload()} />
-          </section>}
+          </AdminPanel>}
           <ConfirmDialog
             open={action !== null}
             title={action === 'archive' ? 'Lưu trữ tài liệu?' : 'Khôi phục tài liệu?'}

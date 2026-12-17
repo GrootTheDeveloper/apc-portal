@@ -1,6 +1,7 @@
 import { useMemo, useState } from 'react'
 import { useLocation, useParams } from 'react-router-dom'
 
+import { AdminPanel } from '../../../components/AdminPanel'
 import { AsyncState } from '../../../components/AsyncState'
 import { type IncidentAccess, IncidentGate } from '../../../components/IncidentGate'
 import { Seo } from '../../../components/Seo'
@@ -45,30 +46,28 @@ export function AuditLogDetailPage() {
           Dòng nhật ký này nằm ngoài quyền thường ngày của bạn, chỉ xem được khi có sự cố đã ghi trong sổ sự cố. Mỗi lần xem đều được ghi nhật ký.
         </IncidentGate>
       ) : (
-        <div className="mt-6">
+        <div>
           <AsyncState loading={log.loading} error={log.error} empty={!item} emptyText="Không tìm thấy dòng nhật ký." onRetry={log.reload}>
             {item && (
               <>
-                <div className="border-b-2 border-ink pb-6">
-                  <p className="font-code text-xs font-bold uppercase text-apc-blue">nhật ký {CATEGORY_LABEL[item.category]}</p>
-                  <h1 className="admin-title">{item.action}</h1>
-                </div>
-                <dl className="mt-7 grid gap-x-8 gap-y-4 sm:grid-cols-[200px_1fr]">
+                <AdminPanel filters={<><h1 className="admin-title">{item.action}</h1><span className={`admin-badge ${item.result === 'SUCCESS' ? 'admin-badge-blue' : 'admin-badge-red'}`}>{RESULT_LABEL[item.result]}</span></>}>
+                <dl className="admin-body admin-fields">
                   {rows.map(([label, value]) => (
-                    <div key={label} className="contents">
-                      <dt className="font-code text-xs font-bold uppercase text-muted">{label}</dt>
-                      <dd className="min-w-0 break-words text-[17px] [overflow-wrap:anywhere]">{value || 'Không có'}</dd>
+                    <div key={label}>
+                      <dt>{label}</dt>
+                      <dd>{value || 'Không có'}</dd>
                     </div>
                   ))}
                 </dl>
-                <section className="mt-7 rounded-2xl bg-soft p-5">
-                  <h2 className="font-code text-xs font-bold uppercase">Thay đổi</h2>
+                </AdminPanel>
+                <AdminPanel>
+                  <h2 className="admin-h2">Thay đổi</h2>
                   {item.metadata ? (
-                    <pre className="mt-3 whitespace-pre-wrap font-code text-[14px] [overflow-wrap:anywhere]">{JSON.stringify(item.metadata, null, 2)}</pre>
+                    <pre className="admin-body whitespace-pre-wrap font-code text-[14px] [overflow-wrap:anywhere]">{JSON.stringify(item.metadata, null, 2)}</pre>
                   ) : (
-                    <p className="mt-2 text-[15px] text-muted">Không có chi tiết kèm theo.</p>
+                    <p className="admin-body text-muted">Không có chi tiết kèm theo.</p>
                   )}
-                </section>
+                </AdminPanel>
               </>
             )}
           </AsyncState>

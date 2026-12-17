@@ -5,7 +5,7 @@ import { AsyncState } from '../../../../components/AsyncState'
 import { Button } from '../../../../components/Button'
 import { buttonClass } from '../../../../components/buttonClass'
 import { inputClass, labelClass } from '../../../../components/formClass'
-import { PageHero } from '../../../../components/PageHero'
+import { AdminPanel } from '../../../../components/AdminPanel'
 import { useApi } from '../../../../hooks/useApi'
 import { api, ApiError } from '../../../../lib/api'
 import type { ActiveMember, AdminDepartment } from '../types'
@@ -19,26 +19,10 @@ export function AdminDepartmentEditPage() {
   )
 
   return (
-    <div className="min-h-screen bg-soft pb-16">
-      <PageHero
-        comment="cấu hình tổ chức"
-        title={isNew ? 'Tạo Ban chuyên môn mới' : `Ban: ${data?.name ?? ''}`}
-        lede={
-          isNew
-            ? 'Thêm ban chuyên môn mới cho câu lạc bộ. Tạo xong hệ thống sẽ chuyển đến trang chỉnh sửa.'
-            : 'Chỉnh sửa thông tin ban chuyên môn, đầu mối liên hệ và trạng thái hoạt động.'
-        }
-        top={
-          <Link
-            className="inline-flex items-center text-sm font-bold text-apc-gold-soft hover:underline"
-            to="/admin/organization/departments"
-          >
-            ← Danh sách Ban chuyên môn
-          </Link>
-        }
-      />
+    <div >
+      <h1 className="sr-only">{isNew ? 'T?o Ban chuy?n m?n m?i' : `Ban: ${data?.name ?? ''}`}</h1>
 
-      <div className="mx-auto mt-8 max-w-container-max px-4 md:px-8">
+      <div >
         {isNew ? (
           <DepartmentForm isNew={true} />
         ) : (
@@ -125,23 +109,19 @@ function DepartmentForm({
   }
 
   return (
-    <div className="grid gap-8 lg:grid-cols-[2fr_1fr]">
-      <form className="rounded-2xl border-2 border-ink bg-paper p-6 md:p-8" onSubmit={handleSubmit}>
+    <div className="grid gap-2 lg:grid-cols-[2fr_1fr]">
+      <AdminPanel><form onSubmit={handleSubmit}>
         {statusMessage && (
           <div
-            className={`mb-6 rounded-xl border-2 p-4 font-bold ${
-              statusMessage.type === 'success'
-                ? 'border-ink bg-apc-gold text-ink'
-                : 'border-apc-red bg-apc-red/10 text-apc-red'
-            }`}
+            className={`admin-note ${statusMessage.type === 'success' ? '' : 'admin-note-red'}`}
           >
             {statusMessage.text}
           </div>
         )}
 
         {conflictMembers && conflictMembers.length > 0 && (
-          <div className="mb-6 rounded-xl border-2 border-apc-red bg-paper p-5">
-            <h4 className="font-display text-lg font-bold text-apc-red">
+          <div className="admin-note admin-note-red">
+            <h4 className="text-base font-bold text-apc-red">
               Danh sách thành viên cần chuyển ban ({conflictMembers.length})
             </h4>
             <p className="mt-1 font-sans text-sm text-ink/80">
@@ -162,7 +142,7 @@ function DepartmentForm({
           </div>
         )}
 
-        <div className="space-y-6">
+        <div className="admin-body admin-form">
           <label className={labelClass}>
             <span>
               Tên ban chuyên môn <span className="text-apc-red">*</span>
@@ -202,7 +182,7 @@ function DepartmentForm({
           <label className={labelClass}>
             <span>Đầu mối liên hệ chung của ban</span>
             <p className="font-sans text-xs font-normal text-ink/70">
-              Kênh liên hệ chung: email ban, fanpage hoặc chức danh (ORG-02, BR-20). Không dùng thông tin cá nhân.
+              Kênh liên hệ chung: email ban, fanpage hoặc chức danh. Không dùng thông tin cá nhân.
             </p>
             <input
               className={inputClass}
@@ -227,7 +207,7 @@ function DepartmentForm({
           )}
         </div>
 
-        <div className="mt-8 flex flex-wrap items-center justify-end gap-4 border-t-2 border-ink pt-6">
+        <div className="admin-actions">
           <Link className={buttonClass('outline')} to="/admin/organization/departments">
             Hủy
           </Link>
@@ -235,18 +215,18 @@ function DepartmentForm({
             {saving ? 'Đang lưu...' : isNew ? 'Tạo ban chuyên môn' : 'Lưu thay đổi'}
           </Button>
         </div>
-      </form>
+      </form></AdminPanel>
 
       {!isNew && initial && (
         <div className="space-y-6">
-          <div className="rounded-2xl border-2 border-ink bg-paper p-6">
-            <h3 className="font-display text-lg font-bold">Thông tin quản lý</h3>
+          <div className="admin-panel admin-body">
+            <h3 className="text-base font-bold">Thông tin quản lý</h3>
             <div className="mt-4 space-y-3 font-code text-sm">
               <div className="flex justify-between">
                 <span className="text-ink/60">Trạng thái:</span>
                 <span
-                  className={`rounded-full px-2.5 py-0.5 font-code text-xs font-bold ${
-                    initial.status === 'ACTIVE' ? 'bg-apc-blue/10 text-apc-blue' : 'bg-soft text-muted'
+                  className={`admin-badge ${
+                    initial.status === 'ACTIVE' ? 'admin-badge-blue' : ''
                   }`}
                 >
                   {initial.status === 'ACTIVE' ? 'Đang hoạt động' : 'Lưu trữ'}
@@ -264,8 +244,8 @@ function DepartmentForm({
           </div>
 
           {initial.activeMembers && initial.activeMembers.length > 0 && (
-            <div className="rounded-2xl border-2 border-ink bg-paper p-6">
-              <h3 className="font-display text-lg font-bold">Thành viên trong ban ({initial.activeMembers.length})</h3>
+            <div className="admin-panel admin-body">
+              <h3 className="text-base font-bold">Thành viên trong ban ({initial.activeMembers.length})</h3>
               <ul className="mt-3 divide-y divide-ink/20 font-sans text-sm">
                 {initial.activeMembers.map((member) => (
                   <li key={member.id} className="py-2.5">

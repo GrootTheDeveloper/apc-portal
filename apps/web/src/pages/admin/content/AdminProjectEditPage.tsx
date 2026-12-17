@@ -1,6 +1,7 @@
 import { type FormEvent, type ReactNode, useState } from 'react'
 import { Link, useNavigate, useParams } from 'react-router-dom'
 
+import { AdminPanel } from '../../../components/AdminPanel'
 import { AsyncState } from '../../../components/AsyncState.js'
 import { Button } from '../../../components/Button.js'
 import { buttonClass } from '../../../components/buttonClass.js'
@@ -22,8 +23,6 @@ import {
   PROJECT_STATUS_LABEL,
   PROJECT_TYPE_LABEL,
   initialProjectValues,
-  projectStatusBadgeClass,
-  projectTypeBadgeClass,
   updateProjectPayload,
   useDirtyFormWarning,
 } from './projectTypes.js'
@@ -161,7 +160,7 @@ function EditProject({
               description: (
                 <>
                   Dự án <strong>{detail.title}</strong> chuyển sang Lưu trữ: không hiện ở đâu nữa và không công bố lại
-                  được. Dự án không bị xóa khỏi hệ thống (BR-13).
+                  được. Dự án không bị xóa khỏi hệ thống.
                 </>
               ),
             }
@@ -169,57 +168,24 @@ function EditProject({
 
   return (
     <>
-      <div className="flex flex-wrap items-start justify-between gap-4">
-        <div className="min-w-0">
-          <h1 className="admin-title">
-            {detail.title}
-          </h1>
-          <div className="mt-3 flex flex-wrap items-center gap-2">
-            <span className={projectStatusBadgeClass(detail.status)}>{PROJECT_STATUS_LABEL[detail.status]}</span>
-            <span className={projectTypeBadgeClass(detail.type)}>{PROJECT_TYPE_LABEL[detail.type]}</span>
-            <span className="font-code text-[13px] text-muted">/{detail.slug}</span>
-          </div>
-        </div>
-        <Link to={`/admin/content/projects/${detail.id}/preview`} className={buttonClass('outline')}>
-          Xem trước
-        </Link>
-      </div>
-
-      <dl className="grid gap-x-8 gap-y-3 rounded-2xl bg-soft px-5 py-4 text-[15px] sm:grid-cols-2 lg:grid-cols-4">
-        <div>
-          <dt className="font-code text-[13px] font-bold text-muted">loại</dt>
-          <dd className="mt-1 font-bold">{PROJECT_TYPE_LABEL[detail.type]}</dd>
-        </div>
-        <div>
-          <dt className="font-code text-[13px] font-bold text-muted">ban sở hữu</dt>
-          <dd className="mt-1 font-bold">{departmentLabel(departments, detail.departmentId)}</dd>
-        </div>
-        <div>
-          <dt className="font-code text-[13px] font-bold text-muted">cập nhật</dt>
-          <dd className="mt-1">{formatDateTime(detail.updatedAt)}</dd>
-        </div>
-        <div>
-          <dt className="font-code text-[13px] font-bold text-muted">công bố</dt>
-          <dd className="mt-1">{detail.publishedAt ? formatDateTime(detail.publishedAt) : 'chưa công bố'}</dd>
-        </div>
-      </dl>
+      <h1 className="sr-only">{detail.title}</h1>
 
       {managerLocked && (
-        <p className="rounded-2xl bg-apc-gold-pale px-5 py-4 text-[15px] font-bold text-ink">
+        <p className="admin-note admin-note-gold">
           Dự án đã công bố: quản lý ban chỉ xem được. Cần sửa thì Ban Chủ nhiệm gỡ công bố trước.
         </p>
       )}
 
       {titleChanged && (
-        <p role="status" className="rounded-2xl bg-apc-gold-pale px-5 py-4 text-[15px] font-bold text-ink">
-          Đổi tiêu đề KHÔNG đổi đường dẫn của dự án (/{detail.slug}) — slug đóng băng từ lúc tạo (đặc tả C4).
+        <p role="status" className="admin-note admin-note-gold">
+          Đổi tiêu đề KHÔNG đổi đường dẫn của dự án (/{detail.slug}) — slug đóng băng từ lúc tạo.
         </p>
       )}
 
       {saveError && (
         <div
           role="alert"
-          className="flex flex-col gap-3 rounded-2xl bg-apc-red/10 px-5 py-4 text-[15px] font-bold text-apc-red"
+          className="admin-note admin-note-red"
         >
           <p>{saveError.message}</p>
           {Object.entries(saveError.fields).map(([field, messages]) => (
@@ -235,8 +201,35 @@ function EditProject({
         </div>
       )}
 
-      <form onSubmit={handleSave} noValidate className="flex flex-col gap-8">
+      <form onSubmit={handleSave} noValidate>
+        <AdminPanel>
         <ProjectForm
+          sidebar={<>
+            <div className="flex flex-wrap items-center gap-2">
+            <span className={`admin-badge ${detail.status === 'DRAFT' ? 'admin-badge-gold' : detail.status === 'PUBLISHED' ? 'admin-badge-blue' : ''}`}>{PROJECT_STATUS_LABEL[detail.status]}</span>
+            <span className="admin-badge">{PROJECT_TYPE_LABEL[detail.type]}</span>
+            <span className="font-code text-[13px] text-muted">/{detail.slug}</span>
+
+            </div>
+      <dl className="admin-fields">
+        <div>
+          <dt>loại</dt>
+          <dd>{PROJECT_TYPE_LABEL[detail.type]}</dd>
+        </div>
+        <div>
+          <dt>ban sở hữu</dt>
+          <dd>{departmentLabel(departments, detail.departmentId)}</dd>
+        </div>
+        <div>
+          <dt>cập nhật</dt>
+          <dd>{formatDateTime(detail.updatedAt)}</dd>
+        </div>
+        <div>
+          <dt>công bố</dt>
+          <dd>{detail.publishedAt ? formatDateTime(detail.publishedAt) : 'chưa công bố'}</dd>
+        </div>
+      </dl>
+          </>}
           values={values}
           onChange={(patch) => setValues((current) => ({ ...current, ...patch }))}
           fields={saveError?.fields ?? {}}
@@ -246,26 +239,11 @@ function EditProject({
           members={detail.members}
         />
 
-        <div className="flex flex-wrap items-center gap-3 border-t-2 border-ink pt-6">
+        <div className="admin-actions">
           <Button type="submit" disabled={pending || managerLocked}>
             {pending ? 'Đang lưu…' : 'Lưu thay đổi'}
           </Button>
-          <Link to="/admin/content/projects" className={buttonClass('outline')}>
-            Về danh sách
-          </Link>
-        </div>
-      </form>
-
-      {board && (
-        <section className="flex flex-col gap-5 rounded-2xl border-2 border-ink p-5">
-          <div>
-            <h2 className="font-display text-[24px] font-extrabold">Trạng thái dự án</h2>
-            <p className="mt-2 max-w-[70ch] text-[15px] text-muted">
-              Công bố, gỡ và lưu trữ đều được ghi nhật ký (docs/02 §11). Dự án Lưu trữ không công bố lại được.
-            </p>
-          </div>
-
-          {actions.length > 0 && (
+{board && actions.length > 0 && (
             <div className="flex flex-wrap gap-3">
               {actions.map((action) => (
                 <Button
@@ -279,8 +257,12 @@ function EditProject({
               ))}
             </div>
           )}
-        </section>
-      )}
+          <Link to={`/admin/content/projects/${detail.id}/preview`} className={buttonClass('outline')}>
+            Xem trước
+          </Link>
+        </div>
+        </AdminPanel>
+      </form>
 
       <ConfirmDialog
         open={dialog !== null}
