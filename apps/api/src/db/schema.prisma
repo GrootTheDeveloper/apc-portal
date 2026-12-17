@@ -291,6 +291,11 @@ model User {
   auditLogs             AuditLog[]
   recoveryCodes         TwoFactorRecoveryCode[]
 
+  twoFactorResets          TwoFactorReset[] @relation("TwoFactorResetTarget")
+  twoFactorResetsRequested TwoFactorReset[] @relation("TwoFactorResetRequester")
+  twoFactorResetsExecuted  TwoFactorReset[] @relation("TwoFactorResetExecutor")
+  twoFactorResetsCancelled TwoFactorReset[] @relation("TwoFactorResetCanceller")
+
   authoredPosts  Post[] @relation("PostAuthor")
   publishedPosts Post[] @relation("PostPublisher")
 
@@ -422,6 +427,41 @@ model TwoFactorRecoveryCode {
 
   @@index([userId, usedAt])
   @@map("two_factor_recovery_codes")
+}
+
+enum TwoFactorResetStatus {
+  PENDING
+  DONE
+  CANCELLED
+}
+
+// B6 — khôi phục 2 lớp bằng hai người (RP-14, FLOW-27): BOARD xác nhận danh tính → một TECH_ADMIN khác thực hiện.
+// Mỗi tài khoản tối đa một dòng PENDING: partial unique index "two_factor_resets_one_pending" viết tay trong migration
+// (Prisma chưa khai báo được index có điều kiện).
+model TwoFactorReset {
+  id     String               @id @default(cuid())
+  userId String
+  user   User                 @relation("TwoFactorResetTarget", fields: [userId], references: [id])
+  status TwoFactorResetStatus @default(PENDING)
+
+  requestedById String
+  requestedBy   User   @relation("TwoFactorResetRequester", fields: [requestedById], references: [id])
+  identityCheck String // Cách BOARD đã xác minh danh tính
+
+  executedById String?
+  executedBy   User?     @relation("TwoFactorResetExecutor", fields: [executedById], references: [id])
+  executedAt   DateTime?
+
+  cancelledById String?
+  cancelledBy   User?     @relation("TwoFactorResetCanceller", fields: [cancelledById], references: [id])
+  cancelledAt   DateTime?
+  cancelReason  String?
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@index([userId])
+  @@map("two_factor_resets")
 }
 
 // MODELS — NỘI DUNG (CMS)
