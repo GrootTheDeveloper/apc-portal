@@ -62,7 +62,9 @@ export function AsyncState({
     return (
       <div role="alert" className="flex flex-col items-center gap-5 py-20 text-center">
         <p className="font-code text-[14px] font-bold text-apc-red">{'// lỗi'}</p>
-        <p className="max-w-[48ch] font-display text-[clamp(22px,2.4vw,30px)] font-bold leading-tight">{error.message}</p>
+        {/* Lỗi 500: message đã có "Mã tham chiếu: …"; mã 32 ký tự không có chỗ ngắt nên cho xuống dòng giữa chừng. */}
+        <p className="max-w-[48ch] font-display text-[clamp(22px,2.4vw,30px)] font-bold leading-tight [overflow-wrap:anywhere]">{error.message}</p>
+        {error.requestId && <p className="max-w-[48ch] text-muted">Gửi mã này cho Ban Chủ nhiệm để được hỗ trợ.</p>}
         {onRetry && (
           <Button variant="outline" onClick={onRetry}>
             Thử lại
