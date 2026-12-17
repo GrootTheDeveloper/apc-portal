@@ -49,7 +49,7 @@ export function registerAuth(app: FastifyInstance) {
  * sự kiện bảo mật nên không ghi, tránh bảng nhật ký phình theo lượt truy cập. Có cookie mà phiên sai/hết hạn thì vẫn ghi.
  * Ghi audit lỗi không được biến 401/403 thành 500: chỉ log kỹ thuật.
  */
-async function denied(request: FastifyRequest, error: AppError): Promise<AppError> {
+export async function denied(request: FastifyRequest, error: AppError): Promise<AppError> {
   // Mẫu route (/admin/events/:id), không dùng URL thật vì có thể chứa query string (OPS-11).
   const route = request.routeOptions?.url ?? request.url.split('?')[0] ?? request.url
   request.log.warn({ userId: request.user?.id ?? null, route, status: error.statusCode }, 'auth denied')

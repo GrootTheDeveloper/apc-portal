@@ -10,6 +10,7 @@ import { api } from '../../../lib/api'
 import { hasRole } from '../../../lib/auth'
 import { formatDate, formatDateTime } from '../../../lib/format'
 import { ROLE_LABEL, type RoleDecision } from '../accounts/accountTypes'
+import { TwoFactorResetQueue } from './TwoFactorResetQueue'
 
 type Decisions = { pending: RoleDecision[]; recent: RoleDecision[] }
 
@@ -121,6 +122,8 @@ export function AccessControlPage() {
           )}
         </section>
       </AsyncState>
+
+      <TwoFactorResetQueue />
 
       <ConfirmDialog
         open={!!action}

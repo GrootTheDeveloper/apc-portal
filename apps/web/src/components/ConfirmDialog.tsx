@@ -17,6 +17,8 @@ type ConfirmDialogProps = {
   danger?: boolean
   /** lý do: bắt buộc (mặc định), không bắt buộc, hoặc không hỏi */
   reason?: 'required' | 'optional' | 'none'
+  /** nhãn ô lý do khi cần hỏi cụ thể hơn (mặc định "lý do") */
+  reasonLabel?: string
   /** mã sự cố INC-YYYYMMDD-NN cho quyền INCIDENT */
   incident?: 'required' | 'optional'
   onConfirm: (values: ConfirmValues) => Promise<void>
@@ -31,7 +33,7 @@ type ConfirmDialogProps = {
  * khóa nút xác nhận và hiện nút "Tải lại" (`onReload`). Mỗi lần mở hộp, lý do và lỗi cũ được xóa.
  */
 export function ConfirmDialog(props: ConfirmDialogProps) {
-  const { open, title, description, confirmLabel, danger = false, reason = 'required', incident, onConfirm, onClose, onReload } = props
+  const { open, title, description, confirmLabel, danger = false, reason = 'required', reasonLabel = 'lý do', incident, onConfirm, onClose, onReload } = props
   const ref = useRef<HTMLDialogElement>(null)
   const [values, setValues] = useState<ConfirmValues>({ reason: '' })
   const [pending, setPending] = useState(false)
@@ -107,7 +109,7 @@ export function ConfirmDialog(props: ConfirmDialogProps) {
 
         {reason !== 'none' && (
           <label className={labelClass}>
-            lý do {reason === 'optional' && '(không bắt buộc)'}
+            {reasonLabel} {reason === 'optional' && '(không bắt buộc)'}
             <textarea
               className={`${inputClass} min-h-24 resize-y`}
               value={values.reason}
