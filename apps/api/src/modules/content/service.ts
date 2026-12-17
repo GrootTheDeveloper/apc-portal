@@ -180,7 +180,7 @@ export async function projectMemberAvatar(
 }
 
 /** Prisma translates `contains` to SQL LIKE; quote LIKE metacharacters as literals. */
-function escapeLikeQuery(value: string) {
+export function escapeLikeQuery(value: string) {
   return value.replace(/[\\%_]/g, (character) => `\\${character}`)
 }
 
