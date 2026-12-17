@@ -1,19 +1,25 @@
-import { useAuth } from '../../../hooks/useAuth'
+import { Link } from 'react-router-dom'
 
-/** PAGE-MGT-01 tạm: chỉ hiện lời chào; khối thông tin theo vai trò làm sau. */
+import { useAuth } from '../../../hooks/useAuth'
+import { ADMIN_MENU, visibleMenu } from '../../../lib/menu'
+
+/** PAGE-MGT-01: lối vào nhanh các mục thuộc vai trò đang đăng nhập; số liệu tổng hợp làm sau. */
 export function AdminHomePage() {
   const { user } = useAuth()
+  const items = visibleMenu(ADMIN_MENU, user).flatMap((group) => group.items).filter((item) => item.to !== '/admin')
   return (
     <main>
-      <p className="font-code text-[16px] font-bold text-muted">
-        <span aria-hidden>{'// '}</span>quản trị
-      </p>
-      <h1 className="mt-3 font-display text-[clamp(32px,4vw,56px)] font-extrabold leading-none tracking-[-0.03em]">
-        Tổng quan quản trị
-      </h1>
-      <p className="mt-4 max-w-[52ch] text-[18px] leading-relaxed text-muted">
-        Xin chào {user?.fullName}. Menu bên trái chỉ hiện các phân hệ thuộc vai trò của bạn.
-      </p>
+      <h1 className="sr-only">Tổng quan quản trị</h1>
+      <ul className="grid gap-2 sm:grid-cols-2 lg:grid-cols-3 2xl:grid-cols-4">
+        {items.map((item) => (
+          <li key={item.to}>
+            <Link to={item.to} className="flex min-h-14 items-center justify-between rounded-[10px] border border-[#d5dde8] px-4 font-bold hover:bg-apc-blue-pale">
+              {item.label}
+              <span aria-hidden>→</span>
+            </Link>
+          </li>
+        ))}
+      </ul>
     </main>
   )
 }

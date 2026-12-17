@@ -542,6 +542,19 @@ export const ADMIN_MENU: readonly MenuGroup[] = [
   },
 ]
 
+/** Thanh icon dọc của khung quản trị: gom các nhóm của `ADMIN_MENU` (theo `label`) thành từng phân hệ. */
+export const ADMIN_RAIL: readonly { label: string; icon: string; groups: readonly string[] }[] = [
+  { label: 'Tổng quan', icon: 'space_dashboard', groups: ['Tổng quan quản trị'] },
+  { label: 'Tuyển thành viên', icon: 'person_add', groups: ['Tuyển thành viên'] },
+  { label: 'Thành viên', icon: 'groups', groups: ['Thành viên', 'Dữ liệu cá nhân'] },
+  { label: 'Tài khoản', icon: 'manage_accounts', groups: ['Tài khoản', 'Phân quyền'] },
+  { label: 'Sự kiện', icon: 'event', groups: ['Sự kiện'] },
+  { label: 'Nội dung', icon: 'article', groups: ['Bài viết và thông báo', 'Dự án và sản phẩm'] },
+  { label: 'Tài liệu', icon: 'folder_open', groups: ['Tài liệu'] },
+  { label: 'Tổ chức', icon: 'apartment', groups: ['Tổ chức'] },
+  { label: 'Hệ thống', icon: 'monitoring', groups: ['Email giao dịch', 'Audit log'] },
+]
+
 /** Các nhóm người dùng được thấy, mỗi nhóm chỉ còn mục được thấy; nhóm rỗng bị bỏ. */
 export function visibleMenu(menu: readonly MenuGroup[], user: Me | null): MenuGroup[] {
   return menu

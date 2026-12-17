@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 
 import { ADMIN_ROLES, hasAnyRole, hasRole, type Me, type RoleGrant } from './auth'
-import { ADMIN_MENU, type MenuGroup, menuPages, PORTAL_MENU, visibleMenu } from './menu'
+import { ADMIN_MENU, ADMIN_RAIL, type MenuGroup, menuPages, PORTAL_MENU, visibleMenu } from './menu'
 
 // Giống /auth/me: luôn có MEMBER kèm ban của người dùng.
 const person = (roles: RoleGrant[]): Me => ({
@@ -73,6 +73,12 @@ describe('admin menu by role (Sitemap mục 10)', () => {
   it('shows the board every group, without the post-launch System and Retention pages', () => {
     expect(groups(board)).toEqual(ADMIN_MENU.map((group) => group.label))
     expect(pages(board).some((to) => to.startsWith('/admin/system') || to === '/admin/data-retention')).toBe(false)
+  })
+})
+
+describe('admin rail', () => {
+  it('puts every admin group in exactly one section', () => {
+    expect(ADMIN_RAIL.flatMap((section) => section.groups).sort()).toEqual(ADMIN_MENU.map((group) => group.label).sort())
   })
 })
 

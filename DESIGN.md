@@ -199,3 +199,21 @@ Don't
 - Portal and admin layouts (A3) use `AreaLayout` (role-filtered side menu + breadcrumb) but have no dedicated visual design yet; menu items without a real page show `AreaPlaceholder` (compact `StatusScreen`).
 - Modal/dialog and toast styles are not defined.
 - `tailwind.config.cjs` keeps temporary aliases for the v01 tokens (`on-surface`, `surface-container-*`, `outline-variant`, `font-headline-*`, `rounded-apc`…) so pages written before v02 still render in the new palette. New code uses the v02 tokens; remove the aliases once no file uses them.
+
+## Khu quản trị (`/admin/*`)
+
+Khu quản trị là công cụ làm việc, không phải trang giới thiệu: dày thông tin, vào thẳng việc. Phần này **thay** các quy tắc tiêu đề lớn, mảng màu, phím bấm nổi ở trên.
+
+**Khung** (`AdminLayout`): không có header và footer của trang web. Thanh icon dọc bên trái theo phân hệ; thanh trên mỏng ghi đang ở đâu và tài khoản; hàng tab khi phân hệ có nhiều mục; nội dung rộng hết màn hình. Trang con **không** tự đặt breadcrumb, `max-w-*`, `mx-auto`, `px-gutter`, `py-*` ở `<main>`.
+
+**Không có**: `Eyebrow` (`// …`), `PageHero`, khối nền màu ở đầu trang, đoạn mô tả trang làm gì, chữ giải thích điều giao diện đã cho thấy. Chỉ giữ chữ người dùng cần để quyết định: cảnh báo, lỗi, hậu quả của thao tác, ràng buộc nhập liệu, lý do không bấm được nút.
+
+**Trang danh sách**: `<h1 className="sr-only">` (thanh trên đã ghi tên trang), rồi một `<AdminPanel filters={…} actions={…}>` chứa `.admin-scroll > table.admin-table`. Bộ lọc bên trái, nút tạo/xuất bên phải cùng hàng. Danh sách bản ghi luôn là bảng, không phải thẻ. Cột đầu là tên và là liên kết mở chi tiết, không thêm cột "Chi tiết". Số căn phải, ngày giờ không xuống dòng. Phân trang trong `.admin-body` cuối panel.
+
+**Trang chi tiết**: một `AdminPanel` đầu trang gồm tên đối tượng (`h1.admin-title`), trạng thái, nút thao tác trên cùng hàng; bên dưới là các `AdminPanel` nội dung, trường thông tin xếp 2–4 cột (`dl`), không để mỗi trường một hàng ngang dài.
+
+**Form**: trong `AdminPanel` với `.admin-body`, nhiều cột ở màn rộng (trường ngắn 2–4 cột, trường dài hết hàng), nút Lưu/Hủy ở thanh công cụ hoặc cuối panel.
+
+**Trạng thái**: `.admin-badge` kèm `-blue` (đang chạy/đang mở), `-gold` (chờ, nháp), `-red` (lỗi, khóa, từ chối, hủy), `-ink` (cần chú ý nhất), không hậu tố (đã đóng, lưu trữ).
+
+Tiêu đề khối trong trang: `h2` cỡ 17px đậm. Nút, ô nhập và nhãn chung tự thu gọn trong `.admin-area` (`src/index.css`), không đặt cỡ riêng ở từng trang.
