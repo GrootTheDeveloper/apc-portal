@@ -8,13 +8,13 @@ import { Button } from '../../../../components/Button'
 import { ConfirmDialog } from '../../../../components/ConfirmDialog'
 import { inputClass, labelClass } from '../../../../components/formClass'
 import { Icon } from '../../../../components/Icon'
-import { RecordBar, RecordFrame, RecordRow, RecordSection } from '../../../../components/Record'
+import { RecordBar, RecordFrame, RecordRow, RecordSection, RecordTimeline } from '../../../../components/Record'
 import { useApi } from '../../../../hooks/useApi'
 import { useAuth } from '../../../../hooks/useAuth'
 import { api, ApiError, type Page } from '../../../../lib/api'
 import { hasRole } from '../../../../lib/auth'
 import { type ConsentPurpose, PURPOSE_LABEL } from '../../../../lib/dataRequests'
-import { formatDate, formatDateTime } from '../../../../lib/format'
+import { formatDate, formatDateTime, formatTime } from '../../../../lib/format'
 import { fieldErrors } from '../../../../lib/formErrors'
 import { actorLabel, type AuditLogItem, RESULT_LABEL, vnDay, vnDayRange } from '../../audit-logs/types'
 import {
@@ -351,35 +351,29 @@ function todoItems({ profile, organization }: MemberDetail, now: number): string
 function MemberLogs({ id }: { id: string }) {
   const [range] = useState(() => vnDayRange(vnDay(-29), vnDay(0)))
   const logs = useApi<Page<AuditLogItem>>(`/admin/audit-logs?${new URLSearchParams({ ...range, targetId: id, pageSize: '50' })}`)
+  const days = [...new Set(logs.data?.items.map((log) => formatDate(log.createdAt)))].map((day) => ({
+    day,
+    items: (logs.data?.items ?? [])
+      .filter((log) => formatDate(log.createdAt) === day)
+      .map((log) => ({
+        id: log.id,
+        time: formatTime(log.createdAt),
+        by: actorLabel(log),
+        icon: log.result === 'SUCCESS' ? 'history' : 'error',
+        node: (
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <Link className="min-w-0 font-bold text-apc-blue hover:underline [overflow-wrap:anywhere]" to={`/admin/audit-logs/${log.id}`}>
+              {log.action}
+            </Link>
+            <span className={`admin-badge ${log.result === 'SUCCESS' ? 'admin-badge-blue' : 'admin-badge-red'}`}>{RESULT_LABEL[log.result]}</span>
+          </div>
+        ),
+      })),
+  }))
   return (
     <RecordSection icon="history" title="Nhật ký 30 ngày gần nhất" action={<Link to="/admin/audit-logs">Mở trang Nhật ký</Link>}>
       <AsyncState loading={logs.loading} error={logs.error} empty={!logs.data?.items.length} emptyText="Chưa có thay đổi nào." onRetry={logs.reload}>
-        <div className="admin-scroll">
-          <table className="admin-table">
-            <thead>
-              <tr>
-                <th>Thời gian</th>
-                <th>Thao tác</th>
-                <th>Người thực hiện</th>
-                <th>Kết quả</th>
-              </tr>
-            </thead>
-            <tbody>
-              {logs.data?.items.map((log) => (
-                <tr key={log.id}>
-                  <td className="whitespace-nowrap">{formatDateTime(log.createdAt)}</td>
-                  <td>
-                    <Link to={`/admin/audit-logs/${log.id}`}>{log.action}</Link>
-                  </td>
-                  <td>{actorLabel(log)}</td>
-                  <td>
-                    <span className={`admin-badge ${log.result === 'SUCCESS' ? 'admin-badge-blue' : 'admin-badge-red'}`}>{RESULT_LABEL[log.result]}</span>
-                  </td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
-        </div>
+        <RecordTimeline days={days} />
       </AsyncState>
     </RecordSection>
   )
@@ -429,7 +423,40 @@ function MemberRecord({ detail, onReload }: { detail: MemberDetail; onReload: ()
         }
       />
       <RecordFrame
-        brief={tab !== ''}
+        strip={
+          tab === '' ? undefined : (
+            <>
+              {profile.avatarUrl ? (
+                <img src={profile.avatarUrl} alt="" className="h-12 w-12 rounded-full object-cover" />
+              ) : (
+                <span aria-hidden className="grid h-12 w-12 place-items-center rounded-full bg-apc-blue-pale text-[20px] font-bold text-apc-blue-deep">
+                  {profile.fullName.trim().split(' ').at(-1)?.charAt(0).toUpperCase()}
+                </span>
+              )}
+              <div className="min-w-0">
+                <p className="text-[17px] font-bold [overflow-wrap:anywhere]">
+                  {profile.fullName} {profile.studentId && <span className="text-muted">#{profile.studentId}</span>}
+                </p>
+                <p className="flex flex-wrap items-center gap-2 text-apc-blue">
+                  {organization.department?.name ?? 'Chưa vào ban'}
+                  <span className={`admin-badge ${MEMBER_STATUS_BADGE[organization.memberStatus]}`}>{MEMBER_STATUS_LABEL[organization.memberStatus]}</span>
+                </p>
+              </div>
+              <dl className="ml-auto flex gap-6 text-center">
+                {[
+                  ['Đã đăng ký', registered.length, 'text-ink'],
+                  ['Có mặt', attendance('PRESENT'), 'text-apc-blue'],
+                  ['Vắng', attendance('ABSENT'), attendance('ABSENT') > 0 ? 'text-apc-red' : 'text-ink'],
+                ].map(([label, value, color]) => (
+                  <div key={label as string}>
+                    <dt className="text-[13px] text-muted">{label}</dt>
+                    <dd className={`text-[18px] font-bold ${color}`}>{value}</dd>
+                  </div>
+                ))}
+              </dl>
+            </>
+          )
+        }
         side={
           <>
             <div className="record-group">

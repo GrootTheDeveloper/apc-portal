@@ -136,12 +136,46 @@ export function RecordSection({ icon, title, action, children }: { icon: string;
   )
 }
 
-/** Khung hai cột của trang hồ sơ. `brief`: trên điện thoại cột trái chỉ còn phần nhận diện, để nội dung tab đang mở hiện ngay. */
-export function RecordFrame({ side, brief, children }: { side: ReactNode; brief?: boolean; children: ReactNode }) {
+/**
+ * Khung của trang hồ sơ. Tab Thông tin (mặc định) là hai cột: trái nhận diện và thông tin nền, phải các mục tóm tắt.
+ * Các tab còn lại (`strip`): cột trái thu thành một dải nhận diện gọn phía trên, nội dung chiếm hết chiều ngang.
+ */
+export function RecordFrame({ side, strip, children }: { side: ReactNode; strip?: ReactNode; children: ReactNode }) {
   return (
-    <div className={`record ${brief ? 'record-brief' : ''}`}>
-      <aside className="record-side">{side}</aside>
+    <div className={`record ${strip ? 'record-brief' : ''}`}>
+      {strip ? <div className="record-strip">{strip}</div> : <aside className="record-side">{side}</aside>}
       <div className="record-main">{children}</div>
+    </div>
+  )
+}
+
+/** Dòng thời gian: mỗi mục có giờ, người làm, biểu tượng trên đường dọc và thẻ nội dung; nhóm theo ngày. */
+export function RecordTimeline({ days }: { days: { day: string; items: { id: string; time: string; by: string; icon: string; node: ReactNode }[] }[] }) {
+  return (
+    <div className="grid gap-4 pt-2">
+      {days.map(({ day, items }) => (
+        <section key={day}>
+          <h3 className="flex items-center gap-3 text-[16px] font-bold">
+            {day}
+            <span className="h-px flex-1 bg-[var(--line)]" />
+            <span className="text-[14px] font-normal text-muted">{items.length} việc</span>
+          </h3>
+          <ol className="record-timeline">
+            {items.map((item) => (
+              <li key={item.id}>
+                <div className="text-right text-[14px] text-muted">
+                  <b className="block text-ink">{item.time}</b>
+                  <span className="[overflow-wrap:anywhere]">{item.by}</span>
+                </div>
+                <span aria-hidden className="grid h-9 w-9 place-items-center rounded-full bg-apc-blue-pale text-apc-blue-deep">
+                  <Icon name={item.icon} className="text-[20px]" />
+                </span>
+                <div className="min-w-0 rounded-md border border-[var(--line)] px-3 py-2">{item.node}</div>
+              </li>
+            ))}
+          </ol>
+        </section>
+      ))}
     </div>
   )
 }

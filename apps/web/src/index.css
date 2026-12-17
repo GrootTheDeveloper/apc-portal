@@ -149,7 +149,13 @@ button, a { -webkit-tap-highlight-color: transparent; }
   .record-side { border-bottom: 0; border-right: 1px solid var(--line); }
   .record-main { padding-inline: 24px; }
 }
-@media (max-width: 1023px) { .record-brief .record-side > .record-group:not(:first-child) { display: none; } .record-brief .record-side > .record-group { border-bottom: 0; } }
+@media (min-width: 1024px) { .record.record-brief { display: block; min-height: 0; } }
+.record-strip { display: flex; flex-wrap: wrap; align-items: center; gap: 12px 24px; padding: 12px 16px; border-bottom: 1px solid var(--line); }
+.record-timeline { margin-top: 8px; }
+.record-timeline > li { display: grid; grid-template-columns: 96px 36px minmax(0, 1fr); gap: 12px; padding: 6px 0; position: relative; }
+.record-timeline > li::before { content: ''; position: absolute; left: 96px; top: 0; bottom: 0; margin-left: 29px; width: 1px; background: var(--line); }
+.record-timeline > li > span { position: relative; z-index: 1; }
+@media (max-width: 639px) { .record-timeline > li { grid-template-columns: 64px 36px minmax(0, 1fr); gap: 8px; } .record-timeline > li::before { left: 64px; } }
 .record-group { padding: 12px 0; border-bottom: 1px solid var(--line); }
 .record-group:last-child { border-bottom: 0; }
 .record-main .record-group h2 { display: flex; align-items: center; gap: 6px; font-size: 14px; font-weight: 800; text-transform: uppercase; color: var(--muted); }
