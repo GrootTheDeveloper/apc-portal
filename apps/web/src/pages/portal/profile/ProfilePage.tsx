@@ -1,11 +1,11 @@
 import { useState } from 'react'
 import { Link } from 'react-router-dom'
 
-import { AdminPanel } from '../../../components/AdminPanel'
 import { AsyncState } from '../../../components/AsyncState'
 import { Button } from '../../../components/Button'
 import { FileUpload } from '../../../components/FileUpload'
 import { inputClass, labelClass } from '../../../components/formClass'
+import { RecordFrame, RecordRow, RecordSection } from '../../../components/Record'
 import { useApi } from '../../../hooks/useApi'
 import { api, ApiError } from '../../../lib/api'
 import { formatDate } from '../../../lib/format'
@@ -180,76 +180,58 @@ function ProfileEditor({
     className: '',
   }
 
-  const readOnlyRows: [string, string][] = [
-    ['Ban', profile.department?.name ?? '—'],
-    ['MSSV', profile.studentId ?? '—'],
-    ['Email tài khoản', profile.email],
-    ['Khoa / Ngành', [profile.faculty, profile.major].filter(Boolean).join(' • ') || '—'],
-    ['Niên khóa', profile.cohort ?? '—'],
-    ['Cập nhật lần cuối', formatDate(profile.updatedAt)],
-  ]
-
   return (
-    <div className="grid items-start gap-2 lg:grid-cols-[320px_minmax(0,1fr)]">
-      {/* Cột trái: định danh, chỉ đọc */}
-      <div className="min-w-0">
-        <AdminPanel>
-          <div className="admin-body">
-            <div className="mb-3 flex items-center gap-3">
-              {avatarPreviewUrl ? (
+    <RecordFrame
+      side={
+        <>
+          <div className="record-group flex flex-col items-center gap-1 text-center">
+            {avatarPreviewUrl ? (
                 <img
                   src={avatarPreviewUrl}
-                  alt={profile.fullName}
-                  className="h-16 w-16 shrink-0 rounded-md bg-soft object-cover"
+                  alt=""
+                  className="h-20 w-20 rounded-full bg-soft object-cover"
                   onError={(e) => {
                     ;(e.target as HTMLImageElement).src =
                       'data:image/svg+xml,<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="%23081F3D"><path d="M12 12c2.21 0 4-1.79 4-4s-1.79-4-4-4-4 1.79-4 4 1.79 4 4 4zm0 2c-2.67 0-8 1.34-8 4v2h16v-2c0-2.66-5.33-4-8-4z"/></svg>'
                   }}
                 />
-              ) : (
-                <div aria-hidden className="grid h-16 w-16 shrink-0 place-items-center rounded-md bg-soft text-xl font-bold">
-                  {profile.fullName.slice(0, 1)}
-                </div>
-              )}
-              <div className="min-w-0">
-                <h2 className="admin-title">{profile.fullName}</h2>
-                <p className="break-all text-muted">@{profile.username}</p>
-              </div>
-            </div>
-
-            {profile.avatarProcessing && (
-              <p className="admin-note">Ảnh đại diện đang được quét an toàn mã độc và sẽ cập nhật tự động sau khi hoàn tất.</p>
+            ) : (
+              <span aria-hidden className="grid h-20 w-20 place-items-center rounded-full bg-apc-blue-pale text-[30px] font-bold text-apc-blue-deep">
+                {profile.fullName.trim().split(' ').at(-1)?.charAt(0).toUpperCase()}
+              </span>
             )}
-
-            <dl className="grid gap-2">
-              <div className="flex justify-between gap-3">
-                <dt className="text-muted">Trạng thái</dt>
-                <dd>
-                  <span className={`admin-badge ${statusInfo.className}`}>{statusInfo.label}</span>
-                </dd>
-              </div>
-              {readOnlyRows.map(([label, value]) => (
-                <div key={label} className="flex justify-between gap-3">
-                  <dt className="shrink-0 text-muted">{label}</dt>
-                  <dd className="min-w-0 text-right [overflow-wrap:anywhere]">{value}</dd>
-                </div>
-              ))}
-            </dl>
+            <h2 className="mt-1 text-[17px] font-bold [overflow-wrap:anywhere]">
+              {profile.fullName} {profile.studentId && <span className="text-muted">#{profile.studentId}</span>}
+            </h2>
+            <p className="text-apc-blue">{profile.department?.name ?? 'Chưa vào ban'}</p>
+            {profile.avatarProcessing && <p className="admin-note">Ảnh đại diện đang được quét an toàn mã độc và sẽ cập nhật tự động sau khi hoàn tất.</p>}
           </div>
-          <p className="border-t border-[var(--line)] px-3 py-2 text-[14px] text-muted">
-            Thông tin trên có chỗ sai?{' '}
-            <Link to="/portal/data-requests/new" className="font-bold text-apc-blue hover:underline">
-              Gửi yêu cầu chỉnh sửa
-            </Link>
-          </p>
-        </AdminPanel>
-      </div>
-
-      {/* Cột phải: các trường tự sửa */}
-      <form onSubmit={handleSubmit} className="min-w-0">
-        <AdminPanel>
-          <h2 className="admin-h2">Thông tin tự cập nhật</h2>
-          <div className="admin-body">
+          <dl className="record-group">
+            <RecordRow label="Trạng thái">
+              <span className={`admin-badge ${statusInfo.className}`}>{statusInfo.label}</span>
+            </RecordRow>
+            <RecordRow label="Tên đăng nhập">{profile.username}</RecordRow>
+            <RecordRow label="Email tài khoản">{profile.email}</RecordRow>
+          </dl>
+          <dl className="record-group">
+            <RecordRow label="Khoa">{profile.faculty}</RecordRow>
+            <RecordRow label="Ngành">{profile.major}</RecordRow>
+            <RecordRow label="Niên khóa">{profile.cohort}</RecordRow>
+          </dl>
+          <dl className="record-group">
+            <RecordRow label="Cập nhật lần cuối">{formatDate(profile.updatedAt)}</RecordRow>
+            <RecordRow label="Có chỗ sai?">
+              <Link to="/portal/data-requests/new" className="font-bold text-apc-blue hover:underline">
+                Gửi yêu cầu chỉnh sửa
+              </Link>
+            </RecordRow>
+          </dl>
+        </>
+      }
+    >
+      <form onSubmit={handleSubmit}>
+        <RecordSection icon="edit" title="Thông tin tự cập nhật">
+          <div className="pt-2">
             {saved && (
               <p role="status" className="admin-note">
                 Cập nhật hồ sơ thành công!
@@ -334,13 +316,13 @@ function ProfileEditor({
               </div>
             </div>
           </div>
-          <div className="admin-actions">
+          <div className="mt-4 flex justify-end">
             <Button type="submit" disabled={saving}>
               {saving ? 'Đang lưu...' : 'Lưu thay đổi'}
             </Button>
           </div>
-        </AdminPanel>
+        </RecordSection>
       </form>
-    </div>
+    </RecordFrame>
   )
 }

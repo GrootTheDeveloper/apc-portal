@@ -152,7 +152,7 @@ button, a { -webkit-tap-highlight-color: transparent; }
 @media (max-width: 1023px) { .record-brief .record-side > .record-group:not(:first-child) { display: none; } .record-brief .record-side > .record-group { border-bottom: 0; } }
 .record-group { padding: 12px 0; border-bottom: 1px solid var(--line); }
 .record-group:last-child { border-bottom: 0; }
-.record-group h2 { display: flex; align-items: center; gap: 6px; font-size: 14px; font-weight: 800; text-transform: uppercase; color: var(--muted); }
+.record-main .record-group h2 { display: flex; align-items: center; gap: 6px; font-size: 14px; font-weight: 800; text-transform: uppercase; color: var(--muted); }
 .record-group dl { margin: 0; }
 .record i, .record .italic { font-synthesis: style; }
 .record-row { display: flex; align-items: baseline; gap: 12px; padding: 5px 0; }
