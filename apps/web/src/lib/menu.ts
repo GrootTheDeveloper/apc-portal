@@ -137,8 +137,17 @@ export const PORTAL_MENU: readonly MenuGroup[] = [
         page: () =>
           import('../pages/portal/activity/ActivityHistoryPage').then((m) => ({ Component: m.ActivityHistoryPage })),
       },
-      { label: 'Quyền riêng tư', to: '/portal/privacy', roles: MEMBER },
-      { label: 'Dữ liệu cá nhân', to: '/portal/data-requests', roles: MEMBER },
+      { label: 'Quyền riêng tư', to: '/portal/privacy', roles: MEMBER, page: () => import('../pages/portal/privacy/PortalPrivacyPage').then((m) => ({ Component: m.PortalPrivacyPage })) },
+      {
+        label: 'Dữ liệu cá nhân',
+        to: '/portal/data-requests',
+        roles: MEMBER,
+        page: () => import('../pages/portal/data-requests/PortalDataRequestPages').then((m) => ({ Component: m.PortalDataRequestListPage })),
+        children: [
+          { label: 'Gửi yêu cầu', to: '/portal/data-requests/new', roles: MEMBER, page: () => import('../pages/portal/data-requests/PortalDataRequestPages').then((m) => ({ Component: m.PortalDataRequestNewPage })) },
+          { label: 'Chi tiết yêu cầu', to: '/portal/data-requests/:id', roles: MEMBER, page: () => import('../pages/portal/data-requests/PortalDataRequestPages').then((m) => ({ Component: m.PortalDataRequestDetailPage })) },
+        ],
+      },
       {
         label: 'Vai trò và phạm vi của tôi',
         to: '/portal/account/roles',
@@ -498,7 +507,20 @@ export const ADMIN_MENU: readonly MenuGroup[] = [
       },
     ],
   },
-  { label: 'Dữ liệu cá nhân', items: [{ label: 'Dữ liệu cá nhân', to: '/admin/data-requests', roles: BOARD }] },
+  {
+    label: 'Dữ liệu cá nhân',
+    items: [
+      {
+        label: 'Dữ liệu cá nhân',
+        to: '/admin/data-requests',
+        roles: BOARD,
+        page: () => import('../pages/admin/data-requests/AdminDataRequestPages').then((m) => ({ Component: m.AdminDataRequestListPage })),
+        children: [
+          { label: 'Xử lý yêu cầu', to: '/admin/data-requests/:id', roles: BOARD, page: () => import('../pages/admin/data-requests/AdminDataRequestPages').then((m) => ({ Component: m.AdminDataRequestDetailPage })) },
+        ],
+      },
+    ],
+  },
   {
     label: 'Audit log',
     items: [

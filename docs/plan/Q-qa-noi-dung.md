@@ -197,7 +197,7 @@ Kịch bản viết từ phiếu việc và User Flow, **không cần chờ ch�
 
 **Xong khi:**
 
-- [ ] Có `load/portal.js` chạy lại được bằng một lệnh.
+- [x] Có `load/portal.js` chạy lại được bằng một lệnh.
 - [ ] `docs/ops/load-test.md` có đủ số liệu ở bước 4; tỷ lệ lỗi 0% ở 20 người dùng đồng thời.
 - [ ] Phân vị 95: trang công khai ≤ 2,5 giây, thao tác nghiệp vụ ≤ 3 giây. Không đạt thì mở Issue cho mảng liên quan và chạy lại sau khi sửa.
 

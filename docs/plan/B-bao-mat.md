@@ -160,13 +160,13 @@ Mảng này làm các phần bảo vệ dữ liệu dùng chung cho cả hệ th
 
 **Xong khi:**
 
-- [ ] Tắt đồng ý công khai ảnh thì `hasActiveConsent(... 'PUBLIC_PHOTO')` trả `false` ngay.
-- [ ] Thành viên mở yêu cầu của người khác nhận 404.
-- [ ] Bước chuyển trạng thái sai (ví dụ `NEW` → `COMPLETED`) trả 409.
-- [ ] Tạo yêu cầu thiếu lý do, hoặc từ chối không có lý do, trả 422.
-- [ ] File xuất chỉ người yêu cầu tải được; người khác hoặc sau 24 giờ nhận 404.
-- [ ] Ẩn danh hồ sơ: các trường tùy chọn trống, `hasActiveConsent` mọi mục đích công khai trả `false`, nhật ký có tên trường nhưng không có giá trị cũ.
-- [ ] `manager.a` xem được trạng thái đồng ý của thành viên Ban A, không xem được Ban B (404), không bật/tắt được (403).
+- [x] Tắt đồng ý công khai ảnh thì `hasActiveConsent(... 'PUBLIC_PHOTO')` trả `false` ngay.
+- [x] Thành viên mở yêu cầu của người khác nhận 404.
+- [x] Bước chuyển trạng thái sai (ví dụ `NEW` → `COMPLETED`) trả 409.
+- [x] Tạo yêu cầu thiếu lý do, hoặc từ chối không có lý do, trả 422.
+- [x] File xuất chỉ người yêu cầu tải được; người khác hoặc sau 24 giờ nhận 404.
+- [x] Ẩn danh hồ sơ: các trường tùy chọn trống, `hasActiveConsent` mọi mục đích công khai trả `false`, nhật ký có tên trường nhưng không có giá trị cũ.
+- [x] `manager.a` xem được trạng thái đồng ý của thành viên Ban A, không xem được Ban B (404), không bật/tắt được (403).
 
 ## Lên máy chủ (23/11 – 29/11)
 
