@@ -13,7 +13,7 @@ import { formatDateTime } from '../../../../lib/format'
 import { type AccountDetail, type AccountLocationState, listUrl } from '../accountTypes'
 import { StatusBadge, TemporaryPasswordNotice } from '../shared'
 
-type ActionKey = 'lock' | 'unlock' | 'reset-password' | 'deactivate' | 'revoke-sessions'
+type ActionKey = 'lock' | 'unlock' | 'reset-password' | 'deactivate' | 'revoke-sessions' | 'two-factor-reset'
 
 type ActionSpec = {
   key: ActionKey
@@ -58,6 +58,15 @@ const ACTIONS: Record<ActionKey, ActionSpec> = {
     label: 'Đăng xuất mọi thiết bị',
     title: 'Thu hồi toàn bộ phiên đăng nhập?',
     effect: 'Người dùng bị đăng xuất trên mọi thiết bị; tài khoản vẫn hoạt động và đăng nhập lại được.',
+    danger: false,
+  },
+  // B6, RP-14: bước 1 của quy trình hai người; chưa thay đổi gì cho tới khi quản trị viên kỹ thuật thực hiện.
+  'two-factor-reset': {
+    key: 'two-factor-reset',
+    label: 'Yêu cầu khôi phục 2 lớp',
+    title: 'Yêu cầu khôi phục xác thực 2 lớp?',
+    effect:
+      'Dùng khi chủ tài khoản mất cả điện thoại lẫn mã khôi phục. Ghi rõ bạn đã xác minh danh tính bằng cách nào. Yêu cầu chờ một quản trị viên kỹ thuật thực hiện ở trang Phân quyền; khi đó 2 lớp cũ bị xóa và mọi phiên bị đăng xuất. Nếu nghi lộ mật khẩu, cấp lại mật khẩu tạm trước.',
     danger: false,
   },
 }
@@ -126,6 +135,7 @@ export function AccountDetailPage() {
         ...(board && !self && data.status === 'LOCKED' ? [ACTIONS.unlock] : []),
         ...(board && !self && data.status !== 'INACTIVE' ? [ACTIONS['reset-password']] : []),
         ...(board || tech ? [ACTIONS['revoke-sessions']] : []),
+        ...(board && !self && data.status === 'ACTIVE' ? [ACTIONS['two-factor-reset']] : []),
         ...(board && !self && data.status !== 'INACTIVE' ? [ACTIONS.deactivate] : []),
       ]
 
@@ -139,7 +149,11 @@ export function AccountDetailPage() {
     } else {
       await api(`/admin/accounts/${id}/${spec.key}`, { body })
     }
-    setDone(`Đã thực hiện: ${spec.label.toLowerCase()}.`)
+    setDone(
+      spec.key === 'two-factor-reset'
+        ? 'Đã ghi yêu cầu khôi phục 2 lớp. Một quản trị viên kỹ thuật cần thực hiện ở trang Phân quyền.'
+        : `Đã thực hiện: ${spec.label.toLowerCase()}.`,
+    )
     setAction(null)
     account.reload()
   }
@@ -240,7 +254,7 @@ export function AccountDetailPage() {
 
             {tab === 'actions' && (
               <div className="flex flex-col gap-4">
-                {self && <p className="text-muted">Đây là tài khoản của bạn: không tự khóa, mở khóa, cấp mật khẩu hay ngừng hoạt động.</p>}
+                {self && <p className="text-muted">Đây là tài khoản của bạn: không tự khóa, mở khóa, cấp mật khẩu, khôi phục 2 lớp hay ngừng hoạt động.</p>}
                 {tech && !board && <p className="text-muted">Quản trị viên kỹ thuật chỉ khóa tài khoản khi xử lý sự cố đã ghi nhận, kèm mã sự cố.</p>}
                 <div className="flex flex-wrap gap-3">
                   {available.map((spec) => (
@@ -268,6 +282,7 @@ export function AccountDetailPage() {
               confirmLabel={action?.label ?? 'Xác nhận'}
               danger={action?.danger ?? false}
               reason={action?.key === 'revoke-sessions' ? 'optional' : 'required'}
+              {...(action?.key === 'two-factor-reset' ? { reasonLabel: 'cách đã xác minh danh tính' } : {})}
               {...(action?.key === 'lock' && tech && !board ? { incident: 'required' as const } : {})}
               {...(action?.key === 'lock' && board ? { incident: 'optional' as const } : {})}
               onConfirm={(values) => run(action!, values)}
