@@ -32,7 +32,7 @@ export function IncidentGate({ onSubmit, error, submitLabel, children }: {
       </p>
       <label className={labelClass}>
         mã sự cố
-        <input className={inputClass} placeholder="INC-20261027-01" value={incidentId} onChange={(event) => setIncidentId(event.target.value)} required />
+        <input className={inputClass} placeholder="INC-20261027-01" pattern="\s*INC-\d{8}-\d{2}\s*" title="Mã sự cố có dạng INC-YYYYMMDD-NN." value={incidentId} onChange={(event) => setIncidentId(event.target.value)} required />
       </label>
       <label className={labelClass}>
         lý do

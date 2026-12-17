@@ -32,6 +32,34 @@ test.describe('Quản trị & Phân quyền (docs/qa/06-quan-tri.md)', () => {
     await expect(page.getByRole('link', { name: /\+ Tạo đợt tuyển mới/i })).toBeVisible();
   });
 
+  test('KB-06-08: board xem nhật ký nghiệp vụ; nhật ký bảo mật phải nhập mã sự cố và lý do', async ({ page }) => {
+    await page.setViewportSize({ width: 360, height: 740 });
+    await loginAsAdmin(page, 'board');
+    await page.goto('/admin/audit-logs');
+    await expect(page.getByRole('heading', { name: 'Nhật ký thao tác' })).toBeVisible();
+    await expect(page.getByRole('button', { name: /sửa|xóa nhật ký/i })).toHaveCount(0);
+    expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
+
+    await page.getByRole('button', { name: 'Theo mã sự cố' }).click();
+    await page.getByLabel('mã sự cố').fill('INC-sai');
+    await page.getByLabel('lý do').fill('Kiểm tra đăng nhập bất thường');
+    await page.getByRole('button', { name: 'Xem nhật ký' }).click();
+    // Sai dạng mã: form giữ nguyên, không tải dữ liệu, không mất lý do đã nhập.
+    await expect(page.getByLabel('lý do')).toHaveValue('Kiểm tra đăng nhập bất thường');
+    await page.getByLabel('mã sự cố').fill('INC-20261112-01');
+    await page.getByRole('button', { name: 'Xem nhật ký' }).click();
+
+    // Vừa đăng nhập 2 lớp nên chắc chắn có dòng bảo mật trong ngày.
+    await page.getByRole('link', { name: /^auth\./ }).first().click();
+    await expect(page.getByRole('heading', { name: 'Thay đổi' })).toBeVisible();
+    expect(page.url()).not.toContain('INC-');
+
+    // Mở thẳng link không mang theo mã sự cố: API trả 403, phải nhập lại.
+    const other = await page.context().newPage();
+    await other.goto(page.url());
+    await expect(other.getByRole('button', { name: 'Xem nhật ký' })).toBeVisible();
+  });
+
   // Chưa tự động hóa: chạy tay theo docs/qa/06-quan-tri.md cho tới khi có test.
   test.fixme('KB-06-01: board soạn, công bố bài, thấy ở /news rồi gỡ bài', async () => {});
   test.fixme('KB-06-02: manager.a chỉ quản lý bài của Ban A, không thấy nút công bố', async () => {});
