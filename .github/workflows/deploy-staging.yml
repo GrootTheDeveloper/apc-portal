@@ -1,0 +1,92 @@
+name: Deploy staging
+
+run-name: Staging ${{ inputs.tag }}
+
+on:
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: SHA commit (40 ký tự) của image đã được CI đẩy lên ghcr.io
+        required: true
+        type: string
+
+concurrency: deploy-vps
+
+permissions:
+  contents: read
+
+jobs:
+  deploy:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    environment: staging
+    permissions:
+      contents: read
+      packages: read
+    env:
+      TAG: ${{ inputs.tag }}
+    steps:
+      - name: Checkout main
+        uses: actions/checkout@v4
+        with:
+          ref: main
+          fetch-depth: 0
+
+      - name: Check tag is a commit on main
+        run: |
+          [[ $TAG =~ ^[0-9a-f]{40}$ ]] || { echo "::error::Tag phải là SHA commit đủ 40 ký tự."; exit 1; }
+          git merge-base --is-ancestor "$TAG" HEAD || { echo "::error::Commit $TAG không nằm trên main."; exit 1; }
+          git checkout --detach "$TAG"
+
+      - name: Deploy
+        env:
+          BASE_DIR: /srv/apc-staging
+          VPS_HOST: ${{ secrets.VPS_HOST }}
+          VPS_USER: ${{ secrets.VPS_USER }}
+          VPS_SSH_KEY: ${{ secrets.VPS_SSH_KEY }}
+          VPS_KNOWN_HOSTS: ${{ secrets.VPS_KNOWN_HOSTS }}
+          DO_FIREWALL_TOKEN: ${{ secrets.DO_FIREWALL_TOKEN }}
+          DO_FIREWALL_ID: ${{ secrets.DO_FIREWALL_ID }}
+          GHCR_TOKEN: ${{ github.token }}
+          GHCR_USER: ${{ github.actor }}
+        run: bash ops/remote-deploy.sh
+
+      - name: Setup pnpm
+        uses: pnpm/action-setup@v4
+        with:
+          version: 10.22.0
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+
+      # Chạy bộ test giao diện (Q2, Q3) thẳng vào staging. Staging phải đã seed (docs/ops/deploy.md).
+      - name: End-to-end test on staging
+        env:
+          E2E_BASE_URL: ${{ vars.STAGING_URL }}
+          SEED_PASSWORD: ${{ secrets.SEED_PASSWORD }}
+          SEED_TOTP_SECRET: ${{ secrets.SEED_TOTP_SECRET }}
+        run: |
+          [ -n "$E2E_BASE_URL" ] || { echo "::error::Chưa đặt biến STAGING_URL."; exit 1; }
+          pnpm install --frozen-lockfile
+          pnpm --filter @apc/web exec playwright install --with-deps chromium
+          pnpm --filter @apc/web test:e2e
+
+  # Ghi dấu "đã qua staging" cho đúng commit; workflow production chỉ nhận commit có dấu này.
+  mark-verified:
+    needs: deploy
+    runs-on: ubuntu-24.04
+    permissions:
+      deployments: write
+    steps:
+      - name: Record verified release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ inputs.tag }}
+        run: |
+          id=$(jq -n --arg ref "$TAG" '{ref: $ref, environment: "staging-verified", auto_merge: false, required_contexts: [], description: "Đã qua staging"}' |
+            gh api "repos/$GITHUB_REPOSITORY/deployments" --input - --jq .id)
+          gh api "repos/$GITHUB_REPOSITORY/deployments/$id/statuses" -f state=success \
+            -f log_url="$GITHUB_SERVER_URL/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID" > /dev/null
+          echo "Đã qua staging: \`$TAG\` (người chạy: $GITHUB_ACTOR). Nhớ dừng staging sau khi xác minh xong." >> "$GITHUB_STEP_SUMMARY"

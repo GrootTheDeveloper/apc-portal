@@ -39,6 +39,7 @@ const REQUEST_ID = /^[0-9a-f]{8}(-?)[0-9a-f]{4}\1[0-9a-f]{4}\1[0-9a-f]{4}\1[0-9a
 
 export function buildApp(config: AppConfig, deps: AppDeps = {}) {
   const app = Fastify({
+    trustProxy: config.TRUST_PROXY.length > 0 ? config.TRUST_PROXY : false,
     // Giữ nguyên mã của Nginx để log hai bên khớp nhau; thiếu hoặc sai dạng thì tự sinh.
     genReqId: (req) => {
       const id = req.headers['x-request-id']

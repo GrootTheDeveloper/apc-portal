@@ -1,12 +1,30 @@
+import { isIP } from 'node:net'
+
 import { z } from 'zod'
 
 /** Khóa TOTP mẫu (trùng .env.example), công khai trong repo nên cấm ở production. */
 const LOCAL_TOTP_KEY = '0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef'
 
+/** Một IP hoặc dải CIDR cụ thể. Không nhận `true`, `*`, số hop hay dải /0: tin mọi nguồn thì client giả được IP. */
+function isProxyAddress(value: string) {
+  const [address = '', prefix, ...rest] = value.split('/')
+  const version = isIP(address)
+  if (!version || rest.length > 0) return false
+  if (prefix === undefined) return true
+  return /^\d+$/.test(prefix) && Number(prefix) >= 1 && Number(prefix) <= (version === 4 ? 32 : 128)
+}
+
 const environmentSchema = z.object({
   NODE_ENV: z.enum(['development', 'test', 'production']).default('development'),
   API_HOST: z.string().default('127.0.0.1'),
   API_PORT: z.coerce.number().int().positive().default(3000),
+  // Địa chỉ Nginx (IP/CIDR, cách nhau dấu phẩy). Chỉ request đến từ đây mới được dùng X-Forwarded-*; trống = không tin ai.
+  // Sai hoặc thiếu ở production thì `request.ip` là IP của Nginx: rate limit, sessions, audit đều ghi sai (O4).
+  TRUST_PROXY: z
+    .string()
+    .default('')
+    .transform((value) => value.split(',').map((item) => item.trim()).filter(Boolean))
+    .refine((items) => items.every(isProxyAddress), 'TRUST_PROXY chỉ nhận địa chỉ IP hoặc dải CIDR, cách nhau dấu phẩy.'),
   WEB_URL: z.url().default('http://localhost:5173'),
   DATABASE_URL: z.string().default('postgresql://apc:apc_local_only@localhost:5432/apc_portal'),
   // Email (docs/06 §5 mục 4): local gửi vào Mailpit, production dùng Brevo. Thiếu SMTP_FROM thì email chuyển FAILED.

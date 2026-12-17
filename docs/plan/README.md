@@ -106,14 +106,17 @@ Dùng lại, không viết bản khác.
 
 ## 6. Hiện trạng repository
 
+Cập nhật 17/12/2026. Trạng thái từng chức năng: [Danh mục chức năng](../05-feature-catalog.md).
+
 | Phần | Trạng thái |
 | --- | --- |
-| Trang chủ `/` | Hoàn chỉnh giao diện theo `DESIGN.md` (mỗi phần vừa một màn hình, cuộn hít), dùng nội dung mẫu |
-| Router và layout công khai | Có Navbar, Footer kéo rèm. `/about`, `/news`, `/projects` và trang chi tiết dùng dữ liệu thật (T2, C2); `/privacy` xong (B2). `/events`, `/recruitment` đã có giao diện, dùng dữ liệu giả (`mock.ts`) chờ E2, R2. `/recruitment/application-lookup`, `/events/registration-lookup`, `/account/activate` đang là trang tạm (`Placeholder`) |
-| Đăng nhập (A1, A2 — xong 09/10) | Trang `/login`; `/portal`, `/admin` chặn bằng `<RequireAuth>` và đang là trang tạm liệt kê menu theo vai trò (layout thật ở A3). Navbar hiện Đăng nhập hoặc Portal/Quản trị/Đăng xuất |
-| API | Có `/health`, bộ xử lý lỗi chung, cấu hình đọc từ `.env`; `POST /auth/login`, `POST /auth/logout`, `GET /auth/me`; phân quyền `requireAuth`/`requireRole`/`requireScope`; chặn CSRF theo `Origin` cho mọi request ghi |
-| Database | Có bảng `users`, `user_roles`, `sessions`, `departments`, `posts`, `events`, `projects`, `recruitment_rounds`, `membership_applications` |
-| CI | Chạy `pnpm check` trên mỗi PR; nhánh `main` được bảo vệ, cần 1 Approve |
+| Website công khai | Hoàn chỉnh, dùng dữ liệu thật từ database. Trang chủ còn nội dung và 4 chỉ số mẫu, chờ nội dung thật (Q4) |
+| Portal thành viên `/portal` | Mọi mục trong menu đã có trang |
+| Quản trị `/admin` | Mọi mục trong menu đã có trang; menu và API chặn theo vai trò |
+| API, database | Đủ các mảng A–E, O, R, T. Sơ đồ: [erd-core-schema.md](../../apps/api/docs/erd-core-schema.md) |
+| Máy chủ | Có image, compose, Nginx, workflow triển khai, script sao lưu và runbook trong repo; **chưa có VPS, tên miền, R2, Brevo** nên chưa có staging và production |
+| Phát hành | Chưa đủ điều kiện. Từng điều kiện và việc con người phải làm: [release-gate](../ops/release-gate.md) |
+| CI | Chạy `pnpm check`, Playwright, quét lỗ hổng và build image trên mỗi PR; nhánh `main` được bảo vệ, cần 1 Approve |
 
 ## 7. Luật chung
 
