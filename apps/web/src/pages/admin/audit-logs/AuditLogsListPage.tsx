@@ -14,11 +14,10 @@ import { useAuth } from '../../../hooks/useAuth'
 import { type Page } from '../../../lib/api'
 import { fieldErrors } from '../../../lib/formErrors'
 import { formatDateTime } from '../../../lib/format'
-import { actorLabel, type AuditLogItem, CATEGORY_LABEL, incidentScope, RESULT_LABEL, vnDay, vnDayRange } from './types'
+import { actorLabel, type AuditLogItem, CATEGORY_LABEL, incidentScope, RESULT_LABEL, validDay, vnDay, vnDayRange } from './types'
 
 const PAGE_SIZE = 20
 const DEFAULT_DAYS = 7
-const DATE = /^\d{4}-\d{2}-\d{2}$/
 const TEXT_FILTERS = ['actor', 'action', 'targetType', 'targetId', 'result'] as const
 /** Chặn email và mã hồ sơ/đăng ký ngay trên form để không lọt lên URL (OPS-11); API kiểm lại. */
 const NO_PRIVATE = { pattern: '(?!.*@)(?!\\s*[2-9A-HJKMNP-Z]{12}\\s*$).*', title: 'Không nhập email, mã hồ sơ hay mã đăng ký.' }
@@ -34,13 +33,11 @@ export function AuditLogsListPage() {
   const scope = incidentScope(user)
   const incidentMode = scope !== null && params.get('incident') === '1'
   const page = Math.max(1, Number(params.get('page')) || 1)
-  const fromParam = params.get('from') ?? ''
-  const toParam = params.get('to') ?? ''
-  const from = DATE.test(fromParam) ? fromParam : vnDay(1 - DEFAULT_DAYS)
-  const to = DATE.test(toParam) ? toParam : vnDay(0)
+  const from = validDay(params.get('from')) ?? vnDay(1 - DEFAULT_DAYS)
+  const to = validDay(params.get('to')) ?? vnDay(0)
   const texts = TEXT_FILTERS.flatMap((key) => (params.get(key) ? [[key, params.get(key)!] as const] : []))
   const textKey = JSON.stringify(texts)
-  const filtered = texts.length > 0 || !!fromParam || !!toParam
+  const filtered = texts.length > 0 || params.has('from') || params.has('to')
 
   const filters = useMemo(
     () => ({ ...vnDayRange(from, to), page: String(page), pageSize: String(PAGE_SIZE), ...Object.fromEntries(JSON.parse(textKey) as [string, string][]) }),

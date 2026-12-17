@@ -42,6 +42,10 @@ const DAY_MS = 86_400_000
 /** Ngày "YYYY-MM-DD" theo lịch Việt Nam, lệch `offset` ngày so với `now`. */
 export const vnDay = (offset: number, now = new Date()) => toVnDatetimeInput(new Date(now.getTime() + offset * DAY_MS)).slice(0, 10)
 
+/** Ngày trên URL sai dạng hoặc không có thật (2026-99-99) coi như không chọn. */
+export const validDay = (value: string | null) =>
+  value && /^\d{4}-\d{2}-\d{2}$/.test(value) && !Number.isNaN(Date.parse(`${value}T00:00:00+07:00`)) ? value : null
+
 /** Hai ngày chọn trên giao diện (giờ Việt Nam, tính cả ngày cuối) → khoảng UTC nửa mở gửi API. */
 export const vnDayRange = (from: string, to: string) => ({
   from: fromVnDatetimeInput(`${from}T00:00`),

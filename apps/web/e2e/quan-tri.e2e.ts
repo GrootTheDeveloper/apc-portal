@@ -38,7 +38,7 @@ test.describe('Quản trị & Phân quyền (docs/qa/06-quan-tri.md)', () => {
     await page.goto('/admin/audit-logs');
     await expect(page.getByRole('heading', { name: 'Nhật ký thao tác' })).toBeVisible();
     await expect(page.getByRole('button', { name: /sửa|xóa nhật ký/i })).toHaveCount(0);
-    expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
+    expect(await page.evaluate('document.documentElement.scrollWidth <= window.innerWidth')).toBe(true);
 
     await page.getByRole('button', { name: 'Theo mã sự cố' }).click();
     await page.getByLabel('mã sự cố').fill('INC-sai');
