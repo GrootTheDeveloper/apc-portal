@@ -93,6 +93,8 @@ button, a { -webkit-tap-highlight-color: transparent; }
 .admin-toolbar { display: flex; flex-wrap: wrap; align-items: end; gap: 8px; padding: 10px 12px; border-bottom: 1px solid var(--line); }
 .admin-body { padding: 12px; }
 .admin-h2 { padding: 8px 12px; border-bottom: 1px solid var(--line); font-size: 16px; font-weight: 800; }
+.admin-area .state-text { font-family: inherit; font-size: 15px; }
+.admin-area .state-box { padding: 28px 12px; gap: 10px; }
 .admin-scroll { overflow-x: auto; }
 .admin-fields { display: grid; grid-template-columns: repeat(auto-fill, minmax(220px, 1fr)); gap: 14px 24px; }
 .admin-fields dt { font-size: 13px; font-weight: 700; color: var(--muted); }
