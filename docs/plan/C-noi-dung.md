@@ -189,10 +189,10 @@ Quyền theo [Vai trò & quyền](../02-roles-permissions.md) §8.4:
 
 - [x] Mọi phản hồi API có header `x-request-id`; cùng mã đó có trong dòng log của request.
 - [x] Log không chứa cookie phiên.
-- [ ] Gây lỗi 500 thử (route test) thì web hiện mã tham chiếu khớp với log.
+- [x] Gây lỗi 500 thử (route test) thì web hiện mã tham chiếu khớp với log.
 - [x] `sitemap.xml` hợp lệ, có bài `PUBLISHED`, không có bài `DRAFT`/`ARCHIVED`, không có thông báo nội bộ.
 - [x] `robots.txt` có đủ các đường dẫn bị chặn và dòng `Sitemap:`.
-- [ ] Mở `maintenance.html` trực tiếp hiển thị đúng ở 360 px, không lỗi khi API tắt.
+- [x] Mở `maintenance.html` trực tiếp hiển thị đúng ở 360 px, không lỗi khi API tắt.
 
 ## Lưu ý
 
