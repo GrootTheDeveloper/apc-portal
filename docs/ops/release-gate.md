@@ -1,6 +1,6 @@
 # Release gate: phát hành production lần đầu
 
-Từng điều kiện ở [PRD](../01-prd.md) §13, soát ngày 17/12/2026 trên `main` tại `3d069f7`. Điều kiện chưa đạt thì dời ngày phát hành, không bỏ qua (QĐ-9). Hạn 02/12/2026 trong kế hoạch đã qua.
+Từng điều kiện ở [PRD](../01-prd.md) §13, soát ngày 17/12/2026 trên `main` tại `7e5b8ad`. Điều kiện chưa đạt thì dời ngày phát hành, không bỏ qua (QĐ-9). Hạn 02/12/2026 trong kế hoạch đã qua.
 
 **Kết luận: CHƯA ĐƯỢC PHÁT HÀNH. 0/14 điều kiện đạt đầy đủ.** Phần lớn cần VPS, tên miền và tài khoản dịch vụ chưa có.
 
@@ -10,7 +10,7 @@ Chỉ tick khi có bằng chứng (link biên bản, lượt CI) trên staging h
 
 | | # | Điều kiện | Trạng thái | Đã có | Còn thiếu |
 | --- | --- | --- | --- | --- | --- |
-| [ ] | 1 | Mọi yêu cầu **Bắt buộc** đã xong hoặc có quyết định đổi phạm vi | Chưa đạt | Quyết định phạm vi ở PRD §13.1 | PR đang mở khi soát: B4 (#64), T6 (#70), C6 (#71), Q6 (#72), B7 (#73), B6 (#75); O4, B5 chưa có PR. Sau khi merge phải soát lại từng mã yêu cầu |
+| [ ] | 1 | Mọi yêu cầu **Bắt buộc** đã xong hoặc có quyết định đổi phạm vi | Chưa đạt | Quyết định phạm vi ở PRD §13.1 | PR đang mở khi soát: B4 (#64), T6 (#70), C6 (#71), Q6 (#72), B6 (#75), O4 (#76); B5 chưa có PR. Sau khi merge phải soát lại từng mã yêu cầu |
 | [ ] | 2 | `AC-01` đến `AC-12` đều đạt | Chưa đạt | Checklist ở `docs/qa/`; CI chạy Playwright | Chạy nghiệm thu đủ 12 tiêu chí trên staging. AC-07 và AC-12 phụ thuộc hạ tầng |
 | [ ] | 3 | Không còn lỗi nghiêm trọng | Chưa xác nhận | — | Soát GitHub Issues sau nghiệm thu trên staging, trưởng dự án xác nhận |
 | [ ] | 4 | Migration đã thử trên staging | Chưa đạt | CI áp toàn bộ migration lên database trống ở mỗi PR | Staging với dữ liệu mẫu tương đương |
@@ -21,9 +21,9 @@ Chỉ tick khi có bằng chứng (link biên bản, lượt CI) trên staging h
 | [ ] | 9 | `BOARD` và `TECH_ADMIN` đã thiết lập TOTP, cất mã khôi phục | Chưa đạt | TOTP và mã khôi phục đã có trong mã nguồn (B3, #62) | Làm trên production sau bootstrap |
 | [ ] | 10 | Tối thiểu hai `BOARD` và hai `TECH_ADMIN` là bốn người khác nhau | Chưa đạt | [bootstrap.md](./bootstrap.md), quy trình cấp vai trò A6 | Chỉ định bốn người, cấp trên production, đặt `ENFORCE_PRIVILEGED_MINIMUM=true` |
 | [ ] | 11 | Email đã thử thành công, retry, lỗi vĩnh viễn | Chưa đạt | Test tự động của worker ở `apps/api/src/modules/email/` | Gửi thật qua Brevo từ staging |
-| [ ] | 12 | Retention đã chạy thử trên staging, có báo cáo dry-run | Chưa đạt | PR #73 (B7) đang mở | Merge, chạy trên staging, lưu báo cáo |
+| [ ] | 12 | Retention đã chạy thử trên staging, có báo cáo dry-run | Chưa đạt | Tác vụ và lệnh chạy thử đã merge (B7, #73): [retention-dry-run.md](./retention-dry-run.md) | Chạy trên staging, lưu báo cáo |
 | [ ] | 13 | Tài khoản quản trị mặc định đã vô hiệu hóa | Chưa xác nhận | Bootstrap tạo mật khẩu tạm ngẫu nhiên, bắt buộc đổi | Trên production: xác nhận không có tài khoản từ `db:seed`, Postgres không dùng mật khẩu mặc định local |
-| [ ] | 14 | Tài liệu triển khai, vận hành, bàn giao đã cập nhật | Chưa đạt | bootstrap, restore, incident | Runbook triển khai, rollback, thay secrets, đầy đĩa, lỗi email, mất quyền quản trị, bảo trì, lệch giờ (O4); soát `docs/08-handover.md` |
+| [ ] | 14 | Tài liệu triển khai, vận hành, bàn giao đã cập nhật | Chưa đạt | bootstrap, restore, incident | Runbook triển khai, rollback, thay secrets, đầy đĩa, lỗi email, mất quyền quản trị, bảo trì, lệch giờ (O4, PR #76 đang mở); soát `docs/08-handover.md` |
 
 ## 2. Việc con người phải làm
 
