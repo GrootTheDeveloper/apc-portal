@@ -170,11 +170,13 @@ export async function projectMemberAvatar(
   const user = await db.user.findUnique({ where: { id: userId }, select: { avatarUrl: true } })
   if (!user?.avatarUrl) throw notFound('Thành viên chưa đặt ảnh đại diện.')
 
+  // Hồ sơ lưu đường dẫn `/api/portal/files/<id>` (modules/portal/service.ts); id tệp là đoạn cuối.
+  const avatarFileId = user.avatarUrl.split('/').pop() ?? ''
   // AVATAR luôn INTERNAL; không cache — consent có thể bị thu hồi bất kỳ lúc nào
   return sendStoredFile(
     context,
     reply,
-    { id: user.avatarUrl, purpose: 'AVATAR', visibility: 'INTERNAL', scanStatus: 'CLEAN' },
+    { id: avatarFileId, purpose: 'AVATAR', visibility: 'INTERNAL', scanStatus: 'CLEAN' },
     'private, no-store',
   )
 }

@@ -579,7 +579,7 @@ describe('GET /public/projects/:slug/members/:userId/avatar', () => {
     await addProjectMember(project.id, member.id)
     await grantProjectConsent(member.id, project.id, 'PUBLIC_PHOTO')
     const file = await createStoredAvatar(member.id)
-    await db.user.update({ where: { id: member.id }, data: { avatarUrl: file.id } })
+    await db.user.update({ where: { id: member.id }, data: { avatarUrl: `/api/portal/files/${file.id}` } })
 
     const response = await app.inject({
       method: 'GET',
@@ -623,7 +623,7 @@ describe('GET /public/projects/:slug/members/:userId/avatar', () => {
     await addProjectMember(project.id, member.id)
     const consent = await grantProjectConsent(member.id, project.id, 'PUBLIC_PHOTO')
     const file = await createStoredAvatar(member.id)
-    await db.user.update({ where: { id: member.id }, data: { avatarUrl: file.id } })
+    await db.user.update({ where: { id: member.id }, data: { avatarUrl: `/api/portal/files/${file.id}` } })
 
     const url = `/public/projects/${project.slug}/members/${member.id}/avatar`
     const first = await app.inject({ method: 'GET', url })
