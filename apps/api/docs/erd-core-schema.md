@@ -43,6 +43,9 @@ erDiagram
   application_status_histories }o--|o users : "changedBy"
   notification_deliveries }o--|o departments : "department"
   audit_logs }o--|o users : "actor"
+  data_requests }o--|| users : "requester"
+  data_requests }o--|o users : "handledBy"
+  data_requests |o--|o export_files : "exportFile"
   stored_files }o--|| users : "uploadedBy"
   documents }o--|o departments : "department"
   documents }o--|| users : "createdBy"
@@ -333,6 +336,22 @@ erDiagram
     DateTime grantedAt
     DateTime revokedAt "tùy chọn"
   }
+  data_requests {
+    String id PK
+    String requesterId FK
+    DataRequestType type "EXPORT / CORRECTION / DELETION"
+    String reason
+    DataScope scopes
+    DataRequestStatus status "NEW / PROCESSING / COMPLETED / REJECTED"
+    String rejectReason "tùy chọn. Bắt buộc khi REJECTED (DATA-10)"
+    String result "tùy chọn. Bắt buộc khi COMPLETED"
+    String handledById FK "tùy chọn"
+    String exportFileId UK, FK "tùy chọn"
+    DateTime processingAt "tùy chọn"
+    DateTime closedAt "tùy chọn. Lúc Hoàn thành hoặc Từ chối"
+    DateTime createdAt
+    DateTime updatedAt
+  }
   stored_files {
     String id PK
     String storageKey UK
@@ -414,6 +433,9 @@ erDiagram
   application_status_histories }o--|o users : "changedBy"
   notification_deliveries }o--|o departments : "department"
   audit_logs }o--|o users : "actor"
+  data_requests }o--|| users : "requester"
+  data_requests }o--|o users : "handledBy"
+  data_requests |o--|o export_files : "exportFile"
   stored_files }o--|| users : "uploadedBy"
   documents }o--|o departments : "department"
   documents }o--|| users : "createdBy"
@@ -451,6 +473,9 @@ erDiagram
 | `AuditResult` | `SUCCESS`, `FAILURE` |
 | `ConsentSubjectType` | `APPLICATION`, `EVENT_REGISTRATION`, `USER` |
 | `ConsentPurpose` | `RECRUITMENT_PROCESSING`, `EVENT_REGISTRATION`, `PUBLIC_NAME`, `PUBLIC_PHOTO` |
+| `DataRequestType` | `EXPORT`, `CORRECTION`, `DELETION` |
+| `DataRequestStatus` | `NEW`, `PROCESSING`, `COMPLETED`, `REJECTED` |
+| `DataScope` |  |
 | `FilePurpose` |  |
 | `FileVisibility` | `PUBLIC`, `INTERNAL` |
 | `FileScanStatus` | `PENDING`, `CLEAN`, `REJECTED` |
