@@ -1,7 +1,11 @@
 import { type FormEvent, useEffect, useState } from 'react'
 import { generatePath, Link, matchPath, NavLink, Outlet, useLocation, useNavigate } from 'react-router-dom'
 
+import { recordTabClass } from '../components/buttonClass'
 import { inputClass } from '../components/formClass'
+import { Icon } from '../components/Icon'
+import { TabCount } from '../components/Record'
+import { useApi } from '../hooks/useApi'
 import { useAuth } from '../hooks/useAuth'
 import { ADMIN_ROLES, hasAnyRole } from '../lib/auth'
 import { type MenuGroup, menuPages, type RailSection, TAB_ICONS, visibleMenu } from '../lib/menu'
@@ -12,16 +16,8 @@ const tabClass = ({ isActive }: { isActive: boolean }) =>
   }`
 const iconButtonClass = 'grid h-10 w-10 shrink-0 place-items-center rounded-md text-muted hover:bg-soft hover:text-ink'
 
-function Icon({ name, className = 'text-[22px]' }: { name: string; className?: string }) {
-  return (
-    <span aria-hidden className={`material-symbols-outlined shrink-0 overflow-hidden leading-none ${className}`}>
-      {name}
-    </span>
-  )
-}
-
 /** Tìm nhanh ở mọi trang (nút kính lúp hoặc Ctrl K), mở danh sách `target` với từ khóa. */
-function QuickSearch({ target, hint }: { target: string; hint: string }) {
+function QuickSearch({ target, hint, hidden }: { target: string; hint: string; hidden: boolean }) {
   const navigate = useNavigate()
   const [open, setOpen] = useState(false)
 
@@ -42,6 +38,8 @@ function QuickSearch({ target, hint }: { target: string; hint: string }) {
     if (q) navigate(`${target}?${new URLSearchParams({ q })}`)
   }
 
+  // Trang hồ sơ nhường hàng trên cùng cho tab của hồ sơ, chỉ còn mở bằng Ctrl K.
+  if (!open && hidden) return null
   if (!open) {
     return (
       <button type="button" className="grid h-9 w-9 shrink-0 place-items-center rounded-full bg-soft text-ink hover:bg-apc-blue-pale" aria-label={hint} title={`${hint} (Ctrl K)`} onClick={() => setOpen(true)}>
@@ -64,6 +62,13 @@ function QuickSearch({ target, hint }: { target: string; hint: string }) {
       />
     </form>
   )
+}
+
+/** Số đếm trên tab khai báo trong menu; đổi trang thì đọc lại vì số có thể vừa đổi ở tab khác. */
+function MenuTabCount({ path, pick }: { path: string; pick: (record: Record<string, unknown>) => number }) {
+  const { data } = useApi<Record<string, unknown>>(path)
+  const value = data ? pick(data) : 0
+  return value > 0 ? <TabCount value={value} /> : null
 }
 
 type AreaLayoutProps = {
@@ -157,17 +162,19 @@ export function AreaLayout({ title, root, menu, rail }: AreaLayoutProps) {
             >
               <Icon name="menu" />
             </button>
-            <QuickSearch {...search} />
+            <QuickSearch {...search} hidden={!!record} />
             {record?.parent && (
               <nav aria-label={record.page.label} className="flex min-w-0 gap-0.5 overflow-x-auto max-md:order-last max-md:w-full">
                 <Link to={record.parent.to} className={`${iconButtonClass} border border-[#9fb0c6]`} aria-label={`Về ${record.parent.label}`} title={`Về ${record.parent.label}`}>
                   <Icon name="arrow_back" />
                 </Link>
                 {recordTabs.map((page) => (
-                  <NavLink key={page.to} to={generatePath(page.to, params)} end={page !== record?.page} className={tabClass}>
+                  <NavLink key={page.to} to={generatePath(page.to, params)} end={page !== record?.page} className={({ isActive }) => recordTabClass(isActive)}>
                     {page.tab}
+                    {page.count && <MenuTabCount key={pathname} path={generatePath(page.count.from, params)} pick={page.count.pick} />}
                   </NavLink>
                 ))}
+                <div id="record-tabs" className="contents" />
               </nav>
             )}
             {!record && current && current.items.length > 1 && (
@@ -180,7 +187,8 @@ export function AreaLayout({ title, root, menu, rail }: AreaLayoutProps) {
                 ))}
               </nav>
             )}
-            <div className="ml-auto flex shrink-0 items-center">
+            <div id="record-actions" className="ml-auto shrink-0" hidden={!record} />
+            <div className={`ml-auto shrink-0 items-center ${record ? 'hidden' : 'flex'}`}>
               <Link to="/" className={iconButtonClass} aria-label="Trang web" title="Trang web">
                 <Icon name="public" />
               </Link>

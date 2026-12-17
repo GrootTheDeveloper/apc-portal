@@ -1,9 +1,8 @@
 import { useState } from 'react'
 import { Link, useParams } from 'react-router-dom'
-import { AdminPanel } from '../../../components/AdminPanel'
 import { AsyncState } from '../../../components/AsyncState'
-import { Button } from '../../../components/Button'
-import { buttonClass } from '../../../components/buttonClass'
+import { Icon } from '../../../components/Icon'
+import { type RecordAction, RecordBar, RecordFrame, RecordRow, RecordSection } from '../../../components/Record'
 import { useApi } from '../../../hooks/useApi'
 import { useAuth } from '../../../hooks/useAuth'
 import { api, ApiError } from '../../../lib/api'
@@ -74,140 +73,106 @@ export function AdminRecruitmentDetailPage() {
     }
   }
 
+  const statusAction = (label: string, icon: string, status: RecruitmentRoundStatus) => ({
+    group: 'Trạng thái',
+    label,
+    icon,
+    onClick: () => {
+      if (!updatingStatus) void handleStatusChange(status)
+    },
+  })
+  const actions: RecordAction[] = round
+    ? [
+        ...(isBoard ? [{ group: 'Nội dung', label: 'Chỉnh sửa', icon: 'edit', to: `/admin/recruitment/${round.id}/edit` }] : []),
+        { group: 'Nội dung', label: 'Xem trước giao diện', icon: 'visibility', to: `/admin/recruitment/${round.id}/preview` },
+        ...(isBoard && round.status === 'DRAFT' ? [statusAction('Mở nhận đơn', 'campaign', 'OPEN')] : []),
+        ...(isBoard && round.status === 'OPEN' ? [statusAction('Đóng nhận đơn', 'lock', 'CLOSED')] : []),
+        ...(isBoard && round.status === 'CLOSED' ? [statusAction('Lưu trữ đợt tuyển', 'archive', 'ARCHIVED')] : []),
+      ]
+    : []
+
   return (
     <main>
       <AsyncState loading={loading} error={error} empty={!round} onRetry={reload} emptyText="Không tìm thấy đợt tuyển.">
         {round && (
           <>
             {errorMessage && <p role="alert" className="admin-note admin-note-red">{errorMessage}</p>}
-            <AdminPanel
-              filters={
-                <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
-                  <h1 className="admin-title">{round.title}</h1>
-                  <span className={`admin-badge ${STATUS_CONFIG[round.status].color}`}>{STATUS_CONFIG[round.status].label}</span>
-                </div>
-              }
-              actions={
+            <RecordBar actions={actions} />
+            <RecordFrame
+              side={
                 <>
-                  <Link to={`/admin/recruitment/${round.id}/preview`} className={buttonClass('outline')}>
-                    Xem trước giao diện
-                  </Link>
-                  {isBoard && (
-                    <Link to={`/admin/recruitment/${round.id}/edit`} className={buttonClass('outline')}>
-                      Chỉnh sửa
-                    </Link>
-                  )}
-                  {/* Chuyển trạng thái */}
-                  {isBoard && round.status === 'DRAFT' && (
-                    <Button disabled={updatingStatus} onClick={() => handleStatusChange('OPEN')}>
-                      Mở nhận đơn
-                    </Button>
-                  )}
-                  {isBoard && round.status === 'OPEN' && (
-                    <Button variant="outline" disabled={updatingStatus} onClick={() => handleStatusChange('CLOSED')}>
-                      Đóng nhận đơn
-                    </Button>
-                  )}
-                  {isBoard && round.status === 'CLOSED' && (
-                    <Button variant="outline" disabled={updatingStatus} onClick={() => handleStatusChange('ARCHIVED')}>
-                      Lưu trữ đợt tuyển
-                    </Button>
-                  )}
+                  <div className="record-group">
+                    {isBoard && (
+                      <div className="flex justify-end">
+                        <Link className="admin-icon bg-soft" to={`/admin/recruitment/${round.id}/edit`} aria-label="Chỉnh sửa" title="Chỉnh sửa">
+                          <Icon name="edit" className="text-[20px]" />
+                        </Link>
+                      </div>
+                    )}
+                    <h1 className="text-center text-[18px] font-bold [overflow-wrap:anywhere]">{round.title}</h1>
+                    <p className="mt-1 text-center">
+                      <span className={`admin-badge ${STATUS_CONFIG[round.status].color}`}>{STATUS_CONFIG[round.status].label}</span>
+                    </p>
+                  </div>
+                  <dl className="record-group">
+                    <RecordRow label="Mở nhận đơn">{formatDateTime(round.opensAt)}</RecordRow>
+                    <RecordRow label="Đóng nhận đơn">{formatDateTime(round.closesAt)}</RecordRow>
+                  </dl>
+                  <dl className="record-group">
+                    <RecordRow label="Đường dẫn">/recruitment/{round.slug}</RecordRow>
+                    <RecordRow label="Trang công khai">{round.status === 'OPEN' ? 'Đang công khai' : 'Chưa công khai'}</RecordRow>
+                  </dl>
+                  <dl className="record-group">
+                    {round.departments?.length ? (
+                      round.departments.map((dept, index) => (
+                        <RecordRow key={dept.id} label={index === 0 ? 'Ban tuyển' : ''}>
+                          <span title={dept.description ?? undefined}>{dept.name}</span> <span className="admin-badge">{dept.code}</span>
+                        </RecordRow>
+                      ))
+                    ) : (
+                      <RecordRow label="Ban tuyển" empty="Chưa chọn ban nào" />
+                    )}
+                  </dl>
                 </>
               }
             >
-              <div className="grid lg:grid-cols-[320px_minmax(0,1fr)]">
-                <div className="min-w-0 border-[#d5dde8] max-lg:border-b lg:border-r">
-                  <section>
-                    <h2 className="admin-h2">Thông tin đợt tuyển</h2>
-                    <dl className="admin-body admin-fields">
-                      <div>
-                        <dt>Thời gian nhận đơn</dt>
-                        <dd>
-                          {formatDateTime(round.opensAt)}
-                          <br />
-                          đến {formatDateTime(round.closesAt)}
-                        </dd>
-                      </div>
-                      <div>
-                        <dt>Hồ sơ ứng tuyển</dt>
-                        <dd>{round._count?.applications ?? 0} hồ sơ đã nộp</dd>
-                      </div>
-                      <div>
-                        <dt>Đường dẫn công khai</dt>
-                        <dd>
-                          /recruitment/{round.slug}
-                          <span className="block text-muted">{round.status === 'OPEN' ? 'Đang công khai' : 'Chưa công khai'}</span>
-                        </dd>
-                      </div>
-                    </dl>
-                  </section>
-                  <section className="border-t border-[#d5dde8]">
-                    <h2 className="admin-h2">Ban chuyên môn ({round.departments?.length ?? 0})</h2>
-                    {!round.departments?.length ? (
-                      <p className="admin-body text-muted">Chưa chọn ban chuyên môn nào.</p>
-                    ) : (
-                      <ul className="admin-body space-y-2">
-                        {round.departments.map((dept) => (
-                          <li key={dept.id}>
-                            <span className="admin-badge">{dept.code}</span> <b>{dept.name}</b>
-                            {dept.description && <p className="line-clamp-2 text-muted">{dept.description}</p>}
-                          </li>
-                        ))}
-                      </ul>
-                    )}
-                  </section>
-                </div>
-
-                <div className="min-w-0">
-                  <section>
-                    <h2 className="admin-h2">Mô tả đợt tuyển</h2>
-                    <p className="admin-body whitespace-pre-line">{round.description}</p>
-                  </section>
-                  <section className="border-t border-[#d5dde8]">
-                    <h2 className="admin-h2">Đối tượng và yêu cầu</h2>
-                    <dl className="admin-body admin-form">
-                      <div>
-                        <dt className="text-[13px] font-bold text-muted">Đối tượng</dt>
-                        <dd className="whitespace-pre-line">{round.audience || '—'}</dd>
-                      </div>
-                      <div>
-                        <dt className="text-[13px] font-bold text-muted">Yêu cầu</dt>
-                        <dd className="whitespace-pre-line">{round.requirements || '—'}</dd>
-                      </div>
-                    </dl>
-                  </section>
-                  <section className="border-t border-[#d5dde8]">
-                    <h2 className="admin-h2">Bộ câu hỏi nghiệp vụ ({round.questions?.length ?? 0})</h2>
-                    {!round.questions?.length ? (
-                      <p className="admin-body text-muted">Đợt tuyển chưa thiết lập câu hỏi nghiệp vụ riêng.</p>
-                    ) : (
-                      <ol className="divide-y divide-[#d5dde8]">
-                        {round.questions.map((q, idx) => (
-                          <li key={q.id || idx} className={`px-3 py-2 ${q.hidden ? 'opacity-60' : ''}`}>
-                            <div className="flex flex-wrap items-center gap-2">
-                              <b>
-                                Câu {idx + 1}: {q.label}
-                              </b>
-                              {q.required && <span className="admin-badge admin-badge-red">Bắt buộc</span>}
-                              {q.hidden && <span className="admin-badge admin-badge-gold">Đã ẩn</span>}
-                            </div>
-                            <p className="text-muted">{QUESTION_TYPE_LABELS[q.type] || q.type}</p>
-                            {q.options && q.options.length > 0 && (
-                              <ul className="list-inside list-disc">
-                                {q.options.map((opt) => (
-                                  <li key={opt.id}>{opt.label}</li>
-                                ))}
-                              </ul>
-                            )}
-                          </li>
-                        ))}
-                      </ol>
-                    )}
-                  </section>
-                </div>
-              </div>
-            </AdminPanel>
+              <RecordSection icon="group_add" title="Hồ sơ ứng tuyển">
+                <dl>
+                  <RecordRow label="Đã nộp" action={<Link to={`/admin/recruitment/${round.id}/applications`}>Xem danh sách</Link>}>
+                    <b className="text-[18px] text-apc-blue">{round._count?.applications ?? 0}</b> <span className="text-muted">hồ sơ</span>
+                  </RecordRow>
+                </dl>
+              </RecordSection>
+              <RecordSection icon="notes" title="Mô tả">
+                <p className="max-w-[90ch] whitespace-pre-line py-1 [overflow-wrap:anywhere]">{round.description}</p>
+                <dl className="[&_dd]:whitespace-pre-line">
+                  <RecordRow label="Đối tượng">{round.audience}</RecordRow>
+                  <RecordRow label="Yêu cầu">{round.requirements}</RecordRow>
+                </dl>
+              </RecordSection>
+              <RecordSection icon="quiz" title={`Câu hỏi (${round.questions?.length ?? 0})`}>
+                {!round.questions?.length ? (
+                  <p className="py-1 text-[14px] italic text-muted">Đợt tuyển chưa có câu hỏi riêng</p>
+                ) : (
+                  <ol>
+                    {round.questions.map((q, idx) => (
+                      <li key={q.id || idx} className={`flex items-baseline justify-between gap-3 py-1.5 ${q.hidden ? 'opacity-60' : ''}`}>
+                        <div className="min-w-0 [overflow-wrap:anywhere]">
+                          {idx + 1}. {q.label}
+                          {q.required && <span className="font-bold text-apc-red"> *</span>}
+                          {!!q.options?.length && <p className="text-[14px] text-muted">{q.options.map((option) => option.label).join(' · ')}</p>}
+                        </div>
+                        <div className="flex shrink-0 flex-wrap justify-end gap-1">
+                          {q.required && <span className="admin-badge admin-badge-red">Bắt buộc</span>}
+                          {q.hidden && <span className="admin-badge admin-badge-gold">Đã ẩn</span>}
+                          <span className="admin-badge">{QUESTION_TYPE_LABELS[q.type] || q.type}</span>
+                        </div>
+                      </li>
+                    ))}
+                  </ol>
+                )}
+              </RecordSection>
+            </RecordFrame>
           </>
         )}
       </AsyncState>

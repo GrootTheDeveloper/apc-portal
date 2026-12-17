@@ -140,6 +140,42 @@ button, a { -webkit-tap-highlight-color: transparent; }
 .admin-badge-red { background: #f6ded6; color: var(--red-deep); }
 .admin-badge-ink { background: var(--ink); color: var(--paper); }
 
+/* trang hồ sơ (components/Record): một khung hai cột ngăn bằng kẻ dọc, chia nhóm bằng kẻ ngang */
+.record { border: 1px solid var(--line); border-radius: 6px; background: var(--paper); font-size: 16px; }
+.record-side, .record-main { min-width: 0; padding: 4px 16px 12px; }
+.record-side { border-bottom: 1px solid var(--line); }
+@media (min-width: 1024px) {
+  .record { display: grid; grid-template-columns: minmax(300px, 32%) minmax(0, 1fr); min-height: calc(100dvh - 68px); }
+  .record-side { border-bottom: 0; border-right: 1px solid var(--line); }
+  .record-main { padding-inline: 24px; }
+}
+.record-group { padding: 12px 0; border-bottom: 1px solid var(--line); }
+.record-group:last-child { border-bottom: 0; }
+.record-group h2 { display: flex; align-items: center; gap: 6px; font-size: 14px; font-weight: 800; text-transform: uppercase; color: var(--muted); }
+.record-group dl { margin: 0; }
+.record i, .record .italic { font-synthesis: style; }
+.record-row { display: flex; align-items: baseline; gap: 12px; padding: 5px 0; }
+.record-row dt { color: var(--muted); }
+.record-row dd { min-width: 0; margin: 0; overflow-wrap: anywhere; }
+.record-side .record-row { justify-content: space-between; }
+.record-side .record-row dt { flex-shrink: 0; }
+.record-side .record-row dd { text-align: right; }
+.record-main .record-row dt { flex: 0 0 34%; }
+.record-main .record-row dd:not(.record-action) { flex: 1; }
+.record-action { flex-shrink: 0; text-align: right; }
+.record-action > a, .record-action > button { display: inline-flex; align-items: center; gap: 4px; font-size: 15px; font-weight: 700; color: var(--blue); }
+.record-action > a:hover, .record-action > button:hover { text-decoration: underline; }
+.record-main .admin-scroll { margin-top: 8px; border: 1px solid var(--line); border-radius: 6px; }
+
+.record-menu { position: relative; }
+.record-menu > summary { display: inline-flex; align-items: center; gap: 6px; min-height: 38px; padding: 0 10px; border-radius: 6px; background: var(--blue); color: var(--paper); font-weight: 700; cursor: pointer; list-style: none; }
+.record-menu > summary::-webkit-details-marker { display: none; }
+.record-menu > summary:hover { background: var(--blue-deep); }
+.record-menu > div { position: absolute; right: 0; top: calc(100% + 6px); z-index: 30; min-width: 250px; padding: 6px; border: 1px solid #9fb0c6; border-radius: 8px; background: var(--paper); }
+.record-menu p { padding: 8px 10px 2px; font-size: 12px; font-weight: 800; text-transform: uppercase; color: var(--muted); }
+.record-menu li > * { display: flex; align-items: center; gap: 10px; width: 100%; min-height: 40px; padding: 0 10px; border-radius: 6px; font-weight: 600; text-align: left; }
+.record-menu li > *:hover { background: var(--soft); }
+
 /* ---------- chuyển động ---------- */
 
 /* hiện dần theo section (useReveal): phần tử [data-rv] trồi lên lần lượt theo --d.

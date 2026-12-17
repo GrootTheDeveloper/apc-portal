@@ -35,6 +35,8 @@ export type MenuItem = MenuPage & {
   narrow?: boolean
   /** nhãn trên hàng tab của trang hồ sơ, ví dụ Thông tin · Đăng ký · Điểm danh */
   tab?: string
+  /** số đếm cạnh nhãn tab, lấy từ một trường của API hồ sơ */
+  count?: { from: string; pick: (record: Record<string, unknown>) => number }
 }
 
 export type MenuGroup = { label: string; items: readonly MenuItem[] }
@@ -44,6 +46,10 @@ const ADMIN_AREA = ['DEPARTMENT_MANAGER', 'BOARD', 'TECH_ADMIN'] as const
 const MANAGER_OR_BOARD = ['DEPARTMENT_MANAGER', 'BOARD'] as const
 const BOARD_OR_TECH = ['BOARD', 'TECH_ADMIN'] as const
 const BOARD = ['BOARD'] as const
+
+// Tài khoản và vai trò mở được từ ba nơi: danh sách tài khoản, danh sách thành viên, hồ sơ thành viên.
+const ACCOUNT_PAGE: PageLoader = () => import('../pages/admin/accounts/detail/AccountDetailPage').then((m) => ({ Component: m.AccountDetailPage }))
+const ACCOUNT_ROLES_PAGE: PageLoader = () => import('../pages/admin/accounts/roles/AccountRolesPage').then((m) => ({ Component: m.AccountRolesPage }))
 
 // Sitemap mục 7.1: điều hướng chính + menu tài khoản.
 export const PORTAL_MENU: readonly MenuGroup[] = [
@@ -234,6 +240,7 @@ export const ADMIN_MENU: readonly MenuGroup[] = [
               })),
             view: 'page',
             tab: 'Hồ sơ ứng tuyển',
+            count: { from: '/admin/recruitment/:id', pick: (round) => Number((round._count as { applications?: number } | undefined)?.applications ?? 0) },
             children: [
               {
                 label: 'Chi tiết hồ sơ ứng tuyển',
@@ -269,21 +276,37 @@ export const ADMIN_MENU: readonly MenuGroup[] = [
                 Component: m.AdminMemberDetailPage,
               })),
             view: 'page',
+            // Mở từ hồ sơ thì hiện trên hồ sơ, mở từ danh sách thì hiện trên danh sách (hai mục dưới).
+            children: [
+              {
+                label: 'Tài khoản',
+                to: '/admin/members/:id/account',
+                roles: BOARD,
+                narrow: true,
+                page: ACCOUNT_PAGE,
+              },
+              {
+                label: 'Vai trò và phạm vi',
+                to: '/admin/members/:id/account/roles',
+                roles: BOARD,
+                narrow: true,
+                page: ACCOUNT_ROLES_PAGE,
+              },
+            ],
           },
-          // Tài khoản của thành viên mở ngay trên danh sách: cùng trang với /admin/accounts/:id.
           {
             label: 'Tài khoản',
-            to: '/admin/members/:id/account',
+            to: '/admin/members/account/:id',
             roles: BOARD,
             narrow: true,
-            page: () => import('../pages/admin/accounts/detail/AccountDetailPage').then((m) => ({ Component: m.AccountDetailPage })),
+            page: ACCOUNT_PAGE,
           },
           {
             label: 'Vai trò và phạm vi',
-            to: '/admin/members/:id/account/roles',
+            to: '/admin/members/account/:id/roles',
             roles: BOARD,
             narrow: true,
-            page: () => import('../pages/admin/accounts/roles/AccountRolesPage').then((m) => ({ Component: m.AccountRolesPage })),
+            page: ACCOUNT_ROLES_PAGE,
           },
           {
             label: 'Nhập thành viên từ CSV',
@@ -309,16 +332,14 @@ export const ADMIN_MENU: readonly MenuGroup[] = [
             to: '/admin/accounts/:id',
             roles: BOARD_OR_TECH,
             narrow: true,
-            page: () =>
-              import('../pages/admin/accounts/detail/AccountDetailPage').then((m) => ({ Component: m.AccountDetailPage })),
+            page: ACCOUNT_PAGE,
           },
           {
             label: 'Vai trò và phạm vi',
             to: '/admin/accounts/:id/roles',
             roles: BOARD_OR_TECH,
             narrow: true,
-            page: () =>
-              import('../pages/admin/accounts/roles/AccountRolesPage').then((m) => ({ Component: m.AccountRolesPage })),
+            page: ACCOUNT_ROLES_PAGE,
           },
         ],
       },
@@ -380,6 +401,7 @@ export const ADMIN_MENU: readonly MenuGroup[] = [
               })),
             view: 'page',
             tab: 'Đăng ký',
+            count: { from: '/admin/events/:id', pick: (event) => Number(event.registeredCount) },
           },
           {
             label: 'Điểm danh',

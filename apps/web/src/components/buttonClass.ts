@@ -19,3 +19,9 @@ export const pillClass = (active: boolean) =>
   `pill inline-flex min-h-10 items-center rounded-full px-4 text-[15px] font-extrabold transition-colors ${
     active ? 'bg-ink text-paper' : 'bg-soft text-ink hover:bg-apc-blue-pale'
   }`
+
+/** Tab của trang hồ sơ trên hàng trên cùng. */
+export const recordTabClass = (active: boolean) =>
+  `inline-flex min-h-9 items-center gap-1.5 whitespace-nowrap rounded-md px-3 text-[15px] font-bold transition-colors ${
+    active ? 'bg-apc-blue text-paper' : 'text-apc-blue hover:bg-soft'
+  }`

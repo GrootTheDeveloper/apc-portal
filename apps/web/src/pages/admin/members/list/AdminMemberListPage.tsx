@@ -279,7 +279,7 @@ export function AdminMemberListPage() {
                       </td>
                       <td className="whitespace-nowrap text-right">
                         {isBoard && (
-                          <Link className="admin-icon" to={`/admin/members/${member.id}/account`} aria-label={`Tài khoản của ${member.fullName}`} title="Tài khoản">
+                          <Link className="admin-icon" to={`/admin/members/account/${member.id}`} aria-label={`Tài khoản của ${member.fullName}`} title="Tài khoản">
                             <span aria-hidden className="material-symbols-outlined">manage_accounts</span>
                           </Link>
                         )}
