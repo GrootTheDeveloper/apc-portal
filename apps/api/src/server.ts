@@ -13,6 +13,7 @@ import { rescanPendingFiles } from './modules/files/service.js'
 import { createMemoryStorage, createS3Storage } from './modules/files/storage.js'
 import { cleanupExpiredExports } from './modules/exports/service.js'
 import { closeExpiredRecruitmentRounds } from './modules/recruitment/service.js'
+import { runDailyRetentionDryRun } from './modules/retention/service.js'
 
 // .env nằm ở gốc repo (docs/07). Production truyền biến môi trường trực tiếp, không cần file.
 loadEnvFile({ path: fileURLToPath(new URL('../../../.env', import.meta.url)), quiet: true })
@@ -47,6 +48,8 @@ try {
     // Vai trò quá hạn → EXPIRED và cảnh báo 30/7 ngày (O6).
     jobs.push(startJob('role-expiry', 60 * 60_000, () => runRoleExpiry(), app.log))
     jobs.push(startJob('export-cleanup', 60 * 60_000, () => cleanupExpiredExports({ storage }), app.log))
+    // Đếm bản ghi hết hạn lưu giữ, mỗi ngày một dòng nhật ký (B7). Tự bỏ qua nếu hôm nay đã chạy.
+    jobs.push(startJob('retention-dry-run', 60 * 60_000, () => runDailyRetentionDryRun(), app.log))
     // Quét lại tệp PENDING do lúc upload clamd không phản hồi (D2).
     if (config.FILE_SCAN_MODE === 'clamav') {
       const files = { storage, scanner: createScanner(config) }
