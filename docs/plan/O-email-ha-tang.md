@@ -192,10 +192,10 @@ Mảng này gồm hai phần:
 **Xong khi:**
 
 - [ ] Có bản sao lưu mới trên R2 mỗi ngày, đã mã hóa, checksum khớp.
-- [ ] Biên bản diễn tập khôi phục thành công trong `docs/ops/restore.md`.
+- [ ] Biên bản diễn tập khôi phục thành công trong `docs/ops/restore.md`. *(17/12/2026: đã diễn tập trên Docker local; còn phải làm trên VPS với R2.)*
 - [ ] Dừng container API thì nhận email cảnh báo trong vòng 5 phút.
 - [ ] Dừng `chrony` thì nhận cảnh báo mất đồng bộ thời gian.
-- [ ] Có sổ sự cố với một sự cố diễn tập ghi đủ từ lúc phát hiện đến lúc đóng; runbook `docs/ops/incident.md` có mẫu cột.
+- [ ] Có sổ sự cố với một sự cố diễn tập ghi đủ từ lúc phát hiện đến lúc đóng; runbook `docs/ops/incident.md` có mẫu cột. *(Runbook và mẫu cột đã có; sổ và sự cố diễn tập chưa.)*
 - [ ] Ngưỡng cảnh báo khớp số liệu trong `docs/ops/load-test.md`.
 
 ## Phát hành (30/11 – 06/12)
