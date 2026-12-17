@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 
 import { ADMIN_ROLES, hasAnyRole, hasRole, type Me, type RoleGrant } from './auth'
-import { ADMIN_MENU, ADMIN_RAIL, type MenuGroup, menuPages, PORTAL_MENU, visibleMenu } from './menu'
+import { ADMIN_MENU, ADMIN_RAIL, type MenuGroup, menuPages, PORTAL_MENU, PORTAL_RAIL, visibleMenu } from './menu'
 
 // Giống /auth/me: luôn có MEMBER kèm ban của người dùng.
 const person = (roles: RoleGrant[]): Me => ({
@@ -76,9 +76,12 @@ describe('admin menu by role (Sitemap mục 10)', () => {
   })
 })
 
-describe('admin rail', () => {
-  it('puts every admin group in exactly one section', () => {
-    expect(ADMIN_RAIL.flatMap((section) => section.groups).sort()).toEqual(ADMIN_MENU.map((group) => group.label).sort())
+describe('rail', () => {
+  it('puts every menu item in exactly one section', () => {
+    for (const [rail, menu] of [[ADMIN_RAIL, ADMIN_MENU], [PORTAL_RAIL, PORTAL_MENU]] as const) {
+      const items = menu.flatMap((group) => group.items.map((item) => item.to))
+      expect(rail.flatMap((section) => section.paths).sort()).toEqual(items.sort())
+    }
   })
 })
 

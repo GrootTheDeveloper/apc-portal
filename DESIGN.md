@@ -200,11 +200,11 @@ Don't
 - Modal/dialog and toast styles are not defined.
 - `tailwind.config.cjs` keeps temporary aliases for the v01 tokens (`on-surface`, `surface-container-*`, `outline-variant`, `font-headline-*`, `rounded-apc`…) so pages written before v02 still render in the new palette. New code uses the v02 tokens; remove the aliases once no file uses them.
 
-## Khu quản trị (`/admin/*`)
+## Khu quản trị và portal (`/admin/*`, `/portal/*`)
 
-Khu quản trị là công cụ làm việc: dày thông tin, vào thẳng việc. Phần này **thay** các quy tắc tiêu đề lớn, mảng màu, phím bấm nổi ở trên.
+Hai khu này là công cụ làm việc: dày thông tin, vào thẳng việc. Phần này **thay** các quy tắc tiêu đề lớn, mảng màu, phím bấm nổi ở trên.
 
-**Khung** (`AdminLayout`): không có header và footer của trang web. Thanh icon dọc theo phân hệ; một hàng trên cùng gồm tìm nhanh, tab của phân hệ, tài khoản; nội dung rộng hết màn hình. Trang con **không** tự đặt breadcrumb, link "← Quay lại", `max-w-*`, `mx-auto`, `px-gutter`, `py-*` ở `<main>`.
+**Khung** (`AreaLayout`): không có header và footer của trang web. Thanh icon dọc theo phân hệ; một hàng trên cùng gồm tìm nhanh, tab của phân hệ, tài khoản; nội dung rộng hết màn hình. Trang con **không** tự đặt breadcrumb, link "← Quay lại", `max-w-*`, `mx-auto`, `px-gutter`, `py-*` ở `<main>`.
 
 **Hai kiểu trang con**, khai báo ở `src/lib/menu.ts`, trang không tự quyết:
 - **Modal** (mặc định): chi tiết nhanh, tạo, sửa. Tự mở trên trang cha (`AdminListShell`, `AdminModal`), tiêu đề modal lấy từ `label` của menu.

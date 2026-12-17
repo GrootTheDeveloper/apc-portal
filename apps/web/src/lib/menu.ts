@@ -565,19 +565,35 @@ export const ADMIN_MENU: readonly MenuGroup[] = [
   },
 ]
 
-/** Thanh icon dọc của khung quản trị: gom các nhóm của `ADMIN_MENU` (theo `label`) thành từng phân hệ. */
-export const ADMIN_RAIL: readonly { label: string; icon: string; groups: readonly string[] }[] = [
-  { label: 'Tổng quan', icon: 'space_dashboard', groups: ['Tổng quan quản trị'] },
-  { label: 'Thành viên', icon: 'groups', groups: ['Thành viên', 'Tuyển thành viên', 'Dữ liệu cá nhân'] },
-  { label: 'Sự kiện', icon: 'event', groups: ['Sự kiện'] },
-  { label: 'Nội dung', icon: 'article', groups: ['Bài viết và thông báo', 'Dự án và sản phẩm', 'Tài liệu'] },
-  { label: 'Tài khoản', icon: 'manage_accounts', groups: ['Tài khoản', 'Phân quyền'] },
-  { label: 'Tổ chức', icon: 'apartment', groups: ['Tổ chức'] },
-  { label: 'Hệ thống', icon: 'monitoring', groups: ['Email giao dịch', 'Audit log'] },
+export type RailSection = { label: string; icon: string; paths: readonly string[] }
+
+/** Thanh icon dọc của khung quản trị: gom các mục của `ADMIN_MENU` (theo đường dẫn) thành từng phân hệ, đúng thứ tự tab. */
+export const ADMIN_RAIL: readonly RailSection[] = [
+  { label: 'Tổng quan', icon: 'space_dashboard', paths: ['/admin'] },
+  { label: 'Thành viên', icon: 'groups', paths: ['/admin/members', '/admin/recruitment', '/admin/data-requests'] },
+  { label: 'Sự kiện', icon: 'event', paths: ['/admin/events'] },
+  { label: 'Nội dung', icon: 'article', paths: ['/admin/content/posts', '/admin/content/projects', '/admin/documents'] },
+  { label: 'Tài khoản', icon: 'manage_accounts', paths: ['/admin/accounts', '/admin/access-control'] },
+  { label: 'Tổ chức', icon: 'apartment', paths: ['/admin/organization/profile', '/admin/organization/departments', '/admin/organization/featured-content'] },
+  { label: 'Hệ thống', icon: 'monitoring', paths: ['/admin/email-deliveries', '/admin/audit-logs'] },
 ]
 
-/** Icon của từng mục trên hàng tab quản trị (Material Symbols). */
-export const ADMIN_ICONS: Readonly<Record<string, string>> = {
+/** Thanh icon dọc của khung thành viên. */
+export const PORTAL_RAIL: readonly RailSection[] = [
+  { label: 'Tổng quan', icon: 'space_dashboard', paths: ['/portal'] },
+  { label: 'Thông báo', icon: 'campaign', paths: ['/portal/announcements'] },
+  { label: 'Sự kiện', icon: 'event', paths: ['/portal/events'] },
+  { label: 'Tài liệu', icon: 'folder_open', paths: ['/portal/documents'] },
+  { label: 'Thành viên', icon: 'groups', paths: ['/portal/members'] },
+  {
+    label: 'Của tôi',
+    icon: 'person',
+    paths: ['/portal/profile', '/portal/activity-history', '/portal/privacy', '/portal/data-requests', '/portal/account/roles', '/portal/account/security'],
+  },
+]
+
+/** Icon của từng mục trên hàng tab (Material Symbols). */
+export const TAB_ICONS: Readonly<Record<string, string>> = {
   '/admin/members': 'groups',
   '/admin/recruitment': 'person_add',
   '/admin/data-requests': 'shield_person',
@@ -591,6 +607,12 @@ export const ADMIN_ICONS: Readonly<Record<string, string>> = {
   '/admin/organization/featured-content': 'star',
   '/admin/email-deliveries': 'mail',
   '/admin/audit-logs': 'history',
+  '/portal/profile': 'person',
+  '/portal/activity-history': 'history',
+  '/portal/privacy': 'visibility',
+  '/portal/data-requests': 'shield_person',
+  '/portal/account/roles': 'badge',
+  '/portal/account/security': 'lock',
 }
 
 /** Các nhóm người dùng được thấy, mỗi nhóm chỉ còn mục được thấy; nhóm rỗng bị bỏ. */

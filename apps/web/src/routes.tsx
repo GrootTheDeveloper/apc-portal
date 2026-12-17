@@ -55,18 +55,18 @@ function areaRoutes(menu: readonly MenuGroup[], root: string): RouteObject[] {
 }
 
 /**
- * Route của /admin: trang con (chi tiết, tạo, sửa) lồng trong trang cha và mở thành modal (AdminListShell); trang con có
+ * Route của /admin và /portal: trang con (chi tiết, tạo, sửa) lồng trong trang cha và mở thành modal (AdminListShell); trang con có
  * `view: 'page'` là trang riêng.
  */
-function adminRoutes(items: readonly MenuItem[] = ADMIN_MENU.flatMap((group) => group.items)): RouteObject[] {
+function modalRoutes(items: readonly MenuItem[], root: string): RouteObject[] {
   return items.flatMap((item) => {
     const { page: loadPage, children = [] } = item
     const modals = children.filter((child) => child.view !== 'page')
-    const pages = adminRoutes(children.filter((child) => child.view === 'page'))
-    if (!loadPage || modals.length === 0) return [...areaRoutes([{ label: item.label, items: [{ ...item, children: [] }] }], '/admin'), ...pages]
+    const pages = modalRoutes(children.filter((child) => child.view === 'page'), root)
+    if (!loadPage || modals.length === 0) return [...areaRoutes([{ label: item.label, items: [{ ...item, children: [] }] }], root), ...pages]
     return [
       {
-        path: item.to.slice('/admin/'.length),
+        path: item.to.slice(root.length + 1),
         lazy: async () => {
           const { Component: Page } = await loadPage()
           return {
@@ -152,7 +152,7 @@ export const appRoutes: RouteObject[] = [
             <PortalLayout />
           </RequireAuth>
         ),
-        children: [...areaRoutes(PORTAL_MENU, '/portal'), { path: '*', element: <NotFound compact home="/portal" /> }],
+        children: [...modalRoutes(PORTAL_MENU.flatMap((group) => group.items), '/portal'), { path: '*', element: <NotFound compact home="/portal" /> }],
       },
       {
         path: 'admin',
@@ -161,7 +161,7 @@ export const appRoutes: RouteObject[] = [
             <AdminLayout />
           </RequireAuth>
         ),
-        children: [...adminRoutes(), { path: '*', element: <NotFound compact home="/admin" /> }],
+        children: [...modalRoutes(ADMIN_MENU.flatMap((group) => group.items), '/admin'), { path: '*', element: <NotFound compact home="/admin" /> }],
       },
       { path: '*', element: <NotFound /> },
     ],

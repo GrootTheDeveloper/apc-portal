@@ -5,7 +5,7 @@ import { useReveal } from '../hooks/useReveal'
 import { Navbar } from './Navbar'
 import { SiteFooter } from './SiteFooter'
 
-/** Hai đường dẫn quản trị cùng một danh sách: danh sách ↔ trang con của nó. */
+/** Hai đường dẫn cùng một danh sách: danh sách ↔ trang con của nó. */
 const samePage = (a: string, b: string) => a.startsWith(`${b}/`) || b.startsWith(`${a}/`)
 
 /**
@@ -31,13 +31,13 @@ export function RootLayout() {
     last.current = { pathname, search, key }
     if (previous.key === key || navigationType === 'POP' || hash) return
     if (previous.pathname === pathname && previous.search !== search) return
-    // Quản trị: chi tiết mở thành modal, danh sách phía sau giữ nguyên vị trí.
-    if (pathname.startsWith('/admin/') && previous.pathname.startsWith('/admin/') && samePage(previous.pathname, pathname)) return
+    // Portal, quản trị: chi tiết mở thành modal, danh sách phía sau giữ nguyên vị trí.
+    if (/^\/(admin|portal)\/./.test(pathname) && samePage(previous.pathname, pathname)) return
     window.scrollTo({ top: 0, behavior: 'smooth' })
   }, [pathname, search, hash, key, navigationType])
 
-  // Khu quản trị có khung riêng (AdminLayout), không dùng header và footer của trang web.
-  if (pathname === '/admin' || pathname.startsWith('/admin/')) return <Outlet />
+  // Portal và quản trị có khung riêng (AreaLayout), không dùng header và footer của trang web.
+  if (/^\/(admin|portal)(\/|$)/.test(pathname)) return <Outlet />
 
   return (
     <>

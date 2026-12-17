@@ -1,97 +1,223 @@
-import { useState } from 'react'
-import { matchPath, NavLink, Outlet, useLocation } from 'react-router-dom'
+import { type FormEvent, useEffect, useState } from 'react'
+import { generatePath, Link, matchPath, NavLink, Outlet, useLocation, useNavigate } from 'react-router-dom'
 
-import { Breadcrumb, type BreadcrumbItem } from '../components/Breadcrumb'
+import { inputClass } from '../components/formClass'
 import { useAuth } from '../hooks/useAuth'
-import { type MenuGroup, menuPages, visibleMenu } from '../lib/menu'
+import { ADMIN_ROLES, hasAnyRole } from '../lib/auth'
+import { type MenuGroup, menuPages, type RailSection, TAB_ICONS, visibleMenu } from '../lib/menu'
 
-type AreaLayoutProps = {
-  /** tên khu vực, cũng là cấp đầu breadcrumb: "Portal", "Quản trị" */
-  title: string
-  /** đường dẫn gốc của khu vực: /portal, /admin */
-  root: string
-  menu: readonly MenuGroup[]
+const tabClass = ({ isActive }: { isActive: boolean }) =>
+  `inline-flex min-h-9 items-center gap-1.5 whitespace-nowrap rounded-md px-3 text-[15px] font-bold transition-colors ${
+    isActive ? 'bg-apc-blue-pale text-apc-blue-deep' : 'text-ink hover:bg-soft'
+  }`
+const iconButtonClass = 'grid h-10 w-10 shrink-0 place-items-center rounded-md text-muted hover:bg-soft hover:text-ink'
+
+function Icon({ name, className = 'text-[22px]' }: { name: string; className?: string }) {
+  return (
+    <span aria-hidden className={`material-symbols-outlined shrink-0 overflow-hidden leading-none ${className}`}>
+      {name}
+    </span>
+  )
 }
 
-const itemClass = ({ isActive }: { isActive: boolean }) =>
-  `flex min-h-11 items-center rounded-xl px-3 text-[16px] font-bold transition-colors ${
-    isActive ? 'bg-ink text-paper' : 'text-ink hover:bg-apc-blue-pale'
-  }`
+/** Tìm nhanh ở mọi trang (nút kính lúp hoặc Ctrl K), mở danh sách `target` với từ khóa. */
+function QuickSearch({ target, hint }: { target: string; hint: string }) {
+  const navigate = useNavigate()
+  const [open, setOpen] = useState(false)
 
-/** Breadcrumb theo Sitemap mục 15.2: Portal > Nhóm > Đối tượng · Quản trị > Phân hệ > Danh sách > Đối tượng. */
-function crumbsFor(pathname: string, title: string, root: string, menu: readonly MenuGroup[]): BreadcrumbItem[] {
-  const crumbs: BreadcrumbItem[] = [{ label: title, to: root }]
-  const hit = menuPages(menu).find(({ page }) => matchPath({ path: page.to, end: true }, pathname))
-  if (!hit || hit.page.to === root) return crumbs
-  // Nhóm chỉ có một mục cùng tên (vd "Sự kiện") thì không lặp lại; nhóm không có trang riêng nên không là liên kết.
-  if (hit.group.label !== (hit.parent ?? hit.page).label && hit.group.label !== title) crumbs.push({ label: hit.group.label })
-  if (hit.parent) crumbs.push({ label: hit.parent.label, to: hit.parent.to })
-  crumbs.push({ label: hit.page.label })
-  return crumbs
+  useEffect(() => {
+    function onKeyDown(event: KeyboardEvent) {
+      if (!(event.ctrlKey || event.metaKey) || event.key.toLowerCase() !== 'k') return
+      event.preventDefault()
+      setOpen(true)
+    }
+    window.addEventListener('keydown', onKeyDown)
+    return () => window.removeEventListener('keydown', onKeyDown)
+  }, [])
+
+  function handleSubmit(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault()
+    const q = String(new FormData(event.currentTarget).get('q')).trim()
+    setOpen(false)
+    if (q) navigate(`${target}?${new URLSearchParams({ q })}`)
+  }
+
+  if (!open) {
+    return (
+      <button type="button" className="grid h-9 w-9 shrink-0 place-items-center rounded-full bg-soft text-ink hover:bg-apc-blue-pale" aria-label={hint} title={`${hint} (Ctrl K)`} onClick={() => setOpen(true)}>
+        <Icon name="search" />
+      </button>
+    )
+  }
+  return (
+    <form role="search" aria-label="Tìm nhanh" onSubmit={handleSubmit} className="w-[300px] min-w-0 shrink">
+      <input
+        autoFocus
+        name="q"
+        type="search"
+        aria-label={hint}
+        placeholder={hint}
+        maxLength={120}
+        className={inputClass}
+        onBlur={() => setOpen(false)}
+        onKeyDown={(event) => event.key === 'Escape' && setOpen(false)}
+      />
+    </form>
+  )
+}
+
+type AreaLayoutProps = {
+  /** tên khu: "Quản trị", "Portal" */
+  title: string
+  /** đường dẫn gốc: /admin, /portal */
+  root: string
+  menu: readonly MenuGroup[]
+  rail: readonly RailSection[]
 }
 
 /**
- * Khung chung của /portal và /admin (A3): menu theo vai trò bên trái, breadcrumb, nội dung trang ở <Outlet />.
- * Trên điện thoại menu thu gọn thành một nút mở. Mỗi trang con tự bọc <main> của mình.
+ * Khung chung của /portal và /admin (Sitemap mục 7, 8, 10), không có header và footer của trang web: thanh icon dọc theo
+ * phân hệ; một hàng trên cùng gồm tìm nhanh, tab các mục của phân hệ và tài khoản; rồi tới thẳng nội dung. Không ghi tên
+ * trang: mục đang mở đã sáng trên menu. Menu sửa trong src/lib/menu.ts. Quy tắc bố cục trang: DESIGN.md.
  */
-export function AreaLayout({ title, root, menu }: AreaLayoutProps) {
-  const { user } = useAuth()
+export function AreaLayout({ title, root, menu, rail }: AreaLayoutProps) {
+  const { user, logout } = useAuth()
   const { pathname } = useLocation()
+  const navigate = useNavigate()
   const [open, setOpen] = useState(false)
-  const groups = visibleMenu(menu, user)
-  const navId = `${root.slice(1)}-menu`
+  const admin = root === '/admin'
+
+  const visible = visibleMenu(menu, user).flatMap((group) => group.items)
+  const sections = rail
+    .map((section) => ({ ...section, items: section.paths.flatMap((path) => visible.find((item) => item.to === path) ?? []) }))
+    .filter((section) => section.items.length > 0)
+  const pages = menuPages(menu)
+  const hit = pages.find(({ page }) => matchPath({ path: page.to, end: true }, pathname))
+  // Trang hồ sơ (thành viên, sự kiện, đợt tuyển): hàng tab đổi thành nút về danh sách và các mục của hồ sơ đó.
+  const record = [hit, pages.find(({ page }) => page === hit?.parent)].find((entry) => entry?.page.view === 'page')
+  const params = matchPath({ path: record?.page.to ?? '', end: false }, pathname)?.params ?? {}
+  const recordTabs = (record?.parent?.children ?? []).filter((page) => page.tab && record?.page.tab && hasAnyRole(user, page.roles))
+  // Phân hệ đang mở: mục có đường dẫn dài nhất khớp với trang (để /portal không khớp mọi trang con của nó).
+  const openItem = visible.filter((item) => pathname === item.to || (item.to !== root && pathname.startsWith(`${item.to}/`))).sort((a, b) => b.to.length - a.to.length)[0]
+  const current = sections.find((section) => openItem && section.items.includes(openItem))
+  // Quản trị chỉ có quyền kỹ thuật thì không xem được danh sách thành viên, nên tìm tài khoản.
+  const search = !admin
+    ? { target: '/portal/members', hint: 'Tìm thành viên theo tên' }
+    : hasAnyRole(user, ['DEPARTMENT_MANAGER', 'BOARD'])
+      ? { target: '/admin/members', hint: 'Tìm thành viên theo tên, MSSV' }
+      : { target: '/admin/accounts', hint: 'Tìm tài khoản theo tên' }
 
   return (
-    <div className="px-4 pb-16 pt-6 md:px-8">
-      <div className="mx-auto grid w-full max-w-container-max gap-6 lg:grid-cols-[260px_minmax(0,1fr)] lg:gap-10">
-        <aside className="lg:sticky lg:top-24 lg:self-start">
-          <button
-            type="button"
-            className="flex min-h-12 w-full items-center justify-between rounded-xl bg-ink px-4 font-extrabold text-paper lg:hidden"
-            aria-expanded={open}
-            aria-controls={navId}
-            onClick={() => setOpen((value) => !value)}
-          >
-            Menu {title.toLowerCase()}
-            <span aria-hidden className={`transition-transform ${open ? 'rotate-180' : ''}`}>
-              ▾
-            </span>
-          </button>
-          <nav
-            id={navId}
-            aria-label={`Menu ${title.toLowerCase()}`}
-            className={`${open ? 'mt-3 block' : 'hidden'} rounded-2xl bg-soft p-3 lg:mt-0 lg:block`}
-          >
-            {groups.map((group) => {
-              // Nhóm một mục cùng tên với mục: hiện thẳng mục, không cần tiêu đề nhóm.
-              const single = group.items.length === 1 && group.items[0]?.label === group.label
-              return (
-                <div key={group.label} className={single ? '' : 'mt-3 first:mt-0'}>
-                  {!single && (
-                    <p className="px-3 pb-1 pt-2 font-code text-[13px] font-bold lowercase text-muted">
-                      <span aria-hidden>{'// '}</span>
-                      {group.label}
-                    </p>
-                  )}
-                  <ul>
-                    {group.items.map((item) => (
-                      <li key={item.to}>
-                        <NavLink to={item.to} end={item.to === root} className={itemClass} onClick={() => setOpen(false)}>
-                          {item.label}
-                        </NavLink>
-                      </li>
-                    ))}
-                  </ul>
-                </div>
-              )
-            })}
-          </nav>
-        </aside>
+    <div className="admin-area flex min-h-screen bg-paper">
+      <a href="#area-content" className="sr-only focus:not-sr-only focus:fixed focus:left-2 focus:top-2 focus:z-50 focus:bg-paper focus:p-3">
+        Tới nội dung
+      </a>
+      <nav
+        id="area-menu"
+        aria-label={`Menu ${title.toLowerCase()}`}
+        className={`${open ? 'flex' : 'hidden'} fixed inset-y-0 left-0 z-40 w-[232px] flex-col overflow-y-auto bg-ink pb-4 lg:sticky lg:top-0 lg:flex lg:h-screen lg:w-[92px] lg:shrink-0`}
+      >
+        <Link to={root} onClick={() => setOpen(false)} className="mx-auto my-3 grid shrink-0 place-items-center rounded-lg bg-paper p-2" aria-label={`Tổng quan ${title.toLowerCase()}`}>
+          <span className="mark-stack w-8">
+            {['red', 'gold', 'blue'].map((color) => (
+              <img key={color} src={`/assets/home/mark/mark-${color}.png`} alt="" />
+            ))}
+          </span>
+        </Link>
+        <ul>
+          {sections.map((section) => (
+            <li key={section.label}>
+              <Link
+                to={section.items[0]!.to}
+                aria-current={section === current ? 'true' : undefined}
+                onClick={() => setOpen(false)}
+                className={`flex min-h-12 items-center gap-3 px-4 py-2 text-[14px] font-bold transition-colors lg:min-h-[58px] lg:flex-col lg:justify-center lg:gap-0.5 lg:px-1 lg:text-center lg:text-[12px] lg:leading-tight ${
+                  section === current ? 'text-apc-gold' : 'text-paper/70 hover:text-paper'
+                }`}
+              >
+                <Icon name={section.icon} className="w-6 text-[24px]" />
+                {section.label}
+              </Link>
+            </li>
+          ))}
+        </ul>
+      </nav>
+      {open && <button type="button" aria-label="Đóng menu" className="fixed inset-0 z-30 bg-ink/50 lg:hidden" onClick={() => setOpen(false)} />}
 
-        <div className="min-w-0">
-          <div className="mb-6 text-muted">
-            <Breadcrumb items={crumbsFor(pathname, title, root, menu)} />
+      <div className="min-w-0 flex-1">
+        <header className="sticky top-0 z-20 bg-paper px-2">
+          <div className="flex min-h-[52px] items-center gap-1 max-md:flex-wrap max-md:py-1.5">
+            <button
+              type="button"
+              className={`${iconButtonClass} lg:hidden`}
+              aria-label={`Mở menu ${title.toLowerCase()}`}
+              aria-expanded={open}
+              aria-controls="area-menu"
+              onClick={() => setOpen(true)}
+            >
+              <Icon name="menu" />
+            </button>
+            <QuickSearch {...search} />
+            {record?.parent && (
+              <nav aria-label={record.page.label} className="flex min-w-0 gap-0.5 overflow-x-auto max-md:order-last max-md:w-full">
+                <Link to={record.parent.to} className={`${iconButtonClass} border border-[#9fb0c6]`} aria-label={`Về ${record.parent.label}`} title={`Về ${record.parent.label}`}>
+                  <Icon name="arrow_back" />
+                </Link>
+                {recordTabs.map((page) => (
+                  <NavLink key={page.to} to={generatePath(page.to, params)} end={page !== record?.page} className={tabClass}>
+                    {page.tab}
+                  </NavLink>
+                ))}
+              </nav>
+            )}
+            {!record && current && current.items.length > 1 && (
+              <nav aria-label={current.label} className="flex min-w-0 gap-0.5 overflow-x-auto max-md:order-last max-md:w-full">
+                {current.items.map((item) => (
+                  <NavLink key={item.to} to={item.to} end={item.to === root} className={tabClass}>
+                    <Icon name={TAB_ICONS[item.to] ?? 'chevron_right'} className="text-[20px]" />
+                    {item.label}
+                  </NavLink>
+                ))}
+              </nav>
+            )}
+            <div className="ml-auto flex shrink-0 items-center">
+              <Link to="/" className={iconButtonClass} aria-label="Trang web" title="Trang web">
+                <Icon name="public" />
+              </Link>
+              {admin ? (
+                <Link to="/portal" className={iconButtonClass} aria-label="Portal thành viên" title="Portal thành viên">
+                  <Icon name="badge" />
+                </Link>
+              ) : (
+                hasAnyRole(user, ADMIN_ROLES) && (
+                  <Link to="/admin" className={iconButtonClass} aria-label="Quản trị" title="Quản trị">
+                    <Icon name="admin_panel_settings" />
+                  </Link>
+                )
+              )}
+              <button
+                type="button"
+                className={iconButtonClass}
+                aria-label="Đăng xuất"
+                title="Đăng xuất"
+                onClick={async () => {
+                  // Về trang công khai trước (FLOW-10), để route guard của trang đang mở không đẩy sang /login.
+                  navigate('/')
+                  await logout()
+                }}
+              >
+                <Icon name="logout" />
+              </button>
+              <Link to="/portal/profile" className="ml-1 flex items-center gap-2 rounded-md px-1 py-1 text-[14px] text-muted hover:bg-soft" title={user?.fullName}>
+                <span className="max-w-[180px] truncate max-md:hidden">{user?.fullName}</span>
+                <span aria-hidden className="grid h-8 w-8 place-items-center rounded-full bg-apc-blue-pale font-bold text-apc-blue-deep">
+                  {user?.fullName.trim().split(' ').at(-1)?.charAt(0).toUpperCase()}
+                </span>
+              </Link>
+            </div>
           </div>
+        </header>
+        <div id="area-content" className="px-2 pb-10 pt-2">
           <Outlet />
         </div>
       </div>
