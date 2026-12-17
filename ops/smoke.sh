@@ -65,10 +65,8 @@ echo "== Cô lập"
 grep -A22 '^  clamav:' "$root/compose.prod.yaml" | grep -q 'ports:' && fail "ClamAV mở cổng" || ok "ClamAV không khai báo cổng"
 
 echo "== Nginx"
-MSYS_NO_PATHCONV=0 openssl req -x509 -newkey rsa:2048 -nodes -days 2 -subj "//CN=portal.test" -addext subjectAltName=DNS:portal.test \
-  -keyout "$work/certs/live/portal.test/privkey.pem" -out "$work/certs/live/portal.test/fullchain.pem" 2> /dev/null ||
-  openssl req -x509 -newkey rsa:2048 -nodes -days 2 -subj "/CN=portal.test" -addext subjectAltName=DNS:portal.test \
-  -keyout "$work/certs/live/portal.test/privkey.pem" -out "$work/certs/live/portal.test/fullchain.pem" 2> /dev/null
+(cd "$work/certs/live/portal.test" && openssl req -x509 -newkey rsa:2048 -nodes -days 2 -subj /CN=portal.test \
+  -addext subjectAltName=DNS:portal.test -keyout privkey.pem -out fullchain.pem 2> /dev/null)
 cp "$root/ops/nginx/apc-http.conf" "$work/nginx/conf.d/"
 cp "$root/ops/nginx/apc-headers.conf" "$work/nginx/snippets/"
 sh "$root/ops/nginx/render.sh" portal.test /srv/apc 18180 13100 > "$work/nginx/conf.d/portal.conf"
@@ -76,7 +74,7 @@ w=$(host_path "$work")
 docker run -d --name "$project-nginx" --network host -v "$w/nginx/conf.d:/etc/nginx/conf.d:ro" \
   -v "$w/nginx/snippets:/etc/nginx/snippets:ro" -v "$w/certs:/etc/letsencrypt:ro" -v "$w/base:/srv/apc:ro" nginx:1.24-alpine > /dev/null
 sleep 2
-docker exec "$project-nginx" nginx -t 2>&1 | grep -q successful && ok "nginx -t" || { docker logs "$project-nginx"; fail "nginx -t"; }
+docker exec "$project-nginx" nginx -t > "$work/log" 2>&1 && ok "nginx -t" || { docker logs "$project-nginx"; fail "nginx -t"; }
 req() { in_net curl -sk --max-time 10 --resolve portal.test:443:127.0.0.1 --resolve portal.test:80:127.0.0.1 "$@" | tr -d '\r'; }
 
 has "$(req -I 'http://portal.test/news?x=1')" 'location: https://portal.test/news\?x=1' "http chuyển sang https, giữ đường dẫn"
@@ -98,7 +96,8 @@ if [ -d "$root/apps/api/src/modules/seo" ]; then
   has "$(req https://portal.test/robots.txt)" 'user-agent' "/robots.txt tới API"
   has "$(req https://portal.test/sitemap.xml)" '<urlset' "/sitemap.xml tới API"
   id=$(grep -i '^x-request-id' <<< "$health" | awk '{print $2}')
-  docker logs "$project-api-1" 2>&1 | grep -q "$id" && ok "log API dùng đúng x-request-id của Nginx" || fail "log API khác mã của Nginx"
+  docker logs "$project-api-1" > "$work/log" 2>&1
+  grep -q "$id" "$work/log" && ok "log API dùng đúng x-request-id của Nginx" || fail "log API khác mã của Nginx"
 fi
 
 echo "== IP thật và giới hạn theo IP"
