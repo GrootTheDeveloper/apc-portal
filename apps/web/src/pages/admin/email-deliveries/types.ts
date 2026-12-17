@@ -41,8 +41,8 @@ export const TYPE_LABEL: Record<string, string> = {
 
 export const typeLabel = (type: string) => TYPE_LABEL[type] ?? type
 
-/** Mã sự cố + lý do của TECH_ADMIN (quyền INCIDENT); chỉ gửi trong body, không đặt trên URL. */
-export type IncidentAccess = { incidentId: string; reason: string }
+export const INCIDENT_NOTE =
+  'Tài khoản kỹ thuật chỉ xem được thông tin giao nhận (loại, trạng thái, số lần thử, lỗi), không thấy người nhận, và chỉ khi có sự cố đã ghi trong sổ sự cố. Mỗi lần xem đều được ghi nhật ký.'
 
 /** Vai trò xem được danh sách theo ban hoặc toàn bộ; ai không có thì chỉ là TECH_ADMIN, đi theo mã sự cố. */
 export const VIEWER_ROLES: Role[] = ['DEPARTMENT_MANAGER', 'BOARD']

@@ -5,6 +5,7 @@ import { AsyncState } from '../../../components/AsyncState'
 import { Breadcrumb } from '../../../components/Breadcrumb'
 import { Button } from '../../../components/Button'
 import { inputClass } from '../../../components/formClass'
+import { type IncidentAccess, IncidentGate } from '../../../components/IncidentGate'
 import { Pagination } from '../../../components/Pagination'
 import { Seo } from '../../../components/Seo'
 import { useApi } from '../../../hooks/useApi'
@@ -12,9 +13,8 @@ import { useAuth } from '../../../hooks/useAuth'
 import { type Page } from '../../../lib/api'
 import { hasAnyRole } from '../../../lib/auth'
 import { formatDateTime, fromVnDatetimeInput } from '../../../lib/format'
-import { IncidentGate } from './IncidentGate'
 import { StatusBadge } from './StatusBadge'
-import { type DeliveryItem, type IncidentAccess, STATUS_LABEL, STATUSES, TYPE_LABEL, typeLabel, VIEWER_ROLES } from './types'
+import { type DeliveryItem, INCIDENT_NOTE, STATUS_LABEL, STATUSES, TYPE_LABEL, typeLabel, VIEWER_ROLES } from './types'
 
 const PAGE_SIZE = 20
 const SELECT = `${inputClass} w-auto py-2 text-[15px]`
@@ -75,7 +75,9 @@ export function AdminEmailDeliveriesListPage() {
       </div>
 
       {incidentMode && (!access || incidentError) ? (
-        <IncidentGate onSubmit={setAccess} {...(incidentError ? { error: incidentError } : {})} />
+        <IncidentGate submitLabel="Xem email" onSubmit={setAccess} {...(incidentError ? { error: incidentError } : {})}>
+          {INCIDENT_NOTE}
+        </IncidentGate>
       ) : (
         <>
           <div className="mt-6 flex flex-wrap items-end gap-4">

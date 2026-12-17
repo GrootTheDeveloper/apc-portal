@@ -1,4 +1,4 @@
-import type { Page } from '@playwright/test';
+import { type Page, test } from '@playwright/test';
 import * as OTPAuth from 'otpauth';
 
 // Khớp với SEED_PASSWORD trong .github/workflows/ci.yml
@@ -30,12 +30,14 @@ export async function loginAsAdmin(page: Page, username: string = 'board') {
   await loginAsUser(page, username);
 
   // `board`, `techadmin` trong seed đã bật 2 lớp (B3): chờ ô nhập mã hiện ra thay vì đoán theo URL lúc trang còn
-  // đang chuyển. Các file e2e chạy song song cùng đăng nhập `board` trong một chu kỳ 30 giây thì mã bị chặn vì dùng
-  // lại (chống replay); khi đó nhập mã của chu kỳ kế tiếp (server chấp nhận lệch ±1 chu kỳ).
+  // đang chuyển. Mỗi mã chỉ dùng được một lần (chống replay) và server nhận lệch ±1 chu kỳ 30 giây, nên nhiều file e2e
+  // cùng đăng nhập `board` thì lượt sau dùng mã của chu kỳ kế tiếp, hết mã thì chờ sang chu kỳ mới.
+  test.setTimeout(180_000);
   const totpInput = page.getByLabel(/mã xác thực|totp|otp|mã 2 lớp/i);
   await totpInput.waitFor({ timeout: 15000 });
-  for (const offset of [0, 30_000]) {
-    await totpInput.fill(generateTotpCode(SEED_TOTP_SECRET, Date.now() + offset));
+  for (let attempt = 0; attempt < 5; attempt++) {
+    if (attempt >= 2) await page.waitForTimeout(30_000 - (Date.now() % 30_000) + 500);
+    await totpInput.fill(generateTotpCode(SEED_TOTP_SECRET, Date.now() + (attempt === 0 ? 0 : 30_000)));
     await page.getByRole('button', { name: 'Xác nhận đăng nhập' }).click();
     const passed = await page
       .waitForURL((url) => !url.pathname.includes('/two-factor'), { timeout: 5000 })
