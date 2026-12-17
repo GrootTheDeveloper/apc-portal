@@ -1,6 +1,8 @@
 generator client {
   provider = "prisma-client"
   output   = "./generated"
+  // Mã sinh ra phải import `.js` thì bản build (`node dist/server.js`) mới chạy được.
+  importFileExtension = "js"
 }
 
 datasource db {
