@@ -20,10 +20,11 @@
   position: absolute;
   inset: 0;
   pointer-events: none;
-  background: linear-gradient(90deg, rgb(8 31 61 / 0.85) 0%, rgb(8 31 61 / 0.62) 36%, rgb(8 31 61 / 0.12) 68%, rgb(8 31 61 / 0) 100%);
+  background: linear-gradient(90deg, rgb(8 31 61 / 0.96) 0%, rgb(8 31 61 / 0.94) 34%, rgb(8 31 61 / 0.55) 46%, rgb(8 31 61 / 0) 58%);
 }
 @media (max-width: 1023px) {
   .hero-frame::after { background: none; }
+  .hero-frame > img { object-position: 90% 50%; }
 }
 @keyframes settle { from { scale: 1.08; } to { scale: 1; } }
 .hero-frame > img { animation: settle 1600ms var(--ease-out) both; }
