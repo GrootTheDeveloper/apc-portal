@@ -1,6 +1,7 @@
 import { useMemo, useState } from 'react'
 import { Link, useParams, useSearchParams } from 'react-router-dom'
 
+import { RoundStrip } from '../../../../components/RecordStrips'
 import { AdminPanel } from '../../../../components/AdminPanel'
 import { AsyncState } from '../../../../components/AsyncState'
 import { buttonClass, pillClass } from '../../../../components/buttonClass'
@@ -165,6 +166,7 @@ export function AdminApplicationListPage() {
   return (
     <div>
       <main>
+        <RoundStrip id={id} />
         {exportError && (
           <div className="mb-2 rounded-md bg-apc-red-pale px-3 py-2 font-bold text-apc-red-deep">
             {exportError}

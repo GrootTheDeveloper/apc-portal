@@ -1,6 +1,7 @@
 import { useMemo, useState } from 'react'
 import { useParams, useSearchParams } from 'react-router-dom'
 
+import { EventStrip } from '../../../../components/RecordStrips'
 import { AdminPanel } from '../../../../components/AdminPanel'
 import { AsyncState } from '../../../../components/AsyncState'
 import { Button } from '../../../../components/Button'
@@ -127,6 +128,7 @@ export function AdminEventAttendancePage() {
   return (
     <div>
       <main>
+        <EventStrip id={id} />
         {notice && (
           <div role="status" className="mb-2 rounded-md bg-apc-blue-pale px-3 py-2 font-bold text-apc-blue-deep">{notice}</div>
         )}
