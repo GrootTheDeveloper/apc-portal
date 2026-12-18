@@ -97,6 +97,7 @@ export const AUDIT_ACTIONS = {
   DATA_REQUEST_UPDATE: 'data_request.update',
   DATA_REQUEST_ANONYMIZE: 'data_request.anonymize',
   DATA_REQUEST_DELETE: 'data_request.delete',
+  MEMBER_CARD_ROTATE: 'member.card_rotate',
   RETENTION_RUN: 'retention.run',
   RETENTION_DRY_RUN: 'retention.dry_run',
   // Hệ thống & xác thực

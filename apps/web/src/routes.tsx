@@ -22,6 +22,7 @@ import { HomePage } from './pages/home/HomePage'
 import { NewsDetailPage } from './pages/news/detail/NewsDetailPage'
 import { NewsListPage } from './pages/news/list/NewsListPage'
 import { NotFound } from './pages/NotFound'
+import { PublicMemberPage } from './pages/member/PublicMemberPage'
 import { PrivacyPage } from './pages/privacy/PrivacyPage'
 import { SearchPage } from './pages/search/SearchPage'
 import { ProjectDetailPage } from './pages/projects/detail/ProjectDetailPage'
@@ -109,6 +110,7 @@ export const appRoutes: RouteObject[] = [
       { path: 'recruitment/:slug', element: <RecruitmentDetailPage /> },
       { path: 'recruitment/:slug/apply', element: <RecruitmentApplyPage /> },
       { path: 'privacy', element: <PrivacyPage /> },
+      { path: 'm/:code', element: <PublicMemberPage /> },
       { path: 'search', element: <SearchPage /> },
       // Trang đăng nhập tải lười để tránh vòng import (LoginPage dùng `isAppPath` của file này).
       { path: 'login', lazy: () => import('./pages/auth/login/LoginPage').then((m) => ({ Component: m.LoginPage })) },

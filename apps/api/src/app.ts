@@ -28,6 +28,7 @@ import { documentsRoutes } from './modules/documents/routes.js'
 import { memberRoutes } from './modules/members/routes.js'
 import { feedRoutes } from './modules/feed/routes.js'
 import { portalRoutes } from './modules/portal/routes.js'
+import { cardRoutes } from './modules/card/routes.js'
 import { privacyRoutes } from './modules/privacy/routes.js'
 import { recruitmentRoutes } from './modules/recruitment/routes.js'
 import { seoRoutes } from './modules/seo/routes.js'
@@ -93,6 +94,7 @@ export function buildApp(config: AppConfig, deps: AppDeps = {}) {
   app.register(filesRoutes({ storage, scanner }))
   app.register(exportsRoutes({ storage }))
   app.register(privacyRoutes({ storage }))
+  app.register(cardRoutes(config, { storage, scanner }))
   app.register(documentsRoutes({ storage, scanner }))
 
   app.register(recruitmentRoutes(config, { storage }))

@@ -112,6 +112,7 @@ erDiagram
     String phoneNumber "tùy chọn"
     Json skills "tùy chọn"
     Json interestAreas "tùy chọn"
+    String shareCode UK "tùy chọn. Mã trên link/QR thẻ thành viên /m/:code, sinh lười, đổi được (có chủ đích nằm trên URL công khai)"
     String departmentId FK "tùy chọn. Ban đang hoạt động; khác phạm vi quản lý trong user_roles"
     MemberStatus memberStatus "ACTIVE / PAUSED / LEFT. MEM-11: độc lập AccountStatus, trừ LEFT kéo theo INACTIVE"
     DateTime deactivatedAt "tùy chọn. A5: lúc chuyển INACTIVE; B7 dùng để tính hạn lưu giữ dữ liệu"

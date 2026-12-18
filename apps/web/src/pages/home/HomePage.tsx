@@ -5,6 +5,7 @@ import { buttonClass } from '../../components/buttonClass'
 import { useApi } from '../../hooks/useApi'
 import type { HomeData } from '../admin/organization/types'
 import { ActivitiesSection } from './sections/ActivitiesSection'
+import { FacesSection } from './sections/FacesSection'
 import { EventsSection } from './sections/EventsSection'
 import { HeroSection } from './sections/HeroSection'
 import { JoinSection } from './sections/JoinSection'
@@ -41,6 +42,7 @@ export function HomePage() {
       <HeroSection />
       <ValuesSection />
       <ActivitiesSection />
+      <FacesSection />
       <EventsSection items={data?.events} />
       <JudgeSection />
       <ProjectsSection items={data?.projects} />

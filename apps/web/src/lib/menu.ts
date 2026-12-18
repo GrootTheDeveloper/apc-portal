@@ -163,6 +163,7 @@ export const PORTAL_MENU: readonly MenuGroup[] = [
         page: () =>
           import('../pages/portal/activity/ActivityHistoryPage').then((m) => ({ Component: m.ActivityHistoryPage })),
       },
+      { label: 'Thẻ thành viên', to: '/portal/card', roles: MEMBER, page: () => import('../pages/portal/card/PortalCardPage').then((m) => ({ Component: m.PortalCardPage })) },
       { label: 'Quyền riêng tư', to: '/portal/privacy', roles: MEMBER, page: () => import('../pages/portal/privacy/PortalPrivacyPage').then((m) => ({ Component: m.PortalPrivacyPage })) },
       {
         label: 'Dữ liệu cá nhân',
@@ -642,7 +643,7 @@ export const PORTAL_RAIL: readonly RailSection[] = [
   {
     label: 'Của tôi',
     icon: 'person',
-    paths: ['/portal/profile', '/portal/journey', '/portal/activity-history', '/portal/privacy', '/portal/data-requests', '/portal/account/roles', '/portal/account/security'],
+    paths: ['/portal/profile', '/portal/card', '/portal/journey', '/portal/activity-history', '/portal/privacy', '/portal/data-requests', '/portal/account/roles', '/portal/account/security'],
   },
 ]
 
@@ -664,6 +665,7 @@ export const TAB_ICONS: Readonly<Record<string, string>> = {
   '/portal/profile': 'person',
   '/portal/journey': 'route',
   '/portal/activity-history': 'history',
+  '/portal/card': 'id_card',
   '/portal/privacy': 'visibility',
   '/portal/data-requests': 'shield_person',
   '/portal/account/roles': 'badge',
