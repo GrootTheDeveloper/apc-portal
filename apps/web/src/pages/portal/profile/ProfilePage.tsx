@@ -1,14 +1,15 @@
 import { useState } from 'react'
-import { Link } from 'react-router-dom'
+import { Link, useSearchParams } from 'react-router-dom'
 
+import { AdminModal } from '../../../components/AdminModal'
 import { AsyncState } from '../../../components/AsyncState'
 import { Button } from '../../../components/Button'
 import { FileUpload } from '../../../components/FileUpload'
 import { inputClass, labelClass } from '../../../components/formClass'
-import { RecordFrame, RecordRow, RecordSection } from '../../../components/Record'
 import { useApi } from '../../../hooks/useApi'
 import { api, ApiError } from '../../../lib/api'
 import { formatDate } from '../../../lib/format'
+import { type ActivityItem, type ActivityResponse, ATTENDANCE_BADGES } from '../activity/activity'
 
 type RoleItem = {
   id: string
@@ -49,12 +50,69 @@ const MEMBER_STATUS_LABELS: Record<string, { label: string; className: string }>
   LEFT: { label: 'Ngừng tham gia', className: '' },
 }
 
+const ROLE_NAME: Record<string, string> = {
+  MEMBER: 'Thành viên',
+  DEPARTMENT_MANAGER: 'Quản lý ban',
+  BOARD: 'Ban Chủ nhiệm',
+  TECH_ADMIN: 'Quản trị viên kỹ thuật',
+}
+
+const TABS = [
+  { key: '', label: 'Giới thiệu' },
+  { key: 'activity', label: 'Hoạt động' },
+]
+
+function Tags({ items, tone }: { items: string[]; tone: 'blue' | 'soft' }) {
+  if (items.length === 0) return <p className="text-[14px] italic text-muted">Chưa cập nhật</p>
+  return (
+    <ul className="flex flex-wrap gap-1.5">
+      {items.map((item) => (
+        <li key={item} className={`admin-badge ${tone === 'blue' ? 'admin-badge-blue' : ''}`}>
+          {item}
+        </li>
+      ))}
+    </ul>
+  )
+}
+
+function InfoRow({ label, value }: { label: string; value: string | null }) {
+  return (
+    <div className="flex justify-between gap-3 py-1.5">
+      <dt className="shrink-0 text-muted">{label}</dt>
+      <dd className="min-w-0 text-right [overflow-wrap:anywhere]">{value || <i className="text-[14px] text-muted">Chưa có thông tin</i>}</dd>
+    </div>
+  )
+}
+
+function ActivityRow({ item }: { item: ActivityItem }) {
+  const badge = item.status === 'CANCELLED' ? { label: 'Đã hủy', className: '' } : ATTENDANCE_BADGES[item.attendanceStatus]!
+  return (
+    <li className="flex items-center gap-3.5 py-2.5">
+      <div className="w-14 shrink-0 rounded-md bg-soft py-1 text-center text-apc-blue-deep">
+        <p className="font-display text-[24px] font-bold leading-none">{formatDate(item.event.startAt).slice(0, 2)}</p>
+        <p className="text-[12px] font-bold">Th{Number(formatDate(item.event.startAt).slice(3, 5))}</p>
+      </div>
+      <div className="min-w-0 flex-1">
+        <Link to={`/portal/events/${item.event.id}`} className="font-bold text-apc-blue hover:underline">
+          {item.event.title}
+        </Link>
+        <p className="text-[14px] text-muted">{item.event.location || (item.event.onlineUrl ? 'Trực tuyến' : 'Chưa cập nhật')}</p>
+      </div>
+      <span className={`admin-badge ${badge.className}`}>{badge.label}</span>
+    </li>
+  )
+}
+
 export function ProfilePage() {
   const { data: fetchedProfile, loading, error, reload } = useApi<ProfileData>('/portal/me/profile')
+  const activityApi = useApi<ActivityResponse>('/portal/me/activity?page=1&pageSize=100')
+  const [searchParams] = useSearchParams()
   const [overrideProfile, setOverrideProfile] = useState<ProfileData | null>(null)
   const profile = overrideProfile ?? fetchedProfile
-  // Lưu xong form dựng lại theo `updatedAt`, nên lời báo phải giữ ở ngoài form.
+  const [editing, setEditing] = useState(false)
+  // Lưu xong form đóng lại, nên lời báo giữ ở trang.
   const [saved, setSaved] = useState(false)
+  const [now] = useState(() => Date.now())
 
   const handleReload = () => {
     setSaved(false)
@@ -62,22 +120,165 @@ export function ProfilePage() {
     reload()
   }
 
+  const wanted = searchParams.get('tab') ?? ''
+  const tab = TABS.some((item) => item.key === wanted) ? wanted : ''
+  const registered = (activityApi.data?.items ?? []).filter((item) => item.status === 'REGISTERED')
+  const held = registered.filter((item) => Date.parse(item.event.endAt) < now)
+  const present = registered.filter((item) => item.attendanceStatus === 'PRESENT').length
+  const rate = held.length > 0 ? `${Math.round((present / held.length) * 100)}%` : '—'
+  const since = profile?.roles.find((role) => role.isBaseRole)?.startsAt
+  const statusInfo = MEMBER_STATUS_LABELS[profile?.memberStatus ?? 'ACTIVE'] ?? { label: '', className: '' }
+  const roleChips = (profile?.roles ?? []).filter((role) => !role.isBaseRole && role.status === 'ACTIVE')
+
   return (
     <main>
       <h1 className="sr-only">Hồ sơ của tôi</h1>
       <AsyncState loading={loading} error={error} empty={!profile} onRetry={handleReload}>
         {profile && (
-          <ProfileEditor
-            key={profile.updatedAt}
-            profile={profile}
-            saved={saved}
-            onEditAgain={() => setSaved(false)}
-            onProfileUpdated={(updated) => {
-              setOverrideProfile(updated)
-              setSaved(true)
-            }}
-            onReloadRequired={handleReload}
-          />
+          <>
+            {saved && (
+              <p role="status" className="admin-note">
+                Cập nhật hồ sơ thành công!
+              </p>
+            )}
+            <section className="admin-panel">
+              <div className="flex flex-wrap items-center gap-5 p-5">
+                {profile.avatarUrl ? (
+                  <img src={profile.avatarUrl} alt="" className="h-28 w-28 rounded-full bg-soft object-cover" />
+                ) : (
+                  <span aria-hidden className="grid h-28 w-28 place-items-center rounded-full bg-apc-blue-pale font-display text-[46px] font-bold text-apc-blue-deep">
+                    {profile.fullName.trim().split(' ').at(-1)?.charAt(0).toUpperCase()}
+                  </span>
+                )}
+                <div className="min-w-0 flex-1 basis-72">
+                  <h2 className="font-display text-[30px] font-bold leading-tight [overflow-wrap:anywhere]">{profile.fullName}</h2>
+                  <p className="text-muted">
+                    {profile.department?.name ?? 'Chưa vào ban'}
+                    {since && ` · Thành viên từ ${formatDate(since).slice(3)}`}
+                    {profile.studentId && ` · #${profile.studentId}`}
+                  </p>
+                  <ul className="mt-2 flex flex-wrap gap-1.5">
+                    <li className={`admin-badge ${statusInfo.className}`}>{statusInfo.label}</li>
+                    {roleChips.map((role) => (
+                      <li key={role.id} className="admin-badge admin-badge-gold">
+                        {ROLE_NAME[role.role] ?? role.role}
+                        {role.expiresAt && ` · đến ${formatDate(role.expiresAt)}`}
+                      </li>
+                    ))}
+                  </ul>
+                  {profile.avatarProcessing && <p className="admin-note mt-2">Ảnh đại diện đang được quét an toàn mã độc và sẽ cập nhật tự động sau khi hoàn tất.</p>}
+                </div>
+                <Button
+                  variant="outline"
+                  onClick={() => {
+                    setSaved(false)
+                    setEditing(true)
+                  }}
+                >
+                  Chỉnh sửa hồ sơ
+                </Button>
+              </div>
+              <nav aria-label="Hồ sơ của tôi" className="flex flex-wrap gap-1 border-t border-[var(--line)] px-3">
+                {TABS.map((item) => (
+                  <Link
+                    key={item.key}
+                    to={item.key ? `?tab=${item.key}` : '?'}
+                    aria-current={item.key === tab ? 'page' : undefined}
+                    className={`inline-flex min-h-12 items-center px-3.5 font-bold ${item.key === tab ? 'text-apc-blue shadow-[inset_0_-3px_0_var(--blue)]' : 'text-ink hover:text-apc-blue'}`}
+                  >
+                    {item.label}
+                  </Link>
+                ))}
+              </nav>
+            </section>
+
+            {tab === '' && (
+              <div className="mt-2 flex flex-wrap items-start gap-2">
+                <div className="grid min-w-0 flex-1 basis-72 gap-2 lg:max-w-[380px]">
+                  <section className="admin-panel p-4">
+                    <h3 className="text-[14px] font-extrabold uppercase text-muted">Giới thiệu</h3>
+                    <dl className="mt-1">
+                      <InfoRow label="Khoa" value={profile.faculty} />
+                      <InfoRow label="Ngành" value={profile.major} />
+                      <InfoRow label="Niên khóa" value={profile.cohort} />
+                      <InfoRow label="Email liên hệ" value={profile.contactEmail} />
+                    </dl>
+                    <h3 className="mt-3 text-[14px] font-extrabold uppercase text-muted">Kỹ năng</h3>
+                    <div className="mt-1.5">
+                      <Tags items={profile.skills} tone="blue" />
+                    </div>
+                    <h3 className="mt-3 text-[14px] font-extrabold uppercase text-muted">Quan tâm</h3>
+                    <div className="mt-1.5">
+                      <Tags items={profile.interestAreas} tone="soft" />
+                    </div>
+                    <p className="mt-3 border-t border-[var(--line)] pt-2 text-[14px] text-muted">
+                      Thông tin trên có chỗ sai?{' '}
+                      <Link to="/portal/data-requests/new" className="font-bold text-apc-blue hover:underline">
+                        Gửi yêu cầu chỉnh sửa
+                      </Link>
+                    </p>
+                  </section>
+                </div>
+                <div className="grid min-w-0 flex-[999] basis-96 gap-2">
+                  <div className="grid grid-cols-3 gap-2 text-center">
+                    {[
+                      ['Sự kiện', String(registered.length), 'text-apc-red'],
+                      ['Có mặt', String(present), 'text-apc-gold-deep'],
+                      ['Tham gia', rate, 'text-apc-blue'],
+                    ].map(([label, value, color]) => (
+                      <div key={label} className="admin-panel !mt-0 px-2 py-3">
+                        <p className={`font-display text-[32px] font-bold leading-none ${color}`}>{value}</p>
+                        <p className="text-[14px] text-muted">{label}</p>
+                      </div>
+                    ))}
+                  </div>
+                  <section className="admin-panel p-4">
+                    <div className="flex items-baseline justify-between gap-3">
+                      <h3 className="text-[14px] font-extrabold uppercase text-muted">Hoạt động gần đây</h3>
+                      <Link to="?tab=activity" className="font-bold text-apc-blue hover:underline">
+                        Xem tất cả
+                      </Link>
+                    </div>
+                    <AsyncState loading={activityApi.loading} error={activityApi.error} empty={registered.length === 0} emptyText="Bạn chưa đăng ký sự kiện nào." onRetry={activityApi.reload}>
+                      <ul className="divide-y divide-[var(--line)]">
+                        {registered.slice(0, 5).map((item) => (
+                          <ActivityRow key={item.id} item={item} />
+                        ))}
+                      </ul>
+                    </AsyncState>
+                  </section>
+                </div>
+              </div>
+            )}
+
+            {tab === 'activity' && (
+              <section className="admin-panel mt-2 p-4">
+                <AsyncState loading={activityApi.loading} error={activityApi.error} empty={(activityApi.data?.items.length ?? 0) === 0} emptyText="Bạn chưa đăng ký sự kiện nào." onRetry={activityApi.reload}>
+                  <ul className="divide-y divide-[var(--line)]">
+                    {activityApi.data?.items.map((item) => (
+                      <ActivityRow key={item.id} item={item} />
+                    ))}
+                  </ul>
+                </AsyncState>
+              </section>
+            )}
+
+            {editing && (
+              <AdminModal title="Chỉnh sửa hồ sơ" onClose={() => setEditing(false)}>
+                <ProfileEditor
+                  key={profile.updatedAt}
+                  profile={profile}
+                  onEditAgain={() => setSaved(false)}
+                  onProfileUpdated={(updated) => {
+                    setOverrideProfile(updated)
+                    setSaved(true)
+                    setEditing(false)
+                  }}
+                  onReloadRequired={handleReload}
+                />
+              </AdminModal>
+            )}
+          </>
         )}
       </AsyncState>
     </main>
@@ -86,14 +287,11 @@ export function ProfilePage() {
 
 function ProfileEditor({
   profile,
-  saved,
   onEditAgain,
   onProfileUpdated,
   onReloadRequired,
 }: {
   profile: ProfileData
-  /** vừa lưu xong: hiện lời báo cho tới lần sửa kế tiếp */
-  saved: boolean
   onEditAgain: () => void
   onProfileUpdated: (updated: ProfileData) => void
   onReloadRequired: () => void
@@ -175,68 +373,10 @@ function ProfileEditor({
     }
   }
 
-  const statusInfo = MEMBER_STATUS_LABELS[profile.memberStatus] ?? {
-    label: profile.memberStatus,
-    className: '',
-  }
-
   return (
-    <RecordFrame
-      side={
-        <>
-          <div className="record-group flex flex-col items-center gap-1 text-center">
-            {avatarPreviewUrl ? (
-                <img
-                  src={avatarPreviewUrl}
-                  alt=""
-                  className="h-20 w-20 rounded-full bg-soft object-cover"
-                  onError={(e) => {
-                    ;(e.target as HTMLImageElement).src =
-                      'data:image/svg+xml,<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="%23081F3D"><path d="M12 12c2.21 0 4-1.79 4-4s-1.79-4-4-4-4 1.79-4 4 1.79 4 4 4zm0 2c-2.67 0-8 1.34-8 4v2h16v-2c0-2.66-5.33-4-8-4z"/></svg>'
-                  }}
-                />
-            ) : (
-              <span aria-hidden className="grid h-20 w-20 place-items-center rounded-full bg-apc-blue-pale text-[30px] font-bold text-apc-blue-deep">
-                {profile.fullName.trim().split(' ').at(-1)?.charAt(0).toUpperCase()}
-              </span>
-            )}
-            <h2 className="mt-1 text-[17px] font-bold [overflow-wrap:anywhere]">
-              {profile.fullName} {profile.studentId && <span className="text-muted">#{profile.studentId}</span>}
-            </h2>
-            <p className="text-apc-blue">{profile.department?.name ?? 'Chưa vào ban'}</p>
-            {profile.avatarProcessing && <p className="admin-note">Ảnh đại diện đang được quét an toàn mã độc và sẽ cập nhật tự động sau khi hoàn tất.</p>}
-          </div>
-          <dl className="record-group">
-            <RecordRow label="Trạng thái">
-              <span className={`admin-badge ${statusInfo.className}`}>{statusInfo.label}</span>
-            </RecordRow>
-            <RecordRow label="Tên đăng nhập">{profile.username}</RecordRow>
-            <RecordRow label="Email tài khoản">{profile.email}</RecordRow>
-          </dl>
-          <dl className="record-group">
-            <RecordRow label="Khoa">{profile.faculty}</RecordRow>
-            <RecordRow label="Ngành">{profile.major}</RecordRow>
-            <RecordRow label="Niên khóa">{profile.cohort}</RecordRow>
-          </dl>
-          <dl className="record-group">
-            <RecordRow label="Cập nhật lần cuối">{formatDate(profile.updatedAt)}</RecordRow>
-            <RecordRow label="Có chỗ sai?">
-              <Link to="/portal/data-requests/new" className="font-bold text-apc-blue hover:underline">
-                Gửi yêu cầu chỉnh sửa
-              </Link>
-            </RecordRow>
-          </dl>
-        </>
-      }
-    >
       <form onSubmit={handleSubmit}>
-        <RecordSection icon="edit" title="Thông tin tự cập nhật">
-          <div className="pt-2">
-            {saved && (
-              <p role="status" className="admin-note">
-                Cập nhật hồ sơ thành công!
-              </p>
-            )}
+        <div className="admin-body">
+          <div>
             {conflictError && (
               <div role="alert" className="admin-note admin-note-red flex flex-wrap items-center justify-between gap-2">
                 <p>{conflictError}</p>
@@ -316,13 +456,12 @@ function ProfileEditor({
               </div>
             </div>
           </div>
-          <div className="mt-4 flex justify-end">
-            <Button type="submit" disabled={saving}>
-              {saving ? 'Đang lưu...' : 'Lưu thay đổi'}
-            </Button>
-          </div>
-        </RecordSection>
+        </div>
+        <div className="admin-actions">
+          <Button type="submit" disabled={saving}>
+            {saving ? 'Đang lưu...' : 'Lưu thay đổi'}
+          </Button>
+        </div>
       </form>
-    </RecordFrame>
   )
 }
