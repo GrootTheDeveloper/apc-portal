@@ -296,6 +296,7 @@ model User {
   phoneNumber   String?
   skills        Json?
   interestAreas Json?
+  shareCode     String? @unique // Mã trên link/QR thẻ thành viên /m/:code, sinh lười, đổi được (có chủ đích nằm trên URL công khai)
 
   departmentId  String? // Ban đang hoạt động; khác phạm vi quản lý trong user_roles
   department    Department?  @relation(fields: [departmentId], references: [id])
