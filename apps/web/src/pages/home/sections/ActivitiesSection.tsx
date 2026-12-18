@@ -8,28 +8,28 @@ const STAGES = [
     title: 'Code tại workshop',
     desc: 'Đi buổi nào cũng mở máy làm bài ngay tại chỗ, từ training nền tảng cho người mới tới tech talk hay workshop chuyên đề.',
     img: '/assets/home/photos/workshop.jpg',
-    alt: 'Anh chị mentor chỉ vào màn hình laptop, ba bạn sinh viên cười và gõ code',
+    alt: 'Tranh 3D: anh mentor chỉ vào màn hình laptop, ba bạn sinh viên cười và gõ code',
   },
   {
     stage: 'practice',
     title: 'Cày bài trên UMTOJ',
     desc: 'Hệ thống chấm tự động này APC tự dựng. Lên đó giải bài, đánh contest rồi so nhau trên bảng xếp hạng.',
     img: '/assets/home/photos/contest.jpg',
-    alt: 'Bạn sinh viên giơ hai tay ăn mừng vì vừa giải xong bài trong phòng máy',
+    alt: 'Tranh 3D: bạn sinh viên giơ hai tay ăn mừng trước màn hình báo bài đã đúng, bên cạnh là bục và chiếc cúp',
   },
   {
     stage: 'build',
     title: 'Code dự án nhóm',
     desc: 'Dùng Git, review code chéo y như team thật. Chia nhóm làm website hay mấy công cụ, ứng dụng cho sinh viên.',
     img: '/assets/home/photos/teamwork.jpg',
-    alt: 'Nhóm sinh viên vẽ sơ đồ ứng dụng trên bảng trắng dán đầy giấy note',
+    alt: 'Tranh 3D: nhóm sinh viên dán giấy note thành sơ đồ ứng dụng trên bảng trắng',
   },
   {
     stage: 'ship',
     title: 'Làm xong xài thật',
     desc: 'Làm xong không để cất kho đâu. UMTOJ, APC Event Manager tới mấy web sự kiện kiểu UMT TechGen đều đang chạy thật.',
     img: '/assets/home/photos/demoday.jpg',
-    alt: 'Bạn sinh viên trình bày ứng dụng của nhóm trên màn chiếu, cả lớp vỗ tay',
+    alt: 'Tranh 3D: bạn sinh viên trình bày ứng dụng trên màn lớn, khán giả vỗ tay',
   },
 ]
 
@@ -50,7 +50,7 @@ export function ActivitiesSection() {
             key={item.stage}
             alt={index === active ? item.alt : ''}
             className={`stage-photo absolute inset-0 h-full w-full object-cover ${index === active ? 'is-on' : ''}`}
-            height={800}
+            height={1200}
             loading="lazy"
             src={item.img}
             width={1200}
