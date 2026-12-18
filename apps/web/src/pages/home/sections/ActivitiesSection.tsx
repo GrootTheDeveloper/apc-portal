@@ -15,7 +15,7 @@ const STAGES = [
     title: 'Cày bài trên UMTOJ',
     desc: 'Hệ thống chấm tự động này APC tự dựng. Lên đó giải bài, đánh contest rồi so nhau trên bảng xếp hạng.',
     img: '/assets/home/photos/contest.jpg',
-    alt: 'Tranh 3D: bạn sinh viên giơ hai tay ăn mừng trước màn hình báo bài đã đúng, bên cạnh là bục và chiếc cúp',
+    alt: 'Tranh 3D: ba linh vật Lửa, Nắng, Sóng bay trên đường đua đỏ, vàng, xanh, Lửa giơ chiếc cúp vàng tỏa sáng, xung quanh là dấu tích xanh và biểu đồ cột',
   },
   {
     stage: 'build',
