@@ -23,7 +23,7 @@
   position: absolute;
   inset: 0;
   pointer-events: none;
-  background: linear-gradient(90deg, rgb(8 31 61 / 0.85) 0%, rgb(8 31 61 / 0.62) 36%, rgb(8 31 61 / 0.12) 68%, rgb(8 31 61 / 0) 100%);
+  background: linear-gradient(90deg, rgb(8 31 61 / 0.8) 0%, rgb(8 31 61 / 0.55) 26%, rgb(8 31 61 / 0.12) 42%, rgb(8 31 61 / 0) 52%);
 }
 @media (max-width: 1023px) {
   .hero-frame::after { background: none; }

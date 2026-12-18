@@ -33,7 +33,7 @@ export function HeroSection() {
     <section className="lg:grid lg:h-[calc(100svh-72px)] lg:min-h-[620px] lg:[&>*]:[grid-area:1/1]">
       <figure className="hero-frame aspect-[5/4] max-h-[52svh] w-full md:aspect-[16/9] md:max-h-[60svh] lg:aspect-auto lg:max-h-none">
         <img
-          alt="Tranh 3D: nhóm bạn hoạt hình reo hò quanh chiếc laptop vừa chạy qua hết test, có cúp, bóng đèn và tên lửa"
+          alt="Tranh 3D: ba linh vật APC là Lửa, Nắng và Sóng đứng trên ngọn đồi xanh giữa trời, Lửa giơ cúp vàng, phía sau là biểu tượng APC khổng lồ"
           fetchPriority="high"
           height={941}
           src="/assets/home/photos/hero.jpg"
