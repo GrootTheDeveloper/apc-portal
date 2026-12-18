@@ -8,7 +8,7 @@ const STAGES = [
     title: 'Code tại workshop',
     desc: 'Đi buổi nào cũng mở máy làm bài ngay tại chỗ, từ training nền tảng cho người mới tới tech talk hay workshop chuyên đề.',
     img: '/assets/home/photos/workshop.jpg',
-    alt: 'Tranh 3D: anh mentor chỉ vào màn hình laptop, ba bạn sinh viên cười và gõ code',
+    alt: 'Tranh 3D: linh vật Nắng đứng trên chiếc laptop đang bay, giơ hai nắm tay, Lửa và Sóng bay hai bên cùng reo mừng',
   },
   {
     stage: 'practice',
@@ -50,10 +50,10 @@ export function ActivitiesSection() {
             key={item.stage}
             alt={index === active ? item.alt : ''}
             className={`stage-photo absolute inset-0 h-full w-full object-cover ${index === active ? 'is-on' : ''}`}
-            height={1200}
+            height={1402}
             loading="lazy"
             src={item.img}
-            width={1200}
+            width={1122}
           />
         ))}
         <p aria-hidden className="absolute bottom-4 left-4 rounded-lg bg-ink/85 px-3 py-1.5 font-code text-[14px] font-bold">
