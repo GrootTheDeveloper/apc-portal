@@ -145,6 +145,12 @@ export const PORTAL_MENU: readonly MenuGroup[] = [
           import('../pages/portal/profile/ProfilePage').then((m) => ({ Component: m.ProfilePage })),
       },
       {
+        label: 'Hành trình',
+        to: '/portal/journey',
+        roles: MEMBER,
+        page: () => import('../pages/portal/journey/JourneyPage').then((m) => ({ Component: m.JourneyPage })),
+      },
+      {
         label: 'Lịch sử hoạt động',
         to: '/portal/activity-history',
         roles: MEMBER,
@@ -629,7 +635,7 @@ export const PORTAL_RAIL: readonly RailSection[] = [
   {
     label: 'Của tôi',
     icon: 'person',
-    paths: ['/portal/profile', '/portal/activity-history', '/portal/privacy', '/portal/data-requests', '/portal/account/roles', '/portal/account/security'],
+    paths: ['/portal/profile', '/portal/journey', '/portal/activity-history', '/portal/privacy', '/portal/data-requests', '/portal/account/roles', '/portal/account/security'],
   },
 ]
 
@@ -649,6 +655,7 @@ export const TAB_ICONS: Readonly<Record<string, string>> = {
   '/admin/email-deliveries': 'mail',
   '/admin/audit-logs': 'history',
   '/portal/profile': 'person',
+  '/portal/journey': 'route',
   '/portal/activity-history': 'history',
   '/portal/privacy': 'visibility',
   '/portal/data-requests': 'shield_person',
