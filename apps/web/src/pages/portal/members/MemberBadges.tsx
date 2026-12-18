@@ -7,18 +7,22 @@ export function MemberAvatar({
   fullName,
   avatarUrl,
   size = 'md',
+  tone,
 }: {
   fullName: string
   avatarUrl: string | null
-  size?: 'md' | 'lg'
+  size?: 'md' | 'lg' | 'xl'
+  /** 0–3: đổi tông màu giữa xanh, vàng, đỏ, navy khi xếp thành lưới thẻ */
+  tone?: number
 }) {
   const [broken, setBroken] = useState(false)
   const src = broken ? null : safeAvatarSrc(avatarUrl)
   const initial = fullName.trim().charAt(0).toUpperCase() || '?'
-  const boxClass = size === 'lg' ? 'h-14 w-14 text-xl' : 'h-8 w-8 text-[13px]'
+  const boxClass = size === 'xl' ? 'h-[72px] w-[72px] text-[28px]' : size === 'lg' ? 'h-14 w-14 text-xl' : 'h-8 w-8 text-[13px]'
+  const toneClass = ['bg-apc-blue-pale text-apc-blue-deep', 'bg-apc-gold-pale text-ink', 'bg-apc-red-pale text-apc-red-deep', 'bg-ink text-apc-gold-soft'][tone ?? 0]!
 
   return (
-    <div className={`${boxClass} shrink-0 overflow-hidden rounded-full bg-apc-blue-pale`}>
+    <div className={`${boxClass} shrink-0 overflow-hidden rounded-full ${tone === undefined ? 'bg-apc-blue-pale' : toneClass.split(' ')[0]}`}>
       {src ? (
         <img
           src={src}
@@ -29,7 +33,7 @@ export function MemberAvatar({
       ) : (
         <div
           aria-hidden
-          className="flex h-full w-full items-center justify-center font-bold text-apc-blue-deep"
+          className={`flex h-full w-full items-center justify-center font-bold ${tone === undefined ? 'text-apc-blue-deep' : toneClass.split(' ')[1]}`}
         >
           {initial}
         </div>

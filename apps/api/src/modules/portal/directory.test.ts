@@ -279,6 +279,24 @@ describe('T6: Danh bạ thành viên (/portal/members)', () => {
       expect(ids).not.toContain(inactiveMemberId)
     })
 
+    it('lọc theo kỹ năng không phân biệt hoa thường; ký tự % không khớp mọi người', async () => {
+      const ids = async (skill: string) => {
+        const res = await app.inject({
+          method: 'GET',
+          url: `/portal/members?q=${encodeURIComponent(tag)}&skill=${encodeURIComponent(skill)}`,
+          cookies: viewerCookies,
+        })
+        expect(res.statusCode).toBe(200)
+        return res.json().items.map((item: { id: string }) => item.id)
+      }
+      expect(await ids('typescript')).toEqual([memberAId])
+      expect(await ids('FIGMA')).toEqual([memberBId])
+      expect(await ids('%')).toEqual([])
+
+      const unauth = await app.inject({ method: 'GET', url: '/portal/members?skill=figma' })
+      expect(unauth.statusCode).toBe(401)
+    })
+
     it('tìm theo tên không phân biệt hoa thường; không tìm được bằng MSSV hay email', async () => {
       const byName = await app.inject({
         method: 'GET',
