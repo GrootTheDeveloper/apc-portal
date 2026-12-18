@@ -207,6 +207,7 @@ Logo APC dẫn về trang chủ. Các mục theo thứ tự (khớp `apps/web/sr
 | `PAGE-PUB-16` | Tra cứu hoặc rút hồ sơ | `/recruitment/application-lookup` | Header tuyển thành viên, footer, email xác nhận | `FLOW-05`, `REC-07`, `REC-08`, `REC-13` |
 | `PAGE-PUB-17` | Tìm kiếm công khai | `/search` | Ô tìm kiếm ở trang danh sách tin tức, sự kiện, dự án; từ khóa ở `?q=` | `FLOW-02`, `PUB-07` |
 | `PAGE-PUB-18` | Chính sách quyền riêng tư | `/privacy` | Footer và mọi điểm xin đồng ý | `DATA-01`, `DATA-05` đến `DATA-08` |
+| `PAGE-PUB-19` | Hồ sơ công khai theo mã thẻ (noindex) | `/m/:code` | Quét QR trên thẻ thành viên, mục Gương mặt APC ở trang chủ | `MEM-12`, `DATA-07` |
 
 ### 5.3. Cây trang công khai
 
@@ -327,6 +328,7 @@ Người có vai trò quản lý thấy thêm lối vào **Quản trị**. `TECH
 | `PAGE-MEM-10` | Hồ sơ danh bạ thành viên | `/portal/members/[id]` | Các trường được phép trong danh bạ | `MEM-06`, `MEM-10`, `DATA-02` |
 | `PAGE-MEM-11` | Hồ sơ của tôi | `/portal/profile` | `OWN` | `FLOW-12`, `MEM-02`, `MEM-03` |
 | `PAGE-MEM-12` | Quyền riêng tư và đồng ý công khai | `/portal/privacy` | `OWN` | `FLOW-12`, `FLOW-28`, `MEM-12`, `DATA-07` |
+| `PAGE-MEM-18` | Thẻ thành viên: mặt trước, QR, đổi mã chia sẻ | `/portal/card` | `OWN` | `MEM-12` |
 | `PAGE-MEM-13` | Yêu cầu dữ liệu cá nhân | `/portal/data-requests` | `OWN` | `FLOW-28`, `DATA-06`, `DATA-10` |
 | `PAGE-MEM-14` | Tạo yêu cầu dữ liệu cá nhân | `/portal/data-requests/new` | `OWN` | `FLOW-28`, `DATA-06`, `DATA-09` |
 | `PAGE-MEM-15` | Chi tiết yêu cầu dữ liệu | `/portal/data-requests/[id]` | `OWN` | `FLOW-28`, `DATA-09`, `DATA-10` |
