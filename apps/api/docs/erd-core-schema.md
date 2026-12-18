@@ -58,6 +58,12 @@ erDiagram
   document_versions }o--|| users : "uploadedBy"
   export_files }o--|| users : "createdBy"
   export_files }o--|| users : "downloader"
+  feed_posts }o--|| users : "author"
+  feed_posts }o--|o departments : "department"
+  feed_comments }o--|| feed_posts : "post"
+  feed_comments }o--|| users : "author"
+  feed_likes }o--|| feed_posts : "post"
+  feed_likes }o--|| users : "user"
 ```
 
 ## Chi tiết từng bảng
@@ -418,6 +424,30 @@ erDiagram
     DateTime createdAt
     DateTime updatedAt
   }
+  feed_posts {
+    String id PK
+    String authorId FK
+    FeedAudience audience "ALL / DEPARTMENT"
+    String departmentId FK "tùy chọn. Có khi audience = DEPARTMENT"
+    String body "Văn bản thuần, tối đa 2000 ký tự"
+    Boolean pinned
+    FeedPostStatus status "ACTIVE / ARCHIVED"
+    DateTime createdAt
+    DateTime updatedAt
+  }
+  feed_comments {
+    String id PK
+    String postId FK
+    String authorId FK
+    String body "Tối đa 500 ký tự"
+    FeedCommentStatus status "ACTIVE / HIDDEN"
+    DateTime createdAt
+  }
+  feed_likes {
+    String postId FK
+    String userId FK
+    DateTime createdAt
+  }
 
   users }o--|o departments : "department"
   role_decisions }o--|| users : "user"
@@ -467,6 +497,12 @@ erDiagram
   document_versions }o--|| users : "uploadedBy"
   export_files }o--|| users : "createdBy"
   export_files }o--|| users : "downloader"
+  feed_posts }o--|| users : "author"
+  feed_posts }o--|o departments : "department"
+  feed_comments }o--|| feed_posts : "post"
+  feed_comments }o--|| users : "author"
+  feed_likes }o--|| feed_posts : "post"
+  feed_likes }o--|| users : "user"
 ```
 
 ## Giá trị trạng thái (enum)
@@ -506,3 +542,6 @@ erDiagram
 | `RoleDecisionAction` | `GRANT`, `REVOKE` |
 | `RoleDecisionStatus` | `PENDING`, `EXECUTED`, `CANCELLED` |
 | `TwoFactorResetStatus` | `PENDING`, `DONE`, `CANCELLED` |
+| `FeedAudience` | `ALL`, `DEPARTMENT` |
+| `FeedPostStatus` | `ACTIVE`, `ARCHIVED` |
+| `FeedCommentStatus` | `ACTIVE`, `HIDDEN` |

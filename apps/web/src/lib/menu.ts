@@ -64,6 +64,12 @@ export const PORTAL_MENU: readonly MenuGroup[] = [
           import('../pages/portal/dashboard/PortalDashboard').then((m) => ({ Component: m.PortalDashboard })),
       },
       {
+        label: 'Bảng tin',
+        to: '/portal/feed',
+        roles: MEMBER,
+        page: () => import('../pages/portal/feed/PortalFeedPage').then((m) => ({ Component: m.PortalFeedPage })),
+      },
+      {
         label: 'Thông báo',
         to: '/portal/announcements',
         roles: MEMBER,
@@ -629,6 +635,7 @@ export const ADMIN_RAIL: readonly RailSection[] = [
 /** Thanh icon dọc của khung thành viên. */
 export const PORTAL_RAIL: readonly RailSection[] = [
   { label: 'Tổng quan', icon: 'space_dashboard', paths: ['/portal'] },
+  { label: 'Bảng tin', icon: 'dynamic_feed', paths: ['/portal/feed'] },
   { label: 'Thông báo', icon: 'campaign', paths: ['/portal/announcements'] },
   { label: 'Sự kiện', icon: 'event', paths: ['/portal/events'] },
   { label: 'Tài liệu', icon: 'folder_open', paths: ['/portal/documents'] },

@@ -250,6 +250,7 @@ model Department {
   updatedAt    DateTime         @updatedAt
 
   users             User[]
+  feedPosts         FeedPost[]
   roles             UserRole[]
   posts             Post[]                  @relation("PostOwnerDepartment")
   audiencePosts     Post[]                  @relation("PostAudienceDepartment")
@@ -346,6 +347,10 @@ model User {
 
   dataRequests        DataRequest[] @relation("DataRequester")
   handledDataRequests DataRequest[] @relation("DataRequestHandler")
+
+  feedPosts    FeedPost[]    @relation("FeedPostAuthor")
+  feedComments FeedComment[] @relation("FeedCommentAuthor")
+  feedLikes    FeedLike[]
 
   @@map("users")
 }
@@ -925,4 +930,67 @@ model ExportFile {
   @@index([downloaderId, status, expiresAt])
   @@index([status, expiresAt])
   @@map("export_files")
+}
+
+// MODELS — BẢNG TIN (docs/08-feed.md)
+
+enum FeedAudience {
+  ALL
+  DEPARTMENT
+}
+
+enum FeedPostStatus {
+  ACTIVE
+  ARCHIVED
+}
+
+enum FeedCommentStatus {
+  ACTIVE
+  HIDDEN
+}
+
+model FeedPost {
+  id           String         @id @default(cuid())
+  authorId     String
+  author       User           @relation("FeedPostAuthor", fields: [authorId], references: [id])
+  audience     FeedAudience
+  departmentId String? // Có khi audience = DEPARTMENT
+  department   Department?    @relation(fields: [departmentId], references: [id])
+  body         String // Văn bản thuần, tối đa 2000 ký tự
+  pinned       Boolean        @default(false)
+  status       FeedPostStatus @default(ACTIVE)
+  createdAt    DateTime       @default(now())
+  updatedAt    DateTime       @updatedAt
+
+  comments FeedComment[]
+  likes    FeedLike[]
+
+  @@index([status, pinned, createdAt(sort: Desc)])
+  @@index([departmentId, status])
+  @@map("feed_posts")
+}
+
+model FeedComment {
+  id        String            @id @default(cuid())
+  postId    String
+  post      FeedPost          @relation(fields: [postId], references: [id])
+  authorId  String
+  author    User              @relation("FeedCommentAuthor", fields: [authorId], references: [id])
+  body      String // Tối đa 500 ký tự
+  status    FeedCommentStatus @default(ACTIVE)
+  createdAt DateTime          @default(now())
+
+  @@index([postId, status, createdAt])
+  @@map("feed_comments")
+}
+
+model FeedLike {
+  postId    String
+  post      FeedPost @relation(fields: [postId], references: [id])
+  userId    String
+  user      User     @relation(fields: [userId], references: [id])
+  createdAt DateTime @default(now())
+
+  @@unique([postId, userId])
+  @@map("feed_likes")
 }

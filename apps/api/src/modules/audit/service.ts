@@ -68,6 +68,12 @@ export const AUDIT_ACTIONS = {
   PROJECT_PUBLISH: 'project.publish',
   PROJECT_UNPUBLISH: 'project.unpublish',
   PROJECT_ARCHIVE: 'project.archive',
+  // Bảng tin
+  FEED_POST_CREATE: 'feed_post.create',
+  FEED_POST_ARCHIVE: 'feed_post.archive',
+  FEED_POST_PIN: 'feed_post.pin',
+  FEED_POST_UNPIN: 'feed_post.unpin',
+  FEED_COMMENT_HIDE: 'feed_comment.hide',
   // Tài liệu
   DOCUMENT_UPLOAD: 'document.upload',
   DOCUMENT_REPLACE: 'document.replace',
