@@ -41,8 +41,8 @@ export function HeroSection() {
         />
       </figure>
 
-      <div className="relative z-10 self-center px-4 pb-4 pt-8 md:px-8 lg:ml-[max(32px,calc((100vw-1520px)/2+32px))] lg:max-w-[min(660px,46vw)] lg:px-0 lg:pb-0 lg:pt-0">
-        <p className="rise font-code text-[clamp(15px,1.2vw,18px)] font-bold text-apc-blue">
+      <div className="relative z-10 self-center px-4 pb-4 pt-8 md:px-8 lg:ml-[max(32px,calc((100vw-1520px)/2+32px))] lg:max-w-[min(660px,50vw)] lg:px-0 lg:pb-0 lg:pt-0">
+        <p className="rise font-code text-[clamp(15px,1.2vw,18px)] font-bold text-apc-blue lg:text-paper/85">
           <span aria-hidden className="opacity-60">
             {'// '}
           </span>
@@ -50,7 +50,7 @@ export function HeroSection() {
         </p>
         <h1
           aria-label={`Từ ý tưởng ${TYPED}`}
-          className="mt-4 font-display text-[clamp(38px,5vw,80px)] font-extrabold leading-[1.02] tracking-[-0.03em] text-ink"
+          className="mt-4 font-display text-[clamp(38px,5vw,80px)] font-extrabold leading-[1.02] tracking-[-0.03em] text-ink lg:text-paper"
         >
           <span aria-hidden className="rise block" style={delay(80)}>
             Từ ý tưởng
@@ -65,7 +65,7 @@ export function HeroSection() {
             </span>
           </span>
         </h1>
-        <p className="rise mt-7 max-w-[44ch] text-[clamp(17px,1.3vw,20px)] leading-relaxed" style={delay(240)}>
+        <p className="rise mt-7 max-w-[44ch] text-[clamp(17px,1.3vw,20px)] leading-relaxed lg:text-paper/90" style={delay(240)}>
           Ở APC, CLB Lập trình Ứng dụng Khoa Công Nghệ UMT, tụi mình học thẳng qua dự án. Tự vận hành hệ thống chấm bài UMTOJ rồi làm website cho mấy sự kiện như UMT TechGen.
         </p>
         <div className="rise mt-9 flex flex-wrap items-center gap-x-7 gap-y-4" style={delay(320)}>
@@ -73,7 +73,7 @@ export function HeroSection() {
             Gia nhập APC →
           </Link>
           <a
-            className="inline-flex min-h-12 items-center text-[17px] font-extrabold text-apc-red underline decoration-2 underline-offset-4 hover:text-apc-red-deep"
+            className="inline-flex min-h-12 items-center text-[17px] font-extrabold text-apc-red underline decoration-2 underline-offset-4 hover:text-apc-red-deep lg:text-paper lg:hover:text-apc-gold-soft"
             href="#activities"
           >
             Xem tụi mình làm gì
