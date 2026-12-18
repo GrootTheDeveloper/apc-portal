@@ -4,6 +4,7 @@ import { Link, useSearchParams } from 'react-router-dom'
 import { AdminPanel } from '../../../../components/AdminPanel'
 import { AsyncState } from '../../../../components/AsyncState'
 import { Button } from '../../../../components/Button'
+import { pillClass } from '../../../../components/buttonClass'
 import { inputClass } from '../../../../components/formClass'
 import { Pagination } from '../../../../components/Pagination'
 import { Seo } from '../../../../components/Seo'
@@ -20,6 +21,7 @@ export function MemberDirectoryListPage() {
 
   const q = searchParams.get('q') ?? ''
   const departmentId = searchParams.get('departmentId') ?? ''
+  const skill = searchParams.get('skill') ?? ''
   const page = Math.max(1, Number.parseInt(searchParams.get('page') ?? '1', 10) || 1)
 
   const [searchDraft, setSearchDraft] = useState(q)
@@ -27,6 +29,12 @@ export function MemberDirectoryListPage() {
   if (q !== syncedQ) {
     setSyncedQ(q)
     setSearchDraft(q)
+  }
+  const [skillDraft, setSkillDraft] = useState(skill)
+  const [syncedSkill, setSyncedSkill] = useState(skill)
+  if (skill !== syncedSkill) {
+    setSyncedSkill(skill)
+    setSkillDraft(skill)
   }
 
   const aboutApi = useApi<{ departments: DirectoryDepartment[] }>('/public/about')
@@ -37,13 +45,18 @@ export function MemberDirectoryListPage() {
   query.set('pageSize', String(PAGE_SIZE))
   if (q) query.set('q', q)
   if (departmentId) query.set('departmentId', departmentId)
+  if (skill) query.set('skill', skill)
 
   const members = useApi<Page<DirectoryMember>>(`/portal/members?${query.toString()}`)
   const items = members.data?.items ?? []
   const total = members.data?.total ?? 0
-  const isFiltered = q !== '' || departmentId !== ''
+  const isFiltered = q !== '' || departmentId !== '' || skill !== ''
   const listEmpty = !members.loading && !members.error && items.length === 0
   const totalPages = Math.max(1, Math.ceil(total / PAGE_SIZE))
+  // Gợi ý lọc nhanh: các kỹ năng gặp nhiều nhất ở trang đang xem.
+  const counts = new Map<string, number>()
+  for (const member of items) for (const name of member.skills) counts.set(name, (counts.get(name) ?? 0) + 1)
+  const popularSkills = [...counts.entries()].sort((a, b) => b[1] - a[1]).slice(0, 8).map(([name]) => name)
 
   function updateParams(changes: Record<string, string | null>) {
     const next = new URLSearchParams(searchParams)
@@ -57,11 +70,12 @@ export function MemberDirectoryListPage() {
 
   function handleSearchSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault()
-    updateParams({ q: searchDraft.trim() || null })
+    updateParams({ q: searchDraft.trim() || null, skill: skillDraft.trim() || null })
   }
 
   function clearFilters() {
     setSearchDraft('')
+    setSkillDraft('')
     setSearchParams(new URLSearchParams())
   }
 
@@ -87,6 +101,18 @@ export function MemberDirectoryListPage() {
               value={searchDraft}
               onChange={(event) => setSearchDraft(event.target.value)}
               placeholder="Họ tên thành viên"
+              className={inputClass}
+            />
+            <label className="sr-only" htmlFor="directory-skill">
+              Tìm theo kỹ năng
+            </label>
+            <input
+              id="directory-skill"
+              type="search"
+              maxLength={50}
+              value={skillDraft}
+              onChange={(event) => setSkillDraft(event.target.value)}
+              placeholder="Kỹ năng (Figma, React…)"
               className={inputClass}
             />
             <label className="sr-only" htmlFor="directory-department">
@@ -136,41 +162,34 @@ export function MemberDirectoryListPage() {
           }
           onRetry={members.reload}
         >
-          <div className="admin-scroll">
-            <table className="admin-table [&_td]:!align-middle">
-              <thead>
-                <tr>
-                  <th>Họ và tên</th>
-                  <th>Ban</th>
-                  <th>Vai trò</th>
-                  <th>Kỹ năng</th>
-                  <th>Quan tâm</th>
-                </tr>
-              </thead>
-              <tbody>
-                {items.map((member) => (
-                  <tr key={member.id}>
-                    <td>
-                      <div className="flex items-center gap-2">
-                        <MemberAvatar fullName={member.fullName} avatarUrl={member.avatarUrl} />
-                        <Link to={`/portal/members/${member.id}`}>{member.fullName}</Link>
-                      </div>
-                    </td>
-                    <td className="whitespace-nowrap">{member.department?.name ?? 'Chưa phân ban'}</td>
-                    <td>
-                      <DirectoryRoleBadges roles={member.roles} />
-                    </td>
-                    <td>
-                      <DirectoryTagList items={member.skills} limit={3} emptyText="—" />
-                    </td>
-                    <td>
-                      <DirectoryTagList items={member.interestAreas} limit={3} emptyText="—" />
-                    </td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-          </div>
+          {popularSkills.length > 0 && (
+            <div className="admin-body flex flex-wrap gap-2 pb-0">
+              {popularSkills.map((name) => (
+                <button
+                  key={name}
+                  type="button"
+                  aria-pressed={skill.toLowerCase() === name.toLowerCase()}
+                  onClick={() => updateParams({ skill: skill.toLowerCase() === name.toLowerCase() ? null : name })}
+                  className={pillClass(skill.toLowerCase() === name.toLowerCase())}
+                >
+                  {name}
+                </button>
+              ))}
+            </div>
+          )}
+          <ul aria-label="Danh sách thành viên" className="admin-body grid grid-cols-1 gap-2 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4">
+            {items.map((member, index) => (
+              <li key={member.id} className="grid content-start justify-items-center gap-1.5 rounded-lg bg-soft p-4 text-center">
+                <MemberAvatar fullName={member.fullName} avatarUrl={member.avatarUrl} size="xl" tone={index % 4} />
+                <Link to={`/portal/members/${member.id}`} className="font-display text-[20px] font-bold leading-tight hover:underline">
+                  {member.fullName}
+                </Link>
+                <p className="text-[14px] text-muted">{member.department?.name ?? 'Chưa phân ban'}</p>
+                <DirectoryRoleBadges roles={member.roles} />
+                <DirectoryTagList items={member.skills} limit={3} emptyText="Chưa cập nhật kỹ năng" />
+              </li>
+            ))}
+          </ul>
           {total > PAGE_SIZE && (
             <div className="admin-body">
               <Pagination

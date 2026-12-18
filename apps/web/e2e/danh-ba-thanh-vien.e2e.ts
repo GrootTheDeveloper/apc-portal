@@ -17,7 +17,7 @@ test.describe('Danh bạ thành viên (/portal/members)', () => {
     await expect(page.getByRole('heading', { name: 'Danh bạ thành viên' })).toBeVisible()
 
     // Không hiển thị email, MSSV hoặc số điện thoại của thành viên mẫu trên danh bạ
-    const table = page.getByRole('table')
+    const table = page.getByRole('list', { name: 'Danh sách thành viên' })
     await expect(table.getByText('User member.a')).toBeVisible()
     await expect(page.getByText('member.a@example.com')).toHaveCount(0)
     await expect(page.getByText('20000006')).toHaveCount(0)

@@ -8,10 +8,11 @@ import { pageArgs, pageQuery, toPage } from '../../lib/pagination.js'
 import { activeRoleWhere } from '../accounts/privileged.js'
 import { escapeLikeQuery } from '../content/service.js'
 
-/** Query danh bạ thành viên (T6, OPS-11): chỉ tìm theo tên, lọc ban, phân trang — không tìm theo email/MSSV. */
+/** Query danh bạ thành viên (T6, OPS-11): tìm theo tên, lọc ban, lọc kỹ năng, phân trang — không tìm theo email/MSSV. */
 export const directoryQuerySchema = pageQuery.extend({
   q: z.string().trim().max(120).optional(),
   departmentId: z.string().trim().max(64).optional(),
+  skill: z.string().trim().max(50).optional(),
 })
 
 export const directoryParamsSchema = z.object({
@@ -99,12 +100,19 @@ function toDirectoryMember(row: DirectoryRow) {
   }
 }
 
+/** Mã thành viên có kỹ năng chứa `skill` (không phân biệt hoa thường). Kỹ năng lưu dạng JSON nên so khớp trên chuỗi JSON của cột. */
+async function memberIdsWithSkill(skill: string) {
+  const rows = await db.$queryRaw<{ id: string }[]>`SELECT id FROM users WHERE skills::text ILIKE ${`%${escapeLikeQuery(skill)}%`}`
+  return rows.map((row) => row.id)
+}
+
 export async function listDirectoryMembers(rawQuery: unknown, now = new Date()) {
   const query = directoryQuerySchema.parse(rawQuery ?? {})
   const where: Prisma.UserWhereInput = {
     ...directoryVisibleWhere,
     ...(query.departmentId ? { departmentId: query.departmentId } : {}),
     ...(query.q ? { fullName: { contains: escapeLikeQuery(query.q), mode: 'insensitive' } } : {}),
+    ...(query.skill ? { id: { in: await memberIdsWithSkill(query.skill) } } : {}),
   }
 
   const select = directorySelect(now)
