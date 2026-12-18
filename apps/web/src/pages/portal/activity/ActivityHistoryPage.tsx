@@ -6,38 +6,7 @@ import { AsyncState } from '../../../components/AsyncState'
 import { Pagination } from '../../../components/Pagination'
 import { useApi } from '../../../hooks/useApi'
 import { formatDate } from '../../../lib/format'
-
-type ActivityItem = {
-  id: string
-  registrationCode: string
-  status: 'REGISTERED' | 'CANCELLED'
-  attendanceStatus: 'NOT_MARKED' | 'PRESENT' | 'EXCUSED' | 'ABSENT'
-  registeredAt: string
-  cancelledAt: string | null
-  event: {
-    id: string
-    title: string
-    slug: string
-    startAt: string
-    endAt: string
-    location?: string | null
-    onlineUrl?: string | null
-  }
-}
-
-type ActivityResponse = {
-  items: ActivityItem[]
-  total: number
-  page: number
-  pageSize: number
-}
-
-const ATTENDANCE_BADGES: Record<string, { label: string; className: string }> = {
-  PRESENT: { label: 'Có mặt', className: 'admin-badge-blue' },
-  EXCUSED: { label: 'Có phép', className: 'admin-badge-gold' },
-  ABSENT: { label: 'Vắng mặt', className: 'admin-badge-red' },
-  NOT_MARKED: { label: 'Chưa điểm danh', className: '' },
-}
+import { ATTENDANCE_BADGES, type ActivityResponse } from './activity'
 
 export function ActivityHistoryPage() {
   const [page, setPage] = useState(1)
