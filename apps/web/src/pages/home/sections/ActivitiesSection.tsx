@@ -8,28 +8,28 @@ const STAGES = [
     title: 'Code tại workshop',
     desc: 'Đi buổi nào cũng mở máy làm bài ngay tại chỗ, từ training nền tảng cho người mới tới tech talk hay workshop chuyên đề.',
     img: '/assets/home/photos/workshop.jpg',
-    alt: 'Tranh 3D: anh mentor chỉ vào màn hình laptop, ba bạn sinh viên cười và gõ code',
+    alt: 'Tranh 3D: anh mentor chỉ vào màn hình laptop có biểu tượng APC, ba bạn sinh viên mặc áo huy hiệu APC cười và gõ code',
   },
   {
     stage: 'practice',
     title: 'Cày bài trên UMTOJ',
     desc: 'Hệ thống chấm tự động này APC tự dựng. Lên đó giải bài, đánh contest rồi so nhau trên bảng xếp hạng.',
     img: '/assets/home/photos/contest.jpg',
-    alt: 'Tranh 3D: bạn sinh viên giơ hai tay ăn mừng trước màn hình báo bài đã đúng, bên cạnh là bục và chiếc cúp',
+    alt: 'Tranh 3D: bạn sinh viên áo huy hiệu APC giơ tay ăn mừng trước màn hình báo bài đã đúng, bên cạnh là bục và chiếc cúp khắc biểu tượng APC',
   },
   {
     stage: 'build',
     title: 'Code dự án nhóm',
     desc: 'Dùng Git, review code chéo y như team thật. Chia nhóm làm website hay mấy công cụ, ứng dụng cho sinh viên.',
     img: '/assets/home/photos/teamwork.jpg',
-    alt: 'Tranh 3D: nhóm sinh viên dán giấy note thành sơ đồ ứng dụng trên bảng trắng',
+    alt: 'Tranh 3D: nhóm sinh viên áo huy hiệu APC dán giấy note thành sơ đồ ứng dụng trên bảng trắng có biểu tượng APC',
   },
   {
     stage: 'ship',
     title: 'Làm xong xài thật',
     desc: 'Làm xong không để cất kho đâu. UMTOJ, APC Event Manager tới mấy web sự kiện kiểu UMT TechGen đều đang chạy thật.',
     img: '/assets/home/photos/demoday.jpg',
-    alt: 'Tranh 3D: bạn sinh viên trình bày ứng dụng trên màn lớn, khán giả vỗ tay',
+    alt: 'Tranh 3D: bạn sinh viên trình bày trên sân khấu, màn lớn có tên lửa bay lên, bên cạnh là tượng biểu tượng APC, khán giả vỗ tay',
   },
 ]
 
