@@ -332,6 +332,7 @@ Người có vai trò quản lý thấy thêm lối vào **Quản trị**. `TECH
 | `PAGE-MEM-15` | Chi tiết yêu cầu dữ liệu | `/portal/data-requests/[id]` | `OWN` | `FLOW-28`, `DATA-09`, `DATA-10` |
 | `PAGE-MEM-16` | Bảo mật tài khoản | `/portal/account/security` | `OWN` | `FLOW-10`, `FLOW-27`, `AUTH-05`, `AUTH-11`, `AUTH-12` |
 | `PAGE-MEM-17` | Vai trò và phạm vi của tôi | `/portal/account/roles` | `OWN` | `FLOW-12`, `FLOW-20`, `ADM-08`, `RP-02`, `RP-03` |
+| `PAGE-MEM-18` | Bảng tin | `/portal/feed` | Bài Toàn CLB và bài ban của mình (BOARD thấy mọi ban) | Quyết định của trưởng dự án, xem `09-feed.md` |
 
 ### 7.3. Cây trang thành viên
 

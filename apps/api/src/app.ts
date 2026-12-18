@@ -26,6 +26,7 @@ import { organizationRoutes } from './modules/organization/routes.js'
 import { exportsRoutes } from './modules/exports/routes.js'
 import { documentsRoutes } from './modules/documents/routes.js'
 import { memberRoutes } from './modules/members/routes.js'
+import { feedRoutes } from './modules/feed/routes.js'
 import { portalRoutes } from './modules/portal/routes.js'
 import { privacyRoutes } from './modules/privacy/routes.js'
 import { recruitmentRoutes } from './modules/recruitment/routes.js'
@@ -80,6 +81,7 @@ export function buildApp(config: AppConfig, deps: AppDeps = {}) {
   app.register(auditRoutes)
   app.register(emailRoutes)
   app.register(portalRoutes)
+  app.register(feedRoutes)
   app.register(contentRoutes({ storage, scanner: createScanner(config) }))
   app.register(adminPostsRoutes())
   app.register(adminProjectsRoutes())
