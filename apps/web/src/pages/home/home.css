@@ -12,18 +12,10 @@
   .screen { min-height: 100svh; }
 }
 
-/* ---------- hero: ảnh tràn, lớp phủ xanh than bên trái cho chữ ---------- */
+/* ---------- hero: ảnh tràn 16:9, nửa trái của ảnh để trống sáng cho chữ ---------- */
 .hero-frame { position: relative; overflow: hidden; background: var(--ink); }
-.hero-frame > img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; object-position: 68% 40%; }
-.hero-frame::after {
-  content: '';
-  position: absolute;
-  inset: 0;
-  pointer-events: none;
-  background: linear-gradient(90deg, rgb(8 31 61 / 0.96) 0%, rgb(8 31 61 / 0.94) 34%, rgb(8 31 61 / 0.55) 46%, rgb(8 31 61 / 0) 58%);
-}
+.hero-frame > img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; object-position: 100% 50%; }
 @media (max-width: 1023px) {
-  .hero-frame::after { background: none; }
   .hero-frame > img { object-position: 90% 50%; }
 }
 @keyframes settle { from { scale: 1.08; } to { scale: 1; } }
