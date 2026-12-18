@@ -22,7 +22,7 @@ const STAGES = [
     title: 'Code dự án nhóm',
     desc: 'Dùng Git, review code chéo y như team thật. Chia nhóm làm website hay mấy công cụ, ứng dụng cho sinh viên.',
     img: '/assets/home/photos/teamwork.jpg',
-    alt: 'Tranh 3D: nhóm sinh viên dán giấy note thành sơ đồ ứng dụng trên bảng trắng',
+    alt: 'Tranh 3D: ba linh vật Lửa, Nắng, Sóng cùng ráp một ứng dụng khổng lồ bằng các khối đỏ, vàng, xanh giữa trời, cờ biểu tượng APC cắm trên đỉnh',
   },
   {
     stage: 'ship',
@@ -49,7 +49,7 @@ export function ActivitiesSection() {
           <img
             key={item.stage}
             alt={index === active ? item.alt : ''}
-            className={`stage-photo absolute inset-0 h-full w-full object-cover ${index === active ? 'is-on' : ''}`}
+            className={`stage-photo absolute inset-0 h-full w-full object-cover object-[50%_20%] ${index === active ? 'is-on' : ''}`}
             height={1402}
             loading="lazy"
             src={item.img}
