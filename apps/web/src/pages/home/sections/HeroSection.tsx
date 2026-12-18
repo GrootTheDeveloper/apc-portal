@@ -33,16 +33,16 @@ export function HeroSection() {
     <section className="lg:grid lg:h-[calc(100svh-72px)] lg:min-h-[620px] lg:[&>*]:[grid-area:1/1]">
       <figure className="hero-frame aspect-[5/4] max-h-[52svh] w-full md:aspect-[16/9] md:max-h-[60svh] lg:aspect-auto lg:max-h-none">
         <img
-          alt="Nhóm sinh viên reo hò quanh chiếc laptop vừa chạy qua hết test"
+          alt="Tranh 3D: nhóm bạn hoạt hình reo hò quanh chiếc laptop vừa chạy qua hết test, có cúp, bóng đèn và tên lửa"
           fetchPriority="high"
-          height={1024}
+          height={941}
           src="/assets/home/photos/hero.jpg"
-          width={1536}
+          width={1672}
         />
       </figure>
 
-      <div className="relative z-10 self-center px-4 pb-4 pt-8 md:px-8 lg:ml-[max(32px,calc((100vw-1520px)/2+32px))] lg:max-w-[min(660px,50vw)] lg:px-0 lg:pb-0 lg:pt-0">
-        <p className="rise font-code text-[clamp(15px,1.2vw,18px)] font-bold text-apc-blue lg:text-paper/85">
+      <div className="relative z-10 self-center px-4 pb-4 pt-8 md:px-8 lg:ml-[max(32px,calc((100vw-1520px)/2+32px))] lg:max-w-[min(660px,46vw)] lg:px-0 lg:pb-0 lg:pt-0">
+        <p className="rise font-code text-[clamp(15px,1.2vw,18px)] font-bold text-apc-blue">
           <span aria-hidden className="opacity-60">
             {'// '}
           </span>
@@ -50,7 +50,7 @@ export function HeroSection() {
         </p>
         <h1
           aria-label={`Từ ý tưởng ${TYPED}`}
-          className="mt-4 font-display text-[clamp(38px,5vw,80px)] font-extrabold leading-[1.02] tracking-[-0.03em] text-ink lg:text-paper"
+          className="mt-4 font-display text-[clamp(38px,5vw,80px)] font-extrabold leading-[1.02] tracking-[-0.03em] text-ink"
         >
           <span aria-hidden className="rise block" style={delay(80)}>
             Từ ý tưởng
@@ -65,16 +65,15 @@ export function HeroSection() {
             </span>
           </span>
         </h1>
-        <p className="rise mt-7 max-w-[44ch] text-[clamp(17px,1.3vw,20px)] leading-relaxed lg:text-paper/90" style={delay(240)}>
-          APC là CLB Lập trình Ứng dụng của Khoa Công Nghệ, UMT. Tụi mình học qua dự án, vận hành hệ thống chấm bài
-          UMTOJ và làm website cho các sự kiện như UMT TechGen.
+        <p className="rise mt-7 max-w-[44ch] text-[clamp(17px,1.3vw,20px)] leading-relaxed" style={delay(240)}>
+          Ở APC, CLB Lập trình Ứng dụng Khoa Công Nghệ UMT, tụi mình học thẳng qua dự án. Tự vận hành hệ thống chấm bài UMTOJ rồi làm website cho mấy sự kiện như UMT TechGen.
         </p>
         <div className="rise mt-9 flex flex-wrap items-center gap-x-7 gap-y-4" style={delay(320)}>
           <Link className={buttonClass('primary', 'px-8')} to="/recruitment">
             Gia nhập APC →
           </Link>
           <a
-            className="inline-flex min-h-12 items-center text-[17px] font-extrabold text-apc-red underline decoration-2 underline-offset-4 hover:text-apc-red-deep lg:text-paper lg:hover:text-apc-gold-soft"
+            className="inline-flex min-h-12 items-center text-[17px] font-extrabold text-apc-red underline decoration-2 underline-offset-4 hover:text-apc-red-deep"
             href="#activities"
           >
             Xem tụi mình làm gì

@@ -42,8 +42,7 @@ export function ProjectsSection({ items }: ProjectsSectionProps = {}) {
             <span className="text-apc-gold">người dùng thật.</span>
           </h2>
           <p data-rv className="mt-6 max-w-[44ch] text-[19px] leading-relaxed text-paper/85" style={delay(120)}>
-            UMTOJ chấm bài cho sinh viên UMT, APC Event Manager lo điểm danh và certificate. Dự án nào cũng bắt đầu từ ý
-            tưởng của một thành viên.
+            Dự án nào cũng bắt đầu từ ý tưởng của một bạn trong CLB. UMTOJ giờ chấm bài cho sinh viên UMT, còn APC Event Manager lo điểm danh với certificate.
           </p>
           {others.length > 0 && (
             <div data-rv className="mt-[clamp(16px,3.5vh,32px)] rounded-2xl bg-[#0D2A50] p-5 font-code text-[15px] leading-[1.8]" style={delay(180)}>

@@ -129,7 +129,7 @@ function MiniJudge() {
 }
 
 // Những gì UMTOJ có (cùng nội dung chặng "practice" ở phần Hoạt động).
-const FEATURES = ['Nộp code là biết đúng sai ngay', 'Contest để so tài với bạn bè', 'Bảng xếp hạng để biết mình đang ở đâu']
+const FEATURES = ['Bấm nộp là thấy AC/WA liền', 'Đánh contest so kè với bạn bè', 'Ngó bảng xếp hạng biết mình đứng đâu']
 
 export function JudgeSection() {
   return (
@@ -153,8 +153,7 @@ export function JudgeSection() {
             className="mt-[clamp(16px,3vh,28px)] max-w-[42ch] text-[clamp(17px,2.4vh,20px)] leading-relaxed text-paper/90"
             style={{ '--d': '140ms' } as CSSProperties}
           >
-            UMTOJ là hệ thống chấm bài tự động APC làm cho sinh viên UMT. Đoán output của đoạn code bên cạnh, rồi lên UMTOJ
-            giải bài thật.
+            Thử đoán output của đoạn code bên cạnh trước đi. Xong rồi ghé UMTOJ giải bài thật, hệ thống chấm tự động mà APC làm riêng cho sinh viên UMT.
           </p>
           <ul data-rv className="mt-[clamp(20px,4vh,36px)] flex flex-col gap-2.5 border-t border-paper/25 pt-[clamp(16px,3vh,28px)]" style={{ '--d': '200ms' } as CSSProperties}>
             {FEATURES.map((feature) => (

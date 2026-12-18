@@ -75,7 +75,7 @@ if (!round) {
             Chưa mở đợt tuyển mới.
           </h2>
           <p className="mt-4 max-w-[44ch] text-[18px] leading-relaxed text-paper/90">
-            Đợt tiếp theo sẽ được thông báo trên trang Gia nhập APC.
+            Khi nào mở đợt mới tụi mình sẽ đăng ngay trên trang Gia nhập APC.
           </p>
           <Link className={buttonClass('light', 'mt-8')} to="/recruitment">
             Xem các đợt tuyển →
@@ -88,11 +88,11 @@ if (!round) {
   // Bước 0 đã qua (mở đơn), bước 1 đang diễn ra (nhận đơn tới hạn chót), các bước sau chưa tới.
   const NOW = 1
   const steps = [
-    { label: 'Mở đơn', when: formatDate(round.opensAt), note: 'nộp online, không cần tài khoản, nhận mã hồ sơ để tra cứu' },
-    { label: 'Nhận đơn tới hạn chót', when: formatDateTime(round.closesAt), note: 'form đóng đúng giờ này' },
-    { label: 'Ban chuyên môn xét hồ sơ', when: 'sau hạn chót', note: 'đọc kỹ từng đơn' },
-    { label: 'Phỏng vấn', when: 'hẹn lịch qua email', note: 'nói chuyện thoải mái, không đánh đố' },
-    { label: 'Kết quả', when: 'qua email', note: 'tra cứu bằng mã hồ sơ bất cứ lúc nào' },
+    { label: 'Mở đơn', when: formatDate(round.opensAt), note: 'nộp thẳng online khỏi lập tài khoản, xong có mã hồ sơ để tra cứu' },
+    { label: 'Nhận đơn tới hạn chót', when: formatDateTime(round.closesAt), note: 'đúng giờ này là đóng form' },
+    { label: 'Ban chuyên môn xét hồ sơ', when: 'sau hạn chót', note: 'đọc từng đơn một' },
+    { label: 'Phỏng vấn', when: 'hẹn lịch qua email', note: 'chẳng đánh đố đâu, nói chuyện thoải mái' },
+    { label: 'Kết quả', when: 'qua email', note: 'lúc nào cần cứ lấy mã hồ sơ ra tra' },
   ]
 
   return (

@@ -9,7 +9,7 @@ const VALUES = [
     key: 'a',
     letter: 'A',
     word: 'Adaptive',
-    desc: 'Thích ứng nhanh với công nghệ mới, linh hoạt trong cách tiếp cận vấn đề.',
+    desc: 'Công nghệ mới ra thì học liền. Gặp bài toán khoai cũng xoay cách xử lý cho được.',
     piece: 'ngọn lửa',
     letterClass: 'text-apc-red',
   },
@@ -17,7 +17,7 @@ const VALUES = [
     key: 'p',
     letter: 'P',
     word: 'Progressive',
-    desc: 'Học liên tục, mỗi dự án sau tốt hơn dự án trước.',
+    desc: 'Xong dự án này lại học tiếp để cái sau làm ngon hơn.',
     piece: 'ngọn lửa + vệt vàng',
     letterClass: 'text-apc-gold',
   },
@@ -25,7 +25,7 @@ const VALUES = [
     key: 'c',
     letter: 'C',
     word: 'Creative',
-    desc: 'Dám làm khác, để sản phẩm có giá trị thật cho người dùng.',
+    desc: 'Không ngại thử hướng khác, miễn người dùng xài thấy có ích thật.',
     piece: 'con sóng',
     letterClass: 'text-apc-blue',
   },
@@ -69,7 +69,7 @@ export function ValuesSection() {
             Ba chữ, <span className="text-apc-red">ba tinh thần.</span>
           </h2>
           <p data-rv className="mt-5 max-w-[48ch] text-[18px] leading-relaxed" style={delay(120)}>
-            Logo APC giấu đủ ba chữ cái của tên CLB, và đó cũng là ba điều mỗi thành viên giữ khi cùng làm sản phẩm.
+            Nhìn kỹ logo APC là thấy đủ ba chữ cái tên CLB. Đúng ba điều tụi mình hay nhắc nhau giữ mỗi lúc cùng làm sản phẩm.
           </p>
           <ul className="mt-[clamp(20px,4vh,40px)] border-t-2 border-ink">
             {VALUES.map((value, index) => (
