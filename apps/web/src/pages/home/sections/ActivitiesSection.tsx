@@ -5,29 +5,29 @@ import { Eyebrow } from '../../../components/Eyebrow'
 const STAGES = [
   {
     stage: 'learn',
-    title: 'Học qua workshop',
-    desc: 'Training nền tảng cho thành viên mới, workshop chuyên đề và tech talk, buổi nào cũng có bài làm tại chỗ.',
+    title: 'Code tại workshop',
+    desc: 'Đi buổi nào cũng mở máy làm bài ngay tại chỗ, từ training nền tảng cho người mới tới tech talk hay workshop chuyên đề.',
     img: '/assets/home/photos/workshop.jpg',
     alt: 'Anh chị mentor chỉ vào màn hình laptop, ba bạn sinh viên cười và gõ code',
   },
   {
     stage: 'practice',
-    title: 'Luyện trên UMTOJ',
-    desc: 'Giải bài trên hệ thống chấm tự động do APC xây, có contest và bảng xếp hạng để so tài.',
+    title: 'Cày bài trên UMTOJ',
+    desc: 'Hệ thống chấm tự động này APC tự dựng. Lên đó giải bài, đánh contest rồi so nhau trên bảng xếp hạng.',
     img: '/assets/home/photos/contest.jpg',
     alt: 'Bạn sinh viên giơ hai tay ăn mừng vì vừa giải xong bài trong phòng máy',
   },
   {
     stage: 'build',
-    title: 'Làm dự án nhóm',
-    desc: 'Chia nhóm làm website, công cụ, ứng dụng cho sinh viên; dùng Git, review code như một team thật.',
+    title: 'Code dự án nhóm',
+    desc: 'Dùng Git, review code chéo y như team thật. Chia nhóm làm website hay mấy công cụ, ứng dụng cho sinh viên.',
     img: '/assets/home/photos/teamwork.jpg',
     alt: 'Nhóm sinh viên vẽ sơ đồ ứng dụng trên bảng trắng dán đầy giấy note',
   },
   {
     stage: 'ship',
-    title: 'Ra sản phẩm thật',
-    desc: 'Sản phẩm được đưa vào dùng: UMTOJ, APC Event Manager và website cho các sự kiện như UMT TechGen.',
+    title: 'Làm xong xài thật',
+    desc: 'Làm xong không để cất kho đâu. UMTOJ, APC Event Manager tới mấy web sự kiện kiểu UMT TechGen đều đang chạy thật.',
     img: '/assets/home/photos/demoday.jpg',
     alt: 'Bạn sinh viên trình bày ứng dụng của nhóm trên màn chiếu, cả lớp vỗ tay',
   },
@@ -74,7 +74,7 @@ export function ActivitiesSection() {
             Cùng học, <span className="text-apc-gold">cùng làm.</span>
           </h2>
           <p data-rv className="mt-4 max-w-[46ch] text-[clamp(16px,2.2vh,18px)] leading-relaxed text-paper/85" style={delay(120)}>
-            Mỗi học kỳ ở APC chạy như một pipeline. Vào ở chặng nào cũng có người đi cùng.
+            Vô ở chặng nào cũng có người chỉ cho bắt kịp. Mỗi học kỳ ở APC chạy gọn như một pipeline.
           </p>
 
           <ol data-rv className="stages mt-[clamp(20px,4vh,40px)] border-t border-paper/20" style={delay(180)}>

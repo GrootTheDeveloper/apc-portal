@@ -66,8 +66,7 @@ export function HeroSection() {
           </span>
         </h1>
         <p className="rise mt-7 max-w-[44ch] text-[clamp(17px,1.3vw,20px)] leading-relaxed lg:text-paper/90" style={delay(240)}>
-          APC là CLB Lập trình Ứng dụng của Khoa Công Nghệ, UMT. Tụi mình học qua dự án, vận hành hệ thống chấm bài
-          UMTOJ và làm website cho các sự kiện như UMT TechGen.
+          Ở APC, CLB Lập trình Ứng dụng Khoa Công Nghệ UMT, tụi mình học thẳng qua dự án. Tự vận hành hệ thống chấm bài UMTOJ rồi làm website cho mấy sự kiện như UMT TechGen.
         </p>
         <div className="rise mt-9 flex flex-wrap items-center gap-x-7 gap-y-4" style={delay(320)}>
           <Link className={buttonClass('primary', 'px-8')} to="/recruitment">

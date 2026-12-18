@@ -38,7 +38,7 @@ export function NewsSection({ items }: NewsSectionProps = {}) {
             Tin mới từ APC
           </h2>
           <p data-rv className="mt-5 max-w-[36ch] text-[18px] leading-relaxed" style={delay(120)}>
-            Thông báo của CLB, bài chuyên môn và chia sẻ từ thành viên, mới nhất ở trên cùng.
+            Mới nhất tụi mình để trên cùng, từ thông báo CLB tới bài chuyên môn hay chia sẻ của thành viên.
           </p>
           <Link
             data-rv

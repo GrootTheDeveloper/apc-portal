@@ -58,7 +58,7 @@ export function EventsSection({ items }: EventsSectionProps = {}) {
         </div>
 
         {events.length === 0 ? (
-          <p className="mt-10 text-[18px]">Chưa có sự kiện sắp diễn ra. Ghé lại sau hoặc xem lịch trên trang Sự kiện nha.</p>
+          <p className="mt-10 text-[18px]">Tạm thời chưa có sự kiện nào sắp tới. Hôm khác ghé lại hoặc qua trang Sự kiện ngó lịch nha.</p>
         ) : (
           <ul className="mt-[clamp(20px,4.5vh,48px)] border-t-2 border-ink">
             {events.map((event, index) => {
