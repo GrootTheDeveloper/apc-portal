@@ -29,7 +29,7 @@ const STAGES = [
     title: 'Làm xong xài thật',
     desc: 'Làm xong không để cất kho đâu. UMTOJ, APC Event Manager tới mấy web sự kiện kiểu UMT TechGen đều đang chạy thật.',
     img: '/assets/home/photos/demoday.jpg',
-    alt: 'Tranh 3D: bạn sinh viên trình bày ứng dụng trên màn lớn, khán giả vỗ tay',
+    alt: 'Tranh 3D: ba linh vật Lửa, Nắng, Sóng reo mừng trên bệ phóng có tượng biểu tượng APC, một tên lửa bay vọt lên giữa pháo giấy ba màu',
   },
 ]
 
@@ -49,7 +49,7 @@ export function ActivitiesSection() {
           <img
             key={item.stage}
             alt={index === active ? item.alt : ''}
-            className={`stage-photo absolute inset-0 h-full w-full object-cover object-[50%_20%] ${index === active ? 'is-on' : ''}`}
+            className={`stage-photo absolute inset-0 h-full w-full object-cover object-[50%_5%] ${index === active ? 'is-on' : ''}`}
             height={1402}
             loading="lazy"
             src={item.img}
