@@ -156,7 +156,7 @@ Forms: inputs are white with a 2px ink inset border; focus switches to a blue bo
 
 ## 7. Imagery
 
-- Photos live in `/assets/home/photos/` (club life: workshop, training, tech talk, hackathon, award, contest, demo day, teamwork, hero). They are illustrative placeholders, not real club photos: replace them with real APC photos (with the people's consent) before release. Events without a cover use the photo for their type (`eventPhoto()` in `lib/eventVisual.ts`); finished or cancelled events show it in greyscale.
+- Photos live in `/assets/home/photos/` (club life: workshop, training, tech talk, hackathon, award, contest, demo day, teamwork, hero). They are 3D scenes of the three APC mascots (Lửa đỏ, Nắng vàng, Sóng xanh) in one style: same model sheets, blue sky or night sky, saturated colours, a different expression for each mascot. Real photos of members need their consent. Events without a cover use the photo for their type (`eventPhoto()` in `lib/eventVisual.ts`); finished or cancelled events show it in greyscale.
 - Real product screenshots for projects; a project without one shows a soft box with its folder as a shell line, not a fake screenshot.
 - News without a cover shows a flat tinted block in its category colour with one Material Symbol.
 - No gradient placeholders, no stock icons as decoration, no stickers.
