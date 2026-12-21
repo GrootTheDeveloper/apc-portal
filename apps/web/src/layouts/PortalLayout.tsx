@@ -29,7 +29,7 @@ function AccountMenu() {
       }}
     >
       <summary aria-label={`Menu của ${user?.fullName ?? 'tôi'}`}>
-        <span className="max-w-[180px] truncate max-md:hidden">{user?.fullName}</span>
+        <span className="max-w-[180px] truncate max-lg:hidden">{user?.fullName}</span>
         <PersonAvatar name={user?.fullName ?? '?'} size={40} />
         <Icon name="arrow_drop_down" className="text-[20px]" />
       </summary>

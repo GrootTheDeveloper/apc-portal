@@ -166,7 +166,7 @@ export function PortalEventsListPage() {
           />
         </AsyncState>
       </section>
-      <aside className="w-full min-w-0 flex-[1_1_300px] sm:max-w-[380px]">
+      <aside className="w-full min-w-0 flex-[1_1_300px] max-lg:basis-full lg:max-w-[380px]">
         {!events.loading && !events.error && <PortalEventPanel eventId={selectedId} />}
       </aside>
     </main>

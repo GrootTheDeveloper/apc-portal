@@ -127,7 +127,7 @@ function PanelBody({ event, pending, notice, confirming, onRegister, onAskCancel
                 : null
 
   return (
-    <div className="grid gap-4">
+    <div className="grid gap-4 md:max-lg:grid-cols-2 md:max-lg:items-start">
       <section className="portal-card overflow-hidden">
         <img
           alt=""

@@ -303,8 +303,8 @@ export function ProfilePage() {
                   {coverError || 'Ảnh mới đang được quét an toàn và sẽ cập nhật tự động sau khi hoàn tất.'}
                 </p>
               )}
-              <div className="relative -mt-11 flex flex-wrap items-end gap-5 px-7 pb-[18px]">
-                <PersonAvatar name={profile.fullName} src={profile.avatarUrl} size={120} className="border-4 border-white" />
+              <div className="relative flex flex-wrap items-end gap-5 px-7 pb-[18px]">
+                <PersonAvatar name={profile.fullName} src={profile.avatarUrl} size={120} className="-mt-11 border-4 border-white" />
                 <div className="min-w-0 flex-[1_1_320px] pb-1">
                   <h2 className="flex items-center gap-2.5 font-display text-[30px] font-bold leading-[1.15] [overflow-wrap:anywhere]">
                     {profile.fullName}

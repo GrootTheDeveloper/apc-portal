@@ -127,7 +127,7 @@ export function DepartmentPage() {
                     <TaskBlock departmentId={department.id} tasks={data.tasks} canManage={data.canManage} onChanged={view.reload} />
                     <PostList query={`departmentId=${department.id}&pinned=false`} emptyText="Chưa có bài đăng mới." />
                   </div>
-                  <aside className="grid max-w-[400px] flex-[1_1_300px] gap-4">
+                  <aside className="grid flex-[1_1_300px] gap-4 max-lg:basis-full md:max-lg:grid-cols-2 md:max-lg:items-start lg:max-w-[400px]">
                     <LeaderBlock leaders={data.leaders} />
                     <MemberBlock total={data.members.total} items={data.members.items} href={tabHref('members')} />
                   </aside>
