@@ -6,10 +6,13 @@ import { AsyncState } from '../../../components/AsyncState'
 import { Button } from '../../../components/Button'
 import { FileUpload } from '../../../components/FileUpload'
 import { inputClass, labelClass } from '../../../components/formClass'
+import { PersonAvatar } from '../../../components/PersonAvatar'
 import { useApi } from '../../../hooks/useApi'
 import { api, ApiError } from '../../../lib/api'
+import { type ConsentPurpose, PURPOSE_LABEL } from '../../../lib/dataRequests'
 import { formatDate } from '../../../lib/format'
 import { type ActivityItem, type ActivityResponse, ATTENDANCE_BADGES } from '../activity/activity'
+import { PostList } from '../feed/PostList'
 
 type RoleItem = {
   id: string
@@ -29,6 +32,8 @@ type ProfileData = {
   contactEmail: string | null
   avatarUrl: string | null
   avatarProcessing: boolean
+  coverUrl: string | null
+  coverProcessing: boolean
   studentId: string | null
   faculty: string | null
   major: string | null
@@ -44,12 +49,6 @@ type ProfileData = {
   editableFields: readonly string[]
 }
 
-const MEMBER_STATUS_LABELS: Record<string, { label: string; className: string }> = {
-  ACTIVE: { label: 'Đang hoạt động', className: 'admin-badge-blue' },
-  PAUSED: { label: 'Tạm ngưng', className: 'admin-badge-gold' },
-  LEFT: { label: 'Ngừng tham gia', className: '' },
-}
-
 const ROLE_NAME: Record<string, string> = {
   MEMBER: 'Thành viên',
   DEPARTMENT_MANAGER: 'Quản lý ban',
@@ -57,17 +56,21 @@ const ROLE_NAME: Record<string, string> = {
   TECH_ADMIN: 'Quản trị viên kỹ thuật',
 }
 
-const TABS = [
-  { key: '', label: 'Giới thiệu' },
-  { key: 'activity', label: 'Hoạt động' },
-]
+const MARK_PIECES = ['red', 'gold', 'blue']
+const TAB_LABELS = { posts: 'Bài viết', about: 'Giới thiệu', activity: 'Hoạt động', privacy: 'Quyền riêng tư' } as const
+type TabKey = keyof typeof TAB_LABELS
+const CONSENT_PURPOSES: ConsentPurpose[] = ['PUBLIC_NAME', 'PUBLIC_PHOTO', 'PUBLIC_PROFILE']
+type ConsentItem = { purpose: ConsentPurpose; active: boolean; effective: boolean }
+type ConsentsData = { targets: { project: { id: string } | null; consents: ConsentItem[] }[] }
 
-function Tags({ items, tone }: { items: string[]; tone: 'blue' | 'soft' }) {
-  if (items.length === 0) return <p className="text-[14px] italic text-muted">Chưa cập nhật</p>
+const blockClass = 'portal-card px-5 py-4'
+
+function Tags({ items }: { items: string[] }) {
+  if (items.length === 0) return <p className="text-[14px] italic text-[#4F6178]">Chưa cập nhật</p>
   return (
     <ul className="flex flex-wrap gap-1.5">
       {items.map((item) => (
-        <li key={item} className={`admin-badge ${tone === 'blue' ? 'admin-badge-blue' : ''}`}>
+        <li key={item} className="whitespace-nowrap rounded-md bg-[#DCE9FA] px-2 py-px text-[13px] font-bold text-[#0B4A94]">
           {item}
         </li>
       ))}
@@ -77,9 +80,9 @@ function Tags({ items, tone }: { items: string[]; tone: 'blue' | 'soft' }) {
 
 function InfoRow({ label, value }: { label: string; value: string | null }) {
   return (
-    <div className="flex justify-between gap-3 py-1.5">
-      <dt className="shrink-0 text-muted">{label}</dt>
-      <dd className="min-w-0 text-right [overflow-wrap:anywhere]">{value || <i className="text-[14px] text-muted">Chưa có thông tin</i>}</dd>
+    <div className="flex justify-between gap-3">
+      <dt className="shrink-0 text-[#4F6178]">{label}</dt>
+      <dd className="min-w-0 text-right [overflow-wrap:anywhere]">{value || <i className="text-[14px] text-[#4F6178]">Chưa có thông tin</i>}</dd>
     </div>
   )
 }
@@ -96,10 +99,77 @@ function ActivityRow({ item }: { item: ActivityItem }) {
         <Link to={`/portal/events/${item.event.id}`} className="font-bold text-apc-blue hover:underline">
           {item.event.title}
         </Link>
-        <p className="text-[14px] text-muted">{item.event.location || (item.event.onlineUrl ? 'Trực tuyến' : 'Chưa cập nhật')}</p>
+        <p className="text-[14px] text-[#4F6178]">{item.event.location || (item.event.onlineUrl ? 'Trực tuyến' : 'Chưa cập nhật')}</p>
       </div>
       <span className={`admin-badge ${badge.className}`}>{badge.label}</span>
     </li>
+  )
+}
+
+/** Ba công tắc công khai Tên / Ảnh / Thông tin hồ sơ (đồng ý chung); bật tắt là lưu ngay qua API đồng ý có sẵn. */
+function PrivacyTab() {
+  const consents = useApi<ConsentsData>('/portal/privacy/consents')
+  const [saved, setSaved] = useState<ConsentsData | null>(null)
+  const [busy, setBusy] = useState<ConsentPurpose | null>(null)
+  const [failed, setFailed] = useState('')
+  const data = saved ?? consents.data
+  const general = data?.targets.find((target) => target.project === null)
+
+  const toggle = async (purpose: ConsentPurpose, granted: boolean) => {
+    setBusy(purpose)
+    setFailed('')
+    try {
+      setSaved(await api<ConsentsData>('/portal/privacy/consents', { method: 'PUT', body: { purpose, granted } }))
+    } catch (caught) {
+      setFailed(caught instanceof ApiError ? caught.message : 'Không lưu được. Vui lòng thử lại.')
+    } finally {
+      setBusy(null)
+    }
+  }
+
+  return (
+    <section className={`${blockClass} max-w-[680px]`}>
+      <h2 className="portal-h2">Quyền riêng tư</h2>
+      <p className="mt-1 text-[#4F6178]">Chọn thông tin nào của bạn được hiện trên trang công khai. Tắt là ẩn từ lần tải trang tiếp theo.</p>
+      <AsyncState loading={consents.loading} error={consents.error} empty={!general} onRetry={consents.reload}>
+        {failed && (
+          <p role="alert" className="admin-note admin-note-red">
+            {failed}
+          </p>
+        )}
+        <ul className="mt-2 divide-y divide-[var(--line)]">
+          {CONSENT_PURPOSES.map((purpose) => {
+            const item = general?.consents.find((consent) => consent.purpose === purpose)
+            const on = item?.active ?? false
+            const text = PURPOSE_LABEL[purpose]
+            return (
+              <li key={purpose} className="flex items-center justify-between gap-3 py-3">
+                <div className="min-w-0">
+                  <p className="font-bold text-apc-blue underline">{text.title}</p>
+                  <p className="text-[14px] text-[#4F6178]">{text.text}</p>
+                </div>
+                <button
+                  type="button"
+                  role="switch"
+                  aria-checked={on}
+                  aria-label={`Công khai ${text.title.toLowerCase()}`}
+                  disabled={busy !== null}
+                  onClick={() => toggle(purpose, !on)}
+                  className={`relative h-7 w-12 shrink-0 rounded-full transition-colors disabled:opacity-60 ${on ? 'bg-[#1568C9]' : 'bg-[#9FB0C6]'}`}
+                >
+                  <span className={`absolute left-0.5 top-0.5 h-6 w-6 rounded-full bg-white transition-transform ${on ? 'translate-x-5' : ''}`} />
+                </button>
+              </li>
+            )
+          })}
+        </ul>
+      </AsyncState>
+      <p className="mt-2 text-[14px]">
+        <Link to="/portal/privacy" className="font-bold text-apc-blue underline">
+          Xem trang quyền riêng tư đầy đủ (đồng ý theo từng dự án)
+        </Link>
+      </p>
+    </section>
   )
 }
 
@@ -109,9 +179,11 @@ export function ProfilePage() {
   const [searchParams] = useSearchParams()
   const [overrideProfile, setOverrideProfile] = useState<ProfileData | null>(null)
   const profile = overrideProfile ?? fetchedProfile
-  const [editing, setEditing] = useState(false)
+  const [editing, setEditing] = useState(searchParams.get('edit') === '1')
   // Lưu xong form đóng lại, nên lời báo giữ ở trang.
   const [saved, setSaved] = useState(false)
+  const [coverBusy, setCoverBusy] = useState(false)
+  const [coverError, setCoverError] = useState('')
   const [now] = useState(() => Date.now())
 
   const handleReload = () => {
@@ -120,15 +192,75 @@ export function ProfilePage() {
     reload()
   }
 
-  const wanted = searchParams.get('tab') ?? ''
-  const tab = TABS.some((item) => item.key === wanted) ? wanted : ''
+  /** Tải ảnh lên với mục đích COVER rồi gắn vào hồ sơ; coverFileId null là gỡ ảnh. */
+  const changeCover = async (file: File | null) => {
+    if (!profile) return
+    setCoverBusy(true)
+    setCoverError('')
+    try {
+      let coverFileId: string | null = null
+      if (file) {
+        const form = new FormData()
+        form.append('purpose', 'COVER') // purpose đứng trước file (server đọc tuần tự)
+        form.append('file', file)
+        coverFileId = (await api<{ id: string }>('/portal/files', { body: form })).id
+      }
+      setOverrideProfile(await api<ProfileData>('/portal/me/profile', { method: 'PATCH', body: { coverFileId, updatedAt: profile.updatedAt } }))
+    } catch (caught) {
+      setCoverError(caught instanceof ApiError ? caught.message : 'Không đổi được ảnh bìa. Vui lòng thử lại.')
+    } finally {
+      setCoverBusy(false)
+    }
+  }
+
   const registered = (activityApi.data?.items ?? []).filter((item) => item.status === 'REGISTERED')
   const held = registered.filter((item) => Date.parse(item.event.endAt) < now)
   const present = registered.filter((item) => item.attendanceStatus === 'PRESENT').length
   const rate = held.length > 0 ? `${Math.round((present / held.length) * 100)}%` : '—'
   const since = profile?.roles.find((role) => role.isBaseRole)?.startsAt
-  const statusInfo = MEMBER_STATUS_LABELS[profile?.memberStatus ?? 'ACTIVE'] ?? { label: '', className: '' }
-  const roleChips = (profile?.roles ?? []).filter((role) => !role.isBaseRole && role.status === 'ACTIVE')
+  const activeRoles = (profile?.roles ?? []).filter((role) => !role.isBaseRole && role.status === 'ACTIVE')
+  const canPost = activeRoles.some((role) => role.role === 'BOARD' || role.role === 'DEPARTMENT_MANAGER')
+  const roleName = ROLE_NAME[(activeRoles.find((role) => role.role === 'BOARD') ?? activeRoles[0])?.role ?? 'MEMBER'] ?? 'Thành viên'
+
+  const tabs = (Object.keys(TAB_LABELS) as TabKey[]).filter((key) => key !== 'posts' || canPost)
+  const wanted = searchParams.get('tab')
+  const tab = tabs.find((key) => key === wanted) ?? tabs[0]!
+
+  const aboutBlock = profile && (
+    <section className={blockClass}>
+      <h2 className="portal-h2">Giới thiệu</h2>
+      <dl className="mt-2 grid gap-2">
+        <InfoRow label="Khoa" value={profile.faculty} />
+        {tab === 'about' && <InfoRow label="Ngành" value={profile.major} />}
+        <InfoRow label="Niên khóa" value={profile.cohort} />
+        <InfoRow label="Liên hệ" value={profile.contactEmail} />
+      </dl>
+      {tab === 'posts' ? (
+        profile.skills.length > 0 && (
+          <div className="mt-3">
+            <Tags items={profile.skills} />
+          </div>
+        )
+      ) : (
+        <>
+          <h3 className="portal-h2 mt-4">Kỹ năng</h3>
+          <div className="mt-1.5">
+            <Tags items={profile.skills} />
+          </div>
+          <h3 className="portal-h2 mt-4">Quan tâm</h3>
+          <div className="mt-1.5">
+            <Tags items={profile.interestAreas} />
+          </div>
+          <p className="mt-3 border-t border-[var(--line)] pt-2 text-[14px] text-[#4F6178]">
+            Thông tin trên có chỗ sai?{' '}
+            <Link to="/portal/data-requests/new" className="font-bold text-apc-blue underline">
+              Gửi yêu cầu chỉnh sửa
+            </Link>
+          </p>
+        </>
+      )}
+    </section>
+  )
 
   return (
     <main>
@@ -141,118 +273,114 @@ export function ProfilePage() {
                 Cập nhật hồ sơ thành công!
               </p>
             )}
-            <section className="admin-panel">
-              <div className="flex flex-wrap items-center gap-5 p-5">
-                {profile.avatarUrl ? (
-                  <img src={profile.avatarUrl} alt="" className="h-28 w-28 rounded-full bg-soft object-cover" />
-                ) : (
-                  <span aria-hidden className="grid h-28 w-28 place-items-center rounded-full bg-apc-blue-pale font-display text-[46px] font-bold text-apc-blue-deep">
-                    {profile.fullName.trim().split(' ').at(-1)?.charAt(0).toUpperCase()}
-                  </span>
-                )}
-                <div className="min-w-0 flex-1 basis-72">
-                  <h2 className="font-display text-[30px] font-bold leading-tight [overflow-wrap:anywhere]">{profile.fullName}</h2>
-                  <p className="text-muted">
-                    {profile.department?.name ?? 'Chưa vào ban'}
-                    {since && ` · Thành viên từ ${formatDate(since).slice(3)}`}
-                    {profile.studentId && ` · #${profile.studentId}`}
-                  </p>
-                  <ul className="mt-2 flex flex-wrap gap-1.5">
-                    <li className={`admin-badge ${statusInfo.className}`}>{statusInfo.label}</li>
-                    {roleChips.map((role) => (
-                      <li key={role.id} className="admin-badge admin-badge-gold">
-                        {ROLE_NAME[role.role] ?? role.role}
-                        {role.expiresAt && ` · đến ${formatDate(role.expiresAt)}`}
-                      </li>
-                    ))}
-                  </ul>
-                  {profile.avatarProcessing && <p className="admin-note mt-2">Ảnh đại diện đang được quét an toàn mã độc và sẽ cập nhật tự động sau khi hoàn tất.</p>}
+            <section className="portal-card overflow-hidden">
+              <div className="relative h-[200px] w-full bg-[#DCE9FA]">
+                {profile.coverUrl && <img src={profile.coverUrl} alt="" className="h-full w-full object-cover" />}
+                <div className={profile.coverUrl ? 'absolute right-3 top-3 flex gap-2' : 'absolute inset-0 grid place-items-center'}>
+                  <label className={`cursor-pointer font-bold ${profile.coverUrl ? 'rounded-md bg-white/90 px-3 py-1.5 text-[14px] text-ink' : 'text-[#0B4A94]'} ${coverBusy ? 'pointer-events-none opacity-60' : ''}`}>
+                    {profile.coverUrl ? 'Đổi ảnh bìa' : 'Thêm ảnh bìa'}
+                    <input
+                      type="file"
+                      accept="image/jpeg,image/png,image/webp,image/gif"
+                      className="sr-only"
+                      disabled={coverBusy}
+                      onChange={(event) => {
+                        const file = event.target.files?.[0] ?? null
+                        event.target.value = ''
+                        if (file) void changeCover(file)
+                      }}
+                    />
+                  </label>
+                  {profile.coverUrl && (
+                    <button type="button" disabled={coverBusy} onClick={() => changeCover(null)} className="rounded-md bg-white/90 px-3 py-1.5 text-[14px] font-bold text-ink disabled:opacity-60">
+                      Gỡ ảnh
+                    </button>
+                  )}
                 </div>
-                <Button
-                  variant="outline"
-                  onClick={() => {
-                    setSaved(false)
-                    setEditing(true)
-                  }}
-                >
-                  Chỉnh sửa hồ sơ
-                </Button>
               </div>
-              <nav aria-label="Hồ sơ của tôi" className="flex flex-wrap gap-1 border-t border-[var(--line)] px-3">
-                {TABS.map((item) => (
-                  <Link
-                    key={item.key}
-                    to={item.key ? `?tab=${item.key}` : '?'}
-                    aria-current={item.key === tab ? 'page' : undefined}
-                    className={`inline-flex min-h-12 items-center px-3.5 font-bold ${item.key === tab ? 'text-apc-blue shadow-[inset_0_-3px_0_var(--blue)]' : 'text-ink hover:text-apc-blue'}`}
+              {(coverError || profile.coverProcessing || profile.avatarProcessing) && (
+                <p role={coverError ? 'alert' : 'status'} className={`admin-note mx-7 mt-2 ${coverError ? 'admin-note-red' : ''}`}>
+                  {coverError || 'Ảnh mới đang được quét an toàn và sẽ cập nhật tự động sau khi hoàn tất.'}
+                </p>
+              )}
+              <div className="relative -mt-11 flex flex-wrap items-end gap-5 px-7 pb-[18px]">
+                <PersonAvatar name={profile.fullName} src={profile.avatarUrl} size={120} className="border-4 border-white" />
+                <div className="min-w-0 flex-[1_1_320px] pb-1">
+                  <h2 className="flex items-center gap-2.5 font-display text-[30px] font-bold leading-[1.15] [overflow-wrap:anywhere]">
+                    {profile.fullName}
+                    <span aria-hidden className="mark-stack w-[22px] shrink-0">
+                      {MARK_PIECES.map((color) => (
+                        <img key={color} src={`/assets/home/mark/mark-${color}.png`} alt="" />
+                      ))}
+                    </span>
+                  </h2>
+                  <p className="mt-0.5 text-[#4F6178]">
+                    {[
+                      profile.department?.name ?? 'Chưa vào ban',
+                      roleName,
+                      since && `Thành viên từ ${formatDate(since).slice(3)}`,
+                      profile.studentId && `#${profile.studentId}`,
+                    ]
+                      .filter(Boolean)
+                      .join(' · ')}
+                  </p>
+                </div>
+                <div className="pb-1">
+                  <Button
+                    variant="outline"
+                    onClick={() => {
+                      setSaved(false)
+                      setEditing(true)
+                    }}
                   >
-                    {item.label}
+                    Chỉnh sửa hồ sơ
+                  </Button>
+                </div>
+              </div>
+              <nav aria-label="Hồ sơ" className="flex flex-wrap gap-1 border-t border-[var(--line)] px-5">
+                {tabs.map((key) => (
+                  <Link
+                    key={key}
+                    to={`?tab=${key}`}
+                    aria-current={key === tab ? 'page' : undefined}
+                    className={`inline-flex min-h-12 items-center px-3.5 font-bold ${key === tab ? 'font-extrabold text-apc-blue shadow-[inset_0_-3px_0_#1568C9]' : 'text-ink hover:text-apc-blue'}`}
+                  >
+                    {TAB_LABELS[key]}
                   </Link>
                 ))}
               </nav>
             </section>
 
-            {tab === '' && (
-              <div className="mt-2 flex flex-wrap items-start gap-2">
-                <div className="grid min-w-0 flex-1 basis-72 gap-2 lg:max-w-[380px]">
-                  <section className="admin-panel p-4">
-                    <h3 className="text-[14px] font-extrabold uppercase text-muted">Giới thiệu</h3>
-                    <dl className="mt-1">
-                      <InfoRow label="Khoa" value={profile.faculty} />
-                      <InfoRow label="Ngành" value={profile.major} />
-                      <InfoRow label="Niên khóa" value={profile.cohort} />
-                      <InfoRow label="Email liên hệ" value={profile.contactEmail} />
+            {tab === 'posts' && (
+              <div className="mt-4 flex flex-wrap items-start gap-4">
+                <div className="grid min-w-0 flex-[1_1_320px] gap-4 lg:max-w-[380px]">
+                  {aboutBlock}
+                  <section className={blockClass}>
+                    <h2 className="portal-h2">Tham gia</h2>
+                    <dl className="mt-2 grid grid-cols-3 gap-2 text-center">
+                      {[
+                        ['Sự kiện', String(registered.length), 'text-apc-red'],
+                        ['Có mặt', String(present), 'text-apc-gold-deep'],
+                        ['Tham gia', rate, 'text-apc-blue'],
+                      ].map(([label, value, color]) => (
+                        <div key={label}>
+                          <dd className={`font-display text-[28px] font-bold leading-[1.1] ${color}`}>{value}</dd>
+                          <dt className="text-[13px] text-[#4F6178]">{label}</dt>
+                        </div>
+                      ))}
                     </dl>
-                    <h3 className="mt-3 text-[14px] font-extrabold uppercase text-muted">Kỹ năng</h3>
-                    <div className="mt-1.5">
-                      <Tags items={profile.skills} tone="blue" />
-                    </div>
-                    <h3 className="mt-3 text-[14px] font-extrabold uppercase text-muted">Quan tâm</h3>
-                    <div className="mt-1.5">
-                      <Tags items={profile.interestAreas} tone="soft" />
-                    </div>
-                    <p className="mt-3 border-t border-[var(--line)] pt-2 text-[14px] text-muted">
-                      Thông tin trên có chỗ sai?{' '}
-                      <Link to="/portal/data-requests/new" className="font-bold text-apc-blue hover:underline">
-                        Gửi yêu cầu chỉnh sửa
-                      </Link>
-                    </p>
                   </section>
                 </div>
-                <div className="grid min-w-0 flex-[999] basis-96 gap-2">
-                  <div className="grid grid-cols-3 gap-2 text-center">
-                    {[
-                      ['Sự kiện', String(registered.length), 'text-apc-red'],
-                      ['Có mặt', String(present), 'text-apc-gold-deep'],
-                      ['Tham gia', rate, 'text-apc-blue'],
-                    ].map(([label, value, color]) => (
-                      <div key={label} className="admin-panel !mt-0 px-2 py-3">
-                        <p className={`font-display text-[32px] font-bold leading-none ${color}`}>{value}</p>
-                        <p className="text-[14px] text-muted">{label}</p>
-                      </div>
-                    ))}
-                  </div>
-                  <section className="admin-panel p-4">
-                    <div className="flex items-baseline justify-between gap-3">
-                      <h3 className="text-[14px] font-extrabold uppercase text-muted">Hoạt động gần đây</h3>
-                      <Link to="?tab=activity" className="font-bold text-apc-blue hover:underline">
-                        Xem tất cả
-                      </Link>
-                    </div>
-                    <AsyncState loading={activityApi.loading} error={activityApi.error} empty={registered.length === 0} emptyText="Bạn chưa đăng ký sự kiện nào." onRetry={activityApi.reload}>
-                      <ul className="divide-y divide-[var(--line)]">
-                        {registered.slice(0, 5).map((item) => (
-                          <ActivityRow key={item.id} item={item} />
-                        ))}
-                      </ul>
-                    </AsyncState>
-                  </section>
+                <div className="min-w-0 max-w-[680px] flex-[999_1_480px]">
+                  <PostList query={`authorId=${profile.id}`} emptyText="Bạn chưa đăng bài nào." />
                 </div>
               </div>
             )}
 
+            {tab === 'about' && <div className="mt-4 max-w-[680px]">{aboutBlock}</div>}
+
             {tab === 'activity' && (
-              <section className="admin-panel mt-2 p-4">
+              <section className={`${blockClass} mt-4`}>
                 <AsyncState loading={activityApi.loading} error={activityApi.error} empty={(activityApi.data?.items.length ?? 0) === 0} emptyText="Bạn chưa đăng ký sự kiện nào." onRetry={activityApi.reload}>
                   <ul className="divide-y divide-[var(--line)]">
                     {activityApi.data?.items.map((item) => (
@@ -261,6 +389,12 @@ export function ProfilePage() {
                   </ul>
                 </AsyncState>
               </section>
+            )}
+
+            {tab === 'privacy' && (
+              <div className="mt-4">
+                <PrivacyTab />
+              </div>
             )}
 
             {editing && (

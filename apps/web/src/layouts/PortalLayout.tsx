@@ -85,8 +85,8 @@ function AccountMenu() {
 }
 
 /**
- * Khung các trang /portal/* (Sitemap mục 7): logo, hàng tab ngang và menu cá nhân; nội dung rộng tối đa 1280px. Điện
- * thoại đổi hàng tab thành thanh dưới. Khác với khung quản trị (AreaLayout) vì đây là chỗ của thành viên, không phải
+ * Khung các trang /portal/* (Sitemap mục 7): hàng tab ngang và menu cá nhân; nội dung rộng tối đa 1280px. Điện thoại
+ * thay hàng tab bằng logo ở trên và thanh dưới. Khác với khung quản trị (AreaLayout) vì đây là chỗ của thành viên, không phải
  * công cụ quản lý. Mục trên tab, thanh dưới và menu cá nhân sửa ở src/lib/menu.ts. Quy tắc bố cục: DESIGN.md.
  */
 export function PortalLayout() {
@@ -96,9 +96,9 @@ export function PortalLayout() {
         Tới nội dung
       </a>
       <header className="sticky top-0 z-20 bg-paper">
-        <div className="mx-auto flex min-h-[72px] max-w-[1280px] items-center gap-3 px-4 md:px-8">
-          <Link to="/portal/feed" className="shrink-0" aria-label="Bảng tin">
-            <span className="mark-stack w-[30px]">
+        <div className="mx-auto flex max-w-[1280px] items-center gap-3 px-4 py-1.5 md:px-8 md:pb-2 md:pt-6">
+          <Link to="/portal/feed" className="shrink-0 md:hidden" aria-label="Bảng tin">
+            <span className="mark-stack block w-[28px]">
               {['red', 'gold', 'blue'].map((color) => (
                 <img key={color} src={`/assets/home/mark/mark-${color}.png`} alt="" />
               ))}

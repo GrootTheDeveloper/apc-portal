@@ -36,8 +36,8 @@ export function RootLayout() {
     window.scrollTo({ top: 0, behavior: 'smooth' })
   }, [pathname, search, hash, key, navigationType])
 
-  // Portal và quản trị có khung riêng (AreaLayout), không dùng header và footer của trang web.
-  if (/^\/(admin|portal)(\/|$)/.test(pathname)) return <Outlet />
+  // Portal, quản trị có khung riêng; hồ sơ mở từ QR (/m/…) là một trang gọn: đều không dùng header và footer của trang web.
+  if (/^\/(admin|portal|m)(\/|$)/.test(pathname)) return <Outlet />
 
   return (
     <>

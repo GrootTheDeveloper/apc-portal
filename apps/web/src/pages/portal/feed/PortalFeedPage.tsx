@@ -1,117 +1,202 @@
-import { type FormEvent, useState } from 'react'
-import { Link } from 'react-router-dom'
+import { type ChangeEvent, type FormEvent, useEffect, useRef, useState } from 'react'
+import { Link, NavLink } from 'react-router-dom'
 
-import { AdminPanel } from '../../../components/AdminPanel'
-import { AsyncState } from '../../../components/AsyncState'
-import { Button } from '../../../components/Button'
-import { ConfirmDialog } from '../../../components/ConfirmDialog'
-import { inputClass } from '../../../components/formClass'
-import { Icon } from '../../../components/Icon'
-import { Pagination } from '../../../components/Pagination'
+import { PersonAvatar } from '../../../components/PersonAvatar'
 import { Seo } from '../../../components/Seo'
 import { useApi } from '../../../hooks/useApi'
 import { useAuth } from '../../../hooks/useAuth'
 import { api, ApiError, type Page } from '../../../lib/api'
 import { hasRole } from '../../../lib/auth'
-import { formatDateTime } from '../../../lib/format'
+import { formatTime, vnParts } from '../../../lib/format'
 import type { AboutData } from '../../about/types'
 import type { PortalEventListItem } from '../events/types'
-import type { FeedAuthor, FeedComment, FeedPost } from './types'
+import type { DirectoryMember } from '../members/types'
+import { PostList } from './PostList'
 
-const PAGE_SIZE = 10
 const POST_MAX = 2000
-const COMMENT_MAX = 500
-const ROLE_LABEL = { BOARD: 'Ban Chủ nhiệm', DEPARTMENT_MANAGER: 'Trưởng ban' } as const
+const MARK_COLORS = ['red', 'gold', 'blue']
 
 const errorText = (error: unknown) => (error instanceof ApiError ? error.message : 'Đã có lỗi xảy ra. Vui lòng thử lại.')
 
-/** Bảng tin thành viên (docs/09-feed.md): bài của Ban Chủ nhiệm/trưởng ban, thích và bình luận. */
+/** Bảng tin thành viên (docs/09-feed.md): ba cột lối tắt / bài đăng / sự kiện và thành viên mới, theo bản thiết kế Feed. */
 export function PortalFeedPage() {
   const { user } = useAuth()
-  const [page, setPage] = useState(1)
-  const feed = useApi<Page<FeedPost>>(`/portal/feed?page=${page}&pageSize=${PAGE_SIZE}`)
-  const events = useApi<Page<PortalEventListItem>>('/portal/events?page=1&pageSize=3')
+  const [refresh, setRefresh] = useState(0)
+  const about = useApi<AboutData>('/public/about')
   const canPost = hasRole(user, 'BOARD') || hasRole(user, 'DEPARTMENT_MANAGER')
+  const department = about.data?.departments.find((d) => d.id === user?.departmentId)
 
-  const items = feed.data?.items ?? []
-  const total = feed.data?.total ?? 0
-  const empty = !feed.loading && !feed.error && items.length === 0
+  const shortcuts = [
+    { to: '/portal/feed', label: 'Bảng tin' },
+    { to: '/portal/events', label: 'Sự kiện' },
+    { to: '/portal/documents', label: 'Tài liệu' },
+    { to: '/portal/members', label: 'Thành viên' },
+    ...(department ? [{ to: '/portal/department', label: department.name }] : []),
+  ]
 
   return (
-    <main className="mx-auto grid w-full max-w-[1040px] gap-4 lg:grid-cols-[minmax(0,680px)_300px]">
+    <main className="flex items-start gap-6 pt-3 md:pt-4">
       <Seo title="Bảng tin — APC Portal" robots="noindex, nofollow" path="/portal/feed" />
-      <h1 className="sr-only">Bảng tin</h1>
-      <div className="flex min-w-0 flex-col gap-3">
-        {canPost && (
-          <Composer
-            onPosted={() => {
-              setPage(1)
-              feed.reload()
-            }}
-          />
-        )}
-        <AsyncState
-          loading={feed.loading}
-          error={feed.error}
-          empty={empty}
-          emptyText="Chưa có bài nào. Khi Ban Chủ nhiệm hoặc trưởng ban đăng, bài sẽ hiện ở đây."
-          onRetry={feed.reload}
-        >
-          {items.map((post) => (
-            <PostCard key={post.id} post={post} onChanged={feed.reload} />
-          ))}
-          <Pagination currentPage={page} totalPages={Math.max(1, Math.ceil(total / PAGE_SIZE))} onPageChange={setPage} />
-        </AsyncState>
-      </div>
-      <aside className="hidden min-w-0 lg:block" aria-label="Sự kiện sắp tới">
-        <AdminPanel>
-          <h2 className="admin-h2">Sự kiện sắp tới</h2>
-          <div className="admin-body flex flex-col gap-3">
-            {events.loading && <p className="text-muted">Đang tải…</p>}
-            {events.error && <p className="text-muted">Không tải được sự kiện.</p>}
-            {!events.loading && !events.error && (events.data?.items.length ?? 0) === 0 && (
-              <p className="text-muted">Chưa có sự kiện sắp tới.</p>
-            )}
-            {events.data?.items.map((event) => (
-              <div key={event.id}>
-                <Link to={`/portal/events/${event.id}`} className="font-bold">
-                  {event.title}
-                </Link>
-                <div className="text-[14px] text-muted">{formatDateTime(event.startAt)}</div>
-              </div>
+      <nav aria-label="Lối tắt" className="max-w-[240px] flex-[1_1_200px] max-lg:hidden">
+        <p className="px-3 pb-2.5">
+          <span aria-hidden className="mark-stack inline-block w-[30px]">
+            {MARK_COLORS.map((color) => (
+              <img key={color} src={`/assets/home/mark/mark-${color}.png`} alt="" />
             ))}
-            <Link to="/portal/events" className="text-[14px] font-bold">
-              Xem tất cả sự kiện
-            </Link>
-          </div>
-        </AdminPanel>
+          </span>
+        </p>
+        <ul className="grid gap-0.5">
+          {shortcuts.map((item) => (
+            <li key={item.to}>
+              <NavLink
+                to={item.to}
+                end
+                className={({ isActive }) => `flex min-h-11 items-center rounded-lg px-3 font-bold ${isActive ? 'bg-[#DCE9FA] text-[#0B4A94]' : 'text-ink hover:bg-soft'}`}
+              >
+                {item.label}
+              </NavLink>
+            </li>
+          ))}
+        </ul>
+      </nav>
+
+      <div className="grid min-w-0 max-w-[680px] flex-[999_1_480px] gap-4">
+        <h1 className="font-display text-[24px] font-bold md:sr-only">Bảng tin</h1>
+        {canPost && <Composer departments={about.data?.departments ?? []} onPosted={() => setRefresh(refresh + 1)} />}
+        <PostList key={refresh} />
+      </div>
+
+      <aside className="grid max-w-[320px] flex-[1_1_280px] gap-4 max-md:hidden">
+        <UpcomingEvents />
+        <NewMembers />
       </aside>
     </main>
   )
 }
 
-function Composer({ onPosted }: { onPosted: () => void }) {
+const DATE_TONES = ['bg-[#DCE9FA] text-[#0B4A94]', 'bg-apc-gold-pale text-[#6B4700]']
+
+function UpcomingEvents() {
+  const events = useApi<Page<PortalEventListItem>>('/portal/events?page=1&pageSize=8')
+  // Chỉ sự kiện còn hiệu lực: bỏ đã hủy và đã qua.
+  const [now] = useState(() => Date.now())
+  const upcoming = (events.data?.items ?? []).filter((e) => e.status === 'PUBLISHED' && new Date(e.endAt).getTime() > now).slice(0, 3)
+  return (
+    <section className="portal-card px-[18px] py-4">
+      <h2 className="portal-h2">Sự kiện sắp tới</h2>
+      {events.loading && <p className="mt-2.5 text-muted">Đang tải…</p>}
+      {events.error && <p className="mt-2.5 text-muted">Không tải được sự kiện.</p>}
+      {!events.loading && !events.error && upcoming.length === 0 && <p className="mt-2.5 text-muted">Chưa có sự kiện sắp tới.</p>}
+      <ul className="mt-2.5 grid gap-3">
+        {upcoming.map((event, index) => {
+          const start = vnParts(event.startAt)
+          return (
+            <li key={event.id}>
+              <Link to={`/portal/events/${event.id}`} className="flex items-center gap-3 text-ink no-underline hover:text-ink">
+                <div className={`w-[52px] shrink-0 rounded-lg py-1 text-center ${DATE_TONES[index % 2]}`}>
+                  <p className="font-display text-[22px] font-bold leading-none">{start.day}</p>
+                  <p className="text-[12px] font-bold">Th{start.month}</p>
+                </div>
+                <div className="min-w-0">
+                  <p className="text-[15px] font-extrabold">{event.title}</p>
+                  <p className="text-[14px] text-muted">
+                    {event.location ?? 'Trực tuyến'} · {formatTime(event.startAt)}
+                  </p>
+                </div>
+              </Link>
+            </li>
+          )
+        })}
+      </ul>
+      <p className="mt-3">
+        <Link to="/portal/events" className="font-bold text-apc-blue underline">
+          Xem tất cả sự kiện
+        </Link>
+      </p>
+    </section>
+  )
+}
+
+function NewMembers() {
+  const members = useApi<Page<DirectoryMember>>('/portal/members?sort=newest&pageSize=3')
+  const items = members.data?.items ?? []
+  return (
+    <section className="portal-card px-[18px] py-4">
+      <h2 className="portal-h2">Thành viên mới</h2>
+      {members.loading && <p className="mt-2.5 text-muted">Đang tải…</p>}
+      {members.error && <p className="mt-2.5 text-muted">Không tải được danh sách.</p>}
+      {!members.loading && !members.error && items.length === 0 && <p className="mt-2.5 text-muted">Chưa có thành viên mới.</p>}
+      <ul className="mt-2.5 grid gap-2.5">
+        {items.map((member) => (
+          <li key={member.id} className="flex items-center gap-2.5">
+            <PersonAvatar name={member.fullName} src={member.avatarUrl} size={36} />
+            <div className="min-w-0">
+              <p className="text-[15px] font-extrabold">{member.fullName}</p>
+              {member.department && <p className="text-[14px] text-muted">{member.department.name}</p>}
+            </div>
+          </li>
+        ))}
+      </ul>
+    </section>
+  )
+}
+
+type Department = { id: string; name: string }
+
+/** Ô soạn bài: chỉ Ban Chủ nhiệm và trưởng ban thấy. Ảnh tải lên trước (FEED_IMAGE), bài gửi kèm mã tệp. */
+function Composer({ departments, onPosted }: { departments: Department[]; onPosted: () => void }) {
   const { user } = useAuth()
   const board = hasRole(user, 'BOARD')
-  const about = useApi<AboutData>('/public/about')
   const managed = new Set(user?.roles.flatMap((r) => (r.role === 'DEPARTMENT_MANAGER' && r.departmentId ? [r.departmentId] : [])))
-  const departments = (about.data?.departments ?? []).filter((d) => board || managed.has(d.id))
+  const options = departments.filter((d) => board || managed.has(d.id))
   const [target, setTarget] = useState(board ? 'ALL' : '')
   const [body, setBody] = useState('')
+  const [image, setImage] = useState<{ id: string; preview: string } | null>(null)
+  const [uploading, setUploading] = useState(false)
   const [pending, setPending] = useState(false)
   const [error, setError] = useState('')
-  const value = target || departments[0]?.id || ''
+  const area = useRef<HTMLTextAreaElement>(null)
+  const value = target || options[0]?.id || ''
+
+  // Ô nhập tự cao lên theo nội dung.
+  useEffect(() => {
+    const el = area.current
+    if (!el) return
+    el.style.height = 'auto'
+    el.style.height = `${el.scrollHeight}px`
+  }, [body])
+  useEffect(() => () => {
+    if (image) URL.revokeObjectURL(image.preview)
+  }, [image])
+
+  async function pick(event: ChangeEvent<HTMLInputElement>) {
+    const file = event.target.files?.[0]
+    event.target.value = ''
+    if (!file) return
+    setError('')
+    setUploading(true)
+    try {
+      const form = new FormData()
+      form.append('purpose', 'FEED_IMAGE') // purpose phải đứng trước file (server đọc tuần tự)
+      form.append('file', file)
+      const { id } = await api<{ id: string }>('/portal/files', { body: form })
+      setImage({ id, preview: URL.createObjectURL(file) })
+    } catch (caught) {
+      setError(errorText(caught))
+    } finally {
+      setUploading(false)
+    }
+  }
 
   async function submit(event: FormEvent) {
     event.preventDefault()
     setPending(true)
     setError('')
     try {
-      await api('/portal/feed', {
-        method: 'POST',
-        body: value === 'ALL' ? { audience: 'ALL', body } : { audience: 'DEPARTMENT', departmentId: value, body },
-      })
+      const scope = value === 'ALL' ? { audience: 'ALL' } : { audience: 'DEPARTMENT', departmentId: value }
+      await api('/portal/feed', { method: 'POST', body: { ...scope, body, ...(image ? { imageFileId: image.id } : {}) } })
       setBody('')
+      setImage(null)
       onPosted()
     } catch (caught) {
       setError(errorText(caught))
@@ -121,270 +206,67 @@ function Composer({ onPosted }: { onPosted: () => void }) {
   }
 
   return (
-    <AdminPanel>
-      <form onSubmit={submit} className="admin-body flex flex-col gap-2">
-        <label className="sr-only" htmlFor="feed-body">
-          Nội dung bài
-        </label>
-        <textarea
-          id="feed-body"
-          className={`${inputClass} min-h-24 resize-y`}
-          placeholder="Viết gì đó cho CLB…"
-          maxLength={POST_MAX}
-          value={body}
-          onChange={(event) => setBody(event.target.value)}
-        />
-        <div className="flex flex-wrap items-center gap-2">
-          <label className="flex items-center gap-2 text-[14px] text-muted">
+    <section className="portal-card px-4 py-3.5">
+      <form onSubmit={submit}>
+        <div className="flex items-start gap-2.5">
+          <PersonAvatar name={user?.fullName ?? '?'} size={44} />
+          <textarea
+            ref={area}
+            rows={1}
+            aria-label="Soạn bài đăng"
+            className="portal-round block min-w-0 flex-1 resize-none overflow-hidden !rounded-[22px] !py-2.5 leading-6"
+            placeholder="Bạn muốn thông báo gì cho mọi người?"
+            maxLength={POST_MAX}
+            value={body}
+            onChange={(event) => setBody(event.target.value)}
+          />
+        </div>
+        {image && (
+          <div className="relative mt-2.5 ml-[54px] w-fit">
+            <img src={image.preview} alt="Ảnh sẽ đăng" className="max-h-48 rounded-lg" />
+            <button
+              type="button"
+              aria-label="Bỏ ảnh"
+              className="absolute right-1.5 top-1.5 grid h-8 w-8 place-items-center rounded-full bg-ink text-paper"
+              onClick={() => setImage(null)}
+            >
+              ✕
+            </button>
+          </div>
+        )}
+        <div className="mt-2.5 flex flex-wrap items-center justify-between gap-2 border-t border-[var(--line)] pt-2.5">
+          <label className="flex items-center gap-2 font-bold">
             Gửi tới
-            <select className="field" value={value} onChange={(event) => setTarget(event.target.value)}>
+            <select className="field !min-h-10 !rounded-lg !border !border-[#9FB0C6] !px-2.5" value={value} onChange={(event) => setTarget(event.target.value)}>
               {board && <option value="ALL">Toàn CLB</option>}
-              {departments.map((d) => (
+              {options.map((d) => (
                 <option key={d.id} value={d.id}>
                   {d.name}
                 </option>
               ))}
             </select>
           </label>
-          <span className="text-[13px] text-muted">
-            {body.length}/{POST_MAX}
-          </span>
-          <Button type="submit" className="ml-auto" disabled={pending || body.trim() === '' || value === ''}>
-            Đăng
-          </Button>
+          <div className="flex gap-2">
+            <label className={`inline-flex min-h-11 items-center justify-center gap-1.5 rounded-lg px-3.5 font-bold text-ink shadow-[inset_0_0_0_1px_#9FB0C6] hover:bg-soft ${uploading ? 'cursor-wait opacity-60' : 'cursor-pointer'}`}>
+              {uploading ? 'Đang tải…' : 'Thêm ảnh'}
+              <input type="file" accept="image/jpeg,image/png,image/webp,image/gif" className="sr-only" disabled={uploading} onChange={pick} />
+            </label>
+            <button
+              type="submit"
+              className="inline-flex min-h-11 items-center justify-center rounded-lg bg-apc-red px-3.5 font-bold text-paper disabled:opacity-50"
+              disabled={pending || uploading || body.trim() === '' || value === ''}
+            >
+              Đăng
+            </button>
+          </div>
         </div>
+        <p className="mt-2 text-[13px] text-muted">Chỉ Ban Chủ nhiệm và trưởng ban thấy ô này. Thành viên xem, thích và bình luận.</p>
         {error && (
-          <p role="alert" className="admin-note admin-note-red">
+          <p role="alert" className="admin-note admin-note-red mt-2">
             {error}
           </p>
         )}
       </form>
-    </AdminPanel>
-  )
-}
-
-function AuthorLine({ author, children }: { author: FeedAuthor; children?: React.ReactNode }) {
-  return (
-    <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
-      <span className="font-bold">{author.name}</span>
-      {author.role && <span className="admin-badge">{ROLE_LABEL[author.role]}</span>}
-      {children}
-    </div>
-  )
-}
-
-type Action = { title: string; description: string; confirmLabel: string; run: () => Promise<void> }
-
-function PostCard({ post, onChanged }: { post: FeedPost; onChanged: () => void }) {
-  const [liked, setLiked] = useState(post.likedByMe)
-  const [likeCount, setLikeCount] = useState(post.likeCount)
-  const [commentCount, setCommentCount] = useState(post.commentCount)
-  const [comments, setComments] = useState<FeedComment[]>(post.latestComments)
-  const [fullPage, setFullPage] = useState(0) // 0 = mới hiện 2 bình luận gần nhất; n = đã tải tới trang n
-  const [hasMore, setHasMore] = useState(post.commentCount > post.latestComments.length)
-  const [draft, setDraft] = useState('')
-  const [error, setError] = useState('')
-  const [menu, setMenu] = useState(false)
-  const [action, setAction] = useState<Action | null>(null)
-  const [busy, setBusy] = useState(false)
-
-  async function toggleLike() {
-    const before = { liked, likeCount }
-    setLiked(!liked)
-    setLikeCount(likeCount + (liked ? -1 : 1))
-    setError('')
-    try {
-      const result = await api<{ liked: boolean; likeCount: number }>(`/portal/feed/${post.id}/like`, { method: 'POST' })
-      setLiked(result.liked)
-      setLikeCount(result.likeCount)
-    } catch (caught) {
-      setLiked(before.liked)
-      setLikeCount(before.likeCount)
-      setError(errorText(caught))
-    }
-  }
-
-  async function loadMore() {
-    setError('')
-    try {
-      const next = fullPage + 1
-      const result = await api<Page<FeedComment>>(`/portal/feed/${post.id}/comments?page=${next}&pageSize=10`)
-      setComments(next === 1 ? result.items : [...comments, ...result.items])
-      setFullPage(next)
-      setHasMore(next * result.pageSize < result.total)
-    } catch (caught) {
-      setError(errorText(caught))
-    }
-  }
-
-  async function sendComment(event: FormEvent) {
-    event.preventDefault()
-    setBusy(true)
-    setError('')
-    try {
-      const created = await api<FeedComment>(`/portal/feed/${post.id}/comments`, { method: 'POST', body: { body: draft } })
-      setComments([...comments, created])
-      setCommentCount(commentCount + 1)
-      setDraft('')
-    } catch (caught) {
-      setError(errorText(caught))
-    } finally {
-      setBusy(false)
-    }
-  }
-
-  const archive = {
-    title: 'Lưu trữ bài viết?',
-    description: 'Bài sẽ biến khỏi bảng tin của mọi người. Dữ liệu vẫn được giữ lại.',
-    confirmLabel: 'Lưu trữ',
-    run: async () => {
-      await api(`/portal/feed/${post.id}/archive`, { method: 'POST' })
-      onChanged()
-    },
-  }
-  const pin = {
-    title: post.pinned ? 'Bỏ ghim bài viết?' : 'Ghim bài viết?',
-    description: post.pinned ? 'Bài sẽ trở về đúng vị trí theo thời gian.' : 'Bài sẽ nằm trên đầu bảng tin. Mỗi phạm vi ghim tối đa 3 bài.',
-    confirmLabel: post.pinned ? 'Bỏ ghim' : 'Ghim',
-    run: async () => {
-      await api(`/portal/feed/${post.id}/${post.pinned ? 'unpin' : 'pin'}`, { method: 'POST' })
-      onChanged()
-    },
-  }
-  const hasMenu = post.canArchive || post.canPin
-  const hideComment = (comment: FeedComment): Action => ({
-    title: 'Ẩn bình luận?',
-    description: `Bình luận của ${comment.author.name} sẽ không còn hiện với mọi người.`,
-    confirmLabel: 'Ẩn',
-    run: async () => {
-      await api(`/portal/feed/comments/${comment.id}/hide`, { method: 'POST' })
-      setComments(comments.filter((c) => c.id !== comment.id))
-      setCommentCount(commentCount - 1)
-    },
-  })
-
-  return (
-    <article className="admin-panel rounded-lg">
-      <div className="admin-body flex flex-col gap-3">
-        <header className="flex items-start gap-2">
-          <div className="min-w-0 flex-1">
-            <AuthorLine author={post.author}>
-              <span className="text-[14px] text-muted">
-                {post.audience === 'ALL' ? 'Toàn CLB' : post.department?.name} · {formatDateTime(post.createdAt)}
-              </span>
-              {post.pinned && (
-                <span className="inline-flex items-center gap-1 text-[14px] font-bold text-apc-gold-deep">
-                  <Icon name="push_pin" className="text-[16px]" /> Đã ghim
-                </span>
-              )}
-            </AuthorLine>
-          </div>
-          {hasMenu && (
-            <div className="relative">
-              <button
-                type="button"
-                className="grid h-9 w-9 place-items-center rounded-md hover:bg-soft"
-                aria-label="Thao tác"
-                aria-expanded={menu}
-                onClick={() => setMenu(!menu)}
-              >
-                <Icon name="more_horiz" />
-              </button>
-              {menu && (
-                <ul className="absolute right-0 z-10 mt-1 w-40 rounded-md bg-paper p-1 shadow-[inset_0_0_0_1px_#d5dde8]">
-                  {post.canArchive && (
-                    <li>
-                      <MenuItem onClick={() => { setMenu(false); setAction(archive) }}>Lưu trữ</MenuItem>
-                    </li>
-                  )}
-                  {post.canPin && (
-                    <li>
-                      <MenuItem onClick={() => { setMenu(false); setAction(pin) }}>{post.pinned ? 'Bỏ ghim' : 'Ghim'}</MenuItem>
-                    </li>
-                  )}
-                </ul>
-              )}
-            </div>
-          )}
-        </header>
-
-        <p className="whitespace-pre-wrap break-words">{post.body}</p>
-
-        <div className="flex gap-4 border-t border-[#d5dde8] pt-2 text-[15px]">
-          <button type="button" className="inline-flex items-center gap-1 font-bold" aria-pressed={liked} onClick={toggleLike}>
-            <Icon name={liked ? 'favorite' : 'favorite_border'} className={`text-[20px] ${liked ? 'text-apc-red' : ''}`} />
-            Thích · {likeCount}
-          </button>
-          <span className="inline-flex items-center gap-1 font-bold">
-            <Icon name="chat_bubble" className="text-[20px]" /> Bình luận · {commentCount}
-          </span>
-        </div>
-
-        {comments.length > 0 && (
-          <ul className="flex flex-col gap-2">
-            {comments.map((comment) => (
-              <li key={comment.id} className="rounded-md bg-soft px-3 py-2">
-                <AuthorLine author={comment.author}>
-                  <span className="text-[13px] text-muted">{formatDateTime(comment.createdAt)}</span>
-                  {comment.canHide && (
-                    <button type="button" className="ml-auto text-[13px] text-muted hover:text-apc-red" onClick={() => setAction(hideComment(comment))}>
-                      Ẩn
-                    </button>
-                  )}
-                </AuthorLine>
-                <p className="whitespace-pre-wrap break-words text-[15px]">{comment.body}</p>
-              </li>
-            ))}
-          </ul>
-        )}
-        {(hasMore || (fullPage === 0 && commentCount > comments.length)) && (
-          <button type="button" className="self-start text-[14px] font-bold text-apc-blue" onClick={loadMore}>
-            {fullPage === 0 ? 'Xem tất cả bình luận' : 'Tải thêm bình luận'}
-          </button>
-        )}
-
-        <form onSubmit={sendComment} className="flex gap-2">
-          <label className="sr-only" htmlFor={`c-${post.id}`}>
-            Viết bình luận
-          </label>
-          <input
-            id={`c-${post.id}`}
-            className="field min-w-0 flex-1"
-            placeholder="Viết bình luận…"
-            maxLength={COMMENT_MAX}
-            value={draft}
-            onChange={(event) => setDraft(event.target.value)}
-          />
-          <Button type="submit" variant="outline" disabled={busy || draft.trim() === ''}>
-            Gửi
-          </Button>
-        </form>
-        {error && (
-          <p role="alert" className="admin-note admin-note-red">
-            {error}
-          </p>
-        )}
-      </div>
-      <ConfirmDialog
-        open={action !== null}
-        title={action?.title ?? ''}
-        description={action?.description ?? ''}
-        confirmLabel={action?.confirmLabel ?? ''}
-        reason="none"
-        onConfirm={async () => {
-          await action?.run()
-          setAction(null)
-        }}
-        onClose={() => setAction(null)}
-      />
-    </article>
-  )
-}
-
-function MenuItem({ onClick, children }: { onClick: () => void; children: React.ReactNode }) {
-  return (
-    <button type="button" className="block w-full rounded px-3 py-2 text-left text-[15px] hover:bg-soft" onClick={onClick}>
-      {children}
-    </button>
+    </section>
   )
 }
