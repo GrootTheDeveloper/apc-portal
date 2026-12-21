@@ -232,7 +232,7 @@ Nút, ô nhập, nhãn, pill chung tự thu gọn trong `.admin-area` (`src/inde
 
 Chỗ của từng thành viên, không phải công cụ quản lý: thoáng, có hình, có dấu ấn cá nhân. Dùng chung nút, ô nhập, bảng, modal với khu quản trị; khác ở khung và nhịp.
 
-**Khung** (`PortalLayout`): logo, hàng tab ngang (Bảng tin, Sự kiện, Hành trình, Ban của tôi, Thành viên, Thẻ của tôi), menu cá nhân dưới ảnh đại diện cho các trang còn lại; điện thoại đổi hàng tab thành thanh dưới. Nội dung rộng tối đa 1280px, trang không tự đặt lề. Thêm trang: khai báo ở `PORTAL_MENU` rồi đưa vào `PORTAL_TABS` hoặc `PORTAL_ACCOUNT`.
+**Khung** (`PortalLayout`): hàng tab ngang (Bảng tin, Sự kiện, Hành trình, Ban của tôi, Thành viên, Thẻ của tôi), menu cá nhân dưới ảnh đại diện cho các trang còn lại; điện thoại thay hàng tab bằng logo ở trên và thanh dưới. Trang vào từ menu cá nhân (thông báo, tài liệu, quyền riêng tư, bảo mật…) có tiêu đề `.portal-title` và cột mục bên trái để biết đang ở đâu; dưới 1024px bỏ cột này. Nội dung rộng tối đa 1280px, trang không tự đặt lề. Thêm trang: khai báo ở `PORTAL_MENU` rồi đưa vào `PORTAL_TABS` hoặc `PORTAL_ACCOUNT`.
 
 **Khối**: `.portal-card` (nền trắng, viền 1px, bo 8px), cách nhau 16px; tiêu đề khối `.portal-h2` (14px, đậm, in hoa, chữ phụ). Bố cục thường là cột chính co giãn và cột phải tối đa 320 đến 380px.
 
