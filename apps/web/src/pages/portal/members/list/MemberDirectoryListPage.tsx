@@ -1,3 +1,4 @@
+import { useEffect, useRef, useState } from 'react'
 import { Link, useSearchParams } from 'react-router-dom'
 
 import { AsyncState } from '../../../../components/AsyncState'
@@ -39,9 +40,30 @@ export function MemberDirectoryListPage() {
   const listEmpty = !members.loading && !members.error && items.length === 0
   const totalPages = Math.max(1, Math.ceil(total / PAGE_SIZE))
 
+  // Ô tìm giữ chữ riêng, ngừng gõ 300ms mới đưa lên URL: gõ dấu tiếng Việt không bị mất chữ, không gọi API từng phím.
+  const [text, setText] = useState(q)
+  const timer = useRef<ReturnType<typeof setTimeout>>(undefined)
+  const sent = useRef(q)
+  useEffect(() => () => clearTimeout(timer.current), [])
+  // URL đổi từ chỗ khác (bấm lại tab, nút Lùi): ô tìm theo URL.
+  useEffect(() => {
+    if (q === sent.current) return
+    sent.current = q
+    setText(q)
+  }, [q])
+  const search = (value: string) => {
+    setText(value)
+    clearTimeout(timer.current)
+    timer.current = setTimeout(() => updateParams({ q: value.trim() || null }, true), 300)
+  }
+
   function updateParams(changes: Record<string, string | null>, replace = false) {
+    // Đổi bộ lọc khi chữ vừa gõ chưa kịp lên URL thì đưa lên cùng lúc.
+    clearTimeout(timer.current)
+    const all = { q: text.trim() || null, ...changes }
+    sent.current = all.q ?? ''
     const next = new URLSearchParams(searchParams)
-    for (const [key, value] of Object.entries(changes)) {
+    for (const [key, value] of Object.entries(all)) {
       if (value === null || value === '') next.delete(key)
       else next.set(key, value)
     }
@@ -60,8 +82,8 @@ export function MemberDirectoryListPage() {
           type="search"
           aria-label="Tìm thành viên"
           maxLength={120}
-          value={q}
-          onChange={(event) => updateParams({ q: event.target.value || null }, true)}
+          value={text}
+          onChange={(event) => search(event.target.value)}
           placeholder="Tìm theo tên hoặc kỹ năng"
           className="min-h-11 max-w-[360px] flex-[1_1_240px] rounded-lg border border-[#9FB0C6] px-3.5 focus-visible:outline focus-visible:outline-2 focus-visible:outline-apc-blue"
         />
@@ -104,7 +126,13 @@ export function MemberDirectoryListPage() {
         }
         emptyAction={
           isFiltered && (
-            <Button variant="outline" onClick={() => setSearchParams(new URLSearchParams())}>
+            <Button
+              variant="outline"
+              onClick={() => {
+                clearTimeout(timer.current)
+                setSearchParams(new URLSearchParams())
+              }}
+            >
               Xóa bộ lọc
             </Button>
           )

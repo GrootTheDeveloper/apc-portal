@@ -117,7 +117,8 @@ function PostCard({ post, onChanged }: { post: FeedPost; onChanged: () => void }
     try {
       const next = fullPage + 1
       const result = await api<Page<FeedComment>>(`/portal/feed/${post.id}/comments?page=${next}&pageSize=10`)
-      setComments(next === 1 ? result.items : [...comments, ...result.items])
+      // Bình luận vừa gửi có thể đã nằm sẵn trên màn: bỏ bản trùng.
+      setComments(next === 1 ? result.items : [...comments, ...result.items.filter((item) => comments.every((c) => c.id !== item.id))])
       setFullPage(next)
       setHasMore(next * result.pageSize < result.total)
     } catch (caught) {
@@ -173,14 +174,14 @@ function PostCard({ post, onChanged }: { post: FeedPost; onChanged: () => void }
     confirmLabel: 'Ẩn',
     run: async () => {
       await api(`/portal/feed/comments/${comment.id}/hide`, { method: 'POST' })
-      setComments(comments.filter((c) => c.id !== comment.id))
-      setCommentCount(commentCount - 1)
+      // Ẩn bình luận gốc thì các trả lời của nó cũng ẩn theo.
+      const rest = comments.filter((c) => c.id !== comment.id && c.parentId !== comment.id)
+      setComments(rest)
+      setCommentCount(commentCount - (comments.length - rest.length))
     },
   })
 
-  // Gom trả lời dưới bình luận gốc; trả lời mà gốc đã ẩn thì hiện như bình luận thường.
-  const known = new Set(comments.map((c) => c.id))
-  const roots = comments.filter((c) => !c.parentId || !known.has(c.parentId))
+  const roots = comments.filter((c) => !c.parentId)
   const repliesOf = (id: string) => comments.filter((c) => c.parentId === id)
   const scope = post.audience === 'ALL' ? 'Toàn CLB' : `${post.department?.name ?? 'Ban'} · chỉ thành viên ban`
   const linkButton = 'font-bold text-apc-blue hover:underline'

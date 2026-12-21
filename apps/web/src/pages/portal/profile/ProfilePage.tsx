@@ -145,7 +145,7 @@ function PrivacyTab() {
             return (
               <li key={purpose} className="flex items-center justify-between gap-3 py-3">
                 <div className="min-w-0">
-                  <p className="font-bold text-apc-blue underline">{text.title}</p>
+                  <p className="font-bold">{text.title}</p>
                   <p className="text-[14px] text-[#4F6178]">{text.text}</p>
                 </div>
                 <button
