@@ -236,6 +236,20 @@ async function main() {
     await db.feedLike.createMany({ data: ['thu.ha', 'khanh.linh', 'mai.chi'].map((name) => ({ postId: design.id, userId: userId.get(name)! })) })
   }
 
+  const notice = {
+    title: 'Lịch nghỉ Tết và lịch trực phòng CLB',
+    summary: 'Phòng CLB nghỉ từ 25 tháng Chạp, mở lại mùng 10.',
+    content: 'Phòng CLB nghỉ từ 25 tháng Chạp và mở lại mùng 10 tháng Giêng. Bạn nào cần mượn thiết bị trong dịp nghỉ thì nhắn Ban Sự kiện trước.',
+    category: 'Thông báo',
+    scope: 'INTERNAL' as const,
+    status: 'PUBLISHED' as const,
+    audience: 'ALL' as const,
+    authorId: boardId,
+    publishedById: boardId,
+    publishedAt: new Date(now - 3 * DAY),
+  }
+  await db.post.upsert({ where: { slug: 'demo-lich-nghi-tet' }, update: notice, create: { ...notice, slug: 'demo-lich-nghi-tet' } })
+
   const media = deptId.get('truyen-thong')!
   if (!(await db.departmentTask.findFirst({ where: { departmentId: media } }))) {
     await db.departmentTask.createMany({

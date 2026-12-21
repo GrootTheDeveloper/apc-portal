@@ -316,7 +316,7 @@ Người có vai trò quản lý thấy thêm lối vào **Quản trị**. `TECH
 
 | Mã trang | Tên trang | Route chuẩn | Phạm vi | Truy vết |
 | --- | --- | --- | --- | --- |
-| `PAGE-MEM-01` | Trang đầu portal: chuyển sang Bảng tin | `/portal` | `OWN` | `FLOW-10`, `FLOW-12`, `MEM-01` |
+| `PAGE-MEM-01` | Trang đầu portal: chuyển sang Bảng tin; cột phải có sự kiện sắp tới, thông báo mới, đăng ký gần đây, tài liệu mới | `/portal` | `OWN` | `FLOW-10`, `FLOW-12`, `MEM-01` |
 | `PAGE-MEM-02` | Danh sách thông báo nội bộ | `/portal/announcements` | Theo vai trò hoặc ban được chọn | `FLOW-12`, `FLOW-17`, `CMS-05` |
 | `PAGE-MEM-03` | Chi tiết thông báo nội bộ | `/portal/announcements/[id]` | Theo vai trò hoặc ban được chọn | `FLOW-12`, `FLOW-17`, `CMS-05` |
 | `PAGE-MEM-04` | Danh sách và lịch sự kiện | `/portal/events` | Sự kiện công khai và nội bộ được cấp quyền | `FLOW-12`, `FLOW-14`, `PUB-04`, `EVT-03` |

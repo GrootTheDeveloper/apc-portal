@@ -1,4 +1,4 @@
-import { type ChangeEvent, type FormEvent, useEffect, useRef, useState } from 'react'
+import { type ChangeEvent, type FormEvent, type ReactNode, useEffect, useRef, useState } from 'react'
 import { Link, NavLink } from 'react-router-dom'
 
 import { PersonAvatar } from '../../../components/PersonAvatar'
@@ -7,8 +7,11 @@ import { useApi } from '../../../hooks/useApi'
 import { useAuth } from '../../../hooks/useAuth'
 import { api, ApiError, type Page } from '../../../lib/api'
 import { hasRole } from '../../../lib/auth'
-import { formatTime, vnParts } from '../../../lib/format'
+import { formatDate, formatTime, vnParts } from '../../../lib/format'
 import type { AboutData } from '../../about/types'
+import type { DocumentItem } from '../../admin/documents/types'
+import { type ActivityResponse, ATTENDANCE_BADGES } from '../activity/activity'
+import type { PortalAnnouncementItem } from '../announcements/types'
 import type { PortalEventListItem } from '../events/types'
 import type { DirectoryMember } from '../members/types'
 import { PostList } from './PostList'
@@ -35,7 +38,7 @@ export function PortalFeedPage() {
   ]
 
   return (
-    <main className="flex items-start gap-6 pt-3 md:pt-4">
+    <main className="flex items-start gap-6 pt-3 max-md:flex-wrap md:pt-4">
       <Seo title="Bảng tin — APC Portal" robots="noindex, nofollow" path="/portal/feed" />
       <nav aria-label="Lối tắt" className="max-w-[240px] flex-[1_1_200px] max-lg:hidden">
         <p className="px-3 pb-2.5">
@@ -66,9 +69,10 @@ export function PortalFeedPage() {
         <PostList key={refresh} />
       </div>
 
-      <aside className="grid max-w-[320px] flex-[1_1_280px] gap-4 max-md:hidden">
+      <aside className="grid flex-[1_1_280px] gap-4 max-md:basis-full md:max-w-[320px]">
         <UpcomingEvents />
         <NewMembers />
+        <ForYou />
       </aside>
     </main>
   )
@@ -76,44 +80,74 @@ export function PortalFeedPage() {
 
 const DATE_TONES = ['bg-[#DCE9FA] text-[#0B4A94]', 'bg-apc-gold-pale text-[#6B4700]']
 
+type Source = { loading: boolean; error?: ApiError; reload: () => void }
+
+/** Một khối ở cột phải. Mỗi khối gọi API riêng: khối nào lỗi thì thử lại ở khối đó (FLOW-12). `empty`: chữ khi trống, bỏ qua thì ẩn khối. */
+function AsideCard({ title, source, count, empty, more, children }: { title: string; source: Source; count: number; empty?: string; more?: { to: string; label: string }; children: ReactNode }) {
+  if (count === 0 && !source.error && !empty) return null
+  return (
+    <section className="portal-card px-[18px] py-4">
+      <h2 className="portal-h2">{title}</h2>
+      {source.error ? (
+        <p className="mt-2.5 text-muted">
+          Không tải được.{' '}
+          <button type="button" className="font-bold text-apc-blue underline" onClick={source.reload}>
+            Thử lại
+          </button>
+        </p>
+      ) : (
+        count === 0 && <p className="mt-2.5 text-muted">{source.loading ? 'Đang tải…' : empty}</p>
+      )}
+      {count > 0 && <ul className="mt-2.5 grid gap-2.5">{children}</ul>}
+      {more && (
+        <p className="mt-3">
+          <Link to={more.to} className="font-bold text-apc-blue underline">
+            {more.label}
+          </Link>
+        </p>
+      )}
+    </section>
+  )
+}
+
+function AsideRow({ to, title, note }: { to: string; title: string; note: string }) {
+  return (
+    <li className="min-w-0">
+      <Link to={to} className="line-clamp-2 text-[15px] font-extrabold text-ink no-underline hover:underline">
+        {title}
+      </Link>
+      <p className="text-[14px] text-muted">{note}</p>
+    </li>
+  )
+}
+
 function UpcomingEvents() {
   const events = useApi<Page<PortalEventListItem>>('/portal/events?page=1&pageSize=8')
   // Chỉ sự kiện còn hiệu lực: bỏ đã hủy và đã qua.
   const [now] = useState(() => Date.now())
   const upcoming = (events.data?.items ?? []).filter((e) => e.status === 'PUBLISHED' && new Date(e.endAt).getTime() > now).slice(0, 3)
   return (
-    <section className="portal-card px-[18px] py-4">
-      <h2 className="portal-h2">Sự kiện sắp tới</h2>
-      {events.loading && <p className="mt-2.5 text-muted">Đang tải…</p>}
-      {events.error && <p className="mt-2.5 text-muted">Không tải được sự kiện.</p>}
-      {!events.loading && !events.error && upcoming.length === 0 && <p className="mt-2.5 text-muted">Chưa có sự kiện sắp tới.</p>}
-      <ul className="mt-2.5 grid gap-3">
-        {upcoming.map((event, index) => {
-          const start = vnParts(event.startAt)
-          return (
-            <li key={event.id}>
-              <Link to={`/portal/events/${event.id}`} className="flex items-center gap-3 text-ink no-underline hover:text-ink">
-                <div className={`w-[52px] shrink-0 rounded-lg py-1 text-center ${DATE_TONES[index % 2]}`}>
-                  <p className="font-display text-[22px] font-bold leading-none">{start.day}</p>
-                  <p className="text-[12px] font-bold">Th{start.month}</p>
-                </div>
-                <div className="min-w-0">
-                  <p className="text-[15px] font-extrabold">{event.title}</p>
-                  <p className="text-[14px] text-muted">
-                    {event.location ?? 'Trực tuyến'} · {formatTime(event.startAt)}
-                  </p>
-                </div>
-              </Link>
-            </li>
-          )
-        })}
-      </ul>
-      <p className="mt-3">
-        <Link to="/portal/events" className="font-bold text-apc-blue underline">
-          Xem tất cả sự kiện
-        </Link>
-      </p>
-    </section>
+    <AsideCard title="Sự kiện sắp tới" source={events} count={upcoming.length} empty="Chưa có sự kiện sắp tới." more={{ to: '/portal/events', label: 'Xem tất cả sự kiện' }}>
+      {upcoming.map((event, index) => {
+        const start = vnParts(event.startAt)
+        return (
+          <li key={event.id}>
+            <Link to={`/portal/events/${event.id}`} className="flex items-center gap-3 text-ink no-underline hover:text-ink">
+              <div className={`w-[52px] shrink-0 rounded-lg py-1 text-center ${DATE_TONES[index % 2]}`}>
+                <p className="font-display text-[22px] font-bold leading-none">{start.day}</p>
+                <p className="text-[12px] font-bold">Th{start.month}</p>
+              </div>
+              <div className="min-w-0">
+                <p className="text-[15px] font-extrabold">{event.title}</p>
+                <p className="text-[14px] text-muted">
+                  {event.location ?? 'Trực tuyến'} · {formatTime(event.startAt)}
+                </p>
+              </div>
+            </Link>
+          </li>
+        )
+      })}
+    </AsideCard>
   )
 }
 
@@ -121,25 +155,50 @@ function NewMembers() {
   const members = useApi<Page<DirectoryMember>>('/portal/members?sort=newest&pageSize=3')
   const items = members.data?.items ?? []
   return (
-    <section className="portal-card px-[18px] py-4">
-      <h2 className="portal-h2">Thành viên mới</h2>
-      {members.loading && <p className="mt-2.5 text-muted">Đang tải…</p>}
-      {members.error && <p className="mt-2.5 text-muted">Không tải được danh sách.</p>}
-      {!members.loading && !members.error && items.length === 0 && <p className="mt-2.5 text-muted">Chưa có thành viên mới.</p>}
-      <ul className="mt-2.5 grid gap-2.5">
-        {items.map((member) => (
-          <li key={member.id} className="flex items-center gap-2.5">
-            <PersonAvatar name={member.fullName} src={member.avatarUrl} size={36} />
-            <div className="min-w-0">
-              <Link to={`/portal/members/${member.id}`} className="block text-[15px] font-extrabold text-ink no-underline hover:underline">
-                {member.fullName}
-              </Link>
-              {member.department && <p className="text-[14px] text-muted">{member.department.name}</p>}
-            </div>
-          </li>
+    <AsideCard title="Thành viên mới" source={members} count={items.length} empty="Chưa có thành viên mới.">
+      {items.map((member) => (
+        <li key={member.id} className="flex items-center gap-2.5">
+          <PersonAvatar name={member.fullName} src={member.avatarUrl} size={36} />
+          <div className="min-w-0">
+            <Link to={`/portal/members/${member.id}`} className="block text-[15px] font-extrabold text-ink no-underline hover:underline">
+              {member.fullName}
+            </Link>
+            {member.department && <p className="text-[14px] text-muted">{member.department.name}</p>}
+          </div>
+        </li>
+      ))}
+    </AsideCard>
+  )
+}
+
+/** MEM-01: trang đầu có thông báo mới, đăng ký gần đây và tài liệu mới được cấp; chưa có thì ẩn khối. */
+function ForYou() {
+  const news = useApi<Page<PortalAnnouncementItem>>('/portal/announcements?page=1&pageSize=3')
+  const activity = useApi<ActivityResponse>('/portal/me/activity?page=1&pageSize=3')
+  const documents = useApi<Page<DocumentItem>>('/portal/documents?page=1&pageSize=3')
+  return (
+    <>
+      <AsideCard title="Thông báo mới" source={news} count={news.data?.items.length ?? 0} more={{ to: '/portal/announcements', label: 'Xem tất cả thông báo' }}>
+        {news.data?.items.map((item) => (
+          <AsideRow key={item.id} to={`/portal/announcements/${item.id}`} title={item.title} note={formatDate(item.publishedAt ?? item.createdAt)} />
         ))}
-      </ul>
-    </section>
+      </AsideCard>
+      <AsideCard title="Đăng ký gần đây của bạn" source={activity} count={activity.data?.items.length ?? 0} more={{ to: '/portal/activity-history', label: 'Xem lịch sử hoạt động' }}>
+        {activity.data?.items.map((item) => (
+          <AsideRow
+            key={item.id}
+            to={`/portal/events/${item.event.id}`}
+            title={item.event.title}
+            note={`${formatDate(item.event.startAt)} · ${item.status === 'CANCELLED' ? 'Đã hủy' : item.attendanceStatus === 'NOT_MARKED' ? 'Đã đăng ký' : ATTENDANCE_BADGES[item.attendanceStatus]?.label}`}
+          />
+        ))}
+      </AsideCard>
+      <AsideCard title="Tài liệu mới" source={documents} count={documents.data?.items.length ?? 0} more={{ to: '/portal/documents', label: 'Xem tất cả tài liệu' }}>
+        {documents.data?.items.map((item) => (
+          <AsideRow key={item.id} to={`/portal/documents/${item.id}`} title={item.title} note={`${item.category} · ${formatDate(item.updatedAt)}`} />
+        ))}
+      </AsideCard>
+    </>
   )
 }
 
