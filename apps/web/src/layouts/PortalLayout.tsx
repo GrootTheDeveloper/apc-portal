@@ -1,5 +1,5 @@
 import { Fragment, useRef } from 'react'
-import { Link, NavLink, Outlet, useNavigate } from 'react-router-dom'
+import { Link, NavLink, Outlet, useLocation, useNavigate } from 'react-router-dom'
 
 import { Icon } from '../components/Icon'
 import { PersonAvatar } from '../components/PersonAvatar'
@@ -84,12 +84,41 @@ function AccountMenu() {
   )
 }
 
+/** Trang vào từ menu cá nhân (trừ hồ sơ) không nằm trên hàng tab: có cột mục bên trái để biết đang ở đâu. */
+const SIDE_PATHS = PORTAL_ACCOUNT.flatMap((group) => group.paths).filter((path) => path !== '/portal/profile')
+
+function AccountNav() {
+  return (
+    <nav aria-label="Trang cá nhân" className="w-[220px] shrink-0 max-lg:hidden">
+      {PORTAL_ACCOUNT.map((group) => (
+        <Fragment key={group.label}>
+          <p className="portal-h2 px-3 pb-1 pt-3 first:pt-0">{group.label}</p>
+          <ul className="grid gap-0.5">
+            {group.paths.map((path) => (
+              <li key={path}>
+                <NavLink
+                  to={path}
+                  className={({ isActive }) => `flex min-h-11 items-center rounded-lg px-3 font-bold ${isActive ? 'bg-[#DCE9FA] text-[#0B4A94]' : 'text-ink hover:bg-soft'}`}
+                >
+                  {labelOf.get(path)}
+                </NavLink>
+              </li>
+            ))}
+          </ul>
+        </Fragment>
+      ))}
+    </nav>
+  )
+}
+
 /**
  * Khung các trang /portal/* (Sitemap mục 7): hàng tab ngang và menu cá nhân; nội dung rộng tối đa 1280px. Điện thoại
  * thay hàng tab bằng logo ở trên và thanh dưới. Khác với khung quản trị (AreaLayout) vì đây là chỗ của thành viên, không phải
  * công cụ quản lý. Mục trên tab, thanh dưới và menu cá nhân sửa ở src/lib/menu.ts. Quy tắc bố cục: DESIGN.md.
  */
 export function PortalLayout() {
+  const { pathname } = useLocation()
+  const inAccount = SIDE_PATHS.some((path) => pathname === path || pathname.startsWith(`${path}/`))
   return (
     <div className="admin-area portal-area min-h-screen bg-paper">
       <a href="#area-content" className="sr-only focus:not-sr-only focus:fixed focus:left-2 focus:top-2 focus:z-50 focus:bg-paper focus:p-3">
@@ -125,7 +154,16 @@ export function PortalLayout() {
         </div>
       </header>
       <div id="area-content" className="mx-auto max-w-[1280px] px-4 pb-24 pt-2 md:px-8 md:pb-10">
-        <Outlet />
+        {inAccount ? (
+          <div className="flex items-start gap-6 md:pt-2">
+            <AccountNav />
+            <div className="min-w-0 flex-1">
+              <Outlet />
+            </div>
+          </div>
+        ) : (
+          <Outlet />
+        )}
       </div>
       <nav aria-label="Menu dưới" className="fixed inset-x-0 bottom-0 z-20 grid grid-cols-5 border-t border-[var(--line)] bg-paper md:hidden">
         {PORTAL_BOTTOM.map((tab) => (

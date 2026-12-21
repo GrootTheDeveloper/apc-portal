@@ -146,6 +146,7 @@ button, a { -webkit-tap-highlight-color: transparent; }
 .portal-area .btn { min-height: 44px; padding: 0 16px; font-size: 16px; }
 .portal-area .field { min-height: 44px; font-size: 16px; }
 .portal-card { border: 1px solid var(--line); border-radius: 8px; background: var(--paper); }
+.portal-title { margin-bottom: 12px; font-family: 'Baloo 2', sans-serif; font-size: 28px; font-weight: 700; line-height: 1.2; }
 .portal-h2 { font-size: 14px; font-weight: 800; text-transform: uppercase; color: #4f6178; }
 .portal-round { min-height: 44px; width: 100%; padding: 0 16px; border: 0; border-radius: 22px; background: #eef3f9; color: var(--ink); }
 .portal-round::placeholder { color: #5b6b80; }

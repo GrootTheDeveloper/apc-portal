@@ -49,7 +49,9 @@ export function PortalEventsListPage() {
   if (type) query.set('type', type)
   const events = useApi<Page<PortalEventListItem>>(`/portal/events?${query}`)
 
-  const items = [...(events.data?.items ?? [])].sort((a, b) => a.startAt.localeCompare(b.startAt))
+  // Danh sách giữ thứ tự của API (sắp diễn ra trước, đã qua sau).
+  const loaded = events.data?.items ?? []
+  const items = view === 'list' ? loaded : [...loaded].sort((a, b) => a.startAt.localeCompare(b.startAt))
   const total = events.data?.total ?? 0
   const isFiltered = type !== ''
   const listEmpty = !events.loading && !events.error && items.length === 0

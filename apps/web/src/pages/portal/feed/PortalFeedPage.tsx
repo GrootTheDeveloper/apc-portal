@@ -131,7 +131,9 @@ function NewMembers() {
           <li key={member.id} className="flex items-center gap-2.5">
             <PersonAvatar name={member.fullName} src={member.avatarUrl} size={36} />
             <div className="min-w-0">
-              <p className="text-[15px] font-extrabold">{member.fullName}</p>
+              <Link to={`/portal/members/${member.id}`} className="block text-[15px] font-extrabold text-ink no-underline hover:underline">
+                {member.fullName}
+              </Link>
               {member.department && <p className="text-[14px] text-muted">{member.department.name}</p>}
             </div>
           </li>
