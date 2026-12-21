@@ -139,6 +139,7 @@ afterAll(async () => {
   ).map((registration) => registration.id)
   await db.notificationDelivery.deleteMany({ where: { refType: 'EVENT_REGISTRATION', refId: { in: [...registrationIds, ...createdRegistrationIds] } } })
   await db.eventRegistration.deleteMany({ where: { eventId: { in: eventIds } } })
+  await db.consentRecord.deleteMany({ where: { subjectType: 'USER', subjectId: { in: userIds } } })
   await db.event.deleteMany({ where: { id: { in: eventIds } } })
   await db.department.deleteMany({ where: { id: { in: departmentIds } } })
   await db.user.deleteMany({ where: { id: { in: userIds } } })
@@ -243,6 +244,23 @@ describe('GET /portal/events/:id', () => {
     for (const field of ['createdById', 'departmentId', 'attendanceFinalizedAt']) {
       expect(body).not.toHaveProperty(field)
     }
+  })
+
+  it('attendees chỉ gồm người khác đã đăng ký VÀ đồng ý công khai tên; người chưa đồng ý không lộ tên', async () => {
+    const event = await createEventFixture({ suffix: 'attendees' })
+    await createMemberRegistration(event.id, users.memberA.id)
+    await createMemberRegistration(event.id, users.memberB.id)
+    await createMemberRegistration(event.id, users.memberNoDept.id)
+    await db.consentRecord.create({
+      data: { subjectType: 'USER', subjectId: users.memberB.id, purpose: 'PUBLIC_NAME', policyVersion: 'test' },
+    })
+
+    const response = await get('memberA', `/portal/events/${event.id}`)
+    expect(response.statusCode).toBe(200)
+    const body = response.json()
+    expect(body.registeredCount).toBe(3)
+    expect(body.attendees).toEqual([{ id: users.memberB.id, fullName: 'Thành viên member-b', avatarUrl: null }])
+    expect(JSON.stringify(body.attendees)).not.toContain('member-nodept')
   })
 
   it('thành viên ban khác mở thẳng sự kiện nội bộ nhận 404 (không tiết lộ sự kiện tồn tại)', async () => {

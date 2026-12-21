@@ -1,25 +1,34 @@
-import type { FastifyRequest } from 'fastify'
+import type { FastifyReply, FastifyRequest } from 'fastify'
 import { z } from 'zod'
 
 import { db } from '../../db/client.js'
 import { Prisma } from '../../db/generated/client.js'
-import { conflict, forbidden, notFound } from '../../lib/errors.js'
+import { AppError, conflict, forbidden, notFound } from '../../lib/errors.js'
 import { pageArgs, pageQuery, toPage } from '../../lib/pagination.js'
 import { AUDIT_ACTIONS, audit, type AuditActionName, AuditCategory, AuditResult } from '../audit/service.js'
+import { sendStoredFile, type FilesContext } from '../files/service.js'
 import { type AuthUser, canAccessDepartment, currentUser, hasRole } from '../auth/rbac.js'
 
-// Bảng tin (docs/08-feed.md): bài của Ban Chủ nhiệm/trưởng ban, thành viên thích và bình luận.
+// Bảng tin (docs/09-feed.md): bài của Ban Chủ nhiệm/trưởng ban, thành viên thích và bình luận.
 
 export const MAX_PINNED = 3
 export const LEFT_NAME = 'Thành viên đã rời CLB'
+
+const feedQuery = pageQuery.extend({
+  authorId: z.string().min(1).max(64).optional(),
+  departmentId: z.string().min(1).max(64).optional(),
+  pinned: z.enum(['true', 'false']).optional(),
+})
 
 export const createPostSchema = z.strictObject({
   audience: z.enum(['ALL', 'DEPARTMENT']),
   departmentId: z.string().min(1).optional(),
   body: z.string({ error: 'Nhập nội dung bài.' }).trim().min(1, 'Nhập nội dung bài.').max(2000, 'Tối đa 2000 ký tự.'),
+  imageFileId: z.string().min(1).max(64).optional(),
 })
 export const createCommentSchema = z.strictObject({
   body: z.string({ error: 'Nhập nội dung bình luận.' }).trim().min(1, 'Nhập nội dung bình luận.').max(500, 'Tối đa 500 ký tự.'),
+  parentId: z.string().min(1).max(64).optional(),
 })
 
 /** Người còn hoạt động: lượt thích của người khác không tính. Ẩn danh (yêu cầu xóa đã hoàn thành) cũng coi như đã rời. */
@@ -31,18 +40,23 @@ const ACTIVE_USER: Prisma.UserWhereInput = {
 
 const authorSelect = {
   fullName: true,
+  avatarUrl: true,
   status: true,
   memberStatus: true,
-  roles: { where: { status: 'ACTIVE' }, select: { role: true } },
+  roles: { where: { status: 'ACTIVE' }, select: { role: true, department: { select: { name: true } } } },
   dataRequests: { where: { type: 'DELETION', status: 'COMPLETED' }, select: { id: true }, take: 1 },
 } satisfies Prisma.UserSelect
 type AuthorRow = Prisma.UserGetPayload<{ select: typeof authorSelect }>
 
 function toAuthor(author: AuthorRow) {
   const left = author.status !== 'ACTIVE' || author.memberStatus === 'LEFT' || author.dataRequests.length > 0
-  if (left) return { name: LEFT_NAME, role: null }
-  const roles = author.roles.map((r) => r.role)
-  return { name: author.fullName, role: roles.includes('BOARD') ? 'BOARD' : roles.includes('DEPARTMENT_MANAGER') ? 'DEPARTMENT_MANAGER' : null }
+  if (left) return { name: LEFT_NAME, avatarUrl: null, role: null, roleLabel: null }
+  const board = author.roles.some((r) => r.role === 'BOARD')
+  const manager = author.roles.find((r) => r.role === 'DEPARTMENT_MANAGER')
+  const role = board ? 'BOARD' : manager ? 'DEPARTMENT_MANAGER' : null
+  // Tên ban đã có sẵn chữ "Ban" (Ban Truyền thông) nên bỏ đi, tránh "Trưởng ban Ban Truyền thông".
+  const roleLabel = board ? 'Ban Chủ nhiệm' : manager ? `Trưởng ban ${manager.department?.name.replace(/^Ban\s+/i, '') ?? ''}`.trim() : null
+  return { name: author.fullName, avatarUrl: author.avatarUrl, role, roleLabel }
 }
 
 const postSelect = {
@@ -51,6 +65,7 @@ const postSelect = {
   departmentId: true,
   department: { select: { id: true, name: true } },
   body: true,
+  imageFileId: true,
   pinned: true,
   createdAt: true,
   authorId: true,
@@ -60,12 +75,12 @@ const postSelect = {
 const commentSelect = {
   id: true,
   body: true,
+  parentId: true,
   createdAt: true,
   authorId: true,
   author: { select: authorSelect },
 } satisfies Prisma.FeedCommentSelect
 
-type PostRow = Prisma.FeedPostGetPayload<{ select: typeof postSelect }>
 type CommentRow = Prisma.FeedCommentGetPayload<{ select: typeof commentSelect }>
 
 /** Ai xem được bài nào: Toàn CLB cho mọi thành viên; bài một ban cho thành viên ban đó, quản lý ban đó và BOARD. */
@@ -90,15 +105,37 @@ async function loadVisible(user: AuthUser, id: string) {
   return post
 }
 
-function toComment(user: AuthUser, row: CommentRow, post: { departmentId: string | null }) {
+/** Bình luận còn hiện: trả lời của một bình luận gốc đã ẩn thì ẩn theo. */
+const VISIBLE_COMMENT = {
+  status: 'ACTIVE',
+  OR: [{ parentId: null }, { parent: { status: 'ACTIVE' } }],
+} satisfies Prisma.FeedCommentWhereInput
+
+type CommentMeta = { counts: Map<string, number>; mine: Set<string> }
+
+/** Số lượt thích (chỉ người còn hoạt động) và các bình luận mà người xem đã thích. */
+async function commentMeta(userId: string, commentIds: string[]): Promise<CommentMeta> {
+  const [counts, mine] = await Promise.all([
+    db.feedCommentLike.groupBy({ by: ['commentId'], where: { commentId: { in: commentIds }, user: ACTIVE_USER }, _count: true }),
+    db.feedCommentLike.findMany({ where: { commentId: { in: commentIds }, userId }, select: { commentId: true } }),
+  ])
+  return { counts: new Map(counts.map((r) => [r.commentId, r._count])), mine: new Set(mine.map((r) => r.commentId)) }
+}
+
+function toComment(user: AuthUser, row: CommentRow, post: { departmentId: string | null }, meta: CommentMeta) {
   return {
     id: row.id,
+    parentId: row.parentId,
     body: row.body,
     createdAt: row.createdAt,
     author: toAuthor(row.author),
+    likeCount: meta.counts.get(row.id) ?? 0,
+    likedByMe: meta.mine.has(row.id),
     canHide: row.authorId === user.id || canModerate(user, post),
   }
 }
+
+const imageUrlOf = (post: { id: string; imageFileId: string | null }) => (post.imageFileId ? `/api/portal/feed/${post.id}/image` : null)
 
 async function feedAudit(
   request: FastifyRequest,
@@ -112,8 +149,15 @@ async function feedAudit(
 
 export async function listFeed(request: FastifyRequest, rawQuery: unknown) {
   const user = currentUser(request)
-  const query = pageQuery.parse(rawQuery)
-  const where = visibleWhere(user)
+  const query = feedQuery.parse(rawQuery)
+  const where: Prisma.FeedPostWhereInput = {
+    AND: [
+      visibleWhere(user),
+      ...(query.authorId ? [{ authorId: query.authorId }] : []),
+      ...(query.departmentId ? [{ departmentId: query.departmentId }] : []),
+      ...(query.pinned ? [{ pinned: query.pinned === 'true' }] : []),
+    ],
+  }
   const [posts, total] = await db.$transaction([
     db.feedPost.findMany({
       where,
@@ -126,26 +170,35 @@ export async function listFeed(request: FastifyRequest, rawQuery: unknown) {
   const ids = posts.map((p) => p.id)
   const [likes, comments, mine, latest] = await Promise.all([
     db.feedLike.groupBy({ by: ['postId'], where: { postId: { in: ids }, user: ACTIVE_USER }, _count: true }),
-    db.feedComment.groupBy({ by: ['postId'], where: { postId: { in: ids }, status: 'ACTIVE' }, _count: true }),
+    db.feedComment.groupBy({ by: ['postId'], where: { postId: { in: ids }, ...VISIBLE_COMMENT }, _count: true }),
     db.feedLike.findMany({ where: { postId: { in: ids }, userId: user.id }, select: { postId: true } }),
-    // Tối đa 20 bài mỗi trang nên 20 truy vấn nhỏ; ponytail: gộp bằng window function nếu số bài mỗi trang tăng.
+    // Mỗi bài lấy 2 bình luận gốc mới nhất kèm các trả lời của chúng.
+    // Tối đa 20 bài mỗi trang nên vài chục truy vấn nhỏ; ponytail: gộp bằng window function nếu số bài mỗi trang tăng.
     Promise.all(
-      ids.map((postId) =>
-        db.feedComment.findMany({
-          where: { postId, status: 'ACTIVE' },
+      ids.map(async (postId) => {
+        const roots = await db.feedComment.findMany({
+          where: { postId, status: 'ACTIVE', parentId: null },
           select: commentSelect,
           orderBy: { createdAt: 'desc' },
           take: 2,
-        }),
-      ),
+        })
+        const replies = await db.feedComment.findMany({
+          where: { postId, status: 'ACTIVE', parentId: { in: roots.map((r) => r.id) } },
+          select: commentSelect,
+          orderBy: { createdAt: 'asc' },
+        })
+        return [...roots.reverse(), ...replies]
+      }),
     ),
   ])
+  const meta = await commentMeta(user.id, latest.flat().map((c) => c.id))
   const likeCount = new Map(likes.map((r) => [r.postId, r._count]))
   const commentCount = new Map(comments.map((r) => [r.postId, r._count]))
   const liked = new Set(mine.map((r) => r.postId))
   const items = posts.map((post, index) => ({
     id: post.id,
     body: post.body,
+    imageUrl: imageUrlOf(post),
     audience: post.audience,
     department: post.department,
     pinned: post.pinned,
@@ -154,7 +207,7 @@ export async function listFeed(request: FastifyRequest, rawQuery: unknown) {
     likeCount: likeCount.get(post.id) ?? 0,
     commentCount: commentCount.get(post.id) ?? 0,
     likedByMe: liked.has(post.id),
-    latestComments: (latest[index] ?? []).reverse().map((c) => toComment(user, c, post)),
+    latestComments: (latest[index] ?? []).map((c) => toComment(user, c, post, meta)),
     canArchive: post.authorId === user.id || hasRole(user, 'BOARD'),
     canPin: hasRole(user, 'BOARD'),
     canModerate: canModerate(user, post),
@@ -175,8 +228,16 @@ export async function createPost(request: FastifyRequest, rawInput: unknown) {
   } else if (!hasRole(user, 'BOARD')) {
     throw forbidden('Chỉ Ban Chủ nhiệm đăng được cho toàn CLB.')
   }
+  if (input.imageFileId) {
+    // Ảnh phải do chính người đăng tải lên với mục đích FEED_IMAGE.
+    const file = await db.storedFile.findFirst({
+      where: { id: input.imageFileId, uploadedById: user.id, purpose: 'FEED_IMAGE' },
+      select: { id: true },
+    })
+    if (!file) throw new AppError(422, 'validation', 'Ảnh đính kèm không hợp lệ. Hãy tải ảnh lên lại.')
+  }
   const post = await db.feedPost.create({
-    data: { authorId: user.id, audience: input.audience, departmentId, body: input.body },
+    data: { authorId: user.id, audience: input.audience, departmentId, body: input.body, imageFileId: input.imageFileId ?? null },
     select: { id: true },
   })
   await feedAudit(request, AUDIT_ACTIONS.FEED_POST_CREATE, 'FEED_POST', post.id, { audience: input.audience, departmentId })
@@ -227,23 +288,57 @@ export async function listComments(request: FastifyRequest, id: string, rawQuery
   const user = currentUser(request)
   const query = pageQuery.parse(rawQuery)
   const post = await loadVisible(user, id)
-  const where = { postId: id, status: 'ACTIVE' as const }
+  const where: Prisma.FeedCommentWhereInput = { postId: id, ...VISIBLE_COMMENT }
   const [rows, total] = await db.$transaction([
     db.feedComment.findMany({ where, select: commentSelect, orderBy: { createdAt: 'asc' }, ...pageArgs(query) }),
     db.feedComment.count({ where }),
   ])
-  return toPage(rows.map((row) => toComment(user, row, post)), total, query)
+  const meta = await commentMeta(user.id, rows.map((r) => r.id))
+  return toPage(rows.map((row) => toComment(user, row, post, meta)), total, query)
 }
 
 export async function createComment(request: FastifyRequest, id: string, rawInput: unknown) {
   const user = currentUser(request)
   const input = createCommentSchema.parse(rawInput)
   const post = await loadVisible(user, id)
+  // Chỉ một cấp: trả lời một trả lời thì gắn vào bình luận gốc.
+  let parentId: string | null = null
+  if (input.parentId) {
+    const parent = await db.feedComment.findFirst({
+      where: { id: input.parentId, postId: id, ...VISIBLE_COMMENT },
+      select: { id: true, parentId: true },
+    })
+    if (!parent) throw notFound('Không tìm thấy bình luận để trả lời.')
+    parentId = parent.parentId ?? parent.id
+  }
   const row = await db.feedComment.create({
-    data: { postId: id, authorId: user.id, body: input.body },
+    data: { postId: id, authorId: user.id, body: input.body, parentId },
     select: commentSelect,
   })
-  return toComment(user, row, post)
+  return toComment(user, row, post, { counts: new Map(), mine: new Set() })
+}
+
+/** Thích bình luận là bật/tắt, như thích bài. */
+export async function toggleCommentLike(request: FastifyRequest, id: string) {
+  const user = currentUser(request)
+  const comment = await db.feedComment.findFirst({ where: { id, status: 'ACTIVE', post: visibleWhere(user) }, select: { id: true } })
+  if (!comment) throw notFound()
+  const removed = await db.feedCommentLike.deleteMany({ where: { commentId: id, userId: user.id } })
+  if (removed.count === 0) {
+    await db.feedCommentLike.create({ data: { commentId: id, userId: user.id } }).catch((error) => {
+      if (!(error instanceof Prisma.PrismaClientKnownRequestError && error.code === 'P2002')) throw error
+    })
+  }
+  const likeCount = await db.feedCommentLike.count({ where: { commentId: id, user: ACTIVE_USER } })
+  return { liked: removed.count === 0, likeCount }
+}
+
+/** Ảnh đính kèm bài: cùng phạm vi xem với bài, ngoài phạm vi 404. */
+export async function sendPostImage(context: FilesContext, request: FastifyRequest, reply: FastifyReply, id: string) {
+  const user = currentUser(request)
+  const post = await db.feedPost.findFirst({ where: { id, ...visibleWhere(user) }, select: { imageFileId: true } })
+  if (!post?.imageFileId) throw notFound()
+  return sendStoredFile(context, reply, { id: post.imageFileId, purpose: 'FEED_IMAGE' }, 'private, max-age=300')
 }
 
 export async function hideComment(request: FastifyRequest, id: string) {

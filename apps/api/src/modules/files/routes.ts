@@ -51,10 +51,10 @@ export function filesRoutes(context: FilesContext) {
       return sendStoredFile(context, reply, { id, visibility: 'PUBLIC' }, 'public, max-age=86400')
     })
 
-    // Ảnh đại diện chỉ hiện trong nội bộ (MEM-10). Tài liệu (DOCUMENT) không tải ở đây mà qua D4.
+    // Ảnh đại diện và ảnh bìa chỉ hiện trong nội bộ (MEM-10). Tài liệu (DOCUMENT) không tải ở đây mà qua D4; ảnh bảng tin có đường riêng.
     app.get('/portal/files/:id', { preHandler: requireAuth }, async (request, reply) => {
       const { id } = fileParamsSchema.parse(request.params)
-      return sendStoredFile(context, reply, { id, purpose: 'AVATAR', visibility: 'INTERNAL' }, 'private, max-age=300')
+      return sendStoredFile(context, reply, { id, purpose: { in: ['AVATAR', 'COVER'] }, visibility: 'INTERNAL' }, 'private, max-age=300')
     })
   }
 }

@@ -939,7 +939,7 @@ model ExportFile {
   @@map("export_files")
 }
 
-// MODELS — BẢNG TIN (docs/08-feed.md)
+// MODELS — BẢNG TIN (docs/09-feed.md)
 
 enum FeedAudience {
   ALL
