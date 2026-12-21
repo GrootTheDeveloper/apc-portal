@@ -34,9 +34,11 @@ const ALLOWED_TYPES: Record<FilePurpose, readonly string[]> = {
   CONTENT_IMAGE: IMAGE_TYPES,
   AVATAR: IMAGE_TYPES,
   DOCUMENT: DOCUMENT_TYPES,
+  COVER: IMAGE_TYPES,
+  FEED_IMAGE: IMAGE_TYPES,
 }
 
-export const uploadPurposeSchema = z.enum(['CONTENT_IMAGE', 'AVATAR', 'DOCUMENT'])
+export const uploadPurposeSchema = z.enum(['CONTENT_IMAGE', 'AVATAR', 'DOCUMENT', 'COVER', 'FEED_IMAGE'])
 export const fileParamsSchema = z.object({ id: z.string().min(1).max(64) })
 
 export type FilesContext = { storage: FileStorage; scanner: FileScanner }
@@ -46,7 +48,7 @@ export const invalidFile = (message: string) => new AppError(422, 'validation', 
 
 /**
  * Server quyết định phạm vi, không nhận từ client. Chỉ ảnh nội dung do DEPARTMENT_MANAGER/BOARD tải lên mới PUBLIC;
- * AVATAR luôn INTERNAL (MEM-10), DOCUMENT luôn INTERNAL.
+ * AVATAR luôn INTERNAL (MEM-10); DOCUMENT, COVER, FEED_IMAGE luôn INTERNAL.
  */
 export function decideVisibility(user: AuthUser, purpose: FilePurpose): FileVisibility {
   const canPublish = hasRole(user, 'DEPARTMENT_MANAGER') || hasRole(user, 'BOARD')

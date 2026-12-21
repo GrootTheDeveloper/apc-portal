@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 
 import { ADMIN_ROLES, hasAnyRole, hasRole, type Me, type RoleGrant } from './auth'
-import { ADMIN_MENU, ADMIN_RAIL, type MenuGroup, menuPages, PORTAL_MENU, PORTAL_RAIL, visibleMenu } from './menu'
+import { ADMIN_MENU, ADMIN_RAIL, type MenuGroup, menuPages, PORTAL_ACCOUNT, PORTAL_BOTTOM, PORTAL_MENU, PORTAL_TABS, visibleMenu } from './menu'
 
 // Giống /auth/me: luôn có MEMBER kèm ban của người dùng.
 const person = (roles: RoleGrant[]): Me => ({
@@ -77,11 +77,15 @@ describe('admin menu by role (Sitemap mục 10)', () => {
 })
 
 describe('rail', () => {
-  it('puts every menu item in exactly one section', () => {
-    for (const [rail, menu] of [[ADMIN_RAIL, ADMIN_MENU], [PORTAL_RAIL, PORTAL_MENU]] as const) {
-      const items = menu.flatMap((group) => group.items.map((item) => item.to))
-      expect(rail.flatMap((section) => section.paths).sort()).toEqual(items.sort())
-    }
+  it('puts every admin menu item in exactly one section', () => {
+    const items = ADMIN_MENU.flatMap((group) => group.items.map((item) => item.to))
+    expect(ADMIN_RAIL.flatMap((section) => section.paths).sort()).toEqual(items.sort())
+  })
+
+  it('reaches every portal page from the tabs or the account menu, exactly once', () => {
+    const items = PORTAL_MENU.flatMap((group) => group.items.map((item) => item.to))
+    expect([...PORTAL_TABS.map((tab) => tab.to), ...PORTAL_ACCOUNT.flatMap((group) => group.paths)].sort()).toEqual(items.sort())
+    for (const tab of PORTAL_BOTTOM) expect(items).toContain(tab.to)
   })
 })
 
