@@ -200,9 +200,9 @@ Don't
 - Modal/dialog and toast styles are not defined.
 - `tailwind.config.cjs` keeps temporary aliases for the v01 tokens (`on-surface`, `surface-container-*`, `outline-variant`, `font-headline-*`, `rounded-apc`…) so pages written before v02 still render in the new palette. New code uses the v02 tokens; remove the aliases once no file uses them.
 
-## Khu quản trị và portal (`/admin/*`, `/portal/*`)
+## Khu quản trị (`/admin/*`)
 
-Hai khu này là công cụ làm việc: dày thông tin, vào thẳng việc. Phần này **thay** các quy tắc tiêu đề lớn, mảng màu, phím bấm nổi ở trên.
+Khu này là công cụ làm việc: dày thông tin, vào thẳng việc. Phần này **thay** các quy tắc tiêu đề lớn, mảng màu, phím bấm nổi ở trên.
 
 **Khung** (`AreaLayout`): không có header và footer của trang web. Thanh icon dọc theo phân hệ; một hàng trên cùng gồm tìm nhanh, tab của phân hệ, tài khoản; nội dung rộng hết màn hình. Trang con **không** tự đặt breadcrumb, link "← Quay lại", `max-w-*`, `mx-auto`, `px-gutter`, `py-*` ở `<main>`.
 
@@ -227,3 +227,15 @@ Hai khu này là công cụ làm việc: dày thông tin, vào thẳng việc. P
 **Trạng thái**: `.admin-badge` kèm `-blue` (đang chạy, thành công), `-gold` (chờ, nháp), `-red` (lỗi, khóa, từ chối, hủy), `-ink` (đã chấp nhận), không hậu tố (đã đóng, lưu trữ). Thông báo: `.admin-note` (thành công), `.admin-note-red`, `.admin-note-gold`.
 
 Nút, ô nhập, nhãn, pill chung tự thu gọn trong `.admin-area` (`src/index.css`), không đặt cỡ riêng ở từng trang. Không viền đen 2px, không bo góc lớn, không đổ bóng.
+
+## Khu thành viên (`/portal/*`)
+
+Chỗ của từng thành viên, không phải công cụ quản lý: thoáng, có hình, có dấu ấn cá nhân. Dùng chung nút, ô nhập, bảng, modal với khu quản trị; khác ở khung và nhịp.
+
+**Khung** (`PortalLayout`): logo, hàng tab ngang (Bảng tin, Sự kiện, Hành trình, Ban của tôi, Thành viên, Thẻ của tôi), menu cá nhân dưới ảnh đại diện cho các trang còn lại; điện thoại đổi hàng tab thành thanh dưới. Nội dung rộng tối đa 1280px, trang không tự đặt lề. Thêm trang: khai báo ở `PORTAL_MENU` rồi đưa vào `PORTAL_TABS` hoặc `PORTAL_ACCOUNT`.
+
+**Khối**: `.portal-card` (nền trắng, viền 1px, bo 8px), cách nhau 16px; tiêu đề khối `.portal-h2` (14px, đậm, in hoa, chữ phụ). Bố cục thường là cột chính co giãn và cột phải tối đa 320 đến 380px.
+
+**Màu len lỏi, không tràn**: nền luôn trắng. Mảng đặc chỉ dùng cho điểm nhấn của trang: khối sự kiện tiếp theo (navy), ô số liệu (xanh, vàng), đầu trang ban (xanh), thẻ thành viên. Mỗi màn một nút đỏ.
+
+**Người**: luôn dùng `PersonAvatar`; chưa có ảnh thì chữ cái đầu của tên gọi trên nền xanh, vàng hoặc đỏ nhạt.

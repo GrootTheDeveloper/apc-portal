@@ -316,7 +316,7 @@ Người có vai trò quản lý thấy thêm lối vào **Quản trị**. `TECH
 
 | Mã trang | Tên trang | Route chuẩn | Phạm vi | Truy vết |
 | --- | --- | --- | --- | --- |
-| `PAGE-MEM-01` | Dashboard thành viên | `/portal` | `OWN` | `FLOW-10`, `FLOW-12`, `MEM-01` |
+| `PAGE-MEM-01` | Trang đầu portal: chuyển sang Bảng tin | `/portal` | `OWN` | `FLOW-10`, `FLOW-12`, `MEM-01` |
 | `PAGE-MEM-02` | Danh sách thông báo nội bộ | `/portal/announcements` | Theo vai trò hoặc ban được chọn | `FLOW-12`, `FLOW-17`, `CMS-05` |
 | `PAGE-MEM-03` | Chi tiết thông báo nội bộ | `/portal/announcements/[id]` | Theo vai trò hoặc ban được chọn | `FLOW-12`, `FLOW-17`, `CMS-05` |
 | `PAGE-MEM-04` | Danh sách và lịch sự kiện | `/portal/events` | Sự kiện công khai và nội bộ được cấp quyền | `FLOW-12`, `FLOW-14`, `PUB-04`, `EVT-03` |
@@ -328,7 +328,9 @@ Người có vai trò quản lý thấy thêm lối vào **Quản trị**. `TECH
 | `PAGE-MEM-10` | Hồ sơ danh bạ thành viên | `/portal/members/[id]` | Các trường được phép trong danh bạ | `MEM-06`, `MEM-10`, `DATA-02` |
 | `PAGE-MEM-11` | Hồ sơ của tôi | `/portal/profile` | `OWN` | `FLOW-12`, `MEM-02`, `MEM-03` |
 | `PAGE-MEM-12` | Quyền riêng tư và đồng ý công khai | `/portal/privacy` | `OWN` | `FLOW-12`, `FLOW-28`, `MEM-12`, `DATA-07` |
-| `PAGE-MEM-18` | Thẻ thành viên: mặt trước, QR, đổi mã chia sẻ | `/portal/card` | `OWN` | `MEM-12` |
+| `PAGE-MEM-19` | Thẻ của tôi: mặt trước, QR, tải ảnh thẻ, đổi mã chia sẻ | `/portal/card` | `OWN` | `MEM-12` |
+| `PAGE-MEM-20` | Hành trình: sự kiện tiếp theo, biểu đồ năm học, cột mốc | `/portal/journey` | `OWN` | `MEM-05`, `EVT-08` |
+| `PAGE-MEM-21` | Ban của tôi: bài đăng, việc của ban, thành viên | `/portal/department` | Ban của mình; BOARD xem mọi ban | Quyết định của trưởng dự án |
 | `PAGE-MEM-13` | Yêu cầu dữ liệu cá nhân | `/portal/data-requests` | `OWN` | `FLOW-28`, `DATA-06`, `DATA-10` |
 | `PAGE-MEM-14` | Tạo yêu cầu dữ liệu cá nhân | `/portal/data-requests/new` | `OWN` | `FLOW-28`, `DATA-06`, `DATA-09` |
 | `PAGE-MEM-15` | Chi tiết yêu cầu dữ liệu | `/portal/data-requests/[id]` | `OWN` | `FLOW-28`, `DATA-09`, `DATA-10` |
