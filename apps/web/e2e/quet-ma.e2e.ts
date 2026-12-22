@@ -188,6 +188,9 @@ test('buổi đã chốt: báo có đến, rút lại, gửi lại', async () =>
   await call('POST', `/admin/events/${id}/attendance/finalize`)
   await member.getByRole('button', { name: 'Mình có mặt!' }).click()
   await expect(member.getByRole('heading', { name: 'Buổi này đã chốt điểm danh' })).toBeVisible()
+  // Quét lại từ đầu sau khi chốt cũng thấy đúng màn này, không phải "mã chưa khớp".
+  await member.goto(`/check-in#${code}`)
+  await expect(member.getByRole('heading', { name: 'Buổi này đã chốt điểm danh' })).toBeVisible()
   await member.getByRole('link', { name: 'Báo ban tổ chức' }).click()
 
   await expect(member).toHaveURL(new RegExp(`/portal/events/${id}/appeal$`))

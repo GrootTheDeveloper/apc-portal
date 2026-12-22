@@ -21,7 +21,7 @@ let userIds: string[] = []
 let dept = ''
 let app: ReturnType<typeof buildApp>
 
-const call = (user: Key | null, method: 'GET' | 'POST', url: string, payload?: unknown) =>
+const call = (user: Key | null, method: 'GET' | 'POST' | 'PUT', url: string, payload?: unknown) =>
   app.inject({
     method,
     url,
@@ -29,11 +29,11 @@ const call = (user: Key | null, method: 'GET' | 'POST', url: string, payload?: u
     ...(payload === undefined ? {} : { payload: payload as object }),
   })
 const home = async (user: Key) => (await call(user, 'GET', '/portal/me/home')).json()
-const newEvent = (title: string, startAt: Date, data: { status?: 'PUBLISHED' | 'ENDED'; leadId?: string; audience?: 'PUBLIC' | 'DEPARTMENT' } = {}) =>
+const newEvent = (title: string, startAt: Date, data: { status?: 'PUBLISHED' | 'ENDED'; leadId?: string; audience?: 'PUBLIC' | 'DEPARTMENT'; capacity?: number } = {}) =>
   db.event.create({
     data: {
       title, slug: `${tag}-${randomUUID()}`, description: 'x', eventType: 'Workshop', audience: data.audience ?? 'PUBLIC', departmentId: dept, location: 'P.502',
-      createdById: users.manager.id, startAt, endAt: new Date(startAt.getTime() + HOUR), status: data.status ?? 'PUBLISHED',
+      createdById: users.manager.id, startAt, endAt: new Date(startAt.getTime() + HOUR), status: data.status ?? 'PUBLISHED', capacity: data.capacity ?? null,
       ...(data.leadId ? { organizers: { create: { userId: data.leadId, label: 'Phụ trách', isLead: true } } } : {}),
     },
   })
@@ -108,6 +108,46 @@ describe('GET /portal/me/home', () => {
     expect((await home('manager')).tasks.find((task: { title: string }) => task.title === 'Đón khách')).toMatchObject({ noPhoto: [] })
   })
 
+  it('báo bận: khỏi giữ chỗ thì không đếm là đã giữ chỗ, thẻ mở buổi thôi hiện, không nằm trong danh sách không lên ảnh', async () => {
+    const event = await newEvent('Họp ban tối nay', new Date(Math.min(Date.now() + 60_000, endOfVnDay(new Date()).getTime())), { audience: 'DEPARTMENT', leadId: users.manager.id })
+    const row = await seat(event.id, users.member.id)
+    await db.departmentTask.create({ data: { eventId: event.id, assigneeId: users.manager.id, title: 'Quay clip', phase: 'DURING', createdById: users.manager.id } })
+    const noPhoto = async () => (await home('manager')).tasks.find((task: { title: string }) => task.title === 'Quay clip').noPhoto
+    expect((await home('manager')).hosting).toMatchObject({ id: event.id, registeredCount: null })
+    expect((await home('member')).next).toMatchObject({ id: event.id })
+    expect(await noPhoto()).toEqual(['Người member'])
+
+    await db.eventRegistration.update({ where: { id: row.id }, data: { busyReason: 'EXAM', busyAt: new Date() } })
+    expect((await home('member')).next).toBeNull()
+    expect(await noPhoto()).toEqual([])
+    // Báo bận mà rốt cuộc vẫn tới.
+    await db.eventRegistration.update({ where: { id: row.id }, data: { attendanceStatus: 'PRESENT' } })
+    expect((await home('member')).next).toMatchObject({ id: event.id })
+    expect(await noPhoto()).toEqual(['Người member'])
+
+    await db.event.update({ where: { id: event.id }, data: { capacity: 5 } })
+    expect((await home('manager')).hosting).toMatchObject({ registeredCount: 1 })
+    await db.event.update({ where: { id: event.id }, data: { attendanceFinalizedAt: new Date(), status: 'ARCHIVED' } })
+  })
+
+  it('việc tự đánh dấu hiện tới khi sự kiện có dữ liệu đó, không đánh dấu tay được; chữ "cảnh" không tính là ảnh', async () => {
+    const event = await newEvent('Buổi có tin', new Date(Date.now() + 2 * DAY))
+    await seat(event.id, users.other.id, { noPhoto: true })
+    const task = (title: string, auto?: 'SHOW_CODE' | 'RECAP_POST') =>
+      db.departmentTask.create({ data: { eventId: event.id, assigneeId: users.manager.id, title, phase: 'AFTER', auto: auto ?? null, dueAt: new Date(Date.now() - DAY), createdById: users.manager.id } })
+    const recap = await task('Viết tin tổng kết', 'RECAP_POST')
+    const code = await task('Chiếu mã điểm danh', 'SHOW_CODE')
+    const scene = await task('Dựng phông cảnh')
+    const mine = async () => (await home('manager')).tasks as { id: string; auto: boolean; noPhoto: string[] }[]
+    const find = async (id: string) => (await mine()).find((row) => row.id === id)
+    expect(await find(recap.id)).toMatchObject({ auto: true, noPhoto: ['Người other'] })
+    expect(await find(scene.id)).toMatchObject({ auto: false, noPhoto: [] })
+    expect(await find(code.id)).toBeDefined()
+    await db.event.update({ where: { id: event.id }, data: { checkInOpenedAt: new Date() } })
+    expect(await find(code.id)).toBeUndefined()
+    expect((await call('manager', 'POST', `/portal/department/tasks/${recap.id}/done`, { done: true })).statusCode).toBe(404)
+  })
+
   it('sự kiện nội bộ của ban không lộ cho người ngoài ban', async () => {
     const event = await newEvent('Họp ban', new Date(Date.now() + HOUR), { audience: 'DEPARTMENT' })
     const has = async (key: Key) => (await home(key)).upcoming.some((row: { id: string }) => row.id === event.id)
@@ -140,6 +180,14 @@ describe('POST /portal/me/onboarding', () => {
     expect(await consent()).toBe(false)
     await db.user.update({ where: { id: users.newbie.id }, data: { avatarUrl: '/a.png', phoneNumber: '0900000000', skills: ['Git'] } })
     expect((await home('newbie')).onboarding).toBeNull()
+  })
+
+  it('đã bật đăng ảnh ở trang Quyền riêng tư thì thẻ thôi hỏi lại', async () => {
+    await db.user.update({ where: { id: users.newbie.id }, data: { onboarding: { steps: [] }, avatarUrl: null } })
+    await db.consentRecord.deleteMany({ where: { subjectId: users.newbie.id } })
+    expect((await home('newbie')).onboarding).toMatchObject({ mediaAnswered: false })
+    expect((await call('newbie', 'PUT', '/portal/privacy/consents', { purpose: 'EVENT_MEDIA', granted: true })).statusCode).toBe(200)
+    expect((await home('newbie')).onboarding).toMatchObject({ mediaAnswered: true })
   })
 
   it('từ chối: 401, bước lạ 422, người không có thẻ 409', async () => {

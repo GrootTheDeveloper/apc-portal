@@ -70,7 +70,7 @@ export function AdminDocumentDetailPage() {
   return (
     <main>
       <Seo title={document?.title ?? 'Tài liệu'} description="Quản lý tài liệu nội bộ APC." path={`/admin/documents/${id}`} robots="noindex, nofollow" />
-      <AsyncState loading={detail.loading || versions.loading} skeleton="record" error={detail.error ?? versions.error} empty={!document} emptyText="Không tìm thấy tài liệu." onRetry={reload}>
+      <AsyncState loading={detail.loading || versions.loading} skeleton="record" error={detail.error ?? versions.error} empty={!document} emptyText="Tụi mình không tìm thấy tài liệu này." onRetry={reload}>
         {document && (
           <div className="person-box">
             <ModalTitle>{document.title}</ModalTitle>
@@ -144,7 +144,7 @@ export function AdminDocumentDetailPage() {
                   Khôi phục
                 </Button>
               ) : (
-                <p className="text-muted">Đã cất quá 30 ngày nên không lấy lại được nữa.</p>
+                <p className="text-muted">Tài liệu này đã cất quá 30 ngày nên không lấy lại được nữa.</p>
               )}
             </div>
             <div className="admin-actions">

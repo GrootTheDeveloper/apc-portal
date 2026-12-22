@@ -361,7 +361,7 @@ describe('T5: Quản lý thành viên (FLOW-13, RP-08, QĐ-3, QĐ-8)', () => {
         reason: 'Đổi trùng MSSV',
       })
       expect(res.statusCode).toBe(409)
-      expect(res.json()).toMatchObject({ field: 'studentId', message: 'MSSV này đã có trong CLB.' })
+      expect(res.json()).toMatchObject({ field: 'studentId', message: 'MSSV này đã có trong CLB rồi, bạn kiểm tra lại nhé.' })
     })
 
     it('sửa hồ sơ: lưu đủ ô, số Zalo về 10 số; nhật ký chỉ ghi tên ô', async () => {

@@ -31,7 +31,7 @@ export const STATE_CHIP: Record<JourneyItem['state'], { label: string; tone: str
   ABSENT: { label: 'Vắng', tone: 'bg-soft text-muted' },
 }
 
-export const placeOf = ({ location, isOnline }: Pick<JourneyItem, 'location' | 'isOnline'>) => location || (isOnline ? 'Trực tuyến' : 'Chưa có địa điểm')
+export const placeOf = ({ location, isOnline }: Pick<JourneyItem, 'location' | 'isOnline'>) => location || (isOnline ? 'Online' : 'Chưa có địa điểm')
 
 /** Các năm có trong hành trình, mới nhất trước; năm học hiện tại và năm đang xem luôn có mặt. */
 export const journeyYears = (items: readonly JourneyItem[], selected: number, now = new Date()) =>

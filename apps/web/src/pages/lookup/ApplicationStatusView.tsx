@@ -245,7 +245,7 @@ function InterviewActions({ app, interview, fanpage }: { app: ApplicationResult;
 
   // Web không tự nhận lời xin đổi giờ: chép sẵn tin rồi mở fanpage để hai bên thống nhất giờ khác.
   async function copyRequest() {
-    const text = `Chào APC, mình là ${app.applicantName}, mã đơn ${formatCode(app.profileCode)}. Mình có hẹn phỏng vấn lúc ${formatTime(interview.startAt)} ${formatDay(interview.startAt)} nhưng bận giờ đó. Tụi bạn đổi giúp mình sang giờ khác được không?`
+    const text = `Chào APC, mình là ${app.applicantName}, mã đơn ${formatCode(app.profileCode)}. Mình có hẹn phỏng vấn lúc ${formatTime(interview.startAt)} ${formatDay(interview.startAt)} nhưng bận giờ đó. Các bạn đổi giúp mình sang giờ khác được không?`
     toast((await copyText(text)) ? 'Đã chép sẵn tin nhắn, bạn dán vào khung chat nhé' : 'Bạn nhắn tụi mình tên, mã đơn và giờ bạn rảnh nhé')
   }
 
@@ -303,6 +303,8 @@ function Offer({ app, credentials, onChange, onReload }: Omit<Props, 'fanpage'>)
     } catch (caught) {
       setError(caught instanceof ApiError ? caught.message : 'Tụi mình chưa ghi được câu trả lời, bạn thử lại nhé.')
       setPending(false)
+      // 409: đơn vừa đổi ở nơi khác (hết hạn, đã trả lời), tra lại để hiện đúng màn.
+      if (caught instanceof ApiError && caught.status === 409) onReload()
     }
   }
 

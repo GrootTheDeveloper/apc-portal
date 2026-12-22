@@ -31,7 +31,7 @@ export const checkInSelect = {
 /** Vì sao chưa điểm danh bằng mã được; null là được. */
 export function checkInBlocked(event: Prisma.EventGetPayload<{ select: typeof checkInSelect }>, now = new Date()): string | null {
   const { opensAt, closesAt } = checkInWindow(event)
-  if (event.status !== 'PUBLISHED' && event.status !== 'ENDED') return 'Buổi này không điểm danh bằng mã được.'
+  if (event.status !== 'PUBLISHED' && event.status !== 'ENDED') return 'Buổi này chưa công bố, đã hủy hoặc đã lưu trữ nên không điểm danh bằng mã được.'
   if (event.attendanceFinalizedAt) return 'Buổi này đã chốt điểm danh nên mã không còn dùng được.'
   if (event.postponedAt) return 'Buổi này đang hoãn nên chưa mở điểm danh.'
   if (now < opensAt) return `Mã điểm danh mở từ ${formatVnDateTime(opensAt)}. Bạn quay lại lúc đó nhé.`
@@ -59,7 +59,8 @@ async function ensureCode(request: FastifyRequest, eventId: string) {
           metadata: { opened: true },
         })
       }
-      return (await db.event.findUnique({ where: { id: eventId }, select: { checkInCode: true } }))?.checkInCode ?? null
+      const event = await db.event.findUnique({ where: { id: eventId }, select: { checkInCode: true, attendanceFinalizedAt: true } })
+      return event?.attendanceFinalizedAt ? null : (event?.checkInCode ?? null)
     } catch (error) {
       // Trùng mã của buổi khác thì thử số khác.
       if ((error as { code?: string }).code !== 'P2002') throw error
@@ -71,7 +72,7 @@ async function ensureCode(request: FastifyRequest, eventId: string) {
 /** Mở mã để chiếu. Mã đứng sau dấu # trong link nên không tới máy chủ, không vào log. */
 export async function openCheckIn(request: FastifyRequest, eventId: string, webUrl: string) {
   const event = await db.event.findUnique({ where: { id: eventId }, select: { title: true, ...checkInSelect } })
-  if (!event) throw notFound('Không tìm thấy sự kiện.')
+  if (!event) throw notFound('Tụi mình không tìm thấy buổi này.')
   const blocked = checkInBlocked(event)
   if (blocked) throw conflict(blocked)
   const code = await ensureCode(request, eventId)
@@ -102,7 +103,7 @@ export async function getCheckInScreen(eventId: string) {
       select: { user: { select: { fullName: true, avatarUrl: true } }, guestFullName: true },
     }),
   ])
-  if (!event) throw notFound('Không tìm thấy sự kiện.')
+  if (!event) throw notFound('Tụi mình không tìm thấy buổi này.')
   return {
     open: event.checkInCode !== null && checkInBlocked(event) === null,
     present: count,

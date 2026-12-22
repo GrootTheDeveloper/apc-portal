@@ -11,6 +11,7 @@ export const NOTICE_REFS = {
   DATA_REQUEST_DONE: 'DATA_REQUEST',
   TASK_ASSIGNED: 'DEPARTMENT_TASK',
   APPEAL_ANSWERED: 'EVENT',
+  HANDOVER_ASSIGNED: 'HANDOVER',
 } as const
 
 export type NoticeType = keyof typeof NOTICE_REFS

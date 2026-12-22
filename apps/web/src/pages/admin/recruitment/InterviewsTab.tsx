@@ -69,6 +69,7 @@ export function InterviewsTab({ round, list, reload }: RecruitmentTabProps) {
   const upcoming = items.filter(({ status, endAt }) => status === 'SCHEDULED' && new Date(endAt) > now)
   const done = items.filter((item) => !upcoming.includes(item))
   const waiting = list.items.filter(({ status, decision, interview }) => !decision && ['NEW', 'REVIEWING', 'INTERVIEW'].includes(status) && interview?.status !== 'SCHEDULED')
+  const shifts = myShifts(items, user?.id, now)
   const close = () => setDialog(null)
 
   function refresh() {
@@ -92,21 +93,28 @@ export function InterviewsTab({ round, list, reload }: RecruitmentTabProps) {
     }
   }
 
-  const rowProps = { roundId: round.id, onSent: refresh, onFail: setError, onReschedule: (interview: InterviewItem) => setDialog({ kind: 'reschedule', interview }) }
+  /** Chưa ghi lại được là đã nhắn thường vì giờ vừa đổi, nên lấy luôn lịch mới. */
+  function failed(message: string) {
+    setError(message)
+    schedule.reload()
+  }
+
+  const rowProps = { roundId: round.id, onSent: refresh, onFail: failed, onReschedule: (interview: InterviewItem) => setDialog({ kind: 'reschedule', interview }) }
 
   return (
     <>
       <RecruitmentHead
         action={
           waiting.length > 0 && (
-            <Button type="button" onClick={() => setDialog({ kind: 'schedule', ids: waiting.map(({ id }) => id), pick: true })}>
+            // Điện thoại đã có nút đỏ Mở đơn ở ca của mình.
+            <Button type="button" className={shifts.length > 0 ? 'max-md:!bg-apc-blue' : ''} onClick={() => setDialog({ kind: 'schedule', ids: waiting.map(({ id }) => id), pick: true })}>
               <Icon name="event" className="text-[20px]" />
               Hẹn phỏng vấn
             </Button>
           )
         }
       />
-      <MyShifts roundId={round.id} days={myShifts(items, user?.id, now)} viewerId={user?.id} now={now} />
+      <MyShifts roundId={round.id} days={shifts} viewerId={user?.id} now={now} />
       <RoundStrip round={round} accepted={list.items.filter((item) => columnOf(item) === 'accepted').length} wholeRound={list.wholeRound} canEdit={isBoard} />
       {error && (
         <p role="alert" className="admin-note admin-note-red">

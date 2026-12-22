@@ -4,7 +4,7 @@ import { ApiError } from './api'
 import { fieldErrors, pathErrors, withoutFields } from './formErrors'
 
 it('groups 422 issues by field and ignores other errors', () => {
-  const error = new ApiError(422, 'validation', 'Dữ liệu không hợp lệ.', [
+  const error = new ApiError(422, 'validation', 'Có phần chưa đúng, bạn xem lại giúp tụi mình nhé.', [
     { path: ['newPassword'], message: 'Mật khẩu phải có ít nhất 15 ký tự.' },
     { path: ['newPassword'], message: 'Mật khẩu quá phổ biến.' },
     { path: ['confirmPassword'], message: 'Mật khẩu nhập lại không khớp.' },
@@ -19,11 +19,11 @@ it('groups 422 issues by field and ignores other errors', () => {
 
 it('keeps the full path of nested fields and maps a 409 that names its field', () => {
   const nested = new ApiError(422, 'validation', 'x', [
-    { path: ['questions', 1, 'label'], message: 'Không được để trống.' },
-    { path: ['questions', 2, 'label'], message: 'Không được để trống.' },
+    { path: ['questions', 1, 'label'], message: 'Phần này còn trống, bạn điền giúp nhé.' },
+    { path: ['questions', 2, 'label'], message: 'Phần này còn trống, bạn điền giúp nhé.' },
   ])
-  expect(pathErrors(nested)).toEqual({ 'questions.1.label': ['Không được để trống.'], 'questions.2.label': ['Không được để trống.'] })
-  expect(fieldErrors(nested)).toEqual({ questions: ['Không được để trống.'] })
+  expect(pathErrors(nested)).toEqual({ 'questions.1.label': ['Phần này còn trống, bạn điền giúp nhé.'], 'questions.2.label': ['Phần này còn trống, bạn điền giúp nhé.'] })
+  expect(fieldErrors(nested)).toEqual({ questions: ['Phần này còn trống, bạn điền giúp nhé.'] })
 
   const duplicate = new ApiError(409, 'conflict', 'Mã số sinh viên đã tồn tại.', [], { field: 'studentId' })
   expect(fieldErrors(duplicate)).toEqual({ studentId: ['Mã số sinh viên đã tồn tại.'] })

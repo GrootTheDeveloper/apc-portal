@@ -285,6 +285,53 @@ describe('B3: Xác thực 2 lớp (TOTP & Recovery Codes)', () => {
     expect(await db.twoFactorRecoveryCode.findMany({ where: { userId: boardUserId }, orderBy: { id: 'asc' } })).toEqual(before)
   })
 
+  it('3f. Mới qua mật khẩu, chưa nhập mã: mọi API ngoài bước 2 lớp đều 403', async () => {
+    const login = await app.inject({ method: 'POST', url: '/auth/login', headers: { origin: config.WEB_URL }, body: { username: `board_${tag}`, password: testPassword } })
+    const cookies = { [SESSION_COOKIE]: login.cookies.find((c) => c.name === SESSION_COOKIE)?.value ?? '' }
+    for (const url of ['/portal/members', '/portal/documents', '/portal/feed', '/portal/me/profile', '/admin/accounts']) {
+      expect((await app.inject({ method: 'GET', url, cookies })).statusCode, url).toBe(403)
+    }
+    expect((await app.inject({ method: 'GET', url: '/auth/me', cookies })).statusCode).toBe(200)
+    expect((await app.inject({ method: 'POST', url: '/auth/logout', cookies, headers: { origin: config.WEB_URL } })).statusCode).toBe(204)
+  })
+
+  it('3g. Vai đang chờ mà hết hạn hoặc bị thu hồi: đổi được mật khẩu, không còn bật được 2 lớp', async () => {
+    const user = await db.user.create({
+      data: { username: `het_han_${tag}`, email: `het_han_${tag}@apc.test`, fullName: 'Hết hạn', passwordHash: await hashPassword(testPassword), status: 'ACTIVE', mustChangePassword: false },
+    })
+    const role = await db.userRole.create({
+      data: { userId: user.id, role: 'BOARD', status: 'PENDING', startsAt: new Date(Date.now() - 60_000), expiresAt: new Date(Date.now() + 3_600_000), reason: 'test' },
+    })
+    const post = (url: string, cookie: string, body: object) =>
+      app.inject({ method: 'POST', url, headers: { origin: config.WEB_URL }, cookies: cookie ? { [SESSION_COOKIE]: cookie } : {}, body })
+    const signIn = async (password: string) => {
+      const res = await post('/auth/login', '', { username: user.username, password })
+      return { json: res.json(), cookie: res.cookies.find((c) => c.name === SESSION_COOKIE)?.value ?? '' }
+    }
+    try {
+      const pending = await signIn(testPassword)
+      expect(pending.json.twoFactor).toBe('setup')
+      const setup = await post('/auth/two-factor/setup', pending.cookie, { password: testPassword })
+      expect(setup.statusCode).toBe(200)
+
+      // Quét mã xong thì vai không còn hiệu lực: mã đúng cũng không bật được.
+      await db.userRole.update({ where: { id: role.id }, data: { expiresAt: new Date(Date.now() - 1000) } })
+      const code = new OTPAuth.TOTP({ algorithm: 'SHA1', digits: 6, period: 30, secret: OTPAuth.Secret.fromBase32(setup.json().manualKey) }).generate()
+      expect((await post('/auth/two-factor/confirm', pending.cookie, { code })).statusCode).toBe(403)
+      expect((await db.user.findUniqueOrThrow({ where: { id: user.id } })).totpEnabledAt).toBeNull()
+
+      const member = await signIn(testPassword)
+      expect(member.json).toMatchObject({ twoFactor: null, twoFactorVerified: true, privilegedRole: null })
+      const next = 'mot cau hoan toan khac nha'
+      expect((await post('/auth/change-password', member.cookie, { currentPassword: testPassword, newPassword: next, confirmPassword: next })).statusCode).toBe(204)
+    } finally {
+      await db.auditLog.deleteMany({ where: { OR: [{ actorId: user.id }, { targetId: user.id }] } })
+      await db.session.deleteMany({ where: { userId: user.id } })
+      await db.userRole.deleteMany({ where: { userId: user.id } })
+      await db.user.delete({ where: { id: user.id } })
+    }
+  })
+
   it('3c. Không có phiên: các API 2 lớp trả 401', async () => {
     for (const url of ['/auth/two-factor/setup', '/auth/two-factor/confirm', '/auth/two-factor/verify', '/auth/two-factor/recovery-codes']) {
       const res = await app.inject({ method: 'POST', url, headers: { origin: config.WEB_URL }, body: { code: '123456', password: 'x' } })
@@ -330,7 +377,7 @@ describe('B3: Xác thực 2 lớp (TOTP & Recovery Codes)', () => {
       body: { code: validCode },
     })
     expect(verifyRes.statusCode).toBe(200)
-    expect(verifyRes.json().success).toBe(true)
+    expect(verifyRes.json()).toMatchObject({ twoFactor: null, twoFactorVerified: true })
 
     // Sau khi nhập mã: có quyền BOARD đầy đủ!
     const meAfter = await app.inject({
@@ -340,17 +387,21 @@ describe('B3: Xác thực 2 lớp (TOTP & Recovery Codes)', () => {
     })
     expect(meAfter.json().roles.some((r: any) => r.role === 'BOARD')).toBe(true)
     expect(meAfter.json().twoFactorVerified).toBe(true)
-    expect(verifyRes.json().me).toEqual(meAfter.json())
+    expect(verifyRes.json()).toEqual(meAfter.json())
 
-    // Dùng lại CÙNG MÃ 6 SỐ đó lần thứ 2: bị từ chối chống replay (422)
-    const replayRes = await app.inject({
-      method: 'POST',
-      url: '/auth/two-factor/verify',
-      headers: { origin: config.WEB_URL },
-      cookies: { [SESSION_COOKIE]: newCookie },
-      body: { code: validCode },
+    // Cùng phiên gửi lại (lần trước mạng rớt lúc trả lời): coi như xong, không báo sai.
+    const resend = (cookie: string) =>
+      app.inject({ method: 'POST', url: '/auth/two-factor/verify', headers: { origin: config.WEB_URL }, cookies: { [SESSION_COOKIE]: cookie }, remoteAddress: '10.21.0.1', body: { code: validCode } })
+    expect((await resend(newCookie)).statusCode).toBe(200)
+
+    // Phiên KHÁC dùng lại cùng mã: bị từ chối chống replay (422), nhưng mã đúng nên không tính lượt sai.
+    const other = await app.inject({ method: 'POST', url: '/auth/login', headers: { origin: config.WEB_URL }, body: { username: `board_${tag}`, password: testPassword } })
+    const otherCookie = other.cookies.find((c) => c.name === SESSION_COOKIE)?.value ?? ''
+    for (let attempt = 0; attempt < 6; attempt++) expect((await resend(otherCookie)).statusCode).toBe(422)
+    expect(await db.user.findUniqueOrThrow({ where: { id: boardUserId }, select: { failedLoginAttempts: true, lockoutUntil: true } })).toEqual({
+      failedLoginAttempts: 0,
+      lockoutUntil: null,
     })
-    expect(replayRes.statusCode).toBe(422)
   })
 
   it('5. Đăng nhập bằng mã khôi phục một lần: đúng mã thì thành công; dùng lại lần 2 bị từ chối', async () => {
@@ -374,8 +425,7 @@ describe('B3: Xác thực 2 lớp (TOTP & Recovery Codes)', () => {
       body: { code: testRecoveryCode },
     })
     expect(verifyRes.statusCode).toBe(200)
-    expect(verifyRes.json().method).toBe('recovery_code')
-    expect(verifyRes.json().requireRegenerate).toBe(true)
+    expect(verifyRes.json().twoFactor).toBe('regenerate')
 
     // Sau khi dùng: phiên đã qua 2 lớp nhưng bắt buộc tạo bộ mã mới (FLOW-27)
     const meRes = await app.inject({
@@ -385,7 +435,7 @@ describe('B3: Xác thực 2 lớp (TOTP & Recovery Codes)', () => {
     })
     expect(meRes.json().twoFactorVerified).toBe(true)
     expect(meRes.json().twoFactor).toBe('regenerate')
-    expect(verifyRes.json().me).toEqual(meRes.json())
+    expect(verifyRes.json()).toEqual(meRes.json())
 
     // Dùng lại mã khôi phục đã qua sử dụng trên phiên khác: BỊ TỪ CHỐI
     const loginRes2 = await app.inject({
@@ -549,26 +599,17 @@ describe('B3: Xác thực 2 lớp (TOTP & Recovery Codes)', () => {
       expect((await send('/auth/two-factor/recovery-codes', cookie, { password: testPassword })).statusCode).toBe(429)
       // Dò mật khẩu bằng phiên đang mở để lại dấu vết, kể cả lượt bị chặn; không có chữ đã gõ.
       const logs = await db.auditLog.findMany({ where: { targetId: boardUserId, action: 'auth.two_factor_reset', result: 'FAILURE' }, orderBy: { createdAt: 'desc' }, take: 6 })
-      expect(logs.map((log) => log.reason)).toEqual(['Tài khoản đang bị chặn tạm thời', 'Sai mật khẩu khi hỏi lại, tài khoản bị chặn 15 phút', ...Array(4).fill('Sai mật khẩu khi hỏi lại')])
+      expect(logs.map((log) => log.reason)).toEqual(['Tài khoản đang bị chặn tạm thời', 'Sai mật khẩu khi được hỏi lại, đủ 5 lần nên tài khoản bị chặn 15 phút', ...Array(4).fill('Sai mật khẩu khi được hỏi lại')])
       expect(JSON.stringify(logs)).not.toContain('sai-mat-khau')
       await unlock()
     })
 
-    it('gửi lại mã vừa dùng nhiều lần thì bị từ chối nhưng không tính là lượt sai', async () => {
-      await unlock()
-      const { cookie } = await signIn()
-      const code = new OTPAuth.TOTP({ algorithm: 'SHA1', digits: 6, period: 30, secret: OTPAuth.Secret.fromBase32(manualKey) }).generate()
-      expect((await send('/auth/two-factor/verify', cookie, { code })).statusCode).toBe(200)
-      for (let attempt = 0; attempt < 6; attempt++) expect((await send('/auth/two-factor/verify', cookie, { code })).statusCode).toBe(422)
-      expect(await counter()).toEqual({ failedLoginAttempts: 0, lockoutUntil: null })
-    })
-
-    it('bấm tạo lại mã dự phòng hai lần cùng lúc: chỉ một bộ 10 mã còn dùng được', async () => {
+    it('bấm tạo lại mã dự phòng ba lần cùng lúc: chỉ một bộ 10 mã còn dùng được', async () => {
       await unlock()
       const { cookie } = await signIn()
       await db.session.updateMany({ where: { userId: boardUserId, revokedAt: null }, data: { twoFactorVerified: true } })
-      const both = await Promise.all([1, 2].map(() => send('/auth/two-factor/recovery-codes', cookie, { password: testPassword })))
-      expect(both.map((res) => res.statusCode)).toEqual([200, 200])
+      const both = await Promise.all([1, 2, 3].map(() => send('/auth/two-factor/recovery-codes', cookie, { password: testPassword })))
+      expect(both.map((res) => res.statusCode)).toEqual([200, 200, 200])
       expect(await db.twoFactorRecoveryCode.count({ where: { userId: boardUserId, usedAt: null } })).toBe(10)
     })
 

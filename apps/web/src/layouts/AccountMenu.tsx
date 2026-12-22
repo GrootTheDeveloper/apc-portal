@@ -3,17 +3,14 @@ import { Link } from 'react-router-dom'
 
 import { Icon } from '../components/Icon'
 import { PersonAvatar } from '../components/PersonAvatar'
-import { useApi } from '../hooks/useApi'
 import { useAuth } from '../hooks/useAuth'
-import { PORTAL_ACCOUNT } from '../lib/menu'
-import { type ActivityResponse, presentThisYear } from '../pages/portal/activity/activity'
-import { type MyProfile, myTitle } from './myProfile'
+import { portalAccount } from '../lib/menu'
+import { type MyProfile, myTitle, usePresentThisYear } from './myProfile'
 import { useLogout } from './useLogout'
 
 function PresentCount() {
-  const { data } = useApi<ActivityResponse>('/portal/me/activity?page=1&pageSize=100')
-  const count = data ? presentThisYear(data.items) : 0
-  return count > 0 ? <span className="ml-auto text-[14.5px] font-bold text-muted">{count} buổi</span> : null
+  const count = usePresentThisYear()
+  return count ? <span className="ml-auto text-[14.5px] font-bold text-muted">{count} buổi</span> : null
 }
 
 /** Bấm vào tên thì mở menu của riêng mình. Dùng chung cho khung thành viên và khung quản trị. */
@@ -55,7 +52,7 @@ export function AccountMenu({ profile, showName = true, className = '' }: { prof
               </p>
             </div>
             <ul>
-              {PORTAL_ACCOUNT.map((item) => (
+              {portalAccount(user).map((item) => (
                 <li key={item.to}>
                   <Link to={item.to} onClick={close}>
                     <Icon name={item.icon} className="text-[24px] text-apc-blue" />

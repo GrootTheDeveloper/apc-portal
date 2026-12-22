@@ -35,7 +35,7 @@ function Questions({ round }: { round: RecruitmentRound }) {
   const [answers, setAnswers] = useState<Record<string, unknown>>({})
   const questions = visibleQuestions(round.questions, departmentId)
   return (
-    <section className="mx-auto max-w-[640px] pb-10">
+    <section className="mx-auto max-w-[640px] py-10">
       <div className="mb-5 flex flex-wrap items-center justify-between gap-3">
         <h2 className="font-display text-[28px] font-extrabold leading-none">Câu hỏi trong đơn</h2>
         <FilterSelect label="Xem như bạn chọn ban" value={departmentId} onChange={setDepartmentId}>

@@ -1,5 +1,5 @@
 import { useState } from 'react'
-import { Link, useSearchParams } from 'react-router-dom'
+import { Link, Navigate, useSearchParams } from 'react-router-dom'
 
 import { AsyncState } from '../../../components/AsyncState'
 import { buttonClass } from '../../../components/buttonClass'
@@ -8,11 +8,15 @@ import { Icon } from '../../../components/Icon'
 import { SubTabs } from '../../../components/SubTabs'
 import { YearSelect } from '../../../components/YearSelect'
 import { useApi } from '../../../hooks/useApi'
+import { useAuth } from '../../../hooks/useAuth'
 import { useSchoolYear } from '../../../hooks/useSchoolYear'
+import { calendarUrl } from '../../../lib/calendar'
 import { schoolYearOf, yearLabel } from '../../../lib/clubYear'
-import { vnParts } from '../../../lib/format'
+import { formatTime, vnParts } from '../../../lib/format'
 import { hasPage, PORTAL_MENU } from '../../../lib/menu'
+import { capitalize, dayLabel } from '../../../lib/when'
 import { monthYear } from '../../certificates/paper'
+import type { HomeData } from '../feed/types'
 import { CertificatesTab } from './CertificatesTab'
 import { type JourneyData, type JourneyItem, journeyYears, milestones, monthBars, nextGoal, placeOf, STATE_CHIP, yearStats } from './journey'
 
@@ -24,8 +28,13 @@ const TABS = [
 /** PAGE-MEM: các buổi đã tham gia theo năm học kèm số liệu, cột mốc; tab Giấy là mọi giấy xác nhận của mình. */
 export function JourneyPage() {
   const { data, loading, error, reload } = useApi<JourneyData>('/portal/me/journey')
-  const papers = useSearchParams()[0].get('tab') === 'certificates'
+  const [params] = useSearchParams()
+  const papers = params.get('tab') === 'certificates'
   const year = useSchoolYear()
+  const alumni = useAuth().user?.alumni === true
+  // Cựu thành viên không còn buổi nào ở năm học này: mở sẵn năm gần nhất có buổi.
+  const lastYear = data?.items[0]?.year
+  if (alumni && !papers && !params.has('year') && lastYear !== undefined && lastYear !== year) return <Navigate to={`/portal/journey?year=${lastYear}`} replace />
   return (
     <main>
       <h1 className="mb-1.5 font-display text-[29px] font-extrabold leading-[1.1] lg:text-[44px]">Hành trình</h1>
@@ -33,13 +42,58 @@ export function JourneyPage() {
         <SubTabs label="Hành trình" tabs={TABS} />
       </div>
       <AsyncState loading={loading} error={error} empty={!data} onRetry={reload}>
-        {data && (papers ? <CertificatesTab items={data.items} praises={data.praises} /> : <Attended key={year} data={data} year={year} />)}
+        {data && (papers ? <CertificatesTab items={data.items} praises={data.praises} alumni={alumni} /> : alumni || data.items.some((item) => item.state !== 'HELD') ? <Attended key={year} data={data} year={year} alumni={alumni} /> : <NotStarted />)}
       </AsyncState>
     </main>
   )
 }
 
-function Attended({ data, year }: { data: JourneyData; year: number }) {
+/** Chưa đi buổi nào: buổi sắp tới gần nhất và mốc đầu tiên, thay cho số liệu toàn số 0. */
+function NotStarted() {
+  const { data } = useApi<HomeData>('/portal/me/home')
+  const event = data?.next ?? data?.upcoming[0]
+  return (
+    <div className="mx-auto grid max-w-[440px] gap-3">
+      <div className="text-center">
+        <img src="/assets/mascot/lua_chao.webp" alt="" className="mx-auto h-[228px] w-auto" />
+        <h2 className="mt-1.5 font-display text-[27px] font-bold leading-[1.12]">Hành trình sắp bắt đầu</h2>
+        <p className="mt-1 text-muted">Sau buổi đầu tiên bạn tham gia, các cột mốc sẽ hiện ở đây.</p>
+      </div>
+      {event && (
+        <section className="mt-3 rounded-[20px] bg-ink px-[18px] pb-5 pt-3.5 text-paper">
+          <p className="font-code text-[15px] font-bold text-apc-gold-soft">{'// buổi sắp tới'}</p>
+          <h3 className="mt-1 font-display text-[22px] font-bold leading-[1.15] [overflow-wrap:anywhere]">
+            <Link to={`/portal/events/${event.id}`} className="text-paper hover:underline">
+              {event.title}
+            </Link>
+          </h3>
+          <p className="text-apc-blue-pale">
+            {capitalize(dayLabel(event.startAt))} {formatTime(event.startAt)}, {event.location ?? 'trực tuyến'}
+          </p>
+          <a href={calendarUrl({ title: event.title, startAt: event.startAt, endAt: event.endAt, place: event.location })} target="_blank" rel="noopener noreferrer" className={buttonClass('gold', 'mt-4 w-full !min-h-[50px] !rounded-xl')}>
+            <Icon name="calendar_add_on" className="text-[20px]" />
+            Thêm vào lịch
+          </a>
+        </section>
+      )}
+      <section className="flex items-center gap-3.5 rounded-[20px] bg-apc-gold-pale px-4 py-3">
+        <span aria-hidden className="grid h-[52px] w-[52px] shrink-0 place-items-center rounded-full bg-paper text-apc-red">
+          <Icon name="flag" className="text-[26px]" />
+        </span>
+        <div className="min-w-0 flex-1">
+          <p className="text-[15px] font-bold text-[#6B4700]">Mốc đầu tiên</p>
+          <h3 className="font-display text-[19px] font-bold leading-[1.2]">Buổi đầu tiên</h3>
+          <span aria-hidden className="mt-2 block h-[9px] rounded-full bg-paper" />
+        </div>
+        <b className="font-display text-[21px] font-extrabold">
+          0/1
+        </b>
+      </section>
+    </div>
+  )
+}
+
+function Attended({ data, year, alumni }: { data: JourneyData; year: number; alumni: boolean }) {
   const items = data.items.filter((item) => item.year === year)
   const stats = yearStats(items)
   return (
@@ -49,13 +103,13 @@ function Attended({ data, year }: { data: JourneyData; year: number }) {
           <YearSelect options={journeyYears(data.items, year).map((option) => ({ year: option }))} />
         </div>
         <GoalCard present={stats.present} year={year} />
-        {items.length > 0 ? <EventList items={items} /> : <NoEvents year={year} />}
+        {items.length > 0 ? <EventList items={items} alumni={alumni} /> : <NoEvents year={year} alumni={alumni} />}
       </div>
       <aside className="grid grid-cols-[minmax(0,1fr)] gap-4">
         <ul className="grid grid-cols-3 gap-2">
           <Stat value={stats.present} label="buổi có mặt" tone="bg-apc-blue text-paper" />
           <Stat value={stats.streak.current} label="tuần liền" tone="bg-apc-gold-pale" />
-          <Stat value={stats.rate === null ? '–' : `${stats.rate}%`} label="tỷ lệ có mặt" tone="bg-soft" />
+          <Stat value={stats.rate === null ? 'Chưa có' : `${stats.rate}%`} label="tỷ lệ có mặt" tone="bg-soft" />
         </ul>
         <MonthChart items={items} year={year} />
         <Milestones items={items} />
@@ -90,14 +144,14 @@ function GoalCard({ present, year }: { present: number; year: number }) {
 const SHOWN = 6
 const chip = 'whitespace-nowrap rounded-[7px] px-2.5 py-1 text-[14px] font-extrabold'
 
-function EventList({ items }: { items: readonly JourneyItem[] }) {
+function EventList({ items, alumni }: { items: readonly JourneyItem[]; alumni: boolean }) {
   const [all, setAll] = useState(false)
   const shown = all ? items : items.slice(0, SHOWN)
   return (
     <div>
       <ul>
         {shown.map((item) => (
-          <EventRow key={item.eventId} item={item} />
+          <EventRow key={item.eventId} item={item} alumni={alumni} />
         ))}
       </ul>
       {items.length > shown.length && (
@@ -110,16 +164,21 @@ function EventList({ items }: { items: readonly JourneyItem[] }) {
   )
 }
 
-function EventRow({ item }: { item: JourneyItem }) {
+/** Trang của buổi chỉ dành cho người đang sinh hoạt, nên cựu thành viên chỉ thấy tên buổi. */
+function EventRow({ item, alumni }: { item: JourneyItem; alumni: boolean }) {
   const { label, tone } = STATE_CHIP[item.state]
-  const appeal = item.state === 'ABSENT' && item.finalized && !item.appealed && hasPage(PORTAL_MENU, '/portal/events/:id/appeal')
+  const appeal = !alumni && item.state === 'ABSENT' && item.finalized && !item.appealed && hasPage(PORTAL_MENU, '/portal/events/:id/appeal')
   return (
     <li className="flex items-center gap-3 border-b border-[#D5DDE8] py-3">
       <DateBox date={item.startAt} className="bg-soft" />
       <div className="min-w-0 flex-1 leading-snug">
-        <Link to={`/portal/events/${item.eventId}`} className="tap font-extrabold text-ink [overflow-wrap:anywhere] hover:underline">
-          {item.title}
-        </Link>
+        {alumni ? (
+          <b className="font-extrabold [overflow-wrap:anywhere]">{item.title}</b>
+        ) : (
+          <Link to={`/portal/events/${item.eventId}`} className="tap font-extrabold text-ink [overflow-wrap:anywhere] hover:underline">
+            {item.title}
+          </Link>
+        )}
         <p className="text-[15px] text-muted">{placeOf(item)}</p>
         {appeal && (
           <Link to={`/portal/events/${item.eventId}/appeal`} className="inline-flex min-h-11 items-center text-[15px] font-extrabold text-apc-blue underline">
@@ -137,13 +196,13 @@ function EventRow({ item }: { item: JourneyItem }) {
   )
 }
 
-function NoEvents({ year }: { year: number }) {
+function NoEvents({ year, alumni }: { year: number; alumni: boolean }) {
   const current = year === schoolYearOf(new Date())
   return (
     <div className="mascot-state">
       <img src="/assets/mascot/nang_hop.webp" alt="" width={292} height={320} />
       <h2>{current ? 'Năm học này bạn chưa có buổi nào' : `Bạn không có buổi nào trong năm ${yearLabel(year)}`}</h2>
-      {current && (
+      {current && !alumni && (
         <>
           <p>Bạn giữ chỗ một buổi sắp tới nhé, tụi mình chờ bạn.</p>
           <div>
@@ -159,7 +218,7 @@ function NoEvents({ year }: { year: number }) {
 
 const Stat = ({ value, label, tone }: { value: number | string; label: string; tone: string }) => (
   <li className={`rounded-[14px] px-3 pb-2.5 pt-2 text-[14.5px] font-extrabold leading-snug ${tone}`}>
-    <b className="block font-display text-[30px] font-extrabold leading-[1.2]">{value}</b>
+    <b className={`block font-display font-extrabold ${typeof value === 'string' && !value.endsWith('%') ? 'text-[20px] leading-[36px]' : 'text-[30px] leading-[1.2]'}`}>{value}</b>
     {label}
   </li>
 )

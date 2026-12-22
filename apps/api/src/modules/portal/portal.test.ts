@@ -161,6 +161,19 @@ describe('GET /portal/me/profile', () => {
     expect(body.roles[0].role).toBe('MEMBER')
     expect(typeof body.updatedAt).toBe('string')
   })
+
+  it('đang hiện trên web mà chưa có mã chia sẻ thì sinh mã, lưu hồ sơ sau đó không báo xung đột', async () => {
+    const user = await createUser('on-web')
+    const cookies = await userSession(user.id)
+    await db.consentRecord.create({ data: { subjectType: 'USER', subjectId: user.id, purpose: 'PUBLIC_NAME', policyVersion: 'test' } })
+    const { web, updatedAt } = (await app.inject({ method: 'GET', url: '/portal/me/profile', cookies })).json()
+    expect(web).toEqual({ visible: true, shareCode: expect.stringMatching(/^[\w-]{10}$/) })
+
+    const saved = await app.inject({ method: 'PATCH', url: '/portal/me/profile', cookies, headers: { origin: ORIGIN }, payload: { tagline: 'Mê làm web', updatedAt } })
+    expect(saved.statusCode).toBe(200)
+    expect(saved.json().web.shareCode).toBe(web.shareCode)
+    await db.consentRecord.deleteMany({ where: { subjectId: user.id } })
+  })
 })
 
 describe('PATCH /portal/me/profile', () => {
@@ -293,7 +306,7 @@ describe('PATCH /portal/me/profile', () => {
     expect(inDb.avatarUrl).toBe(`/api/portal/files/${cleanFile.id}`)
   })
 
-  it('does not change avatarUrl if uploaded file scanStatus is PENDING (FLOW-12)', async () => {
+  it('ảnh chưa quét xong thì không lưu và giữ ảnh cũ', async () => {
     const user = await createUser('avatar-pending')
     await db.user.update({ where: { id: user.id }, data: { avatarUrl: '/api/portal/files/old-avatar' } })
     const refreshed = await db.user.findUniqueOrThrow({ where: { id: user.id } })
@@ -312,10 +325,9 @@ describe('PATCH /portal/me/profile', () => {
       },
     })
 
-    expect(res.statusCode).toBe(200)
-    const body = res.json()
-    expect(body.avatarUrl).toBe('/api/portal/files/old-avatar')
-    expect(body.avatarProcessing).toBe(true)
+    expect(res.statusCode).toBe(422)
+    expect(res.json().issues[0].path).toEqual(['avatarFileId'])
+    expect((await db.user.findUniqueOrThrow({ where: { id: user.id } })).avatarUrl).toBe('/api/portal/files/old-avatar')
   })
 
   it('rejects avatar upload from another user or with REJECTED scan status', async () => {
@@ -376,7 +388,7 @@ describe('PATCH /portal/me/profile', () => {
     expect(inDb.avatarUrl).toBeNull()
   })
 
-  it('đặt, báo đang quét và gỡ ảnh bìa; từ chối tệp sai mục đích hoặc của người khác', async () => {
+  it('đặt và gỡ ảnh bìa; từ chối tệp chưa quét xong, sai mục đích hoặc của người khác', async () => {
     const user = await createUser('cover-edit')
     const other = await createUser('cover-other')
     const cookies = await userSession(user.id)
@@ -395,12 +407,9 @@ describe('PATCH /portal/me/profile', () => {
     const ok = await patch(clean.id)
     expect(ok.statusCode).toBe(200)
     expect(ok.json().coverUrl).toBe(`/api/portal/files/${clean.id}`)
-    expect(ok.json().coverProcessing).toBe(false)
 
     const pending = await createStoredFile(user.id, { purpose: 'COVER', scanStatus: 'PENDING' })
-    const waiting = await patch(pending.id)
-    expect(waiting.json().coverUrl).toBe(`/api/portal/files/${clean.id}`)
-    expect(waiting.json().coverProcessing).toBe(true)
+    expect((await patch(pending.id)).statusCode).toBe(422)
 
     const wrongPurpose = await createStoredFile(user.id, { purpose: 'AVATAR', scanStatus: 'CLEAN' })
     expect((await patch(wrongPurpose.id)).statusCode).toBe(422)

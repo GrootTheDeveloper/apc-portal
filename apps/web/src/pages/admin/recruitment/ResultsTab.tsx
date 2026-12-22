@@ -19,7 +19,7 @@ import { zaloLink } from '../../../lib/zalo'
 import type { ApplicationListItem, RecruitmentRound } from '../../recruitment/types'
 import { RoundStrip } from './applications/RoundStrip'
 import { AccountPanel } from './AccountPanel'
-import { cohortLabel, columnOf, departmentLabel, shortName } from './board'
+import { cohortLabel, columnOf, departmentLabel, outlinedSelect, shortName } from './board'
 import { DecisionDialog } from './DecisionDialog'
 import { RecruitmentHead } from './RecruitmentHead'
 import type { RecruitmentTabProps } from './recruitmentPath'
@@ -108,7 +108,7 @@ export function ResultsTab({ round, list, reload }: RecruitmentTabProps) {
       )}
       {list.total > list.items.length && (
         <p className="admin-note admin-note-gold">
-          Đợt này có {list.total} đơn, bảng đang xét {list.items.length} đơn mới nhất. Đơn cũ hơn bạn mở ở tab Xét đơn, phần Tải danh sách nhé.
+          Đợt này có {list.total} đơn, bảng đang xét {list.items.length} đơn mới nhất. Để xem các đơn cũ hơn, bạn mở tab Xét đơn rồi chọn Tải danh sách nhé.
         </p>
       )}
 
@@ -116,7 +116,7 @@ export function ResultsTab({ round, list, reload }: RecruitmentTabProps) {
         loading={false}
         empty={groups.ACCEPT.length + groups.WAITLIST.length + groups.REJECT.length === 0}
         emptyText="Chưa có bạn nào được chốt kết quả"
-        emptyNote={isBoard ? 'Phỏng vấn xong, bạn chốt kết quả rồi quay lại đây để nhắn từng bạn nhé.' : 'Ban Chủ nhiệm chốt xong thì kết quả sẽ hiện ở đây.'}
+        emptyNote={isBoard ? 'Sau khi phỏng vấn, bạn chốt kết quả rồi quay lại đây để nhắn từng bạn nhé.' : 'Khi Ban Chủ nhiệm chốt xong, kết quả sẽ hiện ở đây.'}
       >
         <div className="result-panel">
           <AdminPanel>
@@ -332,7 +332,7 @@ function ResultRow({ round, app, note, isBoard, seatOpen, justCreated, invite, r
               value={saving || current}
               disabled={busy}
               onChange={changeResult}
-              className={`${ROW_SELECT} !bg-paper !text-ink shadow-[inset_0_0_0_1.5px_var(--edge)]`}
+              className={`${ROW_SELECT} ${outlinedSelect}`}
             >
               {/* Đơn chưa ai mở ra xem thì chỉ có thể không nhận. */}
               {app.status !== 'NEW' && (

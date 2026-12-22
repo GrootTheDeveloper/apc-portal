@@ -17,6 +17,7 @@ import { formatTime, formatWeekday } from '../../lib/format'
 import { uploadedImage } from '../../lib/image'
 import { formatDay } from '../../lib/when'
 import { copyText } from '../../lib/zalo'
+import { ContestTicket } from '../contests/ContestTicket'
 import { cancellationOpen, type RegistrationLookupResult } from '../events/types'
 import { ticketState, timeChange } from './states'
 import type { Credentials } from './types'
@@ -39,7 +40,7 @@ function EventsLink({ label, variant = 'primary' }: { label: string; variant?: '
   )
 }
 
-type Props = {
+export type TicketViewProps = {
   ticket: RegistrationLookupResult
   credentials: Credentials
   fanpage: string | undefined
@@ -51,8 +52,9 @@ type Props = {
 }
 
 /** Vé của khách: còn giữ chỗ, đã hủy, buổi bị hủy, buổi đã qua. */
-export function TicketView(props: Props) {
+export function TicketView(props: TicketViewProps) {
   const { ticket } = props
+  if (ticket.contest && ticket.event.status !== 'CANCELLED') return <ContestTicket {...props} contest={ticket.contest} />
   switch (ticketState(ticket)) {
     case 'cancelled':
       return <Cancelled event={ticket.event} />
@@ -108,7 +110,7 @@ function EventCancelled({ event }: { event: TicketEvent }) {
   )
 }
 
-function Past({ ticket, credentials }: Pick<Props, 'ticket' | 'credentials'>) {
+function Past({ ticket, credentials }: Pick<TicketViewProps, 'ticket' | 'credentials'>) {
   const { event, certificateCode } = ticket
   const presence = PRESENCE[ticket.attendanceStatus]
   return (
@@ -139,14 +141,14 @@ function Past({ ticket, credentials }: Pick<Props, 'ticket' | 'credentials'>) {
   )
 }
 
-function Seated({ ticket, credentials, fanpage, onChange, onReload, fresh }: Props) {
+function Seated({ ticket, credentials, fanpage, onChange, onReload, fresh }: TicketViewProps) {
   const toast = useToast()
   const [asking, setAsking] = useState(false)
   const { event } = ticket
   const onlineUrl = safeHttpUrl(event.onlineUrl)
   const groupUrl = safeHttpUrl(event.groupUrl)
   const cancellable = cancellationOpen(ticket)
-  const notice = event.postponedAt ? 'Buổi này đang hoãn, có giờ mới tụi mình sẽ báo bạn' : timeChange(event.previousStartAt, event.startAt)
+  const notice = event.postponedAt ? 'Buổi này đang hoãn, khi có giờ mới tụi mình sẽ báo bạn' : timeChange(event.previousStartAt, event.startAt)
 
   async function invite() {
     const url = `${window.location.origin}/events/${event.slug}`
@@ -214,7 +216,7 @@ function Seated({ ticket, credentials, fanpage, onChange, onReload, fresh }: Pro
             <FanpageButton href={fanpage} className="!px-2 !text-[15.5px]" />
           )}
         </div>
-        {!cancellable && <p className="text-balance text-center text-[14.5px] text-muted">Đã hết hạn tự hủy chỗ. Nếu không đi được, bạn nhắn fanpage giúp tụi mình nhé.</p>}
+        {!cancellable && <p className="text-balance text-center text-[14.5px] text-muted">Hạn tự hủy chỗ của buổi này đã qua. Nếu không đi được, bạn nhắn fanpage giúp tụi mình nhé.</p>}
       </div>
       <ul className="mt-4 grid gap-2 text-[14.5px] text-muted">
         <li className="flex gap-2">

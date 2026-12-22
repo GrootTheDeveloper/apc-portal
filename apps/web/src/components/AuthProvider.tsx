@@ -31,13 +31,18 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     try {
       const me = await api<Me>('/auth/me')
       if (changes.current === started) setMe(me)
+      return me
     } catch (caught) {
-      if (changes.current !== started) return
+      if (changes.current !== started) return null
       // Chỉ 401 mới là hết phiên. Lỗi mạng, 502/503 lúc máy chủ khởi động lại… thì giữ nguyên người dùng, lần sau hỏi lại.
       // Chưa biết là ai thì báo lỗi chứ không coi là khách, để người đang đăng nhập không bị đẩy ra trang đăng nhập.
-      if (endsSession(caught)) return setMe(null)
+      if (endsSession(caught)) {
+        setMe(null)
+        return null
+      }
       setError(caught instanceof ApiError ? caught : new ApiError(0, 'unknown', 'Tụi mình chưa mở được trang. Bạn thử lại giúp nhé.'))
       setStatus((current) => (current === 'loading' ? 'error' : current))
+      return null
     }
   }, [setMe])
 

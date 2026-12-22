@@ -23,7 +23,7 @@ const httpUrl = z
     } catch {
       return false
     }
-  }, 'Liên kết phải là địa chỉ http:// hoặc https:// hợp lệ')
+  }, 'Link này chưa đúng, link cần bắt đầu bằng http:// hoặc https:// bạn nhé.')
 /** Link của ban: dán thiếu https:// thì tự thêm, để trống thì xóa. */
 const departmentLink = z
   .string()
@@ -37,15 +37,15 @@ const departmentText = z.string().trim().max(120, 'Mô tả dài tối đa 120 k
 const idList = z.array(z.string().min(1).max(100)).max(100)
 
 export const organizationProfileSchema = z.object({
-  name: z.string().trim().min(1, 'Tên không được để trống').max(200),
-  description: z.string().trim().min(1, 'Mô tả không được để trống').max(5000),
-  mission: z.string().trim().min(1, 'Sứ mệnh không được để trống').max(5000),
-  contactEmail: z.string().trim().email('Email không đúng định dạng').max(200),
+  name: z.string().trim().min(1, 'Bạn điền tên CLB giúp tụi mình nhé.').max(200),
+  description: z.string().trim().min(1, 'Bạn viết giúp vài câu giới thiệu CLB nhé.').max(5000),
+  mission: z.string().trim().min(1, 'Bạn viết giúp sứ mệnh của CLB nhé.').max(5000),
+  contactEmail: z.string().trim().email('Email chưa đúng, ví dụ ten@gmail.com.').max(200),
   fanpage: httpUrl,
   officialLinks: z
     .array(
       z.object({
-        label: z.string().trim().min(1, 'Tên liên kết không được để trống').max(100),
+        label: z.string().trim().min(1, 'Bạn đặt tên cho link này giúp tụi mình nhé.').max(100),
         url: httpUrl,
       }),
     )
@@ -53,16 +53,16 @@ export const organizationProfileSchema = z.object({
     .default([]),
   termEndsAt: z.string().datetime().nullable().optional(),
   // Ba mục dưới không gửi thì giữ giá trị đang lưu.
-  foundedYear: z.number().int().min(2000, 'Năm bắt đầu chưa đúng').max(2100, 'Năm bắt đầu chưa đúng').nullable().optional(),
+  foundedYear: z.number().int().min(2000, 'Năm bắt đầu chưa đúng, bạn nhập năm từ 2000 tới 2100 nhé.').max(2100, 'Năm bắt đầu chưa đúng, bạn nhập năm từ 2000 tới 2100 nhé.').nullable().optional(),
   office: z
     .object({
-      name: z.string().trim().min(1, 'Bạn điền giúp tên chỗ này nhé').max(200),
+      name: z.string().trim().min(1, 'Bạn điền giúp tên chỗ này nhé.').max(200),
       address: z.string().trim().max(300),
     })
     .nullable()
     .optional(),
   privacyContacts: z
-    .array(z.object({ userId: z.string().min(1).max(100), label: z.string().trim().min(1, 'Bạn điền giúp vai của người này nhé').max(100) }))
+    .array(z.object({ userId: z.string().min(1).max(100), label: z.string().trim().min(1, 'Bạn điền giúp vai của bạn này nhé.').max(100) }))
     .max(5)
     .optional(),
   /** lần sửa mà người lưu đang nhìn thấy; lệch với bản đang có thì 409 */
@@ -90,7 +90,7 @@ export const updateDepartmentSchema = z.object({
 })
 
 export const reorderDepartmentsSchema = z.object({
-  departmentIds: idList.refine((ids) => new Set(ids).size === ids.length, 'Danh sách ban bị trùng.'),
+  departmentIds: idList.refine((ids) => new Set(ids).size === ids.length, 'Danh sách có ban bị lặp lại. Bạn tải lại trang rồi thử lại nhé.'),
 })
 
 export const featuredContentSchema = z.object({
@@ -196,7 +196,7 @@ const extraProfile = (info: Record<string, unknown>) => ({
  */
 export async function getAdminProfile() {
   const setting = await db.siteSetting.findUnique({ where: { id: 'singleton' } })
-  if (!setting) throw notFound('Chưa có thông tin tổ chức.')
+  if (!setting) throw notFound('Chưa có thông tin CLB. Bạn nhờ bạn giữ quyền kỹ thuật tạo giúp nhé.')
 
   const info = (setting.info as Record<string, unknown> | null) ?? {}
   return {
@@ -500,7 +500,7 @@ export async function reorderAdminDepartments(request: FastifyRequest, rawBody: 
     // Id lạ trả 422 thay vì 500 (P2025).
     const found = await tx.department.count({ where: { id: { in: body.departmentIds } } })
     if (found !== body.departmentIds.length) {
-      throw new z.ZodError([{ code: 'custom', path: ['departmentIds'], message: 'Danh sách có ban không tồn tại.', input: undefined }])
+      throw new z.ZodError([{ code: 'custom', path: ['departmentIds'], message: 'Có ban không còn trong danh sách. Bạn tải lại trang rồi thử lại nhé.', input: undefined }])
     }
     for (let i = 0; i < body.departmentIds.length; i++) {
       const deptId = body.departmentIds[i]
@@ -653,7 +653,7 @@ export async function updateAdminFeaturedContent(request: FastifyRequest, rawBod
       },
     })
     if (validCount !== body.postIds.length) {
-      throw conflict('Chỉ có thể chọn bài viết đang công khai.')
+      throw conflict('Có bài viết không còn công khai. Bạn bỏ bài đó ra rồi lưu lại nhé.')
     }
   }
 
@@ -674,7 +674,7 @@ export async function updateAdminFeaturedContent(request: FastifyRequest, rawBod
       },
     })
     if (validCount !== body.projectIds.length) {
-      throw conflict('Chỉ có thể chọn dự án đang công bố.')
+      throw conflict('Có dự án không còn hiện trên web. Bạn bỏ dự án đó ra rồi lưu lại nhé.')
     }
   }
 

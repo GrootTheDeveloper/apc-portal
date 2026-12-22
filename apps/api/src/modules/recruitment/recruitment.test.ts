@@ -711,7 +711,7 @@ describe('Recruitment Module (R2)', () => {
         },
       })
       expect(res.statusCode).toBe(422)
-      expect(res.json().issues[0].message).toContain('Header Idempotency-Key')
+      expect(res.json().issues[0].message).toContain('Bạn tải lại trang')
     })
 
     it('Nộp đơn thành công 201; câu hidden bắt buộc không chặn nộp đơn; gửi lặp Idempotency-Key trả kết quả cũ', async () => {
@@ -1357,7 +1357,7 @@ describe('Recruitment Module (R2)', () => {
       expect(history).not.toBeNull()
       expect(history?.fromStatus).toBe('NEW')
       expect(history?.toStatus).toBe('WITHDRAWN')
-      expect(history?.reason).toBe('Ứng viên tự rút đơn')
+      expect(history?.reason).toBe('Bạn ấy tự rút đơn')
       expect(history?.changedById).toBeNull()
 
       // Kiểm tra nội dung email: không để mã trên URL hay thông báo rút (QĐ-7 & OPS-11), nhãn tiếng Việt
@@ -1939,6 +1939,9 @@ describe('Recruitment Module (R2)', () => {
       expect(dlManager.body.startsWith('\uFEFF')).toBe(true)
       expect(dlManager.body).toContain('Ứng viên Ban A')
       expect(dlManager.body).not.toContain('Ứng viên Ban B')
+      // Mã hồ sơ đi cùng email là khóa để rút đơn, trả lời thay ứng viên, nên không có trong tệp của ai.
+      const { profileCode } = await db.membershipApplication.findUniqueOrThrow({ where: { id: appDeptAId }, select: { profileCode: true } })
+      expect(dlManager.body).not.toContain(profileCode)
 
       // BOARD xuất được cả Ban A và Ban B
       const resBoard = await app.inject({
@@ -1960,6 +1963,7 @@ describe('Recruitment Module (R2)', () => {
       })
       expect(dlBoard.statusCode).toBe(200)
       expect(dlBoard.body.startsWith('\uFEFF')).toBe(true)
+      expect(dlBoard.body).not.toContain(profileCode)
       expect(dlBoard.body).toContain('Ứng viên Ban A')
       expect(dlBoard.body).toContain('Ứng viên Ban B')
 
@@ -2472,7 +2476,7 @@ describe('Recruitment Module (R2)', () => {
       })
       expect(portalRes.statusCode).toBe(403)
       expect(portalRes.json().error).toBe('forbidden')
-      expect(portalRes.json().message).toContain('Bạn cần đổi mật khẩu tạm thời')
+      expect(portalRes.json().message).toContain('Bạn đang dùng mật khẩu tạm')
 
       // 3. /auth/me vẫn cho phép truy cập để lấy thông tin phiên
       const meRes = await app.inject({
@@ -2484,7 +2488,7 @@ describe('Recruitment Module (R2)', () => {
       expect(meRes.json().status).toBe('PENDING_ACTIVATION')
       expect(meRes.json().mustChangePassword).toBe(true)
 
-      // 4. Kích hoạt tài khoản qua /auth/activate: đổi mật khẩu mới (yêu cầu ít nhất 15 ký tự và confirmPassword)
+      // 4. Kích hoạt tài khoản qua /auth/activate: đổi Mật khẩu mới (yêu cầu ít nhất 15 ký tự và confirmPassword)
       const newPassword = 'MatKhauMoiCucKyBaoMat2026!'
       const activateRes = await app.inject({
         method: 'POST',

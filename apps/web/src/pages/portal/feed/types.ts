@@ -62,9 +62,10 @@ type HomeEvent = { id: string; title: string; startAt: string; endAt: string; lo
 export type OnboardingStep = 'group' | 'photo' | 'profile' | 'calendar'
 
 export type HomeData = {
-  hosting: (HomeEvent & { registeredCount: number; canManage: boolean }) | null
-  next: HomeEvent | null
-  tasks: { id: string; title: string; dueAt: string | null; context: string | null; noPhoto: string[] }[]
+  /** `registeredCount` null: sự kiện khỏi giữ chỗ */
+  hosting: (HomeEvent & { registeredCount: number | null; canManage: boolean }) | null
+  next: (HomeEvent & { eventType: string }) | null
+  tasks: { id: string; title: string; dueAt: string | null; /** tự đánh dấu khi làm xong */ auto: boolean; context: string | null; noPhoto: string[] }[]
   upcoming: SeatEvent[]
   newMembers: (HomePerson & { joinedAt: string; departmentName: string | null })[]
   survey: { id: string; title: string } | null
@@ -76,5 +77,11 @@ export type HomeData = {
     mediaAnswered: boolean
     manager: HomePerson | null
     mentor: HomePerson | null
+  } | null
+  /** phần bàn giao nhiệm kỳ đang chờ mình bấm Đã nhận */
+  handover: {
+    year: number
+    effectiveAt: string
+    items: { id: string; kind: 'ROLE' | 'TASK' | 'ASSET'; title: string; note: string | null; from: string | null; role: string | null }[]
   } | null
 }

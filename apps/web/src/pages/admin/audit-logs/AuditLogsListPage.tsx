@@ -106,7 +106,7 @@ export function AuditLogsListPage() {
 
   return (
     <main>
-      <Seo title="Nhật ký thao tác" description="Ai đã làm gì và vào lúc nào trong hệ thống APC." path="/admin/audit-logs" robots="noindex, nofollow" />
+      <Seo title="Nhật ký thao tác" description="Ai đã làm gì và vào lúc nào trên APC Portal." path="/admin/audit-logs" robots="noindex, nofollow" />
       <h1 className="sr-only">Nhật ký thao tác</h1>
 
       {incidentMode && (

@@ -22,10 +22,10 @@ export const directoryParamsSchema = z.object({
   id: z.string().trim().min(1).max(64),
 })
 
-/** Danh bạ chỉ có người đang trong CLB, kể cả đang tạm nghỉ; cựu thành viên, người đã rời, tài khoản đã ngừng thì không. */
-const directoryVisibleWhere: Prisma.UserWhereInput = {
+/** Danh bạ chỉ có người đang trong CLB, kể cả đang tạm nghỉ; cựu thành viên, người đã rời, tài khoản bị khóa hay đã ngừng thì không. */
+export const directoryVisibleWhere: Prisma.UserWhereInput = {
   memberStatus: { in: ['ACTIVE', 'PAUSED'] },
-  status: { not: 'INACTIVE' },
+  status: { notIn: ['LOCKED', 'INACTIVE'] },
 }
 
 const NEW_MEMBER_DAYS = 14

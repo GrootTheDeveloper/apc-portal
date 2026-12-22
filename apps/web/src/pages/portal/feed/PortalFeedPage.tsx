@@ -11,7 +11,7 @@ import { useToast } from '../../../hooks/useToast'
 import { MyProfileContext } from '../../../layouts/myProfile'
 import type { Page } from '../../../lib/api'
 import { hasRole } from '../../../lib/auth'
-import { CertificateCard, HostingCard, NewMembersCard, SurveyCard, TasksCard, TicketCard, UpcomingCard } from './HomeCards'
+import { CertificateCard, HandoverCard, HostingCard, NewMembersCard, SurveyCard, TasksCard, TicketCard, UpcomingCard } from './HomeCards'
 import { OnboardingCard } from './OnboardingCard'
 import { PostCard } from './PostCard'
 import { PostDialog } from './PostDialog'
@@ -46,7 +46,8 @@ function Feed() {
   const changed = () => setRefresh((count) => count + 1)
   const data = home.data
   return (
-    <div className="flex flex-col gap-3 lg:flex-row lg:items-start lg:gap-6">
+    // Thẻ của mình và dải Quan trọng đứng trên bài viết: có chúng rồi mới vẽ, để bài đang đọc không bị đẩy xuống.
+    <div className={`flex flex-col gap-3 lg:flex-row lg:items-start lg:gap-6 ${home.loading ? 'hold-paint' : ''}`}>
       <h1 className="sr-only">Bảng tin</h1>
       <div className="contents lg:grid lg:min-w-0 lg:max-w-[760px] lg:flex-[999_1_560px] lg:gap-3.5">
         <RefreshContext.Provider value={refresh}>
@@ -57,7 +58,8 @@ function Feed() {
         </RefreshContext.Provider>
       </div>
       <aside aria-label="Dành cho bạn" className="contents lg:grid lg:flex-[1_1_290px] lg:gap-3.5">
-        {data?.onboarding && <OnboardingCard onboarding={data.onboarding} upcoming={data.upcoming} onChanged={home.reload} className="order-1" />}
+        {data?.onboarding && <OnboardingCard onboarding={data.onboarding} next={data.next} upcoming={data.upcoming} onChanged={home.reload} className="order-1" />}
+        {data?.handover && <HandoverCard handover={data.handover} onChanged={home.reload} className="order-1" />}
         {data?.hosting && <HostingCard event={data.hosting} className="order-2" />}
         {data?.next && <TicketCard event={data.next} className="order-4" />}
         {data?.survey && <SurveyCard key={data.survey.id} event={data.survey} onAnswered={home.reload} className="order-5" />}
@@ -93,12 +95,14 @@ function Feed() {
 
 /** Bài ghim mới nhất thành dải Quan trọng, rồi ô viết, rồi các bài còn lại. */
 function Posts({ composer, onChanged }: { composer: React.ReactNode; onChanged: () => void }) {
-  const pinned = useApi<Page<FeedPost>>('/portal/feed?pinned=true&pageSize=1').data?.items[0]
+  const { data, loading } = useApi<Page<FeedPost>>('/portal/feed?pinned=true&pageSize=1')
+  const pinned = data?.items[0]
+  const hold = loading ? 'hold-paint' : ''
   return (
     <>
       {pinned && <ImportantStrip post={pinned} className="order-3" />}
-      {composer && <div className="order-8">{composer}</div>}
-      <div className="order-9 min-w-0">
+      {composer && <div className={`order-8 ${hold}`}>{composer}</div>}
+      <div className={`order-9 min-w-0 ${hold}`}>
         <PostList skipId={pinned?.id} onChanged={onChanged} />
       </div>
     </>

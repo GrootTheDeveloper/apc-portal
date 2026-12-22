@@ -27,7 +27,7 @@ export function useLogout() {
         return navigate('/')
       })
     } catch {
-      toast('Chưa đăng xuất được, bạn thử lại nhé.', { label: 'Thử lại', onClick: run })
+      toast('Tụi mình chưa đăng xuất được, bạn thử lại nhé.', { label: 'Thử lại', onClick: run })
     } finally {
       busy.current = false
     }

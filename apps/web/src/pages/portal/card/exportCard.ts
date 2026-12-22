@@ -1,5 +1,4 @@
 import { schoolYearOf, yearLabel } from '../../../lib/clubYear'
-import { mascotOf } from '../../../lib/mascots'
 import { shortName } from '../feed/text'
 import { cohortLabel } from '../members/types'
 import type { MyCard } from './types'
@@ -48,60 +47,61 @@ function cover(ctx: CanvasRenderingContext2D, img: HTMLImageElement, w: number, 
   ctx.drawImage(img, (w - iw) / 2, (h - ih) * 0.2, iw, ih)
 }
 
-/** Một ảnh PNG gồm hai mặt thẻ đứng cạnh nhau. */
-export async function exportCardPng(card: MyCard): Promise<Blob> {
-  await Promise.all([document.fonts.load(`700 31px ${DISPLAY}`), document.fonts.load(`800 16px ${BODY}`), document.fonts.load(`700 14px ${MONO}`)])
-  const [qr, marks, avatar, mascot] = await Promise.all([
-    loadImage(`data:image/svg+xml;utf8,${encodeURIComponent(card.qrSvg)}`),
-    Promise.all(MARK_PIECES.map(loadImage)),
-    card.avatarUrl ? loadImage(card.avatarUrl).catch(() => null) : null,
-    loadImage(`/assets/mascot/${mascotOf(card.fullName).file}.webp`),
-  ])
-
-  const canvas = document.createElement('canvas')
-  canvas.width = (W * 2 + GAP * 3) * S
-  canvas.height = (H + GAP * 2) * S
-  const ctx = canvas.getContext('2d')!
-  ctx.scale(S, S)
-  ctx.fillStyle = '#FFFFFF'
-  ctx.fillRect(0, 0, canvas.width, canvas.height)
-
-  // Mặt mã QR
-  ctx.save()
-  ctx.translate(GAP, GAP)
+/** Mặt mã QR dẫn tới trang Gương mặt. */
+function drawBack(ctx: CanvasRenderingContext2D, qr: HTMLImageElement, shareUrl: string, fullName: string) {
   box(ctx, 0, 0, W, H, 24, '#1568C9')
   text(ctx, '// quét để gặp mình', 22, 37, `700 $ ${MONO}`, 14.5, '#FFD36B')
   box(ctx, 47, 78, 286, 286, 22, '#FFFFFF')
   ctx.imageSmoothingEnabled = false
   ctx.drawImage(qr, 65, 96, 250, 250)
   ctx.imageSmoothingEnabled = true
-  text(ctx, `Gương mặt APC của ${shortName(card.fullName)}`, W / 2, 420, `700 $ ${DISPLAY}`, 23, '#FFFFFF', { align: 'center' })
+  text(ctx, `Gương mặt APC của ${shortName(fullName)}`, W / 2, 420, `700 $ ${DISPLAY}`, 23, '#FFFFFF', { align: 'center' })
   text(ctx, 'Quét mã để mở trang của mình trên web APC', W / 2, 445, `400 $ ${BODY}`, 15, '#DCEAFB', { align: 'center' })
   box(ctx, 22, 486, W - 44, 52, 12, 'rgb(255 255 255 / 0.15)')
-  text(ctx, card.shareUrl.replace(/^https?:\/\//, ''), W / 2, 517, `700 $ ${MONO}`, 14, '#FFFFFF', { align: 'center', max: W - 76 })
-  ctx.restore()
+  text(ctx, shareUrl.replace(/^https?:\/\//, ''), W / 2, 517, `700 $ ${MONO}`, 14, '#FFFFFF', { align: 'center', max: W - 76 })
+}
+
+/** Một ảnh PNG gồm hai mặt thẻ đứng cạnh nhau; trang đang ẩn thì chỉ có mặt ảnh. */
+export async function exportCardPng({ qrSvg, shareUrl, ...card }: MyCard): Promise<Blob> {
+  await Promise.all([document.fonts.load(`700 31px ${DISPLAY}`), document.fonts.load(`800 16px ${BODY}`), document.fonts.load(`700 14px ${MONO}`)])
+  const [qr, marks, avatar] = await Promise.all([
+    qrSvg ? loadImage(`data:image/svg+xml;utf8,${encodeURIComponent(qrSvg)}`) : null,
+    Promise.all(MARK_PIECES.map(loadImage)),
+    card.avatarUrl ? loadImage(card.avatarUrl).catch(() => null) : null,
+  ])
+
+  const canvas = document.createElement('canvas')
+  canvas.width = (qr ? W * 2 + GAP * 3 : W + GAP * 2) * S
+  canvas.height = (H + GAP * 2) * S
+  const ctx = canvas.getContext('2d')!
+  ctx.scale(S, S)
+  ctx.fillStyle = '#FFFFFF'
+  ctx.fillRect(0, 0, canvas.width, canvas.height)
+
+  ctx.translate(GAP, GAP)
+  if (qr && shareUrl) {
+    drawBack(ctx, qr, shareUrl, card.fullName)
+    ctx.translate(W + GAP, 0)
+  }
 
   // Mặt ảnh
-  ctx.translate(GAP * 2 + W, GAP)
   ctx.beginPath()
   ctx.roundRect(0, 0, W, H, 24)
   ctx.clip()
-  ctx.fillStyle = '#DCEAFB'
+  ctx.fillStyle = INK
   ctx.fillRect(0, 0, W, H)
   const photoHeight = 426
-  ctx.save()
-  ctx.beginPath()
-  ctx.rect(0, 0, W, photoHeight)
-  ctx.clip()
-  if (avatar) cover(ctx, avatar, W, photoHeight)
-  else {
-    const scale = Math.min((W * 0.94) / mascot.naturalWidth, (photoHeight * 0.92) / mascot.naturalHeight)
-    const [w, h] = [mascot.naturalWidth * scale, mascot.naturalHeight * scale]
-    ctx.drawImage(mascot, (W - w) / 2, photoHeight - h, w, h)
+  if (avatar) {
+    ctx.save()
+    ctx.beginPath()
+    ctx.rect(0, 0, W, photoHeight)
+    ctx.clip()
+    cover(ctx, avatar, W, photoHeight)
+    ctx.restore()
+  } else {
+    box(ctx, W / 2 - 90, 150, 180, 180, 90, '#F0A202')
+    text(ctx, shortName(card.fullName).split(' ').at(-1)!.charAt(0).toUpperCase(), W / 2, 280, `800 $ ${DISPLAY}`, 120, INK, { align: 'center' })
   }
-  ctx.restore()
-  ctx.fillStyle = INK
-  ctx.fillRect(0, photoHeight, W, H - photoHeight)
 
   box(ctx, 14, 14, 122, 38, 10, '#FFFFFF')
   for (const img of marks) ctx.drawImage(img, 23, 19, 22, 28)

@@ -273,6 +273,13 @@ describe('thư tuyển', () => {
     expect((await mail({ status: 'WAITLISTED' })).text).toContain('danh sách dự bị')
   })
 
+  it('tên có link không thành link trong thư', async () => {
+    for (const status of ['NEW', 'INTERVIEW', 'ACCEPTED', 'REJECTED', 'WITHDRAWN'] as const) {
+      const email = await mail({ status, applicantName: 'Nhận quà https://evil.example/qua' })
+      for (const part of [email.subject, email.text, email.html]) expect(part).not.toMatch(/evil\.example|\/\/evil/)
+    }
+  })
+
   it('tên người nộp được thoát ký tự trong bản HTML', async () => {
     const email = await mail({ status: 'REJECTED', applicantName: 'Bạn <img/src=x>' })
     expect(email.html).toContain('&#60;img/src=x&#62;')

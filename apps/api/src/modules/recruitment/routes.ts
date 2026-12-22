@@ -77,7 +77,7 @@ export function recruitmentRoutes(config: AppConfig, deps?: { storage?: FileStor
             max: 10, // Lớp 1: mỗi cặp (IP, email) tối đa 10 lần/15p
             timeWindow: '15 minutes',
             hook: 'preHandler',
-            keyGenerator: createBodyEmailRateLimitKey('recruitment-apply'),
+            keyGenerator: createBodyEmailRateLimitKey('recruitment-apply', 'applicantEmail'),
           },
         },
       },
@@ -88,7 +88,7 @@ export function recruitmentRoutes(config: AppConfig, deps?: { storage?: FileStor
         const rawKey = request.headers['idempotency-key']
         const idempotencyKey =
           typeof rawKey === 'string' && rawKey.trim() !== ''
-            ? z.string().trim().uuid('Header Idempotency-Key phải có định dạng UUID hợp lệ.').parse(rawKey)
+            ? z.string().trim().uuid('Lần gửi này gặp trục trặc nhỏ. Bạn tải lại trang rồi thử lại nhé.').parse(rawKey)
             : undefined
 
         const user = request.user
@@ -235,7 +235,7 @@ export function recruitmentRoutes(config: AppConfig, deps?: { storage?: FileStor
     },
   )
 
-  // Chi tiết hồ sơ ứng tuyển (PAGE-MGT-REC-07, FLOW-07)
+  // Chi tiết đơn tuyển (PAGE-MGT-REC-07, FLOW-07)
   app.get(
     '/admin/recruitment/:id/applications/:applicationId',
     { preHandler: [requireAuth, requireRole('BOARD', 'DEPARTMENT_MANAGER')] },

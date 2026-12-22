@@ -6,7 +6,7 @@ import type { ApplicationDecision, ApplicationStatus, Prisma } from '../../db/ge
 import { conflict, notFound } from '../../lib/errors.js'
 import { givenName } from '../../lib/names.js'
 import { endOfVnDay, formatVnDay } from '../../lib/vnTime.js'
-import { AUDIT_ACTIONS, audit, type AuditActionName, AuditCategory, AuditResult } from '../audit/service.js'
+import { AUDIT_ACTIONS, audit, auditMany, type AuditActionName, AuditCategory, AuditResult } from '../audit/service.js'
 import { fieldError } from '../auth/password-policy.js'
 import { currentUser } from '../auth/rbac.js'
 import { MissingDataError, vnMoment } from '../email/messages.js'
@@ -28,7 +28,7 @@ const decisionsSchema = z.object({
     .array(seen.extend({ applicationId: z.string().min(1), decision, departmentId }))
     .min(1, 'Bạn chọn ít nhất một bạn nhé.')
     .max(100, 'Mỗi lần chốt tối đa 100 bạn thôi nhé.')
-    .refine((items) => new Set(items.map((item) => item.applicationId)).size === items.length, 'Có bạn bị chọn hai lần.'),
+    .refine((items) => new Set(items.map((item) => item.applicationId)).size === items.length, 'Có bạn đang được chọn hai lần. Bạn chọn lại giúp tụi mình nhé.'),
   ...offerDates,
 })
 
@@ -63,8 +63,12 @@ async function assertRoundDepartment(tx: Tx, roundId: string, ids: string[]) {
 }
 
 function auditApplication(request: FastifyRequest, tx: Tx, action: AuditActionName, id: string, metadata: Record<string, unknown>, reason?: string) {
-  return audit(request, { action, category: AuditCategory.BUSINESS, result: AuditResult.SUCCESS, targetType: 'APPLICATION', targetId: id, reason: reason ?? null, metadata }, tx)
+  return audit(request, applicationAudit(action, id, metadata, reason), tx)
 }
+
+const applicationAudit = (action: AuditActionName, id: string, metadata: Record<string, unknown>, reason?: string) => ({
+  action, category: AuditCategory.BUSINESS, result: AuditResult.SUCCESS, targetType: 'APPLICATION', targetId: id, reason: reason ?? null, metadata,
+})
 
 /** Đi qua các bước của sơ đồ trạng thái, mỗi bước một dòng lịch sử, giờ lệch nhau 1ms để giữ thứ tự. */
 function writeSteps(tx: Tx, applicationId: string, steps: ApplicationStatus[], changedById: string, now: Date, reason: string | null = null) {
@@ -99,6 +103,8 @@ export async function decideApplications(request: FastifyRequest, roundId: strin
   return db.$transaction(async (tx) => {
     const round = await tx.recruitmentRound.findUnique({ where: { id: roundId }, select: roundDates })
     if (!round) throw notFound()
+    // Khóa các đơn theo thứ tự id trước khi đọc: hai người chốt cùng lúc không khóa chéo nhau, và kết quả kiểm bên dưới còn đúng lúc ghi.
+    await tx.$queryRaw`SELECT id FROM membership_applications WHERE id = ANY(${body.items.map((item) => item.applicationId)}) ORDER BY id FOR UPDATE`
     const apps = await tx.membershipApplication.findMany({
       where: { recruitmentRoundId: roundId, id: { in: body.items.map((item) => item.applicationId) } },
       select: {
@@ -121,8 +127,7 @@ export async function decideApplications(request: FastifyRequest, roundId: strin
 
     const nobody = body.items.length > 1 ? ' Tụi mình chưa chốt bạn nào cả.' : ''
     const items = new Map(body.items.map((item) => [item.applicationId, item]))
-    // Luôn ghi theo thứ tự id, để hai người chốt cùng lúc không khóa chéo nhau.
-    for (const app of apps.sort((a, b) => (a.id < b.id ? -1 : 1))) {
+    const changes = apps.map((app) => {
       const item = items.get(app.id)!
       if (app.updatedAt.getTime() !== new Date(item.updatedAt).getTime()) throw conflict(`Đơn của ${app.applicantName} vừa có người khác sửa.${nobody} Bạn tải lại để xem bản mới nhé.`)
       if (!canDecide(app, item.decision)) throw conflict(`Đơn của ${app.applicantName} đang ở bước chưa chốt được kết quả này.${nobody} Bạn tải lại để xem bản mới nhé.`)
@@ -130,8 +135,8 @@ export async function decideApplications(request: FastifyRequest, roundId: strin
       const same = app.decision === item.decision
       // Bạn dự bị đã được báo, chốt sang kết quả khác rồi đổi lại dự bị: tin cũ vẫn đúng nên không phải báo lần nữa.
       const waited = app.status === 'WAITLISTED' && item.decision === 'WAITLIST' ? app.statusHistories[0] : undefined
-      const { count } = await tx.membershipApplication.updateMany({
-        where: { id: app.id, status: app.status, updatedAt: app.updatedAt },
+      return {
+        id: app.id,
         data: {
           decision: item.decision,
           decidedDepartmentId: item.decision === 'REJECT' ? null : (item.departmentId ?? null),
@@ -142,10 +147,14 @@ export async function decideApplications(request: FastifyRequest, roundId: strin
           resultNotifiedById: waited?.changedById ?? null,
           replyDueAt: null,
         },
-      })
-      if (count === 0) throw conflict(`Đơn của ${app.applicantName} vừa có người khác sửa.${nobody} Bạn tải lại để xem bản mới nhé.`)
-      await auditApplication(request, tx, AUDIT_ACTIONS.RECRUITMENT_FINALIZE, app.id, { stage: 'decided', from: app.decision, decision: item.decision, departmentId: item.departmentId ?? null })
+        audited: { stage: 'decided', from: app.decision, decision: item.decision, departmentId: item.departmentId ?? null },
+      }
+    })
+    // Các bạn chốt giống nhau thì chung một câu lệnh.
+    for (const group of Map.groupBy(changes, ({ data }) => JSON.stringify(data)).values()) {
+      await tx.membershipApplication.updateMany({ where: { id: { in: group.map(({ id }) => id) } }, data: group[0]!.data })
     }
+    await auditMany(request, changes.map(({ id, audited }) => applicationAudit(AUDIT_ACTIONS.RECRUITMENT_FINALIZE, id, audited)), tx)
 
     const waitlisted = await tx.membershipApplication.findMany({
       where: { recruitmentRoundId: roundId, decision: 'WAITLIST', status: { not: 'WITHDRAWN' } },
@@ -221,7 +230,8 @@ export async function notifyResult(request: FastifyRequest, roundId: string, app
       to: app.applicantEmail,
       refType: 'APPLICATION',
       refId: app.id,
-      departmentId: app.decidedDepartmentId ?? app.desiredDepartmentId ?? undefined,
+      // Theo ban mong muốn như phạm vi xem đơn, không theo ban nhận.
+      departmentId: app.desiredDepartmentId ?? undefined,
     })
     await auditApplication(request, tx, AUDIT_ACTIONS.RECRUITMENT_FINALIZE, app.id, { stage: 'notified', fromStatus: app.status, toStatus: status })
     return { status, resultNotifiedAt: now }

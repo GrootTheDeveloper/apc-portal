@@ -124,6 +124,7 @@ describe('GET /public/sitemap.xml', () => {
     const res = await app.inject({ method: 'GET', url: '/public/sitemap.xml' })
     expect(res.statusCode).toBe(200)
     expect(res.headers['content-type']).toBe('application/xml; charset=utf-8')
+    expect(res.headers['x-ratelimit-limit']).toBeDefined()
     const body = res.body
     expect(body).toContain('<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">')
     expect(body).toContain(`<loc>${expectedBase}/</loc>`)

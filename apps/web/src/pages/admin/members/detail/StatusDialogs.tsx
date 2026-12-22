@@ -222,7 +222,7 @@ function HandoverFields({ data, to, onChange, errors, disabled }: HandoverFields
           <span className="text-muted">Không giữ mối liên hệ nào</span>
         </p>
       )}
-      {things.some((item) => item.role === 'TECH_ADMIN') && <p className="text-[15px] text-muted">Quyền kỹ thuật cần thêm một bạn đang giữ quyền này duyệt, duyệt xong thì người nhận mới dùng được.</p>}
+      {things.some((item) => item.role === 'TECH_ADMIN') && <p className="text-[15px] text-muted">Quyền kỹ thuật cần thêm một bạn đang giữ quyền này duyệt, sau đó người nhận mới dùng được.</p>}
     </section>
   )
 }

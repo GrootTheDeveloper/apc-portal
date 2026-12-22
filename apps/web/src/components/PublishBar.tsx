@@ -101,7 +101,7 @@ export function SaveNote({ save, since }: { save: AutoSave; since?: string | nul
       <p role="alert" className="save-note !text-apc-red-deep">
         <Icon name="cloud_off" className="text-[20px]" />
         <span className="min-w-0">
-          {stale ? 'Có người vừa sửa bản này.' : isOffline(save.error) ? 'Mất mạng nên chưa lưu được, có mạng lại tụi mình sẽ lưu tiếp.' : `Chưa lưu được. ${save.error.message}`}
+          {stale ? 'Có người vừa sửa bản này, bạn tải lại để xem bản mới nhé.' : isOffline(save.error) ? 'Bạn đang mất mạng nên tụi mình chưa lưu được. Khi có mạng lại, tụi mình sẽ lưu tiếp.' : `Chưa lưu được. ${save.error.message}`}
         </span>
         <button type="button" className="font-bold underline" onClick={() => (stale ? window.location.reload() : void save.flush().catch(() => {}))}>
           {stale ? 'Tải lại' : 'Thử lại'}

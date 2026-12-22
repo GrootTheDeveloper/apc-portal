@@ -4,7 +4,7 @@ import { Link, useLocation, useSearchParams } from 'react-router-dom'
 import { AsyncState } from '../../../components/AsyncState'
 import { Button } from '../../../components/Button'
 import { FanpageLink } from '../../../components/FanpageLink'
-import { FieldError } from '../../../components/FieldError'
+import { FieldErrorList } from '../../../components/FieldErrorList'
 import { inputClass } from '../../../components/formClass'
 import { PasswordField } from '../../../components/PasswordField'
 import { Seo } from '../../../components/Seo'
@@ -97,11 +97,9 @@ export function LoginPage() {
                 errors.edited('password')
               }}
               aria-invalid={!!errors.fields.username}
-              aria-describedby="username-errors"
+              aria-describedby={errors.fields.username ? 'username-errors' : undefined}
             />
-            <span id="username-errors" role="alert" className="font-bold empty:hidden">
-              <FieldError messages={errors.fields.username} />
-            </span>
+            <FieldErrorList id="username-errors" messages={errors.fields.username} />
           </div>
           <PasswordField
             label="Mật khẩu"

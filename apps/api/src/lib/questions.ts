@@ -39,7 +39,7 @@ export type Question = z.infer<typeof DraftQuestionSchema>
 function noDuplicateIds(items: readonly { id: string }[], ctx: z.RefinementCtx, path: (string | number)[] = []) {
   const seen = new Set<string>()
   items.forEach((item, index) => {
-    if (seen.has(item.id)) ctx.addIssue({ code: 'custom', message: `ID "${item.id}" bị trùng lặp.`, path: [...path, index, 'id'] })
+    if (seen.has(item.id)) ctx.addIssue({ code: 'custom', message: `Có hai mục trùng mã "${item.id}". Bạn xóa một mục rồi thêm lại nhé.`, path: [...path, index, 'id'] })
     seen.add(item.id)
   })
 }
@@ -55,8 +55,8 @@ export const QuestionsSchema = DraftQuestionsSchema.superRefine((questions, ctx)
 
     if (!question.label) add(`Câu ${index + 1} chưa có nội dung.`, 'label')
     if (isChoice(question.type)) {
-      if (question.options.length === 0) add(`${name} cần ít nhất một lựa chọn.`, 'options')
-      question.options.forEach((option, position) => !option.label && add(`${name} có lựa chọn còn trống chữ.`, 'options', position, 'label'))
+      if (question.options.length === 0) add(`${name} cần ít nhất một lựa chọn, bạn thêm giúp nhé.`, 'options')
+      question.options.forEach((option, position) => !option.label && add(`${name} có lựa chọn còn trống, bạn điền nốt hoặc xóa đi nhé.`, 'options', position, 'label'))
       noDuplicateIds(question.options, ctx, [index, 'options'])
     } else {
       if (question.options.length > 0) add(`${name} không phải câu lựa chọn nên không có danh sách lựa chọn.`, 'options')
@@ -97,7 +97,7 @@ type Answer = string | number | string[]
 type Checked = { value: Answer | undefined } | { error: string }
 
 function checkText(value: unknown, max: number): Checked {
-  if (typeof value !== 'string') return { error: 'Câu trả lời phải là chữ.' }
+  if (typeof value !== 'string') return { error: 'Bạn trả lời câu này bằng chữ nhé.' }
   const text = value.trim()
   return text.length > max ? { error: `Câu trả lời dài tối đa ${max.toLocaleString('vi-VN')} ký tự.` } : { value: text || undefined }
 }
@@ -111,7 +111,7 @@ function checkChoice(question: Question, value: unknown): string | null {
   return text && text.length <= 200 ? OTHER_PREFIX + text : null
 }
 
-const WRONG_CHOICE = 'Lựa chọn này không có trong câu hỏi, hoặc ô Khác còn trống hay dài quá 200 ký tự.'
+const WRONG_CHOICE = 'Lựa chọn này không có trong câu hỏi, hoặc ô Khác còn trống hay dài quá 200 ký tự. Bạn xem lại giúp nhé.'
 
 function checkAnswer(question: Question, value: unknown): Checked {
   switch (question.type) {

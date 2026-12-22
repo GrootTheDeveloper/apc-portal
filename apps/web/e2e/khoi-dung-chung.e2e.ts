@@ -145,7 +145,7 @@ test('tự lưu: đưa lên web luôn gồm chữ vừa gõ; lưu hỏng thì n�
   await text.fill('hết hỏng')
   await expect(page.getByText(/Đã lưu \d\d:\d\d$/)).toBeVisible()
   await text.fill('bị trùng')
-  await expect(alert.filter({ hasText: 'Có người vừa sửa bản này.' }).getByRole('button', { name: 'Tải lại' })).toBeVisible()
+  await expect(alert.filter({ hasText: 'Có người vừa sửa bản này, bạn tải lại để xem bản mới nhé.' }).getByRole('button', { name: 'Tải lại' })).toBeVisible()
   await text.fill('hết hỏng')
 })
 

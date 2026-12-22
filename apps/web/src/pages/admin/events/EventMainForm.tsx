@@ -159,7 +159,7 @@ export function EventForm({ initial, actions, leave = false, onReload, lockAudie
                 </button>
               ))}
             </div>
-            {lockAudience && <p className="mt-1.5 text-[14.5px] text-muted">Mục này do Ban Chủ nhiệm đổi.</p>}
+            {lockAudience && <p className="mt-1.5 text-[14.5px] text-muted">Nếu cần đổi mục này, bạn nhắn Ban Chủ nhiệm nhé.</p>}
             <FieldError messages={errors.fields.audience} />
           </fieldset>
 
@@ -250,7 +250,7 @@ export function EventForm({ initial, actions, leave = false, onReload, lockAudie
             )}
             <label className={labelClass}>
               Số chỗ
-              <input type="number" inputMode="numeric" min={1} placeholder={values.audience === 'PUBLIC' ? 'Không giới hạn' : 'Khỏi giữ chỗ'} {...field('capacity', 'capacity')} />
+              <input type="number" inputMode="numeric" min={1} placeholder={values.audience === 'PUBLIC' ? 'Không giới hạn' : 'Không cần giữ chỗ'} {...field('capacity', 'capacity')} />
               <FieldError messages={errors.fields.capacity} />
             </label>
           </div>

@@ -1,4 +1,4 @@
-import type { FastifyInstance } from 'fastify'
+import type { FastifyInstance, FastifyRequest } from 'fastify'
 
 import type { FilesContext } from '../files/service.js'
 import { requireAuth, requireRole } from '../auth/rbac.js'
@@ -21,8 +21,10 @@ import {
 } from './service.js'
 
 const idOf = (request: { params: unknown }) => (request.params as { id: string }).id
-// Giới hạn tần suất cho thao tác hay bị lạm dụng (global: false nên tự khai báo).
-const limit = { config: { rateLimit: { max: 30, timeWindow: '1 minute' } } }
+// Đếm theo người, không theo địa chỉ: cả CLB hay dùng chung wifi của trường. Chạy ở preHandler để đã biết là ai.
+const limit = {
+  config: { rateLimit: { max: 30, timeWindow: '1 minute', hook: 'preHandler' as const, keyGenerator: (request: FastifyRequest) => request.user?.id ?? request.ip } },
+}
 
 const canPost = requireRole('DEPARTMENT_MANAGER', 'BOARD')
 

@@ -544,6 +544,14 @@ describe('PATCH /admin/content/posts/:id/status', () => {
     expect(res.statusCode).toBe(403)
   })
 
+  it('403 khi DEPARTMENT_MANAGER đưa lên phần BOARD đang sửa để gửi cả CLB', async () => {
+    const post = await seedPost({ authorId: users.manager.id, departmentId: dept1Id, status: 'PUBLISHED', scope: 'INTERNAL', audience: 'DEPARTMENT', audienceDepartmentId: dept1Id })
+    expect((await edit(post.id, 'board', { audience: 'ALL' })).json()).toMatchObject({ audience: 'ALL', live: { audience: 'DEPARTMENT' } })
+    expect((await setStatus(post.id, 'manager', 'PUBLISH')).statusCode).toBe(403)
+    expect(await db.post.findUniqueOrThrow({ where: { id: post.id } })).toMatchObject({ audience: 'DEPARTMENT', audienceDepartmentId: dept1Id })
+    expect((await setStatus(post.id, 'board', 'PUBLISH')).json()).toMatchObject({ audience: 'ALL' })
+  })
+
   it('422 khi publish bài INTERNAL chưa có đối tượng nhận', async () => {
     const post = await seedPost({ authorId: users.board.id, status: 'DRAFT', scope: 'INTERNAL', departmentId: null })
     const res = await setStatus(post.id, 'board', 'PUBLISH')
@@ -979,6 +987,20 @@ describe('ghim và Bảng tin', () => {
 })
 
 describe('cất và khôi phục', () => {
+  it('bài chuyển sang nội bộ thì hiện lại thẻ cũ cũng không lộ tên bài cho cả CLB', async () => {
+    const post = await seedPost({ authorId: users.media.id, departmentId: mediaDeptId })
+    await setStatus(post.id, 'media', 'PUBLISH')
+    const card = await db.feedPost.findUniqueOrThrow({ where: { newsPostId: post.id } })
+    const seen = async () => (await req('GET', `/portal/feed?postId=${card.id}`, 'member')).json().total
+    expect(await seen()).toBe(1)
+
+    await setStatus(post.id, 'media', 'UNPUBLISH')
+    expect((await edit(post.id, 'media', { scope: 'INTERNAL', audience: 'DEPARTMENT', audienceDepartmentId: mediaDeptId, title: `Chuyện riêng ${tag}` })).statusCode).toBe(200)
+    expect((await setStatus(post.id, 'media', 'PUBLISH')).statusCode).toBe(200)
+    expect((await req('POST', `/portal/feed/${card.id}/restore`, 'media', {})).statusCode).toBe(200)
+    expect(await seen()).toBe(0)
+  })
+
   it('khôi phục về nháp trong 30 ngày, quá hạn thì 409; bài đang cất không sửa được', async () => {
     const post = await seedPost({ authorId: users.media.id, departmentId: mediaDeptId, status: 'PUBLISHED' })
     expect((await setStatus(post.id, 'media', 'ARCHIVE')).json().archivedAt).not.toBeNull()

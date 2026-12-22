@@ -146,7 +146,7 @@ async function loadRecruitment(year: number, term: Term, semesters: Semesters, n
 
 const BLANK_REPORT = { fanpageFollowers: null, fanpagePosts: null, topPost: null, strengths: null, weaknesses: null, proposals: null, retentionText: null, copiedText: null, copiedAt: null, updatedAt: null, submittedDocument: null }
 
-async function loadReport(params: unknown, now = new Date()) {
+export async function loadReport(params: unknown, now = new Date()) {
   const period = await readPeriod(db, params, now)
   const { year, current } = period
   // Năm đã qua thì mở thẳng bản cả năm.
@@ -214,7 +214,7 @@ export async function getReport(request: FastifyRequest) {
 }
 
 const version = z.iso.datetime().nullable()
-const count = z.number({ error: 'Ô này chỉ nhận số thôi bạn nhé.' }).int('Bạn nhập số nguyên giúp tụi mình nhé.').min(0, 'Số này không nhỏ hơn 0 được.').max(100_000_000).nullable()
+const count = z.number({ error: 'Ô này chỉ nhận số thôi bạn nhé.' }).int('Bạn nhập số nguyên giúp tụi mình nhé.').min(0, 'Bạn nhập số từ 0 trở lên nhé.').max(100_000_000).nullable()
 const text = (max: number) =>
   z
     .string()
@@ -235,7 +235,7 @@ const reportSchema = z.strictObject({
 })
 
 const defined = <T extends object>(input: T) => Object.fromEntries(Object.entries(input).filter(([, value]) => value !== undefined))
-const sameVersion = (row: { updatedAt: Date } | null, sent: string | null) => (row ? sent !== null && row.updatedAt.getTime() === new Date(sent).getTime() : sent === null)
+export const sameVersion = (row: { updatedAt: Date } | null, sent: string | null) => (row ? sent !== null && row.updatedAt.getTime() === new Date(sent).getTime() : sent === null)
 const STALE = 'Có người vừa sửa phần này. Bạn tải lại trang để xem bản mới nhé.'
 
 /** Phần tự nhập của báo cáo. Trang tự lưu sau mỗi lần ngừng gõ nên không ghi nhật ký, trừ lúc đính tệp đã nộp. */
@@ -310,7 +310,7 @@ export async function updateTargets(request: FastifyRequest) {
   if (second && (second <= from || second >= to)) throw issue('semester2StartsAt', outside)
   if (third && (third <= from || third >= to)) throw issue('semester3StartsAt', outside)
   if (third && !second) throw issue('semester2StartsAt', 'Bạn chọn ngày bắt đầu học kỳ 2 trước nhé.')
-  if (third && second && third <= second) throw issue('semester3StartsAt', 'Học kỳ 3 phải bắt đầu sau học kỳ 2.')
+  if (third && second && third <= second) throw issue('semester3StartsAt', 'Học kỳ 3 cần bắt đầu sau học kỳ 2.')
   return db.$transaction(async (tx) => {
     const found = await tx.clubYear.findUnique({ where: { startYear: year }, select: { updatedAt: true } })
     await lockYear(tx, year)

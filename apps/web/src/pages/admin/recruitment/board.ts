@@ -11,6 +11,9 @@ export const COLUMNS: readonly { key: ColumnKey; label: string; edge: string }[]
   { key: 'accepted', label: 'Đã nhận', edge: 'border-ink' },
 ]
 
+/** Ô chọn nền trắng viền xám, để phân biệt với ô năm học. */
+export const outlinedSelect = '!bg-paper !text-ink shadow-[inset_0_0_0_1.5px_var(--edge)]'
+
 /** Link ở cuối cột. */
 export const columnLinkClass = 'mx-auto mt-1 flex min-h-11 w-fit items-center px-3 font-extrabold text-apc-blue underline underline-offset-2'
 
@@ -25,6 +28,13 @@ export function columnOf({ status, decision, offerReply }: Pick<ApplicationListI
   if (status === 'NEW') return 'new'
   if (status === 'REVIEWING') return 'reviewing'
   return status === 'INTERVIEW' ? 'interview' : null
+}
+
+/** Vì sao đơn không nằm trên bảng. */
+export function offBoardLabel({ status, decision, offerReply }: Pick<ApplicationListItem, 'status' | 'decision' | 'offerReply'>) {
+  if (status === 'WITHDRAWN') return 'Đã rút'
+  if (offerReply === 'DECLINE') return 'Đã từ chối lời mời'
+  return status === 'WAITLISTED' || decision === 'WAITLIST' ? 'Dự bị' : 'Không nhận'
 }
 
 export const capitalize = (text: string) => text.charAt(0).toUpperCase() + text.slice(1)

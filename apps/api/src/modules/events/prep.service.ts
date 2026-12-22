@@ -31,7 +31,7 @@ export async function lockEditableEvent(tx: Prisma.TransactionClient, id: string
     where: { id },
     select: { title: true, status: true, startAt: true, endAt: true, postponedAt: true, cancelledAt: true, partner: true, departmentId: true, handoverNote: true, updatedAt: true },
   })
-  if (!event) throw notFound('Không tìm thấy sự kiện.')
+  if (!event) throw notFound('Tụi mình không tìm thấy buổi này.')
   if (!isEditableStatus(event.status)) throw conflict(`Buổi này đã ${event.status === 'CANCELLED' ? 'hủy' : 'lưu trữ'} nên phần này không sửa được nữa.`)
   return event
 }
@@ -117,7 +117,7 @@ export async function getPrep(request: FastifyRequest, id: string) {
       posts: { where: { status: 'PUBLISHED' }, orderBy: { publishedAt: 'asc' }, take: 1, select: { publishedAt: true } },
     },
   })
-  if (!event) throw notFound('Không tìm thấy sự kiện.')
+  if (!event) throw notFound('Tụi mình không tìm thấy buổi này.')
   const [noPhoto, previous, workshopAdvice, contestAdvice] = await Promise.all([
     findNoPhoto([id]),
     findPrevious(user, event),
@@ -253,7 +253,7 @@ export async function updateEventTask(request: FastifyRequest, eventId: string, 
   return db.$transaction(async (tx) => {
     await lockEditableEvent(tx, eventId)
     const task = await tx.departmentTask.findFirst({ where: { id: taskId, eventId }, select: { auto: true, assigneeId: true, doneAt: true, archivedAt: true } })
-    if (!task || (task.archivedAt && archived !== false)) throw notFound('Không tìm thấy việc này.')
+    if (!task || (task.archivedAt && archived !== false)) throw notFound('Tụi mình không tìm thấy việc này.')
     if (done !== undefined && task.auto) throw conflict('Việc này tự đánh dấu khi bạn làm xong, nên không cần đánh dấu tay.')
     const assigned = fields.assigneeId && fields.assigneeId !== task.assigneeId ? fields.assigneeId : null
     if (assigned) await assertInClub(tx, assigned, 'assigneeId')
@@ -304,7 +304,7 @@ export async function removeOrganizer(eventId: string, userId: string) {
   return db.$transaction(async (tx) => {
     await lockEditableEvent(tx, eventId)
     const { count } = await tx.eventOrganizer.deleteMany({ where: { eventId, userId } })
-    if (count === 0) throw notFound('Bạn này không có trong ban tổ chức.')
+    if (count === 0) throw notFound('Bạn này không còn trong ban tổ chức. Bạn tải lại trang để xem danh sách mới nhất nhé.')
     return { userId }
   })
 }
@@ -315,7 +315,7 @@ const paperKind = z.enum(['PLAN', 'PROPOSAL', 'ROOM', 'BUDGET', 'REPORT'])
 /** Loại giấy nằm trên đường dẫn: sai loại là không có trang này. */
 function parseKind(raw: string) {
   const kind = paperKind.safeParse(raw)
-  if (!kind.success) throw notFound('Không tìm thấy loại giấy này.')
+  if (!kind.success) throw notFound('Tụi mình không tìm thấy loại giấy này.')
   return kind.data
 }
 

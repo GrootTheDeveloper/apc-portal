@@ -42,7 +42,9 @@ function AccountButton({ className = '', onNavigate }: { className?: string; onN
 export function Navbar({ round, fanpage }: { round: OpenRound; fanpage: string | undefined }) {
   const { scrolled, down } = useNavScroll()
   const { logo, umtojUrl } = useSite().site.settings
-  const { key } = useLocation()
+  const { key, pathname } = useLocation()
+  // Trang cuộc thi nằm trong mục Sự kiện.
+  const inEvents = (to: string) => to === '/events' && /^\/contests(\/|$)/.test(pathname)
   // Nhớ menu mở ở trang nào: sang trang khác bằng cách nào (kể cả nút Lùi) thì cũng tự đóng.
   const [openedAt, setOpenedAt] = useState<string | null>(null)
   const menuOpen = openedAt === key
@@ -86,7 +88,7 @@ export function Navbar({ round, fanpage }: { round: OpenRound; fanpage: string |
         </Link>
         <nav aria-label="Menu chính" className="hidden items-center gap-[22px] xl:flex">
           {NAV_LINKS.map((link) => (
-            <NavLink key={link.to} to={link.to} className={({ isActive }) => `${linkBase} ${isActive ? 'text-apc-red' : 'after:scale-x-0'}`}>
+            <NavLink key={link.to} to={link.to} className={({ isActive }) => `${linkBase} ${isActive || inEvents(link.to) ? 'text-apc-red' : 'after:scale-x-0'}`}>
               {link.label}
             </NavLink>
           ))}
@@ -122,7 +124,7 @@ export function Navbar({ round, fanpage }: { round: OpenRound; fanpage: string |
           <SiteSearch onSearch={closeMenu} />
           <nav aria-label="Menu chính" className="my-3">
             {NAV_LINKS.map((link) => (
-              <NavLink key={link.to} to={link.to} onClick={closeMenu} className={({ isActive }) => `${phoneLinkClass} ${isActive ? 'text-apc-red' : ''}`}>
+              <NavLink key={link.to} to={link.to} onClick={closeMenu} className={({ isActive }) => `${phoneLinkClass} ${isActive || inEvents(link.to) ? 'text-apc-red' : ''}`}>
                 {link.label}
                 <Icon name="chevron_right" className="ml-auto text-[26px] text-[#9FB0C6]" />
               </NavLink>

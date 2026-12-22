@@ -105,7 +105,7 @@ export function RescheduleDialog({ roundId, applicantName, interview, onClose, o
           <OverlapNote messages={overlap.messages} />
           <p className="flex items-center gap-3 rounded-xl bg-apc-gold-pale px-3.5 py-3 font-bold">
             <Icon name="info" className="text-[22px] text-[#8A5B00]" />
-            Sau khi lưu, dòng của {name} sẽ báo Cần nhắn lại và có nút nhắn tin.
+            Sau khi lưu, dòng của {name} sẽ báo Cần nhắn lại và có nút Nhắn Zalo.
           </p>
         </div>
         <div className="admin-actions">

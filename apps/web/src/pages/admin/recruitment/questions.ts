@@ -70,8 +70,8 @@ export const countFor = (questions: readonly Question[], departmentId: string) =
 export function questionProblem(questions: readonly Question[]): string | undefined {
   for (const [index, question] of questions.entries()) {
     if (!question.label.trim()) return `Câu ${index + 1} chưa có nội dung, bạn điền nốt rồi đưa lên nhé.`
-    if (isChoice(question.type) && !question.options?.length) return `Câu "${question.label.trim()}" cần ít nhất một lựa chọn.`
-    if (isChoice(question.type) && question.options?.some((option) => !option.label.trim())) return `Câu "${question.label.trim()}" có lựa chọn còn trống chữ.`
+    if (isChoice(question.type) && !question.options?.length) return `Câu "${question.label.trim()}" cần ít nhất một lựa chọn, bạn thêm giúp nhé.`
+    if (isChoice(question.type) && question.options?.some((option) => !option.label.trim())) return `Câu "${question.label.trim()}" có lựa chọn còn trống, bạn điền nốt hoặc xóa đi nhé.`
     if (question.departmentId && !question.hidden && countFor(questions, question.departmentId) > MAX_PER_DEPARTMENT) return `Mỗi ban có tối đa ${MAX_PER_DEPARTMENT} câu hỏi riêng, bạn bớt giúp một câu nhé.`
   }
   return undefined
@@ -94,7 +94,7 @@ export function questionChanges(published: readonly Question[], draft: readonly 
   const before = new Map(published.map((question) => [question.id, question]))
   const kept = new Set(draft.map((question) => question.id))
   const changes = draft.flatMap((question) => {
-    const title = question.label.trim() || 'Câu chưa có chữ'
+    const title = question.label.trim() || 'Câu chưa có nội dung'
     const old = before.get(question.id)
     if (!old) return question.hidden ? [] : [{ title, note: 'Câu mới' }]
     if (!!old.hidden !== !!question.hidden) return [{ title, note: question.hidden ? 'Ẩn khỏi đơn' : 'Hiện lại trong đơn' }]

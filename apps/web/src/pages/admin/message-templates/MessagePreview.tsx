@@ -33,7 +33,7 @@ export function MessagePreview({ item, subject, body, dirty }: { item: MessageIt
       await api(`/admin/message-templates/${item.key}/test`, { method: 'POST' })
       toast('Tụi mình đang gửi thư thử tới email của bạn.')
     } catch (caught) {
-      setError(caught instanceof ApiError ? caught.message : 'Chưa gửi thử được, bạn thử lại nhé.')
+      setError(caught instanceof ApiError ? caught.message : 'Tụi mình chưa gửi thử được. Bạn thử lại giúp nhé.')
     } finally {
       setPending(false)
     }
@@ -76,7 +76,7 @@ export function MessagePreview({ item, subject, body, dirty }: { item: MessageIt
             {pending ? 'Đang gửi…' : 'Gửi thử cho mình'}
           </Button>
           {(dirty || !connected) && (
-            <p className="text-[14px] text-muted">{connected ? 'Bạn lưu thay đổi rồi gửi thử nhé.' : 'Kết nối hộp thư xong thì gửi thử được nhé.'}</p>
+            <p className="text-[14px] text-muted">{connected ? 'Bạn lưu thay đổi rồi gửi thử nhé.' : 'Sau khi kết nối hộp thư, bạn sẽ gửi thử được.'}</p>
           )}
           {error && <p role="alert" className="text-[14px] font-bold text-apc-red-deep">{error}</p>}
         </>

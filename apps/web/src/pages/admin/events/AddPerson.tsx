@@ -138,7 +138,7 @@ export function AddPersonDialog({ eventId, mode, name, onClose, onAdded }: AddPe
             />
           </div>
         ) : (
-          <p className="text-muted">Bạn gõ tên trước nhé. Nếu bạn ấy ở trong CLB, bạn chỉ cần bấm thêm một cái là xong.</p>
+          <p className="text-muted">Bạn gõ tên trước nhé. Nếu bạn ấy đã ở trong CLB, tên sẽ hiện ra để bạn bấm thêm ngay.</p>
         )}
       </div>
       <div className="admin-actions">

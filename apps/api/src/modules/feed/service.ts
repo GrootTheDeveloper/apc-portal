@@ -263,14 +263,14 @@ export async function createPost(request: FastifyRequest, rawInput: unknown) {
     if (!input.departmentId) throw forbidden('Bạn chọn ban nhận bài giúp tụi mình nhé.')
     if (!canAccessDepartment(user, input.departmentId)) throw forbidden('Bạn chỉ đăng được cho ban mình quản lý.')
     const department = await db.department.findFirst({ where: { id: input.departmentId, status: 'ACTIVE' }, select: { id: true } })
-    if (!department) throw notFound('Không tìm thấy ban.')
+    if (!department) throw notFound('Tụi mình không tìm thấy ban này, bạn chọn lại nhé.')
     departmentId = department.id
   } else if (!board) {
     throw forbidden('Chỉ Ban Chủ nhiệm đăng được cho cả CLB.')
   }
   if (input.pinned && !board) throw forbidden('Chỉ Ban Chủ nhiệm ghim được bài.')
   if (input.imageFileId) await assertOwnImage(user.id, input.imageFileId)
-  if (input.eventId && !(await db.event.count({ where: { id: input.eventId, ...memberVisibleWhere(user) } }))) throw notFound('Không tìm thấy sự kiện.')
+  if (input.eventId && !(await db.event.count({ where: { id: input.eventId, ...memberVisibleWhere(user) } }))) throw notFound('Tụi mình không tìm thấy buổi này, bạn chọn lại nhé.')
 
   const scope = { audience: input.audience, departmentId }
   return db.$transaction(async (tx) => {

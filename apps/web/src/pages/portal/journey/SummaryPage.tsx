@@ -90,7 +90,7 @@ function Summary({ profile, journey }: { profile: Profile; journey: JourneyData 
                   <b>{present.length}</b>buổi có mặt
                 </li>
                 <li>
-                  <b>{rate === null ? '–' : `${rate}%`}</b>tỷ lệ có mặt
+                  <b>{rate === null ? 'Chưa có' : `${rate}%`}</b>tỷ lệ có mặt
                 </li>
                 <li>
                   <b>{profile.projects.length}</b>dự án

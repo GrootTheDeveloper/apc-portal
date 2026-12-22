@@ -2,16 +2,16 @@ import type { FastifyInstance } from 'fastify'
 
 import type { AppConfig } from '../../config.js'
 import { createLookupAttemptLimiter, createSourceIpLimiter } from '../../lib/rateLimit.js'
-import { requireAuth } from '../auth/rbac.js'
+import { requireSelf } from '../auth/rbac.js'
 import { getGuestCertificate, getMyCertificate, issueTenure, verifyCertificate } from './service.js'
 
 /** Giấy xác nhận: xem để in, tự lấy giấy thời gian và vai trò, và kiểm giấy bằng mã. */
 export function certificateRoutes(config: AppConfig) {
   return async function registerCertificateRoutes(app: FastifyInstance) {
-    app.get<{ Params: { id: string } }>('/portal/certificates/:id', { preHandler: requireAuth }, async (request) =>
+    app.get<{ Params: { id: string } }>('/portal/certificates/:id', { preHandler: requireSelf }, async (request) =>
       getMyCertificate(request, request.params.id, config.WEB_URL),
     )
-    app.post('/portal/certificates', { preHandler: requireAuth }, async (request) => issueTenure(request))
+    app.post('/portal/certificates', { preHandler: requireSelf }, async (request) => issueTenure(request))
 
     // Văn phòng khoa có thể kiểm cả xấp giấy từ một địa chỉ.
     const limitVerify = createSourceIpLimiter(app, { prefix: 'certificate-verify', max: 120 })

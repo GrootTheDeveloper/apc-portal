@@ -60,7 +60,7 @@ async function login(name: string) {
 let count = 0
 const slug = () => `quyen-${tag}-${++count}`
 
-const event = (departmentId: string, data: { audience: 'PUBLIC' | 'DEPARTMENT'; status?: 'DRAFT' | 'PUBLISHED'; finalized?: boolean }) =>
+const event = (departmentId: string, data: { audience: 'PUBLIC' | 'DEPARTMENT'; status?: 'DRAFT' | 'PUBLISHED' | 'ENDED'; finalized?: boolean }) =>
   db.event.create({
     data: {
       title: 'Buổi kiểm quyền', slug: slug(), description: 'x', eventType: 'Workshop', audience: data.audience, status: data.status ?? 'DRAFT', departmentId, createdById: boardId,
@@ -82,6 +82,15 @@ const account = async (departmentId: string) => {
 const attendance = async (as: Token, departmentId: string, finalized: boolean) => {
   const { id } = await event(departmentId, { audience: 'DEPARTMENT', status: 'PUBLISHED', finalized })
   return { edit: await call(as, 'PATCH', `/admin/events/${id}/registrations/${(await seat(id)).id}/attendance`, { attendanceStatus: 'PRESENT', reason: 'Kiểm quyền' }), id }
+}
+/** Cuộc thi đã thi xong, có một bạn đạt giải. */
+const contest = async (departmentId: string) => {
+  const { id } = await event(departmentId, { audience: 'PUBLIC', status: 'ENDED' })
+  await db.event.update({ where: { id }, data: { eventType: 'Cuộc thi' } })
+  const prize = await db.eventPrize.create({ data: { eventId: id, name: 'Nhất' } })
+  const { id: registrationId } = await seat(id)
+  await db.eventRegistration.update({ where: { id: registrationId }, data: { prizeId: prize.id, scores: { create: { round: 'FINAL', points: 1, seconds: 1 } } } })
+  return id
 }
 const lastWeek = () => `from=${new Date(Date.now() - 7 * DAY).toISOString()}&to=${new Date().toISOString()}`
 
@@ -118,6 +127,9 @@ const PROBES: Record<string, { act: Probe; weaker?: { level: Level; act: Probe }
     act: async (as, dept) => (await attendance(as, dept, true)).edit,
     weaker: { level: 'view', act: async (as, dept) => call(as, 'GET', `/admin/events/${(await event(dept, { audience: 'DEPARTMENT', status: 'PUBLISHED', finalized: true })).id}`) },
   },
+  'contest.score': { act: async (as, dept) => call(as, 'POST', `/admin/events/${await contest(dept)}/prizes`, { name: 'Khuyến khích' }) },
+  'contest.publish': { act: async (as, dept) => call(as, 'POST', `/admin/events/${await contest(dept)}/results/publish`) },
+  'contest.certificate': { act: async (as, dept) => call(as, 'POST', `/admin/events/${await contest(dept)}/certificates`) },
   'post.draft': {
     act: async (as, dept) => {
       const { id, updatedAt } = await post(dept)
@@ -162,6 +174,10 @@ const PROBES: Record<string, { act: Probe; weaker?: { level: Level; act: Probe }
   },
   'project.internal': { act: async (as, dept) => call(as, 'POST', `/admin/content/projects/${(await project(dept)).id}/milestones`, { title: 'Mốc', date: new Date().toISOString() }) },
   'project.log': { act: async (as, dept) => call(as, 'POST', `/portal/projects/${(await project(dept)).id}/logs`, { body: 'Tuần này' }) },
+  // Thiếu dữ liệu có chủ ý: người có quyền dừng ở bước kiểm dữ liệu, năm học và đồ chung thật không bị đổi.
+  'year.rollover': { act: (as) => call(as, 'POST', '/admin/years/2093/rollover', {}) },
+  'handover.update': { act: (as) => call(as, 'PATCH', '/admin/years/2093/handover', {}) },
+  'shared_asset.update': { act: (as) => call(as, 'POST', '/admin/shared-assets', {}) },
   'data_request.process': {
     act: async (as) => {
       const { id } = await db.dataRequest.create({ data: { requesterId: boardId, type: 'EXPORT', reason: 'Kiểm quyền', scopes: ['PROFILE'] } })
@@ -233,9 +249,11 @@ beforeAll(async () => {
   const special = async (code: string, name: string) => {
     const found = await db.department.findUnique({ where: { code } })
     if (found) return found.id
-    const { id } = await db.department.create({ data: { name, code } })
-    newDepartmentIds.push(id)
-    return id
+    // Tệp test khác chạy song song có thể vừa tạo đúng ban này.
+    const created = await db.department.create({ data: { name, code } }).catch(() => null)
+    if (!created) return (await db.department.findUniqueOrThrow({ where: { code } })).id
+    newDepartmentIds.push(created.id)
+    return created.id
   }
   pressDept = await special('truyen-thong', 'Truyền thông')
   peopleDept = await special('nhan-su', 'Nhân sự')
@@ -260,6 +278,9 @@ afterAll(async () => {
   await db.dataRequest.deleteMany({ where: { requesterId: mine } })
   await db.membershipApplication.deleteMany({ where: { recruitmentRoundId: roundId } })
   await db.recruitmentRound.deleteMany({ where: { id: roundId } })
+  const seats = await db.eventRegistration.findMany({ where: { event: { createdById: mine } }, select: { id: true } })
+  await db.notificationDelivery.deleteMany({ where: { refId: { in: seats.map(({ id }) => id) } } })
+  await db.certificate.deleteMany({ where: { registration: { event: { createdById: mine } } } })
   await db.eventRegistration.deleteMany({ where: { event: { createdById: mine } } })
   await db.event.deleteMany({ where: { createdById: mine } })
   await db.feedPost.deleteMany({ where: { OR: [{ authorId: mine }, { newsPost: { authorId: mine } }] } })

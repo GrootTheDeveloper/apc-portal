@@ -78,7 +78,7 @@ export function fromDecision({ id, action, user, decidedBy, createdAt, reason, e
       { icon: 'event', text: `Quyền này có hạn tới ngày ${until}` },
       user.twoFactorEnabled
         ? { icon: 'verified_user', text: `${name} đã bật xác minh 2 bước` }
-        : { icon: 'gpp_maybe', text: `${name} chưa bật xác minh 2 bước, bật xong thì quyền mới có hiệu lực` },
+        : { icon: 'gpp_maybe', text: `${name} chưa bật xác minh 2 bước, quyền sẽ có hiệu lực sau khi bạn ấy bật` },
       { icon: 'groups', text: `Sau khi bạn duyệt, sẽ có ${techCount + 1} người giữ quyền kỹ thuật` },
     ],
     done: `Đã giao quyền kỹ thuật cho ${shortName(user.fullName)}`,

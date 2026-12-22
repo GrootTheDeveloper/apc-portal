@@ -97,7 +97,7 @@ export async function saveQuestionsDraft(id: string, body: unknown) {
   const data = SaveQuestionsDraftSchema.parse(body)
   return db.$transaction(async (tx) => {
     const { status } = await lockRound(tx, id, data.updatedAt)
-    if (status === 'ARCHIVED') throw conflict('Đợt này đã lưu trữ nên chỉ xem được thôi.')
+    if (status === 'ARCHIVED') throw conflict('Đợt này đã lưu trữ nên bạn chỉ có thể xem lại.')
 
     let interviewQuestions: InterviewQuestion[] = data.interviewQuestions.filter((item) => item.label)
     // Câu đã có người ghi phiếu mà bị xóa thì ẩn đi, để phiếu cũ còn biết mình trả lời câu nào.
@@ -123,7 +123,7 @@ export async function publishQuestions(request: FastifyRequest, id: string, body
   const { updatedAt } = PublishQuestionsSchema.parse(body)
   return db.$transaction(async (tx) => {
     const { status } = await lockRound(tx, id, updatedAt)
-    if (status === 'ARCHIVED') throw conflict('Đợt này đã lưu trữ nên chỉ xem được thôi.')
+    if (status === 'ARCHIVED') throw conflict('Đợt này đã lưu trữ nên bạn chỉ có thể xem lại.')
     const questions = await questionsToPublish(tx, id)
     const round = await tx.recruitmentRound.update({
       where: { id },

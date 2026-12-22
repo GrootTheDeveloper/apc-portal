@@ -22,6 +22,6 @@ describe('ngày giờ như lời nói', () => {
 
   it('dòng ngày giờ và nơi của sự kiện', () => {
     expect(eventLine({ startAt: '2026-12-29T01:00:00Z', location: 'Phòng 402' })).toBe('Thứ Ba 29/12, 08:00, Phòng 402')
-    expect(eventLine({ startAt: '2026-12-29T01:00:00Z', location: null })).toBe('Thứ Ba 29/12, 08:00, Trực tuyến')
+    expect(eventLine({ startAt: '2026-12-29T01:00:00Z', location: null })).toBe('Thứ Ba 29/12, 08:00, Online')
   })
 })

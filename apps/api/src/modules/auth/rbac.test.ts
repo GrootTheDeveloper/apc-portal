@@ -2,6 +2,8 @@ import { afterAll, beforeAll, describe, expect, it } from 'vitest'
 
 import { buildApp } from '../../app.js'
 import { loadConfig } from '../../config.js'
+import { db } from '../../db/client.js'
+import { SESSION_COOKIE } from './session.js'
 import {
   type AuthUser,
   canAccessDepartment,
@@ -89,6 +91,13 @@ describe('requireAuth', () => {
     const response = await call('/portal/ping')
     expect(response.statusCode).toBe(401)
     expect(response.json()).toEqual({ error: 'unauthenticated', message: expect.any(String) })
+  })
+
+  it('cookie bịa ra thì vẫn 401 nhưng không ghi nhật ký, để người lạ không làm đầy được bảng nhật ký', async () => {
+    const remoteAddress = `10.31.${Math.floor(Math.random() * 256)}.${Math.floor(Math.random() * 256)}`
+    const response = await app.inject({ url: '/portal/ping', remoteAddress, cookies: { [SESSION_COOKIE]: `bia-${Date.now()}` } })
+    expect(response.statusCode).toBe(401)
+    expect(await db.auditLog.count({ where: { ipAddress: remoteAddress } })).toBe(0)
   })
 
   it.each(Object.keys(USERS) as (keyof typeof USERS)[])('lets %s in and exposes request.user', async (user) => {

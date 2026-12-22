@@ -19,6 +19,8 @@ type NoticeData = {
   DATA_REQUEST_DONE: { requestId: string; requestType: 'EXPORT' | 'CORRECTION' | 'DELETION' | 'PHOTO_REMOVAL'; status: 'COMPLETED' | 'REJECTED'; note: string | null }
   APPEAL_ANSWERED: { eventId: string; title: string; accepted: boolean }
   TASK_ASSIGNED: { title: string; dueAt: string | null; eventTitle: string | null }
+  /** `waiting`: số phần đang chờ bấm Đã nhận */
+  HANDOVER_ASSIGNED: { year: number; effectiveAt: string; waiting: number }
 }
 
 /** Một dòng của GET /portal/notifications. */
@@ -110,6 +112,15 @@ export function noticeView(notice: Notice, now = new Date()): NoticeView {
         action: 'Xem việc',
         to: '/portal/feed',
       }
+    case 'HANDOVER_ASSIGNED':
+      return {
+        icon: 'handshake',
+        tone: 'gold',
+        title: `Bạn được giao việc cho nhiệm kỳ ${yearLabel(notice.data.year)}`,
+        text: notice.data.waiting > 0 ? `Có ${notice.data.waiting} phần chờ bạn bấm Đã nhận, bắt đầu từ ${dayMonth(notice.data.effectiveAt)}.` : 'Bạn đã nhận đủ các phần rồi, cảm ơn bạn nhé.',
+        action: 'Xem phần của bạn',
+        to: '/portal/feed',
+      }
   }
 }
 
@@ -134,11 +145,11 @@ const FRESH_MS = 30_000
 
 /**
  * Chuông chỉ cần số chưa đọc và vài dòng đầu, trang Thông báo thì tải cả danh sách. Tải lại khi quay lại tab, và khi đổi trang
- * mà danh sách đã cũ.
+ * mà danh sách đã cũ. `enabled` tắt khi người dùng không có chuông.
  */
-export function useLoadNotices(): Notices {
+export function useLoadNotices(enabled: boolean): Notices {
   const { pathname } = useLocation()
-  const path = `/portal/notifications?pageSize=${pathname === '/portal/notifications' ? 100 : BELL_ROWS}`
+  const path = enabled ? `/portal/notifications?pageSize=${pathname === '/portal/notifications' ? 100 : BELL_ROWS}` : null
   const { data, error, reload } = useApi<Page<Notice> & { unreadCount: number }>(path, undefined, { keepPrevious: true })
   /** đã bấm đọc nhưng API chưa trả danh sách mới */
   const [read, setRead] = useState<readonly string[] | 'all'>([])
@@ -147,8 +158,9 @@ export function useLoadNotices(): Notices {
     latest.current = reload
   })
 
-  const asked = useRef({ path: '', at: 0 })
+  const asked = useRef<{ path: string | null; at: number }>({ path: null, at: 0 })
   useEffect(() => {
+    if (!path) return
     const now = Date.now()
     const changed = asked.current.path !== path
     if (!changed && now - asked.current.at < FRESH_MS) return

@@ -326,8 +326,8 @@ describe('ra trường', () => {
 
     expect((await call('GET', '/auth/me', target.token)).statusCode).toBe(401)
     const token = await login(target.username)
-    for (const url of ['/auth/me', '/portal/me/profile', '/portal/me/activity', '/portal/me/journey', '/portal/privacy/consents', '/portal/notifications']) expect((await call('GET', url, token)).statusCode, url).toBe(200)
-    for (const url of ['/portal/feed', '/portal/me/home', '/portal/members', '/portal/documents', '/portal/department', '/portal/events', '/admin/members/counts']) expect((await call('GET', url, token)).statusCode, url).toBe(403)
+    for (const url of ['/auth/me', '/portal/me/profile', '/portal/me/activity', '/portal/me/journey', '/portal/privacy/consents']) expect((await call('GET', url, token)).statusCode, url).toBe(200)
+    for (const url of ['/portal/feed', '/portal/me/home', '/portal/members', '/portal/documents', '/portal/department', '/portal/events', '/portal/notifications', '/admin/members/counts']) expect((await call('GET', url, token)).statusCode, url).toBe(403)
   }, 30_000)
 
   it('hẹn ngày ra trường: thiếu người nhận báo ngay; đủ thì chưa giao gì cho tới ngày đó', async () => {

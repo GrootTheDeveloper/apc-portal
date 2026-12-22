@@ -59,7 +59,7 @@ export function FollowUpDialog({ item, canRecord, onClose, onChanged }: Props) {
     setPending(true)
     try {
       await api(`/admin/follow-ups/${item.id}`, { method: 'PATCH', body: { updatedAt: version, outcome, note, reviewOn: reviewOn || null } })
-      toast(pausing ? `Đã lưu và chuyển ${item.fullName} sang tạm nghỉ` : reviewOn ? `Đã lưu, tụi mình nhắc lại ngày ${formatDayMonth(reviewOn)}` : 'Đã lưu, lượt hỏi thăm này xong rồi')
+      toast(pausing ? `Đã lưu và chuyển ${item.fullName} sang tạm nghỉ` : reviewOn ? `Đã lưu, tụi mình nhắc lại ngày ${formatDayMonth(reviewOn)}` : 'Đã lưu kết quả và khép lượt hỏi thăm này')
       onChanged()
       onClose()
     } catch (caught) {

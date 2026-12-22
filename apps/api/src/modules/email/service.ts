@@ -41,6 +41,16 @@ export async function enqueueEmail(tx: Prisma.TransactionClient, input: z.input<
   })
 }
 
+/** Cùng một thư cho nhiều người, xếp bằng một câu lệnh. */
+export async function enqueueEmails(tx: Prisma.TransactionClient, recipients: string[], input: Omit<z.input<typeof enqueueSchema>, 'to'>) {
+  const nextAttemptAt = new Date()
+  const data = recipients.map((recipient) => {
+    const { to, departmentId, ...row } = enqueueSchema.parse({ ...input, to: recipient })
+    return { ...row, recipient: to, departmentId: departmentId ?? null, nextAttemptAt }
+  })
+  await tx.notificationDelivery.createMany({ data })
+}
+
 export type OutgoingEmail = Omit<RenderedEmail, 'zalo'> & { to: string; messageId: string; replyTo?: string | undefined }
 
 /** Lớp gửi SMTP; test truyền bản giả. `from` rỗng nghĩa là thiếu cấu hình SMTP_FROM. */
@@ -345,7 +355,7 @@ export async function retryDelivery(request: FastifyRequest, user: AuthUser, raw
       where: { id, status: 'FAILED' },
       data: { status: 'PENDING', attempts: 0, nextAttemptAt: new Date(), lockedAt: null, lastError: null },
     })
-    if (count === 0) throw conflict('Chỉ gửi lại được email ở trạng thái Gửi lỗi.')
+    if (count === 0) throw conflict('Bạn chỉ gửi lại được thư đang bị lỗi. Bạn tải lại trang để xem thư này đã gửi chưa nhé.')
     await audit(request, {
       action: AUDIT_ACTIONS.EMAIL_RESEND, targetType: 'EMAIL_DELIVERY', targetId: id,
       category: isBoard ? AuditCategory.BUSINESS : AuditCategory.SECURITY, result: AuditResult.SUCCESS,

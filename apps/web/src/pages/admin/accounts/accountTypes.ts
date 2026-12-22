@@ -113,7 +113,7 @@ export type RoleDecision = {
 }
 
 export type AccountRoles = {
-  user: { id: string; username: string; fullName: string; avatarUrl: string | null; cohort: string | null; status: AccountStatus; department: { name: string } | null }
+  user: { id: string; username: string; fullName: string; avatarUrl: string | null; status: AccountStatus; /** chỉ BOARD thấy */ cohort?: string | null; department?: { name: string } | null }
   roles: RoleRow[]
   decisions: { id: string; status: 'PENDING' | 'EXECUTED' | 'CANCELLED'; action: RoleDecision['action']; userRoleId: string | null; expiresAt: string | null }[]
   termEndsAt: string | null

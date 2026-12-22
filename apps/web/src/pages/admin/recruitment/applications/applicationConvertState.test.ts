@@ -28,13 +28,13 @@ describe('applicationConvertState (R6 Frontend Tests)', () => {
     expect(getConvertActionState(boardUser, app)).toBe('CAN_CONVERT')
   })
 
-  it('Nếu hồ sơ đã chuyển (convertedUserId tồn tại): không hiển thị nút, chuyển sang trạng thái ALREADY_CONVERTED', () => {
+  it('Nếu hồ sơ đã chuyển (convertedUserId tồn tại): trả về ALREADY_CONVERTED', () => {
     const app = { status: 'ACCEPTED' as ApplicationStatus, convertedUserId: 'user-created-123' }
 
     expect(getConvertActionState(boardUser, app)).toBe('ALREADY_CONVERTED')
   })
 
-  it('Nếu người dùng không phải BOARD (ví dụ DEPARTMENT_MANAGER hoặc MEMBER): không hiển thị nút, trả về BOARD_ONLY', () => {
+  it('Nếu người dùng không phải BOARD (ví dụ DEPARTMENT_MANAGER hoặc MEMBER): trả về BOARD_ONLY', () => {
     const app = { status: 'ACCEPTED' as ApplicationStatus, convertedUserId: null }
 
     // DEPARTMENT_MANAGER
@@ -44,7 +44,7 @@ describe('applicationConvertState (R6 Frontend Tests)', () => {
     expect(getConvertActionState(memberUser, app)).toBe('BOARD_ONLY')
   })
 
-  it('Nếu hồ sơ ở các trạng thái khác (NEW, REVIEWING, INTERVIEW, REJECTED, WITHDRAWN): không hiển thị nút, trả về HIDDEN', () => {
+  it('Nếu hồ sơ ở các trạng thái khác (NEW, REVIEWING, INTERVIEW, REJECTED, WITHDRAWN): trả về HIDDEN', () => {
     const otherStatuses: ApplicationStatus[] = ['NEW', 'REVIEWING', 'INTERVIEW', 'REJECTED', 'WITHDRAWN']
 
     for (const status of otherStatuses) {
@@ -53,7 +53,7 @@ describe('applicationConvertState (R6 Frontend Tests)', () => {
     }
   })
 
-  it('Nếu chưa đăng nhập hoặc hồ sơ chưa tải: không hiển thị nút, trả về HIDDEN', () => {
+  it('Nếu chưa đăng nhập hoặc hồ sơ chưa tải: trả về HIDDEN', () => {
     expect(getConvertActionState(null, { status: 'ACCEPTED', convertedUserId: null })).toBe('BOARD_ONLY')
     expect(getConvertActionState(boardUser, null)).toBe('HIDDEN')
   })

@@ -1,7 +1,8 @@
-import { useParams } from 'react-router-dom'
+import { Link, useParams } from 'react-router-dom'
 
 import { AdminPanel } from '../../../../components/AdminPanel'
 import { AsyncState } from '../../../../components/AsyncState'
+import { Icon } from '../../../../components/Icon'
 import { PostContent } from '../../../../components/PostContent'
 import { Seo } from '../../../../components/Seo'
 import { useApi } from '../../../../hooks/useApi'
@@ -25,6 +26,10 @@ export function PortalAnnouncementDetailPage() {
 
   return (
     <main>
+      <Link to="/portal/announcements" className="mb-1 inline-flex min-h-11 items-center gap-1.5 font-extrabold text-apc-blue">
+        <Icon name="arrow_back" className="text-[20px]" />
+        Thông báo nội bộ
+      </Link>
       <AsyncState loading={loading} error={error} empty={false} onRetry={reload}>
         {item && (
           <article>

@@ -1,4 +1,4 @@
-import { type FormEvent, type ReactNode, useEffect, useRef, useState } from 'react'
+import { type FormEvent, useEffect, useRef, useState } from 'react'
 import { Link, Navigate, useParams } from 'react-router-dom'
 
 import { AsyncState } from '../../../components/AsyncState'
@@ -21,12 +21,14 @@ import { safeHttpUrl } from '../../../lib/content'
 import { eventIcon } from '../../../lib/eventVisual'
 import { formatTime, formatWeekday } from '../../../lib/format'
 import { loginUrl } from '../../../lib/returnTo'
+import { ContestRegister } from '../../contests/ContestRegister'
 import { TicketView } from '../../lookup/TicketView'
 import type { Credentials } from '../../lookup/types'
 import { NotFound } from '../../NotFound'
 import { EventActionCard } from '../detail/EventActionCard'
+import { WithLookupLink } from './WithLookupLink'
 import { CONTACT_CONSENT, guestConsent, type GuestKind } from '../guestConsent'
-import { type EventDetail, type GuestRegistrationResult, guestState, type RegistrationLookupResult } from '../types'
+import { CONTEST_TYPE, type EventDetail, type GuestRegistrationResult, guestState, type RegistrationLookupResult } from '../types'
 
 const KINDS: { value: GuestKind; label: string }[] = [
   { value: 'UMT', label: 'UMT' },
@@ -76,6 +78,7 @@ export function EventRegisterPage() {
         </AsyncState>
       )
     }
+    if (data.eventType === CONTEST_TYPE) return <ContestRegister event={data} fanpage={fanpage} onDone={(ticket, credentials) => setSeat({ ticket, credentials })} onChanged={event.reload} />
     const state = guestState(data)
     return (
       <>
@@ -113,7 +116,7 @@ export function EventRegisterPage() {
   return (
     <main className="no-banner mx-auto min-h-[72vh] w-full max-w-[492px] px-4 pb-16 pt-1 sm:pb-20 sm:pt-6">
       {/* Biểu mẫu công khai: noindex, nofollow (Sitemap §16) */}
-      <Seo title={data ? `Giữ chỗ: ${data.title}` : 'Giữ chỗ'} path={`/events/${slug}/register`} robots="noindex, nofollow" />
+      <Seo title={data ? `${data.eventType === CONTEST_TYPE ? 'Đăng ký dự thi' : 'Giữ chỗ'}: ${data.title}` : 'Giữ chỗ'} path={`/events/${slug}/register`} robots="noindex, nofollow" />
       {content()}
     </main>
   )
@@ -188,7 +191,7 @@ function GuestForm({ event, onDone, onConflict }: GuestFormProps) {
           <Icon name="error" className="mt-0.5 text-[22px] text-apc-red-deep" />
           <p>
             <b className="block text-apc-red-deep">Chưa giữ được chỗ</b>
-            {withLookupLink(boxMessage)} Thông tin bạn nhập vẫn còn ở đây.
+            <WithLookupLink message={boxMessage} /> Thông tin bạn nhập vẫn còn ở đây.
           </p>
         </div>
       )}
@@ -276,23 +279,6 @@ function GuestForm({ event, onDone, onConflict }: GuestFormProps) {
           Đăng nhập, không cần điền
         </Link>
       </p>
-    </>
-  )
-}
-
-const LOOKUP = 'Xem lại đơn, vé'
-
-/** Câu báo của API có nhắc trang xem vé thì biến chỗ đó thành link. */
-function withLookupLink(message: string): ReactNode {
-  const [before, after] = message.split(LOOKUP)
-  if (after === undefined) return message
-  return (
-    <>
-      {before}
-      <Link to="/lookup" className="font-extrabold text-apc-blue underline underline-offset-2">
-        {LOOKUP}
-      </Link>
-      {after}
     </>
   )
 }

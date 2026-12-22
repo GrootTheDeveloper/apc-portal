@@ -131,7 +131,7 @@ export async function getPlan(request: FastifyRequest) {
       orderBy: [{ startAt: 'asc' }, { id: 'asc' }],
     }),
     yearChoices(year, current),
-    // Quản trị viên kỹ thuật không đọc tài liệu nghiệp vụ, kể cả khi còn quản lý một ban.
+    // Giữ quyền kỹ thuật không đọc tài liệu nghiệp vụ, kể cả khi còn quản lý một ban.
     hasRole(user, 'TECH_ADMIN') ? null : db.document.findFirst({ where: { AND: [portalAccessWhere(user), { planOfYears: { some: { startYear: year } } }] }, select: documentSelect }),
   ])
   const turnout = await eventTurnout(db, [...programs.flatMap((program) => program.event?.id ?? []), ...outside.map((event) => event.id)])
@@ -187,14 +187,14 @@ async function checkInput(tx: Prisma.TransactionClient, year: number, input: Par
     throw fieldError('ownerId', 'Tài khoản của bạn này không còn hoạt động. Bạn chọn người khác nhé.')
   }
   const { eventId, projectId, recruitmentRoundId } = input
-  if ([eventId, projectId, recruitmentRoundId].filter(Boolean).length > 1) throw fieldError('link', 'Mỗi việc chỉ gắn với một buổi, một dự án hoặc một đợt tuyển.')
+  if ([eventId, projectId, recruitmentRoundId].filter(Boolean).length > 1) throw fieldError('link', 'Mỗi việc chỉ gắn với một buổi, một dự án hoặc một đợt tuyển, bạn chọn giúp một thứ nhé.')
   if (eventId) {
     const event = await tx.event.findFirst({ where: { id: eventId, ...linkableEvent }, select: { yearProgram: { select: { id: true } } } })
-    if (!event) throw fieldError('link', 'Buổi này không còn hoặc chỉ dành cho một ban.')
-    if (event.yearProgram && event.yearProgram.id !== programId) throw conflict('Buổi này đã gắn với một việc khác trong kế hoạch.', { field: 'link' })
+    if (!event) throw fieldError('link', 'Buổi này không còn hoặc chỉ dành cho một ban. Bạn chọn buổi khác nhé.')
+    if (event.yearProgram && event.yearProgram.id !== programId) throw conflict('Buổi này đã gắn với một việc khác trong kế hoạch. Bạn chọn buổi khác nhé.', { field: 'link' })
   }
-  if (projectId && !(await tx.project.count({ where: { id: projectId, status: { not: 'ARCHIVED' } } }))) throw fieldError('link', 'Dự án này không còn nữa.')
-  if (recruitmentRoundId && !(await tx.recruitmentRound.count({ where: { id: recruitmentRoundId } }))) throw fieldError('link', 'Đợt tuyển này không còn nữa.')
+  if (projectId && !(await tx.project.count({ where: { id: projectId, status: { not: 'ARCHIVED' } } }))) throw fieldError('link', 'Dự án này không còn nữa, bạn chọn dự án khác nhé.')
+  if (recruitmentRoundId && !(await tx.recruitmentRound.count({ where: { id: recruitmentRoundId } }))) throw fieldError('link', 'Đợt tuyển này không còn nữa, bạn chọn đợt khác nhé.')
 }
 
 const pickLinks = ({ eventId, projectId, recruitmentRoundId }: Partial<ProgramInput>) => ({ eventId: eventId ?? null, projectId: projectId ?? null, recruitmentRoundId: recruitmentRoundId ?? null })

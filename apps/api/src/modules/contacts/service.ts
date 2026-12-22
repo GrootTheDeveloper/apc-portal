@@ -265,7 +265,7 @@ const createSchema = fields
   .required({ fullName: true, groups: true })
   .refine(({ groups, partnerKind }) => !groups.includes('PARTNER') || !!partnerKind, needsKind)
 const updateSchema = fields
-  .extend({ updatedAt: z.iso.datetime({ error: 'Thiếu thời điểm cập nhật. Bạn tải lại trang giúp nhé.' }).nullable() })
+  .extend({ updatedAt: z.iso.datetime({ error: 'Tụi mình chưa rõ bạn đang sửa bản nào. Bạn tải lại trang rồi thử lại nhé.' }).nullable() })
   .refine(({ groups, partnerKind }) => !groups?.includes('PARTNER') || !!partnerKind, needsKind)
 
 async function checkKeeper(tx: Tx, keeperId: string | null | undefined) {
@@ -367,7 +367,7 @@ export async function stopContact(request: FastifyRequest, ref: string, now = ne
 }
 
 const consentSchema = z.object({
-  askedOn: z.iso.date('Bạn chọn ngày hỏi giúp tụi mình nhé.').refine((day) => day <= vnDay(new Date()), 'Ngày hỏi không thể ở tương lai.'),
+  askedOn: z.iso.date('Bạn chọn ngày hỏi giúp tụi mình nhé.').refine((day) => day <= vnDay(new Date()), 'Ngày hỏi cần là hôm nay hoặc trước đó, bạn chọn lại nhé.'),
 })
 
 /** Bạn ấy trả lời qua Zalo là đồng ý cho CLB giữ liên hệ. Người có tài khoản thì tự bấm, không ai ghi thay (MEM-12). */

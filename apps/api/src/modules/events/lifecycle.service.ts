@@ -25,9 +25,9 @@ export async function requestPublish(id: string) {
     data: { publishRequestedAt: new Date() },
   })
   const event = await db.event.findUnique({ where: { id }, select: adminEventSelect })
-  if (!event) throw notFound('Không tìm thấy sự kiện.')
+  if (!event) throw notFound('Tụi mình không tìm thấy buổi này.')
   if (count === 0 && event.audience === 'DEPARTMENT') throw conflict('Buổi trong ban thì bạn công bố được luôn, không cần gửi duyệt.')
-  if (count === 0 && event.status !== 'DRAFT') throw conflict('Chỉ bản nháp mới cần gửi duyệt.')
+  if (count === 0 && event.status !== 'DRAFT') throw conflict('Buổi này không còn là bản nháp nên không cần gửi duyệt nữa.')
   return toAdminEvent(event)
 }
 
@@ -46,7 +46,7 @@ export async function postponeEvent(request: FastifyRequest, id: string, rawBody
       data: { postponedAt: now, postponeReason: reason, noticeAt: now },
     })
     const event = await tx.event.findUnique({ where: { id }, select: adminEventSelect })
-    if (!event) throw notFound('Không tìm thấy sự kiện.')
+    if (!event) throw notFound('Tụi mình không tìm thấy buổi này.')
     if (count === 0) {
       const why = event.status !== 'PUBLISHED' ? 'Chỉ buổi đang công bố mới hoãn được.' : event.postponedAt ? 'Buổi này đang hoãn rồi.' : 'Buổi này đã diễn ra nên không hoãn được nữa.'
       await transitionDenied(request, AUDIT_ACTIONS.EVENT_POSTPONE, id, why)
@@ -66,7 +66,7 @@ export async function restoreEvent(request: FastifyRequest, id: string) {
   const user = currentUser(request)
   return db.$transaction(async (tx) => {
     const current = await tx.event.findUnique({ where: { id }, select: { status: true, audience: true, cancelledAt: true } })
-    if (!current) throw notFound('Không tìm thấy sự kiện.')
+    if (!current) throw notFound('Tụi mình không tìm thấy buổi này.')
     if (current.audience !== 'DEPARTMENT' && !hasRole(user, 'BOARD')) {
       await transitionDenied(request, AUDIT_ACTIONS.EVENT_RESTORE, id, 'Chỉ Ban Chủ nhiệm lấy lại được buổi cả CLB hoặc công khai')
       throw forbidden('Buổi này do Ban Chủ nhiệm công bố, nên bạn nhờ Ban Chủ nhiệm khôi phục giúp nhé.')
@@ -113,7 +113,7 @@ export async function repeatEvent(request: FastifyRequest, id: string, rawBody: 
       // Khóa buổi gốc: bấm hai lần thì lần sau thấy các buổi lần trước vừa tạo.
       await tx.$queryRaw`SELECT id FROM events WHERE id = ${id} FOR UPDATE`
       const source = await tx.event.findUnique({ where: { id }, include: { organizers: { select: { userId: true, label: true, isLead: true } } } })
-      if (!source) throw notFound('Không tìm thấy sự kiện.')
+      if (!source) throw notFound('Tụi mình không tìm thấy buổi này.')
       if (source.departmentId) await assertDepartmentAcceptsEvents(tx, source.departmentId)
 
       const siblings = await tx.event.findMany({
@@ -185,7 +185,7 @@ function affiliationOf(guest: { guestKind: string | null; guestSchool: string | 
 /** Ai cần báo sau lần đổi giờ, hoãn hoặc hủy gần nhất: số thành viên (báo chung ở nhóm) và từng khách. */
 export async function getEventNotices(id: string) {
   const event = await db.event.findUnique({ where: { id }, select: { noticeAt: true } })
-  if (!event) throw notFound('Không tìm thấy sự kiện.')
+  if (!event) throw notFound('Tụi mình không tìm thấy buổi này.')
   const { noticeAt } = event
   if (!noticeAt) return { noticeAt: null, memberCount: 0, guests: [] }
   const [memberCount, rows] = await Promise.all([
@@ -218,10 +218,10 @@ const noticedSchema = z.object({ noticeAt: z.iso.datetime({ offset: true }).tran
 export async function markNoticed(id: string, registrationId: string, rawBody: unknown) {
   const { noticeAt } = noticedSchema.parse(rawBody)
   const event = await db.event.findUnique({ where: { id }, select: { noticeAt: true } })
-  if (!event) throw notFound('Không tìm thấy sự kiện.')
+  if (!event) throw notFound('Tụi mình không tìm thấy buổi này.')
   if (!event.noticeAt) throw conflict('Buổi này chưa có thay đổi nào cần báo.')
   if (event.noticeAt.getTime() !== noticeAt.getTime()) throw conflict('Buổi này vừa đổi thêm lần nữa. Bạn tải lại để lấy tin mới rồi nhắn giúp tụi mình nhé.')
   const { count } = await db.eventRegistration.updateMany({ where: { id: registrationId, ...guestsBefore(id, event.noticeAt) }, data: { notifiedAt: new Date() } })
-  if (count === 0) throw notFound('Không tìm thấy khách này trong danh sách giữ chỗ.')
+  if (count === 0) throw notFound('Tụi mình không tìm thấy khách này trong danh sách giữ chỗ.')
   return { id: registrationId, notified: true }
 }

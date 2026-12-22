@@ -15,6 +15,7 @@ export async function getJourney(userId: string, now = new Date()) {
       orderBy: [{ event: { startAt: 'desc' } }, { id: 'asc' }],
       select: {
         attendanceStatus: true,
+        busyReason: true,
         appealAt: true,
         certificates: { where: { revokedAt: null }, orderBy: { issuedAt: 'desc' }, take: 1, select: { id: true } },
         event: {
@@ -27,11 +28,11 @@ export async function getJourney(userId: string, now = new Date()) {
     }),
     db.certificate.findMany({ where: { userId, kind: 'PRAISE', revokedAt: null }, orderBy: { issuedAt: 'desc' }, select: { id: true, content: true, issuedAt: true } }),
   ])
-  const items = rows.flatMap(({ event, attendanceStatus, appealAt, certificates }) => {
+  const items = rows.flatMap(({ event, attendanceStatus, busyReason, appealAt, certificates }) => {
     const finalized = event.attendanceFinalizedAt !== null
     const over = !event.postponedAt && event.endAt <= now
-    // Buổi khỏi giữ chỗ không ghi vắng ai, nên chưa được ghi gì thì không kể.
-    if (attendanceStatus === 'NOT_MARKED' && over && needsNoSeat(event)) return []
+    // Buổi khỏi giữ chỗ không ghi vắng ai, nên chưa được ghi gì thì không kể; dòng mở ra chỉ để báo bận cũng vậy.
+    if (attendanceStatus === 'NOT_MARKED' && (over || busyReason) && needsNoSeat(event)) return []
     const state: JourneyState = attendanceStatus !== 'NOT_MARKED' ? attendanceStatus : finalized ? 'ABSENT' : over ? 'WAITING' : 'HELD'
     return {
       eventId: event.id,

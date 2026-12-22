@@ -51,7 +51,7 @@ export function questionProblems(questions: readonly EventQuestion[]): Record<st
     if (!question.label.trim()) problems[`questions.${index}.label`] = ['Bạn viết nội dung câu hỏi nhé.']
     if (isTick(question)) continue
     for (const [position, option] of (question.options ?? []).entries()) {
-      if (!option.label.trim()) problems[`questions.${index}.options.${position}.label`] = ['Lựa chọn này còn trống.']
+      if (!option.label.trim()) problems[`questions.${index}.options.${position}.label`] = ['Lựa chọn này còn trống, bạn điền nội dung hoặc xóa đi nhé.']
     }
   }
   return problems

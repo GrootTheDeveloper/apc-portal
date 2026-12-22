@@ -485,6 +485,10 @@ describe('góp ý review A6 — lần 2', () => {
     const byTech = (await call('GET', `/admin/accounts/${target.id}/roles`, tokens.tech)).json()
     expect(byBoard.roles.map((role: { role: string }) => role.role).sort()).toEqual(['DEPARTMENT_MANAGER', 'TECH_ADMIN'])
     expect(byTech.roles.map((role: { role: string }) => role.role)).toEqual(['TECH_ADMIN'])
+    // Khóa và ban là hồ sơ thành viên, người giữ quyền kỹ thuật không đọc được.
+    expect(byBoard.user).toHaveProperty('cohort')
+    expect(byTech.user).toMatchObject({ id: target.id, fullName: 'mixed-view' })
+    for (const key of ['cohort', 'department']) expect(byTech.user).not.toHaveProperty(key)
   })
 })
 
@@ -578,6 +582,55 @@ describe('giao vai thay người, sửa hạn, danh sách người giữ vai', (
       await executeDecisionInTx(tx, actor(executor.id, 'TECH_ADMIN'), decided.id, OPTIONS)
       expect(await tx.userRole.findUniqueOrThrow({ where: { id: row.id } })).toMatchObject({ status: 'ACTIVE', expiresAt: end })
       expect(await tx.auditLog.count({ where: { targetId: target.id, action: 'role.extend' } })).toBe(2)
+    })
+  })
+
+  it('lời giao vai đã quá hạn thì không kéo dài được (409), nên không ai có cả BOARD lẫn TECH_ADMIN; vai BOARD đang giữ mà quá hạn thì kéo dài được', async () => {
+    const end = until()
+    await isolated(end, async (tx) => {
+      const board = await userIn(tx, 'late-board', 'BOARD')
+      const executor = await userIn(tx, 'late-tech', 'TECH_ADMIN')
+      const target = await userIn(tx, 'late-target', 'BOARD', 'PENDING')
+      const by = actor(board.id, 'BOARD')
+      const past = new Date(Date.now() - 1000)
+      const offer = await liveRow(tx, target.id)
+      await tx.userRole.update({ where: { id: offer.id }, data: { expiresAt: past } })
+      const extend = (userId: string, roleId: string) => changeExpiryInTx(tx, by, userId, roleId, { expiresAt: end.toISOString(), reason: 'Kéo dài lời giao' }, OPTIONS)
+
+      const decided = await grantRoleInTx(tx, by, target.id, { role: 'TECH_ADMIN', expiresAt: new Date(Date.now() + DAY).toISOString(), reason: 'Chuyển sang kỹ thuật' }, OPTIONS)
+      const { userRoleId } = await executeDecisionInTx(tx, actor(executor.id, 'TECH_ADMIN'), decided.id, OPTIONS)
+      await expect(extend(target.id, offer.id)).rejects.toMatchObject({ statusCode: 409 })
+
+      // Yêu cầu kéo dài gửi lúc còn hạn, tới lúc duyệt thì đã quá hạn.
+      const extension = await extend(target.id, userRoleId)
+      await expect(executeDecisionInTx(tx, actor(executor.id, 'TECH_ADMIN'), extension.id, { ...OPTIONS, now: new Date(Date.now() + 2 * DAY) })).rejects.toMatchObject({ statusCode: 409 })
+
+      const overdue = await userIn(tx, 'late-overdue', 'BOARD')
+      const held = await liveRow(tx, overdue.id)
+      await tx.userRole.update({ where: { id: held.id }, data: { expiresAt: past } })
+      expect(await extend(overdue.id, held.id)).toMatchObject({ kind: 'role', status: 'ACTIVE' })
+    })
+  })
+
+  it('cựu thành viên không nhận vai được (409)', async () => {
+    const alumnus = await createUser('alumnus')
+    await db.user.update({ where: { id: alumnus.id }, data: { memberStatus: 'ALUMNI' } })
+    const response = await call('POST', `/admin/accounts/${alumnus.id}/roles`, tokens.board, { role: 'DEPARTMENT_MANAGER', departmentId: deptA.id, reason: 'Nhờ trông ban' })
+    expect(response.statusCode).toBe(409)
+    expect(await db.userRole.count({ where: { userId: alumnus.id } })).toBe(0)
+  })
+
+  it('người gửi đã rời Ban Chủ nhiệm thì yêu cầu giao quyền kỹ thuật không duyệt được nữa (409)', async () => {
+    const end = until()
+    await isolated(end, async (tx) => {
+      const board = await userIn(tx, 'gone-board', 'BOARD')
+      const executor = await userIn(tx, 'gone-tech', 'TECH_ADMIN')
+      const target = await userIn(tx, 'gone-target')
+      const decided = await grantRoleInTx(tx, actor(board.id, 'BOARD'), target.id, { role: 'TECH_ADMIN', expiresAt: end.toISOString(), reason: 'Thêm người' }, OPTIONS)
+      await tx.userRole.updateMany({ where: { userId: board.id }, data: { status: 'REVOKED' } })
+      await expect(executeDecisionInTx(tx, actor(executor.id, 'TECH_ADMIN'), decided.id, OPTIONS)).rejects.toMatchObject({ statusCode: 409 })
+      expect(await tx.userRole.count({ where: { userId: target.id } })).toBe(0)
+      expect((await tx.roleDecision.findUniqueOrThrow({ where: { id: decided.id } })).status).toBe('PENDING')
     })
   })
 

@@ -21,6 +21,7 @@ it('tên gọi hai chữ cuối và danh sách tên', () => {
   expect(departmentLabel('Truyền thông')).toBe('Ban Truyền thông')
   expect(departmentLabel('Ban Truyền thông')).toBe('Ban Truyền thông')
   expect(shortName('Vân')).toBe('Vân')
+  expect(shortName('Thành viên đã rời CLB')).toBe('Thành viên đã rời CLB')
   expect(nameList(['Trần Hoài An', 'Lê Hữu Phước'])).toBe('Hoài An, Hữu Phước')
   expect(nameList(['A B', 'C D', 'E F'], 2)).toBe('A B, C D và 1 bạn nữa')
 })

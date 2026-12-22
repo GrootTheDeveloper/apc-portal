@@ -131,7 +131,7 @@ async function lastRestoreDrill() {
 
 export async function recordRestoreDrill(request: FastifyRequest, input: unknown, now = new Date()) {
   const body = drillSchema.parse(input ?? {})
-  if (body.date > vnDay(now)) throw fieldError('date', 'Ngày thử không thể ở sau hôm nay bạn nhé.')
+  if (body.date > vnDay(now)) throw fieldError('date', 'Ngày này chưa tới, bạn chọn lại ngày đã thử nhé.')
   await audit(request, {
     action: AUDIT_ACTIONS.SYSTEM_RESTORE,
     targetType: 'RESTORE_DRILL',

@@ -66,7 +66,7 @@ export function LabelDialog({ face, onClose, onSaved }: DialogProps & { face: Ad
             <input name="label" maxLength={60} autoComplete="off" placeholder={face.department ? departmentLabel(face.department) : 'Ví dụ: Tiểu ban Nội dung'} aria-invalid={!!errors.fields.label} value={label} onChange={(event) => setLabel(event.target.value)} className={inputClass} />
             <FieldError messages={errors.fields.label} />
           </label>
-          <p className="text-[15px] text-muted">Bạn để trống thì thẻ ghi tên ban. Vai này chỉ để hiện trên web, không cho thêm quyền gì.</p>
+          <p className="text-[15px] text-muted">Nếu bạn để trống, thẻ sẽ ghi tên ban. Vai này chỉ để hiện trên web, không kèm thêm quyền nào.</p>
         </div>
         <FormActions pending={pending}>{pending ? 'Đang lưu' : 'Lưu'}</FormActions>
       </form>
@@ -153,7 +153,7 @@ export function AlumnusDialog({ person, members, onClose, onSaved }: DialogProps
             </div>
             <label className={labelClass}>
               <span>
-                Giờ làm gì <Optional />
+                Việc hiện tại <Optional />
               </span>
               <input name="currentJob" maxLength={120} autoComplete="off" placeholder="Bạn ấy cho biết thì ghi" aria-invalid={!!errors.fields.currentJob} value={currentJob} onChange={(event) => setCurrentJob(event.target.value)} className={inputClass} />
               <FieldError messages={errors.fields.currentJob} />
@@ -182,7 +182,7 @@ export function AlumnusDialog({ person, members, onClose, onSaved }: DialogProps
                 </div>
               ) : (
                 <>
-                  <Choice disabled title="Tự bấm trên Portal" note="Chỉ với bạn còn tài khoản" />
+                  <Choice disabled title="Tự bấm trên Portal" note="Dành cho bạn còn tài khoản" />
                   <Choice checked={byZalo} onChange={() => setByZalo(true)} title="Trả lời qua Zalo" note="Ghi ngày và người hỏi" />
                   {byZalo && (
                     <div className="grid gap-3 rounded-xl p-3.5 shadow-[inset_0_0_0_1.5px_#D5DDE8] sm:grid-cols-2">
@@ -202,11 +202,11 @@ export function AlumnusDialog({ person, members, onClose, onSaved }: DialogProps
                         </select>
                         <FieldError messages={invalid('askedById')} />
                       </label>
-                      <p className="text-[15px] text-muted sm:col-span-2">Bấm Lưu là bạn ấy hiện trên web với tên, ảnh, khóa, ngành, câu nói và việc đang làm.</p>
+                      <p className="text-[15px] text-muted sm:col-span-2">Khi bạn bấm Lưu, bạn ấy sẽ hiện trên web với tên, ảnh, khóa, ngành, câu nói và việc đang làm.</p>
                     </div>
                   )}
                   {person.status === 'DECLINED' ? (
-                    <p className="text-[15px] text-muted">Lần trước bạn ấy trả lời không. Bạn ấy đổi ý thì mới ghi lại nhé.</p>
+                    <p className="text-[15px] text-muted">Lần trước bạn ấy đã trả lời là không. Bạn chỉ ghi lại khi bạn ấy đổi ý nhé.</p>
                   ) : (
                     <Button type="button" variant="text" className="justify-self-start" onClick={() => setWithdrawing(true)}>
                       Bạn ấy không muốn hiện
@@ -223,7 +223,7 @@ export function AlumnusDialog({ person, members, onClose, onSaved }: DialogProps
         open={withdrawing}
         danger={shown}
         title={shown ? `Gỡ ${person.fullName} khỏi web?` : `${person.fullName} không muốn hiện?`}
-        description={shown ? 'Tên và ảnh của bạn ấy mất khỏi web ngay. Muốn hiện lại thì phải hỏi lại bạn ấy.' : 'Tụi mình ghi lại câu trả lời này và thôi không hỏi nữa.'}
+        description={shown ? 'Tên và ảnh của bạn ấy sẽ rời khỏi web ngay. Nếu sau này muốn hiện lại, bạn hỏi lại bạn ấy trước nhé.' : 'Tụi mình sẽ ghi lại câu trả lời này và không hỏi bạn ấy nữa.'}
         confirmLabel={shown ? 'Gỡ khỏi web' : 'Ghi lại'}
         reason="none"
         onConfirm={async () => {
@@ -305,7 +305,7 @@ export function AddAlumniDialog({ candidates, onClose, onSaved }: DialogProps & 
                 )
               })}
               <p className="px-1 text-[14.5px] text-muted">
-                {found.length === 0 ? 'Không thấy ai tên này. ' : rest > 0 ? `Còn ${rest} bạn nữa. ` : ''}Bạn ấy đồng ý rồi mới hiện lên web.
+                {found.length === 0 ? 'Tụi mình không thấy ai tên này. ' : rest > 0 ? `Còn ${rest} bạn nữa. ` : ''}Bạn ấy đồng ý rồi mới hiện lên web.
               </p>
             </>
           ) : (

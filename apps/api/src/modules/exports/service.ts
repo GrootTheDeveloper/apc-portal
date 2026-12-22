@@ -47,6 +47,14 @@ function canExport(user: AuthUser, kind: string) {
   return roles !== undefined && roles.some((role) => hasRole(user, role))
 }
 
+/** Từ lúc tạo tệp tới giờ không mất vai nào: mất một vai là phạm vi dữ liệu được xem đã hẹp lại, dù còn vai khác. */
+async function keepsRoles(userId: string, since: Date, now: Date) {
+  const lost = await db.userRole.count({
+    where: { userId, role: { in: ['BOARD', 'DEPARTMENT_MANAGER'] }, startsAt: { lte: since }, OR: [{ revokedAt: { gte: since } }, { status: 'EXPIRED', expiresAt: { gte: since, lte: now } }] },
+  })
+  return lost === 0
+}
+
 function downloaderIssue(message: string) {
   return new z.ZodError([{ code: 'custom', path: ['downloaderId'], message, input: undefined }])
 }
@@ -69,9 +77,12 @@ function toCsvValue(value: unknown): string {
   return JSON.stringify(value) ?? String(value)
 }
 
-/** Thêm dấu nháy đơn cho ô CSV có thể bị Excel hiểu là công thức (FLOW-25, SEC-09). */
+/**
+ * Thêm dấu nháy đơn cho ô CSV có thể bị Excel hiểu là công thức (FLOW-25, SEC-09). Máy đặt vùng Việt Nam tách cột bằng dấu
+ * chấm phẩy, nên phần đứng sau `;` cũng có thể thành một ô riêng.
+ */
 export function neutralizeCsvFormula(value: string): string {
-  return /^[=+\-@\t\r]/.test(value) ? `'${value}` : value
+  return value.replace(/(^|;)(?=\s*[=+\-@]|[\t\r])/g, "$1'")
 }
 
 export function createCsv(rows: Record<string, unknown>[]) {
@@ -107,9 +118,9 @@ export async function createExport(
   const user = currentUser(request)
   if (input.downloaderId && input.downloaderId !== user.id) {
     // Ngoại lệ của RP-17: chỉ yêu cầu dữ liệu cá nhân được giao file cho người khác tải (trưởng dự án chốt 10/11).
-    if (input.kind !== 'data_request') throw downloaderIssue('Chỉ yêu cầu dữ liệu cá nhân mới được chỉ định người tải khác.')
+    if (input.kind !== 'data_request') throw downloaderIssue('Bạn chỉ giao được cho người khác tải khi đây là yêu cầu dữ liệu cá nhân.')
     const downloader = await db.user.findUnique({ where: { id: input.downloaderId }, select: { status: true } })
-    if (downloader?.status !== 'ACTIVE') throw downloaderIssue('Người được chỉ định tải phải là tài khoản đang hoạt động.')
+    if (downloader?.status !== 'ACTIVE') throw downloaderIssue('Tài khoản của bạn được giao tải hiện không hoạt động. Bạn chọn người khác nhé.')
   }
 
   const filename = cleanFilename(input.filename)
@@ -173,7 +184,7 @@ export async function createExport(
 
 /**
  * Chỉ người được chỉ định tải được file READY còn hạn; mọi trường hợp khác đều 404. Người tạo tự tải thì kiểm lại
- * vai trò xuất loại file đó (bị thu quyền sau khi tạo là hết tải được). `request.user` chỉ có với tài khoản ACTIVE.
+ * vai trò xuất loại file đó (bị thu quyền, đổi sang ban khác sau khi tạo là hết tải được). `request.user` chỉ có với tài khoản ACTIVE.
  */
 export async function downloadExport(
   context: ExportsContext,
@@ -186,10 +197,10 @@ export async function downloadExport(
   const exportFile = user
     ? await db.exportFile.findFirst({
         where: { id, downloaderId: user.id, status: 'READY', expiresAt: { gt: now } },
-        select: { id: true, storageKey: true, filename: true, kind: true, createdById: true },
+        select: { id: true, storageKey: true, filename: true, kind: true, createdById: true, createdAt: true },
       })
     : null
-  if (!exportFile || !user || (exportFile.createdById === user.id && !canExport(user, exportFile.kind))) throw notFound()
+  if (!exportFile || !user || (exportFile.createdById === user.id && !(canExport(user, exportFile.kind) && (await keepsRoles(user.id, exportFile.createdAt, now))))) throw notFound()
 
   const body = await context.storage.get(exportFile.storageKey)
   await audit(request, {

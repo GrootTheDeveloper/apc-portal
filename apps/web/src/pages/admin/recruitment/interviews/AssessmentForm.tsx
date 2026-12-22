@@ -18,6 +18,7 @@ type AssessmentFormProps = {
   viewerId: string
   /** màn điện thoại: Lưu phiếu là việc chính của cả màn */
   primary?: boolean
+  /** đã lưu, hoặc cần tải lại vì ca hay đơn vừa đổi */
   onSaved: () => void
 }
 
@@ -60,7 +61,12 @@ export function AssessmentForm({ app, interview, viewerId, primary = false, onSa
     <form {...errors.form} noValidate onSubmit={submit} className="grid gap-3">
       {errors.message && (
         <p role="alert" className="admin-note admin-note-red mb-0">
-          {errors.message}
+          {errors.message}{' '}
+          {errors.stale && (
+            <button type="button" className="min-h-11 underline" onClick={onSaved}>
+              Tải lại
+            </button>
+          )}
         </p>
       )}
       {questions.map((question) => (
@@ -69,7 +75,7 @@ export function AssessmentForm({ app, interview, viewerId, primary = false, onSa
           <textarea
             rows={1}
             maxLength={2000}
-            placeholder="Ghi ngắn gọn"
+            placeholder={primary ? 'Bạn có thể ghi ngắn gọn hoặc bỏ trống' : 'Ghi ngắn gọn'}
             className={`${inputClass} resize-y`}
             value={values.answers[question.id] ?? ''}
             onChange={(event) => setValues({ ...values, answers: { ...values.answers, [question.id]: event.target.value } })}
@@ -77,7 +83,7 @@ export function AssessmentForm({ app, interview, viewerId, primary = false, onSa
         </label>
       ))}
       <fieldset aria-describedby={`${id}-error`}>
-        <legend className="mb-1.5 font-extrabold">Bạn thấy {givenName(app.applicantName)} thế nào?</legend>
+        <legend className={`mb-1.5 ${primary ? 'font-display text-[20px] font-bold leading-tight' : 'font-extrabold'}`}>Bạn thấy {givenName(app.applicantName)} thế nào?</legend>
         <div className="grid grid-cols-3 gap-2">
           {RECOMMENDATIONS.map(({ value, label, icon }) => (
             <label
@@ -101,7 +107,7 @@ export function AssessmentForm({ app, interview, viewerId, primary = false, onSa
       </fieldset>
       <label className={`${labelClass} !text-ink`}>
         Một dòng nhận xét
-        <textarea name="comment" rows={2} maxLength={1000} className={`${inputClass} resize-y`} value={values.comment} onChange={(event) => setValues({ ...values, comment: event.target.value })} />
+        <textarea name="comment" rows={primary ? 3 : 2} maxLength={1000} className={`${inputClass} resize-y`} value={values.comment} onChange={(event) => setValues({ ...values, comment: event.target.value })} />
         <FieldError messages={errors.fields.comment} />
       </label>
       <div className={primary ? 'grid gap-3' : 'flex items-center gap-3'}>

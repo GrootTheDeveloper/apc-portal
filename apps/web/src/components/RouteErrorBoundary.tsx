@@ -84,11 +84,11 @@ export function RouteErrorBoundary() {
       )}
       {state === 'broken' && (
         <>
-          <PageTitle title="Không mở được trang này" />
+          <PageTitle title="Trang này chưa mở được" />
           <MascotState
             kind="broken"
             heading="h1"
-            title="Không mở được trang này"
+            title="Trang này chưa mở được"
             text="Lỗi này do tụi mình. Bạn tải lại trang giúp tụi mình nhé. Nếu vẫn chưa được, bạn nhắn fanpage kèm đường dẫn đang mở."
             action={
               <div className="flex flex-wrap justify-center gap-3">

@@ -305,7 +305,7 @@ flowchart TB
 5. Không có route tự đăng ký hoặc tự đặt lại mật khẩu. `PAGE-AUTH-06` hướng dẫn thành viên liên hệ Ban Chủ nhiệm.
 6. Sau khi hoàn tất TOTP, hệ thống thu hồi phiên cũ và yêu cầu đăng nhập lại qua `PAGE-AUTH-01` rồi `PAGE-AUTH-03`.
 7. `PAGE-AUTH-03` cho phép chuyển sang nhập một mã khôi phục dùng một lần; sau khi dùng, người dùng được đưa đến `PAGE-MEM-16` để tạo lại bộ mã và xác nhận qua `PAGE-AUTH-05`.
-8. Cựu thành viên đăng nhập được đưa tới `PAGE-MEM-25` và chỉ mở được `PAGE-MEM-11` đến `PAGE-MEM-16`, `PAGE-MEM-20`, `PAGE-MEM-23`, `PAGE-MEM-25`, `PAGE-MEM-28`; các trang thành viên khác dùng `PAGE-SYS-03`.
+8. Cựu thành viên đăng nhập được đưa tới `PAGE-MEM-25` và chỉ mở được `PAGE-MEM-11` đến `PAGE-MEM-16`, `PAGE-MEM-20`, `PAGE-MEM-22`, `PAGE-MEM-23`, `PAGE-MEM-25`, `PAGE-MEM-28`; các trang thành viên khác dùng `PAGE-SYS-03`.
 
 ```mermaid
 flowchart TD

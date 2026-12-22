@@ -7,15 +7,12 @@ import { useAuth } from '../../../hooks/useAuth'
 import { useLogout } from '../../../layouts/useLogout'
 import { api, ApiError } from '../../../lib/api'
 import { type Me, needsActivation } from '../../../lib/auth'
+import { PASSWORD_MIN, passwordLength } from '../../../lib/passwordLength'
 import { authTitleClass, logoutClass } from '../../auth/authClass'
 import { AuthScreen } from '../../auth/AuthScreen'
 import { Continue } from '../../auth/Continue'
 import { useAuthErrors } from '../../auth/useAuthErrors'
 import { useReturnTo } from '../../auth/useReturnTo'
-
-// Khớp PASSWORD_MIN của API (password-policy.ts); đếm theo ký tự sau khi chuẩn hóa để chữ có dấu không bị tính thành hai.
-const PASSWORD_MIN = 15
-const countCharacters = (value: string) => [...value.normalize('NFC')].length
 
 /**
  * PAGE-AUTH-02 — FLOW-09: đổi mật khẩu tạm thành mật khẩu riêng. Đây là trang duy nhất (cùng Đăng xuất) tài khoản đó được mở;
@@ -47,8 +44,7 @@ export function ActivatePage() {
     }
   }
 
-  const length = countCharacters(newPassword)
-  const enough = length >= PASSWORD_MIN
+  const { enough, text } = passwordLength(newPassword)
   const name = user?.fullName.trim().split(/\s+/).at(-1)
   /** thành viên cũ quên mật khẩu, vừa được cấp mật khẩu tạm */
   const returning = user?.status === 'ACTIVE'
@@ -80,7 +76,7 @@ export function ActivatePage() {
           <span className={`grid size-[26px] shrink-0 place-items-center rounded-full ${enough ? 'bg-apc-blue text-paper' : 'bg-soft text-muted'}`}>
             <Icon name={enough ? 'check' : 'edit'} className="text-[18px]" />
           </span>
-          {length === 0 ? 'Bạn nhập thử một câu nhé' : enough ? `Đủ dài rồi, ${length} ký tự` : `Được ${length} ký tự, bạn thêm ${PASSWORD_MIN - length} ký tự nữa nhé`}
+          {text}
         </p>
         <p id="password-hint" className="mb-4 mt-1 text-muted">
           Mật khẩu cần có từ {PASSWORD_MIN} ký tự trở lên. Bạn chọn một câu dễ nhớ là tốt nhất.

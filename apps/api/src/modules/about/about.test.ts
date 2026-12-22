@@ -55,6 +55,7 @@ describe('GET /public/about', () => {
   it('trả thông tin CLB và ban ACTIVE, chỉ các trường công khai (không termEndsAt, không thông tin cá nhân)', async () => {
     const res = await app.inject({ method: 'GET', url: '/public/about' })
     expect(res.statusCode).toBe(200)
+    expect(res.headers['x-ratelimit-limit']).toBeDefined()
 
     const body = res.json()
     expect(Object.keys(body).sort()).toEqual(

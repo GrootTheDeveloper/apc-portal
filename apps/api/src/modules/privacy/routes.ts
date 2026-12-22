@@ -2,7 +2,7 @@ import type { FastifyInstance } from 'fastify'
 
 import { db } from '../../db/client.js'
 import { forbidden } from '../../lib/errors.js'
-import { currentUser, requireAuth, requireRole, requireScope } from '../auth/rbac.js'
+import { currentUser, requireRole, requireScope, requireSelf } from '../auth/rbac.js'
 import type { ExportsContext } from '../exports/service.js'
 import { getMemberConsents, getMyConsents, setMyConsent } from './consents.service.js'
 import {
@@ -33,10 +33,10 @@ const MEMBER_IN_SCOPE = [
 /** Quyền riêng tư của thành viên (B5, FLOW-28). */
 export function privacyRoutes(context: ExportsContext) {
   return async function registerPrivacyRoutes(app: FastifyInstance) {
-    app.get('/portal/privacy/consents', { preHandler: requireAuth }, async (request) =>
+    app.get('/portal/privacy/consents', { preHandler: requireSelf }, async (request) =>
       getMyConsents(currentUser(request).id),
     )
-    app.put('/portal/privacy/consents', { preHandler: requireAuth }, async (request) =>
+    app.put('/portal/privacy/consents', { preHandler: requireSelf }, async (request) =>
       setMyConsent(currentUser(request).id, request.body),
     )
 
@@ -45,23 +45,23 @@ export function privacyRoutes(context: ExportsContext) {
     )
     // Không ai được đồng ý thay thành viên, kể cả BOARD (MEM-12): khai báo route để trả 403 rõ ràng.
     app.put<IdParams>('/admin/members/:id/consents', { preHandler: MEMBER_IN_SCOPE }, async () => {
-      throw forbidden('Chỉ thành viên được tự bật hoặc tắt đồng ý công khai của mình.')
+      throw forbidden('Phần đồng ý công khai do từng bạn tự bật hoặc tắt, nên bạn nhờ bạn ấy tự đổi giúp nhé.')
     })
 
     // Mật khẩu nằm trong body nên là POST; số lần trong ngày đếm theo nhật ký, xem selfExport.ts.
     app.post(
       '/portal/me/data-export',
-      { preHandler: requireAuth, config: { rateLimit: { max: 10, timeWindow: '1 minute' } } },
+      { preHandler: requireSelf, config: { rateLimit: { max: 10, timeWindow: '1 minute' } } },
       async (request, reply) => reply.header('Cache-Control', 'no-store').send(await exportMyData(request)),
     )
 
-    app.get('/portal/data-requests', { preHandler: requireAuth }, async (request) =>
+    app.get('/portal/data-requests', { preHandler: requireSelf }, async (request) =>
       listMyDataRequests(currentUser(request).id, request.query),
     )
-    app.post('/portal/data-requests', { preHandler: requireAuth }, async (request, reply) =>
+    app.post('/portal/data-requests', { preHandler: requireSelf }, async (request, reply) =>
       reply.code(201).send(await createDataRequest(request, request.body)),
     )
-    app.get<IdParams>('/portal/data-requests/:id', { preHandler: requireAuth }, async (request) =>
+    app.get<IdParams>('/portal/data-requests/:id', { preHandler: requireSelf }, async (request) =>
       getMyDataRequest(currentUser(request).id, request.params.id),
     )
 

@@ -35,7 +35,7 @@ const scheduleSchema = z
       .array(z.object({ applicationId: z.string().min(1), updatedAt: z.iso.datetime(), startAt: futureTime }))
       .min(1, 'Bạn chọn ít nhất một bạn để hẹn nhé.')
       .max(30, 'Mỗi lần hẹn tối đa 30 bạn, bạn chia ra vài lần giúp tụi mình nhé.')
-      .refine((items) => new Set(items.map((item) => item.applicationId)).size === items.length, 'Có bạn bị chọn hai lần.'),
+      .refine((items) => new Set(items.map((item) => item.applicationId)).size === items.length, 'Có bạn đang được chọn hai lần. Bạn chọn lại giúp tụi mình nhé.'),
     durationMinutes: z.number().int().min(10).max(120),
     mode: z.enum(['IN_PERSON', 'ONLINE']),
     location: z.string().trim().max(200).nullish(),

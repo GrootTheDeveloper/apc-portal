@@ -448,7 +448,7 @@ export async function updateAdminPost(request: FastifyRequest, user: AuthUser, i
   const current = editedValues(post)
   const scope = fields.scope ?? current.scope
   if (scope !== current.scope) {
-    if (post.status === 'PUBLISHED') throw fieldError('scope', 'Bài đã đăng thì không đổi được người đọc. Bạn cất bài này rồi viết bài mới nhé.')
+    if (post.status === 'PUBLISHED') throw fieldError('scope', 'Bài này đã đăng nên không đổi được người đọc nữa. Bạn cất bài này rồi viết bài mới nhé.')
   }
 
   // Chỉ chuẩn hóa đối tượng nhận khi có gửi, hoặc khi đổi giữa công khai và nội bộ.
@@ -576,8 +576,10 @@ async function auditPostEdit(request: FastifyRequest, id: string, draft: boolean
 export async function changePostStatus(request: FastifyRequest, user: AuthUser, id: string, rawBody: unknown, now = new Date()) {
   const { action, updatedAt, mentionedUserIds = [] } = changeStatusBody.parse(rawBody)
   const post = await loadPost(user, id)
+  const values = editedValues(post)
 
-  if (action !== 'SUBMIT' && !canPublish(user, post)) {
+  // Đăng thì xét cả nơi nhận trong phần đang sửa: Ban Chủ nhiệm có thể đang đổi thông báo của ban thành gửi cả CLB.
+  if (action !== 'SUBMIT' && !(canPublish(user, post) && (action !== 'PUBLISH' || canPublish(user, values)))) {
     throw forbidden(
       post.scope === 'PUBLIC'
         ? 'Bài công khai do Ban Chủ nhiệm và Trưởng ban Truyền thông đăng. Bạn gửi duyệt giúp tụi mình nhé.'
@@ -591,10 +593,9 @@ export async function changePostStatus(request: FastifyRequest, user: AuthUser, 
   if (action === 'PUBLISH' && !updatedAt) throw fieldError('updatedAt', 'Bạn tải lại bài rồi đăng giúp tụi mình nhé.')
   if (updatedAt && post.updatedAt.toISOString() !== updatedAt) throw conflict(STALE)
 
-  const values = editedValues(post)
   if (action === 'SUBMIT' || action === 'PUBLISH') {
     if (!values.summary) throw fieldError('summary', 'Bạn viết thêm câu mở đầu nhé.')
-    if (!values.content) throw fieldError('content', 'Bài chưa có nội dung.')
+    if (!values.content) throw fieldError('content', 'Bài chưa có nội dung, bạn viết thêm nhé.')
     if (values.scope === 'INTERNAL' && !values.audience) throw fieldError('audience', 'Bạn chọn người nhận thông báo trước khi đăng nhé.')
   }
   if (action === 'PUBLISH') await checkMentions(mentionedUserIds)

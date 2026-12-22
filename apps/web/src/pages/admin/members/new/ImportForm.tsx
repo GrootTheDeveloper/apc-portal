@@ -80,7 +80,7 @@ export function ImportForm({ hidden, departments, modes, onDone }: Props) {
       const { items, alreadyImported } = await api<{ items: NewPassword[]; alreadyImported: boolean }>('/admin/members/import/commit', { body: { rows: table.lines.map(({ values }) => values) } })
       if (!alreadyImported) return onDone(`Đã thêm ${items.length} bạn`, items)
       restart()
-      setError('Danh sách này đã được nhập trước đó rồi. Bạn nào chưa có mật khẩu thì bạn mở trang của bạn ấy, chọn Thao tác rồi cấp lại nhé.')
+      setError('Danh sách này đã được nhập trước đó rồi. Nếu có bạn chưa nhận mật khẩu, bạn mở trang của bạn ấy, chọn Thao tác rồi cấp lại nhé.')
     } catch (caught) {
       setBusy(null)
       // Có người vừa thêm trùng trong lúc bạn xem: kiểm lại để chỉ đúng dòng.
@@ -119,7 +119,7 @@ export function ImportForm({ hidden, departments, modes, onDone }: Props) {
           <>
             <TableCard name={table.name} note={`Đã đọc xong ${total} dòng`} disabled={busy === 'saving'} onChange={restart} />
             <div role="status" className="flex flex-wrap items-center gap-2 text-[14.5px]">
-              {total > wrong && <span className="admin-badge admin-badge-blue">{total - wrong} dòng hợp lệ</span>}
+              {total > wrong && <span className="admin-badge admin-badge-blue">{total - wrong} dòng đã đúng</span>}
               {wrong > 0 && <span className="admin-badge admin-badge-red">{wrong} dòng cần sửa</span>}
               <span className="ml-auto text-muted">{busy === 'checking' ? 'Tụi mình đang kiểm lại…' : wrong > 0 && 'Bạn sửa ngay trong bảng'}</span>
             </div>

@@ -10,6 +10,7 @@ import { Pagination } from '../../../../components/Pagination'
 import { PersonAvatar } from '../../../../components/PersonAvatar'
 import { SearchField } from '../../../../components/SearchField'
 import { StickyAction } from '../../../../components/StickyAction'
+import { WithSite } from '../../../../components/WithSite'
 import { ZaloButton } from '../../../../components/ZaloButton'
 import { useApi } from '../../../../hooks/useApi'
 import { useToast } from '../../../../hooks/useToast'
@@ -20,7 +21,8 @@ import { zaloLink } from '../../../../lib/zalo'
 import { givenName } from '../../recruitment/board'
 import { AddPersonDialog } from '../AddPerson'
 import { EventTabHead } from '../EventHeader'
-import type { AdminEvent, AttendeeKind, EventRegistrationItem, RegistrationSearchResult } from '../types'
+import { ContestantsView } from '../contest/ContestantsView'
+import { type AdminEvent, type AttendeeKind, CONTEST_TYPE, type EventRegistrationItem, type RegistrationSearchResult } from '../types'
 import { useRegistrationExport } from '../useRegistrationExport'
 import { CapacityDialog, EmailsDialog, GroupMessageDialog } from './RegistrationDialogs'
 
@@ -57,7 +59,8 @@ export function AdminEventRegistrationsPage() {
   const event = useApi<AdminEvent>(id ? `/admin/events/${id}` : null)
   const filters = useMemo(() => ({ status: cancelled ? 'CANCELLED' : 'REGISTERED', ...(who ? { who } : {}), ...(search ? { search } : {}) }), [cancelled, who, search])
   const options = useMemo(() => ({ method: 'POST' as const, body: { ...filters, page, pageSize: all ? 100 : 20 } }), [filters, page, all])
-  const list = useApi<RegistrationSearchResult>(id ? `/admin/events/${id}/registrations/search` : null, options, { keepPrevious: true })
+  const isContest = event.data?.eventType === CONTEST_TYPE
+  const list = useApi<RegistrationSearchResult>(id && !isContest ? `/admin/events/${id}/registrations/search` : null, options, { keepPrevious: true })
 
   const { data } = list
   const info = event.data
@@ -94,6 +97,15 @@ export function AdminEventRegistrationsPage() {
     return `${hello} Hẹn gặp bạn ở ${info.title}, ${weekdayDate(info.startAt)} lúc ${formatTime(info.startAt)}${info.location ? ` tại ${info.location}` : ''} nhé.`
   }
 
+  if (event.data && isContest)
+    return (
+      <main>
+        <EventTabHead id={id} event={event.data} reload={event.reload} />
+        <WithSite>
+          <ContestantsView event={event.data} onChanged={event.reload} />
+        </WithSite>
+      </main>
+    )
   return (
     <main>
       <EventTabHead id={id} event={info} reload={reload} />

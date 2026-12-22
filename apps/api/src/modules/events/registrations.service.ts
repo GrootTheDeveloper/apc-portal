@@ -9,6 +9,7 @@ import { pageArgs, pageQuery, toPage } from '../../lib/pagination.js'
 import { AUDIT_ACTIONS, audit, AuditCategory, AuditResult } from '../audit/service.js'
 import { type AuthUser, canAccessDepartment, hasRole } from '../auth/rbac.js'
 import { createExport, type ExportsContext } from '../exports/service.js'
+import { CONTEST_TYPE } from './certificates.js'
 
 // ─── E6: DANH SÁCH ĐĂNG KÝ (FLOW-16 bước 1-2, EVT-06, PAGE-MGT-EVT-05) ──────────────────────
 // Tách khỏi service.ts (E2-E5) theo quy ước "nghiệp vụ phụ tách file theo tên".
@@ -116,7 +117,7 @@ function toRegistrationItem(row: RegistrationListRow) {
 }
 
 /** Số của thành viên chỉ trả khi người xem quản lý ban của bạn ấy, hoặc bạn ấy đã bật cho hiện trong danh bạ. */
-function phoneFor(viewer: AuthUser, { user, guestPhone }: RegistrationListRow) {
+export function phoneFor(viewer: AuthUser, { user, guestPhone }: { user: { showZalo: boolean; departmentId: string | null; phoneNumber: string | null } | null; guestPhone: string | null }) {
   if (!user) return guestPhone
   return user.showZalo || canAccessDepartment(viewer, user.departmentId) ? user.phoneNumber : null
 }
@@ -129,7 +130,7 @@ export async function listEventRegistrations(eventId: string, rawInput: unknown,
   const query = registrationsSearchSchema.parse(rawInput ?? {})
 
   const event = await db.event.findUnique({ where: { id: eventId }, select: { id: true } })
-  if (!event) throw notFound('Không tìm thấy sự kiện.')
+  if (!event) throw notFound('Tụi mình không tìm thấy buổi này.')
 
   const where = registrationsWhere(eventId, query)
   const registered = { eventId, status: 'REGISTERED' as const }
@@ -192,6 +193,15 @@ export async function listRegistrationEmails(request: FastifyRequest, eventId: s
   })
 }
 
+/** Cột thêm trong tệp xuất của cuộc thi. */
+const contestExportSelect = {
+  user: { select: { ...registrationListSelect.user.select, cohort: true, faculty: true } },
+  guestCohort: true,
+  guestFaculty: true,
+  judgeAccount: true,
+  notForPrize: true,
+} satisfies Prisma.EventRegistrationSelect
+
 /** Nhãn loại người trong tệp xuất. */
 const KIND_LABELS: Record<AttendeeKind, string> = {
   MEMBER: 'Thành viên',
@@ -209,7 +219,7 @@ export const ATTENDANCE_LABELS: Record<string, string> = {
 }
 
 const REGISTRATION_STATUS_LABELS: Record<string, string> = {
-  REGISTERED: 'Đã đăng ký',
+  REGISTERED: 'Đã giữ chỗ',
   CANCELLED: 'Đã hủy',
 }
 
@@ -232,15 +242,16 @@ export async function exportEventRegistrations(
     throw notFound()
   }
 
-  const event = await db.event.findUnique({ where: { id: eventId }, select: { id: true, slug: true, title: true } })
-  if (!event) throw notFound('Không tìm thấy sự kiện.')
+  const event = await db.event.findUnique({ where: { id: eventId }, select: { id: true, slug: true, title: true, eventType: true } })
+  if (!event) throw notFound('Tụi mình không tìm thấy buổi này.')
 
   const registrations = await db.eventRegistration.findMany({
     where: registrationsWhere(eventId, query),
     orderBy: [{ registeredAt: 'desc' }, { id: 'desc' }],
     take: MAX_EXPORT_REGISTRATIONS,
-    select: registrationListSelect,
+    select: { ...registrationListSelect, ...contestExportSelect },
   })
+  const isContest = event.eventType === CONTEST_TYPE
 
   const rows: Record<string, unknown>[] = registrations.map((row) => {
     const item = toRegistrationItem(row)
@@ -251,11 +262,18 @@ export async function exportEventRegistrations(
       'Lớp': item.className ?? '',
       'Trường': item.kind === 'MEMBER' || item.kind === 'UMT' ? 'UMT' : (item.school ?? ''),
       'Loại': KIND_LABELS[item.kind],
-      'Trạng thái đăng ký': REGISTRATION_STATUS_LABELS[row.status] ?? row.status,
+      ...(isContest && {
+        'Khóa': (row.user ? row.user.cohort : row.guestCohort) ?? '',
+        'Khoa': (row.user ? row.user.faculty : row.guestFaculty) ?? '',
+        'Số Zalo': phoneFor(user, row) ?? '',
+        'Tài khoản UMTOJ': row.judgeAccount ?? '',
+        'Xét giải': row.notForPrize ? 'Không' : 'Có',
+      }),
+      'Trạng thái giữ chỗ': REGISTRATION_STATUS_LABELS[row.status] ?? row.status,
       'Điểm danh': ATTENDANCE_LABELS[row.attendanceStatus] ?? row.attendanceStatus,
       'Giờ vào': row.checkedInAt ? formatVnDateTime(row.checkedInAt) : '',
-      'Thời gian đăng ký': formatVnDateTime(row.registeredAt),
-      'Thời gian hủy': row.cancelledAt ? formatVnDateTime(row.cancelledAt) : '',
+      'Giữ chỗ lúc': formatVnDateTime(row.registeredAt),
+      'Hủy lúc': row.cancelledAt ? formatVnDateTime(row.cancelledAt) : '',
     }
   })
 

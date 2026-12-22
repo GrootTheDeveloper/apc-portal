@@ -253,7 +253,7 @@ describe('góp ý review A4', () => {
     const { token } = await login(user.username, TEMP)
     const statuses: number[] = []
     for (let attempt = 0; attempt < 11; attempt++) {
-      // Mật khẩu mới quá ngắn → 422 trước khi so mật khẩu hiện tại, nên chỉ bộ giới hạn theo phiên chặn được.
+      // Mật khẩu mới quá ngắn → 422 trước khi so Mật khẩu hiện tại, nên chỉ bộ giới hạn theo phiên chặn được.
       const response = await app.inject({
         method: 'POST',
         url: '/auth/change-password',
@@ -275,7 +275,7 @@ describe('góp ý review A4', () => {
       const wrong = await post('/auth/change-password', token, { currentPassword: `sai-${attempt}-mat-khau`, newPassword: NEW, confirmPassword: NEW })
       expect(wrong.statusCode).toBe(422)
     }
-    // Đúng mật khẩu hiện tại cũng bị chặn trong 15 phút, đăng nhập cũng vậy.
+    // Đúng Mật khẩu hiện tại cũng bị chặn trong 15 phút, đăng nhập cũng vậy.
     const right = await post('/auth/change-password', token, { currentPassword: TEMP, newPassword: NEW, confirmPassword: NEW })
     expect(right.statusCode).toBe(429)
     expect((await login(user.username, TEMP)).status).toBe(401)
@@ -294,6 +294,34 @@ describe('góp ý review A4', () => {
     const saved = await db.user.findUniqueOrThrow({ where: { id: user.id } })
     expect(saved.status).toBe('PENDING_ACTIVATION')
     expect(await verifyPassword(saved.passwordHash, TEMP)).toBe(true)
+  })
+
+  it('never overwrites a lock or a re-issued password that lands while the new password is being saved (409)', async () => {
+    // Giữ khóa dòng để lệnh lưu mật khẩu phải chờ, rồi mới ghi việc của quản trị viên.
+    const race = async (userId: string, send: () => ReturnType<typeof post>, data: { status: 'LOCKED' } | { passwordHash: string }) => {
+      const sent: ReturnType<typeof post>[] = []
+      await db.$transaction(
+        async (tx) => {
+          await tx.$queryRaw`SELECT id FROM users WHERE id = ${userId} FOR UPDATE`
+          sent.push(send())
+          await new Promise((resolve) => setTimeout(resolve, 700))
+          await tx.user.update({ where: { id: userId }, data })
+        },
+        { timeout: 10_000 },
+      )
+      return (await sent[0]!).statusCode
+    }
+    const pending = await createUser('race-lock')
+    const first = await login(pending.username, TEMP)
+    expect(await race(pending.id, () => post('/auth/activate', first.token, { newPassword: NEW, confirmPassword: NEW }), { status: 'LOCKED' })).toBe(409)
+    expect(await db.user.findUniqueOrThrow({ where: { id: pending.id } })).toMatchObject({ status: 'LOCKED', passwordHash: pending.passwordHash })
+
+    const active = await createUser('race-reissue', false)
+    const second = await login(active.username, TEMP)
+    const reissued = await hashPassword('mat-khau-tam-vua-cap-lai')
+    const change = () => post('/auth/change-password', second.token, { currentPassword: TEMP, newPassword: NEW, confirmPassword: NEW })
+    expect(await race(active.id, change, { passwordHash: reissued })).toBe(409)
+    expect((await db.user.findUniqueOrThrow({ where: { id: active.id } })).passwordHash).toBe(reissued)
   })
 
   it('clears every temporary-password flag after a password change', async () => {

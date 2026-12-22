@@ -10,9 +10,9 @@ import { applicationScope, seesWholeRound } from '../recruitment/scope.js'
 
 const DAY = 24 * 60 * 60 * 1000
 /** Yêu cầu về dữ liệu cá nhân phải xong trong ngần này ngày. */
-const DATA_REQUEST_DAYS = 20
+export const DATA_REQUEST_DAYS = 20
 /** Đồ dùng chung (tên miền, máy chủ) nhắc trước khi hết hạn. */
-const ASSET_WARN_DAYS = 30
+export const ASSET_WARN_DAYS = 30
 /** Các danh sách này chỉ vài dòng; chặn trên để một lần nhập nhầm không kéo cả bảng. */
 const MANY = 100
 

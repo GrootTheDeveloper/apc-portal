@@ -311,7 +311,7 @@ export function OrganizerDialog({ id, prep, organizer, onClose, onDone, onRemove
           </datalist>
           <FieldError messages={errors.fields.label} />
         </label>
-        <p className="text-[14.5px] text-muted">Có tên ở đây để mọi người biết ai lo gì, không mở thêm quyền quản trị.</p>
+        <p className="text-[14.5px] text-muted">Danh sách này giúp mọi người biết ai lo việc gì, bạn ấy không có thêm quyền quản trị.</p>
       </DialogForm>
     </AdminModal>
   )

@@ -12,6 +12,7 @@ import { useToast } from '../../hooks/useToast'
 import { useSiteContext } from '../../layouts/siteData'
 import { departmentLook } from '../../lib/departmentLook'
 import { uploadedImage } from '../../lib/image'
+import { projectImage } from '../../lib/project'
 import { copyText } from '../../lib/zalo'
 import { NotFound } from '../NotFound'
 import { cohortLabel, PROJECT_STAGES } from '../portal/members/types'
@@ -127,7 +128,7 @@ function Work({ person: { projects, doneItems } }: { person: Person }) {
                     {project.thumbnailUrl && (
                       <span className="block h-[190px] overflow-hidden pl-4 pr-4 pt-4 md:h-[268px] md:pl-[26px] md:pr-0 md:pt-[26px]">
                         <img
-                          {...uploadedImage(project.thumbnailUrl, '(min-width: 768px) 420px, 100vw')}
+                          {...uploadedImage(projectImage(project.thumbnailUrl)!, '(min-width: 768px) 420px, 100vw')}
                           alt={`Ảnh dự án ${project.title}`}
                           loading="lazy"
                           className="h-full w-full rounded-t-xl object-cover object-left-top"

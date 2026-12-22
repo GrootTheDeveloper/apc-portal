@@ -175,7 +175,7 @@ test('báo kết quả qua Zalo, bạn ấy nhận lời trên điện thoại, 
   await expect(resultRow()).toContainText('Vừa tạo tài khoản')
 })
 
-test('lần đầu đăng nhập trên điện thoại: đặt mật khẩu, vào Bảng tin, lần sau dùng mật khẩu mới', async () => {
+test('lần đầu đăng nhập trên điện thoại: đặt mật khẩu, vào Bảng tin, lần sau dùng Mật khẩu mới', async () => {
   const signIn = async (password: string) => {
     await phone.getByLabel('Email', { exact: true }).fill(EMAIL)
     await phone.getByLabel('Mật khẩu', { exact: true }).fill(password)

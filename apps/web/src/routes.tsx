@@ -5,18 +5,16 @@ import { PageTitle } from './components/Seo'
 import { RouteErrorBoundary } from './components/RouteErrorBoundary'
 import { RouteFocus } from './components/RouteFocus'
 import { RouteProgress } from './components/RouteProgress'
-import { AdminLayout } from './layouts/AdminLayout'
-import { AdminListShell } from './layouts/AdminListShell'
-import { PortalLayout } from './layouts/PortalLayout'
 import { RootLayout } from './layouts/RootLayout'
 import { ADMIN_ROLES } from './lib/auth'
 import { ADMIN_MENU, type MenuGroup, type MenuItem, menuPages, PORTAL_MENU } from './lib/menu'
 import { HomePage } from './pages/home/HomePage'
 import { NotFound } from './pages/NotFound'
+import { PortalHome } from './pages/portal/PortalHome'
 
 // MỌI route của web khai báo ở đây (A3). `isAppPath` bên dưới đọc thẳng cây này để kiểm `returnTo`,
 // nên thêm route mới chỉ cần khai báo một lần. Trang portal/quản trị khai báo trong src/lib/menu.ts
-// (menu và route sinh từ cùng một mảng). Trang nào cũng tải lười, trừ trang chủ.
+// (menu và route sinh từ cùng một mảng). Trang nào cũng tải lười, khung portal và quản trị cũng vậy, trừ trang chủ.
 
 /** Route con của /portal hoặc /admin sinh từ menu: mỗi trang tự chặn theo `roles` của nó. Mục chưa có trang thì chưa có route. */
 function areaRoutes(menu: readonly MenuGroup[], root: string): RouteObject[] {
@@ -26,7 +24,7 @@ function areaRoutes(menu: readonly MenuGroup[], root: string): RouteObject[] {
     return {
       ...(path ? { path } : {}),
       element: (
-        <RequireAuth roles={page.roles} compact>
+        <RequireAuth roles={page.roles} alumni={page.alumni} compact>
           {/* Đứng trước nội dung: trang có Seo riêng (tên bài, tên người) thì tên đó đè lên. */}
           <PageTitle title={page.title ?? page.label} />
           <Outlet />
@@ -51,10 +49,10 @@ function modalRoutes(items: readonly MenuItem[], root: string): RouteObject[] {
       {
         path: item.to.slice(root.length + 1),
         lazy: async () => {
-          const { Component: Page } = await loadPage()
+          const [{ Component: Page }, { AdminListShell }] = await Promise.all([loadPage(), import('./layouts/AdminListShell')])
           return {
             Component: () => (
-              <RequireAuth roles={item.roles} compact>
+              <RequireAuth roles={item.roles} alumni={item.alumni} compact>
                 <PageTitle title={item.title ?? item.label} />
                 <AdminListShell item={{ ...item, children: modals }}>
                   <Page />
@@ -95,6 +93,8 @@ export const appRoutes: RouteObject[] = [
       { path: 'events/:slug/register', lazy: () => import('./pages/events/register/EventRegisterPage').then((m) => ({ Component: m.EventRegisterPage })) },
       { path: 'events', lazy: () => import('./pages/events/list/EventsListPage').then((m) => ({ Component: m.EventsListPage })) },
       { path: 'events/:slug', lazy: () => import('./pages/events/detail/EventDetailPage').then((m) => ({ Component: m.EventDetailPage })) },
+      { path: 'contests', lazy: () => import('./pages/contests/ContestPage').then((m) => ({ Component: m.ContestPage })) },
+      { path: 'contests/:slug', lazy: () => import('./pages/contests/ContestPage').then((m) => ({ Component: m.ContestPage })) },
       { path: 'projects', lazy: () => import('./pages/projects/list/ProjectListPage').then((m) => ({ Component: m.ProjectListPage })) },
       { path: 'projects/:slug', lazy: () => import('./pages/projects/detail/ProjectDetailPage').then((m) => ({ Component: m.ProjectDetailPage })) },
       { path: 'recruitment', lazy: () => import('./pages/recruitment/list/RecruitmentListPage').then((m) => ({ Component: m.RecruitmentListPage })) },
@@ -161,13 +161,16 @@ export const appRoutes: RouteObject[] = [
       },
       {
         path: 'portal',
-        element: (
-          <RequireAuth>
-            <PortalLayout />
-          </RequireAuth>
-        ),
+        lazy: () =>
+          import('./layouts/PortalLayout').then(({ PortalLayout }) => ({
+            Component: () => (
+              <RequireAuth alumni>
+                <PortalLayout />
+              </RequireAuth>
+            ),
+          })),
         children: [
-          { index: true, element: <Navigate to="/portal/feed" replace /> },
+          { index: true, element: <PortalHome /> },
           ...modalRoutes(PORTAL_MENU.flatMap((group) => group.items), '/portal'),
           // Lịch sử hoạt động đã gộp vào Hành trình.
           { path: 'activity-history', element: <Navigate to="/portal/journey" replace /> },
@@ -178,11 +181,14 @@ export const appRoutes: RouteObject[] = [
       },
       {
         path: 'admin',
-        element: (
-          <RequireAuth roles={ADMIN_ROLES}>
-            <AdminLayout />
-          </RequireAuth>
-        ),
+        lazy: () =>
+          import('./layouts/AdminLayout').then(({ AdminLayout }) => ({
+            Component: () => (
+              <RequireAuth roles={ADMIN_ROLES}>
+                <AdminLayout />
+              </RequireAuth>
+            ),
+          })),
         children: [
           ...modalRoutes(ADMIN_MENU.flatMap((group) => group.items), '/admin'),
           { path: 'organization/profile', element: <Navigate to="/admin/website/settings" replace /> },

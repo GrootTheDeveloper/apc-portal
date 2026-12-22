@@ -28,7 +28,7 @@ const MAX_SHIFT_MONTHS = 6
 
 const day = z.iso.date({ error: 'Bạn chọn ngày giúp nhé.' })
 const note = z.string().trim().max(500, 'Ghi chú dài tối đa 500 ký tự.').default('')
-const base = { updatedAt: z.iso.datetime({ error: 'Thiếu thời điểm cập nhật. Bạn tải lại trang giúp nhé.' }) }
+const base = { updatedAt: z.iso.datetime({ error: 'Tụi mình chưa rõ bạn đang sửa bản nào. Bạn tải lại trang rồi thử lại nhé.' }) }
 const handover = z.record(z.string().max(80), z.string().min(1).max(80)).default({})
 const reasonError = { error: 'Bạn chọn một lý do giúp nhé.' }
 
@@ -71,10 +71,10 @@ type Plan = z.infer<typeof planSchema>
 const STEPS: Record<MemberStatusAction, { from: readonly MemberStatus[]; to: MemberStatus; wrong: string }> = {
   PAUSE: { from: ['ACTIVE'], to: 'PAUSED', wrong: 'Chỉ bạn đang hoạt động mới chuyển tạm nghỉ được.' },
   EXTEND: { from: ['PAUSED'], to: 'PAUSED', wrong: 'Bạn này không còn tạm nghỉ nên không nghỉ thêm được.' },
-  RESUME: { from: ['PAUSED'], to: 'ACTIVE', wrong: 'Bạn này không còn tạm nghỉ.' },
-  GRADUATE: { from: ['ACTIVE', 'PAUSED'], to: 'ALUMNI', wrong: 'Bạn này đã ra trường hoặc đã rời CLB rồi.' },
-  LEAVE: { from: ['ACTIVE', 'PAUSED'], to: 'LEFT', wrong: 'Bạn này đã ra trường hoặc đã rời CLB rồi.' },
-  EXPEL: { from: ['ACTIVE', 'PAUSED'], to: 'LEFT', wrong: 'Bạn này đã ra trường hoặc đã rời CLB rồi.' },
+  RESUME: { from: ['PAUSED'], to: 'ACTIVE', wrong: 'Bạn này không còn tạm nghỉ nên không cần chuyển lại nữa.' },
+  GRADUATE: { from: ['ACTIVE', 'PAUSED'], to: 'ALUMNI', wrong: 'Bạn này đã ra trường hoặc đã rời CLB rồi. Bạn tải lại trang để xem hồ sơ mới nhất nhé.' },
+  LEAVE: { from: ['ACTIVE', 'PAUSED'], to: 'LEFT', wrong: 'Bạn này đã ra trường hoặc đã rời CLB rồi. Bạn tải lại trang để xem hồ sơ mới nhất nhé.' },
+  EXPEL: { from: ['ACTIVE', 'PAUSED'], to: 'LEFT', wrong: 'Bạn này đã ra trường hoặc đã rời CLB rồi. Bạn tải lại trang để xem hồ sơ mới nhất nhé.' },
 }
 /** Lý do ghi ở vai và nhật ký: chỉ tên việc, không chép lời kể hay chuyện sức khỏe. */
 const REASON = { GRADUATE: 'Ra trường', LEAVE: 'Rời CLB', EXPEL: 'Ban Chủ nhiệm xóa tư cách thành viên' } as const

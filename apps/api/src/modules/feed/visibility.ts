@@ -28,10 +28,10 @@ export function toAuthor(author: AuthorRow) {
 
 /**
  * Bài Toàn CLB cho mọi thành viên; bài một ban cho thành viên ban đó, quản lý ban đó và BOARD. Thẻ của bài website thì
- * chỉ hiện khi bài ấy còn đang công bố.
+ * chỉ hiện khi bài ấy còn trên web: bài đã chuyển thành thông báo nội bộ thì tên bài không được lộ qua thẻ cũ.
  */
 export function visibleWhere(user: AuthUser): Prisma.FeedPostWhereInput {
-  const news = { OR: [{ newsPostId: null }, { newsPost: { status: 'PUBLISHED' } }] } satisfies Prisma.FeedPostWhereInput
+  const news = { OR: [{ newsPostId: null }, { newsPost: { status: 'PUBLISHED', scope: 'PUBLIC' } }] } satisfies Prisma.FeedPostWhereInput
   if (hasRole(user, 'BOARD')) return { status: 'ACTIVE', AND: [news] }
   const departments = new Set<string>()
   if (user.departmentId) departments.add(user.departmentId)

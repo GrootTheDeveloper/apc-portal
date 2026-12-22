@@ -1345,15 +1345,16 @@ flowchart TD
 
 1. Hệ thống liệt kê việc còn thiếu của năm cũ và dẫn tới đúng sự kiện, đánh giá hoặc giấy tờ.
 2. Ban Chủ nhiệm xác nhận ai ở lại; ai ra trường thì chuyển trạng thái ở hồ sơ của bạn đó (`FLOW-13`).
-3. Ban Chủ nhiệm lập bàn giao gồm vai trò, việc đang dở và đồ chung, chọn người nhận và ngày hiệu lực.
-4. Người nhận mở Portal và xác nhận từng mục; mục nào được xác nhận mới tính là xong.
-5. Vai trò mới có hiệu lực theo ngày đã đặt và điều kiện TOTP; vai trò cũ hết hạn khi đã có người nhận.
+3. Ban Chủ nhiệm soạn bàn giao gồm vai trò, việc đang dở và đồ chung; hệ thống tự gom danh sách và tự lưu. Từ 01/10 thì lên lịch được, ngày hiệu lực là 01/11.
+4. Lên lịch xong thì danh sách đứng yên và người nhận được báo. Người nhận xác nhận từng mục ở Bảng tin; mục nào được xác nhận mới tính là xong. Người chưa xác nhận thì Ban Chủ nhiệm còn đổi được.
+5. Vai trò mới có hiệu lực khi đã tới ngày, người nhận đã xác nhận và đủ điều kiện TOTP; lúc đó vai trò cũ mới hết hạn. Đồ chung đổi người giữ ngay khi người nhận xác nhận.
 6. Ban Chủ nhiệm đặt chỉ tiêu năm mới và khép năm cũ; năm đã khép chỉ để xem.
 
 **Nhánh thay thế và lỗi**
 
 - Người lập bàn giao không tự giao vai trò cho mình; một người khác trong Ban Chủ nhiệm thực hiện.
 - Vai trò `TECH_ADMIN` vẫn cần quyết định của `BOARD` và thao tác của một `TECH_ADMIN` khác.
+- Ban Chủ nhiệm mới dưới 2 người, một người giữ hai chức danh, hoặc lên lịch trước 01/10: trả 409.
 - Khép năm hai lần: trả 409.
 - Mở lại năm đã khép: chỉ `BOARD`, bắt buộc lý do và ghi audit log.
 - Nhập năm cũ từ tệp: một dòng lỗi thì không ghi dòng nào; ngày chỉ có tháng hoặc năm vẫn nhận; nhập lại cùng năm là bổ sung, không nhân đôi.

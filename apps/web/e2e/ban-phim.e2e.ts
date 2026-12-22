@@ -47,6 +47,16 @@ async function type(page: Page, target: Locator, text: string) {
   await tabTo(page, target)
   await page.keyboard.type(text)
 }
+/** Chọn mục đầu tiên có giá trị. Có máy mũi tên đổi thẳng, có máy mở danh sách rồi chọn bằng Enter. */
+async function choose(page: Page, select: Locator) {
+  await tabTo(page, select)
+  for (const key of ['ArrowDown', 'Enter', 'ArrowDown', 'Enter']) {
+    if ((await select.inputValue()) !== '') break
+    await page.keyboard.press(key)
+    await page.waitForTimeout(150)
+  }
+  await expect(select).not.toHaveValue('')
+}
 /** Tab đi hết một vòng mà con trỏ không ra khỏi hộp (được phép ghé thanh trình duyệt, lúc đó trang không có chỗ đứng). */
 async function staysInside(page: Page, dialog: Locator, steps = 12) {
   for (let step = 0; step < steps; step++) {
@@ -86,11 +96,8 @@ test('nộp đơn vào CLB', async ({ page }) => {
   await type(page, page.getByLabel('Email sinh viên UMT'), `phim.${tag}@st.umt.edu.vn`)
   await type(page, page.getByLabel('Mã số sinh viên'), `P${tag}`)
   const cohort = page.getByLabel('Khóa', { exact: true })
-  await tabTo(page, cohort)
-  await page.keyboard.press('ArrowDown')
-  await expect(cohort).not.toHaveValue('')
-  await type(page, page.getByLabel('Ngành', { exact: true }), 'Khoa')
-  await expect(page.getByLabel('Ngành', { exact: true })).not.toHaveValue('')
+  await choose(page, cohort)
+  await choose(page, page.getByLabel('Ngành', { exact: true }))
   await type(page, page.getByLabel('Số Zalo', { exact: true }), '0900000197')
   await press(page, page.locator('[name="desiredDepartmentId"]').first(), 'Space')
   await press(page, next)
@@ -116,15 +123,17 @@ test('giữ chỗ một buổi rồi hủy', async ({ page }) => {
     endAt: inHours(42),
     location: 'Phòng 502',
     capacity: 5,
+    allowGuestRegistration: true,
   })
   await call(board, 'POST', `/admin/events/${event.id}/publish`)
 
   await page.goto(`/events/${event.slug}`)
+  await expect(page.locator('main h1')).toBeVisible()
   // Link bỏ qua menu là chỗ Tab đầu tiên và đưa thẳng vào nội dung.
   await page.keyboard.press('Tab')
   await expect(page.getByRole('link', { name: 'Bỏ qua menu' })).toBeFocused()
   await page.keyboard.press('Enter')
-  await press(page, page.getByRole('main').getByRole('link', { name: /^Giữ chỗ/ }))
+  await press(page, page.getByRole('main').getByRole('link', { name: 'Giữ chỗ cho mình' }))
   await expect(page).toHaveURL(/\/register$/)
   await expect(page.locator('main h1')).toBeFocused()
 
@@ -244,7 +253,12 @@ test('xét đơn: mở, ghi chú, chốt kết quả, đóng về đúng chỗ',
     await board.waitForTimeout(200)
   }
   await expect(board).toHaveURL(new RegExp(`/admin/recruitment\\?roundId=${round.id}`))
-  await expect(link).toBeFocused()
+  // Đơn vừa chốt đã rời khỏi bảng, con trỏ đi tiếp được từ chỗ cũ chứ không về đầu trang.
+  await expect(link).toHaveCount(0)
+  await press(board, board.getByRole('link', { name: 'Ứng Viên Phím Hai' }))
+  await expect(board.getByRole('dialog', { name: 'Ứng Viên Phím Hai' })).toBeVisible()
+  await board.keyboard.press('Escape')
+  await expect(board.getByRole('link', { name: 'Ứng Viên Phím Hai' })).toBeFocused()
 })
 
 test('lỗi của ô được đọc cùng ô, kể cả khi dòng lỗi nằm ngoài nhãn', async () => {

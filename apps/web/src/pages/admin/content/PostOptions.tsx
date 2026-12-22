@@ -42,7 +42,7 @@ export function PostOptions({ values, onChange, board, published, fields }: Post
             <input type="radio" name="scope" className={radioClass} checked={internal} onChange={() => onChange({ scope: 'INTERNAL', audience: board ? 'ALL' : 'DEPARTMENT' })} />
             Chỉ thành viên, ở mục Thông báo
           </label>
-          {published && <p className="text-[14.5px] text-muted">Bài đã đăng thì không đổi được người đọc.</p>}
+          {published && <p className="text-[14.5px] text-muted">Bài này đã đăng nên không đổi được người đọc nữa.</p>}
           <FieldError messages={fields.scope} />
         </fieldset>
 

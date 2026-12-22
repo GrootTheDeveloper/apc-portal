@@ -34,6 +34,9 @@ export const PERMISSIONS: PermissionGroup[] = [
       row('event.publish_club', 'Công bố buổi cho cả CLB và khách', 'yes'),
       row('event.attendance', 'Điểm danh', 'yes', 'department'),
       row('event.attendance_finalized', 'Sửa điểm danh đã chốt', 'yes', 'view'),
+      row('contest.score', 'Nhập điểm, chọn giải cuộc thi', 'yes', 'department'),
+      row('contest.publish', 'Báo kết quả cuộc thi', 'yes'),
+      row('contest.certificate', 'Cấp giấy của cuộc thi', 'yes'),
     ],
   },
   {
@@ -62,6 +65,15 @@ export const PERMISSIONS: PermissionGroup[] = [
       row('project.publish', 'Đưa dự án lên web', 'yes'),
       row('project.internal', 'Sửa mốc, người làm và thông tin vận hành', 'yes', 'department'),
       { ...row('project.log', 'Ghi nhật ký dự án', 'yes'), note: 'Bạn nào đang làm dự án thì ghi được nhật ký của dự án đó' },
+    ],
+  },
+  {
+    label: 'Năm học và bàn giao',
+    icon: 'handshake',
+    rows: [
+      row('year.rollover', 'Sang năm mới, thêm năm cũ', 'yes'),
+      row('handover.update', 'Soạn và lên lịch bàn giao', 'yes'),
+      row('shared_asset.update', 'Xem và sửa đồ dùng chung', 'yes'),
     ],
   },
   {

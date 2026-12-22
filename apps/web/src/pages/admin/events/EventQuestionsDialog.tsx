@@ -232,7 +232,7 @@ function QuestionRow({ question, index, last, open, errors, onToggle, onDrag, on
             <FieldError messages={labelErrors} />
           </label>
           {question.type === 'scale' && <p className="text-[14.5px] text-muted">Mọi người chọn một số từ 1 tới 5.</p>}
-          {isTick(question) && <p className="text-[14.5px] text-muted">Chỉ có một lựa chọn thì câu này là một ô tick.</p>}
+          {isTick(question) && <p className="text-[14.5px] text-muted">Khi chỉ có một lựa chọn, câu này sẽ là một ô để đánh dấu.</p>}
           <QuestionOptions question={question} index={index} errors={errors} onChange={(options) => onChange({ options })} />
           <label className="flex min-h-11 cursor-pointer items-center gap-2.5 font-bold">
             <input type="checkbox" className="h-5 w-5 accent-apc-blue" checked={!!question.required} onChange={(event) => onChange({ required: event.target.checked })} />

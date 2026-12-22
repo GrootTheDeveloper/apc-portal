@@ -31,7 +31,7 @@ export function AdminEventPreviewPage() {
         loading={loading}
         error={error}
         empty={!event}
-        emptyText="Không tìm thấy sự kiện để xem trước."
+        emptyText="Tụi mình không tìm thấy buổi này."
         onRetry={reload}
       >
         {event && (

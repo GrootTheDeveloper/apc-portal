@@ -5,7 +5,8 @@ import { AreaSwitch } from '../components/AreaSwitch'
 import { Icon } from '../components/Icon'
 import { PersonAvatar } from '../components/PersonAvatar'
 import { useAuth } from '../hooks/useAuth'
-import { isPortalLinkActive, isUnder, PORTAL_BOTTOM, PORTAL_TABS, PROFILE_EDIT } from '../lib/menu'
+import { portalHome } from '../lib/auth'
+import { isPortalLinkActive, isUnder, PORTAL_BOTTOM, portalTabs, PROFILE_EDIT } from '../lib/menu'
 import { AccountMenu } from './AccountMenu'
 import { MyProfileContext, MyProfileReloadContext, useMyProfileApi } from './myProfile'
 import { NoticeBell } from './NoticeBell'
@@ -14,14 +15,15 @@ import { NoticesContext, useLoadNotices } from './notices'
 /**
  * Khung các trang /portal/* (Sitemap mục 7). Máy tính: logo, năm mục, nút chuyển khu, chuông, menu dưới tên. Điện thoại
  * (dưới 1024px): logo, chuông, ảnh ở trên và thanh dưới bốn mục; các trang riêng của mình gom vào trang Tôi. Nội dung rộng
- * tối đa 1280px. Các mục sửa ở src/lib/menu.ts. Quy tắc bố cục: DESIGN.md.
+ * tối đa 1280px. Cựu thành viên chỉ có các trang riêng của mình: không chuông, không thanh dưới. Các mục sửa ở src/lib/menu.ts. Quy tắc bố cục: DESIGN.md.
  */
 export function PortalLayout() {
   const { user } = useAuth()
   const { pathname } = useLocation()
   const { data: profile, reload } = useMyProfileApi()
-  const notices = useLoadNotices()
-  const onMe = pathname === '/portal/me'
+  const alumni = user?.alumni === true
+  const notices = useLoadNotices(!alumni)
+  const onMe = pathname === '/portal/me' || pathname === '/portal/alumni'
   // Đang điền form dài: điện thoại nhường cả màn cho form, trang tự có nút quay lại và nút lưu dính đáy.
   const focused = pathname === PROFILE_EDIT
   // Trang riêng của mình: không thuộc ba mục đầu của thanh dưới, cũng không phải thông báo (vào từ chuông).
@@ -32,13 +34,13 @@ export function PortalLayout() {
   return (
     <MyProfileContext.Provider value={profile}>
     <NoticesContext.Provider value={notices}>
-      <div className="admin-area portal-area min-h-screen bg-paper" style={focused ? ({ '--tabbar': '0px' } as CSSProperties) : undefined}>
+      <div className="admin-area portal-area min-h-screen bg-paper" style={focused || alumni ? ({ '--tabbar': '0px' } as CSSProperties) : undefined}>
         <a href="#area-content" className="sr-only focus:not-sr-only focus:fixed focus:left-2 focus:top-2 focus:z-50 focus:bg-paper focus:p-3">
           Tới nội dung
         </a>
         <header className={`sticky top-0 z-20 bg-paper ${focused ? 'max-lg:hidden' : ''}`}>
           <div className="mx-auto flex max-w-[1280px] items-center gap-3 px-4 py-2 lg:px-8 lg:pb-3 lg:pt-5">
-            <Link to="/portal/feed" className="flex min-h-11 min-w-11 shrink-0 items-center" aria-label="Về Bảng tin">
+            <Link to={portalHome(user)} className="flex min-h-11 min-w-11 shrink-0 items-center" aria-label={alumni ? 'Về trang của bạn' : 'Về Bảng tin'}>
               <span className="mark-stack block w-7 lg:w-8">
                 {['red', 'gold', 'blue'].map((color) => (
                   <img key={color} src={`/assets/home/mark/mark-${color}.png`} alt="" />
@@ -46,7 +48,7 @@ export function PortalLayout() {
               </span>
             </Link>
             <nav aria-label="Menu thành viên" className="flex min-w-0 gap-1 overflow-x-auto max-lg:hidden">
-              {PORTAL_TABS.map((tab) => {
+              {portalTabs(user).map((tab) => {
                 const active = isPortalLinkActive(pathname, tab)
                 return (
                   <Link
@@ -64,7 +66,7 @@ export function PortalLayout() {
             </nav>
             <div className="ml-auto flex shrink-0 items-center gap-2.5">
               <AreaSwitch current="me" className="max-lg:hidden" />
-              <NoticeBell />
+              {!alumni && <NoticeBell />}
               <Link to="/portal/me" aria-label="Trang của tôi" className="grid h-11 w-11 place-items-center lg:hidden">
                 <PersonAvatar key={profile?.avatarUrl} name={user?.fullName ?? '?'} src={profile?.avatarUrl} size={40} />
               </Link>
@@ -85,7 +87,7 @@ export function PortalLayout() {
         </div>
         <nav
           aria-label="Menu dưới"
-          className={`fixed inset-x-0 bottom-0 z-20 grid grid-cols-4 border-t border-[var(--line)] bg-paper pb-[env(safe-area-inset-bottom)] lg:hidden ${focused ? 'max-lg:hidden' : ''}`}
+          className={`fixed inset-x-0 bottom-0 z-20 grid grid-cols-4 border-t border-[var(--line)] bg-paper pb-[env(safe-area-inset-bottom)] lg:hidden ${focused || alumni ? 'max-lg:hidden' : ''}`}
         >
           {PORTAL_BOTTOM.map((tab) => {
             const active = isPortalLinkActive(pathname, tab)

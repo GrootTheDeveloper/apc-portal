@@ -2,12 +2,12 @@ import { type FormEvent, useState } from 'react'
 
 import { Button } from '../../../components/Button'
 import { FanpageLink } from '../../../components/FanpageLink'
-import { FieldError } from '../../../components/FieldError'
+import { FieldErrorList } from '../../../components/FieldErrorList'
 import { inputClass } from '../../../components/formClass'
 import { useAuth } from '../../../hooks/useAuth'
 import { useFanpage } from '../../../hooks/useFanpage'
 import { useLogout } from '../../../layouts/useLogout'
-import { api } from '../../../lib/api'
+import { api, ApiError } from '../../../lib/api'
 import type { Me } from '../../../lib/auth'
 import { authLinkClass, authTitleClass, logoutClass } from '../authClass'
 import { AuthScreen } from '../AuthScreen'
@@ -40,12 +40,13 @@ export function TwoFactorChallengePage() {
     setSending(true)
     errors.reset()
     try {
-      setMe((await api<{ me: Me }>('/auth/two-factor/verify', { body: { code: code.trim() } })).me)
+      setMe(await api<Me>('/auth/two-factor/verify', { body: { code: code.trim() } }))
     } catch (caught) {
-      if (!useRecovery) setCode('')
+      // Rớt mạng thì giữ mã để bấm lại được ngay.
+      if (!useRecovery && caught instanceof ApiError && caught.status === 422) setCode('')
       errors.fail(caught)
-      // Mã có thể đã được nhận ở lần gửi trước mà câu trả lời bị mất trên đường: hỏi lại xem phiên đã qua bước này chưa.
-      void refresh()
+      // 2 bước vừa được đặt lại ở nơi khác: hỏi lại để đi tiếp.
+      if (caught instanceof ApiError && caught.status === 409) void refresh()
     } finally {
       setSending(false)
     }
@@ -80,11 +81,9 @@ export function TwoFactorChallengePage() {
               value={code}
               onChange={(event) => setCode(event.target.value)}
               aria-invalid={!!errors.fields.code}
-              aria-describedby="recovery-code-errors"
+              aria-describedby={errors.fields.code ? 'recovery-code-errors' : undefined}
             />
-            <span id="recovery-code-errors" role="alert" className="font-bold empty:hidden">
-              <FieldError messages={errors.fields.code} />
-            </span>
+            <FieldErrorList id="recovery-code-errors" messages={errors.fields.code} />
           </div>
         ) : (
           <>

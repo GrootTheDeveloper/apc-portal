@@ -31,8 +31,8 @@ const filterSchema = pageQuery.extend({
   to: z.iso.datetime({ error: 'Bạn chọn ngày kết thúc nhé.' }),
   /** tên đăng nhập, ID tài khoản hoặc tên tác vụ nền */
   actor: internalRef.optional(),
-  action: z.string().trim().min(1).max(100).regex(/^[a-z_.]+$/, 'Hành động có dạng account.lock.').optional(),
-  targetType: z.string().trim().min(1).max(100).regex(/^\w+$/, 'Loại đối tượng có dạng USER.').optional(),
+  action: z.string().trim().min(1).max(100).regex(/^[a-z_.]+$/, 'Tên việc cần viết theo dạng account.lock.').optional(),
+  targetType: z.string().trim().min(1).max(100).regex(/^\w+$/, 'Loại nội dung cần viết theo dạng USER.').optional(),
   targetId: internalRef.optional(),
   result: z.enum(AuditResult).optional(),
   area: z.enum(AREAS).optional(),

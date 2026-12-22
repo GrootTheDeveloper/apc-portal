@@ -85,7 +85,7 @@ export function UpcomingEvents({ events: { data, loading, error, reload }, featu
             </div>
           )}
           {contests.map((event) => (
-            <Contest key={event.slug} event={event} from={from} />
+            <Contest key={event.slug} event={event} />
           ))}
         </AsyncState>
       </div>
@@ -93,7 +93,7 @@ export function UpcomingEvents({ events: { data, loading, error, reload }, featu
   )
 }
 
-function Contest({ event, from }: { event: EventListItem; from: string }) {
+function Contest({ event }: { event: EventListItem }) {
   return (
     <section className="relative mt-6 flex items-center gap-[34px] rounded-[20px] bg-apc-blue px-[18px] py-[18px] text-paper lg:mt-[92px] lg:py-[26px] lg:pl-[34px] lg:pr-9">
       <img
@@ -122,7 +122,7 @@ function Contest({ event, from }: { event: EventListItem; from: string }) {
             {event.summary}
           </p>
         </div>
-        <Link to={`/events/${event.slug}`} state={{ from }} className={buttonClass('gold', 'max-lg:mt-3.5 lg:!min-h-14 lg:shrink-0 lg:!text-[18px]')}>
+        <Link to={`/contests/${event.slug}`} className={buttonClass('gold', 'max-lg:mt-3.5 lg:!min-h-14 lg:shrink-0 lg:!text-[18px]')}>
           Xem cuộc thi
           <Icon name="arrow_forward" className="text-[21px] max-lg:hidden" />
         </Link>

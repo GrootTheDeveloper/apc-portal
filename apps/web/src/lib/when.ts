@@ -34,4 +34,4 @@ export const capitalize = (text: string) => text.charAt(0).toUpperCase() + text.
 
 /** "Thứ Ba 29/12, 08:00, Phòng 402" */
 export const eventLine = (event: { startAt: string; location: string | null }) =>
-  [capitalize(weekdayDate(event.startAt)), formatTime(event.startAt), event.location ?? 'Trực tuyến'].join(', ')
+  [capitalize(weekdayDate(event.startAt)), formatTime(event.startAt), event.location ?? 'Online'].join(', ')

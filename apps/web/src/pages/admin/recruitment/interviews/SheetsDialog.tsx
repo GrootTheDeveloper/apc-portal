@@ -1,7 +1,7 @@
 import type { ReactNode } from 'react'
 import { Link } from 'react-router-dom'
 
-import { AdminModal } from '../../../../components/AdminModal'
+import { AdminModal, ModalTitle } from '../../../../components/AdminModal'
 import { buttonClass } from '../../../../components/buttonClass'
 import { Icon } from '../../../../components/Icon'
 import { formatDayMonth } from '../../../../lib/format'
@@ -26,8 +26,8 @@ export function SheetsDialog({ roundId, interview, viewerId, decide, onClose }: 
   const path = `/admin/recruitment/${roundId}/applications/${application.id}`
   return (
     <AdminModal narrow title={application.applicantName} onClose={onClose}>
+      <ModalTitle note={[cohortLabel(application.cohort), application.desiredDepartment ? `ban ${departmentLabel(application.desiredDepartment)}` : 'chưa chọn ban', `gặp ngày ${formatDayMonth(interview.startAt)}`].filter(Boolean).join(', ')}>{application.applicantName}</ModalTitle>
       <div className="grid gap-3.5 px-1 pb-4 sm:px-2">
-        <p className="text-muted">{[cohortLabel(application.cohort), application.desiredDepartment ? `ban ${departmentLabel(application.desiredDepartment)}` : 'chưa chọn ban', `gặp ngày ${formatDayMonth(interview.startAt)}`].filter(Boolean).join(', ')}</p>
         {assessments.length > 0 && <Sheets sheets={assessments} className={assessments.length > 1 ? 'sm:grid-cols-2' : ''} />}
         <p>{sheetsSummary(assessments, viewerId)}</p>
       </div>

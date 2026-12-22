@@ -32,11 +32,11 @@ const orderSchema = z.strictObject({
     .array(idSchema)
     .min(1)
     .max(300)
-    .refine((ids) => new Set(ids).size === ids.length, 'Danh sách có người bị trùng.'),
+    .refine((ids) => new Set(ids).size === ids.length, 'Có bạn bị trùng trong danh sách. Bạn tải lại trang rồi thử lại nhé.'),
 })
 const addSchema = z.strictObject({ contactIds: z.array(idSchema).min(1, 'Bạn chọn ít nhất một người nhé.').max(100) })
 const alumnusSchema = z.strictObject({
-  updatedAt: z.iso.datetime({ error: 'Thiếu thời điểm cập nhật. Bạn tải lại trang giúp tụi mình nhé.' }),
+  updatedAt: z.iso.datetime({ error: 'Tụi mình chưa rõ bạn đang sửa bản nào. Bạn tải lại trang rồi thử lại nhé.' }),
   currentJob: optionalText(120).optional(),
   link: optionalText(300)
     .transform((value) => (!value || /^https?:\/\//i.test(value) ? value : `https://${value}`))
@@ -46,7 +46,7 @@ const alumnusSchema = z.strictObject({
   /** Bạn ấy đã trả lời đồng ý qua Zalo: hỏi ngày nào, ai hỏi. */
   zaloConsent: z
     .strictObject({
-      askedOn: z.iso.date('Bạn chọn ngày hỏi giúp tụi mình nhé.').refine((day) => day <= vnDay(new Date()), 'Ngày hỏi không thể ở tương lai.'),
+      askedOn: z.iso.date('Bạn chọn ngày hỏi giúp tụi mình nhé.').refine((day) => day <= vnDay(new Date()), 'Ngày hỏi cần là hôm nay hoặc trước đó, bạn chọn lại nhé.'),
       askedById: idSchema,
     })
     .optional(),
@@ -317,7 +317,7 @@ export async function withdrawAlumnus(request: FastifyRequest, id: string) {
   if (contact.userId) throw conflict('Bạn ấy còn tài khoản nên tự đổi ở mục Quyền riêng tư, tụi mình không làm thay được.')
   await db.$transaction(async (tx) => {
     const { count } = await tx.faceCard.updateMany({ where: { contactId: id }, data: { answeredAt: new Date() } })
-    if (count === 0) throw notFound('Bạn ấy chưa có trong danh sách.')
+    if (count === 0) throw notFound('Bạn ấy chưa có trong danh sách. Bạn tải lại trang rồi thử lại nhé.')
     const { count: revoked } = await revokeAll(tx, id)
     await log(request, tx, AUDIT_ACTIONS.CONSENT_WITHDRAW, 'CONTACT', id, { revoked })
   })

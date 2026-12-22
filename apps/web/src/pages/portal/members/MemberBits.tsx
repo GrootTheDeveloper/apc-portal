@@ -7,13 +7,15 @@ import { type MemberProject, PROJECT_STAGES } from './types'
 
 /** Hai tab của mục Ban; `total` là số người trong danh bạ. */
 export const ClubTabs = ({ total }: { total: number | undefined }) => (
-  <SubTabs
-    label="Ban và CLB"
-    tabs={[
-      { to: '/portal/department', label: 'Ban của mình' },
-      { to: '/portal/members', label: 'Cả CLB', ...(total === undefined ? {} : { count: total }) },
-    ]}
-  />
+  <div className="min-w-0 max-sm:w-full max-sm:[&>.sub-tabs]:w-full">
+    <SubTabs
+      label="Ban và CLB"
+      tabs={[
+        { to: '/portal/department', label: 'Ban của mình' },
+        { to: '/portal/members', label: 'Cả CLB', ...(total === undefined ? {} : { count: total }) },
+      ]}
+    />
+  </div>
 )
 
 /** Nhãn nhỏ góc vuông mềm: kỹ năng, khóa, chức danh, giai đoạn dự án. */

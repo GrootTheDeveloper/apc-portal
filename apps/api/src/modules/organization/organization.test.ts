@@ -326,7 +326,7 @@ describe('Năm bắt đầu, văn phòng, người phụ trách dữ liệu', ()
   })
 })
 
-describe('T4 - Quản lý Ban chuyên môn (/admin/organization/departments)', () => {
+describe('T4 - Trưởng ban (/admin/organization/departments)', () => {
   it('Ban không tồn tại trả 404; đổi thứ tự với id lạ hoặc trùng trả 422', async () => {
     expect((await get('board', '/admin/organization/departments/khong-ton-tai')).statusCode).toBe(404)
     expect((await patchReq('board', '/admin/organization/departments/khong-ton-tai', { name: 'Ban X' })).statusCode).toBe(404)
@@ -678,6 +678,6 @@ describe('T4 - API GET /public/home & QĐ-4, BR-11', () => {
       projectIds: [],
     })
     expect(res.statusCode).toBe(409)
-    expect(res.json().message).toContain('Chỉ có thể chọn bài viết đang công khai')
+    expect(res.json().message).toContain('Có bài viết không còn công khai')
   })
 })

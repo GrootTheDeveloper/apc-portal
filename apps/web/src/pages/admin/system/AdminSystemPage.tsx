@@ -23,7 +23,7 @@ import { givenName, type RoleHolder, type RoleHolders, shortName } from '../acco
 import { type Card, type JobRow, jobRows, problemCount, systemCards, type SystemStatus } from './status'
 
 const BADGE_TONE: Record<Card['level'], string> = { ok: '!bg-[#dcf2e3] !text-[#14532d]', warn: 'admin-badge-gold', bad: '!bg-apc-red !text-white', off: '' }
-const contactText = (name: string) => `Chào ${givenName(name)}, hệ thống APC đang có việc cần bạn xem giúp tụi mình nhé.`
+const contactText = (name: string) => `Chào ${givenName(name)}, APC Portal đang có việc cần bạn xem giúp tụi mình nhé.`
 
 /** PAGE-OPS-01: hệ thống đang ra sao, hỏng thì làm gì. Ban Chủ nhiệm xem, người giữ quyền kỹ thuật ghi lần thử khôi phục. */
 export function AdminSystemPage() {
@@ -46,7 +46,7 @@ export function AdminSystemPage() {
       <Seo title="Hệ thống" description="Tình trạng máy chủ, sao lưu và các dịch vụ của APC Portal." path="/admin/system" robots="noindex, nofollow" />
       <h1 className="sr-only">Hệ thống</h1>
 
-      <AsyncState loading={status.loading} skeleton="cards" error={status.error} empty={!data} emptyText="Chưa đo được tình trạng hệ thống" onRetry={status.reload}>
+      <AsyncState loading={status.loading} skeleton="cards" error={status.error} empty={!data} emptyText="Tụi mình chưa đo được tình trạng máy chủ" onRetry={status.reload}>
         {data && (
           <>
             <section className={`flex flex-wrap items-center gap-4 rounded-[14px] px-5 py-4 text-white sm:gap-6 ${serious ? 'bg-apc-red-deep' : 'bg-apc-blue'}`}>

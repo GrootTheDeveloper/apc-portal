@@ -65,7 +65,7 @@ export function SurveyPage() {
 
 function useMember() {
   const { user } = useAuth()
-  return user !== null && !needsActivation(user)
+  return user !== null && !user.alumni && !needsActivation(user)
 }
 
 function Leave() {

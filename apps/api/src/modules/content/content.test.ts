@@ -200,6 +200,12 @@ afterAll(async () => {
 
 // ─── GET /public/news ─────────────────────────────────────────────────────
 
+it('mọi trang tin và dự án công khai đều có giới hạn lượt', async () => {
+  for (const url of ['/public/news', '/public/news/khong-co', '/public/projects', '/public/projects/khong-co', '/public/projects/khong-co/members/x/avatar']) {
+    expect((await app.inject({ method: 'GET', url })).headers['x-ratelimit-limit'], url).toBeDefined()
+  }
+})
+
 describe('GET /public/news', () => {
   it('trả về danh sách tin tức PUBLISHED + PUBLIC với đúng shape', async () => {
     // Tạo 2 bài PUBLIC, 1 bài INTERNAL (không được xuất hiện)
@@ -748,6 +754,27 @@ describe('GET /public/projects/:slug/members/:userId/avatar', () => {
     })
     expect(response.statusCode).toBe(404)
     expect(response.json().error).toBe('not_found')
+  })
+
+  it('ẩn tên thì ảnh mất theo; không thuộc dự án, chưa đồng ý hay mã lạ đều cùng một câu', async () => {
+    const project = await createProject({ suffix: 'av-name', createdById: authorId, status: 'PUBLISHED' })
+    const member = await createMemberUser('av-name')
+    const outsider = await createMemberUser('av-outsider')
+    await addProjectMember(project.id, member.id)
+    const name = await grantProjectConsent(member.id, project.id, 'PUBLIC_NAME')
+    await grantProjectConsent(member.id, project.id, 'PUBLIC_PHOTO')
+    const file = await createStoredAvatar(member.id)
+    await db.user.update({ where: { id: member.id }, data: { avatarUrl: `/api/portal/files/${file.id}` } })
+    const avatar = (slug: string, userId: string) => app.inject({ method: 'GET', url: `/public/projects/${slug}/members/${userId}/avatar` })
+    expect((await avatar(project.slug, member.id)).statusCode).toBe(200)
+
+    await db.consentRecord.update({ where: { id: name.id }, data: { revokedAt: new Date() } })
+    const hidden = await avatar(project.slug, member.id)
+    expect(hidden.statusCode).toBe(404)
+    for (const other of [await avatar(project.slug, outsider.id), await avatar(project.slug, 'khong-co'), await avatar('khong-co', member.id)]) {
+      expect(other.statusCode).toBe(404)
+      expect(other.json()).toEqual(hidden.json())
+    }
   })
 
   it('404 khi consent PUBLIC_PHOTO bị thu hồi sau lần tải đầu (check real-time)', async () => {

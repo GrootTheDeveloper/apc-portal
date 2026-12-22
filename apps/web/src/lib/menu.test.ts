@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 
 import { ADMIN_ROLES, hasAnyRole, hasRole, type Me, type RoleGrant, roleTitle } from './auth'
-import { ADMIN_MENU, isPortalLinkActive, type MenuGroup, menuPages, PORTAL_ACCOUNT, PORTAL_BOTTOM, PORTAL_MENU, PORTAL_TABS, visibleMenu } from './menu'
+import { ADMIN_MENU, isPortalLinkActive, type MenuGroup, menuPages, PORTAL_ACCOUNT, PORTAL_BOTTOM, PORTAL_MENU, PORTAL_TABS, portalAccount, portalTabs, visibleMenu } from './menu'
 
 // Giống /auth/me: luôn có MEMBER kèm ban của người dùng.
 const person = (roles: RoleGrant[]): Me => ({
@@ -36,7 +36,7 @@ describe('roles', () => {
     expect(roleTitle(manager, 'Ban Truyền thông')).toBe('Trưởng ban Truyền thông')
     expect(roleTitle(manager)).toBe('Trưởng ban')
     expect(roleTitle(board)).toBe('Ban Chủ nhiệm')
-    expect(roleTitle(tech)).toBe('Phụ trách kỹ thuật')
+    expect(roleTitle(tech)).toBe('Giữ quyền kỹ thuật')
   })
 })
 
@@ -102,6 +102,16 @@ describe('portal links', () => {
     expect(active('/portal/members/abc')).toEqual(['Ban'])
     expect(active('/portal/events/abc')).toEqual(['Sự kiện'])
     expect(active('/portal/privacy')).toEqual([])
+  })
+
+  it('cựu thành viên chỉ thấy và chỉ mở được các trang riêng của mình', () => {
+    const alumna = { ...member, alumni: true }
+    const own = ['/portal/profile', '/portal/journey', '/portal/privacy', '/portal/account/security']
+    expect(portalAccount(alumna).map((link) => link.to)).toEqual(own)
+    expect(portalTabs(alumna).map((link) => link.to)).toEqual(own)
+    expect(portalTabs(member)).toBe(PORTAL_TABS)
+    const open = [...menuPages(PORTAL_MENU), ...menuPages(ADMIN_MENU)].filter(({ page }) => page.alumni).map(({ page }) => page.to)
+    expect(open.toSorted()).toEqual([...own, '/portal/alumni', '/portal/certificates/:id', '/portal/journey/summary', '/portal/me', '/portal/profile/edit'].toSorted())
   })
 })
 

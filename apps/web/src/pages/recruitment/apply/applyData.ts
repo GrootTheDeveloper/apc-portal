@@ -62,7 +62,7 @@ export function infoErrors(values: ApplyValues): Errors {
     studentId: !/^[a-z0-9-]{4,20}$/i.test(values.studentId.trim()) && 'Bạn ghi mã số sinh viên, từ 4 tới 20 ký tự nhé.',
     cohort: !values.cohort && 'Bạn chọn khóa của mình nhé.',
     major: majorOf(values).length < 2 && (values.major === OTHER_MAJOR ? 'Bạn ghi tên ngành đang học nhé.' : 'Bạn chọn ngành đang học nhé.'),
-    phoneNumber: !zaloLink(values.phoneNumber) && 'Số Zalo gồm 10 chữ số, bắt đầu bằng số 0.',
+    phoneNumber: !zaloLink(values.phoneNumber) && 'Số Zalo gồm 10 chữ số, bắt đầu bằng số 0. Bạn xem lại giúp tụi mình nhé.',
     desiredDepartmentId: !values.department && 'Bạn chọn một ban giúp tụi mình nhé.',
   }
   return Object.fromEntries(Object.entries(problems).flatMap(([name, message]) => (message ? [[name, [message]]] : [])))

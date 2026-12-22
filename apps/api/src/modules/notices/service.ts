@@ -27,7 +27,7 @@ const excerpt = (text: string) => (text.length > EXCERPT ? `${text.slice(0, EXCE
 async function loadTargets(user: AuthUser, rows: { type: string; refId: string }[]) {
   const ids = (...types: NoticeType[]) => rows.filter((row) => types.includes(row.type as NoticeType)).map((row) => row.refId)
   const eventIds = ids('EVENT_TIME_CHANGED', 'EVENT_CANCELLED')
-  const [comments, posts, events, invite, certificates, requests, tasks, appeals] = await Promise.all([
+  const [comments, posts, events, invite, certificates, requests, tasks, appeals, handovers] = await Promise.all([
     db.feedComment.findMany({
       where: { id: { in: ids('COMMENT_REPLY') }, ...VISIBLE_COMMENT, post: visibleWhere(user) },
       select: { id: true, body: true, postId: true },
@@ -59,6 +59,10 @@ async function loadTargets(user: AuthUser, rows: { type: string; refId: string }
       where: { userId: user.id, eventId: { in: ids('APPEAL_ANSWERED') }, appealResolvedAt: { not: null }, event: memberVisibleWhere(user) },
       select: { eventId: true, attendanceStatus: true, event: { select: { title: true } } },
     }),
+    db.handover.findMany({
+      where: { id: { in: ids('HANDOVER_ASSIGNED') }, status: { not: 'DRAFT' }, items: { some: { toUserId: user.id } } },
+      select: { id: true, year: true, effectiveAt: true, _count: { select: { items: { where: { toUserId: user.id, acceptedAt: null } } } } },
+    }),
   ])
 
   const targets = new Map<string, Record<string, unknown>>()
@@ -81,6 +85,7 @@ async function loadTargets(user: AuthUser, rows: { type: string; refId: string }
   }
   for (const row of tasks) put('TASK_ASSIGNED', row.id, { title: row.title, dueAt: row.dueAt, eventTitle: row.event?.title ?? null })
   for (const row of appeals) put('APPEAL_ANSWERED', row.eventId, { eventId: row.eventId, title: row.event.title, accepted: row.attendanceStatus === 'PRESENT' })
+  for (const row of handovers) put('HANDOVER_ASSIGNED', row.id, { year: row.year, effectiveAt: row.effectiveAt, waiting: row._count.items })
   return targets
 }
 
@@ -109,7 +114,7 @@ export async function listNotices(user: AuthUser, rawQuery: unknown) {
 export async function markRead(user: AuthUser, rawInput: unknown) {
   const input = readSchema.parse(rawInput)
   const where = { userId: user.id, ...('ids' in input ? { id: { in: input.ids } } : {}) }
-  if ('ids' in input && (await db.memberNotice.count({ where })) !== new Set(input.ids).size) throw notFound('Không tìm thấy thông báo.')
+  if ('ids' in input && (await db.memberNotice.count({ where })) !== new Set(input.ids).size) throw notFound('Có thông báo không còn nữa. Bạn tải lại trang rồi thử lại nhé.')
   await db.memberNotice.updateMany({ where: { ...where, readAt: null }, data: { readAt: new Date() } })
   return { ok: true }
 }

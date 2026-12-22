@@ -164,7 +164,7 @@ const CROWD = [
 
 /** Những gì `db:seed` tạo ra. */
 const BASE = {
-  users: ['board.pending', 'manager.a', 'manager.b', 'member.a', 'member.b', 'pending', 'locked', 'inactive'],
+  users: ['board.pending', 'manager.a', 'manager.b', 'member.a', 'member.b', 'pending', 'locked', 'inactive', 'alumni'],
   departments: ['ban-a', 'ban-b', 'ban-c'],
   events: ['event-upcoming', 'event-cancelled', 'event-ended', 'event-past-published', 'event-internal-ban-a', 'event-club', 'event-draft', 'event-archived'],
   posts: ['post-1', 'post-2', 'post-3', 'post-4', 'post-draft', 'post-archived', 'post-internal'],
@@ -661,7 +661,7 @@ async function seedEvents() {
     await db.consentRecord.createMany({
       data: seats.flatMap((seat) =>
         seat.guest
-          ? consent('EVENT_REGISTRATION', seat.id, ['EVENT_REGISTRATION', ...(seat.guest.keep ? (['CONTACT_KEEP'] as const) : []), ...(isContest ? (['PUBLIC_NAME', 'PUBLIC_PHOTO'] as const) : [])], new Date(lastSeatAt))
+          ? consent('EVENT_REGISTRATION', seat.id, ['EVENT_REGISTRATION', ...(seat.guest.keep ? (['CONTACT_KEEP'] as const) : []), ...(isContest ? (['PUBLIC_NAME', 'EVENT_MEDIA'] as const) : [])], new Date(lastSeatAt))
           : [],
       ),
     })
@@ -1353,7 +1353,8 @@ async function seedYears(roundId: string, projects: Record<string, string>, docu
 
   await db.handover.create({ data: { year: YEAR - 1, effectiveAt: vnDate(YEAR - 1, 11, 1), status: 'DONE', proposalDocumentId: need(documents, `Tờ trình công nhận Ban Chủ nhiệm ${YEAR - 1}-${YEAR}`) } })
   const assets = await seedAssets()
-  const head = (title: string, code: Dept, from: string, to?: string) => ({ kind: 'ROLE' as const, title, role: 'DEPARTMENT_MANAGER' as const, position: 'DEPARTMENT_HEAD' as const, departmentId: dept[code], fromUserId: u(from), toUserId: to ? u(to) : null })
+  const seat = (title: string, position: 'CHAIR' | 'VICE_STANDING', from: string, to: string, note?: string) => ({ kind: 'ROLE' as const, title, role: 'BOARD' as const, position, refType: 'ROLE', refId: position, fromUserId: u(from), toUserId: u(to), note: note ?? null })
+  const head = (title: string, code: Dept, from: string, to?: string) => ({ kind: 'ROLE' as const, title, refType: 'ROLE', refId: dept[code], role: 'DEPARTMENT_MANAGER' as const, position: 'DEPARTMENT_HEAD' as const, departmentId: dept[code], fromUserId: u(from), toUserId: to ? u(to) : null })
   const asset = (title: string, from: string, to: string) => ({ kind: 'ASSET' as const, title, refType: 'ASSET', refId: need(assets, title), fromUserId: u(from), toUserId: u(to) })
   await db.handover.create({
     data: {
@@ -1362,13 +1363,13 @@ async function seedYears(roundId: string, projects: Record<string, string>, docu
       minutesDocumentId: need(documents, 'Biên bản họp đầu học kỳ'),
       items: {
         create: [
-          { kind: 'ROLE', title: 'Chủ nhiệm', role: 'BOARD', position: 'CHAIR', fromUserId: board, toUserId: u('minh.anh'), note: 'Giữ lịch họp Khoa đầu tháng.' },
-          { kind: 'ROLE', title: 'Phó Chủ nhiệm thường trực', role: 'BOARD', position: 'VICE_STANDING', fromUserId: u('thu.ha'), toUserId: u('phuong.thao') },
+          seat('Chủ nhiệm', 'CHAIR', 'board', 'minh.anh', 'Giữ lịch họp Khoa đầu tháng.'),
+          seat('Phó Chủ nhiệm thường trực', 'VICE_STANDING', 'thu.ha', 'phuong.thao'),
           head('Trưởng ban Truyền thông', 'truyen-thong', 'minh.anh', 'mai.chi'),
           head('Trưởng ban Chuyên môn', 'chuyen-mon', 'gia.long'),
           { kind: 'TASK', title: 'Dự án APC Portal', refType: 'PROJECT', refId: need(projects, 'portal'), fromUserId: board, toUserId: u('gia.minh') },
           { kind: 'TASK', title: 'Dự án UMTOJ', refType: 'PROJECT', refId: need(projects, 'umtoj'), fromUserId: u('gia.long'), toUserId: u('hoang.nam') },
-          { kind: 'TASK', title: `Đợt tuyển ${YEAR + 1}-${YEAR + 2}` },
+          { kind: 'TASK', title: `Đợt tuyển ${YEAR + 1}-${YEAR + 2}`, refType: 'ROUND', refId: 'year' },
           asset('Fanpage', 'minh.anh', 'mai.chi'),
           asset('Máy chủ', 'gia.long', 'hoang.nam'),
         ],

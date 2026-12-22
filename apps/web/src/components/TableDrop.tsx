@@ -1,5 +1,6 @@
-import { useId, useState } from 'react'
+import { useId } from 'react'
 
+import { CsvDropZone } from './CsvDropZone'
 import { inputClass, labelClass } from './formClass'
 import { Icon } from './Icon'
 
@@ -15,52 +16,10 @@ type TableDropProps = {
 /** Chỗ đưa một bảng vào web: thả hoặc chọn tệp CSV UTF-8, hoặc dán thẳng từ Excel. */
 export function TableDrop({ busy, hint, onTable, onError }: TableDropProps) {
   const id = useId()
-  const [over, setOver] = useState(false)
-
-  async function readFile(file: File | undefined) {
-    if (!file) return
-    if (/\.xlsx?$/i.test(file.name)) return onError('Tụi mình chưa đọc được tệp Excel gốc. Bạn lưu lại với kiểu CSV UTF-8, hoặc chép bảng rồi dán vào ô bên dưới nhé.')
-    if (file.size > 1_000_000) return onError('Tệp này lớn quá. Bạn chia ra nhập vài lần giúp nhé.')
-    let text: string
-    try {
-      text = new TextDecoder('utf-8', { fatal: true }).decode(await file.arrayBuffer())
-    } catch {
-      return onError('Tệp này chưa ở dạng UTF-8 nên chữ có dấu bị sai. Bạn lưu lại với kiểu CSV UTF-8 giúp nhé.')
-    }
-    onTable(file.name, text)
-  }
 
   return (
     <>
-      <label
-        className={`drop-zone relative cursor-pointer ${over ? 'drop-zone-over' : ''}`}
-        onDragOver={(event) => {
-          event.preventDefault()
-          setOver(true)
-        }}
-        onDragLeave={() => setOver(false)}
-        onDrop={(event) => {
-          event.preventDefault()
-          setOver(false)
-          void readFile(event.dataTransfer.files[0])
-        }}
-      >
-        <Icon name="table_view" className="text-[34px] text-apc-blue" />
-        <span className="font-extrabold">{busy ? 'Tụi mình đang đọc danh sách…' : 'Kéo tệp CSV vào đây'}</span>
-        <span className="text-[14.5px] text-muted">hoặc bấm để chọn tệp</span>
-        <input
-          type="file"
-          accept=".csv,text/csv"
-          aria-label="Chọn tệp CSV"
-          className="sr-only"
-          onChange={(event) => {
-            const file = event.target.files?.[0]
-            // Xóa để chọn lại đúng tệp vừa sửa vẫn nhận.
-            event.target.value = ''
-            void readFile(file)
-          }}
-        />
-      </label>
+      <CsvDropZone busy={busy} onText={onTable} onError={onError} />
       <div className={labelClass}>
         <label htmlFor={id}>Hoặc dán bảng từ Excel</label>
         <span id={`${id}-hint`} className="text-[14.5px] font-normal text-muted">

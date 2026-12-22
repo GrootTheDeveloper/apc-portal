@@ -59,7 +59,7 @@ export const formatWeekday = (value: string | Date) => `${weekdayName(value)} ${
 export function waitText(seconds: number | undefined): string {
   if (seconds === undefined) return 'Bạn chờ một lát rồi thử lại nhé'
   const minutes = Math.max(1, Math.ceil(seconds / 60))
-  return `Thử lại sau ${minutes < 60 ? `${minutes} phút` : `${Math.ceil(minutes / 60)} giờ`} nhé`
+  return `Bạn thử lại sau ${minutes < 60 ? `${minutes} phút` : `${Math.ceil(minutes / 60)} giờ`} nhé`
 }
 
 export type VnParts = { year: number; month: number; day: number; hour: number; minute: number }

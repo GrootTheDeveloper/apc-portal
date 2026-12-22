@@ -86,7 +86,7 @@ function drill({ restoreDrill }: SystemStatus, now: Date): Body {
   const due = nextMonth(restoreDrill.date)
   const note = `Mỗi tháng một lần, lần tới ${dayText(due)}`
   if (restoreDrill.result === 'failure') {
-    return { level: 'bad', value: `${dayText(restoreDrill.date)}, chưa được`, note, todo: 'Tìm nguyên nhân rồi thử lại, vì bản sao chưa khôi phục được thì chưa chắc dùng được.' }
+    return { level: 'bad', value: `${dayText(restoreDrill.date)}, chưa được`, note, todo: 'Bạn tìm nguyên nhân rồi thử lại nhé, vì khi chưa khôi phục được thì chưa chắc bản sao dùng được.' }
   }
   const body = { value: `${dayText(restoreDrill.date)}, thành công`, note }
   return today(now) <= due ? { level: 'ok', ...body } : { level: 'warn', ...body, todo: 'Đã quá hạn thử của tháng này, bạn hẹn người giữ quyền kỹ thuật làm nhé.' }
@@ -104,20 +104,20 @@ function backup({ backup }: SystemStatus, now: Date): Body {
 
 function email({ email }: SystemStatus): Body {
   if (!email.configured) {
-    return { level: 'bad', badge: 'Chưa nối', value: 'Chưa có hộp thư', todo: 'Người giữ quyền kỹ thuật cần nối hộp thư gửi, chưa nối thì thư chưa đi được.' }
+    return { level: 'bad', badge: 'Chưa nối', value: 'Chưa có hộp thư', todo: 'Người giữ quyền kỹ thuật cần nối hộp thư gửi thì thư mới đi được.' }
   }
   const body = { value: email.from }
   if (!email.reachable) return { level: 'bad', badge: 'Mất kết nối', ...body, todo: 'Kiểm tra mật khẩu và hạn mức của hộp thư gửi.' }
-  if (email.stuck > 0) return { level: 'bad', ...body, note: `${email.stuck} thư chờ quá 15 phút`, todo: 'Khởi động lại máy chủ, vẫn kẹt thì xem lỗi ở Email đã gửi.' }
+  if (email.stuck > 0) return { level: 'bad', ...body, note: `${email.stuck} thư chờ quá 15 phút`, todo: 'Bạn khởi động lại máy chủ, nếu thư vẫn kẹt thì xem lỗi ở Email đã gửi.' }
   if (email.failed > 0) return { level: 'warn', ...body, note: `${email.failed} thư chưa tới trong 24 giờ`, todo: 'Mở Email đã gửi để xem lý do và gửi lại.' }
   return { level: 'ok', badge: 'Đã kết nối', ...body, note: 'Người giữ quyền kỹ thuật đổi hộp thư theo hướng dẫn vận hành.' }
 }
 
 function scanner({ scanner }: SystemStatus): Body {
   const note = scanner.pending > 0 ? `${scanner.pending} tệp đang chờ quét` : 'Không có tệp nào chờ quét'
-  if (!scanner.enabled) return { level: 'warn', badge: 'Đang tắt', value: 'Chưa quét', note: 'Tệp tải lên đang được nhận mà không quét.', todo: 'Bật quét virus trước khi nhận tệp thật.' }
+  if (!scanner.enabled) return { level: 'warn', badge: 'Đang tắt', value: 'Chưa quét', note: 'Tụi mình đang nhận tệp tải lên mà chưa quét virus.', todo: 'Bật quét virus trước khi nhận tệp thật.' }
   if (scanner.ok) return { level: 'ok', value: 'Đang chạy', note }
-  return { level: 'bad', value: 'Không trả lời', note, todo: 'Khởi động lại dịch vụ quét virus. Tệp mới tải lên phải chờ quét xong mới mở được.' }
+  return { level: 'bad', value: 'Không trả lời', note, todo: 'Khởi động lại dịch vụ quét virus. Tệp mới tải lên sẽ mở được sau khi quét xong.' }
 }
 
 function media({ media }: SystemStatus): Body {
@@ -136,7 +136,7 @@ export function systemCards(status: SystemStatus, now = new Date()): Card[] {
     card('backup', 'cloud_upload', 'Bản sao lưu gần nhất', backup(status, now)),
     card('storage', 'inventory_2', 'Kho tệp', storage.ok
       ? { level: 'ok', value: 'Ghi được', note: 'Vừa ghi thử và xóa một tệp nhỏ.' }
-      : { level: 'bad', value: 'Không ghi được', todo: 'Kiểm tra kho tệp còn chạy, còn chỗ và khóa truy cập còn đúng. Lúc này tải tệp lên sẽ lỗi.' }),
+      : { level: 'bad', value: 'Không ghi được', todo: 'Kiểm tra kho tệp còn chạy, còn chỗ và khóa truy cập còn đúng. Trong lúc này, mọi người chưa tải tệp lên được.' }),
     card('email', 'outgoing_mail', 'Hộp thư gửi', email(status)),
     card('database', 'database', 'Cơ sở dữ liệu', database.ok
       ? { level: 'ok', value: 'Đang chạy', ...(database.sizeBytes ? { note: `Đang giữ ${size(database.sizeBytes)}` } : {}) }
@@ -153,7 +153,6 @@ const JOBS: Record<string, { label: string; icon: string }> = {
   'role-expiry': { label: 'Rà vai hết hạn', icon: 'manage_accounts' },
   'member-status': { label: 'Chuyển tạm nghỉ, ra trường đã hẹn', icon: 'event_repeat' },
   'export-cleanup': { label: 'Xóa tệp tải về quá hạn', icon: 'auto_delete' },
-  retention: { label: 'Dọn dữ liệu quá hạn', icon: 'auto_delete' },
   'retention-dry-run': { label: 'Đếm dữ liệu quá hạn', icon: 'manage_search' },
   'file-scan': { label: 'Quét lại tệp đang chờ', icon: 'shield' },
 }

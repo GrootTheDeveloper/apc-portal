@@ -13,6 +13,7 @@ import {
   cleanSensitiveData,
 } from './service.js'
 import { requireAuth, requireRole } from '../auth/rbac.js'
+import { hashToken } from '../auth/session.js'
 
 describe('B1: Audit Log Service', () => {
   const testUserId = 'test-user-b1'
@@ -46,6 +47,7 @@ describe('B1: Audit Log Service', () => {
         ],
       },
     })
+    await db.session.deleteMany({ where: { userId: testUserId } })
     await db.user.deleteMany({
       where: { id: testUserId },
     })
@@ -269,7 +271,7 @@ describe('B1: Audit Log Service', () => {
     expect(log.category).toBe(AuditCategory.OPERATIONS)
   })
 
-  it('401 của khách không có cookie phiên không ghi nhật ký; cookie phiên sai thì ghi SECURITY / FAILURE', async () => {
+  it('401 của khách, kể cả gửi cookie bịa, không ghi nhật ký; phiên đã bị thu hồi thì ghi SECURITY / FAILURE', async () => {
     const app = buildApp(loadConfig({ NODE_ENV: 'test' }))
     const route = `/portal/test-auth-${run}`
     app.get(route, { preHandler: requireAuth }, async () => ({ ok: true }))
@@ -278,8 +280,12 @@ describe('B1: Audit Log Service', () => {
     expect(guest.statusCode).toBe(401)
     expect(await db.auditLog.count({ where: { targetId: route } })).toBe(0)
 
-    const badSession = await app.inject({ method: 'GET', url: route, cookies: { apc_session: 'phien-khong-ton-tai' } })
-    expect(badSession.statusCode).toBe(401)
+    expect((await app.inject({ method: 'GET', url: route, cookies: { apc_session: 'phien-khong-ton-tai' } })).statusCode).toBe(401)
+    expect(await db.auditLog.count({ where: { targetId: route } })).toBe(0)
+
+    const token = `phien-cu-${run}`
+    await db.session.create({ data: { userId: testUserId, tokenHash: hashToken(token), ipAddress: '10.0.0.1', revokedAt: new Date() } })
+    expect((await app.inject({ method: 'GET', url: route, cookies: { apc_session: token } })).statusCode).toBe(401)
     const rows = await db.auditLog.findMany({ where: { targetId: route } })
     expect(rows).toHaveLength(1)
     expect(rows[0]).toMatchObject({ action: AUDIT_ACTIONS.AUTH_DENIED, category: AuditCategory.SECURITY, result: AuditResult.FAILURE, actorId: null })

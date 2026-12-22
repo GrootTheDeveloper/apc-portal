@@ -55,7 +55,7 @@ export const TYPE_LABEL: Record<string, string> = {
 export const typeLabel = (type: string) => TYPE_LABEL[type] ?? type
 
 export const INCIDENT_NOTE =
-  'Tài khoản kỹ thuật chỉ xem được thông tin giao nhận (loại, trạng thái, số lần thử, lỗi), không thấy người nhận, và chỉ khi có sự cố đã ghi trong sổ sự cố. Mỗi lần xem đều được ghi nhật ký.'
+  'Với quyền kỹ thuật, bạn xem được loại thư, tình trạng, số lần thử và lỗi, còn người nhận thì được ẩn. Mục này chỉ mở khi có sự cố đã ghi trong sổ sự cố, và mỗi lần xem đều được ghi vào nhật ký.'
 
 /** Vai trò xem được danh sách theo ban hoặc toàn bộ; ai không có thì chỉ là TECH_ADMIN, đi theo mã sự cố. */
 export const VIEWER_ROLES: Role[] = ['DEPARTMENT_MANAGER', 'BOARD']

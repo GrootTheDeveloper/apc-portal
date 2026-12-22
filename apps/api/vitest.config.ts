@@ -11,13 +11,16 @@ const exclude = ['dist/**', 'node_modules/**']
 const wholeClub = ['src/modules/overview/overview.test.ts', 'src/modules/website/settings.test.ts']
 /** Thu hồi mọi phiên trong database, nên chạy một mình ở lượt cuối. */
 const signOutAll = ['src/modules/accounts/revokeAll.test.ts']
+/** Gọi mọi route, dùng chung mã ban Truyền thông với tệp khác, nên cũng chạy một mình. */
+const everyRoute = ['test/routes.test.ts']
 
 export default defineConfig({
   test: {
     projects: [
-      { test: { name: 'api', exclude: [...exclude, ...wholeClub, ...signOutAll], sequence: { groupOrder: 0 } } },
+      { test: { name: 'api', exclude: [...exclude, ...wholeClub, ...signOutAll, ...everyRoute], sequence: { groupOrder: 0 } } },
       { test: { name: 'ca-clb', include: wholeClub, exclude, sequence: { groupOrder: 1 } } },
       { test: { name: 'dang-xuat-ca-clb', include: signOutAll, exclude, sequence: { groupOrder: 2 } } },
+      { test: { name: 'moi-route', include: everyRoute, exclude, sequence: { groupOrder: 3 } } },
     ],
   },
 })

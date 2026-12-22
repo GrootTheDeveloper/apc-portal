@@ -1,7 +1,7 @@
 import { formatDayMonth, formatTime, formatWeekday, toVnDatetimeInput, vnParts } from '../../../../lib/format'
 import { daysUntil } from '../../../../lib/vnTime'
 import type { ApplicationInterview, InterviewItem, InterviewRecommendation, InterviewSheet } from '../../../recruitment/types'
-import type { MovableApplication } from '../applicationMoves'
+import type { MovableApplication } from '../ScheduleDialog'
 import { capitalize, departmentLabel, fullTimeLabel, givenName, inWords, shortName } from '../board'
 
 export const MINUTE = 60_000
@@ -129,7 +129,7 @@ export function sheetCount(sheets: InterviewSheet[]) {
 /** Câu tóm tắt dưới các phiếu. */
 export function sheetsSummary(sheets: InterviewSheet[], viewerId: string | undefined) {
   if (sheets.length === 0) return 'Ca này chưa có ai ghi phiếu.'
-  if (sheets.some(({ interviewerId, submittedAt }) => interviewerId === viewerId && !submittedAt)) return 'Bạn chưa ghi phiếu. Lưu phiếu của mình rồi, bạn sẽ xem được phiếu của người khác.'
+  if (sheets.some(({ interviewerId, submittedAt }) => interviewerId === viewerId && !submittedAt)) return 'Bạn chưa ghi phiếu. Sau khi lưu phiếu của mình, bạn sẽ xem được phiếu của người khác.'
   const waiting = sheets.filter(({ submittedAt }) => !submittedAt)
   if (waiting.length > 0) return `Còn thiếu phiếu của ${joinNames(waiting.map(({ interviewer }) => interviewer.fullName))}, bạn chờ thêm chút rồi hãy chốt nhé.`
   const votes = unique(sheets.map(({ recommendation }) => recommendation ?? ''))

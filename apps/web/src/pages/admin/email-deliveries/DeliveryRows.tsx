@@ -39,7 +39,7 @@ function DeliveryRow({ item, search, canRetry, access, onChanged }: RowProps) {
       toast('Tụi mình đã xếp thư này để gửi lại.')
       onChanged()
     } catch (caught) {
-      setError(caught instanceof ApiError ? caught.message : 'Chưa gửi lại được, bạn thử lại nhé.')
+      setError(caught instanceof ApiError ? caught.message : 'Tụi mình chưa gửi lại được. Bạn thử lại giúp nhé.')
     } finally {
       setPending(false)
     }
@@ -56,7 +56,7 @@ function DeliveryRow({ item, search, canRetry, access, onChanged }: RowProps) {
         >
           {name}
         </Link>
-        <p className="text-[14px] text-muted">{access ? (item.department?.name ?? 'Toàn câu lạc bộ') : type}</p>
+        <p className="text-[14px] text-muted">{access ? (item.department?.name ?? 'Cả CLB') : type}</p>
       </div>
       <div className="delivery-mail">
         {item.recipient && <p className="break-all">{item.recipient}</p>}

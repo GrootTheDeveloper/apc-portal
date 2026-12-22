@@ -19,7 +19,7 @@ import { formatDate } from '../../../lib/format'
 import { adminPageReady } from '../../../lib/menu'
 import { documentHref, type PaperKind, positionLabel, type StatValue, type YearDetail, type YearDocument, yearOptions, type YearProgram } from './types'
 
-const PAPER_LABELS: Record<PaperKind, string> = { PLAN: 'Kế hoạch', PROPOSAL: 'Tờ trình', ROOM: 'Giấy mượn phòng', BUDGET: 'Dự trù kinh phí', REPORT: 'Báo cáo' }
+const PAPER_LABELS: Record<PaperKind, string> = { PLAN: 'Kế hoạch', PROPOSAL: 'Tờ trình', ROOM: 'Phiếu đăng ký phòng', BUDGET: 'Dự trù kinh phí', REPORT: 'Báo cáo' }
 const PAPER_STATUS = { SUBMITTED: 'Đã nộp', APPROVED: 'Đã duyệt', RETURNED: 'Bị trả lại' }
 
 const timeOf = ({ dateLabel, startAt, month }: YearProgram) => dateLabel ?? (startAt ? formatDate(startAt) : `${month!.slice(5)}/${month!.slice(0, 4)}`)
@@ -95,7 +95,7 @@ function ProgramModal({ program, copyTo, onClose, onCopied }: { program: YearPro
   const papers = program.papers.length + program.documents.length
   return (
     <AdminModal narrow title={program.title} onClose={onClose}>
-      {copyTo !== null && <p className="text-muted">Chép sang năm nay sẽ sao chép tên và mô tả, còn phần tên người sẽ để trống.</p>}
+      {copyTo !== null && <p className="text-muted">Khi bạn chép sang năm nay, tụi mình chép tên và mô tả, còn người phụ trách sẽ để trống.</p>}
       <p className="mt-2 text-muted">{timeOf(program)}</p>
       {program.description && <p className="mt-1">{program.description}</p>}
       <ul className="mt-3 grid grid-cols-2 gap-2.5">
@@ -437,7 +437,7 @@ export function AdminYearPage() {
       <ConfirmDialog
         open={dialog === 'lock'}
         title={`Khóa lại năm học ${year ? yearLabel(year.year) : ''}?`}
-        description="Tụi mình đếm lại số liệu rồi giữ nguyên từ lúc này. Muốn sửa tiếp thì bạn lại cần mở lại và ghi lý do."
+        description="Tụi mình sẽ đếm lại số liệu rồi giữ nguyên từ lúc này. Nếu muốn sửa tiếp, bạn mở lại năm học và ghi lý do nhé."
         reason="none"
         confirmLabel="Khóa lại năm học"
         onConfirm={async () => {

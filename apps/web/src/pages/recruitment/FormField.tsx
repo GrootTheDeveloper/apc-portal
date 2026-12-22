@@ -8,6 +8,8 @@ export const boxClass = `${inputClass} min-h-12 !text-[16px] font-semibold`
 
 type FormFieldProps = {
   label: string
+  /** thêm chữ (nếu có) sau nhãn */
+  optional?: boolean
   /** dòng nhỏ giữa nhãn và ô */
   hint?: string | undefined
   /** dòng nhỏ dưới ô */
@@ -19,13 +21,14 @@ type FormFieldProps = {
 }
 
 /** Một ô của biểu mẫu tuyển: nhãn đậm, câu gợi ý, ô nhập, lỗi nằm dưới và được đọc cùng ô. */
-export function FormField({ label, hint, note, errors, problem, children }: FormFieldProps) {
+export function FormField({ label, optional = false, hint, note, errors, problem, children }: FormFieldProps) {
   const id = useId()
   const describedBy = [hint && `${id}-hint`, errors && `${id}-error`, note && `${id}-note`].filter(Boolean).join(' ') || undefined
   return (
     <div className="min-w-0">
       <label htmlFor={id} className="mb-[5px] block font-extrabold">
         {label}
+        {optional && <span className="text-[14.5px] font-semibold text-muted"> (nếu có)</span>}
       </label>
       {hint && (
         <p id={`${id}-hint`} className="mb-1.5 text-[14.5px] text-muted">
@@ -33,7 +36,11 @@ export function FormField({ label, hint, note, errors, problem, children }: Form
         </p>
       )}
       {children({ id, 'aria-describedby': describedBy, 'aria-invalid': !!errors })}
-      {errors && <Problem id={`${id}-error`}>{problem ?? <FieldError messages={errors} />}</Problem>}
+      {errors && (
+        <Problem id={`${id}-error`} icon={!!problem}>
+          {problem ?? <FieldError messages={errors} />}
+        </Problem>
+      )}
       {note && (
         <p id={`${id}-note`} className="mt-[5px] text-[14.5px] text-muted">
           {note}
@@ -43,10 +50,11 @@ export function FormField({ label, hint, note, errors, problem, children }: Form
   )
 }
 
-export function Problem({ id, children }: { id?: string; children: ReactNode }) {
+/** `icon={false}` khi nội dung đã tự có biểu tượng (FieldError). */
+export function Problem({ id, icon = true, children }: { id?: string; icon?: boolean; children: ReactNode }) {
   return (
     <div id={id} className="mt-1.5 flex items-center gap-[5px] text-[15px] font-bold leading-snug text-apc-red">
-      <Icon name="error" className="text-[18px]" />
+      {icon && <Icon name="error" className="text-[18px]" />}
       <span className="min-w-0">{children}</span>
     </div>
   )

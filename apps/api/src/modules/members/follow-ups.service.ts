@@ -114,7 +114,7 @@ export async function listFollowUps(user: AuthUser, now = new Date()) {
 const recordSchema = z
   .strictObject({
     /** `updatedAt` của lượt đang xem, null khi chưa ai bắt tay vào */
-    updatedAt: z.iso.datetime({ error: 'Thiếu thời điểm cập nhật. Bạn tải lại trang giúp nhé.' }).nullable(),
+    updatedAt: z.iso.datetime({ error: 'Tụi mình chưa rõ bạn đang sửa bản nào. Bạn tải lại trang rồi thử lại nhé.' }).nullable(),
     messaged: z.literal(true).optional(),
     outcome: z.enum(['BUSY_EXAM', 'BORED', 'CHANGE_DEPARTMENT', 'WANTS_PAUSE', 'OTHER'], { error: 'Bạn chọn phản hồi của bạn ấy giúp nhé.' }).optional(),
     note: z.string().trim().max(500, 'Ghi chú dài tối đa 500 ký tự.').default(''),

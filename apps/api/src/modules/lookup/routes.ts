@@ -6,7 +6,10 @@ import { lookupByCode } from './service.js'
 
 export function lookupRoutes(config: AppConfig) {
   return async function registerLookupRoutes(app: FastifyInstance) {
-    const limitPerSourceIp = createSourceIpLimiter(app, { prefix: 'lookup' })
+    const limitPerSourceIp = createSourceIpLimiter(app, {
+      prefix: 'lookup',
+      message: 'Mạng này đã tra cứu nhiều lần rồi. Bạn nghỉ khoảng 15 phút rồi thử lại, hoặc nhắn fanpage để tụi mình tìm giúp nhé.',
+    })
     // Chỉ lượt sai mới tính, để người gõ đúng xem lại bao nhiêu lần cũng được (SEC-05).
     const attempts = createLookupAttemptLimiter({
       prefix: 'lookup',

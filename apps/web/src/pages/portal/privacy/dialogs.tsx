@@ -6,6 +6,7 @@ import { FieldError } from '../../../components/FieldError'
 import { inputClass, labelClass } from '../../../components/formClass'
 import { Icon } from '../../../components/Icon'
 import { PasswordField } from '../../../components/PasswordField'
+import { useAuth } from '../../../hooks/useAuth'
 import { useFormErrors } from '../../../hooks/useFormErrors'
 import { useToast } from '../../../hooks/useToast'
 import { api } from '../../../lib/api'
@@ -67,6 +68,7 @@ export function ExportDialog({ onClose }: { onClose: () => void }) {
 
 /** Báo một ảnh có mình mà mình muốn gỡ khỏi web hay fanpage. */
 export function PhotoRemovalDialog({ onClose, onSent }: { onClose: () => void; onSent: () => void }) {
+  const { user } = useAuth()
   const [imageUrl, setImageUrl] = useState('')
   const [reason, setReason] = useState('')
   const [pending, setPending] = useState(false)
@@ -81,7 +83,7 @@ export function PhotoRemovalDialog({ onClose, onSent }: { onClose: () => void; o
       await api('/portal/data-requests', { body: { type: 'PHOTO_REMOVAL', imageUrl, reason } })
       onClose()
       onSent()
-      toast('Đã gửi, gỡ ảnh xong tụi mình sẽ báo ở chuông')
+      toast(user?.alumni ? 'Đã gửi, bạn theo dõi ở trang này nhé' : 'Đã gửi yêu cầu. Khi gỡ ảnh xong, tụi mình sẽ báo ở chuông thông báo')
     } catch (caught) {
       errors.fail(caught, 'Tụi mình chưa gửi được, bạn thử lại giúp nhé.')
       setPending(false)

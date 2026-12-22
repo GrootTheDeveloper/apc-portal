@@ -59,8 +59,8 @@ export const AREA_FILTERS: { key: '' | Area; label: string }[] = [
   { key: 'data', label: 'Xem, tải dữ liệu' },
 ]
 
-export const CATEGORY_LABEL = { BUSINESS: 'Nghiệp vụ', SECURITY: 'Bảo mật', OPERATIONS: 'Vận hành' } as const
-export const RESULT_LABEL = { SUCCESS: 'Thành công', FAILURE: 'Thất bại' } as const
+export const CATEGORY_LABEL = { BUSINESS: 'Việc của CLB', SECURITY: 'Bảo mật', OPERATIONS: 'Vận hành' } as const
+export const RESULT_LABEL = { SUCCESS: 'Thành công', FAILURE: 'Chưa thành công' } as const
 
 export const actorLabel = (log: AuditLogItem) =>
   log.actor ? log.actor.fullName : log.serviceName ? 'Hệ thống' : 'Một người chưa đăng nhập'
@@ -70,7 +70,7 @@ export function incidentScope(user: Me | null): string | null {
   const board = hasRole(user, 'BOARD')
   const tech = hasRole(user, 'TECH_ADMIN')
   if (board && tech) return null
-  return board ? 'đăng nhập và vận hành' : 'nghiệp vụ'
+  return board ? 'đăng nhập và vận hành' : 'việc của CLB'
 }
 
 const DAY_MS = 86_400_000

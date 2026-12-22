@@ -91,7 +91,7 @@ export async function getEventSummary(request: FastifyRequest, id: string) {
       organizers: { orderBy: [{ isLead: 'desc' }, { label: 'asc' }, { userId: 'asc' }], select: { label: true, user: { select: { fullName: true } } } },
     },
   })
-  if (!event) throw notFound('Không tìm thấy sự kiện.')
+  if (!event) throw notFound('Tụi mình không tìm thấy buổi này.')
 
   const certificates = { registration: { eventId: id }, revokedAt: null } satisfies Prisma.CertificateWhereInput
   const [registered, counts, ratings, comments, memberCertificates, guestCertificates, recap] = await Promise.all([
@@ -195,7 +195,7 @@ const schoolOf = (row: { guestKind: string | null; guestSchool: string | null })
 /** Danh sách người có mặt để nộp trường: đúng năm cột, không kèm email hay số điện thoại. */
 export async function exportPresent(request: FastifyRequest, id: string, context: ExportsContext) {
   const event = await db.event.findUnique({ where: { id }, select: { slug: true } })
-  if (!event) throw notFound('Không tìm thấy sự kiện.')
+  if (!event) throw notFound('Tụi mình không tìm thấy buổi này.')
   const rows = await db.eventRegistration.findMany({
     where: { eventId: id, ...PRESENT },
     orderBy: [{ checkedInAt: { sort: 'asc', nulls: 'last' } }, { registeredAt: 'asc' }, { id: 'asc' }],

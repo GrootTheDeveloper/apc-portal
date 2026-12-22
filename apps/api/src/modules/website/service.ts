@@ -19,7 +19,7 @@ const publishSchema = z.object({
   pages: z
     .array(stamp.extend({ key: pageKey }))
     .min(1)
-    .refine((pages) => new Set(pages.map((page) => page.key)).size === pages.length, 'Danh sách trang bị trùng.'),
+    .refine((pages) => new Set(pages.map((page) => page.key)).size === pages.length, 'Danh sách có trang bị lặp lại. Bạn tải lại trang rồi thử lại nhé.'),
 })
 const STALE = 'Có người vừa sửa trang này. Bạn tải lại để xem bản mới nhất nhé.'
 

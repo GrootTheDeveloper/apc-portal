@@ -12,6 +12,7 @@ import { PersonAvatar } from '../../../components/PersonAvatar'
 import { StickyAction } from '../../../components/StickyAction'
 import { Switch } from '../../../components/Switch'
 import { useApi } from '../../../hooks/useApi'
+import { useAuth } from '../../../hooks/useAuth'
 import { useFormErrors } from '../../../hooks/useFormErrors'
 import { useToast } from '../../../hooks/useToast'
 import { useUnsaved } from '../../../hooks/useUnsaved'
@@ -70,6 +71,7 @@ export function ProfileEditPage() {
 }
 
 function Editor({ profile, onReload }: { profile: ProfileData; onReload: () => void }) {
+  const alumni = useAuth().user?.alumni
   // Chỉ giữ phần đã sửa, phủ lên bản đang lưu: tải lại bản mới nhất vẫn còn chữ đang gõ, và chỉ gửi những ô có đổi.
   const saved = savedForm(profile)
   const [edits, setEdits] = useState<Partial<Form>>({})
@@ -77,6 +79,7 @@ function Editor({ profile, onReload }: { profile: ProfileData; onReload: () => v
   const [photo, setPhoto] = useState<{ id: string | null; preview: string | null } | null>(null)
   const [draftSkill, setDraftSkill] = useState('')
   const [saving, setSaving] = useState(false)
+  const [uploading, setUploading] = useState(false)
   const [asking, setAsking] = useState(false)
   const errors = useFormErrors()
   const toast = useToast()
@@ -103,7 +106,7 @@ function Editor({ profile, onReload }: { profile: ProfileData; onReload: () => v
 
   async function submit(event: FormEvent) {
     event.preventDefault()
-    if (saving) return
+    if (saving || uploading) return
     // Kỹ năng vừa gõ mà chưa bấm Thêm vẫn được tính.
     const skills = [...form.skills, ...splitList(draftSkill).filter((item) => !hasItem(form.skills, item))]
     const body: Record<string, unknown> = {}
@@ -113,10 +116,10 @@ function Editor({ profile, onReload }: { profile: ProfileData; onReload: () => v
     if (Object.keys(body).length === 0) return navigate(PROFILE)
     setSaving(true)
     try {
-      const updated = await api<ProfileData>('/portal/me/profile', { method: 'PATCH', body: { ...body, updatedAt: profile.updatedAt } })
+      await api('/portal/me/profile', { method: 'PATCH', body: { ...body, updatedAt: profile.updatedAt } })
       if (photo) reloadFrame()
       navigate(PROFILE)
-      toast(photo?.id && updated.avatarProcessing ? 'Đã lưu. Ảnh mới sẽ hiện sau khi kiểm tra an toàn' : 'Đã lưu hồ sơ của bạn')
+      toast('Đã lưu hồ sơ của bạn')
     } catch (caught) {
       errors.fail(caught, 'Tụi mình chưa lưu được hồ sơ, bạn thử lại nhé.')
       setSaving(false)
@@ -160,7 +163,7 @@ function Editor({ profile, onReload }: { profile: ProfileData; onReload: () => v
               {avatar(96, 'max-sm:!h-[84px] max-sm:!w-[84px] max-sm:!text-[35px]')}
               <div className="contents min-w-0 gap-1.5 sm:grid">
                 <div className="flex items-start gap-2 max-sm:flex-col max-sm:gap-1">
-                  <FileUpload compact purpose="AVATAR" label="Tải ảnh lên" disabled={saving} onUploaded={(id, file) => setPhoto({ id, preview: URL.createObjectURL(file) })} />
+                  <FileUpload compact purpose="AVATAR" label="Tải ảnh lên" disabled={saving} onBusy={setUploading} onUploaded={(id, file) => setPhoto({ id, preview: URL.createObjectURL(file) })} />
                   {hasPhoto && (
                     <Button type="button" variant="text" disabled={saving} onClick={() => setPhoto(profile.avatarUrl ? { id: null, preview: null } : null)}>
                       Bỏ ảnh
@@ -177,7 +180,7 @@ function Editor({ profile, onReload }: { profile: ProfileData; onReload: () => v
             <FieldError messages={errors.fields.avatarFileId} />
           </section>
 
-          <Field name="tagline" label="Một câu về bạn" errors={errors.fields.tagline}>
+          <Field name="tagline" label="Một câu về bạn" note="Cả CLB thấy câu này. Khi bạn chọn hiện cả hồ sơ trên web thì khách cũng thấy." errors={errors.fields.tagline}>
             <div className="relative">
               <textarea {...field('tagline')} rows={3} maxLength={TAGLINE_MAX} aria-describedby={`tagline-count ${errorId('tagline')}`} className={`${inputClass} !block !min-h-[104px] resize-none !pb-8`} />
               <span id="tagline-count" className="pointer-events-none absolute bottom-2.5 right-3 text-[14.5px] font-bold text-muted">
@@ -186,7 +189,7 @@ function Editor({ profile, onReload }: { profile: ProfileData; onReload: () => v
             </div>
           </Field>
 
-          <Field name="bio" label="Kể thêm về bạn" optional note="Phần này sẽ hiện khi bạn chọn hiển thị cả hồ sơ trên web." errors={errors.fields.bio}>
+          <Field name="bio" label="Kể thêm về bạn" optional note="Phần này nằm trong hồ sơ của bạn, chưa hiện ở trang nào khác." errors={errors.fields.bio}>
             <textarea {...field('bio')} rows={3} maxLength={1000} className={`${inputClass} !block !min-h-[104px]`} />
           </Field>
 
@@ -237,15 +240,17 @@ function Editor({ profile, onReload }: { profile: ProfileData; onReload: () => v
             <input {...field('phoneNumber')} type="tel" inputMode="tel" autoComplete="tel" maxLength={30} />
           </Field>
 
-          <Switch
-            label="Chia sẻ số Zalo với cả CLB"
-            note="Nếu bạn tắt mục này, chỉ Ban Chủ nhiệm mới thấy số của bạn."
-            checked={form.showZalo}
-            onChange={(showZalo) => {
-              set({ showZalo })
-              errors.edited('phoneNumber')
-            }}
-          />
+          {!alumni && (
+            <Switch
+              label="Chia sẻ số Zalo với cả CLB"
+              note="Nếu bạn tắt mục này, chỉ Ban Chủ nhiệm và trưởng ban của bạn mới thấy số."
+              checked={form.showZalo}
+              onChange={(showZalo) => {
+                set({ showZalo })
+                errors.edited('phoneNumber')
+              }}
+            />
+          )}
 
           <Extra open={!!errors.fields.contactEmail || !!errors.fields.interestAreas}>
             <Field name="contactEmail" label="Email liên hệ" optional errors={errors.fields.contactEmail}>
@@ -291,8 +296,8 @@ function Editor({ profile, onReload }: { profile: ProfileData; onReload: () => v
           </div>
           <div className="max-sm:[&>.sticky-action]:flex-row-reverse lg:[&>.sticky-action]:flex-col lg:[&>.sticky-action]:gap-3.5">
             <StickyAction>
-              <Button type="submit" disabled={saving} className="!min-h-[50px] !rounded-xl !text-[17px] !shadow-[0_4px_0_#9A2A16] max-sm:!flex-[2] sm:max-lg:flex-1">
-                {saving ? 'Đang lưu' : 'Lưu'}
+              <Button type="submit" disabled={saving || uploading} className="!min-h-[50px] !rounded-xl !text-[17px] !shadow-[0_4px_0_#9A2A16] max-sm:!flex-[2] sm:max-lg:flex-1">
+                {saving ? 'Đang lưu' : uploading ? 'Đang tải ảnh lên' : 'Lưu'}
               </Button>
               <Link to={PROFILE} className={buttonClass('outline', 'max-sm:!min-h-[50px]')}>
                 Quay lại
@@ -347,7 +352,9 @@ type SkillsProps = {
 }
 
 function Skills({ initial, chosen, draft, invalid, onDraft, onChange, children }: SkillsProps) {
-  const popular = useApi<DirectoryFilters>('/portal/members/skills').data?.items.map((item) => item.name) ?? []
+  // Gợi ý lấy từ danh bạ, cựu thành viên không còn vào danh bạ.
+  const alumni = useAuth().user?.alumni
+  const popular = useApi<DirectoryFilters>(alumni ? null : '/portal/members/skills').data?.items.map((item) => item.name) ?? []
   const [added, setAdded] = useState<string[]>([])
   const [typing, setTyping] = useState(false)
   const options: string[] = []

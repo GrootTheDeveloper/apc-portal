@@ -15,6 +15,7 @@ export function PortalEventPanel({ event, now }: { event: PortalEventListItem; n
   const past = event.state === 'ended'
   const status = past ? ATTENDANCE_CHIPS[event.myAttendance] : { label: seatNote(event), className: event.status === 'CANCELLED' ? 'bg-apc-red-pale text-apc-red-deep' : 'bg-apc-gold-pale text-[#6B4700]' }
   const place = placeText(event)
+  const note = past ? ATTENDANCE_CHIPS[event.myAttendance].label.toLowerCase() : event.state === 'registered' ? 'bạn có chỗ rồi' : seatClause(event)
   const when = dayAndTime(event.startAt, now)
   const rows = [
     { icon: 'schedule', text: when },
@@ -32,7 +33,7 @@ export function PortalEventPanel({ event, now }: { event: PortalEventListItem; n
         <p className="font-extrabold text-apc-blue lg:hidden">{when}</p>
         <h2 className="text-balance font-display text-[23px] font-bold leading-[1.12] [overflow-wrap:anywhere] lg:mb-2.5 lg:mt-[7px] lg:text-[27px] lg:font-extrabold lg:leading-[1.05]">{event.title}</h2>
         <p className="text-muted lg:hidden">
-          {place}, {past ? ATTENDANCE_CHIPS[event.myAttendance].label.toLowerCase() : seatClause(event)}
+          {place}, {note}
         </p>
         <ul className="mb-3 grid gap-[7px] max-lg:hidden">
           {rows.map((row) => (

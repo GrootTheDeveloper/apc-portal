@@ -8,8 +8,11 @@ import { currentUser } from '../auth/rbac.js'
 import { ensureShareCode, memberTitle, newShareCode, titleSelect } from '../faces/people.js'
 import { webConsents } from '../privacy/consents.service.js'
 
-/** Thẻ của chính mình, cũng là bản xem trước của trang Gương mặt. Không có MSSV vì ảnh thẻ được đăng lên mạng. */
-async function cardPayload(userId: string, shareCode: string, webUrl: string, now = new Date()) {
+/**
+ * Thẻ của chính mình, cũng là bản xem trước của trang Gương mặt. Không có MSSV vì ảnh thẻ được đăng lên mạng. Trang đang ẩn
+ * thì chưa có mã chia sẻ và mã QR, vì ai quét cũng không mở được gì.
+ */
+async function cardPayload(userId: string, webUrl: string, now = new Date()) {
   const [user, web] = await Promise.all([
     db.user.findUniqueOrThrow({
       where: { id: userId },
@@ -24,7 +27,8 @@ async function cardPayload(userId: string, shareCode: string, webUrl: string, no
     }),
     webConsents(userId),
   ])
-  const shareUrl = `${webUrl}/m/${shareCode}`
+  const shareCode = web.name ? await ensureShareCode(userId) : null
+  const shareUrl = shareCode && `${webUrl}/m/${shareCode}`
   return {
     fullName: user.fullName,
     title: memberTitle(user),
@@ -37,21 +41,19 @@ async function cardPayload(userId: string, shareCode: string, webUrl: string, no
     invited: !!user.faceCard?.invitedAt && !user.faceCard.answeredAt && !web.name,
     shareCode,
     shareUrl,
-    qrSvg: await QRCode.toString(shareUrl, { type: 'svg', margin: 0, errorCorrectionLevel: 'M', color: { dark: '#081F3D' } }),
+    qrSvg: shareUrl && (await QRCode.toString(shareUrl, { type: 'svg', margin: 0, errorCorrectionLevel: 'M', color: { dark: '#081F3D' } })),
   }
 }
 
 export async function getMyCard(request: FastifyRequest, webUrl: string) {
-  const { id } = currentUser(request)
-  return cardPayload(id, await ensureShareCode(id), webUrl)
+  return cardPayload(currentUser(request).id, webUrl)
 }
 
 /** Đổi mã mới; mã cũ hết hiệu lực ngay (link/QR đã in không còn mở được hồ sơ). */
 export async function rotateMyCard(request: FastifyRequest, webUrl: string) {
   const { id } = currentUser(request)
-  const shareCode = newShareCode()
   await db.$transaction(async (tx) => {
-    await tx.user.update({ where: { id }, data: { shareCode } })
+    await tx.user.update({ where: { id }, data: { shareCode: newShareCode() } })
     await audit(
       request,
       {
@@ -64,5 +66,5 @@ export async function rotateMyCard(request: FastifyRequest, webUrl: string) {
       tx,
     )
   })
-  return cardPayload(id, shareCode, webUrl)
+  return cardPayload(id, webUrl)
 }

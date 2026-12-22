@@ -2,6 +2,8 @@ import { createContext } from 'react'
 
 import { useApi } from '../hooks/useApi'
 import { type Me, roleTitle } from '../lib/auth'
+import { schoolYearOf } from '../lib/clubYear'
+import type { JourneyData } from '../pages/portal/journey/journey'
 
 /** Phần của GET /portal/me/profile mà khung trang cần: ảnh, ban, MSSV và chức danh. */
 export type MyProfile = {
@@ -19,6 +21,13 @@ export const MyProfileContext = createContext<MyProfile | undefined>(undefined)
 
 /** Tải lại phần hồ sơ mà khung đang giữ, gọi sau khi mình vừa đổi ảnh. */
 export const MyProfileReloadContext = createContext<() => void>(() => {})
+
+/** Số buổi có mặt trong năm học này, đếm từ cùng dữ liệu với trang Hành trình; chưa tải xong hoặc lỗi thì undefined. */
+export function usePresentThisYear() {
+  const { data } = useApi<JourneyData>('/portal/me/journey')
+  const year = schoolYearOf(new Date())
+  return data?.items.filter((item) => item.state === 'PRESENT' && item.year === year).length
+}
 
 export const myTitle = (user: Me | null, profile: MyProfile | undefined) =>
   roleTitle(user, profile?.roles.find((grant) => grant.role === 'DEPARTMENT_MANAGER' && grant.status === 'ACTIVE')?.department?.name)

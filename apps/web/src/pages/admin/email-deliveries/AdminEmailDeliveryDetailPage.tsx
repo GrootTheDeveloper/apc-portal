@@ -46,7 +46,7 @@ export function AdminEmailDeliveryDetailPage() {
   const rows: [string, string | undefined][] = item
     ? [
         ['Người nhận', item.recipientName && item.recipient ? `${item.recipientName} (${item.recipient})` : item.recipient],
-        ['Ban liên quan', item.department?.name ?? 'Toàn câu lạc bộ'],
+        ['Ban liên quan', item.department?.name ?? 'Cả CLB'],
         ['Số lần thử', String(item.attempts)],
         ['Tạo lúc', formatDateTime(item.createdAt)],
         ['Cập nhật lúc', formatDateTime(item.updatedAt)],
@@ -62,10 +62,10 @@ export function AdminEmailDeliveryDetailPage() {
         </IncidentGate>
       ) : (
         <div>
-          <AsyncState loading={delivery.loading} skeleton="record" error={delivery.error} empty={!item} emptyText="Không tìm thấy email." onRetry={delivery.reload}>
+          <AsyncState loading={delivery.loading} skeleton="record" error={delivery.error} empty={!item} emptyText="Tụi mình không tìm thấy thư này." onRetry={delivery.reload}>
             {item && (
               <>
-                <Seo title="Chi tiết email" description="Trạng thái gửi một email của hệ thống APC." path={`/admin/email-deliveries/${item.id}`} robots="noindex, nofollow" />
+                <Seo title="Chi tiết email" description="Tình trạng gửi một thư của CLB APC." path={`/admin/email-deliveries/${item.id}`} robots="noindex, nofollow" />
                 <AdminPanel
                   filters={<><h1 className="admin-title">{typeLabel(item.type)}</h1><StatusBadge status={item.status} /></>}
                   actions={canRetry && item.status === 'FAILED' && <Button type="button" onClick={() => setRetrying(true)}>Gửi lại</Button>}
@@ -89,7 +89,7 @@ export function AdminEmailDeliveryDetailPage() {
                 )}
                 <ConfirmDialog
                   open={retrying}
-                  title="Gửi lại email"
+                  title="Gửi lại thư này?"
                   description={`Email "${typeLabel(item.type)}" đã thử ${item.attempts} lần mà chưa gửi được. Tụi mình sẽ gửi lại ngay và ghi việc này vào nhật ký.`}
                   confirmLabel="Gửi lại"
                   reason={hasRole(user, 'BOARD') ? 'optional' : 'required'}

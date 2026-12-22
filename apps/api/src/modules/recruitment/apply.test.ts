@@ -150,6 +150,28 @@ describe('nộp đơn', () => {
     expect((await apply(first)).statusCode).toBe(409)
   })
 
+  it('nộp lại bằng email khác, ban khác: thư chưa gửi về email mới, ban cũ không còn thấy thư nào', async () => {
+    const first = form()
+    const { profileCode } = (await apply(first)).json()
+    const { id } = await db.membershipApplication.findUniqueOrThrow({ where: { profileCode } })
+    const interview = await db.interview.create({ data: { applicationId: id, startAt: new Date(), endAt: new Date(), mode: 'IN_PERSON', createdById: creatorId } })
+    const old = { recipient: first.applicantEmail, departmentId: deptA }
+    await db.notificationDelivery.createMany({
+      data: [
+        { ...old, type: 'APPLICATION_STATUS', refType: 'APPLICATION', refId: id, status: 'SENT' },
+        { ...old, type: 'APPLICATION_INTERVIEW', refType: 'INTERVIEW', refId: interview.id, status: 'FAILED' },
+      ],
+    })
+    expect((await post('/public/applications/withdraw', { email: first.applicantEmail, code: profileCode })).statusCode).toBe(200)
+
+    const { applicantEmail } = form()
+    expect((await apply({ ...first, applicantEmail, desiredDepartmentId: null })).statusCode).toBe(201)
+    const mails = await db.notificationDelivery.findMany({ where: { refId: { in: [id, interview.id] } } })
+    expect(mails).toHaveLength(5)
+    for (const mail of mails) expect(mail).toMatchObject({ departmentId: null, recipient: mail.status === 'SENT' ? first.applicantEmail : applicantEmail })
+    await db.notificationDelivery.deleteMany({ where: { refId: interview.id } })
+  })
+
   it('email trùng một đơn, MSSV trùng đơn khác thì không ghi đè đơn nào', async () => {
     const [one, two] = [form(), form()]
     for (const body of [one, two]) {

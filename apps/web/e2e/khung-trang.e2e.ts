@@ -191,7 +191,7 @@ test('đăng xuất: còn phần chưa lưu thì hỏi trước, máy chủ lỗ
   await page.route('**/api/auth/logout', (route) => route.fulfill({ status: 500, json: { error: 'internal', message: 'Lỗi hệ thống.' } }))
   await logout()
   await ask.getByRole('button', { name: 'Bỏ đi' }).click()
-  await expect(page.locator('.toast').getByText('Chưa đăng xuất được, bạn thử lại nhé.').last()).toBeVisible()
+  await expect(page.locator('.toast').getByText('Tụi mình chưa đăng xuất được, bạn thử lại nhé.').last()).toBeVisible()
   await expect(mission).toHaveValue('Đang gõ dở')
 
   await page.unrouteAll()

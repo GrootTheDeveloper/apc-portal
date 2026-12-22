@@ -5,7 +5,6 @@ import { Button } from '../../../../components/Button'
 import { PersonAvatar } from '../../../../components/PersonAvatar'
 import { formatTime } from '../../../../lib/format'
 import type { InterviewItem } from '../../../recruitment/types'
-import { capitalize, dayLabel } from '../board'
 import { InviteButton } from './InviteButton'
 
 /** Vừa lưu lịch xong: nhắn từng bạn. */
@@ -31,13 +30,10 @@ export function InvitesDialog({ roundId, interviews, onClose }: { roundId: strin
                   <p className="font-extrabold [overflow-wrap:anywhere]">{application.applicantName}</p>
                   <p className="text-[14.5px] text-muted">{sent ? `Đã nhắn lúc ${formatTime(sent)}` : 'Chưa nhắn'}</p>
                 </div>
-                <p className="text-right font-extrabold leading-snug text-apc-blue">
-                  <span className="font-display text-[18px]">{formatTime(interview.startAt)}</span>
-                  <span className="block text-[13px]">{capitalize(dayLabel(interview.startAt))}</span>
-                </p>
-                {sent ? (
-                  <span className="admin-badge admin-badge-blue">Đã nhắn</span>
-                ) : (
+                <span className="font-display text-[18px] font-bold text-apc-blue">{formatTime(interview.startAt)}</span>
+                {sent && <span className="admin-badge admin-badge-blue">Đã nhắn</span>}
+                {/* Chỉ giấu nút: hộp chép tay hiện ra khi trình duyệt không cho chép nằm trong khối này. */}
+                <span className={sent ? 'contents [&>a]:hidden' : 'contents'}>
                   <InviteButton
                     roundId={roundId}
                     interview={interview}
@@ -48,7 +44,7 @@ export function InvitesDialog({ roundId, interviews, onClose }: { roundId: strin
                     }}
                     onFail={setError}
                   />
-                )}
+                </span>
               </li>
             )
           })}

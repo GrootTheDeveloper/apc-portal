@@ -13,9 +13,9 @@ import { sendStoredFile, type FilesContext } from '../files/service.js'
 const documentParams = z.object({ id: z.string().min(1).max(64) })
 const versionParams = documentParams.extend({ versionId: z.string().min(1).max(64) })
 const documentBase = z.object({
-  title: z.string().trim().min(1, 'Nhập tên tài liệu.').max(160),
+  title: z.string().trim().min(1, 'Bạn đặt tên cho tài liệu nhé.').max(160),
   description: z.string().trim().max(2000).nullish(),
-  category: z.string().trim().min(1, 'Chọn chuyên mục.').max(80),
+  category: z.string().trim().min(1, 'Bạn chọn một mục cho tài liệu nhé.').max(80),
   departmentId: z.string().trim().min(1).nullish(),
   scope: z.enum(['DEPARTMENT', 'CLUB']),
   // Bỏ trống khi sửa thì giữ nguyên giá trị đang có.
@@ -29,7 +29,7 @@ const createSchema = documentBase.extend({ storedFileId: z.string().min(1).max(6
 const updateSchema = documentBase.extend({ updatedAt: z.iso.datetime(), reason: optionalReason })
 const fileActionSchema = z.object({
   storedFileId: z.string().min(1).max(64),
-  note: z.string().trim().max(200, 'Ghi ngắn trong 200 ký tự nhé.').optional(),
+  note: z.string().trim().max(200, 'Bạn ghi ngắn trong 200 ký tự nhé.').optional(),
   reason: optionalReason,
   updatedAt: z.iso.datetime(),
 })
@@ -70,32 +70,27 @@ function managedDepartmentIds(user: AuthUser) {
 }
 
 // Quản lý Ban chỉ quản lý tài liệu phạm vi ban mình; tài liệu toàn CLB chỉ BOARD quản lý.
+const canManage = (user: AuthUser, document: Pick<DocumentRecord, 'departmentId' | 'scope'>) =>
+  hasRole(user, 'BOARD') || (document.scope === 'DEPARTMENT' && canAccessDepartment(user, document.departmentId))
+
 function assertManaged(user: AuthUser, document: Pick<DocumentRecord, 'departmentId' | 'scope'>) {
-  if (hasRole(user, 'BOARD')) return
-  if (
-    !hasRole(user, 'DEPARTMENT_MANAGER') ||
-    document.scope !== 'DEPARTMENT' ||
-    !document.departmentId ||
-    !canAccessDepartment(user, document.departmentId)
-  ) {
-    throw notFound()
-  }
+  if (!canManage(user, document)) throw notFound()
 }
 
 function assertScopeAllowed(user: AuthUser, scope: 'DEPARTMENT' | 'CLUB', departmentId: string | null) {
-  if (scope === 'DEPARTMENT' && !departmentId) throw zodFieldError('departmentId', 'Chọn ban sở hữu tài liệu.')
+  if (scope === 'DEPARTMENT' && !departmentId) throw zodFieldError('departmentId', 'Bạn chọn ban giữ tài liệu này nhé.')
   if (hasRole(user, 'BOARD')) return
-  if (scope === 'CLUB') throw forbidden('Quản lý Ban chỉ được phân quyền tài liệu trong ban mình.')
+  if (scope === 'CLUB') throw forbidden('Trưởng ban chỉ chia sẻ được tài liệu trong ban mình. Bạn nhắn Ban Chủ nhiệm nếu muốn chia sẻ cho cả CLB nhé.')
   if (!departmentId || !managedDepartmentIds(user).includes(departmentId)) {
-    throw forbidden('Chỉ được phân quyền tài liệu trong ban mình.')
+    throw forbidden('Bạn chỉ chia sẻ được tài liệu trong ban mình quản lý.')
   }
 }
 
 async function assertActiveDepartment(departmentId: string | null) {
   if (!departmentId) return
   const department = await db.department.findUnique({ where: { id: departmentId }, select: { status: true } })
-  if (!department) throw zodFieldError('departmentId', 'Ban không tồn tại.')
-  if (department.status !== 'ACTIVE') throw zodFieldError('departmentId', 'Ban đã lưu trữ, không thể nhận tài liệu mới.')
+  if (!department) throw zodFieldError('departmentId', 'Tụi mình không tìm thấy ban này, bạn chọn lại nhé.')
+  if (department.status !== 'ACTIVE') throw zodFieldError('departmentId', 'Ban này không còn hoạt động nên không nhận tài liệu mới. Bạn chọn ban khác nhé.')
 }
 
 function zodFieldError(field: string, message: string) {
@@ -110,7 +105,7 @@ async function loadManagedDocument(user: AuthUser, id: string, tx = db) {
 }
 
 function assertFresh(updatedAt: string, actual: Date) {
-  if (new Date(updatedAt).getTime() !== actual.getTime()) throw conflict('Tài liệu vừa được người khác cập nhật. Vui lòng tải lại.')
+  if (new Date(updatedAt).getTime() !== actual.getTime()) throw conflict('Có người vừa sửa tài liệu này. Bạn tải lại trang rồi thử lại nhé.')
 }
 
 async function touchDocument(tx: Prisma.TransactionClient, id: string, expectedUpdatedAt: string, data: Prisma.DocumentUncheckedUpdateManyInput = {}) {
@@ -118,7 +113,7 @@ async function touchDocument(tx: Prisma.TransactionClient, id: string, expectedU
     where: { id, updatedAt: new Date(expectedUpdatedAt) },
     data: { ...data, updatedAt: new Date(Math.max(Date.now(), new Date(expectedUpdatedAt).getTime() + 1)) },
   })
-  if (!count) throw conflict('Tài liệu vừa được người khác cập nhật. Vui lòng tải lại.')
+  if (!count) throw conflict('Có người vừa sửa tài liệu này. Bạn tải lại trang rồi thử lại nhé.')
 }
 
 async function assertDocumentFile(storedFileId: string, uploadedById: string) {
@@ -126,7 +121,7 @@ async function assertDocumentFile(storedFileId: string, uploadedById: string) {
     where: { id: storedFileId, purpose: 'DOCUMENT', visibility: 'INTERNAL', uploadedById, scanStatus: { not: 'REJECTED' } },
     select: { id: true },
   })
-  if (!file) throw zodFieldError('storedFileId', 'Tệp không hợp lệ hoặc không phải tài liệu nội bộ.')
+  if (!file) throw zodFieldError('storedFileId', 'Tụi mình chưa dùng được tệp này. Bạn tải tệp lên lại giúp nhé.')
   return file
 }
 
@@ -308,7 +303,7 @@ export async function replaceDocumentFile(request: AdminActor, rawId: unknown, r
     assertManaged(user, document)
     await assertDocumentFile(input.storedFileId, user.id)
     assertFresh(input.updatedAt, document.updatedAt)
-    if (document.status !== 'ACTIVE') throw conflict('Không thể thay tệp của tài liệu đã lưu trữ.')
+    if (document.status !== 'ACTIVE') throw conflict('Tài liệu này đang được cất. Bạn khôi phục tài liệu rồi thay tệp nhé.')
     const version = await nextVersion(tx, id, input.storedFileId, user.id, input.note || null)
     await touchDocument(tx, id, input.updatedAt)
     await audit(request, {
@@ -347,7 +342,7 @@ export async function restoreDocumentVersion(request: AdminActor, rawParams: unk
     if (!document) throw notFound()
     assertManaged(user, document)
     assertFresh(input.updatedAt, document.updatedAt)
-    if (document.status === 'ARCHIVED') throw conflict('Tài liệu đã được lưu trữ, khôi phục tài liệu trước.')
+    if (document.status === 'ARCHIVED') throw conflict('Tài liệu này đang được cất. Bạn khôi phục tài liệu trước nhé.')
     const old = await tx.documentVersion.findFirst({
       where: { id: versionId, documentId: id, storedFile: { scanStatus: 'CLEAN' } },
       select: { storedFileId: true, versionNumber: true },
@@ -445,14 +440,16 @@ export async function downloadDocumentVersion(
   const where = portalAccessWhere(user)
   const access = await db.document.findFirst({
     where: { AND: [where, { id }] },
-    select: { id: true },
+    select: { departmentId: true, scope: true },
   })
   if (!access) throw notFound()
+  // Bản đã bị thay thì chỉ người quản lý tài liệu tải được (docs/02 §8.5).
   const version = await db.documentVersion.findFirst({
-    where: { id: versionId, documentId: id, storedFile: { scanStatus: 'CLEAN' } },
-    select: { storedFileId: true },
+    where: { ...(canManage(user, access) ? { id: versionId } : {}), documentId: id, storedFile: { scanStatus: 'CLEAN' } },
+    orderBy: { versionNumber: 'desc' },
+    select: { id: true, storedFileId: true },
   })
-  if (!version) throw notFound()
+  if (!version || version.id !== versionId) throw notFound()
   return sendStoredFile(context, reply, { id: version.storedFileId, purpose: 'DOCUMENT', visibility: 'INTERNAL' }, 'private, no-store')
 }
 

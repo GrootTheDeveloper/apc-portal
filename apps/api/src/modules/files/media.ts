@@ -53,3 +53,41 @@ export async function shrinkImage(url: string, content: Buffer) {
   const main = variants.pop()!
   return { width: answer.data.width, height: answer.data.height, main: main.content, small: variants }
 }
+
+const EXIF = 'Exif\0\0'
+
+/** Chiều xoay (1 tới 8) ghi trong một khối EXIF; không có thì null. */
+function orientationOf(segment: Buffer) {
+  if (segment.toString('latin1', 4, 10) !== EXIF) return null
+  const tiff = segment.subarray(10)
+  const little = tiff.toString('latin1', 0, 2) === 'II'
+  const u16 = (at: number) => (at + 2 > tiff.length ? 0 : little ? tiff.readUInt16LE(at) : tiff.readUInt16BE(at))
+  const first = tiff.length < 8 ? 0 : little ? tiff.readUInt32LE(4) : tiff.readUInt32BE(4)
+  for (let index = 0; index < u16(first); index += 1) {
+    const entry = first + 2 + index * 12
+    if (u16(entry) === 0x0112) return u16(entry + 8)
+  }
+  return null
+}
+
+/**
+ * Bỏ EXIF và XMP (có tọa độ nơi chụp) khỏi ảnh JPEG, chỉ giữ chiều xoay. Dùng khi dịch vụ ảnh không trả lời và ảnh phải lưu
+ * gần như nguyên bản. Loại ảnh khác trả nguyên.
+ */
+export function withoutPhotoInfo(content: Buffer): Buffer {
+  if (content.length < 4 || content.readUInt16BE(0) !== 0xffd8) return content
+  const parts = [content.subarray(0, 2)]
+  let at = 2
+  // Các khối đứng trước phần hình (0xDA): 0xFF, loại, độ dài 2 byte tính cả chính nó.
+  while (at + 4 <= content.length && content[at] === 0xff && content[at + 1] !== 0xda) {
+    const end = at + 2 + content.readUInt16BE(at + 2)
+    const segment = content.subarray(at, end)
+    if (content[at + 1] !== 0xe1) parts.push(segment)
+    else {
+      const turn = orientationOf(segment)
+      if (turn) parts.push(Buffer.from([0xff, 0xe1, 0, 34, ...Buffer.from(EXIF, 'latin1'), 0x4d, 0x4d, 0, 42, 0, 0, 0, 8, 0, 1, 0x01, 0x12, 0, 3, 0, 0, 0, 1, 0, turn & 0xff, 0, 0, 0, 0, 0, 0]))
+    }
+    at = end
+  }
+  return Buffer.concat([...parts, content.subarray(at)])
+}

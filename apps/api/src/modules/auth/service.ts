@@ -1,4 +1,4 @@
-import { setTimeout as delay } from 'node:timers/promises'
+import { setTimeout as sleep } from 'node:timers/promises'
 
 import { z } from 'zod'
 
@@ -6,7 +6,7 @@ import { db } from '../../db/client.js'
 import { AppError, conflict, rateLimited, unauthenticated } from '../../lib/errors.js'
 import { hashPassword, verifyPassword } from '../../lib/password.js'
 import { activeRoleWhere, privilegedRoleWhere } from '../accounts/privileged.js'
-import { AUDIT_ACTIONS, audit, type AuditActionName, AuditCategory, type AuditRequestLike, AuditResult } from '../audit/service.js'
+import { AUDIT_ACTIONS, type AuditActionName, audit, AuditCategory, type AuditRequestLike, AuditResult } from '../audit/service.js'
 import { fieldError, newPasswordSchema, PASSWORD_MAX, passwordString } from './password-policy.js'
 import { type AuthUser, canPublishWeb, type RoleGrant } from './rbac.js'
 
@@ -17,8 +17,9 @@ const PRIVILEGED_ROLES = new Set(['BOARD', 'TECH_ADMIN'])
  * Dựng `request.user` từ database (docs/06 mục 5, quyết định 3). Hook đọc phiên (A2) gọi hàm này.
  * `roles` = `{ role: 'MEMBER', departmentId: <ban của người dùng> }` + các dòng user_roles có trạng thái ACTIVE,
  * đã tới `startsAt` và chưa qua `expiresAt` (dòng quá hạn không tính dù chưa chuyển EXPIRED).
- * Phiên chưa `twoFactorVerified` thì bỏ BOARD, TECH_ADMIN (Vai trò & quyền mục 12.1); còn thiếu bước 2 lớp thì gắn
- * `pendingTwoFactor`, cùng luật với `twoFactorStep`.
+ * Phiên chưa `twoFactorVerified` thì bỏ BOARD, TECH_ADMIN (Vai trò & quyền mục 12.1), và nếu tài khoản còn phải nhập mã
+ * hoặc thiết lập 2 lớp thì gắn `pendingTwoFactor`: chỉ có mật khẩu thì chưa dùng được API nào khác (FLOW-10, RP-13).
+ * Cựu thành viên chỉ còn vai trò nền và cờ `alumni` (docs/02 mục 8.9).
  * Tài khoản bị khóa hoặc ngừng hoạt động trả về null, kể cả khi phiên cũ chưa hết hạn (mục 12.5).
  */
 export async function loadAuthUser(
@@ -43,8 +44,10 @@ export async function loadAuthUser(
   })
   if (!user || user.status === 'LOCKED' || user.status === 'INACTIVE') return null
 
+  const alumni = user.memberStatus === 'ALUMNI'
+  // Ra trường là hết vai quản lý, kể cả khi còn sót dòng vai chưa thu hồi.
   const stored = user.roles.filter(
-    (grant) => grant.status === 'ACTIVE' && grant.role !== 'MEMBER' && (session.twoFactorVerified || !PRIVILEGED_ROLES.has(grant.role)),
+    (grant) => !alumni && grant.status === 'ACTIVE' && grant.role !== 'MEMBER' && (session.twoFactorVerified || !PRIVILEGED_ROLES.has(grant.role)),
   )
   const roles: RoleGrant[] = [
     { role: 'MEMBER', departmentId: user.departmentId },
@@ -63,7 +66,7 @@ export async function loadAuthUser(
     departmentId: user.departmentId,
     roles,
     ...(pending ? { pendingActivation: true as const } : {}),
-    ...(user.memberStatus === 'ALUMNI' ? { alumni: true as const } : {}),
+    ...(alumni ? { alumni: true as const } : {}),
     ...(pendingTwoFactor ? { pendingTwoFactor: true as const } : {}),
   }
 }
@@ -84,74 +87,75 @@ export const MAX_FAILED_LOGINS = 5
 export const LOCKOUT_MS = 15 * 60 * 1000
 
 // Không có tài khoản, sai mật khẩu, tài khoản đang bị chặn tạm thời, bị khóa: cùng một phản hồi (SEC-08).
-const invalidCredentials = () =>
+export const invalidCredentials = () =>
   unauthenticated('Email hoặc mật khẩu chưa khớp, bạn kiểm tra lại nhé. Nếu dùng mật khẩu tạm, bạn chép rồi dán nguyên từ tin nhắn Zalo.')
 const TEMPORARY_PASSWORD_EXPIRED = 'Mật khẩu tạm này đã quá 72 giờ nên hết hạn rồi. Bạn nhắn CLB để tụi mình gửi mật khẩu mới nhé.'
 
-const temporaryPasswordExpired = (user: { isTemporaryPassword: boolean; temporaryPasswordExpiresAt: Date | null }, now: Date) =>
-  user.isTemporaryPassword && user.temporaryPasswordExpiresAt !== null && user.temporaryPasswordExpiresAt <= now
+/** Dấu vết một lần sai mật khẩu hoặc mã. Không ghi chữ người dùng gõ: có người gõ nhầm mật khẩu vào ô email. */
+export const auditFailure = (actor: AuditRequestLike, action: AuditActionName, userId: string | null, reason: string, locked = false) =>
+  audit(actor, {
+    action,
+    targetType: 'USER',
+    targetId: userId,
+    category: AuditCategory.SECURITY,
+    result: AuditResult.FAILURE,
+    reason: locked ? `${reason}, đủ ${MAX_FAILED_LOGINS} lần nên tài khoản bị chặn 15 phút` : reason,
+  })
 
-/** Câu 429 khi đang bị chặn; chỉ dùng ở những nơi người gọi đã đăng nhập. */
-export const lockedOut = () => rateLimited('Bạn nhập sai nhiều lần quá rồi. Bạn đợi 15 phút rồi thử lại nhé.', LOCKOUT_MS / 1000)
-
-// Bộ đếm viết bằng SQL thẳng để không đổi `updatedAt`: nếu đổi thì quản trị viên đang mở trang tài khoản gặp 409 (STATE-09)
-// dù không ai sửa gì. Mọi nơi kiểm mật khẩu và mã 2 lớp dùng chung bộ đếm này.
+type Attempt = { locked: boolean }
 
 /**
- * Tính một lượt thử TRƯỚC khi so mật khẩu hoặc mã, để gửi dồn cùng lúc cũng chỉ được thử MAX_FAILED_LOGINS lần. Trả về đây
- * là lượt thứ mấy, đủ MAX_FAILED_LOGINS thì chặn luôn LOCKOUT_MS; null: tài khoản đang bị chặn, không được so nữa.
- * So đúng thì gọi `clearAttempts` hoặc `refundAttempt`.
+ * Tính một lượt thử TRƯỚC khi so mật khẩu hoặc mã 2 lớp, đúng thì trả lại: gửi nhiều lượt cùng lúc, đổi IP cũng chỉ được so
+ * MAX_FAILED_LOGINS lượt rồi chặn LOCKOUT_MS (SEC-05). Mật khẩu và mã dùng chung một bộ đếm. `null`: đang bị chặn.
+ * Dùng SQL thẳng để không đổi `updatedAt`, nếu không quản trị viên đang mở trang tài khoản gặp 409 dù không ai sửa gì.
  */
-export async function countAttempt(userId: string, now: Date): Promise<number | null> {
+async function takeAttempt(userId: string, now: Date): Promise<Attempt | null> {
   const until = new Date(now.getTime() + LOCKOUT_MS)
-  const [row] = await db.$queryRaw<{ attempt: number }[]>`
+  const [attempt] = await db.$queryRaw<Attempt[]>`
     UPDATE users SET
-      "failedLoginAttempts" = CASE WHEN "lockoutUntil" IS NULL THEN "failedLoginAttempts" + 1 ELSE 1 END,
-      "lockoutUntil" = CASE WHEN "lockoutUntil" IS NULL AND "failedLoginAttempts" + 1 >= ${MAX_FAILED_LOGINS}::int
-        THEN ${until}::timestamptz AT TIME ZONE 'UTC' END
+      "failedLoginAttempts" = CASE WHEN "failedLoginAttempts" + 1 >= ${MAX_FAILED_LOGINS} THEN 0 ELSE "failedLoginAttempts" + 1 END,
+      "lockoutUntil" = CASE WHEN "failedLoginAttempts" + 1 >= ${MAX_FAILED_LOGINS} THEN ${until}::timestamptz AT TIME ZONE 'UTC' END
     WHERE id = ${userId} AND ("lockoutUntil" IS NULL OR "lockoutUntil" <= ${now}::timestamptz AT TIME ZONE 'UTC')
-    RETURNING "failedLoginAttempts" AS attempt`
-  return row?.attempt ?? null
+    RETURNING "lockoutUntil" IS NOT NULL AS locked`
+  return attempt ?? null
+}
+
+/** Trả lại đúng lượt vừa tính, giữ nguyên các lượt sai trước đó. */
+export async function giveBackAttempt(userId: string, { locked }: Attempt) {
+  if (locked) {
+    await db.$executeRaw`UPDATE users SET "failedLoginAttempts" = ${MAX_FAILED_LOGINS - 1}, "lockoutUntil" = NULL WHERE id = ${userId}`
+  } else {
+    await db.$executeRaw`UPDATE users SET "failedLoginAttempts" = GREATEST("failedLoginAttempts" - 1, 0) WHERE id = ${userId}`
+  }
+}
+
+/** `takeAttempt` cho nơi người gọi đã đăng nhập: đang bị chặn thì ghi dấu vết và trả 429. */
+export async function startAttempt(actor: AuditRequestLike, action: AuditActionName, userId: string, now = new Date()): Promise<Attempt> {
+  const attempt = await takeAttempt(userId, now)
+  if (attempt) return attempt
+  await auditFailure(actor, action, userId, 'Tài khoản đang bị chặn tạm thời')
+  throw rateLimited('Bạn nhập sai nhiều lần quá rồi. Bạn đợi 15 phút rồi thử lại nhé.', LOCKOUT_MS / 1000)
 }
 
 /** Xóa bộ đếm khi đã chứng minh đủ là chính chủ. */
 export const clearAttempts = (userId: string) =>
   db.$executeRaw`UPDATE users SET "failedLoginAttempts" = 0, "lockoutUntil" = NULL WHERE id = ${userId}`
 
-/** Trả lại đúng một lượt, giữ các lượt sai trước đó; lượt này vừa làm tài khoản bị chặn thì mở chặn. */
-export const refundAttempt = (userId: string) =>
-  db.$executeRaw`UPDATE users SET "failedLoginAttempts" = "failedLoginAttempts" - 1, "lockoutUntil" = NULL WHERE id = ${userId} AND "failedLoginAttempts" > 0`
-
-/** Lý do ghi nhật ký của một lượt sai; lượt làm tài khoản bị chặn thì nói rõ. */
-export const failureReason = (reason: string, attempt: number) =>
-  attempt >= MAX_FAILED_LOGINS ? `${reason}, tài khoản bị chặn 15 phút` : reason
-
-/** Nhật ký một lượt nhập sai mật khẩu hoặc mã của người đang đăng nhập. Không ghi chữ người dùng gõ. */
-export const auditFailedAttempt = (actor: AuditRequestLike, action: AuditActionName, userId: string, reason: string) =>
-  audit(actor, { action, targetType: 'USER', targetId: userId, category: AuditCategory.SECURITY, result: AuditResult.FAILURE, reason })
-
 /**
  * Hỏi lại mật khẩu của người đang đăng nhập: đang bị chặn thì 429, sai thì tính một lượt sai và trả 422 ở ô `field`.
- * `trail`: ai đang làm việc gì, để lượt sai có trong nhật ký.
+ * `action`: việc đang làm, để nhật ký ghi lượt sai đúng tên việc.
  */
 export async function requirePassword(
+  actor: AuditRequestLike,
+  action: AuditActionName,
   user: { id: string; passwordHash: string },
   password: string,
   field: string,
   now = new Date(),
-  trail?: { actor: AuditRequestLike; action: AuditActionName },
 ) {
-  const failed = (reason: string) => trail && auditFailedAttempt(trail.actor, trail.action, user.id, reason)
-  const attempt = await countAttempt(user.id, now)
-  if (attempt === null) {
-    await failed('Tài khoản đang bị chặn tạm thời')
-    throw lockedOut()
-  }
-  if (await verifyPassword(user.passwordHash, password)) {
-    await refundAttempt(user.id)
-    return
-  }
-  await failed(failureReason('Sai mật khẩu khi hỏi lại', attempt))
+  const attempt = await startAttempt(actor, action, user.id, now)
+  if (await verifyPassword(user.passwordHash, password)) return giveBackAttempt(user.id, attempt)
+  await auditFailure(actor, action, user.id, 'Sai mật khẩu khi được hỏi lại', attempt.locked)
   throw fieldError(field, 'Mật khẩu hiện tại không đúng, bạn thử lại nhé.')
 }
 
@@ -159,29 +163,26 @@ export async function requirePassword(
 // lần gọi đầu tiên chậm gấp đôi.
 const dummyHash = hashPassword('mat-khau-gia-de-can-bang-thoi-gian')
 
-// Mọi lần đăng nhập hỏng trả lời không sớm hơn mốc này, để thời gian không lộ email nào có tài khoản (SEC-08).
-const FAILED_LOGIN_MS = 150
+// Mọi lần đăng nhập hỏng trả lời sau cùng một mốc, để thời gian không lộ email nào có tài khoản.
+export const FAILED_LOGIN_MS = 150
 
 /**
- * Kiểm tra mật khẩu và trả về id tài khoản (SEC-05, SEC-08). Sai 5 lần liên tiếp thì chặn 15 phút;
+ * Kiểm tra mật khẩu và trả về id tài khoản kèm băm vừa kiểm, để `createSession` so lại (SEC-05, SEC-08). Sai 5 lần liên tiếp thì chặn 15 phút;
  * trong lúc bị chặn, đúng mật khẩu vẫn nhận cùng một câu lỗi chung.
  */
 export async function verifyLogin(actor: AuditRequestLike, input: z.infer<typeof loginSchema>, now = new Date()) {
-  const earliest = delay(FAILED_LOGIN_MS)
-  // Không ghi chữ người dùng gõ: có người gõ nhầm mật khẩu vào ô email.
-  const refused = async (userId: string | null, reason: string, error = invalidCredentials()) => {
-    await audit(actor, {
-      action: AUDIT_ACTIONS.AUTH_LOGIN,
-      targetType: 'USER',
-      targetId: userId,
-      category: AuditCategory.SECURITY,
-      result: AuditResult.FAILURE,
-      reason,
-    })
-    await earliest
-    return error
+  const started = performance.now()
+  try {
+    return await checkLogin(actor, input, now)
+  } catch (error) {
+    await sleep(Math.max(0, FAILED_LOGIN_MS - (performance.now() - started)))
+    throw error
   }
+}
 
+async function checkLogin(actor: AuditRequestLike, input: z.infer<typeof loginSchema>, now: Date) {
+  const failed = (userId: string | null, reason: string, locked = false) =>
+    auditFailure(actor, AUDIT_ACTIONS.AUTH_LOGIN, userId, reason, locked)
   const user = await db.user.findUnique({
     // Tên đăng nhập không bao giờ chứa @ nên không nhầm được với email.
     where: input.username.includes('@') ? { email: input.username } : { username: input.username },
@@ -194,29 +195,33 @@ export async function verifyLogin(actor: AuditRequestLike, input: z.infer<typeof
       totpEnabledAt: true,
     },
   })
-  const attempt = user && (await countAttempt(user.id, now))
-
-  if (!user || attempt === null) {
-    // Vẫn băm để thời gian phản hồi giống khi tài khoản tồn tại.
+  const attempt = user && (await takeAttempt(user.id, now))
+  if (!user || !attempt) {
+    // Vẫn băm để máy chủ làm cùng một lượng việc như khi tài khoản tồn tại.
     await verifyPassword(await dummyHash, input.password)
-    throw await refused(user?.id ?? null, user ? 'Tài khoản đang bị chặn tạm thời' : 'Không có tài khoản này')
+    await failed(user?.id ?? null, user ? 'Tài khoản đang bị chặn tạm thời' : 'Không có tài khoản này')
+    throw invalidCredentials()
   }
   if (!(await verifyPassword(user.passwordHash, input.password))) {
-    throw await refused(user.id, failureReason('Sai mật khẩu', attempt))
+    await failed(user.id, 'Sai mật khẩu', attempt.locked)
+    throw invalidCredentials()
   }
-  // Tài khoản còn bước nhập mã thì chỉ trả lại lượt này: xóa cả bộ đếm thì người biết mật khẩu cứ đăng nhập lại là dò mã
-  // tiếp được. Nhập đúng mã mới xóa (verifyTwoFactorChallenge).
-  await (user.totpEnabledAt ? refundAttempt(user.id) : clearAttempts(user.id))
+  // Tài khoản còn bước nhập mã thì chỉ trả lại lượt này, nếu không người biết mật khẩu cứ đăng nhập lại là dò mã tiếp được;
+  // nhập đúng mã mới xóa cả bộ đếm (verifyTwoFactorChallenge).
+  if (user.totpEnabledAt) await giveBackAttempt(user.id, attempt)
+  else await clearAttempts(user.id)
 
   // Tài khoản khóa/ngừng hoạt động: không tạo phiên, vẫn báo chung (FLOW-10).
   if (user.status === 'LOCKED' || user.status === 'INACTIVE') {
-    throw await refused(user.id, 'Tài khoản đã khóa hoặc ngừng hoạt động')
+    await failed(user.id, 'Tài khoản đã khóa hoặc ngừng hoạt động')
+    throw invalidCredentials()
   }
   // Mật khẩu tạm quá 72 giờ (BR-04, FLOW-09). Tới đây mật khẩu đã đúng nên nói rõ được; web nhận ra nhờ mã lỗi riêng.
-  if (temporaryPasswordExpired(user, now)) {
-    throw await refused(user.id, 'Mật khẩu tạm đã hết hạn', new AppError(401, 'temporary_password_expired', TEMPORARY_PASSWORD_EXPIRED))
+  if (user.isTemporaryPassword && user.temporaryPasswordExpiresAt && user.temporaryPasswordExpiresAt <= now) {
+    await failed(user.id, 'Mật khẩu tạm đã hết hạn')
+    throw new AppError(401, 'temporary_password_expired', TEMPORARY_PASSWORD_EXPIRED)
   }
-  return user.id
+  return { id: user.id, passwordHash: user.passwordHash }
 }
 
 /**
@@ -228,13 +233,13 @@ export async function verifyLogin(actor: AuditRequestLike, input: z.infer<typeof
  */
 export type TwoFactorStep = 'setup' | 'verify' | 'regenerate' | null
 
-export async function twoFactorStep(userId: string, sessionVerified: boolean, now: Date): Promise<TwoFactorStep> {
+export async function twoFactorStep(userId: string, sessionVerified: boolean, now: Date, tx: Pick<typeof db, 'user' | 'userRole'> = db): Promise<TwoFactorStep> {
   const [user, privileged] = await Promise.all([
-    db.user.findUniqueOrThrow({
+    tx.user.findUniqueOrThrow({
       where: { id: userId },
       select: { totpEnabledAt: true, _count: { select: { recoveryCodes: { where: { usedAt: null } } } } },
     }),
-    db.userRole.count({ where: { userId, ...privilegedRoleWhere(now) } }),
+    tx.userRole.count({ where: { userId, ...privilegedRoleWhere(now) } }),
   ])
   if (user.totpEnabledAt) {
     if (!sessionVerified) return 'verify'
@@ -271,6 +276,7 @@ export async function getMe(user: AuthUser, session: { twoFactorVerified: boolea
     departmentId: user.departmentId,
     roles: user.roles,
     canPublishWeb: canPublishWeb(user),
+    alumni: user.alumni === true,
     username: profile.username,
     email: profile.email,
     fullName: profile.fullName,
@@ -289,6 +295,8 @@ export async function getMe(user: AuthUser, session: { twoFactorVerified: boolea
 
 // KÍCH HOẠT & ĐỔI MẬT KHẨU (A4) ──────────────────────────────────────────────
 
+// Trong lúc băm mật khẩu mới, Ban Chủ nhiệm có thể vừa khóa tài khoản hoặc cấp mật khẩu tạm khác: không được ghi đè.
+const CHANGED_ELSEWHERE = 'Tài khoản vừa được thay đổi ở nơi khác. Bạn đăng nhập lại giúp tụi mình nhé.'
 const currentPasswordSchema = z.object({ currentPassword: passwordString(1024).pipe(z.string().min(1)) })
 
 const passwordAudit = (
@@ -303,9 +311,6 @@ const passwordAudit = (
   result: AuditResult.SUCCESS,
   metadata: { revokedSessions },
 })
-
-// Trong lúc băm mật khẩu mới, Ban Chủ nhiệm có thể vừa khóa tài khoản hoặc cấp mật khẩu tạm khác: không được ghi đè.
-const CHANGED_MEANWHILE = 'Tài khoản của bạn vừa có thay đổi nên mật khẩu mới chưa được lưu. Bạn đăng nhập lại giúp tụi mình nhé.'
 
 /**
  * Đổi mật khẩu tạm thành mật khẩu riêng (FLOW-09). Kích hoạt xong: ACTIVE, bỏ cờ mật khẩu tạm, ghi
@@ -325,7 +330,9 @@ export async function activateAccount(actor: AuditRequestLike, userId: string, i
     },
   })
   if (user.status !== 'PENDING_ACTIVATION' && !user.mustChangePassword) throw conflict('Tài khoản này đã có mật khẩu riêng rồi, bạn đăng nhập bằng mật khẩu đó nhé.')
-  if (temporaryPasswordExpired(user, now)) throw new AppError(403, 'temporary_password_expired', TEMPORARY_PASSWORD_EXPIRED)
+  if (user.isTemporaryPassword && user.temporaryPasswordExpiresAt && user.temporaryPasswordExpiresAt <= now) {
+    throw new AppError(403, 'temporary_password_expired', TEMPORARY_PASSWORD_EXPIRED)
+  }
 
   const { newPassword } = newPasswordSchema(user).parse(input)
   if (await verifyPassword(user.passwordHash, newPassword)) {
@@ -334,6 +341,7 @@ export async function activateAccount(actor: AuditRequestLike, userId: string, i
 
   const passwordHash = await hashPassword(newPassword)
   await db.$transaction(async (tx) => {
+    // Trong lúc băm, tài khoản có thể vừa bị khóa hoặc cấp lại mật khẩu tạm: không được ghi đè lên việc đó.
     const saved = await tx.user.updateMany({
       where: { id: userId, passwordHash: user.passwordHash, status: { in: ['PENDING_ACTIVATION', 'ACTIVE'] } },
       data: {
@@ -346,10 +354,11 @@ export async function activateAccount(actor: AuditRequestLike, userId: string, i
         passwordChangedAt: now,
       },
     })
-    if (saved.count === 0) throw conflict(CHANGED_MEANWHILE)
+    if (saved.count === 0) throw conflict(CHANGED_ELSEWHERE)
     const { count } = await tx.session.updateMany({ where: { userId, revokedAt: null }, data: { revokedAt: now } })
     await audit(actor, passwordAudit(AUDIT_ACTIONS.AUTH_ACTIVATE, userId, count), tx)
   })
+  return passwordHash
 }
 
 /**
@@ -365,7 +374,7 @@ export async function changePassword(actor: AuditRequestLike, userId: string, cu
   })
   const { currentPassword } = currentPasswordSchema.parse(input)
   const { newPassword } = newPasswordSchema(user).parse(input)
-  await requirePassword(user, currentPassword, 'currentPassword', now, { actor, action: AUDIT_ACTIONS.AUTH_PASSWORD_CHANGE })
+  await requirePassword(actor, AUDIT_ACTIONS.AUTH_PASSWORD_CHANGE, user, currentPassword, 'currentPassword', now)
   if (newPassword === currentPassword) throw fieldError('newPassword', 'Bạn chọn mật khẩu khác mật khẩu đang dùng nhé.')
 
   const passwordHash = await hashPassword(newPassword)
@@ -383,7 +392,7 @@ export async function changePassword(actor: AuditRequestLike, userId: string, cu
         lockoutUntil: null,
       },
     })
-    if (saved.count === 0) throw conflict(CHANGED_MEANWHILE)
+    if (saved.count === 0) throw conflict(CHANGED_ELSEWHERE)
     const { count } = await tx.session.updateMany({
       where: { userId, revokedAt: null, id: { not: currentSessionId } },
       data: { revokedAt: now },

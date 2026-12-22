@@ -72,7 +72,7 @@ export function NoticeBell() {
               )}
             </p>
           )}
-          {items?.length === 0 && <p className="px-3.5 py-4 text-muted">Chưa có thông báo nào. Có người trả lời bạn hay buổi đổi giờ, tụi mình sẽ báo ở đây.</p>}
+          {items?.length === 0 && <p className="px-3.5 py-4 text-muted">Chưa có thông báo nào. Khi có người trả lời bạn hay buổi đổi giờ, tụi mình sẽ báo ở đây.</p>}
           {total > BELL_ROWS && (
             <Link to="/portal/notifications" onClick={close} className="flex min-h-11 items-center justify-center font-extrabold text-apc-blue">
               Xem tất cả thông báo

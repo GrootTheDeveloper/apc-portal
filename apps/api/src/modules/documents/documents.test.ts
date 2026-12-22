@@ -138,7 +138,15 @@ describe('D4 document library', () => {
     let current = await db.document.findUniqueOrThrow({ where: { id: document.id }, include: { versions: { orderBy: { versionNumber: 'desc' } } } })
     expect(current.versions).toHaveLength(2)
     expect((await call('GET', `/portal/documents/${document.id}/versions/${current.versions[0]?.id}/download`, 'memberA')).statusCode).toBe(200)
-    expect((await call('GET', `/portal/documents/${document.id}/versions/${document.currentVersion.id}/download`, 'memberA')).statusCode).toBe(200)
+    // Bản đã bị thay: chỉ người quản lý tài liệu còn tải được (docs/02 mục 8.5).
+    const oldFile = `/portal/documents/${document.id}/versions/${document.currentVersion.id}/download`
+    expect((await call('GET', oldFile, 'memberA')).statusCode).toBe(404)
+    expect((await call('GET', oldFile, 'managerA')).statusCode).toBe(200)
+    expect((await call('GET', oldFile, 'board')).statusCode).toBe(200)
+    // Bản mới còn chờ quét thì bản sạch gần nhất vẫn tải được.
+    await db.storedFile.update({ where: { id: second.id }, data: { scanStatus: 'PENDING' } })
+    expect((await call('GET', oldFile, 'memberA')).statusCode).toBe(200)
+    await db.storedFile.update({ where: { id: second.id }, data: { scanStatus: 'CLEAN' } })
 
     const restored = await call('POST', `/admin/documents/${document.id}/versions/${document.currentVersion.id}/restore`, 'managerA', {
       reason: 'Khôi phục bản cũ', updatedAt: current.updatedAt.toISOString(),
@@ -162,6 +170,23 @@ describe('D4 document library', () => {
     })
     expect(restoredDocument.statusCode).toBe(200)
     expect((await call('GET', `/portal/documents/${document.id}`, 'memberA')).statusCode).toBe(200)
+  })
+
+  it('không tải được tệp của ban khác bằng cách ghép mã bản tệp vào tài liệu mình xem được', async () => {
+    const make = async (key: 'managerA' | 'managerB') => {
+      const file = await makeFile(users[key].id, `ghep-${key}`)
+      const created = (await call('POST', '/admin/documents', key, {
+        title: `Ghép ${key}`, category: 'Quy trình', departmentId: users[key].departmentId, scope: 'DEPARTMENT', storedFileId: file.id,
+      })).json<{ id: string; currentVersion: { id: string }; updatedAt: string }>()
+      documentIds.push(created.id)
+      return created
+    }
+    const [mine, theirs] = [await make('managerA'), await make('managerB')]
+    for (const user of ['memberA', 'managerA'] as const) {
+      expect((await call('GET', `/portal/documents/${mine.id}/versions/${theirs.currentVersion.id}/download`, user)).statusCode).toBe(404)
+    }
+    const swapped = await call('POST', `/admin/documents/${mine.id}/versions/${theirs.currentVersion.id}/restore`, 'managerA', { updatedAt: mine.updatedAt })
+    expect(swapped.statusCode).toBe(404)
   })
 
   it('hides another department from managers and audits incident metadata access', async () => {

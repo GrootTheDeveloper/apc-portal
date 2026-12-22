@@ -96,7 +96,7 @@ export async function listReviews(request: FastifyRequest) {
   const period = await readPeriod(db, request.params)
   const { year, current, semesters } = period
   const term = period.term ?? openTerms(semesters).at(-1)!
-  if (term === 0) throw notFound('Tụi mình chỉ đánh giá theo từng học kỳ.')
+  if (term === 0) throw notFound('Tụi mình chỉ đánh giá theo từng học kỳ, bạn chọn một học kỳ nhé.')
   assertTermOpen(term, semesters)
   const [people, reviews, row, periods] = await Promise.all([
     loadPeople(db, user, year, current),
@@ -144,7 +144,7 @@ const reviewSchema = z
 
 /** Khóa năm, rồi chặn kỳ chưa mở và quản lý ban sửa sau khi đã chốt. Trả về true nếu kỳ đã chốt. */
 async function openForEdit(tx: Prisma.TransactionClient, user: AuthUser, year: number, term: Term) {
-  if (term === 0) throw notFound('Tụi mình chỉ đánh giá theo từng học kỳ.')
+  if (term === 0) throw notFound('Tụi mình chỉ đánh giá theo từng học kỳ, bạn chọn một học kỳ nhé.')
   await lockYear(tx, year)
   const row = await tx.clubYear.findUniqueOrThrow({ where: { startYear: year }, select: { ...semesterSelect, reports: { where: { term }, select: { reviewsFinalizedAt: true } } } })
   assertTermOpen(term, row)
@@ -173,7 +173,7 @@ export async function setReview(request: FastifyRequest) {
     }
     const level = input.level ?? found?.level
     if (!level) throw conflict('Bạn chọn mức cho bạn này trước nhé.')
-    if (input.praised && level !== 'HIGH') throw conflict('Chỉ đề nghị khen bạn được chọn Tích cực.')
+    if (input.praised && level !== 'HIGH') throw conflict('Bạn chọn mức Tích cực cho bạn này trước rồi mới đề nghị khen nhé.')
     // Chọn Tích cực là đề nghị khen luôn, bỏ mức này thì thôi khen.
     const praised = input.praised ?? (input.level ? level === 'HIGH' : undefined)
     const data = { level, reviewerId: user.id, ...(praised !== undefined && { praised }), ...(input.praise !== undefined && { praise: input.praise }) }
@@ -201,6 +201,8 @@ export async function fillReviews(request: FastifyRequest) {
   const { departmentId } = fillSchema.parse(request.body ?? {})
   const people = await loadPeople(db, user, year, await currentYear())
   const chosen = people.filter((person) => !person.paused && (!departmentId || person.department?.id === departmentId))
+  // Không có ai để đánh giá thì dừng: `lockYear` tạo dòng năm học, mà quản lý ban không được mở năm mới.
+  if (chosen.length === 0) return { count: 0 }
   return db.$transaction(async (tx) => {
     const finalized = await openForEdit(tx, user, year, term)
     const { count } = await tx.memberReview.createMany({ data: chosen.map(({ id }) => ({ year, term, userId: id, level: 'STEADY' as const, reviewerId: user.id })), skipDuplicates: true })
@@ -235,7 +237,7 @@ export async function certifyReviews(request: FastifyRequest) {
   const { year, current, semesters } = await readPeriod(db, request.params)
   const term = termParam(request.params)
   z.strictObject({}).parse(request.body ?? {})
-  if (term === 0) throw notFound('Tụi mình chỉ đánh giá theo từng học kỳ.')
+  if (term === 0) throw notFound('Tụi mình chỉ đánh giá theo từng học kỳ, bạn chọn một học kỳ nhé.')
   assertTermOpen(term, semesters)
   const people = await loadPeople(db, user, year, current)
   const activity = await loadActivity(year, term, semesters, people.map((person) => person.id))

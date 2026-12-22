@@ -13,4 +13,13 @@ export function guestConsent(kind: GuestKind, hasQuestions: boolean) {
   }
 }
 
+/** Câu đồng ý khi đăng ký dự thi. Trùng từng chữ với bản của API. */
+export const CONTEST_CONSENT = {
+  keep: 'tên, MSSV, khóa, khoa, email, Zalo, tài khoản UMTOJ',
+  purpose: 'tổ chức thi và liên lạc với bạn',
+  remove: 'sau 12 tháng, hoặc khi bạn yêu cầu xóa',
+}
+export const CONTEST_PHOTO_CONSENT = 'Mình đồng ý để CLB đăng ảnh của mình lên fanpage'
+export const CONTEST_NAME_CONSENT = 'Nếu mình đạt giải, CLB được ghi tên và khóa của mình ở trang cuộc thi'
+
 export const CONTACT_CONSENT = 'Cho APC giữ số để mời mình vào buổi sau'

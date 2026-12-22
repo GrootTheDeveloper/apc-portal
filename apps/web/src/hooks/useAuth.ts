@@ -12,8 +12,8 @@ export type AuthState = {
   login: (username: string, password: string) => Promise<Me>
   /** Kết thúc phiên; lỗi thì ném ra và vẫn còn đăng nhập. `leave` chạy sau khi API xong, trước khi quên người dùng. */
   logout: (leave?: () => Promise<void> | void) => Promise<void>
-  /** Hỏi lại /auth/me (sau khi đổi vai trò, kích hoạt…). */
-  refresh: () => Promise<void>
+  /** Hỏi lại /auth/me (sau khi đổi vai trò…). Trả null khi không đọc được (rớt mạng, hết phiên). */
+  refresh: () => Promise<Me | null>
   /** Đặt người dùng từ phản hồi API trả về Me (ví dụ /auth/activate). */
   setMe: (me: Me | null) => void
 }

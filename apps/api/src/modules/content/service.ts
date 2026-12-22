@@ -6,7 +6,7 @@ import { type Prisma, ProjectType } from '../../db/generated/client.js'
 import { notFound } from '../../lib/errors.js'
 import { pageArgs, pageQuery, toPage } from '../../lib/pagination.js'
 import { eventListSelect, hideOnlineUrl, publicVisible } from '../events/service.js'
-import { ensureShareCode } from '../faces/people.js'
+import { ensureShareCodes } from '../faces/people.js'
 import { sendStoredFile, type FilesContext } from '../files/service.js'
 import { type ProjectPerson, projectPeople } from './project-people.js'
 
@@ -91,7 +91,7 @@ export async function listPublicNews(rawQuery: unknown) {
 /** Chi tiết tin tức công khai theo slug; không có hoặc chưa công khai thì 404. */
 export async function getPublicNewsBySlug(slug: string) {
   const post = await db.post.findFirst({ where: { slug: withoutNul(slug), ...publicPost }, select: newsDetailSelect })
-  if (!post) throw notFound('Không tìm thấy bài viết.')
+  if (!post) throw notFound('Tụi mình không tìm thấy bài viết này.')
   const { eventId, ...row } = post
   // Buổi có thể đã chuyển sang nội bộ hoặc cất đi sau khi bài đăng.
   const event = eventId
@@ -166,18 +166,16 @@ export async function getPublishedProjectBySlug(slug: string) {
   if (!project) throw notFound('Tụi mình không tìm thấy dự án này.')
 
   const people = await projectPeople([project.id])
-  const members = await Promise.all(
-    people
-      .filter((person) => person.showsName)
-      .map(async (person) => ({
-        userId: person.userId,
-        name: person.fullName,
-        part: person.showsPart ? person.part : null,
-        departmentCode: person.departmentCode,
-        avatarUrl: hasPublicPhoto(person) ? memberPhotoUrl(project.slug, person.userId) : null,
-        shareCode: person.hasPage ? (person.shareCode ?? (await ensureShareCode(person.userId))) : null,
-      })),
-  )
+  const named = people.filter((person) => person.showsName)
+  const codes = await ensureShareCodes(named.filter((person) => person.hasPage).map(({ userId, shareCode }) => ({ id: userId, shareCode })))
+  const members = named.map((person) => ({
+    userId: person.userId,
+    name: person.fullName,
+    part: person.showsPart ? person.part : null,
+    departmentCode: person.departmentCode,
+    avatarUrl: hasPublicPhoto(person) ? memberPhotoUrl(project.slug, person.userId) : null,
+    shareCode: codes.get(person.userId) ?? null,
+  }))
   return {
     ...toProjectCard(project),
     // Dự án cũ chỉ có mô tả: đoạn đó đã làm câu trên thẻ thì không nhắc lại.
@@ -195,7 +193,7 @@ export async function getPublishedProjectBySlug(slug: string) {
 export async function projectMemberAvatar(context: FilesContext, reply: FastifyReply, slug: string, userId: string) {
   const project = await db.project.findFirst({ where: { slug: withoutNul(slug), status: 'PUBLISHED' }, select: { id: true } })
   const member = project && (await projectPeople([project.id])).find((person) => person.userId === userId)
-  if (!member || !hasPublicPhoto(member)) throw notFound('Không tìm thấy ảnh.')
+  if (!member || !hasPublicPhoto(member)) throw notFound('Tụi mình không tìm thấy ảnh này.')
 
   // Hồ sơ lưu đường dẫn `/api/portal/files/<id>` (modules/portal/service.ts); id tệp là đoạn cuối.
   const id = member.avatarUrl!.split('/').pop() ?? ''

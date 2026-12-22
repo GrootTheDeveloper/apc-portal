@@ -210,7 +210,7 @@ function PostForm({ post, departmentId, onSaved }: { post: FeedPost | undefined;
           {errors.message}
         </p>
       )}
-      <div className="admin-actions items-center">
+      <div className="admin-actions items-center !px-0">
         {readers && <p className="mr-auto text-[14.5px] text-muted max-sm:w-full max-sm:text-center">{readers}</p>}
         <span className="contents max-sm:hidden">
           <ModalCloseButton disabled={pending}>Quay lại</ModalCloseButton>

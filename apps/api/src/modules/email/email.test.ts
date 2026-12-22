@@ -256,6 +256,15 @@ describe('mẫu EVENT_REGISTRATION_* của mảng sự kiện (email tạm trư�
     expect(email.html).not.toContain('<script>')
   })
 
+  it('tên có link không thành link trong thư, vì ai cũng gõ được email của người khác', async () => {
+    for (const guestFullName of ['Nhận quà http://evil.example/qua', 'evil.example/qua']) {
+      const { id } = await db.eventRegistration.create({ data: { eventId, guestFullName, guestEmail: recipient(randomUUID().slice(0, 8)), registrationCode: publicCode() } })
+      for (const email of [await EMAIL_TEMPLATES.EVENT_REGISTRATION_CONFIRMED(id), await EMAIL_TEMPLATES.EVENT_REGISTRATION_CANCELLED(id)]) {
+        for (const part of [email!.subject, email!.text, email!.html]) expect(part).not.toMatch(/evil\.example|\/\/evil/)
+      }
+    }
+  })
+
   it('trả null cho bản ghi không tồn tại và cho dòng thành viên (chưa có thông tin khách)', async () => {
     expect(await EMAIL_TEMPLATES.EVENT_REGISTRATION_CONFIRMED('khong-ton-tai')).toBeNull()
     expect(await EMAIL_TEMPLATES.EVENT_REGISTRATION_CANCELLED('khong-ton-tai')).toBeNull()

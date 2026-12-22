@@ -481,3 +481,14 @@ describe('đăng bài kèm ghim hoặc sự kiện', () => {
     expect((await feedOf('memberB', `&postId=${post.id}`))[0]!.event).toBeNull()
   })
 })
+
+describe('giới hạn lượt bấm', () => {
+  it('đếm theo từng người: một bạn bấm quá nhiều không chặn bạn khác cùng mạng', async () => {
+    const id = await newPost('board', 'Bấm liên tục')
+    const like = async (key: Key) => (await call(key, 'POST', `/portal/feed/${id}/like`)).statusCode
+    let last = 0
+    for (let i = 0; i < 31; i += 1) last = await like('memberB')
+    expect(last).toBe(429)
+    expect(await like('managerA')).toBe(200)
+  })
+})

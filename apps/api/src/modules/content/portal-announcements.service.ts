@@ -99,6 +99,6 @@ export async function getAnnouncementById(user: AuthUser, rawParams: unknown) {
     where: { id, ...buildAudienceWhere(user) },
     select: announcementDetailSelect,
   })
-  if (!post) throw notFound('Không tìm thấy thông báo.')
+  if (!post) throw notFound('Tụi mình không tìm thấy thông báo này.')
   return post
 }

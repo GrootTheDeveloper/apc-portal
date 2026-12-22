@@ -182,7 +182,7 @@ export function LiveAttendance({ eventId, event, attendance }: LiveProps) {
                 ))}
               </ul>
             ) : rows.length === 0 ? (
-              <MascotState kind="empty" title="Chưa có ai giữ chỗ" text="Có bạn tới thì bạn gõ tên vào ô tìm phía trên, tụi mình sẽ giúp bạn thêm nhanh." />
+              <MascotState kind="empty" title="Chưa có ai giữ chỗ" text="Khi có người tới, bạn gõ tên vào ô tìm phía trên để thêm nhanh nhé." />
             ) : view === 'waiting' ? (
               <MascotState kind="rest" title="Mọi người tới đủ rồi" text="Không còn bạn nào chưa tới." />
             ) : (

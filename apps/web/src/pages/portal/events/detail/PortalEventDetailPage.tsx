@@ -9,7 +9,9 @@ import { Icon } from '../../../../components/Icon'
 import { MascotState } from '../../../../components/MascotState'
 import { PageTitle } from '../../../../components/Seo'
 import { StickyAction } from '../../../../components/StickyAction'
+import { WithSite } from '../../../../components/WithSite'
 import { useApi } from '../../../../hooks/useApi'
+import { DOWNLOAD } from '../../../../hooks/usePrint'
 import { useToast } from '../../../../hooks/useToast'
 import { api, ApiError } from '../../../../lib/api'
 import { safeHttpUrl } from '../../../../lib/content'
@@ -21,6 +23,7 @@ import { CheckInBox } from './CheckInBox'
 import { About, Album, Chips, Documents, EventBanner, Facts } from './EventInfo'
 import { MyPart } from './MyPart'
 import { nextMoment, type SessionView, sessionView } from './session'
+import { ContestCard } from './ContestCard'
 import { CancelButton, CancelledCard, CertificateBox, FreeCard, MeetingCard, PeopleCard, PresentCard, SeatsCard, SurveyBox, TicketCard } from './StatusCards'
 
 const DAY = 86_400_000
@@ -60,7 +63,7 @@ function EventPage({ eventId }: { eventId: string }) {
       </Link>
       {error?.status === 404 ? (
         <>
-          <PageTitle title="Không tìm thấy sự kiện" />
+          <PageTitle title="Không tìm thấy buổi này" />
           <MascotState
             kind="search"
             title="Không tìm thấy buổi này"
@@ -155,7 +158,7 @@ function EventView({ event, view, now, refreshing, reload }: ViewProps) {
       </a>
     ),
     certificate: certificateTo && (
-      <Link to={certificateTo} className={buttonClass('primary', MAIN)}>
+      <Link to={certificateTo} state={DOWNLOAD} className={buttonClass('primary', MAIN)}>
         <Icon name="download" />
         Tải giấy xác nhận
       </Link>
@@ -196,11 +199,14 @@ function EventView({ event, view, now, refreshing, reload }: ViewProps) {
             </div>
           )}
           {state === 'live' && !event.canCheckIn && <PresentCard event={event} />}
+          {event.contest && event.myRegistration?.status === 'REGISTERED' && !stopped && (
+            <WithSite>
+              <ContestCard contest={event.contest} />
+            </WithSite>
+          )}
           {hasTicket && <TicketCard event={event} canCancel={view.canCancel} onCancel={() => setConfirming(true)} />}
           {(state === 'open' || state === 'full' || state === 'not_open' || state === 'closed') && <SeatsCard event={event} />}
           {state === 'free' && !meeting && <FreeCard event={event} />}
-          {/* Giữ, hủy chỗ hay điểm danh xong thì phần này đổi theo. */}
-          {!stopped && <MyPart key={`${event.myRegistration?.status}-${event.myAttendance}`} eventId={event.id} />}
           {past && event.askSurvey && <SurveyBox eventId={event.id} title={event.title} onAnswered={reload} />}
           {past && certificateTo && <CertificateBox to={certificateTo} />}
 
@@ -215,11 +221,21 @@ function EventView({ event, view, now, refreshing, reload }: ViewProps) {
               <StickyAction>{main}</StickyAction>
             </div>
           )}
-          {meeting === 'open' && (
-            <Button type="button" variant="outline" onClick={addToCalendar}>
-              <Icon name="event_available" className="text-[20px]" />
-              Thêm vào lịch
-            </Button>
+          {/* Giữ, hủy chỗ, điểm danh xong hay buổi vừa chốt thì phần này đổi theo. */}
+          {!stopped && (
+            <MyPart
+              key={`${event.myRegistration?.status}-${event.myAttendance}-${event.canCheckIn}`}
+              eventId={event.id}
+              canCancel={view.canCancel}
+              calendar={
+                meeting === 'open' && (
+                  <Button type="button" variant="outline" className="!px-3" onClick={addToCalendar}>
+                    <Icon name="event_available" className="text-[20px]" />
+                    Thêm vào lịch
+                  </Button>
+                )
+              }
+            />
           )}
           {!stopped && <PeopleCard event={event} past={past} className="max-lg:hidden" />}
         </div>

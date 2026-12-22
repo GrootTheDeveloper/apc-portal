@@ -22,7 +22,7 @@ export function MailboxCard({ onSent }: { onSent: () => void }) {
       toast('Tụi mình đang gửi thư thử tới email của bạn.')
       onSent()
     } catch (caught) {
-      setError(caught instanceof ApiError ? caught.message : 'Chưa gửi thử được, bạn thử lại nhé.')
+      setError(caught instanceof ApiError ? caught.message : 'Tụi mình chưa gửi thử được. Bạn thử lại giúp nhé.')
     } finally {
       setPending(false)
     }
@@ -52,7 +52,7 @@ export function MailboxCard({ onSent }: { onSent: () => void }) {
           <>
             <p className="mt-1 break-all font-extrabold">{from}</p>
             <p className="text-muted">
-              Khi có bạn trả lời email, thư phản hồi sẽ về {!replyTo || replyTo === from ? 'hộp thư này' : <b className="break-all">{replyTo}</b>}.
+              Khi có bạn trả lời email, thư phản hồi sẽ về {!replyTo || replyTo === from ? 'hộp thư này' : <b className="inline-block max-w-full break-words">{replyTo}</b>}.
             </p>
             {failing && <p className="mt-1 font-bold text-apc-red-deep">Lượt gửi gần nhất không vào được máy chủ thư. Bạn nhờ người giữ quyền kỹ thuật xem lại giúp nhé.</p>}
           </>
@@ -61,7 +61,7 @@ export function MailboxCard({ onSent }: { onSent: () => void }) {
           <Icon name="send" className="text-[20px]" />
           {pending ? 'Đang gửi…' : 'Gửi thử cho mình'}
         </Button>
-        {!configured && <p className="mt-2 text-[14px] text-muted">Kết nối hộp thư xong thì gửi thử được nhé.</p>}
+        {!configured && <p className="mt-2 text-[14px] text-muted">Sau khi kết nối hộp thư, bạn sẽ gửi thử được.</p>}
         {error && <p role="alert" className="mt-2 text-[14px] font-bold text-apc-red-deep">{error}</p>}
       </section>
       {!configured && (

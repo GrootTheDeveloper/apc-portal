@@ -7,18 +7,19 @@ import { forbidden, notFound } from '../../lib/errors.js'
 import { activeRoleWhere } from '../accounts/privileged.js'
 import { AUDIT_ACTIONS, audit, AuditCategory, AuditResult } from '../audit/service.js'
 import { type AuthUser, canAccessDepartment, currentUser, hasRole } from '../auth/rbac.js'
-import { newMemberSince, normalizeStringList } from '../portal/directory.js'
+import { directoryVisibleWhere, newMemberSince, normalizeStringList } from '../portal/directory.js'
 
 const querySchema = z.object({ departmentId: z.string().trim().min(1).max(64).optional() })
 const createSchema = z.object({
   departmentId: z.string().trim().min(1).max(64),
-  title: z.string().trim().min(1, 'Nhập tên việc.').max(200, 'Tên việc tối đa 200 ký tự.'),
+  title: z.string().trim().min(1, 'Bạn đặt tên cho việc này nhé.').max(200, 'Tên việc tối đa 200 ký tự.'),
   dueAt: z.iso.datetime().nullish(),
 })
 const doneSchema = z.object({ done: z.boolean() })
 
 const TASK_LIMIT = 30
-const NOT_FOUND = 'Không tìm thấy ban hoặc bạn không được xem ban này.'
+const NOT_FOUND = 'Tụi mình không tìm thấy ban này, hoặc bạn chưa xem được ban này.'
+const NO_TASK = 'Tụi mình không tìm thấy việc này. Bạn tải lại trang rồi thử lại nhé.'
 
 /** Ban người dùng được xem: ban của mình cộng ban trong phạm vi quản lý (BOARD: mọi ban đang hoạt động). */
 async function viewableDepartments(user: AuthUser) {
@@ -35,7 +36,6 @@ async function viewableDepartments(user: AuthUser) {
   })
 }
 
-const IN_CLUB: Prisma.UserWhereInput = { memberStatus: 'ACTIVE', status: { not: 'INACTIVE' } }
 const memberSelect = { id: true, fullName: true, avatarUrl: true, cohort: true, skills: true, joinedAt: true } satisfies Prisma.UserSelect
 
 const isManager = (user: AuthUser, departmentId: string) => canAccessDepartment(user, departmentId)
@@ -57,12 +57,12 @@ export async function getDepartmentView(request: FastifyRequest, rawQuery: unkno
       select: { id: true, name: true, code: true, description: true, jobDescriptionUrl: true, zaloGroupUrl: true },
     }),
     db.userRole.findMany({
-      where: { role: 'DEPARTMENT_MANAGER', departmentId: wantedId, user: IN_CLUB, ...activeRoleWhere(now) },
+      where: { role: 'DEPARTMENT_MANAGER', departmentId: wantedId, user: directoryVisibleWhere, ...activeRoleWhere(now) },
       select: { user: { select: memberSelect } },
       orderBy: [{ startsAt: 'asc' }, { id: 'asc' }],
     }),
     db.user.findMany({
-      where: { ...IN_CLUB, departmentId: wantedId },
+      where: { ...directoryVisibleWhere, departmentId: wantedId },
       select: memberSelect,
       orderBy: [{ fullName: 'asc' }, { id: 'asc' }],
     }),
@@ -74,7 +74,7 @@ export async function getDepartmentView(request: FastifyRequest, rawQuery: unkno
       take: TASK_LIMIT,
     }),
     db.event.findFirst({
-      where: { departmentId: wantedId, audience: 'DEPARTMENT', status: 'PUBLISHED', endAt: { gte: now } },
+      where: { departmentId: wantedId, audience: 'DEPARTMENT', status: 'PUBLISHED', postponedAt: null, endAt: { gte: now } },
       select: { id: true, title: true, summary: true, startAt: true, endAt: true, location: true },
       orderBy: [{ startAt: 'asc' }, { id: 'asc' }],
     }),
@@ -99,17 +99,17 @@ export async function getDepartmentView(request: FastifyRequest, rawQuery: unkno
 }
 
 /** Ban ngoài tầm xem là 404; trong tầm xem mà không quản lý là 403. */
-async function assertCanManage(user: AuthUser, departmentId: string) {
+async function assertCanManage(user: AuthUser, departmentId: string, missing = NOT_FOUND) {
   const viewable = await viewableDepartments(user)
-  if (!viewable.some((d) => d.id === departmentId)) throw notFound(NOT_FOUND)
-  if (!isManager(user, departmentId)) throw forbidden('Chỉ quản lý ban hoặc Ban điều hành được sửa việc của ban.')
+  if (!viewable.some((d) => d.id === departmentId)) throw notFound(missing)
+  if (!isManager(user, departmentId)) throw forbidden('Việc của ban do trưởng ban và Ban Chủ nhiệm sửa. Bạn cần đổi gì thì nhắn các bạn ấy nhé.')
 }
 
 async function loadTask(user: AuthUser, id: string) {
   const task = await db.departmentTask.findUnique({ where: { id } })
   // Việc của một buổi không có departmentId, xử lý ở phần sự kiện.
-  if (!task || task.archivedAt || !task.departmentId) throw notFound('Không tìm thấy việc của ban.')
-  await assertCanManage(user, task.departmentId)
+  if (!task || task.archivedAt || !task.departmentId) throw notFound(NO_TASK)
+  await assertCanManage(user, task.departmentId, NO_TASK)
   return task
 }
 

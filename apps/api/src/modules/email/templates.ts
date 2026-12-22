@@ -6,6 +6,7 @@ import { givenName, shortName } from '../../lib/names.js'
 import { formatVnDateTime, formatVnDay, formatVnTime, vnDay } from '../../lib/vnTime.js'
 import { getClubContact } from '../about/service.js'
 import { ROLE_LABEL } from '../accounts/privileged.js'
+import { CONTEST_TYPE } from '../events/certificates.js'
 import { type EmailAction, emailLayout, escapeHtml, type RenderedEmail, WEB_BASE_URL } from './layout.js'
 import { compose, MESSAGE_KEYS, messageOf, PROFILE_CODE_NOTE, SEAT_CODE_NOTE, tryCompose, tryFill, vnMoment } from './messages.js'
 
@@ -13,6 +14,10 @@ export type { RenderedEmail } from './layout.js'
 
 /** Tên ban trong câu, luôn có chữ "Ban". */
 export const departmentLabel = (name: string | undefined) => name && (/^ban\s/i.test(name) ? name : `Ban ${name}`)
+
+/** Tên do khách tự gõ, gửi tới email cũng tự gõ: bỏ dạng link để không ai mượn thư của CLB phát link lạ. */
+const withoutLinks = (name: string) => name.replaceAll('://', ' ').replace(/\.(?=\S)/g, '. ')
+const callName = (fullName: string) => givenName(withoutLinks(fullName))
 
 type Template = (refId: string) => Promise<RenderedEmail | null>
 
@@ -34,7 +39,7 @@ async function guestRegistrationEmailData(refId: string) {
       registrationCode: true,
       guestFullName: true,
       event: {
-        select: { title: true, status: true, startAt: true, endAt: true, location: true, onlineUrl: true },
+        select: { title: true, status: true, startAt: true, endAt: true, location: true, onlineUrl: true, eventType: true, qualifierStartAt: true },
       },
     },
   })
@@ -74,7 +79,7 @@ const eventTime = (startAt: Date, endAt: Date) =>
 
 function registrationValues(fullName: string, event: EventInfo) {
   return {
-    'Tên': givenName(fullName),
+    'Tên': callName(fullName),
     'Tên buổi': event.title,
     'Thời gian': eventTime(event.startAt, event.endAt),
     'Địa điểm': eventPlace(event),
@@ -132,7 +137,7 @@ async function applicationResult(applicationId: string, render: typeof compose |
   return render(
     key,
     {
-      'Tên': givenName(app.applicantName),
+      'Tên': callName(app.applicantName),
       'Đợt tuyển': title,
       'Ban': departmentLabel((app.decidedDepartment ?? app.desiredDepartment)?.name),
       'Buổi đầu tiên': firstMeetingAt && vnMoment(firstMeetingAt),
@@ -170,7 +175,7 @@ function interviewValues(interview: Prisma.InterviewGetPayload<{ select: typeof 
   const replyDueAt = application.replyDueAt ?? application.recruitmentRound.replyDueAt
   const onlineUrl = interviewUrl(interview)
   return {
-    'Tên': givenName(application.applicantName),
+    'Tên': callName(application.applicantName),
     'Giờ hẹn': vnMoment(interview.startAt),
     'Địa điểm hoặc link': interview.mode === 'ONLINE' ? onlineUrl && `online: ${onlineUrl}` : interview.location,
     'Người phỏng vấn': joinNames(interview.assessments.map((row) => row.interviewer.fullName)),
@@ -217,7 +222,7 @@ export async function interviewMessages(ids: string[]) {
 
 /** Lời cho các trạng thái không có mẫu, hoặc mẫu còn thiếu dữ liệu (chưa xếp giờ, đợt chưa có hạn trả lời). */
 async function plainStatus({ applicantName, profileCode, status }: { applicantName: string; profileCode: string; status: ApplicationStatus }) {
-  const hello = `Thân chào bạn ${givenName(applicantName)},\n`
+  const hello = `Thân chào bạn ${callName(applicantName)},\n`
   const open = { label: 'Xem đơn của mình', url: LOOKUP_URL }
   switch (status) {
     case 'INTERVIEW':
@@ -229,7 +234,7 @@ async function plainStatus({ applicantName, profileCode, status }: { applicantNa
       })
     case 'ACCEPTED':
       return emailLayout({
-        subject: `[APC] Chúc mừng ${givenName(applicantName)}, bạn đã đậu vào APC!`,
+        subject: `[APC] Chúc mừng ${callName(applicantName)}, bạn đã đậu vào APC!`,
         paragraphs: [`${hello}Chúc mừng bạn đã đậu vào APC. Bạn trả lời sớm để tụi mình giữ chỗ cho bạn nhé. Sau khi bạn trả lời, tụi mình sẽ nhắn riêng mật khẩu Portal qua Zalo.`, codeLine(profileCode)],
         actions: [{ label: 'Trả lời', url: LOOKUP_URL }, ...(await fanpageLink())],
         image: 'lua_the',
@@ -259,8 +264,28 @@ export const EMAIL_TEMPLATES = {
     if (!data) return null
     const { guestFullName, registrationCode, event } = data
     return compose('REGISTRATION_CONFIRMED', registrationValues(guestFullName, event), {
-      lines: [['Mã giữ chỗ của bạn: ', { bold: formatCode(registrationCode) }], SEAT_CODE_NOTE],
+      lines: [
+        // Thời gian trong lời nhắn là của vòng chung kết.
+        ...(event.eventType === CONTEST_TYPE && event.qualifierStartAt ? [`Vòng sơ loại online diễn ra trước, vào ${formatVnDateTime(event.qualifierStartAt)}.`] : []),
+        ['Mã giữ chỗ của bạn: ', { bold: formatCode(registrationCode) }],
+        SEAT_CODE_NOTE,
+      ],
       button: { url: LOOKUP_URL },
+    })
+  },
+
+  /** Giấy của cuộc thi đã sẵn sàng, gửi cho thí sinh không có tài khoản; refId là id EventRegistration. */
+  CONTEST_CERTIFICATE: async (refId) => {
+    const data = await guestRegistrationEmailData(refId)
+    if (!data) return null
+    return emailLayout({
+      subject: `[APC] Giấy xác nhận ${data.event.title} của bạn đã có`,
+      paragraphs: [
+        `Thân chào bạn ${givenName(data.guestFullName)},\nCảm ơn bạn đã tham gia ${data.event.title}. Giấy xác nhận của bạn đã sẵn sàng, bạn mở đăng ký của mình rồi bấm Tải giấy nhé.`,
+        ['Mã đăng ký của bạn: ', { bold: formatCode(data.registrationCode) }],
+      ],
+      actions: [{ label: 'Xem đăng ký của mình', url: LOOKUP_URL }],
+      image: 'nang_ve',
     })
   },
 
@@ -268,21 +293,22 @@ export const EMAIL_TEMPLATES = {
   EVENT_REGISTRATION_CANCELLED: async (refId) => {
     const data = await guestRegistrationEmailData(refId)
     if (!data) return null
-    const { guestFullName: name, event } = data
+    const { event } = data
+    const name = withoutLinks(data.guestFullName)
     const title = event.title
     const time = formatVnDateTime(event.startAt)
-    const subject = `Đã hủy đăng ký sự kiện: ${title}`
+    const subject = `[APC] Bạn đã hủy giữ chỗ: ${title}`
     const text = [
-      `Xin chào ${name},`,
-      `Bạn đã hủy đăng ký sự kiện "${title}" (diễn ra lúc ${time}).`,
-      event.status === 'PUBLISHED' ? `Muốn tham gia lại, hãy đăng ký lại trên trang sự kiện trước khi hết hạn.` : 'Vui lòng theo dõi thông báo của CLB APC.',
+      `Thân chào bạn ${name},`,
+      `Bạn đã hủy giữ chỗ ở buổi "${title}" (diễn ra lúc ${time}).`,
+      event.status === 'PUBLISHED' ? `Nếu bạn muốn tham gia lại, bạn có thể giữ chỗ lần nữa trên trang Sự kiện trước khi hết hạn.` : 'Bạn theo dõi thông báo của CLB để biết tin mới nhé.',
     ].join('\n')
     const html = [
-      `<p>Xin chào ${escapeHtml(name)},</p>`,
-      `<p>Bạn đã hủy đăng ký sự kiện <strong>${escapeHtml(title)}</strong> (diễn ra lúc ${escapeHtml(time)}).</p>`,
+      `<p>Thân chào bạn ${escapeHtml(name)},</p>`,
+      `<p>Bạn đã hủy giữ chỗ ở buổi <strong>${escapeHtml(title)}</strong> (diễn ra lúc ${escapeHtml(time)}).</p>`,
       event.status === 'PUBLISHED'
-        ? '<p>Muốn tham gia lại, hãy đăng ký lại trên trang sự kiện trước khi hết hạn.</p>'
-        : '<p>Vui lòng theo dõi thông báo của CLB APC.</p>',
+        ? '<p>Nếu bạn muốn tham gia lại, bạn có thể giữ chỗ lần nữa trên trang Sự kiện trước khi hết hạn.</p>'
+        : '<p>Bạn theo dõi thông báo của CLB để biết tin mới nhé.</p>',
     ].join('\n')
     return { subject, text, html }
   },
@@ -305,20 +331,20 @@ export const EMAIL_TEMPLATES = {
     const title = event.title
     const time = formatVnDateTime(event.startAt)
     const portalUrl = `${PORTAL_EVENT_URL_BASE}/${event.id}`
-    const subject = `Đã hủy đăng ký sự kiện: ${title}`
+    const subject = `[APC] Bạn đã hủy giữ chỗ: ${title}`
     const text = [
-      `Xin chào ${fullName},`,
-      `Bạn đã hủy đăng ký sự kiện "${title}" (diễn ra lúc ${time}).`,
+      `Thân chào bạn ${fullName},`,
+      `Bạn đã hủy giữ chỗ ở buổi "${title}" (diễn ra lúc ${time}).`,
       event.status === 'PUBLISHED'
-        ? `Muốn tham gia lại, hãy đăng ký lại trong portal trước khi hết hạn: ${portalUrl}`
-        : 'Vui lòng theo dõi thông báo của CLB APC.',
+        ? `Nếu bạn muốn tham gia lại, bạn có thể giữ chỗ lần nữa trong Portal trước khi hết hạn: ${portalUrl}`
+        : 'Bạn theo dõi thông báo của CLB để biết tin mới nhé.',
     ].join('\n')
     const html = [
-      `<p>Xin chào ${escapeHtml(fullName)},</p>`,
-      `<p>Bạn đã hủy đăng ký sự kiện <strong>${escapeHtml(title)}</strong> (diễn ra lúc ${escapeHtml(time)}).</p>`,
+      `<p>Thân chào bạn ${escapeHtml(fullName)},</p>`,
+      `<p>Bạn đã hủy giữ chỗ ở buổi <strong>${escapeHtml(title)}</strong> (diễn ra lúc ${escapeHtml(time)}).</p>`,
       event.status === 'PUBLISHED'
-        ? `<p>Muốn tham gia lại, hãy <a href="${escapeHtml(portalUrl)}">đăng ký lại trong portal</a> trước khi hết hạn.</p>`
-        : '<p>Vui lòng theo dõi thông báo của CLB APC.</p>',
+        ? `<p>Nếu bạn muốn tham gia lại, bạn có thể <a href="${escapeHtml(portalUrl)}">giữ chỗ lần nữa trong Portal</a> trước khi hết hạn.</p>`
+        : '<p>Bạn theo dõi thông báo của CLB để biết tin mới nhé.</p>',
     ].join('\n')
     return { subject, text, html }
   },
@@ -327,11 +353,11 @@ export const EMAIL_TEMPLATES = {
   TEST: async (userId) => {
     const user = await db.user.findUnique({ where: { id: userId }, select: { fullName: true } })
     if (!user) return null
-    const body = 'Đây là email thử từ APC Portal. Nhận được email này nghĩa là cấu hình gửi email đang hoạt động.'
+    const body = 'Đây là email thử từ APC Portal. Bạn nhận được email này nghĩa là phần gửi email đang chạy tốt.'
     return {
       subject: 'APC Portal: email thử',
-      text: `Xin chào ${user.fullName},\n\n${body}`,
-      html: `<p>Xin chào ${escapeHtml(user.fullName)},</p><p>${body}</p>`,
+      text: `Thân chào bạn ${user.fullName},\n\n${body}`,
+      html: `<p>Thân chào bạn ${escapeHtml(user.fullName)},</p><p>${body}</p>`,
     }
   },
 
@@ -366,23 +392,23 @@ export const EMAIL_TEMPLATES = {
     )
     if (custom) return custom
     const body = [
-      `Sự kiện "${event.title}" đã bị hủy.`,
+      `Tụi mình đành hủy buổi "${event.title}", rất xin lỗi bạn.`,
       `Thời gian dự kiến: ${when}.`,
       reason ? `Lý do: ${reason}` : null,
-      `Đăng ký của bạn không cần thao tác gì thêm; dữ liệu đăng ký vẫn được lưu lại.`,
+      `Bạn không cần làm gì thêm với chỗ đã giữ, tụi mình vẫn lưu lại thông tin giữ chỗ của bạn.`,
     ]
       .filter((line) => line !== null)
       .join('\n')
     const html = [
-      `<p>Sự kiện <strong>${escapeHtml(event.title)}</strong> đã bị hủy.</p>`,
+      `<p>Tụi mình đành hủy buổi <strong>${escapeHtml(event.title)}</strong>, rất xin lỗi bạn.</p>`,
       `<p>Thời gian dự kiến: ${escapeHtml(when)}. Địa điểm: ${escapeHtml(place)}.</p>`,
       reason ? `<p>Lý do: ${escapeHtml(reason)}</p>` : null,
-      `<p>Đăng ký của bạn không cần thao tác gì thêm; dữ liệu đăng ký vẫn được lưu lại.</p>`,
+      `<p>Bạn không cần làm gì thêm với chỗ đã giữ, tụi mình vẫn lưu lại thông tin giữ chỗ của bạn.</p>`,
     ]
       .filter((line) => line !== null)
       .join('')
     return {
-      subject: `APC Portal: sự kiện "${event.title}" đã bị hủy`,
+      subject: `[APC] Thông báo hủy ${event.title}`,
       text: body,
       html,
     }
@@ -397,7 +423,7 @@ export const EMAIL_TEMPLATES = {
     if (!app) return null
     return compose(
       'APPLICATION_SUBMITTED',
-      { 'Tên': givenName(app.applicantName), 'Đợt tuyển': app.recruitmentRound.title },
+      { 'Tên': callName(app.applicantName), 'Đợt tuyển': app.recruitmentRound.title },
       {
         lines: [codeLine(app.profileCode), PROFILE_CODE_NOTE],
         button: { url: LOOKUP_URL },
@@ -440,12 +466,12 @@ export const EMAIL_TEMPLATES = {
     const role = ROLE_LABEL[row.role]
     const name = row.user.fullName
     const date = formatVnDateTime(row.expiresAt)
-    const action = 'Vui lòng bàn giao cho người kế nhiệm hoặc gia hạn vai trò theo quy trình của Ban Chủ nhiệm trước ngày này.'
+    const action = 'Trước ngày này, bạn giúp tụi mình bàn giao cho người kế nhiệm hoặc gia hạn vai theo quy trình của Ban Chủ nhiệm nhé.'
     return {
-      subject: `[APC] Vai trò ${role} sắp hết hạn: ${name}`,
-      text: [`Vai trò ${role} của ${name} sẽ hết hạn lúc ${date}.`, action].join('\n'),
+      subject: `[APC] Vai ${role} sắp hết hạn: ${name}`,
+      text: [`Vai ${role} của ${name} sẽ hết hạn lúc ${date}.`, action].join('\n'),
       html: [
-        `<p>Vai trò <strong>${escapeHtml(role)}</strong> của <strong>${escapeHtml(name)}</strong> sẽ hết hạn lúc <strong>${escapeHtml(date)}</strong>.</p>`,
+        `<p>Vai <strong>${escapeHtml(role)}</strong> của <strong>${escapeHtml(name)}</strong> sẽ hết hạn lúc <strong>${escapeHtml(date)}</strong>.</p>`,
         `<p>${action}</p>`,
       ].join('\n'),
     }

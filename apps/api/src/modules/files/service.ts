@@ -9,7 +9,7 @@ import type { FilePurpose, FileScanStatus, FileVisibility, Prisma } from '../../
 import { AppError, notFound } from '../../lib/errors.js'
 import { AUDIT_ACTIONS, audit, AuditCategory, AuditResult, type AuditRequestLike } from '../audit/service.js'
 import { type AuthUser, currentUser, hasRole } from '../auth/rbac.js'
-import { MediaUnavailableError, shrinkImage } from './media.js'
+import { MediaUnavailableError, shrinkImage, withoutPhotoInfo } from './media.js'
 import { type FileScanner, ScanUnavailableError } from './scan.js'
 import { type FileStorage, readAll } from './storage.js'
 
@@ -67,10 +67,10 @@ export async function detectMimeType(content: Buffer, purpose: FilePurpose): Pro
   if (!detected || !ALLOWED_TYPES[purpose].includes(detected.mime)) {
     throw invalidFile(
       purpose === 'DOCUMENT'
-        ? 'Chỉ nhận ảnh JPG, PNG, WebP, GIF, tệp PDF, DOCX, XLSX hoặc PPTX.'
+        ? 'Tụi mình nhận ảnh JPG, PNG, WebP, GIF và tệp PDF, DOCX, XLSX, PPTX. Bạn chọn tệp khác nhé.'
         : purpose === 'EVENT_RULES'
-          ? 'Thể lệ chỉ nhận tệp PDF.'
-          : 'Chỉ nhận ảnh JPG, PNG, WebP hoặc GIF.',
+          ? 'Thể lệ cần là tệp PDF, bạn chọn tệp khác nhé.'
+          : 'Tụi mình nhận ảnh JPG, PNG, WebP hoặc GIF. Bạn chọn ảnh khác nhé.',
     )
   }
   return detected.mime
@@ -90,11 +90,11 @@ export async function uploadFile(
   input: { purpose: FilePurpose; originalName: string | undefined; content: Buffer },
 ) {
   const user = currentUser(request)
-  if (input.content.length === 0) throw invalidFile('Tệp rỗng.')
-  if (input.content.length > MAX_FILE_SIZE) throw invalidFile('Tệp vượt quá 20 MB.')
+  if (input.content.length === 0) throw invalidFile('Tệp này chưa có nội dung. Bạn chọn tệp khác nhé.')
+  if (input.content.length > MAX_FILE_SIZE) throw invalidFile('Tệp này nặng hơn 20 MB. Bạn chọn tệp nhẹ hơn nhé.')
   const mimeType = await detectMimeType(input.content, input.purpose)
   const image = input.purpose !== 'DOCUMENT' && SHRINK_TYPES.includes(mimeType) ? await tryShrink(context, request.log, input.content) : null
-  const content = image?.main ?? input.content
+  const content = image?.main ?? (input.purpose === 'DOCUMENT' ? input.content : withoutPhotoInfo(input.content))
   const originalName = cleanFileName(input.originalName)
 
   // Khóa ngẫu nhiên, không chứa tên gốc hay thông tin người tải lên.
@@ -119,7 +119,7 @@ export async function uploadFile(
 
   // Quét đúng tệp người dùng gửi, không phải bản đã mã hóa lại.
   const scanStatus = await applyScan(context, request, request.log, file, input.content)
-  if (scanStatus === 'REJECTED') throw invalidFile('Tệp có dấu hiệu chứa mã độc nên đã bị từ chối.')
+  if (scanStatus === 'REJECTED') throw invalidFile('Tệp này có dấu hiệu chứa mã độc nên tụi mình không nhận. Bạn chọn tệp khác nhé.')
   // Chỉ trả id và trạng thái; không trả khóa hay URL kho.
   return { id: file.id, scanStatus }
 }
@@ -133,7 +133,7 @@ const putImage = (context: FilesContext, storageKey: string, main: Buffer, mimeT
     ...small.map((item) => context.storage.put(smallKey(storageKey, item.width), item.content, 'image/webp')),
   ])
 
-/** Dịch vụ ảnh chưa bật hoặc không trả lời thì vẫn nhận ảnh và lưu nguyên bản (còn cả EXIF). Ảnh hỏng thì 422. */
+/** Dịch vụ ảnh chưa bật hoặc không trả lời thì vẫn nhận ảnh và lưu gần như nguyên bản, chỉ bỏ tọa độ nơi chụp. Ảnh hỏng thì 422. */
 async function tryShrink(context: FilesContext, log: FastifyBaseLogger, content: Buffer) {
   if (!context.mediaUrl) {
     log.warn('Chưa đặt MEDIA_URL: ảnh được lưu nguyên bản')

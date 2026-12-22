@@ -62,7 +62,7 @@ test('chuẩn bị: chép mẫu, thêm việc, đánh dấu bằng bàn phím, b
   await board.getByRole('button', { name: 'Hoàn tác' }).click()
   await expect(loa).toBeChecked()
 
-  await board.getByRole('button', { name: 'Phiếu đăng ký phòng', exact: true }).click()
+  await board.getByRole('button', { name: /^Phiếu đăng ký phòng/ }).click()
   const paper = dialog('Phiếu đăng ký phòng')
   await paper.locator('input[type=file]').setInputFiles({ name: 'phieu-phong.pdf', mimeType: 'application/pdf', buffer: Buffer.from('%PDF-1.4\n%%EOF\n') })
   await expect(paper.getByText('phieu-phong.pdf')).toBeVisible()
@@ -83,6 +83,8 @@ test('chuẩn bị: chép mẫu, thêm việc, đánh dấu bằng bàn phím, b
 test('tổng kết: lời dặn tự lưu, dán link, mở tin tổng kết gắn với buổi', async () => {
   const title = `Workshop tổng kết ${tag}`
   const id = await createEvent(title, -2)
+  // Bản nháp thì chưa có gì để tổng kết, nên công bố trước.
+  expect((await board.request.post(`/api/admin/events/${id}/publish`, { headers: { origin } })).ok()).toBe(true)
   await board.goto(`/admin/events/${id}/summary`)
   await expect(board.getByText('Buổi này chưa chốt điểm danh', { exact: false })).toBeVisible()
   await expect(board.getByText('Chưa ai trả lời khảo sát.', { exact: false })).toBeVisible()

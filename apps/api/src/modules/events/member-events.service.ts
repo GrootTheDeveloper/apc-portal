@@ -9,7 +9,9 @@ import { pageQuery } from '../../lib/pagination.js'
 import { type AuthUser, currentUser, hasRole } from '../auth/rbac.js'
 import { consentedSubjects } from '../consent/service.js'
 import { portalAccessWhere } from '../documents/service.js'
+import { CONTEST_TYPE } from './certificates.js'
 import { checkInBlocked } from './checkIn.service.js'
+import { contestResultOf } from './contest.js'
 import { MEETING_OPENS_BEFORE, openMeetingUrl, seatSelect, toSeat } from './seats.js'
 import {
   listEventsInMonth,
@@ -25,7 +27,7 @@ import {
 /** `month` cho lưới tháng, `when` cho hai tab; không truyền gì thì sắp diễn ra trước, đã qua sau. */
 const listQuery = pageQuery.extend({
   type: z.string().trim().min(1).max(50).optional(),
-  month: z.string().regex(/^\d{4}-(0[1-9]|1[0-2])$/, 'month phải có dạng YYYY-MM.').optional(),
+  month: z.string().regex(/^\d{4}-(0[1-9]|1[0-2])$/, 'Tháng này chưa đúng, bạn chọn lại tháng giúp tụi mình nhé.').optional(),
   when: z.enum(['upcoming', 'past']).optional(),
 })
 
@@ -35,11 +37,16 @@ function memberReadableWhere(user: AuthUser): Prisma.EventWhereInput {
   return { AND: [scope, { OR: [{ status }, { status: 'ARCHIVED', cancelReason: null }] }] }
 }
 
-/** Kết quả điểm danh của người xem. Đã chốt mà chưa ai ghi thì là vắng; NONE là không giữ chỗ và cũng không tới. */
+/**
+ * Kết quả điểm danh của người xem. Đã chốt mà chưa ai ghi thì là vắng; NONE là không giữ chỗ và cũng không tới. Buổi khỏi
+ * giữ chỗ không ghi vắng ai: dòng chưa điểm danh ở đó chỉ là lời báo bận.
+ */
 type MyAttendance = 'PRESENT' | 'EXCUSED' | 'ABSENT' | 'NOT_MARKED' | 'NONE'
-function myAttendance(mine: { status: string; attendanceStatus: Exclude<MyAttendance, 'NONE'> } | undefined, finalized: boolean): MyAttendance {
+function myAttendance(mine: { status: string; attendanceStatus: Exclude<MyAttendance, 'NONE'> } | undefined, free: boolean, finalized: boolean): MyAttendance {
   if (mine?.status !== 'REGISTERED') return 'NONE'
-  return mine.attendanceStatus === 'NOT_MARKED' && finalized ? 'ABSENT' : mine.attendanceStatus
+  if (mine.attendanceStatus !== 'NOT_MARKED') return mine.attendanceStatus
+  if (free) return 'NONE'
+  return finalized ? 'ABSENT' : 'NOT_MARKED'
 }
 
 const listSelect = (userId: string) =>
@@ -57,6 +64,7 @@ const listSelect = (userId: string) =>
 
 function toListItem(row: Prisma.EventGetPayload<{ select: ReturnType<typeof listSelect> }>) {
   const mine = row.registrations[0]
+  const free = needsNoSeat(row)
   return {
     ...toSeat(row),
     slug: row.slug,
@@ -66,11 +74,10 @@ function toListItem(row: Prisma.EventGetPayload<{ select: ReturnType<typeof list
     audience: row.audience,
     isOnline: row.onlineUrl !== null,
     departmentName: row.department?.name ?? null,
-    registeredCount: row._count.registrations,
+    registeredCount: free ? 0 : row._count.registrations,
     /** năm học để xếp nhóm: theo kế hoạch năm nếu có, không thì theo ngày diễn ra */
     year: row.yearProgram?.year ?? schoolYearOf(row.startAt),
-    myRegistrationStatus: mine?.status ?? null,
-    myAttendance: myAttendance(mine, row.attendanceFinalizedAt !== null),
+    myAttendance: myAttendance(mine, free, row.attendanceFinalizedAt !== null),
   }
 }
 
@@ -120,6 +127,9 @@ const detailSelect = (userId: string) =>
     noticeAt: true,
     surveyEnabled: true,
     checkInCode: true,
+    resultsPublishedAt: true,
+    qualifierStartAt: true,
+    qualifierEndAt: true,
     attendanceFinalizedAt: true,
     departmentId: true,
     department: { select: { name: true } },
@@ -131,6 +141,8 @@ const detailSelect = (userId: string) =>
     registrations: {
       where: { userId },
       select: {
+        id: true,
+        judgeAccount: true,
         status: true,
         registrationCode: true,
         registeredAt: true,
@@ -152,16 +164,17 @@ export async function getPortalEvent(request: FastifyRequest, eventId: string) {
   const { registrations, organizers, department, _count, ...event } = row
   const mine = registrations[0]
   const registered = mine?.status === 'REGISTERED'
-  const finalized = event.attendanceFinalizedAt !== null
-  const attendance = myAttendance(mine, finalized)
-  const over = event.status === 'ENDED' || event.status === 'ARCHIVED' || (event.status === 'PUBLISHED' && !event.postponedAt && event.endAt <= now)
   const free = needsNoSeat(event)
+  const attendance = myAttendance(mine, free, event.attendanceFinalizedAt !== null)
+  const over = event.status === 'ENDED' || event.status === 'ARCHIVED' || (event.status === 'PUBLISHED' && !event.postponedAt && event.endAt <= now)
   const host = organizers[0]?.user
 
-  const [presentCount, people, documents] = await Promise.all([
+  const isContest = event.eventType === CONTEST_TYPE
+  const [presentCount, people, documents, contestResult] = await Promise.all([
     over ? db.eventRegistration.count({ where: { eventId, status: 'REGISTERED', attendanceStatus: 'PRESENT' } }) : null,
     event.status === 'CANCELLED' ? null : findPeople(event, user.id, over ? 'present' : free ? 'audience' : 'seats'),
     findDocuments(user, eventId),
+    isContest && registered ? contestResultOf(event, mine.id) : null,
   ])
   const running = event.status === 'PUBLISHED' && !event.postponedAt && event.startAt <= now && now < event.endAt
 
@@ -188,7 +201,8 @@ export async function getPortalEvent(request: FastifyRequest, eventId: string) {
     registrationOpensAt: event.registrationOpensAt,
     registrationClosesAt: event.registrationClosesAt,
     needsSeat: !free,
-    registeredCount: _count.registrations,
+    /** buổi khỏi giữ chỗ thì 0: dòng ở đó là lời báo bận hoặc lượt điểm danh */
+    registeredCount: free ? 0 : _count.registrations,
     cancelReason: event.cancelReason,
     postponeReason: event.postponeReason,
     // Người giữ chỗ sau khi đổi giờ chỉ biết giờ mới, nhắc giờ cũ chỉ thêm rối.
@@ -215,6 +229,8 @@ export async function getPortalEvent(request: FastifyRequest, eventId: string) {
     albumUrl: over ? event.albumUrl : null,
     askSurvey: over && event.status !== 'ARCHIVED' && event.surveyEnabled && event.audience === 'PUBLIC' && attendance === 'PRESENT' && !mine?.surveyAnswered,
     certificateId: mine?.certificates[0]?.id ?? null,
+    /** cuộc thi: vòng sơ loại, tài khoản thi của mình và kết quả sau khi báo */
+    contest: isContest ? { qualifierStartAt: event.qualifierStartAt, qualifierEndAt: event.qualifierEndAt, judgeAccount: registered ? mine.judgeAccount : null, result: contestResult } : null,
   }
 }
 

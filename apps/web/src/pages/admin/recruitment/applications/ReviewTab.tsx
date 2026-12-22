@@ -16,7 +16,7 @@ import { useToast } from '../../../../hooks/useToast'
 import { api, ApiError } from '../../../../lib/api'
 import { hasRole } from '../../../../lib/auth'
 import type { RecruitmentInvite } from '../../../recruitment/types'
-import { applicationSummary, columnLinkClass, columnOf, type ColumnKey, COLUMNS, dayLabel, departmentLabel, matches } from '../board'
+import { columnLinkClass, columnOf, type ColumnKey, COLUMNS, departmentLabel, matches, outlinedSelect } from '../board'
 import { DecisionDialog } from '../DecisionDialog'
 import { ImportDialog } from '../import/ImportDialog'
 import { InviteDialog } from '../InviteDialog'
@@ -26,6 +26,7 @@ import { roundDialogLink } from '../questions'
 import { RecruitmentHead } from '../RecruitmentHead'
 import { recruitmentPath, type RecruitmentTabProps } from '../recruitmentPath'
 import { ScheduleDialog } from '../ScheduleDialog'
+import { OffBoardList } from './OffBoardList'
 import { ApplicationCard, Column, InviteCard } from './ReviewColumn'
 import { RoundStrip } from './RoundStrip'
 
@@ -51,6 +52,8 @@ export function ReviewTab({ round, list, reload }: RecruitmentTabProps) {
   const invited = (invites.data?.items ?? []).filter((item) => (!departmentId || item.department?.id === departmentId) && matches({ applicantName: item.fullName, studentId: '' }, query))
   const columns = COLUMNS.map((column) => ({ ...column, items: found.filter((item) => columnOf(item) === column.key), invited: column.key === 'interview' ? invited : [] }))
   const onBoard = columns.flatMap(({ items }) => items)
+  /** đơn không nằm trên bảng (dự bị, không nhận, từ chối lời mời, đã rút): hiện khi đang tìm, hoặc khi bảng không còn đơn nào */
+  const offBoard = query || onBoard.length + invited.length === 0 ? found.filter((item) => columnOf(item) === null) : []
   const accepted = list.total === 0 && round.importedStats ? round.importedStats.accepted : list.items.filter((item) => columnOf(item) === 'accepted').length
   const withdrawn = list.items.filter((item) => item.status === 'WITHDRAWN')
   // Điện thoại chỉ hiện một cột.
@@ -64,8 +67,8 @@ export function ReviewTab({ round, list, reload }: RecruitmentTabProps) {
   const mixed = interviews.length > 0 && interviews.length < chosen.length
   const allMet = interviews.length > 0 && interviews.every(({ interview }) => interview?.status === 'SCHEDULED' && new Date(interview.startAt) < new Date())
 
-  function done(failed: string[]) {
-    selection.set(failed)
+  function moved() {
+    selection.clear()
     reload()
   }
   function reloadAll() {
@@ -77,11 +80,19 @@ export function ReviewTab({ round, list, reload }: RecruitmentTabProps) {
     setDialog('invite')
   }
 
+  function pickColumn(key: string) {
+    // Điện thoại giấu các cột khác, nên bỏ dấu ở cột cũ để không làm nhầm lên bạn không còn thấy.
+    selection.clear()
+    setPicked(key as ColumnKey)
+  }
+
   async function download() {
     setExportError(null)
+    if (found.length === 0) return setExportError('Không có đơn nào để tải. Bạn xóa chữ đang tìm rồi thử lại nhé.')
     try {
       const file = await api<{ id: string; filename: string }>(`/admin/recruitment/${round.id}/applications/export`, {
-        body: { ...(departmentId ? { departmentId } : {}), ...(query ? { search: query } : {}) },
+        // Đang tìm thì tải đúng những đơn đang thấy; máy chủ không tìm lại, vì ô này tìm được cả chữ không dấu.
+        body: { ...(departmentId ? { departmentId } : {}), ...(query ? { ids: found.map(({ id }) => id) } : {}) },
       })
       const link = document.createElement('a')
       link.href = `/api/portal/exports/${encodeURIComponent(file.id)}/download`
@@ -105,7 +116,7 @@ export function ReviewTab({ round, list, reload }: RecruitmentTabProps) {
     ...(isBoard && round.status !== 'OPEN' ? [{ label: 'Mở đợt tuyển mới', icon: 'add', to: roundDialogLink('new', null, params) }] : []),
   ]
   const menu = (items: ActionItem[]) => <ActionMenu compact label="Việc khác với đợt tuyển" items={items} />
-  const moveProps = { roundId: round.id, applications: chosen, onDone: done, onClose: () => setDialog(null), onReload: reload }
+  const moveProps = { roundId: round.id, applications: chosen, onDone: moved, onClose: () => setDialog(null), onReload: reload }
 
   return (
     <>
@@ -124,7 +135,7 @@ export function ReviewTab({ round, list, reload }: RecruitmentTabProps) {
       />
       <div className="mb-3 flex items-center gap-2 md:hidden">
         <div className="min-w-0 flex-1 [&_label]:w-full [&_select]:flex-1">
-          <FilterSelect label="Bước của đơn" value={current.key} onChange={(key) => setPicked(key as ColumnKey)}>
+          <FilterSelect label="Bước của đơn" value={current.key} onChange={pickColumn} className={outlinedSelect}>
             {columns.map((column) => (
               <option key={column.key} value={column.key}>
                 {column.label} {column.items.length + column.invited.length}
@@ -141,6 +152,7 @@ export function ReviewTab({ round, list, reload }: RecruitmentTabProps) {
           <FilterSelect
             label="Ban"
             value={departmentId}
+            className={outlinedSelect}
             onChange={(id) => {
               const next = new URLSearchParams(params)
               if (id) next.set('dept', id)
@@ -170,11 +182,17 @@ export function ReviewTab({ round, list, reload }: RecruitmentTabProps) {
 
       <AsyncState
         loading={false}
-        empty={onBoard.length + invited.length === 0 && (filtered || list.total === 0)}
+        empty={onBoard.length + invited.length === 0 && offBoard.length === 0 && (filtered || list.total === 0)}
         filtered={filtered}
         emptyText={query ? `Không thấy đơn nào khớp “${query}”` : departmentId ? 'Ban này chưa có đơn nào' : 'Đợt này chưa có đơn nào'}
         emptyNote={filtered ? 'Bạn thử tên khác hoặc xem mọi ban nhé.' : round.importedStats ? 'Đợt này nhập tay theo báo cáo năm, web chỉ giữ số liệu.' : round.status === 'OPEN' ? 'Bạn chép link nộp đơn rồi gửi cho các bạn sinh viên nhé.' : undefined}
       >
+        {offBoard.length > 0 && (
+          <div className="admin-note !font-normal !text-ink">
+            <p className="font-bold">{query ? `Có ${offBoard.length} đơn khớp mà không nằm trên bảng:` : `Có ${offBoard.length} đơn đã xong nên không còn trên bảng:`}</p>
+            <OffBoardList roundId={round.id} items={offBoard} />
+          </div>
+        )}
         <div className="grid items-start gap-3 md:grid-cols-2 lg:grid-cols-4">
           {columns.map(({ key, label, edge, items, invited: waiting }) => (
             <Column
@@ -200,7 +218,14 @@ export function ReviewTab({ round, list, reload }: RecruitmentTabProps) {
                     siblings={items.map(({ id }) => id)}
                     viewerId={user?.id}
                     selected={selection.has(item.id)}
-                    onToggle={canSelect(key) ? () => selection.toggle(item.id) : undefined}
+                    onToggle={
+                      canSelect(key)
+                        ? () => {
+                            setPicked(key)
+                            selection.toggle(item.id)
+                          }
+                        : undefined
+                    }
                   />
                 )),
               ]}
@@ -256,25 +281,14 @@ export function ReviewTab({ round, list, reload }: RecruitmentTabProps) {
           applications={chosen}
           decision={dialog === 'reject' ? 'REJECT' : undefined}
           resultsTo={recruitmentPath(params, 'results')}
-          onDone={() => done([])}
+          onDone={moved}
           onClose={() => setDialog(null)}
           onReload={reload}
         />
       )}
       {dialog === 'withdrawn' && (
         <AdminModal narrow title="Đơn đã rút" onClose={() => setDialog(null)}>
-          <ul className="divide-y divide-[#d5dde8] px-1">
-            {withdrawn.map((item) => (
-              <li key={item.id} className="flex flex-wrap items-baseline justify-between gap-x-4 py-2.5">
-                <Link to={`/admin/recruitment/${round.id}/applications/${item.id}`} className="font-bold text-apc-blue hover:underline">
-                  {item.applicantName}
-                </Link>
-                <span className="text-muted">
-                  {applicationSummary(item)}, nộp {dayLabel(item.submittedAt)}
-                </span>
-              </li>
-            ))}
-          </ul>
+          <OffBoardList roundId={round.id} items={withdrawn} />
         </AdminModal>
       )}
     </>

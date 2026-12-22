@@ -51,14 +51,17 @@ function Profile({ member }: { member: DirectoryProfile }) {
         <Photo key={member.id} name={member.fullName} src={member.avatarUrl} />
         <div className="bg-ink px-5 pb-5 pt-4 text-paper max-sm:px-4 max-sm:pt-3.5">
           <h1 className="font-display text-[34px] font-extrabold leading-[1.05] [overflow-wrap:anywhere] max-sm:text-[28px]">{member.fullName}</h1>
-          <p className="text-[17px] font-extrabold text-apc-gold-soft">{memberTitle(member)}</p>
+          <p className="text-[17px] font-extrabold text-apc-gold-soft">
+            {memberTitle(member)}
+            <span className="sm:hidden">{[cohort, member.className && `lớp ${member.className}`].filter(Boolean).map((item) => `, ${item}`)}</span>
+          </p>
           {jobUrl && (
             <a href={jobUrl} target="_blank" rel="noreferrer" className="tap inline-flex min-h-8 items-center font-extrabold underline">
               Mô tả công việc
             </a>
           )}
           {(cohort || member.className) && (
-            <p className="mt-2 flex flex-wrap gap-[7px]">
+            <p className="mt-2 flex flex-wrap gap-[7px] max-sm:hidden">
               {cohort && <span className={TAG_BLUE}>{cohort}</span>}
               {member.className && <span className={TAG_BLUE}>Lớp {member.className}</span>}
             </p>
@@ -76,8 +79,11 @@ function Profile({ member }: { member: DirectoryProfile }) {
                 <span className="sr-only"> (mở tab mới)</span>
               </a>
               <p className="mt-2.5 flex items-center gap-2 text-[15px] text-apc-blue-pale">
-                <Icon name="call" className="text-[19px]" />
-                {phoneText(member.zaloPhone ?? '')}, bạn ấy chia sẻ với cả CLB
+                <Icon name="call" className="text-[19px] max-sm:hidden" />
+                <span>
+                  <span className="sm:hidden">Zalo </span>
+                  {phoneText(member.zaloPhone ?? '')}, bạn ấy chia sẻ với cả CLB
+                </span>
               </p>
             </>
           ) : (

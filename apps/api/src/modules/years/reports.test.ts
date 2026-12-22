@@ -274,6 +274,11 @@ describe('đánh giá học kỳ', () => {
     expect(levels).toEqual({ [users.manager.id]: 'LOW', [users.member.id]: 'STEADY', [users.other.id]: 'STEADY' })
   })
 
+  it('quản lý ban không tạo được năm học mới khi điền mức cho một năm chưa có ai', async () => {
+    expect((await call('manager', 'POST', `${reviews(1, EMPTY)}/fill`, {})).json()).toEqual({ count: 0 })
+    expect(await db.clubYear.count({ where: { startYear: EMPTY } })).toBe(0)
+  })
+
   it('cấp giấy khen: bấm lại không cấp thêm, đổi lý do thì cấp lại cùng mã, thôi khen thì thu hồi', async () => {
     const issue = (user: UserKey = 'board', payload?: Record<string, unknown>) => call(user, 'POST', `${reviews(1)}/certificates`, payload)
     const reviewOf = async (user: UserKey) => (await list(user)).items.find((item) => item.id === users.member.id)!.review!

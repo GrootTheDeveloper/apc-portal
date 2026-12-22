@@ -28,6 +28,7 @@ import { exportsRoutes } from './modules/exports/routes.js'
 import { documentsRoutes } from './modules/documents/routes.js'
 import { lookupRoutes } from './modules/lookup/routes.js'
 import { followUpRoutes } from './modules/members/follow-ups.routes.js'
+import { handoverRoutes } from './modules/handover/routes.js'
 import { memberRoutes } from './modules/members/routes.js'
 import { noticeRoutes } from './modules/notices/routes.js'
 import { departmentRoutes } from './modules/department/routes.js'
@@ -42,6 +43,7 @@ import { recruitmentRoutes } from './modules/recruitment/routes.js'
 import { searchRoutes } from './modules/search/routes.js'
 import { seoRoutes } from './modules/seo/routes.js'
 import { websiteRoutes } from './modules/website/routes.js'
+import { sharedAssetRoutes } from './modules/shared-assets/routes.js'
 import { yearRoutes } from './modules/years/routes.js'
 import { systemRoutes } from './modules/system/routes.js'
 
@@ -122,6 +124,8 @@ export function buildApp(config: AppConfig, deps: AppDeps = {}) {
   app.register(exportsRoutes({ storage }))
   app.register(overviewRoutes)
   app.register(yearRoutes({ storage }))
+  app.register(handoverRoutes({ storage }))
+  app.register(sharedAssetRoutes)
   app.register(privacyRoutes({ storage }))
   app.register(cardRoutes(config))
   app.register(certificateRoutes(config))

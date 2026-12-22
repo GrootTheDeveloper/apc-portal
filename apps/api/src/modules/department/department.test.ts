@@ -109,6 +109,19 @@ describe('GET /portal/department', () => {
     expect(response.json().departments.length).toBeGreaterThanOrEqual(2)
   })
 
+  it('người trong ban khớp với danh bạ: có bạn đang tạm nghỉ, không có tài khoản bị khóa hay cựu thành viên', async () => {
+    const names = async () => (await call('memberB', 'GET', '/portal/department')).json().members.map((member: { fullName: string }) => member.fullName)
+    const before = await names()
+    const states = [{ memberStatus: 'PAUSED' }, { status: 'LOCKED' }, { memberStatus: 'ALUMNI' }] as const
+    const added = await Promise.all(
+      states.map((state, index) =>
+        db.user.create({ data: { username: `dep-st${index}-${tag}`, email: `dep-st${index}-${tag}@test.local`, passwordHash: 'x', fullName: `Trạng thái ${index}`, departmentId: deptB, status: 'ACTIVE', ...state } }),
+      ),
+    )
+    userIds.push(...added.map((user) => user.id))
+    expect((await names()).filter((name: string) => !before.includes(name))).toEqual(['Trạng thái 0'])
+  })
+
   it('từ chối: thành viên ban khác hỏi ban ngoài phạm vi nhận 404', async () => {
     expect((await call('memberB', 'GET', `/portal/department?departmentId=${deptA}`)).statusCode).toBe(404)
     expect((await call('managerA', 'GET', `/portal/department?departmentId=${deptB}`)).statusCode).toBe(404)
@@ -120,8 +133,8 @@ describe('GET /portal/department', () => {
     expect(response.json()).toEqual({ department: null, departments: [] })
   })
 
-  it('họp ban sắp tới là buổi nội bộ gần nhất chưa xong, không lấy buổi công khai, buổi nháp hay buổi đã qua', async () => {
-    const mk = (key: string, hours: number, fields: { audience?: 'PUBLIC' | 'DEPARTMENT'; status?: 'PUBLISHED' | 'DRAFT' } = {}) =>
+  it('họp ban sắp tới là buổi nội bộ gần nhất chưa xong, không lấy buổi công khai, buổi nháp, buổi đang hoãn hay buổi đã qua', async () => {
+    const mk = (key: string, hours: number, fields: { audience?: 'PUBLIC' | 'DEPARTMENT'; status?: 'PUBLISHED' | 'DRAFT'; postponedAt?: Date } = {}) =>
       db.event.create({
         data: {
           title: `Buổi ${key}`, slug: `ev-${key}-${tag}`, description: 'x', eventType: 'Khác', status: 'PUBLISHED', audience: 'DEPARTMENT',
@@ -130,7 +143,7 @@ describe('GET /portal/department', () => {
         },
       })
     expect((await call('memberA', 'GET', '/portal/department')).json().nextMeeting).toBeNull()
-    await Promise.all([mk('qua', -48), mk('cong-khai', 1, { audience: 'PUBLIC' }), mk('nhap', 2, { status: 'DRAFT' }), mk('xa', 72), mk('gan', 24)])
+    await Promise.all([mk('qua', -48), mk('cong-khai', 1, { audience: 'PUBLIC' }), mk('nhap', 2, { status: 'DRAFT' }), mk('hoan', 3, { postponedAt: new Date() }), mk('xa', 72), mk('gan', 24)])
     expect((await call('memberA', 'GET', '/portal/department')).json().nextMeeting.title).toBe('Buổi gan')
     expect((await call('board', 'GET', `/portal/department?departmentId=${deptA}`)).json().nextMeeting.title).toBe('Buổi gan')
   })
@@ -179,6 +192,12 @@ describe('việc của ban', () => {
     expect((await call('memberA', 'POST', `/portal/department/tasks/${id}/archive`)).statusCode).toBe(403)
     expect((await call('memberB', 'POST', `/portal/department/tasks/${id}/done`, { done: true })).statusCode).toBe(404)
     expect((await call('memberB', 'POST', `/portal/department/tasks/${id}/archive`)).statusCode).toBe(404)
+    // Cùng một câu với mã không tồn tại, để không dò được việc của ban khác.
+    for (const step of ['done', 'archive']) {
+      const theirs = await call('memberB', 'POST', `/portal/department/tasks/${id}/${step}`, { done: true })
+      const missing = await call('memberB', 'POST', `/portal/department/tasks/khong-co/${step}`, { done: true })
+      expect(theirs.json()).toEqual(missing.json())
+    }
     await call('managerA', 'POST', `/portal/department/tasks/${id}/archive`)
     expect((await call('managerA', 'POST', `/portal/department/tasks/${id}/archive`)).statusCode).toBe(404)
   })

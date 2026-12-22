@@ -16,27 +16,11 @@ import { effectiveRoleWindow } from '../accounts/privileged.js'
 import { audit, AUDIT_ACTIONS, AuditCategory, AuditResult } from '../audit/service.js'
 import { fieldError, passwordString } from './password-policy.js'
 import { denied } from './rbac.js'
-import {
-  auditFailedAttempt,
-  clearAttempts,
-  countAttempt,
-  failureReason,
-  lockedOut,
-  refundAttempt,
-  requirePassword,
-  twoFactorStep,
-} from './service.js'
+import { auditFailure, clearAttempts, giveBackAttempt, requirePassword, startAttempt, twoFactorStep } from './service.js'
 import { markSessionTwoFactorVerified } from './session.js'
 
 const ALREADY_ENABLED = 'Tài khoản này đã bật xác minh 2 bước rồi.'
 const WRONG_CODE = 'Mã chưa đúng hoặc đã đổi. Bạn nhập lại 6 số đang hiện trong ứng dụng nhé.'
-
-/** Chỉ người giữ (hoặc đang chờ nhận) vai Ban Chủ nhiệm, Kỹ thuật mới bật được (docs/02 §8.2). */
-async function assertMayEnroll(userId: string, request: FastifyRequest) {
-  if ((await twoFactorStep(userId, false, new Date())) !== 'setup') {
-    throw await denied(request, forbidden('Xác minh 2 bước hiện chỉ dành cho Ban Chủ nhiệm và Kỹ thuật.'))
-  }
-}
 
 export const setupTwoFactorSchema = z.object({
   password: passwordString(1024).pipe(z.string().min(1, 'Bạn nhập mật khẩu đang dùng nhé.')),
@@ -49,6 +33,13 @@ export const confirmTwoFactorSchema = z.object({
 export const verifyTwoFactorSchema = z.object({
   code: z.string().trim().min(6, 'Bạn nhập mã 6 số hoặc mã dự phòng nhé.').max(32),
 })
+
+/** Chỉ người giữ (hoặc đang chờ nhận) vai Ban Chủ nhiệm, Kỹ thuật mới bật được (docs/02 §8.2). */
+async function requireSetupStep(userId: string, request: FastifyRequest) {
+  if ((await twoFactorStep(userId, false, new Date())) !== 'setup') {
+    throw await denied(request, forbidden('Xác minh 2 bước hiện chỉ dành cho Ban Chủ nhiệm và Kỹ thuật.'))
+  }
+}
 
 /**
  * Bước 1: Xác minh lại mật khẩu và khởi tạo secret TOTP cùng mã QR (FLOW-27).
@@ -65,8 +56,8 @@ export async function initiateTwoFactorSetup(
   })
 
   if (user.totpEnabledAt) throw conflict(ALREADY_ENABLED)
-  await assertMayEnroll(userId, request)
-  await requirePassword(user, password, 'password', new Date(), { actor: request, action: AUDIT_ACTIONS.AUTH_TWO_FACTOR_SETUP })
+  await requireSetupStep(userId, request)
+  await requirePassword(request, AUDIT_ACTIONS.AUTH_TWO_FACTOR_SETUP, user, password, 'password')
 
   // Sinh secret mới ngẫu nhiên bằng CSPRNG
   const secretInstance = new OTPAuth.Secret({ size: 20 })
@@ -116,14 +107,9 @@ export async function confirmTwoFactorSetup(
   })
 
   if (user.totpEnabledAt) throw conflict(ALREADY_ENABLED)
-  // Kiểm lại vai: có thể đã bị gỡ sau khi quét mã.
-  await assertMayEnroll(userId, request)
+  // Kiểm lại vai: có thể vừa bị thu hồi giữa lúc quét mã và lúc nhập mã.
+  await requireSetupStep(userId, request)
   if (!user.totpSecret) throw conflict('Bạn quét mã trước rồi mới nhập 6 số nhé.')
-  const attempt = await countAttempt(userId, new Date())
-  if (attempt === null) {
-    await auditFailedAttempt(request, AUDIT_ACTIONS.AUTH_TWO_FACTOR_SETUP, userId, 'Tài khoản đang bị chặn tạm thời')
-    throw lockedOut()
-  }
 
   const base32Secret = decryptTotpSecret(user.totpSecret, config.TOTP_ENCRYPTION_KEY)
   const totp = new OTPAuth.TOTP({
@@ -135,12 +121,14 @@ export async function confirmTwoFactorSetup(
     secret: OTPAuth.Secret.fromBase32(base32Secret),
   })
 
+  const attempt = await startAttempt(request, AUDIT_ACTIONS.AUTH_TWO_FACTOR_SETUP, userId)
   const delta = totp.validate({ token: code, window: 1 })
   if (delta === null) {
-    await auditFailedAttempt(request, AUDIT_ACTIONS.AUTH_TWO_FACTOR_SETUP, userId, failureReason('Mã 6 số khi bật xác minh 2 bước không đúng', attempt))
+    await auditFailure(request, AUDIT_ACTIONS.AUTH_TWO_FACTOR_SETUP, userId, 'Mã 6 số chưa đúng', attempt.locked)
     throw fieldError('code', WRONG_CODE)
   }
-  await clearAttempts(userId)
+  // Mã đúng thì không phải lượt sai, kể cả khi lượt này về sau và nhận 409.
+  await giveBackAttempt(userId, attempt)
 
   const timeStep = BigInt(Math.floor(Date.now() / 1000 / 30) + delta)
   const recoveryCodes = generateRecoveryCodes(10)
@@ -152,6 +140,8 @@ export async function confirmTwoFactorSetup(
       data: {
         totpEnabledAt: new Date(),
         totpLastTimeStep: timeStep,
+        failedLoginAttempts: 0,
+        lockoutUntil: null,
       },
     })
     // Bấm hai lần hoặc hai tab: lượt sau không được thay bộ mã dự phòng mà lượt trước vừa đưa ra.
@@ -198,7 +188,7 @@ export async function confirmTwoFactorSetup(
         targetId: userId,
         category: AuditCategory.SECURITY,
         result: AuditResult.SUCCESS,
-        reason: 'Thiết lập xác thực 2 lớp TOTP thành công',
+        reason: 'Đã bật xác minh 2 bước',
       },
       tx,
     )
@@ -211,7 +201,7 @@ export async function confirmTwoFactorSetup(
 /**
  * Xác thực 2 lớp khi đăng nhập: nhận mã TOTP 6 số hoặc mã khôi phục. Sai mã trả 422 gắn vào ô `code`, không trả
  * 401: web coi mọi 401 là phiên đã hết và đưa về trang đăng nhập.
- * Sai 5 lần thì khóa theo tài khoản, chung bộ đếm với mật khẩu, nên đổi IP cũng không dò tiếp được (SEC-05).
+ * Sai 5 lần thì khóa theo tài khoản, chung bộ đếm với mật khẩu (`startAttempt`).
  */
 export async function verifyTwoFactorChallenge(
   sessionId: string,
@@ -222,18 +212,18 @@ export async function verifyTwoFactorChallenge(
 ) {
   const user = await db.user.findUniqueOrThrow({
     where: { id: userId },
-    select: { username: true, totpSecret: true, totpEnabledAt: true },
+    select: {
+      id: true,
+      username: true,
+      totpSecret: true,
+      totpEnabledAt: true,
+    },
   })
 
   if (!user.totpSecret || !user.totpEnabledAt) {
     throw conflict('Tài khoản này chưa bật xác minh 2 bước.')
   }
-  const failed = (reason: string) => auditFailedAttempt(request, AUDIT_ACTIONS.AUTH_TWO_FACTOR_VERIFY, userId, reason)
-  const attempt = await countAttempt(userId, new Date())
-  if (attempt === null) {
-    await failed('Tài khoản đang bị chặn tạm thời')
-    throw lockedOut()
-  }
+  const attempt = await startAttempt(request, AUDIT_ACTIONS.AUTH_TWO_FACTOR_VERIFY, userId)
 
   const trimmed = codeOrRecovery.trim()
   const isSixDigitOtp = /^\d{6}$/.test(trimmed)
@@ -252,7 +242,7 @@ export async function verifyTwoFactorChallenge(
 
     const delta = totp.validate({ token: trimmed, window: 1 })
     if (delta === null) {
-      await failed(failureReason('Mã TOTP 6 số không hợp lệ', attempt))
+      await auditFailure(request, AUDIT_ACTIONS.AUTH_TWO_FACTOR_VERIFY, userId, 'Mã 6 số chưa đúng', attempt.locked)
       throw fieldError('code', WRONG_CODE)
     }
 
@@ -263,9 +253,9 @@ export async function verifyTwoFactorChallenge(
       data: { totpLastTimeStep: timeStep, failedLoginAttempts: 0, lockoutUntil: null },
     })
     if (claimed.count === 0) {
-      // Mã đúng thì không phải là dò, vd vào hai máy trong cùng 30 giây.
-      await refundAttempt(userId)
-      await failed('Mã TOTP đã được sử dụng trước đó (chống replay)')
+      // Mã đúng, chỉ là đã dùng (vào hai máy trong 30 giây, gửi lại): không phải dò mã nên không tính lượt sai.
+      await giveBackAttempt(userId, attempt)
+      await auditFailure(request, AUDIT_ACTIONS.AUTH_TWO_FACTOR_VERIFY, userId, 'Mã 6 số này đã được dùng trước đó')
       throw fieldError('code', 'Mã này vừa được dùng rồi. Bạn đợi ứng dụng đổi sang mã mới rồi nhập nhé.')
     }
 
@@ -277,10 +267,10 @@ export async function verifyTwoFactorChallenge(
       targetId: userId,
       category: AuditCategory.SECURITY,
       result: AuditResult.SUCCESS,
-      reason: 'Xác thực TOTP 6 số thành công',
+      reason: 'Đã nhập đúng mã 6 số',
     })
 
-    return { success: true, method: 'totp', requireRegenerate: false }
+    return
   }
 
   // Xác thực bằng mã khôi phục (Recovery Code)
@@ -291,7 +281,7 @@ export async function verifyTwoFactorChallenge(
   })
 
   if (used.count === 0) {
-    await failed(failureReason('Mã khôi phục không hợp lệ hoặc đã sử dụng', attempt))
+    await auditFailure(request, AUDIT_ACTIONS.AUTH_TWO_FACTOR_VERIFY, userId, 'Mã dự phòng chưa đúng hoặc đã dùng rồi', attempt.locked)
     throw fieldError('code', 'Mã dự phòng chưa đúng hoặc đã dùng rồi. Bạn thử mã khác nhé.')
   }
 
@@ -306,11 +296,17 @@ export async function verifyTwoFactorChallenge(
     targetId: userId,
     category: AuditCategory.SECURITY,
     result: AuditResult.SUCCESS,
-    reason: 'Đăng nhập thành công bằng mã khôi phục một lần',
+    reason: 'Đã đăng nhập bằng mã dự phòng dùng một lần',
   })
+}
 
-  // Theo FLOW-27: Sử dụng mã khôi phục xong bắt buộc phải tạo lại bộ mã mới
-  return { success: true, method: 'recovery_code', requireRegenerate: true }
+/** Khối "Xác minh 2 bước" ở trang bảo mật: bật từ khi nào, còn mấy mã dự phòng. */
+export async function twoFactorStatus(userId: string) {
+  const { totpEnabledAt, _count } = await db.user.findUniqueOrThrow({
+    where: { id: userId },
+    select: { totpEnabledAt: true, _count: { select: { recoveryCodes: { where: { usedAt: null } } } } },
+  })
+  return { enabledAt: totpEnabledAt, unusedRecoveryCodes: _count.recoveryCodes }
 }
 
 /**
@@ -331,13 +327,14 @@ export async function regenerateRecoveryCodes(
     throw conflict('Tài khoản này chưa bật xác minh 2 bước.')
   }
 
-  await requirePassword(user, password, 'password', new Date(), { actor: request, action: AUDIT_ACTIONS.AUTH_TWO_FACTOR_RESET })
+  await requirePassword(request, AUDIT_ACTIONS.AUTH_TWO_FACTOR_RESET, user, password, 'password')
 
   const newCodes = generateRecoveryCodes(10)
 
   await db.$transaction(async (tx) => {
-    // Xóa bộ mã cũ và tạo bộ mã mới. Khóa dòng của người dùng trước: hai lệnh chạy cùng lúc thì chỉ bộ sau còn dùng được.
+    // Khóa dòng người dùng để hai lệnh cùng lúc chạy lần lượt, nếu không sẽ còn lại hai bộ mã cùng dùng được.
     await tx.$queryRaw`SELECT id FROM users WHERE id = ${userId} FOR UPDATE`
+    // Xóa bộ mã cũ và tạo bộ mã mới
     await tx.twoFactorRecoveryCode.deleteMany({ where: { userId } })
     for (const rawCode of newCodes) {
       await tx.twoFactorRecoveryCode.create({
@@ -356,7 +353,7 @@ export async function regenerateRecoveryCodes(
         targetId: userId,
         category: AuditCategory.SECURITY,
         result: AuditResult.SUCCESS,
-        reason: 'Tạo lại bộ 10 mã khôi phục mới',
+        reason: 'Đã tạo lại bộ 10 mã dự phòng mới',
       },
       tx,
     )

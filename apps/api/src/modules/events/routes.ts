@@ -11,7 +11,7 @@ import { requireAuth, requireRole, requireScope, currentUser } from '../auth/rba
 import type { FileStorage } from '../files/storage.js'
 import { registerAttendanceRoutes } from './attendance.routes.js'
 import { registerCheckInRoutes } from './checkIn.routes.js'
-import { registerContestRoutes } from './contest.routes.js'
+import { registerContestRoutes, registerPublicContestRoutes } from './contest.routes.js'
 import { getEventNotices, markNoticed, postponeEvent, repeatEvent, requestPublish, restoreEvent } from './lifecycle.service.js'
 import { getPortalEvent, listPortalEvents } from './member-events.service.js'
 import { registerPrepRoutes } from './prep.routes.js'
@@ -29,6 +29,8 @@ import {
   publishEvent,
   registerGuest,
   registerMember,
+  setContestPublicName,
+  updateContestRegistration,
   updateEvent,
 } from './service.js'
 import { exportEventRegistrations, listEventRegistrations, listRegistrationEmails } from './registrations.service.js'
@@ -104,6 +106,19 @@ export function eventsRoutes(config: AppConfig, deps: { storage: FileStorage }) 
       { preHandler: [limitPerSourceIp, guestAttempts.limit] },
       guestAttempts.wrap(async (request) => cancelGuestRegistration(request.body)),
     )
+
+    /** Thí sinh tự sửa thông tin, và cho hoặc thôi cho hiện tên ở trang cuộc thi. */
+    app.post(
+      '/public/event-registrations/update',
+      { preHandler: [limitPerSourceIp, guestAttempts.limit] },
+      guestAttempts.wrap(async (request) => updateContestRegistration(request.body)),
+    )
+    app.post(
+      '/public/event-registrations/public-name',
+      { preHandler: [limitPerSourceIp, guestAttempts.limit] },
+      guestAttempts.wrap(async (request) => setContestPublicName(request.body)),
+    )
+    registerPublicContestRoutes(app)
 
     // ─── PORTAL: THÀNH VIÊN (E5) ───────────────────────────────────────────
     // Thành viên đã đăng nhập (requireAuth — tài khoản chờ kích hoạt bị chặn 403). Phạm vi xem lọc

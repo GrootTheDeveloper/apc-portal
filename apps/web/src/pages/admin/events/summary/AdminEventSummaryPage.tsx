@@ -199,7 +199,7 @@ function NextSteps({ id, summary, reload }: { id: string; summary: EventSummary;
     try {
       await work()
     } catch (caught) {
-      toast(caught instanceof ApiError ? caught.message : 'Tụi mình chưa làm được, bạn thử lại nhé.')
+      toast(caught instanceof ApiError ? caught.message : 'Tụi mình chưa làm được việc này. Bạn thử lại giúp nhé.')
     } finally {
       setPending(null)
     }

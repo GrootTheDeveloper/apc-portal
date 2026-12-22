@@ -2,15 +2,7 @@ import type { ExportStatusValue } from '../components/ExportStatus'
 import { MEMBER_STATUS_LABEL, type MemberStatus } from '../pages/admin/members/members.types'
 import { daysUntil } from './vnTime'
 
-// Kiểu và nhãn của yêu cầu về dữ liệu cá nhân và đồng ý công khai, dùng cho trang thành viên và quản trị.
-
-export type ConsentPurpose = 'PUBLIC_NAME' | 'PUBLIC_PHOTO' | 'PUBLIC_PROFILE'
-
-export const PURPOSE_LABEL: Record<ConsentPurpose, { title: string }> = {
-  PUBLIC_NAME: { title: 'Tên' },
-  PUBLIC_PHOTO: { title: 'Ảnh' },
-  PUBLIC_PROFILE: { title: 'Thông tin hồ sơ' },
-}
+// Kiểu và nhãn của yêu cầu về dữ liệu cá nhân, dùng cho trang thành viên và quản trị.
 
 /** Thành viên tự gửi được mọi loại trừ STOP_CONTACT, loại này Ban Chủ nhiệm ghi giúp người ngoài CLB. */
 export type DataRequestType = 'EXPORT' | 'CORRECTION' | 'DELETION' | 'STOP_CONTACT' | 'PHOTO_REMOVAL'
@@ -62,7 +54,7 @@ export const TYPE_LABEL: Record<DataRequestType, string> = {
 export const SCOPE_LABEL: Record<DataScope, string> = {
   PROFILE: 'Tài khoản và hồ sơ thành viên',
   ACTIVITY: 'Sự kiện, điểm danh và dự án tham gia',
-  RECRUITMENT: 'Hồ sơ ứng tuyển',
+  RECRUITMENT: 'Đơn tuyển',
   CONSENT: 'Các lần đồng ý và thu hồi',
 }
 

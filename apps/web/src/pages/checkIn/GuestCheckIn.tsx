@@ -273,7 +273,7 @@ function GuestPresent({ result: { event, name, checkedInAt, registrationCode, gu
           {!registrationCode && `Mã của bạn nằm trong email giữ chỗ, bạn dùng mã đó để ${guestCertificate ? 'lấy giấy' : 'xem lại vé'} nhé.`}
         </p>
         {registrationCode && <p className="select-all whitespace-nowrap font-display text-[27px] font-extrabold leading-[1.05]">{formatCode(registrationCode)}</p>}
-        <Link to="/events/registration-lookup" className={`inline-flex min-h-11 items-center ${authLinkClass}`}>
+        <Link to="/lookup" className={`inline-flex min-h-11 items-center ${authLinkClass}`}>
           {guestCertificate ? 'Lấy giấy sau buổi' : 'Xem lại vé'}
         </Link>
       </div>

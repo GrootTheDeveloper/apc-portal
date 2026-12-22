@@ -17,10 +17,10 @@ import { EVENT_TYPES } from '../../events/types'
 import { monthLabel, type Plan, planMonths, type PlanProgram } from './plan'
 
 type DialogProps = { onClose: () => void; onDone: (message: string) => void }
-type FormErrors = ReturnType<typeof useFormErrors>
+export type FormErrors = ReturnType<typeof useFormErrors>
 
 /** Dòng báo chung của form; dữ liệu vừa bị người khác đổi thì kèm nút tải lại. */
-function FormMessage({ errors, onReload }: { errors: FormErrors; onReload?: () => void }) {
+export function FormMessage({ errors, onReload }: { errors: FormErrors; onReload?: () => void }) {
   if (!errors.message) return null
   return (
     <div role="alert" className="admin-note admin-note-red">
@@ -416,7 +416,7 @@ export function PlanFileDialog({ year, ...props }: DialogProps & { year: number 
     <YearFileDialog
       {...props}
       title="Thêm tệp kế hoạch"
-      note="Tệp được cất ở mục Tài liệu, quản lý ban và Ban Chủ nhiệm mở được. Khi có bản mới, bạn cập nhật ở đó nhé."
+      note="Tệp được cất ở mục Tài liệu, trưởng ban và Ban Chủ nhiệm mở được. Khi có bản mới, bạn cập nhật ở đó nhé."
       success="Đã thêm tệp kế hoạch"
       document={{ category: 'Biên bản và văn bản', allowedRoles: ['DEPARTMENT_MANAGER', 'BOARD'], reason: `Kế hoạch năm học ${yearLabel(year)}` }}
       attach={(planDocumentId) => api(`/admin/years/${year}`, { method: 'PATCH', body: { planDocumentId } })}

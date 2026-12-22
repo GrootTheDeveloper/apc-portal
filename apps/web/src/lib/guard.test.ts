@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 
-import { ADMIN_ROLES, guardRedirect, type Me, ownersText, type RoleGrant, whoText } from './auth'
+import { ADMIN_ROLES, guardRedirect, type Me, ownersText, portalHome, type RoleGrant, roleTitle, whoText } from './auth'
 
 const person = (overrides: Partial<Me> = {}, roles: RoleGrant[] = []): Me => ({
   id: 'u',
@@ -44,11 +44,26 @@ describe('guardRedirect — thứ tự kiểm tra Sitemap §11.1', () => {
   })
 })
 
+describe('cựu thành viên', () => {
+  const alumna = person({ alumni: true })
+  it('chỉ mở được trang có ghi alumni, và về thẳng trang của mình', () => {
+    expect(guardRedirect(alumna, { roles: ['MEMBER'] })).toEqual({ action: 'forbidden' })
+    expect(guardRedirect(alumna, { roles: ['MEMBER'], alumni: true })).toEqual({ action: 'allow' })
+    expect(portalHome(alumna)).toBe('/portal/alumni')
+    expect(portalHome(person())).toBe('/portal/feed')
+  })
+  it('vẫn phải đổi mật khẩu tạm trước, và được gọi đúng tên', () => {
+    expect(guardRedirect({ ...alumna, mustChangePassword: true }, { alumni: true })).toEqual({ action: 'redirect', to: '/account/activate' })
+    expect(roleTitle(alumna)).toBe('Cựu thành viên')
+    expect(whoText(alumna)).toContain('cựu thành viên')
+  })
+})
+
 describe('màn không vào được', () => {
   it('nói trang của ai theo đúng các vai mở được', () => {
     expect(ownersText(['BOARD'])).toBe('Ban Chủ nhiệm')
     expect(ownersText(['DEPARTMENT_MANAGER', 'BOARD'])).toBe('Ban Chủ nhiệm và trưởng ban')
-    expect(ownersText(ADMIN_ROLES)).toBe('Ban Chủ nhiệm, trưởng ban và người phụ trách kỹ thuật')
+    expect(ownersText(ADMIN_ROLES)).toBe('Ban Chủ nhiệm, trưởng ban và người giữ quyền kỹ thuật')
   })
 
   it('nói bạn đang là ai, tên ban luôn có một chữ Ban', () => {
@@ -58,6 +73,6 @@ describe('màn không vào được', () => {
       expect(whoText(person({ departmentName }))).toBe('Bạn đang là thành viên Ban Chuyên môn.')
       expect(whoText(person({ departmentName }, [{ role: 'DEPARTMENT_MANAGER', departmentId: 'a' }]))).toBe('Bạn đang là trưởng ban Chuyên môn.')
     }
-    expect(whoText(person({}, [{ role: 'TECH_ADMIN', departmentId: null }]))).toBe('Bạn đang là người phụ trách kỹ thuật.')
+    expect(whoText(person({}, [{ role: 'TECH_ADMIN', departmentId: null }]))).toBe('Bạn đang giữ quyền kỹ thuật.')
   })
 })

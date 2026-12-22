@@ -22,13 +22,13 @@ export async function exportMyData(request: FastifyRequest) {
   const { id } = currentUser(request)
   const { password } = selfExportSchema.parse(request.body)
   const now = new Date()
-  const user = await db.user.findUniqueOrThrow({ where: { id }, select: { id: true, passwordHash: true, lockoutUntil: true } })
-  await requirePassword(user, password, 'password', now)
+  const user = await db.user.findUniqueOrThrow({ where: { id }, select: { id: true, passwordHash: true } })
+  await requirePassword(request, AUDIT_ACTIONS.DATA_SELF_EXPORT, user, password, 'password', now)
 
   await db.$transaction(async (tx) => {
     // Khóa rồi mới đếm, để bấm nhiều lần cùng lúc không vượt giới hạn.
     await lockUser(tx, id)
-    const used = await tx.auditLog.count({ where: { actorId: id, action: AUDIT_ACTIONS.DATA_SELF_EXPORT, createdAt: { gte: startOfVnDay(now) } } })
+    const used = await tx.auditLog.count({ where: { actorId: id, action: AUDIT_ACTIONS.DATA_SELF_EXPORT, result: 'SUCCESS', createdAt: { gte: startOfVnDay(now) } } })
     if (used >= DAILY_LIMIT) throw rateLimited(`Hôm nay bạn đã tải đủ ${DAILY_LIMIT} lần, mai bạn quay lại giúp tụi mình nhé.`)
     await audit(
       request,

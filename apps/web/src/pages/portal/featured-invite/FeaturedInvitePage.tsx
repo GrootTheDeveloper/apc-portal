@@ -113,18 +113,19 @@ function Invite({ card, onAnswer }: { card: MyCard; onAnswer: (yes: boolean) => 
           {error}
         </p>
       )}
-      <div className="mt-5">
+      {/* Hàng nút dính đáy trên điện thoại cao hai nút. */}
+      <div className="mt-5 max-sm:pb-12">
         <StickyAction>
-          <Button type="button" className={`${KEY} sm:!shadow-[0_4px_0_#9A2A16]`} disabled={pending} onClick={() => void answer(level)}>
-            <Icon name="check" className="text-[21px]" />
-            Đồng ý, hiện lên web
-          </Button>
+          <div className="grid gap-1 sm:gap-2">
+            <Button type="button" className={`${KEY} sm:!shadow-[0_4px_0_#9A2A16]`} disabled={pending} onClick={() => void answer(level)}>
+              <Icon name="check" className="text-[21px]" />
+              {pending ? 'Đang gửi' : 'Đồng ý, hiện lên web'}
+            </Button>
+            <Button type="button" variant="text" disabled={pending} onClick={() => void answer('DECLINE')}>
+              Không, cảm ơn
+            </Button>
+          </div>
         </StickyAction>
-      </div>
-      <div className="mt-2 text-center">
-        <Button type="button" variant="text" disabled={pending} onClick={() => void answer('DECLINE')}>
-          Không, cảm ơn
-        </Button>
       </div>
     </>
   )

@@ -37,6 +37,20 @@ export async function ensureShareCode(userId: string) {
   return (await db.user.findUniqueOrThrow({ where: { id: userId }, select: { shareCode: true } })).shareCode!
 }
 
+/** Như `ensureShareCode` cho cả danh sách: một câu lệnh cho mọi người còn thiếu mã, người khác vừa sinh trước thì giữ mã của họ. */
+export async function ensureShareCodes(users: { id: string; shareCode: string | null }[]) {
+  const codes = new Map(users.flatMap((user) => (user.shareCode ? [[user.id, user.shareCode] as const] : [])))
+  const missing = users.filter((user) => !user.shareCode).map((user) => user.id)
+  if (missing.length === 0) return codes
+  await db.$executeRaw`
+    UPDATE users SET "shareCode" = fresh.code
+    FROM unnest(${missing}::text[], ${missing.map(() => newShareCode())}::text[]) AS fresh(id, code)
+    WHERE users.id = fresh.id AND users."shareCode" IS NULL`
+  const filled = await db.user.findMany({ where: { id: { in: missing } }, select: { id: true, shareCode: true } })
+  for (const user of filled) codes.set(user.id, user.shareCode!)
+  return codes
+}
+
 export const avatarPath = (code: string) => `/api/public/members/${code}/avatar`
 export const alumniPhotoPath = (cardId: string) => `/api/public/members/alumni/${cardId}/photo`
 
@@ -114,18 +128,17 @@ async function consentedMembers(extra: Prisma.UserWhereInput = {}, now = new Dat
       faceCard: { select: { order: true, label: true, link: true } },
     },
   })
+  const codes = await ensureShareCodes(rows)
   const consentedAt = new Map(ids.map((id, index) => [id, index]))
   const shown = rows.map((row) => row.id)
   const [photos, profiles] = await Promise.all([consentedSubjects('PUBLIC_PHOTO', shown), consentedSubjects('PUBLIC_PROFILE', shown)])
-  return Promise.all(
-    rows
-      .map((row) => ({ row, rank: [...faceRank(row), consentedAt.get(row.id)!] }))
-      .sort((a, b) => compareRank(a.rank, b.rank))
-      .map(async ({ row }) => {
-        const shareCode = row.shareCode ?? (await ensureShareCode(row.id))
-        return { ...row, shareCode, photo: row.avatarUrl && photos.has(row.id) ? avatarPath(shareCode) : null, hasProfile: profiles.has(row.id) }
-      }),
-  )
+  return rows
+    .map((row) => ({ row, rank: [...faceRank(row), consentedAt.get(row.id)!] }))
+    .sort((a, b) => compareRank(a.rank, b.rank))
+    .map(({ row }) => {
+      const shareCode = codes.get(row.id)!
+      return { ...row, shareCode, photo: row.avatarUrl && photos.has(row.id) ? avatarPath(shareCode) : null, hasProfile: profiles.has(row.id) }
+    })
 }
 type Consented = Awaited<ReturnType<typeof consentedMembers>>[number]
 
@@ -268,7 +281,7 @@ const PEERS_SHOWN = 3
 export async function getPublicProfile(rawInput: unknown) {
   const { code } = byCodeSchema.parse(rawInput)
   const [person] = await consentedMembers({ shareCode: code })
-  if (!person) throw notFound('Không tìm thấy hồ sơ.')
+  if (!person) throw notFound('Tụi mình không tìm thấy hồ sơ này.')
 
   const alumnus = isFormer(person)
   const departmentId = person.departmentId ?? ''
@@ -308,7 +321,7 @@ export async function publicMemberAvatar(context: FilesContext, reply: FastifyRe
   const user = await db.user.findFirst({ where: { shareCode: code, ...reachable }, select: { id: true, avatarUrl: true } })
   const key = (purpose: 'PUBLIC_NAME' | 'PUBLIC_PHOTO') => ({ subjectType: 'USER', subjectId: user?.id ?? '', purpose }) as const
   if (!user?.avatarUrl || !(await hasActiveConsent(key('PUBLIC_NAME'))) || !(await hasActiveConsent(key('PUBLIC_PHOTO')))) {
-    throw notFound('Không tìm thấy ảnh.')
+    throw notFound('Tụi mình không tìm thấy ảnh này.')
   }
   // avatarUrl lưu dạng `/api/portal/files/<id>`; id tệp là đoạn cuối.
   const id = user.avatarUrl.split('/').pop() ?? ''
@@ -328,6 +341,6 @@ export async function publicAlumniPhoto(context: FilesContext, reply: FastifyRep
         select: { purpose: true },
       })
     : []
-  if (!card || granted.length < 2) throw notFound('Không tìm thấy ảnh.')
+  if (!card || granted.length < 2) throw notFound('Tụi mình không tìm thấy ảnh này.')
   return sendStoredFile(context, reply, { id: card.photoFileId!, purpose: 'AVATAR', visibility: 'INTERNAL' }, imageCache)
 }

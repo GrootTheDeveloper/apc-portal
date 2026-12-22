@@ -64,7 +64,7 @@ function summariesOf(values: EventFormValues, owner: string | undefined): Record
     cover: values.coverImageUrl ? 'Đã có ảnh' : `Chưa có ảnh, đang dùng bìa ${values.eventType}`,
     people: capitalize([owner, values.contactPoint ? `hỏi ${values.contactPoint}` : 'chưa có người trả lời câu hỏi'].filter(Boolean).join(', ')),
     before: capitalize(before.filter(Boolean).join(', ')),
-    seats: needsNoSeat(values) ? 'Khỏi giữ chỗ' : `Mở tới ${until}, ${values.questions.length ? `${values.questions.length} câu hỏi thêm` : 'chưa có câu hỏi thêm'}`,
+    seats: needsNoSeat(values) ? 'Không cần giữ chỗ' : `Mở tới ${until}, ${values.questions.length ? `${values.questions.length} câu hỏi thêm` : 'chưa có câu hỏi thêm'}`,
     after: `Hỏi cảm nhận: ${values.surveyEnabled ? 'bật' : 'tắt'}. Giấy cho khách: ${values.guestCertificate ? 'bật' : 'tắt'}`,
     series: values.seriesName || 'Không thuộc chuỗi nào',
     partner: values.partnerName || 'Chưa có đơn vị nào',
@@ -277,19 +277,19 @@ function OptionsForm({ values: initial, departments, group = 'people', errors: g
               'how_to_reg',
               'Giữ chỗ',
               needsNoSeat(values) ? (
-                <p className="text-muted">Buổi nội bộ không ghi số chỗ thì ai cũng tới được, khỏi giữ chỗ. Muốn mọi người giữ chỗ trước, bạn quay lại điền ô Số chỗ nhé.</p>
+                <p className="text-muted">Khi buổi nội bộ chưa ghi số chỗ, ai cũng tới được mà không cần giữ chỗ. Nếu muốn mọi người giữ chỗ trước, bạn quay lại điền ô Số chỗ nhé.</p>
               ) : (
                 <>
                   <div className="grid items-start gap-2.5 sm:grid-cols-2">
                     <label className={labelClass}>
                       <span>
-                        Bắt đầu nhận <Optional>trống là nhận ngay</Optional>
+                        Bắt đầu nhận <Optional>để trống thì nhận ngay</Optional>
                       </span>
                       <input type="datetime-local" {...text('registrationOpensAt')} />
                     </label>
                     <label className={labelClass}>
                       <span>
-                        Nhận tới <Optional>trống là tới {isContest(values) && values.qualifierDate ? 'giờ sơ loại' : 'giờ bắt đầu'}</Optional>
+                        Nhận tới <Optional>để trống thì nhận tới {isContest(values) && values.qualifierDate ? 'giờ sơ loại' : 'giờ bắt đầu'}</Optional>
                       </span>
                       <input type="datetime-local" {...text('registrationClosesAt')} />
                       <FieldError messages={messagesOf('registrationClosesAt')} />

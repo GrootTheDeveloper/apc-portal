@@ -22,7 +22,7 @@ app.addHook('onRequest', async (request) => {
 let departmentId: string
 const userIds: string[] = []
 
-const call = (user: 'me' | 'other' | null, method: 'GET' | 'POST', url: string, payload?: object) =>
+const call = (user: 'me' | 'other' | null, method: 'GET' | 'POST' | 'PUT', url: string, payload?: object) =>
   app.inject({
     method,
     url,
@@ -60,9 +60,9 @@ async function makeUser(key: 'me' | 'other') {
 async function openCard(user: 'me' | 'other') {
   const response = await call(user, 'GET', '/portal/me/card')
   expect(response.statusCode).toBe(200)
-  return response.json<{ shareUrl: string; qrSvg: string }>()
+  return response.json<{ shareUrl: string | null; qrSvg: string | null }>()
 }
-const codeOf = (shareUrl: string) => shareUrl.split('/m/')[1]!
+const codeOf = (shareUrl: string | null) => shareUrl!.split('/m/')[1]!
 
 beforeAll(async () => {
   await app.ready()
@@ -73,6 +73,7 @@ beforeAll(async () => {
 
 afterAll(async () => {
   await db.consentRecord.deleteMany({ where: { subjectId: { in: userIds } } })
+  await db.faceCard.deleteMany({ where: { userId: { in: userIds } } })
   await db.auditLog.deleteMany({ where: { actorId: { in: userIds } } })
   await db.userRole.deleteMany({ where: { userId: { in: userIds } } })
   await db.user.deleteMany({ where: { id: { in: userIds } } })
@@ -81,11 +82,23 @@ afterAll(async () => {
 })
 
 describe('GET /portal/me/card', () => {
-  it('trả thẻ kèm QR, giữ nguyên mã giữa hai lần mở', async () => {
+  it('trang đang ẩn thì chưa có mã QR và xem thẻ không ghi gì', async () => {
+    expect(await openCard('me')).toMatchObject({ shareCode: null, shareUrl: null, qrSvg: null })
+    expect((await db.user.findUniqueOrThrow({ where: { id: users.me.id } })).shareCode).toBeNull()
+  })
+
+  it('bật trang thì có mã QR, giữ nguyên mã giữa hai lần mở, tắt rồi bật lại vẫn mã cũ', async () => {
+    const setLevel = (level: string) => call('me', 'PUT', '/portal/privacy/consents', { level })
+    expect((await setLevel('NAME_PHOTO')).statusCode).toBe(200)
     const first = await openCard('me')
     expect(first.shareUrl).toMatch(/^http:\/\/localhost:5173\/m\/[\w-]{10}$/)
-    expect(first.qrSvg.startsWith('<svg')).toBe(true)
+    expect(first.qrSvg).toMatch(/^<svg/)
     expect((await openCard('me')).shareUrl).toBe(first.shareUrl)
+    await setLevel('OFF')
+    expect((await openCard('me')).qrSvg).toBeNull()
+    await setLevel('NAME_PHOTO')
+    expect((await openCard('me')).shareUrl).toBe(first.shareUrl)
+    await setLevel('OFF')
   })
 
   it('không có MSSV, cho biết vai và khách đang thấy gì', async () => {

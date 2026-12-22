@@ -26,7 +26,7 @@ const REQUIRED: Partial<Record<ImportField, string>> = { applicantName: 'Họ v�
 const problem = (path: string, message: string) => new z.ZodError([{ code: 'custom', path: [path], message, input: undefined }])
 
 function readTable(text: string) {
-  const [headers, ...rows] = readCsv(text) ?? []
+  const [headers, ...rows] = readCsv(text)
   if (!headers) throw problem('text', 'Tụi mình chưa đọc được bảng này. Bạn thử lưu lại tệp ở dạng CSV UTF-8, hoặc dán thẳng từ Excel nhé.')
   if (headers.length < 2) throw problem('text', 'Dòng đầu cần có tên các cột. Bạn kiểm tra lại tệp giúp tụi mình nhé.')
   if (rows.length === 0) throw problem('text', 'Tệp này chưa có đơn nào.')

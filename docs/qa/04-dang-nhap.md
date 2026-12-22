@@ -93,8 +93,8 @@
 | 2 | Đăng nhập bằng `member.a` | Hiện trang "Trang này của Ban Chủ nhiệm…", kèm dòng "Bạn đang là thành viên…" và nút Về Bảng tin |
 | 3 | Bấm ảnh đại diện, chọn **Đăng xuất** | Về trang chủ, thanh menu hiện lại nút **Đăng nhập** |
 | 4 | Mở lại http://localhost:5173/admin | Chuyển tới trang đăng nhập |
-| 5 | Đăng nhập bằng `board.pending` | Chuyển tới trang thiết lập xác minh 2 bước `/account/setup-two-factor` |
-| 6 | Không thiết lập, mở http://localhost:5173/portal | Vẫn quay về trang thiết lập, chưa vào được khu thành viên (RP-13) |
+| 5 | Đăng nhập bằng `board.pending@example.com` | Chuyển tới trang Xác minh 2 bước `/account/setup-two-factor` (vai trò chưa thiết lập 2 lớp) |
+| 6 | Không thiết lập, mở http://localhost:5173/portal rồi /admin | Vẫn quay về trang thiết lập, chưa vào được khu thành viên hay quản trị (RP-13) |
 
 | Ngày chạy | Người chạy | Kết quả | Issue |
 | --- | --- | --- | --- |

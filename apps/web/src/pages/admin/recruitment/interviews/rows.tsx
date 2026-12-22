@@ -17,7 +17,7 @@ const FIRST_WAITING = 8
 export function WaitingColumn({ items, onSchedule }: { items: ApplicationListItem[]; onSchedule: (id: string) => void }) {
   const [open, setOpen] = useState(false)
   return (
-    <section aria-labelledby="no-interview" className="rounded-xl bg-soft p-2.5">
+    <section aria-labelledby="no-interview" className="rounded-xl bg-soft p-2">
       <h2 id="no-interview" className="mb-2 flex items-center justify-between px-1 font-display text-[18px] font-bold leading-tight">
         Chưa có lịch <span>{items.length}</span>
       </h2>
@@ -26,7 +26,7 @@ export function WaitingColumn({ items, onSchedule }: { items: ApplicationListIte
       ) : (
         <ul className="grid gap-1.5">
           {(open ? items : items.slice(0, FIRST_WAITING)).map((item) => (
-            <li key={item.id} className="flex items-center gap-2.5 rounded-[10px] bg-paper px-2.5 py-1.5">
+            <li key={item.id} className="flex items-center gap-2 rounded-[10px] bg-paper px-2 py-1.5">
               <PersonAvatar name={item.applicantName} size={34} />
               <div className="min-w-0 flex-1 leading-snug">
                 <p className="font-extrabold [overflow-wrap:anywhere]">{item.applicantName}</p>

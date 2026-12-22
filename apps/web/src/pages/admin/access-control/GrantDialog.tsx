@@ -81,7 +81,7 @@ export function GrantDialog({ role, place: initialPlace, data, viewerId, onClose
         result.kind === 'decision'
           ? 'Đã gửi yêu cầu, đang chờ người thứ hai duyệt'
           : result.status === 'PENDING'
-            ? `Đã giao vai cho ${name}, bạn ấy bật 2 bước xong là dùng được`
+            ? `Đã giao vai cho ${name}. Sau khi bật xác minh 2 bước, bạn ấy sẽ dùng được vai này`
             : `Đã giao vai cho ${name}`,
       )
       onChanged()
@@ -160,7 +160,7 @@ export function GrantDialog({ role, place: initialPlace, data, viewerId, onClose
             </p>
           )}
           {person && role !== 'DEPARTMENT_MANAGER' && !person.twoFactorEnabled && (
-            <p className="admin-note !mb-0">{givenName(person.fullName)} chưa bật xác minh 2 bước. Web sẽ nhắc bạn ấy bật ở lần đăng nhập tới, bật xong thì vai mới dùng được.</p>
+            <p className="admin-note !mb-0">{givenName(person.fullName)} chưa bật xác minh 2 bước. Web sẽ nhắc bạn ấy bật ở lần đăng nhập tới, sau khi bật xong bạn ấy sẽ dùng được vai này.</p>
           )}
 
           <label className={labelClass}>

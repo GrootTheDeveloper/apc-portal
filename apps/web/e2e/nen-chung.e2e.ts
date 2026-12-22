@@ -279,7 +279,7 @@ test('hai người cùng soạn: người lưu sau được báo và tải lại
   await expect(summary).toBeVisible()
   await call(board, 'PATCH', `/admin/content/posts/${post.id}`, { summary: 'Người kia viết', updatedAt: post.updatedAt })
   await summary.fill('Mình viết')
-  await expect(board.getByRole('alert')).toContainText('Có người vừa sửa bản này.')
+  await expect(board.getByRole('alert')).toContainText('Có người vừa sửa bản này, bạn tải lại để xem bản mới nhé.')
   board.once('dialog', (dialog) => void dialog.accept())
   await board.getByRole('button', { name: 'Tải lại' }).click()
   await expect(summary).toHaveValue('Người kia viết')
@@ -439,6 +439,10 @@ test('xét đơn: ghi chú tự lưu, hẹn phỏng vấn không làm mất ch�
   await note.fill('Nói chuyện tốt, hợp ban')
   await expect(modal.getByRole('alert')).toContainText('Bản của người khác')
   await expect(note).toHaveValue('Nói chuyện tốt, hợp ban')
+  // Chưa chọn bản nào thì nút khác cũng không đè được lên bản của người kia.
+  await modal.getByRole('button', { name: 'Hẹn phỏng vấn' }).click()
+  await expect(modal.getByRole('button', { name: 'Giữ bản của mình' })).toBeEnabled()
+  expect((await call<{ internalNote: string }>(board, 'GET', `${path}/${id}`)).internalNote).toBe('Bản của người khác')
   await modal.getByRole('button', { name: 'Giữ bản của mình' }).click()
   await expect(modal.getByText('Đã tự lưu, bạn sửa lần cuối')).toBeVisible()
 
@@ -457,6 +461,7 @@ test('xét đơn: ghi chú tự lưu, hẹn phỏng vấn không làm mất ch�
   const opened = board.waitForResponse((response) => response.url().endsWith('/status') && response.request().method() === 'POST')
   await modal.getByRole('button', { name: 'Đơn sau' }).click()
   await expect(board.getByRole('dialog', { name: 'Ứng Viên Hai' }).getByText('2/2')).toBeVisible()
+  await expect(board.getByRole('button', { name: 'Đơn trước' })).toBeFocused()
   await opened
   await board.keyboard.press('Escape')
   await expect(board).toHaveURL(new RegExp(`/admin/recruitment\\?roundId=${round.id}$`))
@@ -469,6 +474,11 @@ test('xét đơn: ghi chú tự lưu, hẹn phỏng vấn không làm mất ch�
   await board.getByRole('dialog', { name: 'Chốt kết quả cho Ứng Viên Hai' }).getByRole('button', { name: 'Chốt kết quả' }).click()
   await board.getByRole('dialog', { name: 'Đã ghi kết quả 1 bạn' }).getByRole('button', { name: 'Tiếp tục xét đơn' }).click()
   await expect(column('Đang xem').getByRole('listitem')).toHaveCount(0)
+  // Đơn đã ra khỏi bảng vẫn tìm được, gõ không dấu cũng ra.
+  await board.getByLabel('Tìm theo tên, MSSV').fill('ung vien hai')
+  await expect(board.getByText('Có 1 đơn khớp mà không nằm trên bảng:')).toBeVisible()
+  await expect(board.getByRole('link', { name: 'Ứng Viên Hai' })).toBeVisible()
+  await board.getByLabel('Tìm theo tên, MSSV').fill('')
 
   // Điện thoại: một cột một lúc, không tràn ngang.
   await board.setViewportSize({ width: 390, height: 780 })

@@ -26,6 +26,8 @@ export function CheckInBox({ eventId, live, online, onDone }: CheckInBoxProps) {
     } catch (caught) {
       setError(caught instanceof ApiError ? caught.message : 'Tụi mình chưa ghi được. Bạn thử lại giúp nhé.')
       setPending(false)
+      // Buổi vừa chốt hay vừa hoãn: lấy tình trạng mới để trang đổi theo.
+      if (caught instanceof ApiError && caught.status === 409) onDone()
     }
   }
 

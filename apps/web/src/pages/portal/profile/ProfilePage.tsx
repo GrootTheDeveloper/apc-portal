@@ -7,10 +7,9 @@ import { Icon } from '../../../components/Icon'
 import { PersonAvatar } from '../../../components/PersonAvatar'
 import { useApi } from '../../../hooks/useApi'
 import { useAuth } from '../../../hooks/useAuth'
-import { myTitle } from '../../../layouts/myProfile'
+import { myTitle, usePresentThisYear } from '../../../layouts/myProfile'
 import { safeHttpUrl } from '../../../lib/content'
 import { PROFILE_EDIT } from '../../../lib/menu'
-import { type ActivityResponse, presentThisYear } from '../activity/activity'
 import { departmentLabel } from '../feed/text'
 import { Block, ProjectRows, ROW, SkillPills } from '../members/MemberBits'
 import { cohortLabel, phoneText } from '../members/types'
@@ -63,11 +62,6 @@ function Profile({ profile }: { profile: ProfileData }) {
           </Link>
         </div>
       </section>
-      {profile.avatarProcessing && (
-        <p role="status" className="mt-3 rounded-xl bg-apc-gold-pale px-4 py-2.5 font-bold">
-          Ảnh mới của bạn đang được kiểm tra an toàn, xong là tự hiện ở đây.
-        </p>
-      )}
 
       {/* Điện thoại xếp một cột: Liên hệ lên trước Dự án. */}
       <div className="mt-6 grid items-start gap-x-[34px] gap-y-6 max-sm:mt-4 lg:grid-cols-[minmax(0,1fr)_380px]">
@@ -83,7 +77,7 @@ function Profile({ profile }: { profile: ProfileData }) {
             )}
           </Block>
           <Block title="Kỹ năng" className="min-w-0">
-            {profile.skills.length > 0 ? <SkillPills items={profile.skills} /> : <p className="text-muted">Bạn chưa chọn kỹ năng nào. Có kỹ năng thì mọi người trong CLB dễ tìm thấy bạn hơn.</p>}
+            {profile.skills.length > 0 ? <SkillPills items={profile.skills} /> : <p className="text-muted">Bạn chưa chọn kỹ năng nào. Khi bạn chọn vài kỹ năng, mọi người trong CLB sẽ dễ tìm thấy bạn hơn.</p>}
           </Block>
           <Block title="Dự án" className="min-w-0 max-lg:order-2">
             {profile.projects.length > 0 ? <ProjectRows projects={profile.projects} linked /> : <p className="text-muted">Khi bạn tham gia một dự án của CLB, dự án sẽ hiện ở đây.</p>}
@@ -95,7 +89,7 @@ function Profile({ profile }: { profile: ProfileData }) {
               <ContactRow
                 icon="chat"
                 title={profile.phoneNumber ? `Zalo ${phoneText(profile.phoneNumber)}` : 'Bạn chưa thêm số Zalo'}
-                note={!profile.phoneNumber ? 'Thêm ở mục Sửa hồ sơ' : profile.showZalo ? 'Cả CLB thấy, đổi ở mục Sửa hồ sơ' : 'Chỉ Ban Chủ nhiệm thấy, đổi ở mục Sửa hồ sơ'}
+                note={!profile.phoneNumber ? 'Bạn thêm ở mục Sửa hồ sơ nhé' : user?.alumni ? 'Chỉ Ban Chủ nhiệm thấy, đổi ở mục Sửa hồ sơ' : profile.showZalo ? 'Cả CLB thấy, đổi ở mục Sửa hồ sơ' : 'Chỉ Ban Chủ nhiệm và trưởng ban của bạn thấy, đổi ở mục Sửa hồ sơ'}
               />
               {link && <ContactRow icon="link" title={linkText(link)} note="Trang riêng của bạn" href={link} />}
             </ul>
@@ -118,7 +112,7 @@ function Profile({ profile }: { profile: ProfileData }) {
 }
 
 const RowLink = ({ to, children }: { to: string; children: ReactNode }) => (
-  <Link to={to} className="inline-flex min-h-11 shrink-0 items-center px-1 font-extrabold text-apc-blue underline">
+  <Link to={to} className="-my-1 inline-flex min-h-11 shrink-0 items-center px-1 font-extrabold text-apc-blue underline">
     {children}
   </Link>
 )
@@ -148,11 +142,11 @@ function ContactRow({ icon, title, note, href }: { icon: string; title: string; 
 
 /** Số buổi có mặt trong năm học; đang tải hoặc lỗi thì vẫn còn đường sang Hành trình. */
 function YearCount() {
-  const { data } = useApi<ActivityResponse>('/portal/me/activity?page=1&pageSize=100')
+  const present = usePresentThisYear()
   return (
     <div className={`${ROW} !py-2`}>
       <Icon name="route" className="text-[24px] text-apc-blue" />
-      <p className="min-w-0 flex-1 font-bold">{data ? `${presentThisYear(data.items)} buổi năm nay` : 'Các buổi đã tham gia'}</p>
+      <p className="min-w-0 flex-1 font-bold">{present !== undefined ? `${present} buổi năm nay` : 'Các buổi đã tham gia'}</p>
       <RowLink to="/portal/journey">Xem Hành trình</RowLink>
     </div>
   )

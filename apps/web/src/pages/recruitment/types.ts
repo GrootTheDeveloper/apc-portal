@@ -117,7 +117,6 @@ export type InterviewSetup = {
 
 type ApplicationCore = {
   id: string
-  profileCode: string
   applicantName: string
   applicantEmail: string
   phoneNumber: string | null
@@ -189,7 +188,7 @@ export type ApplicationDetail = ApplicationCore & {
   /** người sửa ghi chú lần cuối */
   reviewedBy: Person | null
   reviewedAt: string | null
-  convertedUser: (Person & { username: string }) | null
+  convertedUser: Person | null
   convertedAt: string | null
   statusHistories: ApplicationStatusHistoryItem[]
   interviews: (ApplicationInterview<InterviewSheet & InterviewComment & { answers: Record<string, unknown> | null }> & { message: string | null })[]

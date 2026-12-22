@@ -49,7 +49,7 @@ const EMPTY: Record<EventView, string> = {
   upcoming: 'Chưa có buổi nào sắp tới',
   draft: 'Không có bản nháp nào',
   done: 'Chưa có buổi nào đã xong',
-  cancelled: 'Chưa hủy buổi nào',
+  cancelled: 'Chưa có buổi nào bị hủy',
   archived: 'Chưa có buổi nào được lưu trữ',
 }
 

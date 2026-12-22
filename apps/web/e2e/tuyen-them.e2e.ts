@@ -46,7 +46,7 @@ const column = (page: Page, name: string) => page.getByRole('region', { name: ne
 
 test('mời phỏng vấn: nhắn link, bạn ấy mở ra đơn đã điền sẵn, nộp xong thì vào cột Phỏng vấn', async ({ page, context, browser, baseURL }) => {
   await page.goto(board)
-  await page.getByRole('button', { name: 'Mời phỏng vấn' }).click()
+  await page.getByRole('button', { name: 'Phỏng vấn' }).click()
   const dialog = page.getByRole('dialog', { name: 'Mời một bạn phỏng vấn, không cần chờ đơn' })
   await expect(dialog.getByLabel('Họ và tên')).toBeFocused()
   await dialog.getByRole('button', { name: 'Thêm vào Phỏng vấn' }).click()
@@ -97,7 +97,7 @@ test('mời phỏng vấn: nhắn link, bạn ấy mở ra đơn đã điền s�
 
 test('bỏ lời mời đang chờ', async ({ page }) => {
   await page.goto(board)
-  await page.getByRole('button', { name: 'Mời phỏng vấn' }).click()
+  await page.getByRole('button', { name: 'Phỏng vấn' }).click()
   const dialog = page.getByRole('dialog', { name: 'Mời một bạn phỏng vấn, không cần chờ đơn' })
   await dialog.getByLabel('Họ và tên').fill('Bạn Nhầm Số')
   await dialog.getByLabel('Số Zalo').fill('0900 000 113')

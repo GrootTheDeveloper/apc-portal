@@ -5,6 +5,7 @@ import type { ConsentPurpose, Prisma } from '../../db/generated/client.js'
 import { notFound } from '../../lib/errors.js'
 import { type AuthUser, departmentScope } from '../auth/rbac.js'
 import { type ConsentKey, PRIVACY_POLICY_VERSION, PUBLIC_PURPOSES, recordConsent, revokeConsent } from '../consent/service.js'
+import { newShareCode } from '../faces/people.js'
 
 /** Bỏ trống là đồng ý chung; có thì chỉ áp dụng cho dự án này (MEM-12). */
 const projectId = z.string().min(1).max(64).optional()
@@ -84,6 +85,8 @@ async function grant(tx: Prisma.TransactionClient, key: ConsentKey) {
     select: { id: true },
   })
   if (!existing) await recordConsent(tx, key)
+  // Hiện tên là có trang riêng, nên có luôn mã chia sẻ cho trang đó.
+  if (key.purpose === 'PUBLIC_NAME' && !key.targetType) await tx.user.updateMany({ where: { id: key.subjectId, shareCode: null }, data: { shareCode: newShareCode() } })
 }
 
 /** Đặt mức hiện trên web. Tắt đồng ý chung thì tắt luôn đồng ý riêng từng dự án, để không còn hiện ở trang nào. */
@@ -124,7 +127,7 @@ export async function setMyConsent(userId: string, rawInput: unknown) {
     await lockUser(tx, userId)
     if (granted && project) {
       const membership = await tx.projectMember.findUnique({ where: { projectId_userId: { projectId: project, userId } } })
-      if (!membership) throw notFound('Không tìm thấy dự án.')
+      if (!membership) throw notFound('Tụi mình không tìm thấy bạn trong dự án này.')
     }
     if ('level' in input) return applyWebLevel(tx, userId, input.level, project)
     const key: ConsentKey = { subjectType: 'USER', subjectId: userId, purpose: input.purpose, ...(project ? { targetType: 'PROJECT', targetId: project } : {}) }

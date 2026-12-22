@@ -38,7 +38,7 @@ function Sessions({ account }: { account: AccountDetail }) {
     <section className="border-t border-[#d5dde8] py-3">
       <h2 className="font-extrabold">{sessions.length > 0 ? `Đang đăng nhập ở ${sessions.length} máy` : 'Đang không đăng nhập ở máy nào'}</h2>
       <p className="text-muted">
-        {blocked ? `Nhập sai nhiều lần nên đang bị chặn tới ${formatDateTime(lockoutUntil)}.` : `Nhập sai mật khẩu liên tiếp ${failedLoginAttempts} lần.`}
+        {blocked ? `Bạn ấy nhập sai nhiều lần nên tạm chưa đăng nhập được tới ${formatDateTime(lockoutUntil)}.` : `Bạn ấy đã nhập sai mật khẩu ${failedLoginAttempts} lần liên tiếp.`}
       </p>
       <ul>
         {sessions.map((session) => (
@@ -97,7 +97,7 @@ export function AccountDetailPage() {
                 : !account.twoFactorEnabled
                   ? 'Bạn ấy chưa bật 2 bước nên chưa cần đặt lại'
                   : account.status !== 'ACTIVE'
-                    ? 'Bạn mở khóa cho bạn ấy trước rồi gửi duyệt nhé'
+                    ? 'Bạn mở khóa tài khoản trước, rồi gửi duyệt nhé'
                     : 'Dùng khi bạn ấy mất điện thoại. Cần người thứ hai duyệt'
             }
             label="Gửi duyệt"

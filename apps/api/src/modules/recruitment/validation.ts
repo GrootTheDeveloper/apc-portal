@@ -10,20 +10,20 @@ import { lookupInput } from '../lookup/input.js'
 export const RESERVED_SLUGS = ['application-lookup', 'remind', 'new', 'edit', 'preview']
 
 const day = (message: string) => z.string().datetime({ message })
-const milestone = day('Ngày này chưa đúng.').nullable().optional()
+const milestone = day('Ngày này chưa đúng, bạn chọn lại nhé.').nullable().optional()
 
 const roundFields = {
   title: z.string().trim().min(3, 'Tên đợt cần ít nhất 3 ký tự.').max(200, 'Tên đợt tối đa 200 ký tự.'),
   slug: z
     .string()
-    .min(3, 'Slug tối thiểu 3 ký tự')
-    .max(100, 'Slug tối đa 100 ký tự')
-    .regex(/^[a-z0-9-]+$/, 'Slug chỉ gồm chữ thường, số và dấu gạch ngang')
-    .refine((val) => !RESERVED_SLUGS.includes(val), { message: 'Slug này trùng với đường dẫn tĩnh của hệ thống' })
+    .min(3, 'Đường dẫn cần ít nhất 3 ký tự.')
+    .max(100, 'Đường dẫn dài tối đa 100 ký tự.')
+    .regex(/^[a-z0-9-]+$/, 'Đường dẫn chỉ gồm chữ thường không dấu, chữ số và gạch ngang.')
+    .refine((val) => !RESERVED_SLUGS.includes(val), { message: 'Đường dẫn này web đang dùng cho trang khác, bạn chọn đường dẫn khác giúp nhé.' })
     .optional(),
-  description: z.string().min(10, 'Mô tả tối thiểu 10 ký tự').max(5000, 'Mô tả tối đa 5000 ký tự').optional(),
-  audience: z.string().min(5, 'Đối tượng tuyển tối thiểu 5 ký tự').max(1000, 'Đối tượng tối đa 1000 ký tự').optional(),
-  requirements: z.string().min(5, 'Điều kiện ứng tuyển tối thiểu 5 ký tự').max(2000, 'Điều kiện tối đa 2000 ký tự').optional(),
+  description: z.string().min(10, 'Bạn viết phần mô tả ít nhất 10 ký tự nhé.').max(5000, 'Mô tả dài tối đa 5000 ký tự.').optional(),
+  audience: z.string().min(5, 'Bạn viết phần ai nộp được ít nhất 5 ký tự nhé.').max(1000, 'Phần ai nộp được dài tối đa 1000 ký tự.').optional(),
+  requirements: z.string().min(5, 'Bạn viết phần điều kiện ít nhất 5 ký tự nhé.').max(2000, 'Phần điều kiện dài tối đa 2000 ký tự.').optional(),
   opensAt: day('Bạn chọn ngày bắt đầu nhận đơn nhé.'),
   closesAt: day('Bạn chọn ngày cuối nhận đơn nhé.'),
   departmentIds: z.array(z.string()).min(1, 'Bạn chọn ít nhất một ban mở tuyển nhé.'),
@@ -159,31 +159,30 @@ export const AdminApplicationSearchSchema = AdminApplicationQuerySchema.extend({
 export type AdminApplicationSearchInput = z.infer<typeof AdminApplicationSearchSchema>
 
 export const UpdateApplicationReviewSchema = z.object({
-  internalNote: z.string().max(5000, 'Ghi chú tối đa 5000 ký tự').nullable().optional(),
-  updatedAt: z.string().datetime({ message: 'Thời điểm cập nhật không hợp lệ' }),
+  internalNote: z.string().max(5000, 'Ghi chú dài tối đa 5000 ký tự.').nullable().optional(),
+  updatedAt: z.string().datetime({ message: 'Tụi mình chưa rõ bạn đang sửa bản nào. Bạn tải lại trang rồi thử lại nhé.' }),
 })
 export type UpdateApplicationReviewInput = z.infer<typeof UpdateApplicationReviewSchema>
 
 export const ChangeApplicationStatusSchema = z.object({
   status: z.enum(ApplicationStatus),
-  reason: z.string().trim().max(1000, 'Lý do tối đa 1000 ký tự').optional().nullable(),
-  updatedAt: z.string().datetime({ message: 'Thời điểm cập nhật không hợp lệ' }),
+  reason: z.string().trim().max(1000, 'Lý do dài tối đa 1000 ký tự.').optional().nullable(),
+  updatedAt: z.string().datetime({ message: 'Tụi mình chưa rõ bạn đang sửa bản nào. Bạn tải lại trang rồi thử lại nhé.' }),
 }).superRefine((data, ctx) => {
   if (data.status === 'WITHDRAWN' && (!data.reason || data.reason.trim() === '')) {
     ctx.addIssue({
       code: z.ZodIssueCode.custom,
-      message: 'Lý do rút đơn không được để trống khi rút đơn ứng viên',
+      message: 'Bạn ghi lý do rút đơn này giúp tụi mình nhé.',
       path: ['reason'],
     })
   }
 })
 export type ChangeApplicationStatusInput = z.infer<typeof ChangeApplicationStatusSchema>
 
-export const AdminApplicationExportSchema = z.object({
+export const AdminApplicationExportQuerySchema = z.object({
   status: z.enum(ApplicationStatus).optional(),
   departmentId: z.string().optional(),
   search: z.string().trim().optional(),
+  /** đúng những đơn đang hiện trên bảng */
+  ids: z.array(z.string().min(1)).max(200).optional(),
 })
-export type AdminApplicationExportInput = z.infer<typeof AdminApplicationExportSchema>
-export const AdminApplicationExportQuerySchema = AdminApplicationExportSchema
-export type AdminApplicationExportQueryInput = AdminApplicationExportInput

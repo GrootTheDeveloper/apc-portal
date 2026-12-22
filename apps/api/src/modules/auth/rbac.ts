@@ -34,9 +34,9 @@ export type AuthUser = {
   roles: RoleGrant[]
   /** Có khi tài khoản chờ kích hoạt hoặc phải đổi mật khẩu tạm (FLOW-09): chỉ dùng được các API `requireSession`. */
   pendingActivation?: true
-  /** Có khi là cựu thành viên: vẫn đăng nhập được nhưng chỉ dùng được phần của chính mình (`ALUMNI_ROUTES`). */
+  /** Cựu thành viên: chỉ dùng được các API `requireSelf`, không giữ vai trò quản lý nào (docs/02 mục 8.9). */
   alumni?: true
-  /** Có khi phiên còn thiếu bước 2 lớp: chưa nhập mã, hoặc giữ vai đặc quyền mà chưa bật (FLOW-10, RP-13). */
+  /** Có khi phiên mới qua mật khẩu mà còn phải nhập mã hoặc thiết lập 2 lớp (FLOW-10): chỉ dùng được API `requireSession`, `requirePasswordSession`. */
   pendingTwoFactor?: true
 }
 
@@ -75,25 +75,19 @@ export async function denied(request: FastifyRequest, error: AppError): Promise<
 }
 
 /**
- * Những đường cựu thành viên còn dùng được: tài khoản, hồ sơ, hành trình, giấy, thẻ, quyền riêng tư, thông báo của chính
- * mình, và ảnh đại diện. Đường mới mặc định bị chặn, muốn mở thì thêm vào đây.
+ * Người đang đăng nhập, hoặc ghi audit rồi ném 401. Dùng trong preHandler. Còn thiếu bước nào của việc đăng nhập (đổi mật
+ * khẩu tạm, xác minh 2 bước) thì 403, trừ khi route thuộc chính bước đó. Cựu thành viên chỉ qua được khi `allow.alumni`.
  */
-const ALUMNI_ROUTES = /^\/(auth|portal\/(me(?!\/(home|onboarding)$)|certificates|privacy|data-requests|exports|notifications|files))(\/|$)/
-
-/**
- * Người đang đăng nhập, hoặc ghi audit rồi ném 401. Dùng trong preHandler.
- * Tài khoản chưa kích hoạt (FLOW-09 bước 2) hoặc còn thiếu bước 2 lớp (FLOW-10 bước 3) nhận 403, trừ khi route cho qua.
- */
-async function authedUser(request: FastifyRequest, allow: { activation?: true; twoFactor?: true } = {}): Promise<AuthUser> {
+async function authedUser(request: FastifyRequest, allow: { activation?: true; twoFactor?: true; alumni?: true } = {}): Promise<AuthUser> {
   if (!request.user) throw await denied(request, unauthenticated())
   if (request.user.pendingActivation && !allow.activation) {
-    throw await denied(request, forbidden('Bạn cần đổi mật khẩu tạm thời trước khi dùng tài khoản.'))
+    throw await denied(request, forbidden('Bạn đang dùng mật khẩu tạm. Bạn đặt mật khẩu riêng trước rồi dùng tiếp nhé.'))
   }
   if (request.user.pendingTwoFactor && !allow.twoFactor) {
     throw await denied(request, forbidden('Bạn cần xác minh 2 bước trước khi dùng tài khoản.'))
   }
-  if (request.user.alumni && !ALUMNI_ROUTES.test(request.routeOptions?.url ?? '')) {
-    throw await denied(request, forbidden('Phần này dành cho các bạn đang sinh hoạt ở CLB. Bạn vẫn xem được hồ sơ, hành trình và giấy của mình nhé.'))
+  if (request.user.alumni && !allow.alumni) {
+    throw await denied(request, forbidden('Phần này dành cho các bạn đang sinh hoạt ở CLB. Hồ sơ, hành trình và giấy của bạn thì vẫn xem được nhé.'))
   }
   return request.user
 }
@@ -142,22 +136,30 @@ export function assertInScope(user: AuthUser, departmentId: string | null) {
   if (!canAccessDepartment(user, departmentId)) throw notFound()
 }
 
-/** preHandler: bắt buộc đã đăng nhập (401), tài khoản đã kích hoạt và phiên đã qua bước 2 lớp (403). */
+/** preHandler: bắt buộc đã đăng nhập (401), tài khoản đã kích hoạt, phiên đã qua 2 lớp nếu cần và còn sinh hoạt ở CLB (403). */
 export async function requireAuth(request: FastifyRequest) {
   await authedUser(request)
 }
 
-/** preHandler: như `requireAuth` nhưng cho qua phiên còn thiếu bước 2 lớp. Chỉ dành cho các route làm chính bước đó. */
-export async function requireTwoFactorStep(request: FastifyRequest) {
-  await authedUser(request, { twoFactor: true })
+/**
+ * preHandler: như `requireAuth` nhưng cựu thành viên cũng dùng được. Chỉ dành cho API trả dữ liệu của chính người gọi: hồ sơ,
+ * hành trình, giấy, quyền riêng tư, bảo mật (docs/02 mục 8.9). Thêm route thì sửa danh sách trong auth/alumni.test.ts.
+ */
+export async function requireSelf(request: FastifyRequest) {
+  await authedUser(request, { alumni: true })
+}
+
+/** preHandler: đã qua mật khẩu, còn bước 2 lớp cũng được. Chỉ dành cho /auth/two-factor/setup, confirm, verify. */
+export async function requirePasswordSession(request: FastifyRequest) {
+  await authedUser(request, { twoFactor: true, alumni: true })
 }
 
 /**
- * preHandler: chỉ cần có phiên, kể cả tài khoản chưa kích hoạt hoặc chưa qua bước 2 lớp. Chỉ dành cho /auth/me, /auth/logout,
+ * preHandler: chỉ cần có phiên, kể cả tài khoản chưa kích hoạt hay chưa nhập mã 2 lớp. Chỉ dành cho /auth/me, /auth/logout,
  * /auth/activate — mọi API khác dùng `requireAuth`/`requireRole`.
  */
 export async function requireSession(request: FastifyRequest) {
-  await authedUser(request, { activation: true, twoFactor: true })
+  await authedUser(request, { activation: true, twoFactor: true, alumni: true })
 }
 
 /** preHandler: có ít nhất một trong các vai trò (403). Chưa đăng nhập vẫn là 401. */

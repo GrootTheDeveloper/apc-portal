@@ -1,4 +1,4 @@
-import { type FormEvent, useState } from 'react'
+import { type FormEvent, type ReactNode, useState } from 'react'
 import { Link } from 'react-router-dom'
 
 import { AdminModal } from '../../../../components/AdminModal'
@@ -14,9 +14,7 @@ import { dayMonth } from '../../../../lib/when'
 import { shortName } from '../../feed/text'
 import { BUSY_REASONS, busyPhrase, type BusyReason, type MyAttendance } from '../myAttendance'
 
-const errorText = (caught: unknown) => (caught instanceof ApiError ? caught.message : 'Đã có lỗi xảy ra. Bạn thử lại giúp tụi mình nhé.')
-
-const fit = 'w-full sm:w-auto sm:justify-self-start'
+const errorText = (caught: unknown) => (caught instanceof ApiError ? caught.message : 'Tụi mình chưa làm được việc này. Bạn thử lại giúp nhé.')
 
 /** Ai thấy lời báo bận: trưởng ban của buổi, không có thì Ban Chủ nhiệm. */
 function HostLine({ host, children }: { host: MyAttendance['host']; children: string }) {
@@ -31,12 +29,12 @@ function HostLine({ host, children }: { host: MyAttendance['host']; children: st
 }
 
 /** Phần của mình ở một buổi: báo bận trước giờ, báo lại khi bị ghi vắng. Không có gì để làm thì không hiện. */
-export function MyPart({ eventId }: { eventId: string }) {
+export function MyPart({ eventId, canCancel, calendar }: { eventId: string; /** còn hủy chỗ được thì mời hủy để nhường chỗ, không mời báo bận */ canCancel: boolean; /** nút lịch đứng cùng hàng với nút báo bận */ calendar: ReactNode }) {
   const { data, reload } = useApi<MyAttendance>(`/portal/events/${eventId}/my-attendance`)
   const toast = useToast()
   const [asking, setAsking] = useState(false)
   const [pending, setPending] = useState(false)
-  if (!data) return null
+  if (!data) return calendar
 
   async function withdraw() {
     if (pending) return
@@ -52,19 +50,25 @@ export function MyPart({ eventId }: { eventId: string }) {
     }
   }
 
-  const { host, busy, appeal } = data
-  if (!data.canChangeBusy && !busy && !data.canAppeal && !appeal) return null
+  const { host, appeal } = data
+  // Đã điểm danh hay đã chốt rồi thì lời báo bận không còn ai xem nữa.
+  const busy = data.attendanceStatus === 'NOT_MARKED' && !data.canAppeal && !appeal ? data.busy : null
+  const canAsk = data.canChangeBusy && (busy !== null || !canCancel)
+  if (!canAsk && !busy && !data.canAppeal && !appeal) return calendar
   return (
     <section aria-label="Phần của bạn" className="grid gap-2.5">
       {busy && <HostLine host={host}>{`sẽ thấy bạn ${busyPhrase(busy.reason)} khi điểm danh.`}</HostLine>}
-      {data.canChangeBusy && (
-        <Button type="button" variant="outline" className={fit} disabled={pending} onClick={() => (busy ? void withdraw() : setAsking(true))}>
-          <Icon name={busy ? 'undo' : 'event_busy'} className="text-[20px]" />
-          {busy ? 'Đã báo bận. Rút lại' : 'Mình bận buổi này'}
-        </Button>
-      )}
+      <div className={calendar ? 'flex flex-wrap gap-2 [&>button]:flex-1' : 'contents'}>
+        {calendar}
+        {canAsk && (
+          <Button type="button" variant="outline" className={calendar ? '!px-3' : ''} disabled={pending} onClick={() => (busy ? void withdraw() : setAsking(true))}>
+            <Icon name={busy ? 'undo' : 'event_busy'} className="text-[20px]" />
+            {busy ? 'Đã báo bận. Rút lại' : <span>Mình bận{calendar ? <span className="max-lg:hidden"> buổi này</span> : ' buổi này'}</span>}
+          </Button>
+        )}
+      </div>
       {(data.canAppeal || appeal) && (
-        <Link to={`/portal/events/${eventId}/appeal`} className={buttonClass('outline', fit)}>
+        <Link to={`/portal/events/${eventId}/appeal`} className={buttonClass('outline')}>
           {appeal ? 'Xem lời báo bị ghi vắng' : data.attendanceStatus === 'ABSENT' ? 'Bạn có đến nhưng bị ghi vắng?' : 'Bạn có đến mà chưa được ghi tên?'}
         </Link>
       )}

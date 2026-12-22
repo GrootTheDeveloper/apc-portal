@@ -65,7 +65,7 @@ function MemberLogs({ id }: { id: string }) {
   }))
   return (
     <RecordSection icon="history" title="Nhật ký 30 ngày gần nhất" action={<Link to="/admin/audit-logs">Mở trang Nhật ký</Link>}>
-      <AsyncState loading={logs.loading} error={logs.error} empty={!logs.data?.items.length} emptyText="Chưa có thay đổi nào." onRetry={logs.reload}>
+      <AsyncState loading={logs.loading} error={logs.error} empty={!logs.data?.items.length} emptyText="Trong 30 ngày qua chưa có thay đổi nào." onRetry={logs.reload}>
         <RecordTimeline days={days} />
       </AsyncState>
     </RecordSection>
@@ -96,7 +96,7 @@ function EventTable({ title, items, linked }: { title: string; items: Registrati
                   {linked ? <Link to={`/admin/events/${item.event.id}`}>{item.event.title}</Link> : <b>{item.event.title}</b>}
                 </td>
                 <td className="whitespace-nowrap">{formatDateTime(item.event.startAt)}</td>
-                <td>{item.event.location || 'Trực tuyến'}</td>
+                <td>{item.event.location || 'Online'}</td>
                 <td>
                   <span className={`admin-badge ${item.status === 'CANCELLED' ? '' : ATTENDANCE_BADGE[item.attendanceStatus]}`}>
                     {item.status === 'CANCELLED' ? 'Đã hủy chỗ' : item.attendanceStatus === 'NOT_MARKED' && Date.parse(item.event.startAt) > now ? 'Sắp diễn ra' : ATTENDANCE_STATUS_LABEL[item.attendanceStatus]}
@@ -377,7 +377,7 @@ function MemberRecord({ detail, onReload }: { detail: MemberDetail; onReload: ()
                 <Row label="Khoa, ngành">{[profile.faculty, profile.major].filter(Boolean).join(', ')}</Row>
                 {inClub && (
                   <Row label="Người kèm">
-                    {profile.mentor && shortName(profile.mentor.fullName)}
+                    {profile.mentor ? shortName(profile.mentor.fullName) : !canManage && <span className="font-normal text-muted">Chưa có</span>}
                     {canManage && (
                       <>
                         {profile.mentor && ', '}
@@ -489,7 +489,7 @@ export function AdminMemberDetailPage() {
   const member = useApi<MemberDetail>(id ? `/admin/members/${id}` : null)
   return (
     <main>
-      <AsyncState loading={member.loading} error={member.error} empty={!member.data} emptyText="Không tìm thấy thông tin thành viên." onRetry={member.reload}>
+      <AsyncState loading={member.loading} error={member.error} empty={!member.data} emptyText="Tụi mình không tìm thấy bạn này." onRetry={member.reload}>
         {member.data && <MemberRecord key={id} detail={member.data} onReload={member.reload} />}
       </AsyncState>
     </main>

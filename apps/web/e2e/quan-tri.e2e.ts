@@ -12,7 +12,7 @@ test.describe('Quản trị & Phân quyền (docs/qa/06-quan-tri.md)', () => {
     await page.goto('/admin');
 
     // RequireAuth hiện màn Forbidden tại chỗ với lời nói rõ trang của ai, bạn đang là ai
-    await expect(page.getByRole('heading', { name: 'Trang này của Ban Chủ nhiệm, trưởng ban và người phụ trách kỹ thuật' })).toBeVisible();
+    await expect(page.getByRole('heading', { name: 'Trang này của Ban Chủ nhiệm, trưởng ban và người giữ quyền kỹ thuật' })).toBeVisible();
     await expect(page.getByText('Bạn đang là thành viên Ban A.')).toBeVisible();
     await expect(page.getByRole('link', { name: 'Về Bảng tin' })).toBeVisible();
 

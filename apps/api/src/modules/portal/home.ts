@@ -7,8 +7,9 @@ import { endOfVnDay } from '../../lib/vnTime.js'
 import { type AuthUser, canAccessDepartment, hasRole } from '../auth/rbac.js'
 import { recordConsent, revokeConsent } from '../consent/service.js'
 import { seatSelect, toSeat } from '../events/seats.js'
-import { memberVisibleWhere } from '../events/service.js'
+import { memberVisibleWhere, needsNoSeat } from '../events/service.js'
 import { surveyOpenWhere } from '../events/survey.service.js'
+import { myHandover } from '../handover/service.js'
 import { clubGroupUrl } from '../website/settings.js'
 
 // Các thẻ quanh Bảng tin, gộp một lượt gọi để trang chủ của thành viên mở nhanh.
@@ -37,49 +38,68 @@ async function findHosting(user: AuthUser, now: Date) {
         { organizers: { none: { isLead: true } }, OR: [{ createdById: user.id }, { departmentId: { in: managed } }] },
       ],
     },
-    select: { ...briefEvent, departmentId: true, _count: { select: { registrations: { where: { status: 'REGISTERED' } } } } },
+    select: { ...briefEvent, departmentId: true, audience: true, capacity: true, _count: { select: { registrations: { where: { status: 'REGISTERED' } } } } },
     orderBy: [{ startAt: 'asc' }, { id: 'asc' }],
   })
   if (!row) return null
-  const { _count, departmentId, ...event } = row
-  return { ...event, registeredCount: _count.registrations, canManage: canManageEvent(user, departmentId) }
+  const { _count, departmentId, audience, capacity, ...event } = row
+  // Sự kiện khỏi giữ chỗ: dòng có sẵn là lời báo bận hay lượt điểm danh, không phải số bạn đã giữ chỗ.
+  return { ...event, registeredCount: needsNoSeat({ audience, capacity }) ? null : _count.registrations, canManage: canManageEvent(user, departmentId) }
 }
 
 const canManageEvent = (user: AuthUser, departmentId: string | null) =>
   hasRole(user, 'BOARD') || (departmentId !== null && canAccessDepartment(user, departmentId))
 
-/** Việc đang nhận. Việc chụp ảnh thì kèm tên bạn không muốn lên ảnh, chỉ cho người quản lý sự kiện đó. */
+/** Việc tự đánh dấu thì chưa xong là khi dữ liệu của sự kiện chưa có (cùng cách tính với phần Chuẩn bị). */
+const OPEN_AUTO_TASKS: Prisma.DepartmentTaskWhereInput[] = [
+  { auto: 'SHOW_CODE', event: { checkInOpenedAt: null, attendanceFinalizedAt: null } },
+  { auto: 'FINALIZE', event: { attendanceFinalizedAt: null } },
+  { auto: 'RECAP_POST', event: { posts: { none: { status: 'PUBLISHED' } } } },
+  { auto: 'SUBMIT_REPORT', event: { papers: { none: { kind: 'REPORT', status: { not: 'RETURNED' } } } } },
+]
+
+/** Việc đụng tới ảnh: chụp, quay, viết tin tổng kết. Tính cả từ, để "phông cảnh" không bị nhận nhầm. */
+const usesPhotos = ({ title, auto }: { title: string; auto: string | null }) => auto === 'RECAP_POST' || /(?<!\p{L})(ảnh|chụp|quay)(?!\p{L})/iu.test(title.normalize('NFC'))
+
+/** Việc đang nhận. Việc đụng tới ảnh thì kèm tên bạn không muốn lên ảnh, chỉ cho người quản lý sự kiện đó. */
 async function findTasks(user: AuthUser) {
   const rows = await db.departmentTask.findMany({
     where: {
       assigneeId: user.id,
       doneAt: null,
       archivedAt: null,
-      auto: null,
-      OR: [{ eventId: null }, { event: { status: { in: ['DRAFT', 'PUBLISHED', 'ENDED'] } } }],
+      AND: [
+        { OR: [{ eventId: null }, { event: { status: { in: ['DRAFT', 'PUBLISHED', 'ENDED'] } } }] },
+        { OR: [{ auto: null }, ...OPEN_AUTO_TASKS] },
+      ],
     },
-    select: { id: true, title: true, dueAt: true, event: { select: { id: true, title: true, departmentId: true } }, department: { select: { name: true } } },
+    select: { id: true, title: true, dueAt: true, auto: true, event: { select: { id: true, title: true, departmentId: true } }, department: { select: { name: true } } },
     orderBy: [{ dueAt: { sort: 'asc', nulls: 'last' } }, { id: 'asc' }],
-    take: 3,
+    take: 5,
   })
-  const photoEventId = ({ title, event }: (typeof rows)[number]) => (event && /ảnh/i.test(title) && canManageEvent(user, event.departmentId) ? event.id : null)
+  const photoEventId = (row: (typeof rows)[number]) => (row.event && usesPhotos(row) && canManageEvent(user, row.event.departmentId) ? row.event.id : null)
   const noPhoto = await findNoPhoto(rows.flatMap((row) => photoEventId(row) ?? []))
   return rows.map((row) => {
-    const { event, department, ...task } = row
+    const { event, department, auto, ...task } = row
     const eventId = photoEventId(row)
     return {
       ...task,
+      /** việc tự đánh dấu khi làm xong, không có ô để bấm */
+      auto: auto !== null,
       context: event?.title ?? (department && `Ban ${department.name.replace(/^Ban\s+/i, '')}`),
       noPhoto: noPhoto.filter((person) => person.eventId === eventId).map((person) => person.name),
     }
   })
 }
 
-/** Người giữ chỗ đã dặn không lên ảnh, và thành viên chưa đồng ý (chưa trả lời cũng là không). */
+/** Lượt giữ chỗ của người sẽ tới: báo bận thì không tính, trừ khi rốt cuộc vẫn có mặt. */
+const COMING = { status: 'REGISTERED', NOT: { busyReason: { not: null }, attendanceStatus: { not: 'PRESENT' } } } satisfies Prisma.EventRegistrationWhereInput
+
+/** Người sẽ tới đã dặn không lên ảnh, và thành viên chưa đồng ý (chưa trả lời cũng là không). */
 export async function findNoPhoto(eventIds: string[]) {
   if (eventIds.length === 0) return []
   const rows = await db.eventRegistration.findMany({
-    where: { eventId: { in: eventIds }, status: 'REGISTERED', OR: [{ noPhoto: true }, { userId: { not: null } }] },
+    where: { eventId: { in: eventIds }, ...COMING, OR: [{ noPhoto: true }, { userId: { not: null } }] },
     select: { eventId: true, noPhoto: true, userId: true, guestFullName: true, user: { select: { fullName: true } } },
     orderBy: { registeredAt: 'asc' },
   })
@@ -131,14 +151,16 @@ async function findOnboarding(user: AuthUser, now: Date) {
     { key: 'profile' as const, done: Boolean(row.phoneNumber) && Array.isArray(row.skills) && row.skills.length > 0 },
     { key: 'calendar' as const, done: state.steps.includes('calendar') },
   ]
-  if (state.mediaAnswered && steps.every((step) => step.done)) return null
+  // Bật ở trang Quyền riêng tư cũng là đã trả lời.
+  const mediaAnswered = state.mediaAnswered || (await db.consentRecord.count({ where: { subjectType: 'USER', subjectId: user.id, purpose: 'EVENT_MEDIA' } })) > 0
+  if (mediaAnswered && steps.every((step) => step.done)) return null
   const manager = row.department?.roles[0]?.user
   return {
     steps,
     groupUrl,
     /** đã có mặt ở buổi nào chưa */
     attended: row._count.eventRegistrations > 0,
-    mediaAnswered: state.mediaAnswered,
+    mediaAnswered,
     manager: manager && manager.id !== user.id ? toPerson(manager) : null,
     mentor: row.mentor?.status === 'ACTIVE' ? toPerson(row.mentor) : null,
   }
@@ -148,7 +170,7 @@ export async function getHome(user: AuthUser) {
   const now = new Date()
   const recent = new Date(now.getTime() - RECENT)
   const upcomingWhere = { ...memberVisibleWhere(user), status: 'PUBLISHED', postponedAt: null } satisfies Prisma.EventWhereInput
-  const [hosting, next, tasks, upcoming, newMembers, survey, certificate, onboarding] = await Promise.all([
+  const [hosting, next, tasks, upcoming, newMembers, survey, certificate, onboarding, handover] = await Promise.all([
     findHosting(user, now),
     db.event.findFirst({
       where: {
@@ -156,9 +178,9 @@ export async function getHome(user: AuthUser) {
         postponedAt: null,
         startAt: { lte: endOfVnDay(now) },
         endAt: { gt: now },
-        registrations: { some: { userId: user.id, status: 'REGISTERED' } },
+        registrations: { some: { userId: user.id, ...COMING } },
       },
-      select: briefEvent,
+      select: { ...briefEvent, eventType: true },
       orderBy: [{ startAt: 'asc' }, { id: 'asc' }],
     }),
     findTasks(user),
@@ -185,6 +207,7 @@ export async function getHome(user: AuthUser) {
       orderBy: { issuedAt: 'desc' },
     }),
     findOnboarding(user, now),
+    myHandover(user),
   ])
   const ticket = next && next.id !== hosting?.id ? next : null
   return {
@@ -196,6 +219,7 @@ export async function getHome(user: AuthUser) {
     survey: survey?.event ?? null,
     certificate: certificate?.registration ? { id: certificate.id, title: certificate.registration.event.title } : null,
     onboarding,
+    handover,
   }
 }
 

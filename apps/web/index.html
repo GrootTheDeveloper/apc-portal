@@ -5,11 +5,12 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <meta name="description" content="APC Portal - Cộng đồng sinh viên công nghệ cùng học, cùng làm và cùng trưởng thành." />
     <link rel="icon" type="image/png" href="/favicon.png" />
-    <!-- Đặt ở đây thay vì @import trong CSS để phông tải song song với CSS của trang. Icon chỉ xin trục FILL, để trái tim đã thích được tô đặc. -->
+    <!-- Tải trước, chưa áp dụng, để phông không chặn lần vẽ đầu; src/main.tsx mới bật. Icon chỉ xin trục FILL, để trái tim đã thích được tô đặc. -->
+    <script async src="/early.js"></script>
     <link rel="preconnect" href="https://fonts.googleapis.com" />
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
-    <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Baloo+2:wght@600;700;800&family=Nunito:wght@400;600;700;800&family=JetBrains+Mono:wght@500;700&display=swap" />
-    <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:FILL@0..1&display=swap" />
+    <link rel="preload" as="style" href="https://fonts.googleapis.com/css2?family=Baloo+2:wght@600;700;800&family=Nunito:wght@400;600;700;800&family=JetBrains+Mono:wght@500;700&display=swap" />
+    <link rel="preload" as="style" href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:FILL@0..1&display=block" />
     <title>APC Portal - Từ ý tưởng đến sản phẩm thật</title>
   </head>
   <body>

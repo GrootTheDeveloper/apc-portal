@@ -21,10 +21,10 @@ const STEPS: Record<OnboardingStep, { icon: string; title: string; note: string 
   calendar: { icon: 'calendar_add_on', title: 'Đưa lịch vào máy', note: 'Để không lỡ buổi nào' },
 }
 
-type Props = { onboarding: NonNullable<HomeData['onboarding']>; upcoming: SeatEvent[]; onChanged: () => void; className: string }
+type Props = { onboarding: NonNullable<HomeData['onboarding']>; next: HomeData['next']; upcoming: SeatEvent[]; onChanged: () => void; className: string }
 
 /** Lời chào và vài bước đầu cho bạn mới. API thôi trả khi đã đủ bước hoặc quá 30 ngày. */
-export function OnboardingCard({ onboarding, upcoming, onChanged, className }: Props) {
+export function OnboardingCard({ onboarding, next, upcoming, onChanged, className }: Props) {
   const { user } = useAuth()
   const toast = useToast()
   const [pending, setPending] = useState(false)
@@ -91,8 +91,9 @@ export function OnboardingCard({ onboarding, upcoming, onChanged, className }: P
         disabled={pending}
         className={row}
         onClick={() => {
-          if (upcoming.length === 0) return toast('Chưa có buổi nào sắp tới, bạn quay lại sau nhé')
-          downloadIcs(upcoming)
+          const events = next ? [next, ...upcoming] : upcoming
+          if (events.length === 0) return toast('Chưa có buổi nào sắp tới, bạn quay lại sau nhé')
+          downloadIcs(events)
           toast('Đã tải lịch, bạn mở tệp vừa tải để thêm vào máy nhé')
           if (!done) void save({ step: 'calendar' })
         }}

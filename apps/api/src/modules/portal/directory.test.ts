@@ -25,6 +25,7 @@ let memberBId = ''
 let leftMemberId = ''
 let inactiveMemberId = ''
 let alumniId = ''
+let lockedId = ''
 
 const SENSITIVE_EMAIL = `secret-acc-${tag}@test.local`
 const SENSITIVE_CONTACT_EMAIL = `secret-contact-${tag}@test.local`
@@ -134,7 +135,7 @@ beforeAll(async () => {
   deptBId = deptB.id
   createdDeptIds.push(deptAId, deptBId)
 
-  const [viewer, pending, memberA, memberB, leftMember, inactiveMember, alumni] = await Promise.all([
+  const [viewer, pending, memberA, memberB, leftMember, inactiveMember, alumni, locked] = await Promise.all([
     makeUser({ key: 'viewer', fullName: `Người Xem Danh Bạ ${tag}`, departmentId: deptAId }),
     makeUser({
       key: 'pending',
@@ -177,6 +178,7 @@ beforeAll(async () => {
       status: 'INACTIVE',
     }),
     makeUser({ key: 'alumni', fullName: `Đã Ra Trường ${tag}`, departmentId: deptAId, memberStatus: 'ALUMNI' }),
+    makeUser({ key: 'locked', fullName: `Đang Bị Khóa ${tag}`, departmentId: deptAId, status: 'LOCKED' }),
   ])
 
   memberAId = memberA.id
@@ -184,6 +186,7 @@ beforeAll(async () => {
   leftMemberId = leftMember.id
   inactiveMemberId = inactiveMember.id
   alumniId = alumni.id
+  lockedId = locked.id
 
   // Gán thêm vai trò hiệu lực, vai trò đã thu hồi và vai trò quá hạn cho memberA
   await db.userRole.createMany({
@@ -284,11 +287,12 @@ describe('T6: Danh bạ thành viên (/portal/members)', () => {
       expect(roleNames).not.toContain('BOARD')
       expect(roleNames.filter((role: string) => role === 'DEPARTMENT_MANAGER')).toHaveLength(1) // vai ở ban B đã hết hạn
 
-      // Thành viên LEFT và INACTIVE không xuất hiện trong danh bạ
+      // Người đã rời, đã ngừng, cựu thành viên, tài khoản bị khóa không xuất hiện trong danh bạ
       const ids = body.items.map((item: { id: string }) => item.id)
       expect(ids).not.toContain(leftMemberId)
       expect(ids).not.toContain(inactiveMemberId)
       expect(ids).not.toContain(alumniId)
+      expect(ids).not.toContain(lockedId)
     })
 
     it('số Zalo chỉ ra khi chính chủ bật, tắt lại là mất ngay', async () => {
@@ -450,7 +454,7 @@ describe('T6: Danh bạ thành viên (/portal/members)', () => {
       const res = await app.inject({ method: 'GET', url: '/portal/members/skills', cookies: viewerCookies })
       expect(res.statusCode).toBe(200)
       const { items, total, departments } = res.json() as { items: { name: string; count: number }[]; total: number; departments: { id: string; count: number }[] }
-      // Ban A: người xem, chờ kích hoạt, Minh Anh; không tính người đã rời, đã ngừng, cựu thành viên.
+      // Ban A: người xem, chờ kích hoạt, Minh Anh; không tính người đã rời, đã ngừng, bị khóa, cựu thành viên.
       expect(departments.find((item) => item.id === deptAId)?.count).toBe(3)
       expect(departments.find((item) => item.id === deptBId)?.count).toBe(1)
       expect(total).toBeGreaterThanOrEqual(4)
@@ -531,6 +535,7 @@ describe('T6: Danh bạ thành viên (/portal/members)', () => {
 
       const alumniRes = await app.inject({ method: 'GET', url: `/portal/members/${alumniId}`, cookies: viewerCookies })
       expect(alumniRes.statusCode).toBe(404)
+      expect((await app.inject({ method: 'GET', url: `/portal/members/${lockedId}`, cookies: viewerCookies })).statusCode).toBe(404)
     })
   })
 })

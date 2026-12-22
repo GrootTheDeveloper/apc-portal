@@ -55,16 +55,15 @@ export function RecoveryCodesPage() {
   }
 
   const required = user.twoFactor === 'regenerate'
+  const intro = missed
+    ? 'Bạn đã bật xong xác minh 2 bước rồi, chỉ còn thiếu mã dự phòng. Bạn nhập mật khẩu để tụi mình tạo bộ mã nhé.'
+    : required
+      ? 'Bạn vừa đăng nhập bằng mã dự phòng nên bộ mã cũ không dùng được nữa. Bạn nhập mật khẩu để tụi mình tạo bộ mới nhé.'
+      : 'Khi có bộ mới, bộ mã cũ sẽ không dùng được nữa. Bạn nhập mật khẩu để tụi mình tạo nhé.'
   return (
     <AuthScreen>
       <h1 className={`${authTitleClass} text-[30px]`}>{missed ? 'Tạo mã dự phòng' : 'Tạo mã dự phòng mới'}</h1>
-      <p className="mb-5 mt-1.5">
-        {required
-          ? 'Bạn vừa đăng nhập bằng mã dự phòng nên bộ mã cũ không dùng được nữa. Bạn nhập mật khẩu để tụi mình tạo bộ mới nhé.'
-          : missed
-            ? 'Bạn đã bật xong xác minh 2 bước rồi, chỉ còn thiếu mã dự phòng. Bạn nhập mật khẩu để tụi mình tạo bộ mã nhé.'
-            : 'Có bộ mới rồi thì bộ mã cũ không dùng được nữa. Bạn nhập mật khẩu để tụi mình tạo nhé.'}
-      </p>
+      <p className="mb-5 mt-1.5">{intro}</p>
       <form className="flex flex-col gap-4" onSubmit={regenerate} {...errors.form} noValidate aria-busy={sending}>
         <PasswordField
           label="Mật khẩu của bạn"
@@ -81,7 +80,7 @@ export function RecoveryCodesPage() {
       </form>
       {!required && (
         <p className="mt-4 text-center">
-          <Link to="/portal" className={`${authLinkClass} inline-flex min-h-11 items-center`}>
+          <Link to={returnTo} className={`${authLinkClass} inline-flex min-h-11 items-center`}>
             Quay lại Portal
           </Link>
         </p>

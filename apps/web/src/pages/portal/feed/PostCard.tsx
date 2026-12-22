@@ -17,7 +17,7 @@ import { eventLine } from '../../../lib/when'
 import { copyText } from '../../../lib/zalo'
 import { PostDialog } from './PostDialog'
 import { SEAT_LABELS } from './seats'
-import { departmentLabel } from './text'
+import { departmentLabel, shortName } from './text'
 import { timeAgo } from './time'
 import type { FeedAuthor, FeedComment, FeedPost, SeatEvent } from './types'
 
@@ -120,7 +120,7 @@ function EventBlock({ event }: { event: SeatEvent }) {
   )
 }
 
-type Action = { title: string; description: string; confirmLabel: string; cancelLabel: string; danger?: boolean; run: () => Promise<void> }
+type Action = { title: string; description: string; confirmLabel: string; cancelLabel: string; danger?: boolean; commentId?: string; run: () => Promise<void> }
 
 /** `expanded`: xem riêng một bài, hiện đủ bình luận. */
 export function PostCard({ post, onChanged, expanded = false }: { post: FeedPost; onChanged: () => void; expanded?: boolean }) {
@@ -245,10 +245,11 @@ export function PostCard({ post, onChanged, expanded = false }: { post: FeedPost
     },
   }
   const hideComment = (comment: FeedComment): Action => ({
-    title: `Bạn muốn ẩn bình luận của ${comment.author.name}?`,
+    title: `Bạn muốn ẩn bình luận của ${shortName(comment.author.name)}?`,
     description: 'Mọi người sẽ không còn thấy bình luận này nữa, nhưng bạn có thể hiện lại bất cứ lúc nào.',
     confirmLabel: 'Ẩn bình luận',
     cancelLabel: 'Giữ lại bình luận',
+    commentId: comment.id,
     run: async () => {
       await api(`/portal/feed/comments/${comment.id}/hide`, { method: 'POST' })
       // Ẩn bình luận gốc thì các trả lời của nó cũng ẩn theo.
@@ -286,7 +287,7 @@ export function PostCard({ post, onChanged, expanded = false }: { post: FeedPost
   if (post.hidden) {
     return (
       <HiddenRow
-        text={`Bài của ${post.author.name} đã được ẩn: “${post.body.length > 60 ? `${post.body.slice(0, 60).trimEnd()}…` : post.body}”`}
+        text={`Bài của ${shortName(post.author.name)} đã được ẩn: “${post.body.length > 60 ? `${post.body.slice(0, 60).trimEnd()}…` : post.body}”`}
         onRestore={async () => {
           await change('restore')
           onChanged()
@@ -297,13 +298,13 @@ export function PostCard({ post, onChanged, expanded = false }: { post: FeedPost
 
   const roots = comments.filter((c) => !c.parentId)
   const repliesOf = (id: string) => comments.filter((c) => c.parentId === id)
-  const smallButton = 'min-h-10 px-2 font-extrabold hover:underline'
+  const smallButton = 'min-h-11 px-2 font-extrabold hover:underline'
 
   const renderComment = (comment: FeedComment, isReply: boolean): ReactNode =>
     comment.hidden ? (
       <li key={comment.id} className="py-1">
         <HiddenRow
-          text={`Bình luận của ${comment.author.name} đã được ẩn`}
+          text={`Bình luận của ${shortName(comment.author.name)} đã được ẩn`}
           onRestore={async () => {
             await api(`/portal/feed/comments/${comment.id}/restore`, { method: 'POST' })
             await loadComments(1)
@@ -311,7 +312,7 @@ export function PostCard({ post, onChanged, expanded = false }: { post: FeedPost
         />
       </li>
     ) : (
-      <li key={comment.id} className="flex gap-2">
+      <li key={comment.id} className={`flex gap-2 ${action?.commentId === comment.id ? 'rounded-[13px] outline outline-2 outline-offset-4 outline-apc-blue' : ''}`}>
         <PersonAvatar name={comment.author.name} src={comment.author.avatarUrl} size={isReply ? 28 : 34} />
         <div className="min-w-0 flex-1">
           <div className="inline-block max-w-full rounded-[13px] bg-[#EEF3F9] px-3 py-2 text-[15px]">

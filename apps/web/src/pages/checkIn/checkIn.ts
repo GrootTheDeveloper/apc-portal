@@ -62,4 +62,4 @@ export function milestone(count: number): { need: number; text: string } | null 
 /** Lỗi thuộc về mã đang gõ (sai mã, sai dạng, thử quá nhiều): quay về ô nhập mã. */
 export const isCodeError = (error: ApiError | undefined): boolean => !!error && [404, 422, 429].includes(error.status)
 
-export const toApiError = (caught: unknown) => (caught instanceof ApiError ? caught : new ApiError(0, 'unknown', 'Đã có lỗi xảy ra. Bạn thử lại giúp tụi mình nhé.'))
+export const toApiError = (caught: unknown) => (caught instanceof ApiError ? caught : new ApiError(0, 'unknown', 'Tụi mình chưa làm được việc này. Bạn thử lại giúp nhé.'))

@@ -8,8 +8,11 @@ export function splitLead(body: string): { lead: string; rest: string } {
   return { lead: sentence.replace(/\.$/, ''), rest: text.slice(sentence.length).trim() }
 }
 
+/** Tên API trả cho người không còn ở CLB. */
+const LEFT_NAME = 'Thành viên đã rời CLB'
+
 /** Tên gọi thân mật, hai chữ cuối: "Dương Thành Đạt" → "Thành Đạt". */
-export const shortName = (fullName: string) => fullName.trim().split(/\s+/).slice(-2).join(' ')
+export const shortName = (fullName: string) => (fullName === LEFT_NAME ? fullName : fullName.trim().split(/\s+/).slice(-2).join(' '))
 
 /** Tên ban trong câu, luôn có chữ "Ban": "Truyền thông" và "Ban Truyền thông" đều thành "Ban Truyền thông". */
 export const departmentLabel = (name: string) => (/^ban\s/i.test(name) ? name : `Ban ${name}`)

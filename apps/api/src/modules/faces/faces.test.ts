@@ -118,6 +118,12 @@ afterAll(async () => {
 })
 
 describe('khách xem', () => {
+  it('danh sách gương mặt có giới hạn lượt', async () => {
+    for (const url of ['/public/members', '/public/members/featured']) {
+      expect((await call(null, 'GET', url)).headers['x-ratelimit-limit'], url).toBeDefined()
+    }
+  })
+
   it('chỉ người đồng ý mới có mặt; ảnh và hồ sơ theo đồng ý riêng; rút là mất ngay', async () => {
     const id = users.me.id
     const code = `me-${tag}`

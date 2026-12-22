@@ -95,7 +95,7 @@ function RoleBox({ row, userId, termEndsAt, editable, pendingAction, shortOf, on
       )}
       {pendingAction && (
         <p className="admin-note admin-note-gold mt-2.5 !mb-0">
-          Đang có yêu cầu {DECISION_NOTE[pendingAction]} chờ người thứ hai duyệt. Muốn đổi khác thì bạn{' '}
+          Đang có yêu cầu {DECISION_NOTE[pendingAction]} chờ người thứ hai duyệt. Nếu muốn đổi khác, bạn{' '}
           <Link className="underline" to="/admin/access-control">
             rút yêu cầu đó
           </Link>{' '}
@@ -204,7 +204,7 @@ export function AccountRolesPage() {
               <PersonAvatar name={data.user.fullName} src={data.user.avatarUrl} size={52} />
               <div className="min-w-0 flex-1 leading-tight">
                 <h1 className="admin-title">{data.user.fullName}</h1>
-                <p className="text-muted">{[data.user.department ? `Ban ${bareDepartment(data.user.department.name)}` : 'Chưa có ban', data.user.cohort].filter(Boolean).join(', ')}</p>
+                {board && <p className="text-muted">{[data.user.department ? `Ban ${bareDepartment(data.user.department.name)}` : 'Chưa có ban', data.user.cohort].filter(Boolean).join(', ')}</p>}
               </div>
             </div>
             {self && <p className="admin-note mt-3 !mb-0">Đây là vai của bạn. Bạn nhờ một bạn khác trong Ban Chủ nhiệm khi cần đổi nhé.</p>}

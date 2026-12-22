@@ -349,4 +349,5 @@ pnpm --filter @apc/web exec node -e "const O=require('otpauth');console.log(new 
 | `pending` | `MEMBER` (nền) | `PENDING_ACTIVATION` | Ban A | Chờ kích hoạt (phải đổi mật khẩu) |
 | `locked` | `MEMBER` (nền) | `LOCKED` | Ban A | Đã bị khóa |
 | `inactive` | `MEMBER` (nền) | `INACTIVE` | Ban A | Đã rời CLB (`memberStatus = LEFT`) |
+| `alumni` | `MEMBER` (nền) | `ACTIVE` | Ban A | Cựu thành viên (`memberStatus = ALUMNI`), chỉ thấy trang của mình |
 

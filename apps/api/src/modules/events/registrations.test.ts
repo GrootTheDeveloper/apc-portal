@@ -339,7 +339,7 @@ describe('POST /admin/events/:id/attendance/finalize', () => {
     expect(mark.statusCode).toBe(200)
     const finalize = await post('board', `/admin/events/${event.id}/attendance/finalize`)
     expect(finalize.statusCode).toBe(409)
-    expect(finalize.json().message).toContain('chưa chốt điểm danh được')
+    expect(finalize.json().message).toContain('chờ tới lúc đó rồi chốt điểm danh')
     expect((await db.event.findUniqueOrThrow({ where: { id: event.id } })).attendanceFinalizedAt).toBeNull()
     expect((await db.eventRegistration.findUniqueOrThrow({ where: { id: guest.id } })).attendanceStatus).toBe('PRESENT')
   })

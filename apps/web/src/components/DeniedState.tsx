@@ -23,7 +23,7 @@ export function DeniedState({ roles, heading }: { roles?: readonly Role[] | unde
         {...(heading ? { heading } : {})}
         action={
           <Link className={buttonClass('outline')} to={user ? '/portal' : '/'}>
-            {user ? 'Về Bảng tin' : 'Về trang chủ'}
+            {user?.alumni ? 'Về trang của bạn' : user ? 'Về Bảng tin' : 'Về trang chủ'}
           </Link>
         }
       />

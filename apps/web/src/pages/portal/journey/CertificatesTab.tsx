@@ -21,7 +21,7 @@ const DownloadLabel = () => (
 )
 
 /** Mọi giấy của mình: hai giấy hay dùng đứng đầu, rồi giấy khen và giấy từng buổi theo năm học. */
-export function CertificatesTab({ items, praises }: { items: readonly JourneyItem[]; praises: readonly JourneyPraise[] }) {
+export function CertificatesTab({ items, praises, alumni }: { items: readonly JourneyItem[]; praises: readonly JourneyPraise[]; alumni: boolean }) {
   const { total, groups } = certificateGroups(items, praises)
   const [year, setYear] = useState<number | null>(null)
   const years = groups.filter((group) => group.papers.length > 0).map((group) => group.year)
@@ -39,16 +39,20 @@ export function CertificatesTab({ items, praises }: { items: readonly JourneyIte
         </div>
       )}
       {total === 0 && (
-        <MascotState
-          kind="empty"
-          title="Bạn chưa có giấy nào"
-          text="Sau mỗi buổi bạn có mặt, giấy xác nhận sẽ tự hiện ở đây."
-          action={
-            <Link to="/portal/events" className={buttonClass('primary')}>
-              Xem buổi sắp tới
-            </Link>
-          }
-        />
+        <div className="mt-3.5">
+          <MascotState
+            kind="empty"
+            title="Bạn chưa có giấy nào"
+            text="Sau mỗi buổi bạn có mặt, giấy xác nhận sẽ tự hiện ở đây."
+            action={
+              !alumni && (
+                <Link to="/portal/events" className={buttonClass('primary')}>
+                  Xem buổi sắp tới
+                </Link>
+              )
+            }
+          />
+        </div>
       )}
       {shown.map((group, index) => (
         <YearGroup key={group.year} {...group} preview={index === 0 ? 3 : 2} />

@@ -20,7 +20,6 @@ import { safeHttpUrl } from '../../../../lib/content'
 import { formatDateTime, formatDayMonth } from '../../../../lib/format'
 import { zaloLink } from '../../../../lib/zalo'
 import type { ApplicationDetail, ApplicationStatus } from '../../../recruitment/types'
-import type { MovableApplication } from '../applicationMoves'
 import { cohortLabel, dayLabel, departmentLabel, fullTimeLabel, givenName, shortName } from '../board'
 import { type DecidableApplication, DecisionDialog } from '../DecisionDialog'
 import { AssessmentForm } from '../interviews/AssessmentForm'
@@ -28,7 +27,7 @@ import { InviteButton } from '../interviews/InviteButton'
 import { RescheduleDialog } from '../interviews/RescheduleDialog'
 import { recruitmentPath } from '../recruitmentPath'
 import type { Decision } from '../results'
-import { ScheduleDialog } from '../ScheduleDialog'
+import { type MovableApplication, ScheduleDialog } from '../ScheduleDialog'
 import { Answers } from './Answers'
 import { getConvertActionState } from './applicationConvertState'
 import { InterviewPanel } from './InterviewPanel'
@@ -81,12 +80,6 @@ function ApplicationRecord({ app, path, onReload, onNoteChanged }: ApplicationRe
   const stamp = useRef(app.updatedAt)
   /** ghi chú trên máy chủ mà bản đang gõ dựa vào */
   const base = useRef(app.internalNote)
-  useEffect(() => {
-    // Ghi chú do chính mình vừa lưu thì không dựng lại, kẻo mất phiếu đang gõ dở bên cạnh.
-    if (app.updatedAt >= stamp.current && app.internalNote !== base.current) onNoteChanged()
-    stamp.current = app.updatedAt
-    // oxlint-disable-next-line react/exhaustive-deps -- chỉ xét khi có bản mới từ máy chủ
-  }, [app.updatedAt])
 
   // Mở đơn mới là chuyển sang Đang xem. Nhãn trên hộp giữ "Đơn mới" tới lần mở sau.
   const opening = useRef<Promise<void> | null>(null)
@@ -116,11 +109,12 @@ function ApplicationRecord({ app, path, onReload, onNoteChanged }: ApplicationRe
     } catch (error) {
       if (!(error instanceof ApiError && error.status === 409)) throw error
       const latest = await api<ApplicationDetail>(path)
-      stamp.current = latest.updatedAt
+      // Mốc cũ giữ nguyên tới khi người viết chọn bản nào, để không đường nào đè được lên bản kia.
       if (latest.internalNote !== base.current) {
         setTheirs(latest)
         throw error
       }
+      stamp.current = latest.updatedAt
       // Chỉ bước của đơn vừa đổi, ghi chú còn nguyên nên lưu tiếp được.
       saved = await send()
     }
@@ -128,6 +122,18 @@ function ApplicationRecord({ app, path, onReload, onNoteChanged }: ApplicationRe
     base.current = internalNote
     setTheirs(null)
   })
+
+  const takeTheirs = useRef(false)
+  useEffect(() => {
+    if (app.updatedAt < stamp.current) return
+    // Ghi chú do chính mình vừa lưu thì không dựng lại, kẻo mất phiếu đang gõ dở bên cạnh.
+    if (app.internalNote !== base.current) {
+      if (save.dirty && !takeTheirs.current) return setTheirs(app)
+      onNoteChanged()
+    }
+    stamp.current = app.updatedAt
+    // oxlint-disable-next-line react/exhaustive-deps -- chỉ xét khi có bản mới từ máy chủ
+  }, [app.updatedAt])
 
   /** Lưu nốt ghi chú rồi mới mở hộp, để hộp gửi đúng mốc mới nhất. Chưa lưu được thì lỗi hiện cạnh ghi chú. */
   async function open(next: Dialog) {
@@ -175,6 +181,9 @@ function ApplicationRecord({ app, path, onReload, onNoteChanged }: ApplicationRe
             {interviewing && interview && <span className="admin-badge admin-badge-gold">Hẹn {fullTimeLabel(interview.startAt)}</span>}
             {missed && <span className="admin-badge admin-badge-red">Không đến ngày {formatDayMonth(missed.startAt)}</span>}
             {app.decision && !app.resultNotifiedAt && <span className="admin-badge admin-badge-gold">Đã chốt {DECISION_LABELS[app.decision]}, chưa báo</span>}
+            {app.status === 'ACCEPTED' && (
+              <span className="admin-badge admin-badge-blue">{app.offerReply === 'DECLINE' ? 'Không tham gia' : app.offerReply || app.convertedUserId ? 'Đã đồng ý tham gia' : 'Chờ bạn ấy trả lời'}</span>
+            )}
             {app.cohort && <span className="admin-badge !text-ink">{cohortLabel(app.cohort)}</span>}
             <span className="admin-badge !text-ink">{app.desiredDepartment ? departmentLabel(app.desiredDepartment) : 'Chưa chọn ban'}</span>
             <span className="admin-badge !text-ink">Nộp {dayLabel(app.submittedAt)}</span>
@@ -212,12 +221,20 @@ function ApplicationRecord({ app, path, onReload, onNoteChanged }: ApplicationRe
                 variant="blue"
                 onClick={() => {
                   base.current = theirs.internalNote
+                  stamp.current = theirs.updatedAt
                   void save.flush().catch(() => {})
                 }}
               >
                 Giữ bản của mình
               </Button>
-              <Button variant="outline" onClick={onReload}>
+              <Button
+                variant="outline"
+                onClick={() => {
+                  if (theirs.updatedAt === app.updatedAt) return onNoteChanged()
+                  takeTheirs.current = true
+                  onReload()
+                }}
+              >
                 Dùng bản mới
               </Button>
             </div>
@@ -425,7 +442,16 @@ function ContactButtons({ app, interview, meetingUrl, onSent }: ContactButtonsPr
 function Siblings({ currentId, roundId, beforeLeave }: { currentId: string; roundId: string; beforeLeave: () => Promise<void> }) {
   const navigate = useNavigate()
   const { state } = useLocation()
-  const siblings: unknown = (state as { siblings?: unknown } | null)?.siblings
+  const { siblings, step: arrivedBy } = (state ?? {}) as { siblings?: unknown; step?: number }
+  // Đơn mới hiện ra thì con trỏ ở lại nút vừa bấm; tới đơn đầu, đơn cuối thì nút đó tắt nên sang nút kia.
+  const group = useRef<HTMLDivElement>(null)
+  useEffect(() => {
+    if (!arrivedBy) return
+    const buttons = [...(group.current?.querySelectorAll('button') ?? [])]
+    if (arrivedBy > 0) buttons.reverse()
+    buttons.find((button) => !button.disabled)?.focus()
+    // oxlint-disable-next-line react/exhaustive-deps -- chỉ lúc vừa dựng
+  }, [])
   if (!Array.isArray(siblings)) return null
   const index = siblings.indexOf(currentId)
   if (index < 0 || siblings.length < 2) return null
@@ -437,11 +463,11 @@ function Siblings({ currentId, roundId, beforeLeave }: { currentId: string; roun
       return
     }
     // Thay chỗ trong lịch sử, để đóng hộp là về đúng danh sách.
-    navigate(`/admin/recruitment/${roundId}/applications/${siblings[index + step]}`, { replace: true, state })
+    navigate(`/admin/recruitment/${roundId}/applications/${siblings[index + step]}`, { replace: true, state: { siblings, step } })
   }
   const stepClass = 'grid h-11 w-11 place-items-center rounded-[9px] bg-soft hover:bg-apc-blue-pale disabled:pointer-events-none disabled:opacity-40'
   return (
-    <div role="group" aria-label="Các đơn cùng cột" className="flex items-center gap-2">
+    <div ref={group} role="group" aria-label="Các đơn cùng cột" className="flex items-center gap-2">
       <button type="button" aria-label="Đơn trước" disabled={index === 0} onClick={() => void go(-1)} className={stepClass}>
         <Icon name="chevron_left" />
       </button>

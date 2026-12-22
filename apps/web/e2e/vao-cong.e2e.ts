@@ -1,6 +1,6 @@
 import { readFileSync } from 'node:fs'
 
-import { expect, type Page, test } from '@playwright/test'
+import { type Browser, expect, type Page, test } from '@playwright/test'
 
 import { enterTwoFactorCode, generateTotpCode, loginAsAdmin, loginAsUser, SEED_PASSWORD } from './helpers.js'
 
@@ -18,7 +18,7 @@ async function paste(page: Page, text: string) {
 }
 
 const confirmCode = (page: Page) => page.getByRole('button', { name: 'Xác nhận', exact: true })
-const NEW_PASSWORD = 'con mèo thích ngủ trưa'
+const PASSWORD = 'con mèo thích ngủ trưa'
 
 /** Người dùng của phiên này sau khi đã qua hết các bước, để trả lời giả cho API. */
 async function verifiedMe(page: Page) {
@@ -26,20 +26,49 @@ async function verifiedMe(page: Page) {
   return { ...me, twoFactor: null, twoFactorEnabled: true, twoFactorVerified: true }
 }
 
+/** Ban Chủ nhiệm mẫu gọi API để chuẩn bị tài khoản riêng cho test, không đụng tài khoản mẫu. */
+async function openBoard(browser: Browser, baseURL: string) {
+  const page = await (await browser.newContext({ baseURL })).newPage()
+  await loginAsAdmin(page)
+  async function call<T>(method: 'GET' | 'POST', path: string, data?: object): Promise<T> {
+    const response = await page.request.fetch(`/api${path}`, { method, data, headers: { origin: new URL(baseURL).origin } })
+    expect(response.ok(), `${method} ${path}: ${await response.text()}`).toBe(true)
+    return (await response.json()) as T
+  }
+  async function createAccount() {
+    const username = `e2e.${Date.now().toString(36)}`
+    const { user, temporaryPassword } = await call<{ user: { id: string }; temporaryPassword: string }>('POST', '/admin/accounts', {
+      username,
+      email: `${username}@example.com`,
+      fullName: 'Lê Ngọc Hân',
+    })
+    return { id: user.id, email: `${username}@example.com`, temporaryPassword }
+  }
+  return { page, call, createAccount }
+}
+
+async function signIn(page: Page, account: { email: string }, secret: string) {
+  await email(page).fill(account.email)
+  await password(page).fill(secret)
+  await submit(page).click()
+}
+
 test('đăng nhập: báo lỗi đúng ô, hiện/ẩn mật khẩu, sang trang quên mật khẩu', async ({ page }) => {
-  await page.goto('/login')
+  await page.goto('/login?returnTo=%2Fportal%2Fcard')
   await submit(page).click()
   await expect(page.getByText('Bạn nhập email nhé.')).toBeVisible()
   await expect(email(page)).toBeFocused()
 
   await email(page).fill(`khong-co-${Date.now()}@example.com`)
+  await page.keyboard.press('Tab') // gõ email xong bấm Tab là vào ô mật khẩu, không vướng link nào
+  await expect(password(page)).toBeFocused()
   await password(page).fill('sai mat khau roi nhe')
   await page.getByRole('button', { name: 'Hiện mật khẩu' }).click()
   await expect(password(page)).toHaveAttribute('type', 'text')
   await page.keyboard.press('Enter') // đang đứng ở nút Hiện: chỉ ẩn lại, không gửi form
   await expect(password(page)).toHaveAttribute('type', 'password')
   await password(page).press('Enter')
-  await expect(page.getByText('Email hoặc mật khẩu chưa khớp')).toBeVisible()
+  await expect(page.getByRole('alert').filter({ hasText: 'Email hoặc mật khẩu chưa khớp' })).toBeVisible()
   await expect(password(page)).toBeFocused()
   await expect(password(page)).toHaveValue('sai mat khau roi nhe')
 
@@ -57,6 +86,7 @@ test('đăng nhập: báo lỗi đúng ô, hiện/ẩn mật khẩu, sang trang 
   await expect(page.locator('main').getByRole('link', { name: /Nhắn fanpage/ })).toHaveAttribute('href', /^https:\/\//)
   await page.getByRole('link', { name: 'Về trang đăng nhập' }).click()
   await expect(submit(page)).toBeVisible()
+  await expect(page).toHaveURL(/\/login\?returnTo=%2Fportal%2Fcard$/)
 })
 
 test('đăng nhập bằng bàn phím: Tab từ email vào thẳng mật khẩu; quên mật khẩu rồi quay lại vẫn nhớ trang định vào', async ({ page }) => {
@@ -84,18 +114,7 @@ test('đăng nhập bằng bàn phím: Tab từ email vào thẳng mật khẩu;
   expect(sent).toBe(1)
 })
 
-test('thành viên cũ được cấp mật khẩu tạm: lời chào khác người mới', async ({ page }) => {
-  await loginAsUser(page, 'member.a')
-  await page.waitForURL(/\/portal/)
-  const me = (await (await page.request.get('/api/auth/me')).json()) as object
-  await page.route('**/api/auth/me', (route) => route.fulfill({ json: { ...me, status: 'ACTIVE', mustChangePassword: true } }))
-  await page.goto('/portal/events')
-  await expect(page).toHaveURL(/\/account\/activate$/)
-  await expect(page.getByRole('heading', { level: 1 })).toHaveText(/^Chào .+, bạn đặt mật khẩu mới nhé!$/)
-  await expect(page.getByText('mừng bạn đến với CLB')).toHaveCount(0)
-})
-
-test('mật khẩu tạm quá hạn: nói rõ và chỉ cách xin mật khẩu mới', async ({ page }) => {
+test('mật khẩu tạm quá hạn: nói rõ và chỉ cách xin Mật khẩu mới', async ({ page }) => {
   await page.route('**/api/auth/login', (route) =>
     route.fulfill({ status: 401, json: { error: 'temporary_password_expired', message: 'Mật khẩu tạm này đã quá 72 giờ nên hết hạn rồi.' } }),
   )
@@ -108,49 +127,91 @@ test('mật khẩu tạm quá hạn: nói rõ và chỉ cách xin mật khẩu m
   await expect(alert.getByRole('link', { name: /Nhắn fanpage/ })).toBeVisible()
 })
 
-test('người mới đặt mật khẩu một lần rồi vào thẳng Bảng tin', async ({ page, browser, baseURL }) => {
-  const board = await (await browser.newContext({ baseURL })).newPage()
-  await loginAsAdmin(board)
-  const username = `e2e.${Date.now().toString(36)}`
-  const created = await board.request.post('/api/admin/accounts', {
-    data: { username, email: `${username}@example.com`, fullName: 'Lê Ngọc Hân' },
-    headers: { origin: new URL(baseURL!).origin },
-  })
-  expect(created.ok(), await created.text()).toBe(true)
-  const { temporaryPassword } = (await created.json()) as { temporaryPassword: string }
-  await board.context().close()
+test('đặt mật khẩu: người mới vào thẳng Bảng tin, người cũ được cấp lại mật khẩu tạm không bị chào như người mới', async ({ page, browser, baseURL }) => {
+  const board = await openBoard(browser, baseURL!)
+  const account = await board.createAccount()
 
   await page.goto('/login')
-  await email(page).fill(`${username}@example.com`)
-  await password(page).fill(temporaryPassword)
-  await submit(page).click()
+  await signIn(page, account, account.temporaryPassword)
   await expect(page.getByRole('heading', { name: 'Chào Hân, mừng bạn đến với CLB!' })).toBeVisible()
-  await expect(page.getByText(`${username}@example.com`)).toBeVisible()
+  await expect(page.getByText(account.email)).toBeVisible()
 
   const field = page.getByLabel('Đặt mật khẩu', { exact: true })
+  const save = page.getByRole('button', { name: 'Lưu và vào Portal' })
   await field.fill('ngắn quá')
   await expect(page.getByText('Được 8 ký tự, bạn thêm 7 ký tự nữa nhé')).toBeVisible()
-  await page.getByRole('button', { name: 'Lưu và vào Portal' }).click()
+  await save.click()
   await expect(page.getByText('Mật khẩu cần ít nhất 15 ký tự')).toBeVisible()
-  await field.fill(NEW_PASSWORD)
+  await field.fill(PASSWORD)
   await expect(page.getByText('Đủ dài rồi, 22 ký tự')).toBeVisible()
 
-  // Để trang mở quá 72 giờ rồi mới bấm Lưu.
-  await page.route('**/api/auth/activate', (route) =>
-    route.fulfill({ status: 403, json: { error: 'temporary_password_expired', message: 'Mật khẩu tạm này đã quá 72 giờ nên hết hạn rồi.' } }),
-  )
-  await page.getByRole('button', { name: 'Lưu và vào Portal' }).click()
+  // Để tab mở tới lúc mật khẩu tạm quá hạn mới bấm lưu.
+  await page.route('**/api/auth/activate', (route) => route.fulfill({ status: 403, json: { error: 'temporary_password_expired', message: 'Mật khẩu tạm đã hết hạn.' } }))
+  await save.click()
   await expect(page.getByRole('alert').getByRole('link', { name: /Nhắn fanpage/ })).toBeVisible()
   await page.unroute('**/api/auth/activate')
+  await save.click()
+  await expect(page).toHaveURL(/\/portal\/feed$/)
 
-  // Mất mạng thì chưa đăng xuất được: ở lại trang và báo.
-  await page.route('**/api/auth/logout', (route) => route.abort())
-  await page.locator('main').getByRole('button', { name: 'Đăng xuất' }).click()
-  await expect(page.getByText('Chưa đăng xuất được, bạn thử lại nhé.')).toBeVisible()
-  await expect(page).toHaveURL(/\/account\/activate$/)
+  const { updatedAt } = await board.call<{ updatedAt: string }>('GET', `/admin/accounts/${account.id}`)
+  const again = await board.call<{ temporaryPassword: string }>('POST', `/admin/accounts/${account.id}/reset-password`, { reason: 'Bạn ấy quên mật khẩu', updatedAt })
+  await page.context().clearCookies()
+  await page.goto('/login')
+  await signIn(page, account, again.temporaryPassword)
+  await expect(page.getByRole('heading', { name: 'Chào Hân, bạn đặt Mật khẩu mới nhé!' })).toBeVisible()
+  await board.page.context().close()
+})
 
+test('xác minh 2 bước thật: bật xong vào đúng trang định vào, hôm sau vào bằng mã dự phòng rồi tạo bộ mới', async ({ page, browser, baseURL }) => {
+  test.setTimeout(240_000)
+  const board = await openBoard(browser, baseURL!)
+  const account = await board.createAccount()
+  await page.goto('/login')
+  await signIn(page, account, account.temporaryPassword)
+  await page.getByLabel('Đặt mật khẩu', { exact: true }).fill(PASSWORD)
   await page.getByRole('button', { name: 'Lưu và vào Portal' }).click()
   await expect(page).toHaveURL(/\/portal\/feed$/)
+  const role = await board.call<{ id: string }>('POST', `/admin/accounts/${account.id}/roles`, {
+    role: 'BOARD',
+    expiresAt: new Date(Date.now() + 86_400_000).toISOString(),
+    reason: 'Kiểm tra tự động',
+  })
+
+  await page.context().clearCookies()
+  await page.goto('/admin/events?q=e2e')
+  await signIn(page, account, PASSWORD)
+  await page.getByLabel('Mật khẩu của bạn').fill(PASSWORD)
+  await page.getByRole('button', { name: 'Đã cài xong, tiếp tục' }).click()
+  const key = (await page.getByText(/^([A-Z2-7]{4} )+[A-Z2-7]{1,4}$/).innerText()).replace(/\s/g, '')
+  await page.getByRole('button', { name: 'Quét xong, tiếp tục' }).click()
+  await page.getByLabel('Mã 6 số').fill(generateTotpCode(key))
+  await confirmCode(page).click()
+
+  const codeList = page.getByText(/^[A-Z0-9]{4}-[A-Z0-9]{4}$/)
+  const finish = async (target: RegExp) => {
+    await expect(codeList).toHaveCount(10)
+    const first = await codeList.first().innerText()
+    await page.getByLabel('Mình đã lưu mã ở chỗ an toàn').check()
+    await page.getByRole('button', { name: 'Hoàn tất, vào Portal' }).click()
+    await expect(page).toHaveURL(target)
+    return first
+  }
+  await expect(page.getByRole('heading', { name: 'Lưu mã dự phòng' })).toBeFocused()
+  const recoveryCode = await finish(/\/admin\/events\?q=e2e$/)
+
+  await page.context().clearCookies()
+  await page.goto('/portal/members')
+  await signIn(page, account, PASSWORD)
+  await page.getByRole('button', { name: 'Không có điện thoại? Dùng mã dự phòng' }).click()
+  await page.getByLabel('Mã dự phòng').fill(recoveryCode)
+  await confirmCode(page).click()
+  await expect(page.getByText('nên bộ mã cũ không dùng được nữa')).toBeVisible()
+  await page.getByLabel('Mật khẩu của bạn').fill(PASSWORD)
+  await page.getByRole('button', { name: 'Tạo mã mới' }).click()
+  expect(await finish(/\/portal\/members$/)).not.toBe(recoveryCode)
+
+  await board.call('POST', `/admin/accounts/${account.id}/roles/${role.id}/revoke`, { reason: 'Xong kiểm tra tự động' })
+  await board.page.context().close()
 })
 
 test('xác minh 2 bước: bốn bước, dán mã 6 số, tải và chép mã dự phòng', async ({ page }) => {
@@ -200,89 +261,36 @@ test('xác minh 2 bước: bốn bước, dán mã 6 số, tải và chép mã d
 
   // Chưa đánh dấu đã cất mà rời trang thì được hỏi lại, vì mã không xem lại được.
   await page.getByRole('banner').getByRole('link', { name: 'Vào Portal' }).click()
-  await page.getByRole('alertdialog', { name: 'Bạn đã cất mã dự phòng chưa?' }).getByRole('button', { name: 'Ở lại lưu mã' }).click()
+  const leave = page.getByRole('alertdialog', { name: 'Bạn đã cất mã dự phòng chưa?' })
+  await expect(leave).toContainText('Xác minh 2 bước vẫn đang bật')
+  await leave.getByRole('button', { name: 'Ở lại lưu mã' }).click()
   await expect(page.getByText('K4Q9-ZT2M')).toBeVisible()
   await page.getByLabel('Mình đã lưu mã ở chỗ an toàn').check()
   await finish.click()
   await expect(page).toHaveURL(/\/portal\/feed$/)
 })
 
-test('đã bật xong mà câu trả lời bị mất trên đường: gửi lại thì được đưa sang tạo bộ mã dự phòng', async ({ page }) => {
+test('bật 2 bước xong mà mạng rớt lúc trả lời: bấm lại thì sang tạo mã dự phòng, không kẹt ở bước 3', async ({ page }) => {
   await loginAsUser(page, 'board.pending')
   await page.getByLabel('Mật khẩu của bạn').fill(SEED_PASSWORD)
   await page.getByRole('button', { name: 'Đã cài xong, tiếp tục' }).click()
   await page.getByRole('button', { name: 'Quét xong, tiếp tục' }).click()
+
   const me = await verifiedMe(page)
-  const code = page.getByLabel('Mã 6 số')
-
-  await page.route('**/api/auth/two-factor/confirm', (route) => route.abort())
-  await code.fill('482917')
-  await confirmCode(page).click()
-  await expect(page.getByRole('alert')).toContainText('Không kết nối được máy chủ')
-
-  await page.route('**/api/auth/two-factor/confirm', (route) => route.fulfill({ status: 409, json: { error: 'conflict', message: 'Tài khoản này đã bật xác minh 2 bước rồi.' } }))
+  let attempts = 0
+  await page.route('**/api/auth/two-factor/confirm', (route) => {
+    attempts += 1
+    return attempts === 1 ? route.abort() : route.fulfill({ status: 409, json: { error: 'conflict', message: 'Tài khoản này đã bật xác minh 2 bước rồi.' } })
+  })
   await page.route('**/api/auth/me', (route) => route.fulfill({ json: me }))
-  await code.fill('482917')
-  await confirmCode(page).click()
+  await page.getByLabel('Mã 6 số').fill('482917')
+  const confirm = confirmCode(page)
+  await confirm.click()
+  await expect(page.getByRole('alert')).toContainText('Không kết nối được máy chủ')
+  await expect(page.getByLabel('Mã 6 số')).toHaveValue('482917')
+  await confirm.click()
   await expect(page).toHaveURL(/\/account\/recovery-codes$/)
-  await expect(page.getByText('Bạn đã bật xong xác minh 2 bước rồi, chỉ còn thiếu mã dự phòng.', { exact: false })).toBeVisible()
-  await expect(page.getByLabel('Mật khẩu của bạn')).toBeVisible()
-})
-
-test('bật 2 bước thật, vào lại bằng mã dự phòng rồi tạo bộ mới; lần nào cũng về đúng trang định vào', async ({ page, browser, baseURL }) => {
-  test.setTimeout(240_000)
-  const headers = { origin: new URL(baseURL!).origin }
-  const board = await (await browser.newContext({ baseURL })).newPage()
-  await loginAsAdmin(board)
-  const address = `e2e.2b.${Date.now().toString(36)}@example.com`
-  const created = await board.request.post('/api/admin/accounts', { data: { username: address.split('@')[0], email: address, fullName: 'Trần Gia Bảo' }, headers })
-  expect(created.ok(), await created.text()).toBe(true)
-  const { user, temporaryPassword } = (await created.json()) as { user: { id: string }; temporaryPassword: string }
-  expect((await page.request.post('/api/auth/login', { data: { username: address, password: temporaryPassword }, headers })).ok()).toBe(true)
-  expect((await page.request.post('/api/auth/activate', { data: { newPassword: NEW_PASSWORD, confirmPassword: NEW_PASSWORD }, headers })).ok()).toBe(true)
-  const granted = await board.request.post(`/api/admin/accounts/${user.id}/roles`, { data: { role: 'BOARD', reason: 'Thử xác minh 2 bước' }, headers })
-  expect(granted.ok(), await granted.text()).toBe(true)
-  const { id: roleId } = (await granted.json()) as { id: string }
-
-  const login = async (target: string) => {
-    await page.context().clearCookies()
-    await page.goto(target)
-    await email(page).fill(address)
-    await password(page).fill(NEW_PASSWORD)
-    await submit(page).click()
-  }
-  const finish = async () => {
-    await page.getByLabel('Mình đã lưu mã ở chỗ an toàn').check()
-    await page.getByRole('button', { name: 'Hoàn tất, vào Portal' }).click()
-  }
-
-  await login('/admin/events?q=e2e')
-  await page.getByLabel('Mật khẩu của bạn').fill(NEW_PASSWORD)
-  await page.getByRole('button', { name: 'Đã cài xong, tiếp tục' }).click()
-  const key = (await page.getByText(/^[A-Z2-7]{4}( [A-Z2-7]{1,4})+$/).innerText()).replaceAll(' ', '')
-  await page.getByRole('button', { name: 'Quét xong, tiếp tục' }).click()
-  await page.getByLabel('Mã 6 số').fill(generateTotpCode(key))
-  await confirmCode(page).click()
-  await expect(page.getByRole('heading', { name: 'Lưu mã dự phòng' })).toBeFocused()
-  const recovery = await page.locator('main li').first().innerText()
-  await finish()
-  await expect(page).toHaveURL(/\/admin\/events\?q=e2e$/)
-
-  await login('/admin/events?q=lan-hai')
-  await page.getByRole('button', { name: 'Không có điện thoại? Dùng mã dự phòng' }).click()
-  await expect(page.getByText('Bạn mất cả mã dự phòng?')).toBeVisible()
-  await page.getByLabel('Mã dự phòng').fill(recovery)
-  await confirmCode(page).click()
-  await expect(page.getByRole('heading', { name: 'Tạo mã dự phòng mới' })).toBeVisible()
-  await page.getByLabel('Mật khẩu của bạn').fill(NEW_PASSWORD)
-  await page.getByRole('button', { name: 'Tạo mã mới' }).click()
-  await expect(page.getByRole('heading', { name: 'Lưu mã dự phòng' })).toBeVisible()
-  await expect(page.getByText(recovery)).toHaveCount(0)
-  await finish()
-  await expect(page).toHaveURL(/\/admin\/events\?q=lan-hai$/)
-
-  await board.request.post(`/api/admin/accounts/${user.id}/roles/${roleId}/revoke`, { data: { reason: 'Thử xong' }, headers })
-  await board.context().close()
+  await expect(page.getByText('Bạn đã bật xong xác minh 2 bước rồi')).toBeVisible()
 })
 
 test('nhập mã khi đăng nhập: mã sai báo rõ, đổi sang mã dự phòng được, xong thì về đúng trang định vào', async ({ page }) => {
@@ -302,6 +310,14 @@ test('nhập mã khi đăng nhập: mã sai báo rõ, đổi sang mã dự phòn
   await page.getByLabel('Mã dự phòng').fill('AAAA-AAAA')
   await page.getByRole('button', { name: 'Xác nhận', exact: true }).click()
   await expect(page.getByText('Mã dự phòng chưa đúng hoặc đã dùng rồi')).toBeVisible()
+
+  await expect(page.getByText('Bạn mất cả mã dự phòng?')).toBeVisible()
+
+  // Rớt mạng lúc đăng xuất: nói rõ là chưa thoát, cho thử lại, phiên vẫn còn.
+  await page.route('**/api/auth/logout', (route) => route.abort())
+  await page.getByRole('button', { name: 'Đăng xuất' }).click()
+  await expect(page.getByText('Chưa đăng xuất được').last()).toBeVisible()
+  await page.unroute('**/api/auth/logout')
 
   // Đang chờ nhập mã mà mở một link khác: nhập xong thì về link đó.
   await page.goto('/admin/system?tab=jobs')

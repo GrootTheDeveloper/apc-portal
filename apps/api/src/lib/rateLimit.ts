@@ -4,12 +4,12 @@ import { AppError, rateLimited } from './errors.js'
 /**
  * Khóa giới hạn tần suất theo cả địa chỉ nguồn lẫn email trong body (SEC-05):
  * Mỗi cặp (IP, email) có một ô đếm riêng. Cắt email ở 120 ký tự để tránh phình bộ nhớ cache.
+ * `field` là đúng ô mà route đọc: nhận ô khác thì gửi kèm ô đó với chữ bừa là né được giới hạn.
  */
-export function createBodyEmailRateLimitKey(prefix: string) {
+export function createBodyEmailRateLimitKey(prefix: string, field: 'email' | 'applicantEmail' = 'email') {
   return (request: FastifyRequest) => {
     const body = request.body && typeof request.body === 'object' ? (request.body as Record<string, unknown>) : {}
-    const email = String(body.email ?? body.applicantEmail ?? '')
-    return `${prefix}:${request.ip}:${email.toLowerCase().trim().slice(0, 120)}`
+    return `${prefix}:${request.ip}:${String(body[field] ?? '').toLowerCase().trim().slice(0, 120)}`
   }
 }
 
@@ -39,7 +39,7 @@ export function createSourceIpLimiter(app: FastifyInstance, options?: SourceIpLi
   const prefix = options?.prefix ?? 'public'
   const max = options?.max ?? 30
   const timeWindow = options?.timeWindow ?? '15 minutes'
-  const message = options?.message ?? 'Bạn thao tác quá nhiều lần từ địa chỉ này. Vui lòng thử lại sau.'
+  const message = options?.message ?? 'Mạng bạn đang dùng vừa gửi nhiều lần liên tiếp. Bạn đợi một lát rồi thử lại nhé.'
 
   const limiter = app.createRateLimit({
     max,
@@ -76,7 +76,7 @@ export function createLookupAttemptLimiter(options: LookupAttemptLimiterOptions)
     prefix,
     maxAttempts,
     windowMs = 15 * 60_000,
-    message = `Bạn nhập sai quá ${maxAttempts} lần. Vui lòng thử lại sau 15 phút.`,
+    message = `Bạn nhập chưa đúng quá ${maxAttempts} lần. Bạn đợi 15 phút rồi thử lại nhé.`,
     extractEmail = (request: FastifyRequest) => {
       const body = request.body && typeof request.body === 'object' ? (request.body as Record<string, unknown>) : {}
       return String(body.email ?? body.applicantEmail ?? '')

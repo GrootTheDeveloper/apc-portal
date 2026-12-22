@@ -7,6 +7,7 @@ import { type PageQuery, pageArgs, toPage } from '../../lib/pagination.js'
 import { isZaloPhone, plainPhone, ZALO_RULE } from '../../lib/phone.js'
 import { hasActiveConsent } from '../consent/service.js'
 import { openMeetingUrl } from '../events/seats.js'
+import { ensureShareCode } from '../faces/people.js'
 import { memberProjects } from './directory.js'
 
 /** Ô chữ tùy chọn: xóa trắng là bỏ hẳn (null). */
@@ -48,8 +49,8 @@ const zaloPhone = z
 // Bất kỳ trường nào khác (fullName, studentId, cohort, email, departmentId, role...) đều bị từ chối 422 (FLOW-12, T3).
 export const updateProfileSchema = z
   .object({
-    avatarFileId: z.string().cuid('Mã tệp không đúng định dạng.').nullable().optional(),
-    coverFileId: z.string().cuid('Mã tệp không đúng định dạng.').nullable().optional(),
+    avatarFileId: z.string().cuid('Tụi mình không dùng được ảnh này, bạn tải ảnh khác lên giúp nhé.').nullable().optional(),
+    coverFileId: z.string().cuid('Tụi mình không dùng được ảnh này, bạn tải ảnh khác lên giúp nhé.').nullable().optional(),
     contactEmail: z
       .string()
       .trim()
@@ -59,14 +60,14 @@ export const updateProfileSchema = z
       .optional()
       .or(z.literal('')),
     skills: z
-      .array(z.string().trim().min(1, 'Kỹ năng không được để trống.').max(50, 'Mỗi kỹ năng tối đa 50 ký tự.'))
+      .array(z.string().trim().min(1, 'Bạn điền tên kỹ năng giúp tụi mình nhé.').max(50, 'Mỗi kỹ năng tối đa 50 ký tự.'))
       .max(20, 'Bạn chọn tối đa 20 kỹ năng giúp tụi mình nhé.')
       // "Figma" và "figma" là một.
       .transform((items) => [...new Map(items.map((item) => [item.toLowerCase(), item])).values()])
       .optional(),
     interestAreas: z
-      .array(z.string().trim().min(1, 'Lĩnh vực không được để trống.').max(50, 'Mỗi lĩnh vực tối đa 50 ký tự.'))
-      .max(20, 'Tối đa 20 lĩnh vực quan tâm.')
+      .array(z.string().trim().min(1, 'Bạn điền tên lĩnh vực giúp tụi mình nhé.').max(50, 'Mỗi lĩnh vực tối đa 50 ký tự.'))
+      .max(20, 'Bạn chọn tối đa 20 lĩnh vực giúp tụi mình nhé.')
       .optional(),
     tagline: optionalText(100),
     bio: optionalText(1000),
@@ -76,7 +77,7 @@ export const updateProfileSchema = z
     className: optionalText(30),
     phoneNumber: zaloPhone,
     showZalo: z.boolean().optional(),
-    updatedAt: z.string().datetime({ message: 'updatedAt phải là định dạng ISO 8601.' }),
+    updatedAt: z.string().datetime({ message: 'Tụi mình chưa rõ bạn đang sửa bản nào. Bạn tải lại trang rồi thử lại nhé.' }),
   })
   .strict()
 
@@ -85,7 +86,10 @@ const EDITABLE_FIELDS = Object.keys(updateProfileSchema.shape).filter((field) =>
 export type UpdateProfileInput = z.infer<typeof updateProfileSchema>
 
 export async function getProfile(userId: string) {
-  const [user, roles, projects, onWeb, pendingFiles] = await Promise.all([
+  // Đồng ý từ trước khi có mã chia sẻ thì sinh mã ở đây; làm trước khi đọc hồ sơ vì lệnh ghi này đổi updatedAt.
+  const onWeb = await hasActiveConsent({ subjectType: 'USER', subjectId: userId, purpose: 'PUBLIC_NAME' })
+  const shareCode = onWeb ? await ensureShareCode(userId) : null
+  const [user, roles, projects] = await Promise.all([
     db.user.findUnique({
       where: { id: userId },
       include: {
@@ -96,15 +100,6 @@ export async function getProfile(userId: string) {
     }),
     getRoles({ id: userId }),
     memberProjects(userId, true),
-    hasActiveConsent({ subjectType: 'USER', subjectId: userId, purpose: 'PUBLIC_NAME' }),
-    db.storedFile.findMany({
-      where: {
-        uploadedById: userId,
-        purpose: { in: ['AVATAR', 'COVER'] },
-        scanStatus: 'PENDING',
-      },
-      select: { purpose: true },
-    }),
   ])
   if (!user) throw notFound()
 
@@ -115,9 +110,7 @@ export async function getProfile(userId: string) {
     email: user.email,
     contactEmail: user.contactEmail,
     avatarUrl: user.avatarUrl,
-    avatarProcessing: pendingFiles.some((f) => f.purpose === 'AVATAR'),
     coverUrl: user.coverUrl,
-    coverProcessing: pendingFiles.some((f) => f.purpose === 'COVER'),
     studentId: user.studentId,
     faculty: user.faculty,
     major: user.major,
@@ -135,8 +128,8 @@ export async function getProfile(userId: string) {
     memberStatus: user.memberStatus,
     roles,
     projects,
-    /** Trang công khai của mình: đang hiện hay không, và mã trên link /m/:code khi đã có. */
-    web: { visible: onWeb, shareCode: onWeb ? user.shareCode : null },
+    /** Trang công khai của mình: đang hiện hay không, và mã trên link /people/:code. */
+    web: { visible: onWeb, shareCode },
     updatedAt: user.updatedAt.toISOString(),
     editableFields: EDITABLE_FIELDS,
   }
@@ -163,7 +156,7 @@ export async function updateProfile(userId: string, input: UpdateProfileInput) {
     updatedAt: new Date(), // luôn có cột để ghi: updateMany với data rỗng trả count 0, tưởng nhầm là xung đột
   } as Prisma.UserUpdateManyMutationInput
 
-  // Ảnh đại diện và ảnh bìa dùng chung cơ chế: tệp phải do chính mình tải, đúng mục đích; đang quét thì giữ ảnh cũ.
+  // Ảnh đại diện và ảnh bìa dùng chung cơ chế: tệp phải do chính mình tải, đúng mục đích và đã quét xong.
   for (const [fileId, purpose, field] of [
     [avatarFileId, 'AVATAR', 'avatarUrl'],
     [coverFileId, 'COVER', 'coverUrl'],
@@ -180,10 +173,12 @@ export async function updateProfile(userId: string, input: UpdateProfileInput) {
     if (file.scanStatus === 'REJECTED') {
       throw new AppError(422, 'validation', 'Ảnh này không qua được bước kiểm tra an toàn, bạn chọn ảnh khác giúp nhé.')
     }
-    if (file.scanStatus === 'CLEAN') {
-      updateData[field] = `/api/portal/files/${file.id}`
+    // Không nơi nào gán ảnh sau khi quét xong, nên báo để bạn ấy lưu lại thay vì lưu mà mất ảnh.
+    if (file.scanStatus === 'PENDING') {
+      const message = 'Tụi mình chưa kiểm tra xong ảnh này. Bạn đợi một phút rồi bấm Lưu lại, hoặc bỏ ảnh để lưu phần khác trước nhé.'
+      throw new z.ZodError([{ code: 'custom', path: [purpose === 'AVATAR' ? 'avatarFileId' : 'coverFileId'], message, input: fileId }])
     }
-    // Khi scanStatus === 'PENDING': không đổi URL, giữ ảnh cũ (FLOW-12)
+    updateData[field] = `/api/portal/files/${file.id}`
   }
 
   // STATE-09: Kiểm tra xung đột phiên bản nguyên tử bằng updateMany

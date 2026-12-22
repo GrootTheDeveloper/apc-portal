@@ -160,7 +160,7 @@ function Sent({ mine: { event, appeal }, onChanged }: { mine: MyAttendance; onCh
       await api(`/portal/events/${event.id}/appeal/cancel`, { method: 'POST' })
       toast('Đã rút lại lời báo')
     } catch (caught) {
-      toast(caught instanceof ApiError ? caught.message : 'Đã có lỗi xảy ra. Bạn thử lại giúp tụi mình nhé.')
+      toast(caught instanceof ApiError ? caught.message : 'Tụi mình chưa rút lại được lời báo. Bạn thử lại giúp nhé.')
     } finally {
       setPending(false)
       onChanged()

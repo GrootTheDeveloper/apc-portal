@@ -83,7 +83,7 @@ export function useFormErrors(live: Partial<Record<string, string>> = {}) {
       },
     },
     /** lỗi từ API */
-    fail(caught: unknown, fallback = 'Đã có lỗi xảy ra. Vui lòng thử lại.') {
+    fail(caught: unknown, fallback = 'Tụi mình chưa làm được việc này. Bạn thử lại giúp nhé.') {
       const fields = fieldErrors(caught)
       const known = Object.keys(fields).length > 0
       show({

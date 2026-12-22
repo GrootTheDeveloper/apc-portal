@@ -210,6 +210,7 @@ describe('đồng ý công khai của chính mình', () => {
     expect((await avatar()).statusCode).toBe(200)
     await setConsent('memberA', { purpose: 'PUBLIC_PHOTO', projectId: projectA.id, granted: false })
     expect((await avatar()).statusCode).toBe(404)
+    await setConsent('memberA', { purpose: 'PUBLIC_NAME', projectId: projectA.id, granted: false })
   })
 
   it('từ chối: chưa đăng nhập 401, dự án không tham gia 404, mục đích không công khai 422', async () => {
@@ -492,7 +493,7 @@ describe('báo ảnh cần gỡ và tự tải dữ liệu', () => {
     expect((await send({ type: 'DELETION', reason: 'Gửi lần hai' })).statusCode).toBe(409)
   })
 
-  it('tự tải dữ liệu: đúng mật khẩu mới được, chỉ dữ liệu của mình, tối đa 3 lần một ngày kể cả bấm cùng lúc', async () => {
+  it('tự tải dữ liệu: đúng Mật khẩu mới được, chỉ dữ liệu của mình, tối đa 3 lần một ngày kể cả bấm cùng lúc', async () => {
     const load = (user: UserKey | null, password: string) => call(user, 'POST', '/portal/me/data-export', { password })
     expect((await load(null, PASSWORD)).statusCode).toBe(401)
     expect((await load('memberB', 'sai-mat-khau')).statusCode).toBe(422)
@@ -504,7 +505,10 @@ describe('báo ảnh cần gỡ và tự tải dữ liệu', () => {
     expect(response.json()).toMatchObject({ filename: expect.stringMatching(/^du-lieu-cua-toi-\d{4}-\d{2}-\d{2}\.csv$/) })
     expect(response.json().csv).toContain(`B5-memberB-${tag}`)
     for (const text of [SECRET_HASH, SECRET_TOTP, 'memberA']) expect(response.body).not.toContain(text)
-    expect(await db.auditLog.count({ where: { actorId: users.memberB.id, action: 'data.self_export' } })).toBe(3)
+    const logs = (result: 'SUCCESS' | 'FAILURE') => db.auditLog.count({ where: { actorId: users.memberB.id, action: 'data.self_export', result } })
+    expect(await logs('SUCCESS')).toBe(3)
+    // Lượt sai mật khẩu có trong nhật ký nhưng không tính vào 3 lần.
+    expect(await logs('FAILURE')).toBe(1)
   })
 })
 
@@ -699,7 +703,7 @@ describe('yêu cầu của người ngoài CLB, Ban Chủ nhiệm ghi giúp', ()
     const done = (await call('board', 'POST', `/admin/data-requests/${row.id}/export`, { updatedAt: row.updatedAt })).json()
     const download = (key: UserKey) => call(key, 'GET', `/portal/exports/${done.exportFile.id}/download`)
     const csv = (await download('board')).body
-    for (const text of ['Hồ sơ ứng tuyển', 'Sự kiện', 'Liên hệ', 'Nhắc khi mở đợt', guest.phone]) expect(csv).toContain(text)
+    for (const text of ['Đơn tuyển', 'Sự kiện', 'Liên hệ', 'Nhắc khi mở đợt', guest.phone]) expect(csv).toContain(text)
     for (const text of [application.profileCode, registration.registrationCode, 'Ghi riêng của ban', 'Ghi chú riêng']) expect(csv).not.toContain(text)
     expect((await download('board2')).statusCode).toBe(404)
     // Người khác tạo lại thì tệp cũ hết hạn ngay.

@@ -269,7 +269,7 @@ function ArchivedList({ documents, onRestored }: { documents: DocumentItem[]; on
           )
         })}
       </ul>
-      <p className="mt-3 text-[14.5px] text-muted">Quá 30 ngày thì không lấy lại được nữa, tụi mình vẫn giữ dữ liệu.</p>
+      <p className="mt-3 text-[14.5px] text-muted">Sau 30 ngày, bạn không lấy lại được ở đây nữa, nhưng tụi mình vẫn giữ dữ liệu.</p>
     </>
   )
 }

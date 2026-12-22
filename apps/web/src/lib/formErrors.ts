@@ -1,6 +1,6 @@
 import { ApiError } from './api'
 
-export const CHECK_FIELDS = 'Kiểm tra lại các ô được đánh dấu.'
+export const CHECK_FIELDS = 'Bạn kiểm tra lại các ô được đánh dấu giúp tụi mình nhé.'
 
 function collect(error: unknown, key: (path: unknown[]) => string): Record<string, string[]> {
   if (!(error instanceof ApiError)) return {}

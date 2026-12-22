@@ -6,7 +6,7 @@ test.describe('Trang lỗi (C6)', () => {
     await page.route('**/LoginPage*', (route) => route.abort())
     await page.goto('/login')
 
-    await expect(page.getByRole('heading', { name: 'Không mở được trang này' })).toBeVisible()
+    await expect(page.getByRole('heading', { name: 'Trang này chưa mở được' })).toBeVisible()
     await expect(page.getByRole('link', { name: 'Về trang chủ' })).toBeVisible()
 
     await page.unroute('**/LoginPage*')
@@ -23,7 +23,7 @@ test.describe('Trang lỗi (C6)', () => {
     })
     await page.getByRole('navigation').getByRole('link', { name: 'Tin tức' }).first().click()
     await expect(page).toHaveURL(/\/news$/)
-    await expect(page.locator('main h1')).toHaveText(/Tin/)
+    await expect(page.locator('main h1')).toHaveText(/Có gì mới/)
   })
 
   test('mất mạng lúc sang trang chưa tải: báo rớt mạng, có mạng lại thì tự mở tiếp', async ({ page, context }) => {
@@ -33,7 +33,7 @@ test.describe('Trang lỗi (C6)', () => {
     await page.getByRole('navigation').getByRole('link', { name: 'Tin tức' }).first().click()
     await expect(page.getByRole('heading', { name: 'Rớt mạng rồi' })).toBeVisible()
     await context.setOffline(false)
-    await expect(page.locator('main h1')).toHaveText(/Tin/)
+    await expect(page.locator('main h1')).toHaveText(/Có gì mới/)
     await expect(page).toHaveURL(/\/news$/)
   })
 

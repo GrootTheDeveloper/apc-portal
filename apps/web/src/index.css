@@ -462,6 +462,11 @@ button, a { -webkit-tap-highlight-color: transparent; }
 .route-progress { position: fixed; inset: 0 0 auto; z-index: 70; height: 4px; background: var(--red); transform-origin: left; scale: 0.9 1; animation: route-run 8s var(--ease-out); }
 @keyframes appear { from { opacity: 0; } }
 .skeleton > div { animation: appear 150ms 200ms both; }
+/* Chưa vẽ trong lúc chờ thứ sẽ chen lên trên, chờ quá một giây thì vẽ luôn. */
+.hold-paint { animation: hold-paint 1ms 1s backwards; }
+@keyframes hold-paint { from { visibility: hidden; } }
+/* Trang đang tải ngắn hơn màn hình: giữ chân trang ở dưới, để nội dung về không đẩy nó đi. */
+#noi-dung:has(.skeleton) { min-height: 100svh; }
 
 /* công tắc */
 .switch { display: inline-flex; align-items: center; gap: 10px; min-height: 44px; font-weight: 700; text-align: left; }
@@ -846,3 +851,18 @@ button, a { -webkit-tap-highlight-color: transparent; }
 .admin-area .handover-row .person-select > :not(select) + .field { padding-left: 44px; }
 .admin-area .handover-row .field:focus { box-shadow: inset 0 0 0 2px var(--blue); }
 .admin-area .handover-row .field[aria-invalid='true'] { box-shadow: inset 0 0 0 2px var(--red); }
+
+/* đồ dùng chung: dòng thiếu người dự phòng hoặc sắp hết hạn nền đỏ nhạt; điện thoại thì mỗi món một khối */
+.asset-table td { padding: 9px 16px; vertical-align: middle; }
+.admin-table.asset-table th { padding: 10px 16px; }
+.admin-area .asset-table .asset-red { background: #fdece7; }
+@media (max-width: 767px) {
+  .asset-table thead { position: absolute; clip-path: inset(50%); width: 1px; height: 1px; overflow: hidden; }
+  .asset-table tr { display: grid; grid-template-columns: 1fr 1fr; gap: 10px 14px; padding: 12px; border-bottom: 1px solid var(--line); }
+  .asset-table tbody tr:last-child { border-bottom: 0; }
+  .asset-table td { display: block; padding: 0; border: 0; }
+  .asset-table td:first-child, .asset-table td:last-child { grid-column: 1 / -1; }
+}
+
+/* ô chọn người nhận bàn giao khi chưa chọn ai */
+.receiver-empty { background: var(--paper); color: var(--red-deep); box-shadow: inset 0 0 0 2px var(--red); }

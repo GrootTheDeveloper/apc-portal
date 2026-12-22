@@ -49,7 +49,7 @@ export function FinalizeDialog({ eventId, event, rows, pending, onClose, onRevie
           </ul>
           <p>
             {hasReceivers && `${receivers} có mặt sẽ nhận giấy xác nhận. `}
-            {event.noSeat && 'Buổi này khỏi giữ chỗ nên tụi mình không ghi vắng các bạn còn lại. '}
+            {event.noSeat && 'Buổi này không cần giữ chỗ nên tụi mình không ghi vắng các bạn còn lại. '}
             Sau khi chốt, chỉ Ban Chủ nhiệm mới sửa được.
           </p>
         </>

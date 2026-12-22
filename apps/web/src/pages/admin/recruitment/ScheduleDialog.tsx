@@ -17,9 +17,8 @@ import { api, ApiError } from '../../../lib/api'
 import { hasRole } from '../../../lib/auth'
 import { fillTemplate } from '../../../lib/email'
 import { formatTime, fromVnDatetimeInput, toVnDatetimeInput } from '../../../lib/format'
-import type { InterviewItem, InterviewSetup } from '../../recruitment/types'
+import type { ApplicationListItem, InterviewItem, InterviewSetup } from '../../recruitment/types'
 import { TokenTextarea } from '../message-templates/TokenTextarea'
-import type { MovableApplication, MoveDialogProps } from './applicationMoves'
 import { givenName, shortName } from './board'
 import { InvitesDialog } from './interviews/InvitesDialog'
 import { inviteValues, MINUTE } from './interviews/interviewText'
@@ -32,8 +31,16 @@ const DURATIONS = [15, 20, 30, 45, 60]
 /** Điền sẵn theo một ca đang có, khi bấm "Hẹn vào giờ này". */
 export type SchedulePreset = { startAt: string; durationMinutes: number; interviewerIds: string[] } & InterviewSetup['place']
 
-type ScheduleDialogProps = Omit<MoveDialogProps, 'applications'> & {
+/** Phần của đơn mà hộp hẹn cần; `updatedAt` để máy chủ biết đơn vừa có người khác sửa. */
+export type MovableApplication = Pick<ApplicationListItem, 'id' | 'applicantName' | 'updatedAt' | 'desiredDepartmentId' | 'desiredDepartment' | 'replyDueAt'>
+
+type ScheduleDialogProps = {
+  roundId: string
   applications: readonly MovableApplication[]
+  onDone: () => void
+  onClose: () => void
+  /** đơn vừa có người khác sửa: tải lại */
+  onReload: () => void
   /** các bạn này mới là danh sách để chọn, chưa đánh dấu ai */
   pick?: boolean
   preset?: SchedulePreset | undefined
@@ -54,7 +61,7 @@ export function ScheduleDialog({ roundId, applications, pick = false, preset, on
         interviews={saved}
         onClose={() => {
           onClose()
-          onDone([])
+          onDone()
         }}
       />
     )
@@ -120,7 +127,7 @@ function ScheduleForm({ setup, roundId, applications, pick, preset, onTitle, onS
 
   const firstStart = first.date && first.time ? fromVnDatetimeInput(`${first.date}T${first.time}`) : null
   const startOf = (id: string) => {
-    if (!firstStart) return null
+    if (!firstStart || ownTimes[id] === '') return null
     if (ownTimes[id]) return fromVnDatetimeInput(`${first.date}T${ownTimes[id]}`)
     return new Date(Date.parse(firstStart) + chosenIds.indexOf(id) * minutes * MINUTE).toISOString()
   }
@@ -153,15 +160,17 @@ function ScheduleForm({ setup, roundId, applications, pick, preset, onTitle, onS
   function toggle(id: string) {
     const next = chosenIds.includes(id) ? chosenIds.filter((item) => item !== id) : [...chosenIds, id]
     setChosenIds(next)
-    errors.edited('items', 'interviewerIds')
+    errors.edited('chosen', 'interviewerIds')
     onTitle(titleOf(applications.filter((application) => next.includes(application.id))))
   }
 
   async function submit(event: FormEvent) {
     event.preventDefault()
     if (pending) return
-    if (chosen.length === 0) return errors.reject({ items: ['Bạn chọn ít nhất một bạn để hẹn nhé.'] })
+    if (chosen.length === 0) return errors.reject({ chosen: ['Bạn chọn ít nhất một bạn để hẹn nhé.'] })
     if (!firstStart) return errors.reject({ items: ['Bạn chọn đủ ngày và giờ bắt đầu nhé.'] })
+    const untimed = chosen.find(({ id }) => !startOf(id))
+    if (untimed) return errors.reject({ chosen: [`Bạn chọn giờ cho ${shortName(untimed.applicantName)} giúp tụi mình nhé.`] })
     if (interviewers.length === 0) return errors.reject({ interviewerIds: ['Bạn chọn ít nhất một người phỏng vấn nhé.'] })
     // Mục chỉ có ở vài bạn: gửi đi sẽ thành chỗ trống trong tin.
     for (const application of chosen) {
@@ -176,7 +185,7 @@ function ScheduleForm({ setup, roundId, applications, pick, preset, onTitle, onS
         try {
           await api('/admin/message-templates/APPLICATION_INTERVIEW', { method: 'PUT', body: { ...setup.invite, body: invite.trim() } })
         } catch (caught) {
-          toast(`Lịch đã lưu, nhưng mẫu lời mời thì chưa. ${caught instanceof ApiError ? caught.message : ''}`)
+          toast(`Lịch đã lưu, còn mẫu lời mời thì tụi mình chưa lưu được. ${caught instanceof ApiError ? caught.message : ''}`)
         }
       }
       onSaved(items)
@@ -259,7 +268,7 @@ function ScheduleForm({ setup, roundId, applications, pick, preset, onTitle, onS
                     </label>
                   </li>
                 ))}
-                {eligible.length < setup.items.length && <li className="px-2 py-1.5 text-[14.5px] text-muted">Danh sách chỉ có người xem được đơn của mọi bạn đang chọn.</li>}
+                {eligible.length < setup.items.length && <li className="px-2 py-1.5 text-[14.5px] text-muted">Danh sách này gồm những người xem được đơn của mọi bạn đang chọn.</li>}
               </ul>
             </details>
           </Group>
@@ -281,7 +290,7 @@ function ScheduleForm({ setup, roundId, applications, pick, preset, onTitle, onS
           </label>
         )}
 
-        <Group label={pick ? 'Chọn bạn để hẹn' : 'Lịch từng bạn'}>
+        <Group label={pick ? 'Chọn bạn để hẹn' : 'Lịch từng bạn'} error={errors.fields.chosen}>
           <ul className="grid gap-1.5">
             {applications.map((application) => (
               <Seat
@@ -289,10 +298,11 @@ function ScheduleForm({ setup, roundId, applications, pick, preset, onTitle, onS
                 application={application}
                 startAt={startOf(application.id)}
                 chosen={chosenIds.includes(application.id)}
+                invalid={!!errors.fields.chosen && chosen.length === 0}
                 ownTime={ownTimes[application.id]}
                 onToggle={pick ? () => toggle(application.id) : undefined}
                 onTime={(time) => {
-                  errors.edited('items')
+                  errors.edited('items', 'chosen')
                   setOwnTimes({ ...ownTimes, [application.id]: time })
                 }}
               />
@@ -361,6 +371,8 @@ type SeatProps = {
   application: MovableApplication
   startAt: string | null
   chosen: boolean
+  /** chưa chọn bạn nào */
+  invalid: boolean
   ownTime: string | undefined
   /** có thì dòng này là ô để chọn */
   onToggle: (() => void) | undefined
@@ -368,7 +380,7 @@ type SeatProps = {
 }
 
 /** Một bạn và giờ của bạn ấy; bấm Đổi giờ thì sửa ngay tại dòng. */
-function Seat({ application, startAt, chosen, ownTime, onToggle, onTime }: SeatProps) {
+function Seat({ application, startAt, chosen, invalid, ownTime, onToggle, onTime }: SeatProps) {
   const [editing, setEditing] = useState(false)
   const { applicantName } = application
   const person = (
@@ -381,7 +393,7 @@ function Seat({ application, startAt, chosen, ownTime, onToggle, onTime }: SeatP
     <li className="flex min-h-[52px] flex-wrap items-center gap-x-3 rounded-[10px] bg-soft px-3 py-1">
       {onToggle ? (
         <label className="flex min-h-11 min-w-0 flex-1 cursor-pointer items-center gap-3">
-          <input type="checkbox" className="h-5 w-5 shrink-0 accent-apc-blue" checked={chosen} onChange={onToggle} />
+          <input type="checkbox" className="h-5 w-5 shrink-0 accent-apc-blue" checked={chosen} aria-invalid={invalid} onChange={onToggle} />
           {person}
         </label>
       ) : (
@@ -395,8 +407,8 @@ function Seat({ application, startAt, chosen, ownTime, onToggle, onTime }: SeatP
           </button>
         </>
       )}
-      {chosen && startAt && editing && (
-        <input type="time" autoFocus aria-label={`Giờ của ${applicantName}`} className={`${inputClass} !w-32`} value={ownTime ?? formatTime(startAt)} onChange={(event) => onTime(event.target.value)} />
+      {chosen && editing && (
+        <input type="time" autoFocus aria-label={`Giờ của ${applicantName}`} aria-invalid={ownTime === ''} className={`${inputClass} !w-32`} value={ownTime ?? (startAt ? formatTime(startAt) : '')} onChange={(event) => onTime(event.target.value)} />
       )}
     </li>
   )

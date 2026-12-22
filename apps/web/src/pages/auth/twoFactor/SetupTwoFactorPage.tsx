@@ -1,5 +1,5 @@
 import { type FormEvent, useEffect, useRef, useState } from 'react'
-import { Navigate } from 'react-router-dom'
+import { useNavigate } from 'react-router-dom'
 
 import { Button } from '../../../components/Button'
 import { Icon } from '../../../components/Icon'
@@ -29,8 +29,9 @@ const PREPARE = [
  * Bốn bước nằm trong một trang vì khóa và mã dự phòng chỉ được giữ trong bộ nhớ; tải lại trang thì làm lại từ đầu.
  */
 export function SetupTwoFactorPage() {
-  const { user, refresh, setMe } = useAuth()
+  const { user, setMe, refresh } = useAuth()
   const { logout } = useLogout()
+  const navigate = useNavigate()
   const returnTo = useReturnTo()
   const errors = useAuthErrors()
   const [step, setStep] = useState<1 | 2 | 3 | 4>(1)
@@ -40,8 +41,6 @@ export function SetupTwoFactorPage() {
   const [recoveryCodes, setRecoveryCodes] = useState<string[]>([])
   const [sending, setSending] = useState(false)
   const [copied, setCopied] = useState('')
-  /** máy chủ báo đã bật rồi */
-  const [already, setAlready] = useState(false)
   const title = useRef<HTMLHeadingElement>(null)
 
   // Sang bước mới thì về đầu trang và báo tên bước cho trình đọc màn hình; bước 3 con trỏ đã nằm sẵn ở ô mã.
@@ -52,8 +51,7 @@ export function SetupTwoFactorPage() {
   }, [step])
 
   // Đã bật rồi (mở lại link này, bật xong ở tab khác) hoặc vai không cần nữa.
-  if (step !== 4 && user?.twoFactor !== 'setup')
-    return already ? <Navigate to={RECOVERY_CODES_PATH} state={{ returnTo, missed: true }} replace /> : <Continue returnTo={returnTo} />
+  if (step === 1 && user?.twoFactor !== 'setup') return <Continue returnTo={returnTo} />
 
   async function send(action: () => Promise<void>) {
     if (sending) return
@@ -62,14 +60,17 @@ export function SetupTwoFactorPage() {
     try {
       await action()
     } catch (caught) {
-      setCode('')
-      errors.fail(caught)
+      // Rớt mạng thì giữ mã để bấm lại được ngay.
+      if (caught instanceof ApiError && caught.status === 422) setCode('')
+      // Lần bấm trước máy chủ đã bật xong mà mạng rớt lúc trả lời: sang tạo bộ mã dự phòng, đừng để kẹt ở bước này.
       if (caught instanceof ApiError && caught.status === 409) {
-        // Lần xác nhận trước đã xong mà câu trả lời bị mất trên đường, nên người dùng chưa thấy bộ mã dự phòng nào.
-        setAlready(true)
-        await refresh()
+        if ((await refresh())?.twoFactorEnabled) {
+          navigate(RECOVERY_CODES_PATH, { replace: true, state: { returnTo, missed: true } })
+          return
+        }
         setStep(1)
       }
+      errors.fail(caught)
     } finally {
       setSending(false)
     }

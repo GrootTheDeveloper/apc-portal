@@ -35,8 +35,9 @@ function Screen() {
         </Message>
       </Stage>
     )
-  if (user) return <MemberCheckIn key={user.id} user={user} />
-  if (status === 'guest') return <GuestCheckIn />
+  // Cựu thành viên tới chơi thì điểm danh như khách.
+  if (user && !user.alumni) return <MemberCheckIn key={user.id} user={user} />
+  if (user || status === 'guest') return <GuestCheckIn />
   return (
     <Stage>
       {status === 'error' ? (

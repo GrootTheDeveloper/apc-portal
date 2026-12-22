@@ -35,7 +35,7 @@ export const settingsSchema = z.strictObject({
   contactEmail: z.string().trim().max(200).email(),
   place: words(120),
   office: words(300),
-  foundedYear: z.number().int().min(2000, 'Năm bắt đầu chưa đúng.').max(2100, 'Năm bắt đầu chưa đúng.').nullable(),
+  foundedYear: z.number().int().min(2000, 'Năm bắt đầu chưa đúng, bạn nhập năm từ 2000 tới 2100 nhé..').max(2100, 'Năm bắt đầu chưa đúng, bạn nhập năm từ 2000 tới 2100 nhé..').nullable(),
   umtojUrl: link.refine((value) => value === '' || isLink(value), LINK_MESSAGE),
   logo: image,
   zaloUrl: link.refine((value) => value === '' || (isLink(value) && /(^|\.)zalo\.me$/.test(new URL(value).hostname)), 'Link nhóm có dạng zalo.me/g/…, bạn xem lại giúp tụi mình nhé.'),
@@ -125,14 +125,14 @@ export async function loadSettings(client: Client = db) {
 async function lockSettings(tx: Prisma.TransactionClient, updatedAt: Date | null) {
   await tx.$queryRaw`SELECT id FROM site_settings WHERE id = 'singleton' FOR UPDATE`
   const current = await loadSettings(tx)
-  if (!current.row) throw notFound('Chưa có thông tin CLB để sửa. Bạn nhờ quản trị kỹ thuật tạo giúp nhé.')
+  if (!current.row) throw notFound('Chưa có thông tin CLB để sửa. Bạn nhờ bạn giữ quyền kỹ thuật tạo giúp nhé.')
   if (current.updatedAt?.getTime() !== updatedAt?.getTime()) throw conflict('Có người vừa sửa Thiết lập. Bạn tải lại để xem bản mới nhất nhé.')
   return { ...current, row: current.row }
 }
 
 export async function getSettings() {
   const { row, draft, changes, updatedAt } = await loadSettings()
-  if (!row) throw notFound('Chưa có thông tin CLB để sửa. Bạn nhờ quản trị kỹ thuật tạo giúp nhé.')
+  if (!row) throw notFound('Chưa có thông tin CLB để sửa. Bạn nhờ bạn giữ quyền kỹ thuật tạo giúp nhé.')
   const people = await db.user.findMany({ where: { OR: [{ memberStatus: 'ACTIVE', status: 'ACTIVE' }, { id: { in: PEOPLE.map((key) => draft[key]) } }] }, select: { id: true, fullName: true }, orderBy: [{ fullName: 'asc' }, { id: 'asc' }] })
   const named = await consentedSubjects('PUBLIC_NAME', people.map((user) => user.id))
   return { values: draft, changes, updatedAt, people: people.map((user) => ({ ...user, named: named.has(user.id) })) }

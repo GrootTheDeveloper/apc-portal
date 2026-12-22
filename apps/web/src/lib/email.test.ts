@@ -18,7 +18,7 @@ describe('errorReason', () => {
     ['ESOCKET connect ECONNREFUSED 127.0.0.1:1025', 'Chưa kết nối được máy chủ thư'],
     ['Thiếu cấu hình SMTP_FROM', 'Chưa kết nối hộp thư gửi'],
     ['Thiếu dữ liệu cho mục Giờ hẹn', 'Thiếu dữ liệu cho mục Giờ hẹn'],
-    ['lỗi lạ', 'Máy chủ thư không nhận'],
+    ['lỗi lạ', 'Máy chủ thư chưa nhận thư này'],
     [null, 'Chưa gửi được thư này'],
   ])('%s', (input, expected) => expect(errorReason(input)).toBe(expected))
 })

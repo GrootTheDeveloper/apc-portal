@@ -41,7 +41,7 @@ export function MoveDepartmentDialog({ members, departments, onMoved, onClose }:
       description={
         <>
           {leaders.length > 0 ? (
-            <p>{new Intl.ListFormat('vi').format(leaders.map((member) => member.fullName))} đang là trưởng ban, đổi sang ban khác thì sẽ thôi vai này. Vai ở ban mới cần được giao lại.</p>
+            <p>{new Intl.ListFormat('vi').format(leaders.map((member) => member.fullName))} đang là trưởng ban, nên khi đổi sang ban khác sẽ thôi vai này. Nếu cần vai ở ban mới, bạn giao lại sau nhé.</p>
           ) : (
             <p>Các bạn này sẽ chuyển sang ban mới ngay sau khi bạn bấm đổi.</p>
           )}

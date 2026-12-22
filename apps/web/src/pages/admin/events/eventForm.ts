@@ -340,8 +340,8 @@ export function validateEventForm(values: EventFormValues, { requireDepartment =
 
   if (values.capacity.trim()) {
     const capacity = Number(values.capacity)
-    if (!Number.isInteger(capacity) || capacity < 1) errors.capacity = 'Số chỗ là số nguyên từ 1 trở lên.'
-    else if (capacity < registeredCount) errors.capacity = `Đã có ${registeredCount} bạn giữ chỗ, nên số chỗ không nhỏ hơn số này được.`
+    if (!Number.isInteger(capacity) || capacity < 1) errors.capacity = 'Bạn điền số chỗ là một số từ 1 trở lên nhé.'
+    else if (capacity < registeredCount) errors.capacity = `Đã có ${registeredCount} bạn giữ chỗ, nên bạn điền ít nhất ${registeredCount} chỗ nhé.`
   }
 
   if (!values.departmentId && (requireDepartment || values.audience === 'DEPARTMENT')) errors.departmentId = 'Bạn chọn ban phụ trách buổi này nhé.'

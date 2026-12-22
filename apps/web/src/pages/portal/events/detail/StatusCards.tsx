@@ -6,6 +6,7 @@ import { buttonClass } from '../../../../components/buttonClass'
 import { FaceRating } from '../../../../components/FaceRating'
 import { Icon } from '../../../../components/Icon'
 import { PersonAvatar } from '../../../../components/PersonAvatar'
+import { DOWNLOAD } from '../../../../hooks/usePrint'
 import { useToast } from '../../../../hooks/useToast'
 import { safeHttpUrl } from '../../../../lib/content'
 import { formatCode, formatTime, formatWeekday } from '../../../../lib/format'
@@ -17,6 +18,8 @@ import { peopleText, timeOnDate } from './text'
 // Các khối đổi theo trạng thái: cột phải trên máy tính, ngay dưới ngày giờ trên điện thoại.
 
 const WHITE = '!bg-paper !text-ink hover:!bg-soft'
+/** nút phụ trên nền xanh */
+const GHOST = '!bg-transparent !text-paper !shadow-[inset_0_0_0_2px_rgb(255_255_255/0.55)] hover:!bg-paper/15'
 const GOLD = '!min-h-[52px] !bg-apc-gold !text-ink hover:!bg-apc-gold-soft'
 
 function useCopy() {
@@ -146,7 +149,7 @@ export function MeetingCard({ event, onEnterCode }: { event: PortalEventDetail; 
             Nhập mã 6 số để điểm danh
           </Button>
         )}
-        <Button type="button" variant="outline" className="!bg-transparent !text-paper !shadow-[inset_0_0_0_2px_rgb(255_255_255/0.55)] hover:!bg-paper/15" onClick={copyLink}>
+        <Button type="button" variant="outline" className={GHOST} onClick={copyLink}>
           <Icon name="content_copy" />
           Chép link
         </Button>
@@ -233,9 +236,9 @@ export function CancelledCard({ event }: { event: PortalEventDetail }) {
 
 export function SurveyBox({ eventId, title, onAnswered }: { eventId: string; title: string; onAnswered: () => void }) {
   return (
-    <section className="rounded-2xl bg-apc-gold-pale px-3 py-3 lg:px-[18px] lg:py-4">
+    <section className="grid rounded-2xl bg-apc-gold-pale px-3 py-3 lg:px-[18px] lg:py-4">
       <h2 className="font-display text-[20px] font-bold leading-tight lg:text-[21px]">Buổi này thế nào?</h2>
-      <p className="text-[14.5px] text-[#6B4700]">Bạn chạm một biểu tượng là được ghi nhận ngay, không ai biết bạn chọn mức nào.</p>
+      <p className="text-[14.5px] text-[#6B4700] max-lg:order-last max-lg:mt-2">Bạn chạm một biểu tượng là được ghi nhận ngay, không ai biết bạn chọn mức nào.</p>
       <FaceRating eventId={eventId} title={title} onAnswered={onAnswered} />
     </section>
   )
@@ -250,9 +253,13 @@ export function CertificateBox({ to }: { to: string }) {
       </p>
       <h2 className="font-display text-[29px] font-extrabold leading-[1.1]">Giấy xác nhận của bạn đã sẵn sàng</h2>
       <p className="mt-1.5 text-apc-blue-pale">Giấy do CLB cấp, bạn có thể in ra hoặc gửi cho khoa đều được.</p>
-      <Link to={to} className={buttonClass('light', `mt-3 w-full ${GOLD}`)}>
+      <Link to={to} state={DOWNLOAD} className={buttonClass('light', `mt-3 w-full ${GOLD}`)}>
         <Icon name="download" />
-        Xem và tải giấy xác nhận
+        Tải giấy xác nhận
+      </Link>
+      <Link to={to} className={buttonClass('outline', `mt-2 w-full ${GHOST}`)}>
+        <Icon name="visibility" />
+        Xem giấy
       </Link>
     </section>
   )

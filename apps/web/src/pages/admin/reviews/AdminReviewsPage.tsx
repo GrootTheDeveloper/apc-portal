@@ -114,7 +114,7 @@ function PraiseDialog({ person, onSave, onClose }: { person: Person; onSave: (pr
           <textarea name="praise" rows={3} maxLength={200} className={inputClass} defaultValue={praiseOf(person)} aria-invalid={!!errors.fields.praise} />
           <FieldError messages={errors.fields.praise} />
         </label>
-        <p className="mt-2 text-muted">Bạn để trống thì tụi mình dùng câu soạn sẵn: {person.suggestion}.</p>
+        <p className="mt-2 text-muted">Nếu bạn để trống, tụi mình sẽ dùng câu soạn sẵn: {person.suggestion}.</p>
         <div className="admin-actions mt-3">
           <ModalCloseButton disabled={saving}>Quay lại</ModalCloseButton>
           <Button type="submit" disabled={saving}>

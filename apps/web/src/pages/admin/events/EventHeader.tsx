@@ -14,13 +14,13 @@ import { canDecide, momentLabel, restoreDaysLeft, sublineText } from './eventTex
 import { type AdminEvent, CONTEST_TYPE } from './types'
 import { type EventDialog, useEventDialogs } from './useEventDialogs'
 
-type HeaderProps = { event: AdminEvent; open: (dialog: EventDialog) => void; onSaved: (event: AdminEvent) => void }
+type HeaderProps = { event: AdminEvent; open: (dialog: EventDialog) => void; onSaved: (event: AdminEvent) => void; /** thay nhãn thời điểm, vd "Chưa có điểm" */ moment?: string | undefined }
 
 /** Đầu trang của một buổi, giống nhau ở mọi tab: hình theo loại, tên, ngày giờ, còn bao lâu và nút Thao tác. */
-export function EventHeader({ event, open, onSaved }: HeaderProps) {
+export function EventHeader({ event, open, onSaved, moment: ownMoment }: HeaderProps) {
   const { user } = useAuth()
   const icon = eventIcon(event.eventType)
-  const moment = momentLabel(event)
+  const moment = ownMoment ? { text: ownMoment, tone: 'blue' } : momentLabel(event)
   const editable = event.status === 'DRAFT' || event.status === 'PUBLISHED'
   const upcoming = event.status === 'PUBLISHED' && new Date(event.endAt) > new Date()
   const ownDecision = canDecide(user, event)
@@ -76,20 +76,20 @@ type TabHeadProps = {
   /** trang đã tự đọc buổi thì đưa cả `event` lẫn `reload`, để không gọi API lần nữa; đang tải thì `event` để trống */
   event?: AdminEvent | undefined
   reload?: () => void
-}
+} & Pick<HeaderProps, 'moment'>
 
 /** Đầu trang cho các tab ngoài Thông tin (Giữ chỗ, Điểm danh...): chỉ cần mã buổi, tự đọc buổi, tự có đủ hộp thoại. */
-export function EventTabHead({ id, onChanged, event, reload }: TabHeadProps) {
+export function EventTabHead({ id, onChanged, event, reload, moment }: TabHeadProps) {
   const own = useApi<AdminEvent>(id && !reload ? `/admin/events/${id}` : null)
   const shown = reload ? event : own.data
-  return shown ? <LoadedTabHead key={shown.id} event={shown} onChanged={() => ((reload ?? own.reload)(), onChanged?.())} /> : null
+  return shown ? <LoadedTabHead key={shown.id} event={shown} moment={moment} onChanged={() => ((reload ?? own.reload)(), onChanged?.())} /> : null
 }
 
-function LoadedTabHead({ event: loaded, onChanged }: { event: AdminEvent; onChanged: () => void }) {
+function LoadedTabHead({ event: loaded, onChanged, moment }: { event: AdminEvent; onChanged: () => void } & Pick<HeaderProps, 'moment'>) {
   const { event, saved, open, dialogs } = useEventDialogs(loaded, onChanged)
   return (
     <>
-      <EventHeader event={event} open={open} onSaved={saved} />
+      <EventHeader event={event} open={open} onSaved={saved} moment={moment} />
       {dialogs}
     </>
   )

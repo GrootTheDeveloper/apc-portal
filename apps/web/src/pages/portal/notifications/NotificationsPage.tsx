@@ -23,7 +23,7 @@ export function NotificationsPage() {
           error={error}
           empty={items?.length === 0}
           emptyText="Chưa có thông báo nào"
-          emptyNote="Có người trả lời bạn, ban có bài mới hay buổi đổi giờ, tụi mình sẽ báo ở đây."
+          emptyNote="Khi có người trả lời bạn, ban có bài mới hay buổi đổi giờ, tụi mình sẽ báo ở đây."
           onRetry={reload}
         >
           <NoticeList items={items ?? []} />

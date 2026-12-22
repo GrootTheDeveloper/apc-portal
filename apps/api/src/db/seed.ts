@@ -133,6 +133,7 @@ async function main() {
     },
     { username: 'locked', status: 'LOCKED', departmentId: banA.id },
     { username: 'inactive', status: 'INACTIVE', departmentId: banA.id, memberStatus: 'LEFT' },
+    { username: 'alumni', status: 'ACTIVE', departmentId: banA.id, memberStatus: 'ALUMNI' },
   ]
 
   let i = 1

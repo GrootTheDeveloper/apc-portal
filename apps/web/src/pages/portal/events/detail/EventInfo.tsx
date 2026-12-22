@@ -59,7 +59,8 @@ export function Chips({ event, view }: Info) {
   const chips: { label: string; className: string }[] = [{ label: event.eventType, className: BLUE }]
   if (view.state === 'past') {
     chips.unshift({ label: 'Đã diễn ra', className: PLAIN })
-    chips.push(ATTENDANCE_CHIPS[event.myAttendance])
+    // Có giấy thì khối giấy đã nói "Bạn đã có mặt".
+    if (!event.certificateId) chips.push(ATTENDANCE_CHIPS[event.myAttendance])
   } else {
     if (event.isOnline) chips.push({ label: 'Online', className: BLUE })
     if (!event.needsSeat) chips.push({ label: 'Không cần giữ chỗ', className: PLAIN })
@@ -117,7 +118,7 @@ export function Facts({ event, view, now }: Info & { now: Date }) {
 
 function When({ event, view, now }: Info & { now: Date }) {
   const range = timeRange(event, now)
-  if (view.state === 'cancelled') return <s className="text-muted">{range}</s>
+  if (view.state === 'cancelled') return <s className="text-muted">{range.split(' đến ')[0]}</s>
   if (view.state === 'postponed') return 'Chưa có ngày mới'
   if (view.state === 'past') return range.split(' đến ')[0]
   if (view.state === 'live') {
@@ -151,7 +152,7 @@ export function About({ event, muted }: { event: PortalEventDetail; muted: boole
   const notes = [
     { label: 'Người chia sẻ', text: event.speaker && [event.speaker, event.speakerNote].filter(Boolean).join('. ') },
     { label: 'Có mặt từ', text: event.arriveAt && formatTime(event.arriveAt) },
-    { label: 'Mang theo', text: event.bringNote },
+    { label: event.location ? 'Mang theo' : 'Chuẩn bị', text: event.bringNote },
   ]
   return (
     <section className={muted ? 'text-muted' : ''}>

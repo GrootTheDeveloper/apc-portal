@@ -49,7 +49,7 @@ export function AsyncState({
   skeleton = 'list',
   error,
   empty,
-  emptyText = 'Chưa có dữ liệu.',
+  emptyText = 'Phần này chưa có gì để xem.',
   emptyNote,
   emptyAction,
   filtered = false,

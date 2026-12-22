@@ -837,18 +837,6 @@ describe('POST /public/event-registrations/cancel', () => {
     expect((await db.eventRegistration.findUniqueOrThrow({ where: { id: registration.id } })).status).toBe('REGISTERED')
   })
 
-  it('buổi đang hoãn thì trả chỗ được dù giờ cũ và hạn cũ đã qua', async () => {
-    const event = await createEvent({ suffix: 'cancel-postponed', startInDays: -2, durationHours: 1, registrationClosesAt: new Date(Date.now() - 3 * DAY_MS) })
-    const email = `hoan-${tag}@test.local`
-    const { registrationCode } = await db.eventRegistration.create({
-      data: { eventId: event.id, guestFullName: 'Khách chờ', guestEmail: email, registrationCode: publicCode() },
-    })
-    await db.event.update({ where: { id: event.id }, data: { postponedAt: new Date() } })
-    const response = await postCancel({ email, code: registrationCode })
-    expect(response.statusCode).toBe(200)
-    expect(response.json().status).toBe('CANCELLED')
-  })
-
   it('sai mã → 404 câu chung như tra cứu; hủy hai lần → 409', async () => {
     const event = await createEvent({ suffix: 'cancel-miss' })
     const payload = guestPayload('cancelmiss')
@@ -883,12 +871,26 @@ describe('POST /public/event-registrations/cancel', () => {
     expect((await db.eventRegistration.findUniqueOrThrow({ where: { id: registration.id } })).status).toBe('REGISTERED')
   })
 
+  it('đã chốt điểm danh thì khách không hủy hay giữ chỗ được nữa, kết quả giữ nguyên', async () => {
+    const event = await createEvent({ suffix: 'cancel-finalized', startInDays: 0, durationHours: 1 })
+    const payload = guestPayload('cancel-finalized')
+    const { registrationCode } = (await postRegister(event.slug, payload)).json() as { registrationCode: string }
+    await db.eventRegistration.update({ where: { registrationCode }, data: { attendanceStatus: 'PRESENT' } })
+    await db.event.update({ where: { id: event.id }, data: { attendanceFinalizedAt: new Date() } })
+
+    expect((await postCancel({ email: payload.email, code: registrationCode })).statusCode).toBe(409)
+    expect(await db.eventRegistration.findUniqueOrThrow({ where: { registrationCode } })).toMatchObject({ status: 'REGISTERED', attendanceStatus: 'PRESENT' })
+    expect((await postRegister(event.slug, guestPayload('late-finalized'))).statusCode).toBe(409)
+  })
+
   it('buổi đang hoãn: ngày cũ và hạn cũ đã qua vẫn hủy được, vé không có link họp', async () => {
     const event = await createEvent({ suffix: 'cancel-postponed-link', startInDays: -2, postponedAt: new Date(), registrationClosesAt: new Date(Date.now() - 3 * DAY_MS), onlineUrl: 'https://meet.example.com/hoan' })
     const key = { email: `hoan-${tag}@test.local`, code: publicCode() }
     await db.eventRegistration.create({ data: { eventId: event.id, guestFullName: 'Khách chờ', guestEmail: key.email, registrationCode: key.code } })
     expect((await postLookup(key)).json()).toMatchObject({ status: 'REGISTERED', event: { onlineUrl: null } })
-    expect((await postCancel(key)).statusCode).toBe(200)
+    const response = await postCancel(key)
+    expect(response.statusCode).toBe(200)
+    expect(response.json().status).toBe('CANCELLED')
   })
 
   it('đã điểm danh có mặt thì không hủy được nữa', async () => {

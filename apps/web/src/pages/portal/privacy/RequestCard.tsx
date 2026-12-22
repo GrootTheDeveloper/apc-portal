@@ -1,4 +1,5 @@
 import { ExportStatus } from '../../../components/ExportStatus'
+import { useAuth } from '../../../hooks/useAuth'
 import type { DataRequest } from '../../../lib/dataRequests'
 import { formatDate } from '../../../lib/format'
 import { dueText, requestTitle, stepsOf } from './requests'
@@ -13,6 +14,7 @@ const TAG = 'shrink-0 rounded-[7px] px-2 py-0.5 text-[14px] font-extrabold'
 
 /** Một yêu cầu về dữ liệu của mình: ba bước, hạn hẹn và kết quả. */
 export function RequestCard({ request }: { request: DataRequest }) {
+  const { user } = useAuth()
   const badge = BADGE[request.status]
   const due = dueText(request)
   const { steps, reached } = stepsOf(request)
@@ -21,7 +23,7 @@ export function RequestCard({ request }: { request: DataRequest }) {
       ? request.result
       : request.status === 'REJECTED'
         ? request.rejectReason
-        : 'Ban Chủ nhiệm sẽ xác minh rồi làm giúp bạn. Khi hoàn tất, tụi mình sẽ báo qua chuông thông báo.'
+        : `Ban Chủ nhiệm sẽ xác minh rồi ${request.type === 'CORRECTION' ? 'sửa lại cho bạn' : 'làm giúp bạn'}. ${user?.alumni ? 'Bạn theo dõi kết quả ngay ở đây nhé.' : 'Khi hoàn tất, tụi mình sẽ báo qua chuông thông báo.'}`
 
   return (
     <article className="rounded-2xl px-[18px] py-3.5 shadow-[inset_0_0_0_1px_#D5DDE8]">

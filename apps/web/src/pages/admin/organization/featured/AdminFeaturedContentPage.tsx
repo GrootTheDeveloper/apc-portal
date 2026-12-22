@@ -50,7 +50,7 @@ function FeaturedContentForm({
       setStatusMessage(null)
     } else {
       if (list.length >= max) {
-        setStatusMessage({ type: 'error', text: `Chỉ được chọn tối đa ${max} mục nổi bật cho mỗi khối.` })
+        setStatusMessage({ type: 'error', text: `Mỗi khối có tối đa ${max} mục nổi bật. Bạn bỏ bớt một mục rồi chọn mục mới nhé.` })
         return
       }
       setList((prev) => [...prev, id])
@@ -78,10 +78,10 @@ function FeaturedContentForm({
           eventIds: selectedEvents,
         },
       })
-      setStatusMessage({ type: 'success', text: 'Đã lưu cấu hình nội dung nổi bật cho trang chủ.' })
+      setStatusMessage({ type: 'success', text: 'Đã lưu nội dung nổi bật cho trang chủ.' })
       reload()
     } catch (err) {
-      const message = err instanceof ApiError ? err.message : 'Không thể lưu nội dung nổi bật.'
+      const message = err instanceof ApiError ? err.message : 'Tụi mình chưa lưu được nội dung nổi bật. Bạn thử lại giúp nhé.'
       setStatusMessage({ type: 'error', text: message })
     } finally {
       setSaving(false)
@@ -105,7 +105,7 @@ function FeaturedContentForm({
             <div>
               <h3 className="text-base font-bold">Tin tức nổi bật trên trang chủ</h3>
               <p className="font-sans text-sm text-ink/75">
-                Chọn tối đa 3 bài viết công khai để ghim. Nếu không chọn, trang chủ sẽ hiển thị 3 bài viết mới nhất.
+                Bạn có thể ghim tối đa 3 bài viết công khai. Nếu bạn chưa chọn, trang chủ sẽ hiện 3 bài mới nhất.
               </p>
             </div>
             <span className="font-code text-sm font-bold">Đã chọn: {selectedPosts.length}/3</span>
@@ -113,7 +113,7 @@ function FeaturedContentForm({
 
           <div className="mt-2 divide-y divide-[#d5dde8]">
             {initial.candidates.posts.length === 0 ? (
-              <p className="py-4 text-center font-code text-sm text-ink/60">Không có bài viết công khai nào.</p>
+              <p className="py-4 text-center font-code text-sm text-ink/60">Chưa có bài viết công khai nào để chọn.</p>
             ) : (
               initial.candidates.posts.map((post) => {
                 const isSelected = selectedPosts.includes(post.id)

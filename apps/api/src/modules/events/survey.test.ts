@@ -115,6 +115,10 @@ describe('trả lời từ mã', () => {
     expect(both.map((response) => response.status).sort()).toEqual([201, 409])
     expect((await call('member', 'POST', `/portal/events/${eventId}/survey`, { rating: 1 })).status).toBe(409)
     expect((await call('member', 'POST', '/public/surveys/lookup', { token })).body.answered).toBe(true)
+    // Phiên chưa nhập mã 2 lớp thì coi như khách, không đọc gì của tài khoản.
+    users.member.pendingTwoFactor = true
+    expect((await call('member', 'POST', '/public/surveys/lookup', { token })).body.answered).toBe(false)
+    delete users.member.pendingTwoFactor
     expect(await db.surveyResponse.count({ where: { eventId } })).toBe(1)
   })
 

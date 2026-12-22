@@ -31,7 +31,7 @@ function CopyRow({ label, value, shown = value }: { label: string; value: string
         {value && (
           <Button variant="text" className="shrink-0" onClick={async () => toast((await copyText(value)) ? `Đã chép ${label.toLowerCase()}` : 'Trình duyệt chưa cho chép, bạn bôi đen rồi chép tay giúp nhé.')}>
             <Icon name="content_copy" className="text-[20px]" />
-            Sao chép<span className="sr-only"> {label.toLowerCase()}</span>
+            Chép<span className="sr-only"> {label.toLowerCase()}</span>
           </Button>
         )}
       </dd>
@@ -118,7 +118,7 @@ function ContactBox({ person, onEdit, onReload }: { person: ContactDetail; onEdi
       )}
       {inviting && !openRound && <p className="mt-3 text-muted">Hiện chưa có đợt tuyển nào đang nhận đơn, nên tụi mình tạm khóa nút Mời nộp đơn.</p>}
       {groups.includes('GUEST') && !person.userId && !person.keepsContact && !doNotContact && !person.application && (
-        <p className="mt-3 text-muted">Bạn ấy chưa trả lời về việc giữ liên hệ. Bạn nhắn hỏi trước, bạn ấy đồng ý thì tụi mình mới mời nộp đơn được.</p>
+        <p className="mt-3 text-muted">Bạn ấy chưa trả lời về việc giữ liên hệ. Bạn nhắn hỏi trước nhé, khi bạn ấy đồng ý thì tụi mình mới mời nộp đơn được.</p>
       )}
 
       {groups.includes('PARTNER') && !groups.includes('ALUMNI')
@@ -170,7 +170,7 @@ function ContactBox({ person, onEdit, onReload }: { person: ContactDetail; onEdi
       <ConfirmDialog
         open={asking === 'resume'}
         title={`Cho liên hệ lại với ${person.fullName}?`}
-        description="Bạn chỉ làm việc này khi bạn ấy đã nói là CLB nhắn lại được nhé. Số Zalo và email sẽ hiện lại như trước."
+        description="Bạn chọn mục này khi bạn ấy đã nói là CLB có thể nhắn lại nhé. Số Zalo và email sẽ hiện lại như trước."
         confirmLabel="Cho liên hệ lại"
         reasonLabel="Bạn ấy nói gì, qua đâu"
         onConfirm={({ reason }) => send('stop-contact', { stop: false, reason }, 'Đã cho liên hệ lại')}
@@ -182,7 +182,7 @@ function ContactBox({ person, onEdit, onReload }: { person: ContactDetail; onEdi
         title={`${person.fullName} đồng ý giữ liên hệ?`}
         description={
           <div className="grid gap-3">
-            <p>Bạn chỉ ghi khi bạn ấy đã trả lời qua Zalo là đồng ý cho CLB giữ số Zalo và email để rủ về chơi. Tên bạn sẽ được ghi kèm là người đã hỏi.</p>
+            <p>Bạn ghi lại khi bạn ấy đã trả lời qua Zalo là đồng ý cho CLB giữ số Zalo và email để rủ về chơi nhé. Tên bạn sẽ được ghi kèm là người đã hỏi.</p>
             <label className={labelClass}>
               Bạn ấy trả lời ngày nào
               <input type="date" className={inputClass} value={askedOn} max={vnDate(new Date())} onChange={(event) => setAskedOn(event.target.value)} />

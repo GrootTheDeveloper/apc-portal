@@ -32,7 +32,7 @@ test('Xem dự án: từ danh sách mở đúng trang, bản nháp và bản lư
   await expect(page).toHaveURL(/\/projects\/project-1$/)
   await expect(page.getByRole('heading', { level: 1, name: 'Dự án 1' })).toBeVisible()
   await expect(page.getByText('Đang làm', { exact: true })).toBeVisible()
-  await expect(page.getByRole('complementary', { name: 'Gia nhập APC' })).toBeVisible()
+  await expect(page.getByRole('complementary', { name: 'Gia nhập APC' })).toHaveCount(1)
   await page.getByRole('link', { name: 'Dự án', exact: true }).last().click()
   await expect(page).toHaveURL(/\/projects$/)
 

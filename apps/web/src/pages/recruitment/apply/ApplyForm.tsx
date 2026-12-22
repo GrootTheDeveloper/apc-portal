@@ -160,7 +160,7 @@ export function ApplyForm({ round, invite, deadInvite }: ApplyFormProps) {
                 email?.fix && (
                   <button
                     type="button"
-                    className="min-h-6 text-left hover:underline"
+                    className="relative min-h-6 text-left after:absolute after:-inset-x-1 after:-inset-y-3 after:content-[''] hover:underline"
                     onClick={() => {
                       set({ applicantEmail: email.fix! })
                       errors.edited('applicantEmail')
@@ -246,7 +246,7 @@ export function ApplyForm({ round, invite, deadInvite }: ApplyFormProps) {
           </div>
           <p className="mx-0.5 mb-2.5 mt-3 text-[14.5px] text-muted [overflow-wrap:anywhere]">
             Tụi mình sẽ gửi thông báo qua Zalo {values.phoneNumber.trim()} và email {values.applicantEmail.trim()}.{' '}
-            <button type="button" className={`${authLinkClass} min-h-6`} onClick={() => goTo(1)}>
+            <button type="button" className={`${authLinkClass} relative min-h-6 after:absolute after:-inset-x-1 after:-inset-y-3 after:content-['']`} onClick={() => goTo(1)}>
               Sửa<span className="sr-only"> số Zalo và email</span>
             </button>
           </p>
@@ -312,7 +312,7 @@ function DepartmentChoice({ round, value, errors, onChange }: DepartmentChoicePr
         })}
       </div>
       {errors && (
-        <Problem id="loi-ban">
+        <Problem id="loi-ban" icon={false}>
           <FieldError messages={errors} />
         </Problem>
       )}

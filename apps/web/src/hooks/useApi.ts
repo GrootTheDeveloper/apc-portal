@@ -33,7 +33,7 @@ export function useApi<T>(path: string | null, options?: ApiOptions, { keepPrevi
       (data) => !cancelled && setResult({ key, source, data }),
       (caught: unknown) => {
         if (cancelled) return
-        const error = caught instanceof ApiError ? caught : new ApiError(0, 'unknown', 'Đã có lỗi xảy ra. Vui lòng thử lại.')
+        const error = caught instanceof ApiError ? caught : new ApiError(0, 'unknown', 'Tụi mình chưa tải được phần này. Bạn thử lại giúp nhé.')
         setResult((previous) => {
           error.keptData = previous.source === source && previous.data !== undefined && error.status !== 403 && error.status !== 404
           return { key, source, error, ...(error.keptData ? { data: previous.data } : {}) }

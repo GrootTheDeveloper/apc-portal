@@ -9,7 +9,7 @@ export function OverlapNote({ messages }: { messages: string[] | null }) {
         {messages.map((message) => (
           <p key={message}>{message}</p>
         ))}
-        <p className="font-normal">Bạn đổi giờ giúp tụi mình, hoặc bấm nút lưu lần nữa nếu vẫn muốn giữ giờ này.</p>
+        <p className="font-normal">Bạn đổi giờ giúp tụi mình nhé. Nếu vẫn muốn giữ giờ này, bạn bấm nút lưu lần nữa.</p>
       </div>
     </div>
   )

@@ -176,7 +176,6 @@ describe('GET /portal/events', () => {
       id: ownDeptEvent.id,
       audience: 'DEPARTMENT',
       departmentName: `Ban A ${tag}`,
-      myRegistrationStatus: null,
     })
     for (const field of ['createdById', 'departmentId', 'description', 'contactPoint']) {
       expect(item).not.toHaveProperty(field)
@@ -621,6 +620,18 @@ describe('POST /portal/events/:id/registrations/cancel', () => {
       (await db.eventRegistration.findUnique({ where: { eventId_userId: { eventId: event.id, userId: users.memberA.id } } }))
         ?.status,
     ).toBe('REGISTERED')
+  })
+
+  it('đã chốt điểm danh thì không tự xóa lượt vắng bằng cách hủy chỗ, cũng không giữ chỗ thêm (BR-10)', async () => {
+    const event = await createEventFixture({ suffix: 'cancel-finalized', audience: 'CLUB', startInHours: -1 })
+    const registration = await createMemberRegistration(event.id, users.memberA.id)
+    await db.eventRegistration.update({ where: { id: registration.id }, data: { attendanceStatus: 'ABSENT' } })
+    await db.event.update({ where: { id: event.id }, data: { attendanceFinalizedAt: new Date() } })
+
+    expect((await postCancel('memberA', event.id)).statusCode).toBe(409)
+    expect(await db.eventRegistration.findUniqueOrThrow({ where: { id: registration.id } })).toMatchObject({ status: 'REGISTERED', attendanceStatus: 'ABSENT' })
+    expect((await postRegister('memberB', event.id)).statusCode).toBe(409)
+    expect(await db.eventRegistration.count({ where: { eventId: event.id } })).toBe(1)
   })
 
   it('sự kiện nội bộ ban khác → 404 như khi tra cứu danh sách (docs/02 mục 12)', async () => {

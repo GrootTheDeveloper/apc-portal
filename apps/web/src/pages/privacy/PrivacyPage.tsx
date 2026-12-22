@@ -122,7 +122,7 @@ export function PrivacyPage() {
             <p className="mt-6 text-[16.5px] leading-[1.45] lg:mt-7 lg:text-[17.5px]">
               <b>Giữ lâu dài:</b> tên, ban, vai trò, các buổi đã tham gia và giấy xác nhận đã cấp của thành viên, để năm sau tụi mình còn tra lại và xác nhận cho bạn.
             </p>
-            <p className="mt-2 text-[15.5px] leading-[1.45] text-[#D3DEEC]">Mỗi đêm hệ thống rà xem thông tin nào đã tới hạn, để tụi mình xóa phần nhận ra bạn.</p>
+            <p className="mt-2 text-[15.5px] leading-[1.45] text-[#D3DEEC]">Mỗi đêm, web tự rà xem thông tin nào đã tới hạn để tụi mình xóa phần có thể nhận ra bạn.</p>
           </div>
         </div>
       </section>
@@ -137,7 +137,7 @@ export function PrivacyPage() {
           </Fold>
           <Fold title="Dữ liệu lưu ở đâu">
             <p>Dữ liệu nằm trên máy chủ và kho lưu trữ mà CLB thuê, có thể đặt ngoài Việt Nam. Mỗi người chỉ mở được phần mình được giao, và bản sao lưu được mã hóa.</p>
-            <p>Mật khẩu được băm một chiều nên không ai đọc được, kể cả Ban Chủ nhiệm.</p>
+            <p>Mật khẩu được mã hóa một chiều (băm) nên không ai đọc được, kể cả Ban Chủ nhiệm.</p>
           </Fold>
           <Fold title="Bạn có quyền">
             <ul className="grid gap-2.5">
@@ -170,9 +170,9 @@ export function PrivacyPage() {
               )}
             </p>
           </Fold>
-          <Fold title="Hệ thống ghi lại gì">
-            <p>Mỗi lần bạn đồng ý hay rút lại, hệ thống ghi thời điểm và phiên bản của trang này. Rút lại không xóa lịch sử đồng ý trước đó.</p>
-            <p>Những thao tác quan trọng như đăng nhập, phân quyền, xử lý đơn được ghi nhật ký kèm địa chỉ IP và trình duyệt, giữ ít nhất 12 tháng để tìm hiểu khi có sự cố.</p>
+          <Fold title="Web ghi lại những gì">
+            <p>Mỗi lần bạn đồng ý hay rút lại, web ghi thời điểm và phiên bản của trang này. Khi bạn rút lại, lịch sử đồng ý trước đó vẫn được giữ.</p>
+            <p>Những việc quan trọng như đăng nhập, phân quyền, xử lý đơn được ghi vào nhật ký kèm địa chỉ IP và trình duyệt, giữ ít nhất 12 tháng để tìm hiểu khi có sự cố.</p>
           </Fold>
           <p className="text-[15px] text-muted lg:self-center">
             Phiên bản {POLICY_VERSION}, áp dụng từ {formatDate(EFFECTIVE_DATE)}. Nếu bạn là thành viên, bạn đổi lựa chọn của mình ở{' '}

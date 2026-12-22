@@ -168,7 +168,14 @@ function CalendarFile() {
       </div>
       <Button type="button" variant="blue" disabled={pending} onClick={download} className="max-sm:w-full">
         <Icon name="download" className="text-[20px]" />
-        {pending ? 'Đang tải…' : 'Đưa lịch APC vào điện thoại'}
+        {pending ? (
+          'Đang tải…'
+        ) : (
+          <>
+            <span className="lg:hidden">Thêm vào lịch</span>
+            <span className="max-lg:hidden">Đưa lịch APC vào điện thoại</span>
+          </>
+        )}
       </Button>
     </section>
   )

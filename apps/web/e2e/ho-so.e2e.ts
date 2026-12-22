@@ -55,7 +55,7 @@ test.describe('Hồ sơ của tôi', () => {
     await owner.goto('/portal/profile/edit')
     await owner.getByRole('switch', { name: 'Chia sẻ số Zalo với cả CLB' }).click()
     await owner.getByRole('button', { name: 'Lưu' }).click()
-    await expect(owner.getByText('Chỉ Ban Chủ nhiệm thấy, đổi ở mục Sửa hồ sơ')).toBeVisible()
+    await expect(owner.getByText('Chỉ Ban Chủ nhiệm và trưởng ban của bạn thấy, đổi ở mục Sửa hồ sơ')).toBeVisible()
     await friend.reload()
     await expect(friend.getByText('Bạn ấy chưa chia sẻ Zalo')).toBeVisible()
     await expect(friend.getByText(shown)).toHaveCount(0)

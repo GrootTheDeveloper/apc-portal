@@ -73,7 +73,7 @@ test('đơn ứng tuyển: bỏ trống thì con trỏ tới ô sai đầu tiên
 test('đơn ứng tuyển: chưa chọn ban thì ô ban đọc được lỗi; máy chủ báo sai ở phần 1 thì mở lại phần 1, đúng ô', async ({ page }) => {
   await openRound(page)
   await page.route('**/api/public/recruitment-rounds/dot-thu/applications', (route) =>
-    route.fulfill({ status: 422, json: { error: 'validation', message: 'Dữ liệu không hợp lệ.', issues: [{ path: ['studentId'], message: 'MSSV này chưa đúng.' }] } }),
+    route.fulfill({ status: 422, json: { error: 'validation', message: 'Có phần chưa đúng, bạn xem lại giúp tụi mình nhé.', issues: [{ path: ['studentId'], message: 'MSSV này chưa đúng.' }] } }),
   )
   await page.goto('/recruitment/dot-thu/apply')
   await page.getByLabel('Họ và tên').fill('Nguyễn Văn Thử')

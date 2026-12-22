@@ -34,14 +34,14 @@ export const MESSAGES = {
   APPLICATION_SUBMITTED: {
     group: 'RECRUITMENT', label: 'Đã nhận đơn', sentWhen: 'Tự gửi sau khi nộp đơn', channel: 'EMAIL',
     subject: '[APC] Tụi mình đã nhận được đơn của bạn',
-    body: `Thân chào bạn {Tên},\nTụi mình đã nhận được đơn của bạn cho đợt {Đợt tuyển}. Khi có tin mới, tụi mình sẽ báo cho bạn ngay.${SIGN}`,
+    body: `Thân chào bạn {Tên},\nTụi mình đã nhận được đơn của bạn cho đợt {Đợt tuyển}. Khi có tin mới, tụi mình sẽ báo cho bạn ngay.`,
     samples: { 'Tên': 'Hân', 'Đợt tuyển': 'Tuyển thành viên học kỳ 2' },
     note: `Mã đơn của bạn: 7K2F 9MXD 3HQ8\n${PROFILE_CODE_NOTE}`, button: 'Xem đơn của mình', image: 'nang_thu',
   },
   APPLICATION_INTERVIEW: {
     group: 'RECRUITMENT', label: 'Hẹn phỏng vấn', sentWhen: 'Gửi khi bạn bấm Hẹn', channel: 'EMAIL',
     subject: '[APC] Mời bạn phỏng vấn',
-    body: `Thân chào bạn {Tên},\nCảm ơn bạn đã nộp đơn. Tụi mình rất vui báo bạn đã qua vòng đơn.\nTụi mình hẹn bạn vào {Giờ hẹn}, {Địa điểm hoặc link}, khoảng 15 đến 30 phút cùng {Người phỏng vấn}.\nNếu bạn bận vào giờ này, bạn có thể xin đổi giờ trong đơn nhé.${SIGN}`,
+    body: `Thân chào bạn {Tên},\nBạn đã qua vòng đơn rồi! Tụi mình hẹn bạn lúc {Giờ hẹn}, {Địa điểm hoặc link}, khoảng 15 tới 30 phút cùng {Người phỏng vấn}.\nNếu bạn bận vào giờ này, bạn có thể xin đổi giờ trong đơn nhé.${SIGN}`,
     samples: {
       'Tên': 'Hân', 'Giờ hẹn': '18:00 thứ Tư 23/12', 'Địa điểm hoặc link': 'online: meet.example.com/apc-pv',
       'Người phỏng vấn': 'Minh Anh và An Khang', 'Ban': 'Ban Truyền thông', 'Hạn trả lời': 'thứ Hai 04/01',

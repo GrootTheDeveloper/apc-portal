@@ -1,16 +1,16 @@
 import { useState } from 'react'
-import { useNavigate } from 'react-router-dom'
 
 import { Button } from '../../../components/Button'
 import { Icon } from '../../../components/Icon'
 import { type LeaveText, useUnsaved } from '../../../hooks/useUnsaved'
+import { Continue } from '../Continue'
 
 const smallButton =
   'inline-flex min-h-12 items-center justify-center gap-2 rounded-xl px-3 font-extrabold shadow-[inset_0_0_0_2px_#9FB0C6] hover:bg-soft'
 
-const ASK: LeaveText = {
+const LEAVE: LeaveText = {
   title: 'Bạn đã cất mã dự phòng chưa?',
-  text: 'Rời trang này là không xem lại được các mã này nữa. Xác minh 2 bước thì vẫn đang bật.',
+  text: 'Rời trang này là không xem lại được các mã nữa. Xác minh 2 bước vẫn đang bật cho tài khoản của bạn.',
   leave: 'Rời trang',
   stay: 'Ở lại lưu mã',
 }
@@ -20,10 +20,12 @@ const ASK: LeaveText = {
  * dấu đã cất mà rời trang thì được hỏi lại.
  */
 export function RecoveryCodes({ codes, returnTo }: { codes: string[]; returnTo: string }) {
-  const navigate = useNavigate()
   const [saved, setSaved] = useState(false)
+  const [done, setDone] = useState(false)
   const [notice, setNotice] = useState('')
-  useUnsaved(!saved, undefined, ASK)
+  useUnsaved(!saved, undefined, LEAVE)
+
+  if (done) return <Continue returnTo={returnTo} />
 
   // Hiện chữ hoa cho dễ chép tay; API nhận cả hoa lẫn thường.
   const list = codes.map((code) => code.toUpperCase())
@@ -51,7 +53,7 @@ export function RecoveryCodes({ codes, returnTo }: { codes: string[]; returnTo: 
   return (
     <>
       <p className="mb-4 mt-1.5">
-        Mỗi mã dùng được một lần. Bạn nên cất các mã này ở nơi khác với điện thoại, chẳng hạn ghi vào sổ hoặc giữ ảnh chụp trên máy khác. Rời trang này là không xem lại được nữa.
+        Mỗi mã dùng được một lần. Bạn nên cất các mã này ở nơi khác với điện thoại, chẳng hạn ghi vào sổ hoặc giữ ảnh chụp trên máy khác. Khi rời trang này, bạn sẽ không xem lại được các mã nữa.
       </p>
       <ul className="grid grid-cols-2 gap-x-3 gap-y-2.5 rounded-2xl bg-ink px-[18px] py-4 font-code text-[17px] font-bold tracking-[0.5px] text-paper">
         {list.map((code) => (
@@ -83,7 +85,7 @@ export function RecoveryCodes({ codes, returnTo }: { codes: string[]; returnTo: 
         type="button"
         className="w-full disabled:bg-[#DDE4EE] disabled:text-muted disabled:!opacity-100 disabled:shadow-none"
         disabled={!saved}
-        onClick={() => navigate(returnTo, { replace: true })}
+        onClick={() => setDone(true)}
       >
         Hoàn tất, vào Portal
       </Button>

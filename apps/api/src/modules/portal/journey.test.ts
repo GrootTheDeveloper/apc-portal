@@ -61,11 +61,12 @@ describe('GET /portal/me/journey', () => {
     const present = await attend('Có mặt', -3, { attendanceStatus: 'PRESENT' }, done)
     await attend('Vắng', -4, { attendanceStatus: 'ABSENT', appealAt: new Date() }, done)
     const old = await attend('Đã lưu trữ', -5, { attendanceStatus: 'PRESENT' }, { ...done, status: 'ARCHIVED' })
-    // Bốn buổi không kể: đã hủy chỗ, buổi bị hủy, buổi hủy rồi lưu trữ, buổi khỏi giữ chỗ mà không tới.
+    // Năm buổi không kể: đã hủy chỗ, buổi bị hủy, buổi hủy rồi lưu trữ, buổi khỏi giữ chỗ mà không tới hoặc đã báo bận.
     await attend('Hủy chỗ', -6, { status: 'CANCELLED' })
     await attend('Buổi hủy', -7, {}, { status: 'CANCELLED', cancelReason: 'x' })
     await attend('Hủy rồi lưu', -8, {}, { status: 'ARCHIVED', cancelReason: 'x' })
     await attend('Họp ban', -9, {}, { ...done, audience: 'DEPARTMENT' })
+    await attend('Họp ban tới, báo bận', 2, { busyReason: 'STUDY' }, { audience: 'DEPARTMENT' })
     const paper = { kind: 'ATTENDANCE' as const, userId, recipientName: 'x', content: {} }
     const { id: certificateId } = await db.certificate.create({ data: { ...paper, registrationId: present.id, code: randomUUID() } })
     await db.certificate.create({ data: { ...paper, registrationId: old.id, code: randomUUID(), revokedAt: new Date() } })

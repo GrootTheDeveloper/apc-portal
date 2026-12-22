@@ -20,7 +20,7 @@ export function AuditLogDetailPage() {
   const options = useMemo(() => (access ? { method: 'POST' as const, body: access } : undefined), [access])
   const log = useApi<AuditLogDetail>(id ? `/admin/audit-logs/${id}${access ? '/metadata' : ''}` : null, options)
   const item = log.data
-  const incidentError = access && log.error?.status === 422 ? 'Mã sự cố có dạng INC-YYYYMMDD-NN, lý do ít nhất 3 ký tự.' : undefined
+  const incidentError = access && log.error?.status === 422 ? 'Bạn nhập mã sự cố theo dạng INC-YYYYMMDD-NN và ghi lý do từ 3 ký tự trở lên nhé.' : undefined
   const needsIncident = (!access && log.error?.status === 403) || !!incidentError
 
   const rows: [string, string | null][] = item
@@ -41,14 +41,14 @@ export function AuditLogDetailPage() {
 
   return (
     <main>
-      <Seo title="Chi tiết nhật ký" description="Một dòng nhật ký thao tác của hệ thống APC." path="/admin/audit-logs" robots="noindex, nofollow" />
+      <Seo title="Chi tiết nhật ký" description="Chi tiết một việc đã được ghi trong nhật ký của APC Portal." path="/admin/audit-logs" robots="noindex, nofollow" />
       {needsIncident ? (
         <IncidentGate submitLabel="Xem nhật ký" onSubmit={setAccess} {...(incidentError ? { error: incidentError } : {})}>
           Dòng này chỉ xem được khi có sự cố đã ghi trong sổ sự cố. Mỗi lần xem đều được ghi lại.
         </IncidentGate>
       ) : (
         <div>
-          <AsyncState loading={log.loading} skeleton="record" error={log.error} empty={!item} emptyText="Không tìm thấy dòng nhật ký." onRetry={log.reload}>
+          <AsyncState loading={log.loading} skeleton="record" error={log.error} empty={!item} emptyText="Tụi mình không tìm thấy dòng nhật ký này." onRetry={log.reload}>
             {item && (
               <>
                 <AdminPanel filters={<><h1 className="admin-title">{`${actorLabel(item)} ${item.summary}`}</h1><span className={`admin-badge ${item.result === 'SUCCESS' ? 'admin-badge-blue' : 'admin-badge-red'}`}>{RESULT_LABEL[item.result]}</span></>}>

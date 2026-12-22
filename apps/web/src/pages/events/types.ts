@@ -1,3 +1,4 @@
+import type { ContestResult } from '../../lib/contest'
 import { seatsLabel } from '../../lib/eventVisual'
 import type { Question } from '../../lib/questions'
 
@@ -81,6 +82,21 @@ export type RegistrationLookupResult = {
   cancelledAt: string | null
   /** mã giấy tham gia đã cấp, còn hiệu lực */
   certificateCode: string | null
+  /** chỉ có khi là đăng ký dự thi */
+  contest: {
+    studentId: string | null
+    cohort: string | null
+    faculty: string | null
+    phoneNumber: string | null
+    judgeAccount: string | null
+    qualifierStartAt: string | null
+    qualifierEndAt: string | null
+    rulesFileId: string | null
+    /** null khi chưa báo kết quả */
+    result: ContestResult | null
+    /** đang cho hiện tên ở trang cuộc thi; null khi không đạt giải */
+    publicName: boolean | null
+  } | null
   event: {
     slug: string
     title: string

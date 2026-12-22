@@ -2,12 +2,12 @@ import { db } from '../../db/client.js'
 import type { Prisma } from '../../db/generated/client.js'
 import { activeRoleWhere } from '../accounts/privileged.js'
 import { consentedSubjects } from '../consent/service.js'
-import { avatarPath, compareRank, ensureShareCode, faceRank, POSITION_LABEL } from '../faces/people.js'
+import { avatarPath, compareRank, ensureShareCodes, faceRank, POSITION_LABEL } from '../faces/people.js'
 import { loadStats, statsYearSelect, type YearStats } from './stats.js'
 
 // Trang "APC qua các năm" cho khách. Tên và ảnh chỉ hiện khi người đó còn đồng ý; không thì chỉ còn chức danh.
 
-const personSelect = { id: true, fullName: true, avatarUrl: true, memberStatus: true, status: true } satisfies Prisma.UserSelect
+const personSelect = { id: true, shareCode: true, fullName: true, avatarUrl: true, memberStatus: true, status: true } satisfies Prisma.UserSelect
 type Person = Prisma.UserGetPayload<{ select: typeof personSelect }>
 type Holder = { title: string; user: Person | null }
 
@@ -72,8 +72,8 @@ export async function listPublicYears(now = new Date()) {
 
   const people = [...new Set(boards.flat().flatMap(({ user }) => (user && user.memberStatus !== 'LEFT' && user.status !== 'INACTIVE' ? [user.id] : [])))]
   const [names, photos] = await Promise.all([consentedSubjects('PUBLIC_NAME', people), consentedSubjects('PUBLIC_PHOTO', people)])
-  const withPhoto = new Set(boards.flat().flatMap(({ user }) => (user?.avatarUrl && names.has(user.id) && photos.has(user.id) ? [user.id] : [])))
-  const codes = new Map(await Promise.all([...withPhoto].map(async (id) => [id, await ensureShareCode(id)] as const)))
+  const withPhoto = new Map(boards.flat().flatMap(({ user }) => (user?.avatarUrl && names.has(user.id) && photos.has(user.id) ? [[user.id, user] as const] : [])))
+  const codes = await ensureShareCodes([...withPhoto.values()])
 
   return {
     items: years.map((year, index) => {

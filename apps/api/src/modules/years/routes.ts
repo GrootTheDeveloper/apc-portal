@@ -2,10 +2,12 @@ import type { FastifyInstance } from 'fastify'
 
 import { requireRole } from '../auth/rbac.js'
 import type { ExportsContext } from '../exports/service.js'
+import { importYear, inspectYearImport, yearCsvTemplate } from './import.js'
 import { copyPrograms, createProgram, createProgramEvent, getPlan, getPlanOptions, updateProgram } from './programs.js'
 import { listPublicYears } from './public.js'
 import { exportReport, getReport, saveCopiedReport, updateReport, updateTargets } from './reports.service.js'
 import { certifyReviews, fillReviews, finalizeReviews, listReviews, setReview } from './reviews.service.js'
+import { getRollover, rollover, setStaying } from './rollover.service.js'
 import { exportYear, getYear, listYearMembers, listYears, relockYear, reopenYear, updateYear } from './service.js'
 
 const idOf = (request: { params: unknown }) => (request.params as { id: string }).id
@@ -17,6 +19,13 @@ export const yearRoutes = (context: ExportsContext) =>
     const board = { preHandler: requireRole('BOARD') }
 
     app.get('/admin/years', board, () => listYears())
+    app.get('/admin/years/import/template', board, async (_request, reply) =>
+      reply.header('content-type', 'text/csv; charset=utf-8').header('content-disposition', 'attachment; filename="mau-nhap-nam-cu.csv"').send(yearCsvTemplate()))
+    app.post('/admin/years/import/validate', board, (request) => inspectYearImport(request.body))
+    app.post('/admin/years/import/commit', board, (request) => importYear(request))
+    app.get('/admin/years/rollover', board, () => getRollover())
+    app.put('/admin/years/:startYear/rollover/members', board, (request) => setStaying(request))
+    app.post('/admin/years/:startYear/rollover', board, (request) => rollover(request))
     app.get('/admin/years/:startYear', board, (request) => getYear(request))
     app.patch('/admin/years/:startYear', board, (request) => updateYear(request))
     app.post('/admin/years/:startYear/reopen', board, (request) => reopenYear(request))

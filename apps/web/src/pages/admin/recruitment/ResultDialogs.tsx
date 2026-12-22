@@ -66,7 +66,7 @@ export function MessageDialog({ roundId, app, kind, onReload, onClose }: Message
       onReload()
     } catch (caught) {
       sent.current = false
-      setState(caught instanceof ApiError ? caught : new ApiError(0, 'unknown', 'Tụi mình chưa ghi lại được là bạn đã nhắn.'))
+      setState(caught instanceof ApiError ? caught : new ApiError(0, 'unknown', 'Tụi mình chưa ghi lại được là bạn đã nhắn. Bạn thử ghi lại lần nữa giúp nhé.'))
     }
   }
 
@@ -81,7 +81,7 @@ export function MessageDialog({ roundId, app, kind, onReload, onClose }: Message
       </AsyncState>
       {state === 'saved' && (
         <p role="status" className="admin-note mt-3">
-          Đã ghi lại là bạn báo rồi. Kết quả của {givenName(app.applicantName)} khóa lại từ bây giờ.
+          Tụi mình đã ghi lại là bạn báo rồi, nên kết quả của {givenName(app.applicantName)} được khóa từ bây giờ.
         </p>
       )}
       {state instanceof ApiError && (

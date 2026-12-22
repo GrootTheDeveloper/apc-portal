@@ -37,6 +37,7 @@ function Editor({ round, reload }: { round: AdminRecruitmentRound; reload: () =>
   const previous = useApi<AdminRecruitmentRound>(round.previousRound ? `/admin/recruitment/${round.previousRound.id}` : null).data
 
   const draft = round.status === 'DRAFT'
+  const archived = round.status === 'ARCHIVED'
   const published = draft ? [] : round.questions
   const changes = questionChanges(published, questions)
   /** câu đang có trên web khi đợt đã có đơn */
@@ -75,8 +76,9 @@ function Editor({ round, reload }: { round: AdminRecruitmentRound; reload: () =>
           previewTo={`/admin/recruitment/${round.id}/preview`}
           label={draft ? 'Quay lại mở đợt' : 'Đưa lên web'}
           direct={draft}
+          icon={draft ? 'arrow_back' : 'public'}
           changes={changes}
-          blocked={draft ? undefined : (questionProblem(questions) ?? (changes.length === 0 ? 'Đơn trên web đang giống bản này.' : undefined))}
+          blocked={archived ? 'Đợt này đã lưu trữ nên bạn chỉ có thể xem lại.' : draft ? undefined : (questionProblem(questions) ?? (changes.length === 0 ? 'Đơn trên web đang giống bản này.' : undefined))}
           onPublish={async () => {
             if (draft) return void navigate(roundDialogLink(round.id, 'questions'))
             await publish()
@@ -87,7 +89,7 @@ function Editor({ round, reload }: { round: AdminRecruitmentRound; reload: () =>
       </div>
 
       <div className="flex items-start gap-[22px] max-lg:flex-col max-lg:items-stretch">
-        <div className="grid min-w-0 flex-1 gap-3.5">
+        <fieldset disabled={archived} className="grid min-w-0 flex-1 gap-3.5">
           <p className="flex items-center gap-2.5 rounded-[10px] border border-dashed border-[#9fb0c6] px-3.5 py-3 text-muted">
             <Icon name="lock" className="text-[20px]" />
             <span>
@@ -142,7 +144,7 @@ function Editor({ round, reload }: { round: AdminRecruitmentRound; reload: () =>
           </section>
 
           <InterviewSection questions={interview} setQuestions={setInterview} previous={previous?.interviewQuestions} />
-        </div>
+        </fieldset>
 
         <PhonePreview questions={visibleQuestions(questions, opened?.departmentId)} departments={round.departments} />
       </div>

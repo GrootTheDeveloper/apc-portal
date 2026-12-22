@@ -5,9 +5,9 @@ export type AttendanceStatus = 'NOT_MARKED' | 'PRESENT' | 'EXCUSED' | 'ABSENT'
 
 export const ROLE_LABEL: Record<RoleName, string> = {
   MEMBER: 'Thành viên',
-  DEPARTMENT_MANAGER: 'Quản lý ban',
+  DEPARTMENT_MANAGER: 'Trưởng ban',
   BOARD: 'Ban Chủ nhiệm',
-  TECH_ADMIN: 'Quản trị viên kỹ thuật',
+  TECH_ADMIN: 'Giữ quyền kỹ thuật',
 }
 
 export const MEMBER_STATUS_LABEL: Record<MemberStatus, string> = {

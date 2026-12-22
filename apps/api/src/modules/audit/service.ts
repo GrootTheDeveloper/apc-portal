@@ -88,6 +88,11 @@ export const AUDIT_ACTIONS = {
   EVENT_EXPORT: 'event.export',
   EVENT_CHECKIN: 'event.checkin',
   EVENT_EDIT_CHECKIN: 'event.edit_checkin',
+  CONTEST_ACCOUNT: 'contest.account', // Điền tài khoản máy chấm cho thí sinh
+  CONTEST_SCORE: 'contest.score',
+  CONTEST_PRIZE: 'contest.prize', // Thêm, sửa giải, chọn người đạt giải, đổi xét giải
+  CONTEST_PUBLISH: 'contest.publish',
+  CONTEST_CERTIFICATE: 'contest.certificate',
   CERTIFICATE_ISSUE: 'certificate.issue', // Giấy thời gian và vai trò, người giữ tự lấy
   // Nội dung & dự án
   POST_PUBLISH: 'post.publish',
@@ -124,6 +129,14 @@ export const AUDIT_ACTIONS = {
   YEAR_LOCK: 'year.lock',
   YEAR_REOPEN: 'year.reopen',
   YEAR_EXPORT: 'year.export',
+  YEAR_IMPORT: 'year.import',
+  YEAR_ROLLOVER: 'year.rollover',
+  HANDOVER_SCHEDULE: 'handover.schedule',
+  HANDOVER_UPDATE: 'handover.update',
+  HANDOVER_ACCEPT: 'handover.accept',
+  SHARED_ASSET_CREATE: 'shared_asset.create',
+  SHARED_ASSET_UPDATE: 'shared_asset.update',
+  SHARED_ASSET_ARCHIVE: 'shared_asset.archive',
   // Tài liệu
   DOCUMENT_UPLOAD: 'document.upload',
   DOCUMENT_REPLACE: 'document.replace',
@@ -275,6 +288,17 @@ export async function audit(
   params: AuditParams,
   tx?: Prisma.TransactionClient | PrismaClient,
 ) {
+  // Ghi trong transaction nếu thành công và có tx; thất bại thì luôn ghi qua db chính
+  const client = params.result === AuditResult.SUCCESS && tx ? tx : db
+  return await client.auditLog.create({ data: auditRow(request, params) })
+}
+
+/** Nhiều dòng thành công của một thao tác hàng loạt, ghi bằng một câu lệnh. */
+export async function auditMany(request: AuditRequestLike, rows: (AuditParams & { result: 'SUCCESS' })[], tx: Prisma.TransactionClient) {
+  if (rows.length > 0) await tx.auditLog.createMany({ data: rows.map((row) => auditRow(request, row)) })
+}
+
+function auditRow(request: AuditRequestLike, params: AuditParams) {
   const isService = 'service' in request
 
   let actorType: AuditActorType = AuditActorType.USER
@@ -297,25 +321,20 @@ export async function audit(
 
   const cleanedMetadata = cleanSensitiveData(params.metadata ?? null)
 
-  // Ghi trong transaction nếu thành công và có tx; thất bại thì luôn ghi qua db chính
-  const client = params.result === AuditResult.SUCCESS && tx ? tx : db
-
-  return await client.auditLog.create({
-    data: {
-      actorType,
-      actorId,
-      serviceName,
-      actorRole,
-      action: params.action,
-      targetType: params.targetType,
-      targetId: params.targetId ?? null,
-      category: params.category,
-      result: params.result,
-      reason: params.reason ?? null,
-      incidentId: params.incidentId ?? null,
-      metadata: (cleanedMetadata as Prisma.InputJsonValue) ?? undefined,
-      ipAddress,
-      userAgent,
-    },
-  })
+  return {
+    actorType,
+    actorId,
+    serviceName,
+    actorRole,
+    action: params.action,
+    targetType: params.targetType,
+    targetId: params.targetId ?? null,
+    category: params.category,
+    result: params.result,
+    reason: params.reason ?? null,
+    incidentId: params.incidentId ?? null,
+    metadata: (cleanedMetadata as Prisma.InputJsonValue) ?? undefined,
+    ipAddress,
+    userAgent,
+  } satisfies Prisma.AuditLogCreateManyInput
 }

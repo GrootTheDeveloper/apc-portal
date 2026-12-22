@@ -178,6 +178,28 @@ describe('điểm danh theo lô', () => {
     expect((await row(second.id)).attendanceStatus).toBe('PRESENT')
   })
 
+  it('chạm một bạn hai lần trong một lần gửi: lượt sau tính tiếp từ lượt trước, mỗi lượt một dòng nhật ký', async () => {
+    const eventId = await createEvent()
+    const [twice, once, away] = await Promise.all([guestSeat(eventId, 'Hai Lần'), guestSeat(eventId, 'Một Lần'), guestSeat(eventId, 'Bạn Vắng')])
+    const at = new Date(Date.now() - 60_000).toISOString()
+    const { status, body } = await call('manager', 'PATCH', `/admin/events/${eventId}/attendance`, {
+      marks: [
+        { registrationId: twice.id, from: 'NOT_MARKED', to: 'PRESENT', at },
+        { registrationId: once.id, from: 'NOT_MARKED', to: 'PRESENT', at },
+        { registrationId: away.id, to: 'ABSENT', noPhoto: true },
+        { registrationId: twice.id, from: 'PRESENT', to: 'ABSENT' },
+        { registrationId: twice.id, noPhoto: true },
+      ],
+    })
+    expect(status).toBe(200)
+    expect(body.rejected).toEqual([])
+    expect(await row(twice.id)).toMatchObject({ attendanceStatus: 'ABSENT', checkedInAt: null, noPhoto: true })
+    expect(await row(once.id)).toMatchObject({ attendanceStatus: 'PRESENT', checkedInAt: new Date(at), noPhoto: false })
+    expect(await row(away.id)).toMatchObject({ attendanceStatus: 'ABSENT', noPhoto: true })
+    const logs = await db.auditLog.groupBy({ by: ['targetId'], where: { action: 'event.checkin', targetId: { in: [twice.id, once.id, away.id] } }, _count: true })
+    expect(new Map(logs.map((log) => [log.targetId, log._count]))).toEqual(new Map([[twice.id, 2], [once.id, 1], [away.id, 1]]))
+  })
+
   it('chỗ của buổi khác hoặc đã hủy thì không ghi; buổi nháp, đã hủy, đang hoãn trả 409; lượt rỗng trả 422', async () => {
     const eventId = await createEvent()
     const elsewhere = await guestSeat(await createEvent(), 'Buổi khác')
@@ -243,6 +265,20 @@ describe('điểm danh theo lô', () => {
     expect(await db.eventRegistration.count({ where: { eventId, attendanceStatus: 'ABSENT' } })).toBe(0)
     const after = await call('manager', 'GET', `/admin/events/${eventId}/attendance`)
     expect(after.body.items.map((item: { userId: string }) => item.userId)).toEqual([users.member.id])
+  })
+})
+
+describe('buổi nháp', () => {
+  it('chưa ai được mời nên không trả danh sách: quản lý ban không mượn bản nháp cả CLB để đọc MSSV ban khác', async () => {
+    const draft = await call('manager', 'POST', '/admin/events', {
+      title: `Nháp cả CLB ${tag}`, description: 'Nháp', eventType: 'Workshop', audience: 'CLUB',
+      startAt: new Date(Date.now() + 48 * HOUR).toISOString(), endAt: new Date(Date.now() + 50 * HOUR).toISOString(),
+    })
+    expect(draft.status).toBe(201)
+    eventIds.push(draft.body.id)
+    const list = await call('manager', 'GET', `/admin/events/${draft.body.id}/attendance`)
+    expect(list.status).toBe(200)
+    expect(list.body.items).toEqual([])
   })
 })
 

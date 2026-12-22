@@ -66,6 +66,7 @@ test('hẹn hai bạn, báo trùng phòng, dời một chạm, đổi giờ', as
   const dialog = board.getByRole('dialog', { name: /phỏng vấn$/ })
   await dialog.getByRole('button', { name: 'Lưu lịch', exact: true }).click()
   await expect(dialog.getByText('Bạn chọn ít nhất một bạn để hẹn nhé.')).toBeVisible()
+  await expect(dialog.getByRole('checkbox', { name: 'Lê Thử Một' })).toBeFocused()
   await dialog.getByRole('checkbox', { name: 'Lê Thử Một' }).check()
   await dialog.getByRole('checkbox', { name: 'Lê Thử Hai' }).check()
   await dialog.getByLabel('Ngày').fill(day)
@@ -137,4 +138,25 @@ test('ghi phiếu trong đơn; điện thoại có khối ca của mình và nú
   await expect(board.getByRole('region', { name: 'Phiếu phỏng vấn' })).toContainText('Phân vân')
   expect(await fits()).toBe(true)
   await board.setViewportSize({ width: 1280, height: 720 })
+})
+
+test('sửa mốc của bản nháp rồi đổi thứ tự câu hỏi thì tự lưu được', async () => {
+  const { departments } = await call<{ departments: { id: string }[] }>(board, 'GET', '/public/about')
+  const draft = await call<{ id: string }>(board, 'POST', '/admin/recruitment', {
+    title: `Đợt nháp ${tag}`,
+    opensAt: new Date(Date.now() + HOUR).toISOString(),
+    closesAt: new Date(Date.now() + 48 * HOUR).toISOString(),
+    departmentIds: [departments[0]!.id],
+    questions: ['Câu một', 'Câu hai'].map((label, index) => ({ id: `cau-${index}`, type: 'short_text', label })),
+  })
+  await board.goto(`/admin/recruitment?edit=${draft.id}`)
+  const dialog = board.getByRole('dialog', { name: 'Mở đợt tuyển mới' })
+  await dialog.getByLabel('Dự kiến nhận').fill('12')
+  await dialog.getByRole('button', { name: 'Tiếp: câu hỏi' }).click()
+  await expect(dialog.getByText('Đơn: 2 câu chung')).toBeVisible()
+  await board.waitForLoadState('networkidle')
+  const saved = board.waitForResponse((response) => response.url().endsWith(`/${draft.id}/questions-draft`))
+  await dialog.getByRole('button', { name: /^Dời câu 1,/ }).press('ArrowDown')
+  expect((await saved).status()).toBe(200)
+  await expect(dialog.getByRole('listitem').first()).toContainText('Câu hai')
 })

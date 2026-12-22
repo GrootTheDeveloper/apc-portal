@@ -6,7 +6,7 @@ import type { Prisma } from '../../db/generated/client.js'
 import { conflict, forbidden, notFound } from '../../lib/errors.js'
 import { publicCode } from '../../lib/ids.js'
 import { formatVnDateTime } from '../../lib/vnTime.js'
-import { AUDIT_ACTIONS, audit, AuditCategory, AuditResult } from '../audit/service.js'
+import { AUDIT_ACTIONS, audit, auditMany, AuditCategory, AuditResult } from '../audit/service.js'
 import { currentUser, hasRole } from '../auth/rbac.js'
 import { recordConsent } from '../consent/service.js'
 import { notify } from '../notices/notify.js'
@@ -50,7 +50,7 @@ type LockedEvent = Prisma.EventGetPayload<{ select: typeof lockedSelect }>
 export async function lockEvent(tx: Prisma.TransactionClient, eventId: string): Promise<LockedEvent> {
   await tx.$queryRaw`SELECT id FROM events WHERE id = ${eventId} FOR UPDATE`
   const event = await tx.event.findUnique({ where: { id: eventId }, select: lockedSelect })
-  if (!event) throw notFound('Không tìm thấy sự kiện.')
+  if (!event) throw notFound('Tụi mình không tìm thấy buổi này.')
   return event
 }
 
@@ -72,7 +72,7 @@ async function assertCanCorrect(request: FastifyRequest, eventId: string, regist
     targetId: registrationId ?? eventId,
     category: AuditCategory.BUSINESS,
     result: AuditResult.FAILURE,
-    reason: 'Đã chốt điểm danh, quản lý ban không sửa được kết quả',
+    reason: 'Đã chốt điểm danh nên trưởng ban không sửa được kết quả',
     metadata: { eventId },
   })
   throw forbidden('Buổi này đã chốt điểm danh, chỉ Ban Chủ nhiệm sửa được kết quả kèm lý do.')
@@ -88,26 +88,21 @@ const HELD_MS = 12 * 60 * 60 * 1000
 /** Lượt bấm lúc mất mạng tới trễ vẫn giữ đúng giờ đã bấm. Giờ ở tương lai hoặc quá cũ thì là đồng hồ máy sai. */
 const tapTime = (at: Date | undefined, now: Date) => (at && at <= now && now.getTime() - at.getTime() < HELD_MS ? at : now)
 
-const auditMark = (
-  request: FastifyRequest,
-  tx: Prisma.TransactionClient,
+const markAudit = (
   registrationId: string,
   metadata: { eventId: string; attendanceStatus: AttendanceStatus; previousStatus: AttendanceStatus | null; added?: true },
   correction?: string,
-) =>
-  audit(
-    request,
-    {
-      action: correction ? AUDIT_ACTIONS.EVENT_EDIT_CHECKIN : AUDIT_ACTIONS.EVENT_CHECKIN,
-      targetType: 'EVENT_REGISTRATION',
-      targetId: registrationId,
-      category: AuditCategory.BUSINESS,
-      result: AuditResult.SUCCESS,
-      ...(correction ? { reason: correction } : {}),
-      metadata,
-    },
-    tx,
-  )
+) => ({
+  action: correction ? AUDIT_ACTIONS.EVENT_EDIT_CHECKIN : AUDIT_ACTIONS.EVENT_CHECKIN,
+  targetType: 'EVENT_REGISTRATION',
+  targetId: registrationId,
+  category: AuditCategory.BUSINESS,
+  result: AuditResult.SUCCESS,
+  ...(correction ? { reason: correction } : {}),
+  metadata,
+})
+
+const auditMark = (request: FastifyRequest, tx: Prisma.TransactionClient, ...mark: Parameters<typeof markAudit>) => audit(request, markAudit(...mark), tx)
 
 /** Báo cho người đã gửi lời báo bị ghi vắng là có kết quả. */
 const notifyAnswered = (request: FastifyRequest, tx: Prisma.TransactionClient, eventId: string, userId: string | null) =>
@@ -200,7 +195,7 @@ export async function getAttendance(eventId: string) {
     where: { id: eventId },
     select: { ...lockedSelect, title: true, eventType: true, surveyEnabled: true, guestCertificate: true, attendanceFinalizedBy: { select: { fullName: true } } },
   })
-  if (!event) throw notFound('Không tìm thấy sự kiện.')
+  if (!event) throw notFound('Tụi mình không tìm thấy buổi này.')
   const noSeat = needsNoSeat(event)
   const finalizedAt = event.attendanceFinalizedAt
   const [rows, expected, certificateCount] = await Promise.all([
@@ -215,7 +210,8 @@ export async function getAttendance(eventId: string) {
       take: MAX_ROWS,
       select: rowSelect,
     }),
-    noSeat && !finalizedAt
+    // Bản nháp chưa mời ai, và quản lý ban nào cũng tự tạo được một bản nháp cả CLB.
+    noSeat && !finalizedAt && event.status !== 'DRAFT'
       ? db.user.findMany({ where: expectedWhere(event), orderBy: { id: 'asc' }, take: MAX_ROWS, select: personSelect })
       : [],
     finalizedAt ? db.certificate.count({ where: { registration: { eventId }, kind: 'ATTENDANCE', revokedAt: null } }) : 0,
@@ -265,8 +261,8 @@ export const attendanceMarksSchema = z.object({
             .transform((value) => new Date(value))
             .optional(),
         })
-        .refine((mark) => !mark.registrationId !== !mark.userId, 'Mỗi lượt điểm danh cần đúng một người.')
-        .refine((mark) => mark.to !== undefined || mark.noPhoto !== undefined, 'Lượt điểm danh này chưa có nội dung.'),
+        .refine((mark) => !mark.registrationId !== !mark.userId, 'Tụi mình chưa rõ bạn đang điểm danh cho ai. Bạn tải lại trang rồi thử lại nhé.')
+        .refine((mark) => mark.to !== undefined || mark.noPhoto !== undefined, 'Lượt điểm danh này chưa có gì để lưu, bạn chọn lại giúp nhé.'),
     )
     .min(1)
     .max(200),
@@ -290,7 +286,7 @@ export async function markAttendance(request: FastifyRequest, eventId: string, r
     async (tx) => {
       const event = await lockEvent(tx, eventId)
       assertHappening(event)
-      if (event.attendanceFinalizedAt) throw conflict('Buổi này vừa được chốt điểm danh.')
+      if (event.attendanceFinalizedAt) throw conflict('Buổi này vừa được chốt điểm danh. Bạn tải lại trang để xem kết quả mới nhất nhé.')
       const noSeat = needsNoSeat(event)
       const now = new Date()
 
@@ -307,6 +303,8 @@ export async function markAttendance(request: FastifyRequest, eventId: string, r
       )
 
       const ids: string[] = []
+      const changes = new Map<string, { attendanceStatus?: AttendanceStatus; checkedInAt?: Date | null; noPhoto?: boolean }>()
+      const audits: Parameters<typeof markAudit>[] = []
       for (const mark of marks) {
         const key = (mark.userId ?? mark.registrationId)!
         let row = rows.get(key)
@@ -326,17 +324,19 @@ export async function markAttendance(request: FastifyRequest, eventId: string, r
         if (clash) rejected.push({ key, reason: 'changed' })
         const applied = clash ? undefined : to
         if (applied === undefined && mark.noPhoto === undefined) continue
-        const updated = await tx.eventRegistration.update({
-          where: { id: row.id },
-          data: {
-            ...(applied === undefined ? {} : markData(applied, row.checkedInAt, tapTime(mark.at, now))),
-            ...(mark.noPhoto === undefined ? {} : { noPhoto: mark.noPhoto }),
-          },
-          select: markedSelect,
-        })
-        rows.set(key, updated)
-        if (applied !== undefined) await auditMark(request, tx, row.id, { eventId, attendanceStatus: applied, previousStatus })
+        const marked = applied === undefined ? {} : markData(applied, row.checkedInAt, tapTime(mark.at, now))
+        // Một bạn có thể được chạm nhiều lần trong một lần gửi: lượt sau tính tiếp từ lượt trước.
+        Object.assign(row, marked)
+        changes.set(row.id, { ...changes.get(row.id), ...marked, ...(mark.noPhoto === undefined ? {} : { noPhoto: mark.noPhoto }) })
+        if (applied !== undefined) audits.push([row.id, { eventId, attendanceStatus: applied, previousStatus }])
       }
+
+      // Các bạn được ghi giống nhau thì chung một câu lệnh, để ghi cả trăm người không thành cả trăm lượt hỏi database.
+      const same = Map.groupBy(changes, ([, data]) => JSON.stringify([data.attendanceStatus, data.checkedInAt, data.noPhoto]))
+      for (const group of same.values()) {
+        await tx.eventRegistration.updateMany({ where: { id: { in: group.map(([id]) => id) } }, data: group[0]![1] })
+      }
+      await auditMany(request, audits.map((entry) => markAudit(...entry)), tx)
       return ids
     },
     { timeout: 20_000 },
@@ -374,7 +374,7 @@ export async function updateAttendance(request: FastifyRequest, eventId: string,
       where: { id: registrationId, eventId },
       select: { id: true, userId: true, status: true, attendanceStatus: true, checkedInAt: true, appealAt: true, appealResolvedAt: true },
     })
-    if (!registration) throw notFound('Không tìm thấy đăng ký.')
+    if (!registration) throw notFound('Tụi mình không tìm thấy lượt giữ chỗ này. Bạn tải lại trang rồi thử lại nhé.')
     if (registration.status === 'CANCELLED') throw conflict('Bạn này đã hủy giữ chỗ nên không điểm danh được.')
     assertHappening(event)
 
@@ -587,10 +587,10 @@ export async function finalizeAttendance(request: FastifyRequest, eventId: strin
   return db.$transaction(
     async (tx) => {
       const event = await lockEvent(tx, eventId)
-      if (event.attendanceFinalizedAt) throw conflict('Buổi này đã chốt điểm danh trước đó.')
+      if (event.attendanceFinalizedAt) throw conflict('Buổi này đã được chốt điểm danh từ trước rồi. Bạn tải lại trang để xem kết quả nhé.')
       assertHappening(event)
       const finalizedAt = new Date()
-      if (event.startAt > finalizedAt) throw conflict(`Sự kiện bắt đầu lúc ${formatVnDateTime(event.startAt)}, chưa chốt điểm danh được.`)
+      if (event.startAt > finalizedAt) throw conflict(`Buổi này bắt đầu lúc ${formatVnDateTime(event.startAt)}, bạn chờ tới lúc đó rồi chốt điểm danh nhé.`)
 
       if (!needsNoSeat(event)) {
         await tx.eventRegistration.updateMany({

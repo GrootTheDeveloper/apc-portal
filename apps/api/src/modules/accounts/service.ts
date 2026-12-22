@@ -29,12 +29,12 @@ const TEMP_PASSWORD_HOURS = 72 // BR-04
 
 // ─── DỮ LIỆU ĐẦU VÀO ────────────────────────────────────────────────────────
 
-export const reasonSchema = z.string({ error: 'Nhập lý do.' }).trim().min(3, 'Nhập lý do (ít nhất 3 ký tự).').max(500, 'Lý do tối đa 500 ký tự.')
+export const reasonSchema = z.string({ error: 'Bạn ghi lý do giúp nhé.' }).trim().min(3, 'Bạn ghi lý do giúp nhé, ít nhất 3 ký tự.').max(500, 'Lý do tối đa 500 ký tự.')
 // Sổ sự cố nằm ngoài hệ thống (O5) nên chỉ kiểm dạng mã (README kế hoạch §7.2).
-export const incidentIdSchema = z.string({ error: 'Nhập mã sự cố dạng INC-YYYYMMDD-NN.' }).trim().regex(/^INC-\d{8}-\d{2}$/, 'Mã sự cố có dạng INC-YYYYMMDD-NN.')
+export const incidentIdSchema = z.string({ error: 'Bạn nhập mã sự cố theo dạng INC-YYYYMMDD-NN nhé.' }).trim().regex(/^INC-\d{8}-\d{2}$/, 'Mã sự cố có dạng INC-YYYYMMDD-NN.')
 
 /** `updatedAt` của bản đang xem, BẮT BUỘC: khác bản trên server thì 409, không ghi đè (STATE-09). */
-const updatedAtSchema = z.iso.datetime({ error: 'Thiếu thời điểm cập nhật của tài khoản. Vui lòng tải lại trang.' })
+const updatedAtSchema = z.iso.datetime({ error: 'Tụi mình chưa rõ bạn đang sửa bản nào. Bạn tải lại trang rồi thử lại nhé.' })
 export const actionBase = z.object({ reason: reasonSchema, updatedAt: updatedAtSchema })
 
 export const createAccountSchema = z.object({
@@ -42,7 +42,7 @@ export const createAccountSchema = z.object({
     .string()
     .trim()
     .toLowerCase()
-    .min(3, 'Tên đăng nhập ít nhất 3 ký tự.')
+    .min(3, 'Tên đăng nhập cần ít nhất 3 ký tự.')
     .max(50, 'Tên đăng nhập tối đa 50 ký tự.')
     .regex(/^[a-z0-9._-]+$/, 'Tên đăng nhập chỉ gồm chữ không dấu, số, dấu chấm, gạch dưới, gạch ngang.')
     .optional(), // không gửi thì tự sinh từ họ tên
@@ -120,7 +120,7 @@ export async function createAccount(tx: Tx, actor: AuditRequestLike, input: Crea
   const { departmentId, username: chosen, ...data } = createAccountSchema.parse(input)
   if (departmentId) {
     const department = await tx.department.findUnique({ where: { id: departmentId }, select: { status: true } })
-    if (department?.status !== 'ACTIVE') throw fieldError('departmentId', 'Chọn một ban đang hoạt động.')
+    if (department?.status !== 'ACTIVE') throw fieldError('departmentId', 'Bạn chọn một ban đang hoạt động nhé.')
   }
   const username = chosen ?? (await uniqueUsername(tx, data.fullName, data.email))
   const existing = await tx.user.findFirst({
@@ -128,9 +128,9 @@ export async function createAccount(tx: Tx, actor: AuditRequestLike, input: Crea
     select: { username: true, email: true },
   })
   if (existing) {
-    if (existing.email === data.email) throw conflict('Email này đã có người dùng.', { field: 'email' })
-    if (existing.username === username) throw conflict('Tên đăng nhập này đã có người dùng.', { field: 'username' })
-    throw conflict('MSSV này đã có trong CLB.', { field: 'studentId' })
+    if (existing.email === data.email) throw conflict('Email này đã có bạn khác dùng rồi, bạn kiểm tra lại nhé.', { field: 'email' })
+    if (existing.username === username) throw conflict('Tên đăng nhập này đã có bạn khác dùng rồi, bạn chọn tên khác nhé.', { field: 'username' })
+    throw conflict('MSSV này đã có trong CLB rồi, bạn kiểm tra lại nhé.', { field: 'studentId' })
   }
   const { password: temporaryPassword, fields } = temporary ?? (await newTemporaryPassword(now))
   const user = await tx.user.create({
@@ -201,7 +201,7 @@ export async function deactivateAccount(
   const user = await tx.user.findUnique({ where: { id: userId }, select: { status: true } })
   if (!user) throw notFound()
   if (enforcePrivilegedMinimum) await assertPrivilegedMinimum(tx, userId)
-  await transitionAccount(tx, userId, ['PENDING_ACTIVATION', 'ACTIVE', 'LOCKED'], { status: 'INACTIVE', deactivatedAt: now }, 'Tài khoản đã ngừng hoạt động.')
+  await transitionAccount(tx, userId, ['PENDING_ACTIVATION', 'ACTIVE', 'LOCKED'], { status: 'INACTIVE', deactivatedAt: now }, 'Tài khoản này đã ngừng hoạt động rồi.')
   const metadata = await endAccess(tx, actor, userId, reason, now)
   await audit(
     actor,
@@ -229,7 +229,7 @@ export async function loadTarget(tx: Tx, actor: Actor, userId: string, updatedAt
   if (!user) throw notFound()
   if (actor.user?.id === userId) throw forbidden('Đây là tài khoản của bạn nên bạn nhờ một bạn khác làm giúp nhé.')
   if (new Date(updatedAt).getTime() !== user.updatedAt.getTime()) {
-    throw conflict('Tài khoản này vừa được người khác cập nhật. Bạn tải lại rồi thử lại nhé.')
+    throw conflict('Tài khoản này vừa được người khác cập nhật. Bạn tải lại trang rồi thử lại nhé.')
   }
   return user
 }
@@ -263,7 +263,7 @@ export async function lockAccount(actor: Actor, userId: string, input: unknown, 
   return db.$transaction(async (tx) => {
     const user = await loadTarget(tx, actor, userId, body.updatedAt)
     const lockable = ['PENDING_ACTIVATION', 'ACTIVE'] as const
-    const message = 'Chỉ khóa được tài khoản đang chờ kích hoạt hoặc đang hoạt động.'
+    const message = 'Tài khoản này đã khóa hoặc đã ngừng hoạt động rồi nên không cần khóa nữa.'
     assertFrom(user.status, lockable, message)
     if (options.enforcePrivilegedMinimum) await assertPrivilegedMinimum(tx, userId)
     await transitionAccount(tx, userId, lockable, { status: 'LOCKED', lockedAt: now, lockReason: body.reason, lockedById: actor.user?.id ?? null }, message)
@@ -285,13 +285,13 @@ export async function unlockAccount(actor: Actor, userId: string, input: unknown
   const body = actionBase.parse(input ?? {})
   return db.$transaction(async (tx) => {
     const user = await loadTarget(tx, actor, userId, body.updatedAt)
-    assertFrom(user.status, ['LOCKED'], 'Chỉ mở khóa được tài khoản đang bị khóa.')
+    assertFrom(user.status, ['LOCKED'], 'Tài khoản này hiện không bị khóa nên không cần mở khóa.')
     await transitionAccount(
       tx,
       userId,
       ['LOCKED'],
       { status: 'ACTIVE', failedLoginAttempts: 0, lockoutUntil: null, lockedAt: null, lockReason: null, lockedById: null },
-      'Chỉ mở khóa được tài khoản đang bị khóa.',
+      'Tài khoản này hiện không bị khóa nên không cần mở khóa.',
     )
     await audit(actor, accountAudit(AUDIT_ACTIONS.ACCOUNT_UNLOCK, userId, { reason: body.reason }), tx)
   })
@@ -305,7 +305,7 @@ export async function resetTemporaryPassword(actor: Actor, userId: string, input
   const body = actionBase.extend({ reason: reasonSchema.optional() }).parse(input ?? {})
   return db.$transaction(async (tx) => {
     const user = await loadTarget(tx, actor, userId, body.updatedAt)
-    assertFrom(user.status, ['PENDING_ACTIVATION', 'ACTIVE', 'LOCKED'], 'Tài khoản đã ngừng hoạt động.')
+    assertFrom(user.status, ['PENDING_ACTIVATION', 'ACTIVE', 'LOCKED'], 'Tài khoản này đã ngừng hoạt động rồi.')
     return reissueTemporaryPassword(tx, actor, userId, body.reason, options.now)
   })
 }
@@ -317,7 +317,7 @@ export async function resetTemporaryPassword(actor: Actor, userId: string, input
 export async function reissueTemporaryPassword(tx: Tx, actor: AuditRequestLike, userId: string, reason: string | undefined, now = new Date()) {
   const { password: temporaryPassword, fields } = await newTemporaryPassword(now)
   // Có điều kiện trạng thái: tài khoản vừa bị ngừng hoạt động bởi thao tác khác thì 409, không ghi đè.
-  await transitionAccount(tx, userId, ['PENDING_ACTIVATION', 'ACTIVE', 'LOCKED'], fields, 'Tài khoản đã ngừng hoạt động.')
+  await transitionAccount(tx, userId, ['PENDING_ACTIVATION', 'ACTIVE', 'LOCKED'], fields, 'Tài khoản này đã ngừng hoạt động rồi.')
   const revokedSessions = await revokeAllSessions(tx, userId, now)
   await audit(actor, accountAudit(AUDIT_ACTIONS.ACCOUNT_RESET_PASSWORD, userId, { ...(reason ? { reason } : {}), metadata: { revokedSessions } }), tx)
   return { temporaryPassword, expiresAt: fields.temporaryPasswordExpiresAt }

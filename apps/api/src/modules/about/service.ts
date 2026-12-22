@@ -46,7 +46,7 @@ export async function getAbout() {
     }),
     db.user.count({ where: activeMember }),
   ])
-  if (!setting) throw notFound('Chưa có thông tin giới thiệu.')
+  if (!setting) throw notFound('Tụi mình chưa viết phần giới thiệu, bạn quay lại sau nhé.')
 
   // Dữ liệu trong DB sai hình dạng là lỗi máy chủ (500), không phải lỗi người gọi (422).
   const info = aboutInfo.safeParse(setting.info)

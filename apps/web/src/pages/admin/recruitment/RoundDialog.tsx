@@ -47,6 +47,8 @@ export function RoundDialog({ onChanged }: { onChanged: () => void }) {
     next.delete('step')
     if (nextId) next.set('edit', nextId)
     if (nextStep) next.set('step', nextStep)
+    // Vừa mở xong thì trang phía sau xem luôn đợt đó.
+    if (nextId && nextStep === 'opened') next.set('roundId', nextId)
     setParams(next, { replace: true })
   }
   const changed = () => {
@@ -70,7 +72,8 @@ export function RoundDialog({ onChanged }: { onChanged: () => void }) {
             ) : waiting ? (
               <WaitingList round={round} />
             ) : round.status === 'DRAFT' && step === 'questions' ? (
-              <QuestionStep key={round.id} round={round} go={go} onChanged={changed} />
+              // Vừa sửa mốc xong thì `round` còn là bản cũ một nhịp: theo mốc mới, nếu không lần tự lưu đầu tiên bị 409.
+              <QuestionStep key={round.updatedAt} round={round} go={go} onChanged={changed} />
             ) : (
               <RoundForm key={round.updatedAt} round={round} go={go} onChanged={changed} />
             ))}
@@ -262,7 +265,7 @@ function RoundFields({ round, departments, go, onChanged }: { round: AdminRecrui
       <form {...errors.form} noValidate onSubmit={submit}>
         {!editing && <Steps now={1} />}
         {closed && <p className="admin-note admin-note-gold">Đợt này đã đóng nhận đơn. Nếu muốn mở lại, bạn chọn một ngày sắp tới ở mốc Nhận đơn tới nhé.</p>}
-        {archived && <p className="admin-note admin-note-gold">Đợt này đã lưu trữ nên chỉ xem được thôi.</p>}
+        {archived && <p className="admin-note admin-note-gold">Đợt này đã lưu trữ nên bạn chỉ có thể xem lại.</p>}
         {errors.message && (
           <p role="alert" className="admin-note admin-note-red">
             {errors.message}{' '}
@@ -403,7 +406,7 @@ function RoundFields({ round, departments, go, onChanged }: { round: AdminRecrui
           description={
             (asking === 'archive'
               ? `Đợt này sẽ rời trang Gia nhập và không mở lại được nữa. ${round._count.applications} đơn đã nhận vẫn được giữ nguyên.`
-              : `Link nộp đơn sẽ đóng ngay${round.waitingCount ? ` nên ${round.waitingCount} bạn đang chờ sẽ không nộp được nữa` : ''}. ${round._count.applications} đơn đã nhận vẫn được giữ nguyên. Nếu muốn mở lại sau, bạn có thể sửa hạn nộp đơn.`) + (dirty ? ' Những chỗ bạn vừa sửa mà chưa lưu sẽ bỏ đi.' : '')
+              : `Link nộp đơn sẽ đóng ngay${round.waitingCount ? ` nên ${round.waitingCount} bạn đang chờ sẽ không nộp được nữa` : ''}. ${round._count.applications} đơn đã nhận vẫn được giữ nguyên. Nếu muốn mở lại sau, bạn có thể sửa hạn nộp đơn.`) + (dirty ? ' Những chỗ bạn vừa sửa mà chưa lưu sẽ không được giữ lại.' : '')
           }
           confirmLabel={asking === 'archive' ? 'Lưu trữ' : 'Đóng nhận đơn'}
           reason="none"
@@ -511,7 +514,7 @@ function QuestionStep({ round, go, onChanged }: { round: AdminRecruitmentRound; 
         {shown.map((question, index) => (
           <li key={question.id} className="flex min-h-[42px] items-center gap-1 border-t border-[var(--line)] data-[dragging]:bg-apc-blue-pale">
             <SortHandle label={`Dời câu ${index + 1}`} onMove={(by) => setQuestions((items) => moveItem(items, question.id, by))} />
-            <span className="min-w-0 flex-1 py-1.5 font-bold [overflow-wrap:anywhere]">{question.label || <i className="text-muted">Câu chưa có chữ</i>}</span>
+            <span className="min-w-0 flex-1 py-1.5 font-bold [overflow-wrap:anywhere]">{question.label || <i className="text-muted">Câu chưa có nội dung</i>}</span>
             <span className="admin-badge">{question.departmentId ? departmentName(question.departmentId) : 'Mọi người'}</span>
           </li>
         ))}

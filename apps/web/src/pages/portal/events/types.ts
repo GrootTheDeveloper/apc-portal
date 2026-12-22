@@ -1,5 +1,6 @@
 // Khớp GET /portal/events và GET /portal/events/:id.
 
+import type { ContestResult } from '../../../lib/contest'
 import type { EventCardStatus } from '../../../lib/eventVisual'
 import type { SeatEvent } from '../feed/types'
 
@@ -19,13 +20,12 @@ export type PortalEventListItem = SeatEvent & {
   registeredCount: number
   /** năm học: 2026 là 2026-2027 */
   year: number
-  myRegistrationStatus: RegistrationStatus | null
   myAttendance: MyAttendance
 }
 
 export type EventDocument = { id: string; title: string; linkUrl: string | null; versionId: string | null; mimeType: string | null; sharedBy: string }
 
-export type PortalEventDetail = Omit<PortalEventListItem, 'year' | 'myRegistrationStatus'> & {
+export type PortalEventDetail = Omit<PortalEventListItem, 'year'> & {
   description: string
   summary: string | null
   agenda: string[]
@@ -60,6 +60,8 @@ export type PortalEventDetail = Omit<PortalEventListItem, 'year' | 'myRegistrati
   albumUrl: string | null
   askSurvey: boolean
   certificateId: string | null
+  /** chỉ có khi là cuộc thi */
+  contest: { qualifierStartAt: string | null; qualifierEndAt: string | null; judgeAccount: string | null; result: ContestResult | null } | null
 }
 
 export const ATTENDANCE_CHIPS: Record<MyAttendance, { label: string; className: string }> = {

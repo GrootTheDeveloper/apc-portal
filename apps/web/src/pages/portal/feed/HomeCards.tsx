@@ -1,17 +1,20 @@
 import { type ReactNode, useState } from 'react'
 import { Link } from 'react-router-dom'
 
+import { Button } from '../../../components/Button'
 import { DateBox } from '../../../components/DateBox'
 import { FaceRating } from '../../../components/FaceRating'
 import { Icon } from '../../../components/Icon'
 import { PersonAvatar } from '../../../components/PersonAvatar'
 import { useToast } from '../../../hooks/useToast'
 import { api, ApiError } from '../../../lib/api'
+import { yearLabel } from '../../../lib/clubYear'
+import { eventIcon } from '../../../lib/eventVisual'
 import { formatTime } from '../../../lib/format'
 import { daysUntil } from '../../../lib/vnTime'
 import { capitalize, dayLabel, timeAndDay, weekdayDate } from '../../../lib/when'
 import { seatNote } from './seats'
-import { departmentLabel, nameList } from './text'
+import { departmentLabel, nameList, shortName } from './text'
 import type { HomeData, SeatEvent } from './types'
 
 // Các thẻ quanh Bảng tin, dữ liệu từ GET /portal/me/home. Thẻ nào không có gì thì trang không vẽ.
@@ -34,12 +37,12 @@ export function HostingCard({ event, className }: Card<{ event: NonNullable<Home
       <p className="font-extrabold">Bạn phụ trách, {timeAndDay(event.startAt)}</p>
       <h2 className="font-display text-[22px] font-bold leading-[1.15] [overflow-wrap:anywhere]">{event.title}</h2>
       <p className="mb-3 mt-0.5">
-        {event.registeredCount > 0 ? `${event.registeredCount} bạn đã giữ chỗ` : 'Chưa có bạn nào giữ chỗ'}
+        {event.registeredCount === null ? 'Buổi này khỏi giữ chỗ' : event.registeredCount > 0 ? `${event.registeredCount} bạn đã giữ chỗ` : 'Chưa có bạn nào giữ chỗ'}
         {event.location && `, ${event.location}`}
       </p>
       {event.canManage ? (
         <div className="grid grid-cols-2 gap-2">
-          <Link to={`/admin/events/${event.id}/attendance?show=code`} className={`${button} bg-ink text-paper hover:text-paper`}>
+          <Link to={`/admin/events/${event.id}/attendance?screen=1`} className={`${button} bg-ink text-paper hover:text-paper`}>
             <Icon name="qr_code_2" className="text-[20px]" />
             Chiếu mã
           </Link>
@@ -60,10 +63,11 @@ export function HostingCard({ event, className }: Card<{ event: NonNullable<Home
 export function TicketCard({ event, className }: Card<{ event: NonNullable<HomeData['next']> }>) {
   const [now] = useState(() => Date.now())
   const started = new Date(event.startAt).getTime() <= now
+  const icon = eventIcon(event.eventType)
   return (
     <Link to={`/portal/events/${event.id}`} className={`${className} flex items-center gap-3 rounded-[14px] bg-apc-blue py-2.5 pl-2.5 pr-3 text-paper no-underline hover:text-paper`}>
-      <span aria-hidden className="grid h-14 w-14 shrink-0 place-items-center rounded-xl bg-apc-gold-pale text-apc-red">
-        <Icon name="confirmation_number" className="text-[30px]" />
+      <span className={`grid h-14 w-14 shrink-0 place-items-center rounded-xl ${icon.tone}`}>
+        <img src={icon.src} alt="" width={icon.width} height={220} className="h-12 w-auto max-w-[94%] object-contain" />
       </span>
       <span className="min-w-0 flex-1">
         <b className="block font-extrabold [overflow-wrap:anywhere]">
@@ -134,15 +138,70 @@ export function TasksCard({ tasks, onChanged, className }: Card<{ tasks: HomeDat
       <ul className="grid gap-2">
         {tasks.map((task) => (
           <li key={task.id}>
-            <label className="flex min-h-12 cursor-pointer items-center gap-2.5">
+            <label className={`flex min-h-12 items-center gap-2.5 ${task.auto ? '' : 'cursor-pointer'}`}>
               <span className="min-w-0 flex-1 leading-snug">
                 <b className="block font-extrabold [overflow-wrap:anywhere]">{task.title}</b>
                 <span className="text-[14.5px] text-muted">{[task.context, task.dueAt && `hạn ${weekdayDate(task.dueAt)}`].filter(Boolean).join(', ')}</span>
               </span>
-              <b className="text-[14.5px] font-extrabold">Đã xong</b>
-              <input type="checkbox" checked={saving.includes(task.id)} disabled={saving.includes(task.id)} onChange={() => finish(task.id)} className="h-[26px] w-[26px] shrink-0 accent-apc-blue" />
+              {task.auto ? (
+                <span className="max-w-[112px] text-right text-[14.5px] leading-snug text-muted">Tự đánh dấu khi bạn làm xong</span>
+              ) : (
+                <>
+                  <b className="text-[14.5px] font-extrabold">Đã xong</b>
+                  <input type="checkbox" checked={saving.includes(task.id)} disabled={saving.includes(task.id)} onChange={() => finish(task.id)} className="h-[26px] w-[26px] shrink-0 accent-apc-blue" />
+                </>
+              )}
             </label>
             {task.noPhoto.length > 0 && <p className="text-[14.5px] font-extrabold text-[#6B4700]">Không đăng ảnh: {nameList(task.noPhoto)}</p>}
+          </li>
+        ))}
+      </ul>
+      <CardError text={error} />
+    </section>
+  )
+}
+
+const RECEIVE_NOTE: Record<string, string> = {
+  BOARD: 'Vai này cần bảo mật 2 bước. Nếu chưa bật thì bạn bật trước ngày đó giúp nhé.',
+  TECH_ADMIN: 'Vai này cần thêm một bạn đang giữ quyền kỹ thuật duyệt.',
+}
+
+/** Phần bàn giao nhiệm kỳ chờ mình nhận. Bấm từng phần, vì có thể nhận phần này mà còn hỏi lại phần kia. */
+export function HandoverCard({ handover, onChanged, className }: Card<{ handover: NonNullable<HomeData['handover']>; onChanged: () => void }>) {
+  const toast = useToast()
+  const [saving, setSaving] = useState<string>()
+  const [error, setError] = useState('')
+
+  async function accept(id: string) {
+    setSaving(id)
+    setError('')
+    try {
+      await api(`/portal/handover/${id}/accept`, { body: {} })
+      toast('Bạn đã nhận rồi, cảm ơn bạn nhé')
+      onChanged()
+    } catch (caught) {
+      setError(errorText(caught))
+    }
+    setSaving(undefined)
+  }
+
+  return (
+    <section className={`${className} rounded-[14px] border-2 border-apc-gold px-4 py-3`}>
+      <h2 className="font-display text-[19px] font-bold leading-[1.15]">Bạn được giao cho nhiệm kỳ {yearLabel(handover.year)}</h2>
+      <p className="mb-1.5 text-[14.5px] text-muted">Bắt đầu từ {weekdayDate(handover.effectiveAt)}. Bạn xem lời dặn rồi bấm Đã nhận giúp tụi mình nhé.</p>
+      <ul className="grid gap-3">
+        {handover.items.map((item) => (
+          <li key={item.id} className="flex flex-wrap items-center justify-between gap-2">
+            <div className="min-w-0 flex-1 basis-[180px] leading-snug">
+              <b className="block font-extrabold [overflow-wrap:anywhere]">{item.title}</b>
+              {item.from && <span className="block text-[14.5px] text-muted">Nhận từ {shortName(item.from)}</span>}
+              {item.note && <p className="text-[15px] [overflow-wrap:anywhere]">“{item.note}”</p>}
+              {item.role && RECEIVE_NOTE[item.role] && <p className="text-[14.5px] text-muted">{RECEIVE_NOTE[item.role]}</p>}
+            </div>
+            <Button variant="blue" className="!min-h-11 !px-4" disabled={saving !== undefined} onClick={() => void accept(item.id)}>
+              {saving === item.id ? 'Đang lưu…' : 'Đã nhận'}
+              <span className="sr-only">: {item.title}</span>
+            </Button>
           </li>
         ))}
       </ul>

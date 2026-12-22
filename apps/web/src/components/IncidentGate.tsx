@@ -31,11 +31,11 @@ export function IncidentGate({ onSubmit, error, submitLabel, children }: {
         {children}
       </p>
       <label className={labelClass}>
-        mã sự cố
+        Mã sự cố
         <input className={inputClass} placeholder="INC-20261027-01" pattern="\s*INC-\d{8}-\d{2}\s*" title="Mã sự cố có dạng INC-YYYYMMDD-NN." value={incidentId} onChange={(event) => setIncidentId(event.target.value)} required />
       </label>
       <label className={labelClass}>
-        lý do
+        Lý do
         <textarea className={`${inputClass} min-h-24 resize-y`} maxLength={500} value={reason} onChange={(event) => setReason(event.target.value)} required />
       </label>
       {error && (

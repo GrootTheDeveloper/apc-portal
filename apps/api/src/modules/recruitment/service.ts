@@ -9,7 +9,7 @@ import { buildUniqueSlug, publicCode, slugify } from '../../lib/ids.js'
 import { shortName } from '../../lib/names.js'
 import { pageArgs, pageQuery, toPage } from '../../lib/pagination.js'
 import { checkAnswers, type InterviewQuestion, type Question } from '../../lib/questions.js'
-import { endOfVnDay } from '../../lib/vnTime.js'
+import { endOfVnDay, formatVnDateTime } from '../../lib/vnTime.js'
 import { AUDIT_ACTIONS, audit, AuditCategory, AuditResult } from '../audit/service.js'
 import type { AuthUser } from '../auth/rbac.js'
 import { hasRole } from '../auth/rbac.js'
@@ -206,7 +206,7 @@ export async function listAdminRecruitmentRounds(user: AuthUser, rawQuery: unkno
     }),
   ])
 
-  return toPage(items, total, query)
+  return { ...toPage(items, total, query), wholeRound: seesWholeRound(scope) }
 }
 
 export async function getAdminRecruitmentRoundById(id: string, user: AuthUser) {
@@ -250,13 +250,13 @@ function checkMilestones(round: Milestones) {
     const to = round[field]
     if (from && to && endOfVnDay(to) < from) issues.push({ code: 'custom', path: [field], message, input: to })
   }
-  if (round.closesAt <= round.opensAt) issues.push({ code: 'custom', path: ['closesAt'], message: 'Ngày cuối nhận đơn phải sau ngày bắt đầu.', input: round.closesAt })
-  inOrder(round.opensAt, 'interviewFrom', 'Phỏng vấn bắt đầu sau ngày mở nhận đơn nhé.')
-  inOrder(round.interviewFrom, 'interviewTo', 'Ngày cuối phỏng vấn phải sau ngày đầu.')
-  inOrder(round.closesAt, 'resultsBy', 'Ngày có kết quả phải sau khi đóng nhận đơn.')
-  inOrder(round.interviewTo, 'resultsBy', 'Ngày có kết quả phải sau khi phỏng vấn xong.')
-  inOrder(round.resultsBy, 'replyDueAt', 'Hạn trả lời phải sau ngày có kết quả.')
-  inOrder(round.resultsBy, 'firstMeetingAt', 'Buổi đầu tiên phải sau ngày có kết quả.')
+  if (round.closesAt <= round.opensAt) issues.push({ code: 'custom', path: ['closesAt'], message: 'Ngày cuối nhận đơn cần sau ngày bắt đầu.', input: round.closesAt })
+  inOrder(round.opensAt, 'interviewFrom', 'Ngày đầu phỏng vấn cần sau ngày mở nhận đơn.')
+  inOrder(round.interviewFrom, 'interviewTo', 'Ngày cuối phỏng vấn cần sau ngày đầu phỏng vấn.')
+  inOrder(round.closesAt, 'resultsBy', 'Ngày có kết quả cần sau khi đóng nhận đơn.')
+  inOrder(round.interviewTo, 'resultsBy', 'Ngày có kết quả cần sau khi phỏng vấn xong.')
+  inOrder(round.resultsBy, 'replyDueAt', 'Hạn trả lời cần sau ngày có kết quả.')
+  inOrder(round.resultsBy, 'firstMeetingAt', 'Buổi đầu tiên cần sau ngày có kết quả.')
   if (issues.length > 0) throw new ZodError(issues)
 }
 
@@ -285,7 +285,7 @@ export async function createRecruitmentRound(request: FastifyRequest, body: unkn
   if (data.questions) checkQuestionDepartments(data.questions, data.departmentIds)
 
   const slugTaken = async (slug: string) => RESERVED_SLUGS.includes(slug) || (await db.recruitmentRound.count({ where: { slug } })) > 0
-  if (data.slug && (await slugTaken(data.slug))) throw conflict('Slug này đã tồn tại, vui lòng chọn slug khác', { field: 'slug' })
+  if (data.slug && (await slugTaken(data.slug))) throw conflict('Đường dẫn này đã có đợt khác dùng, bạn chọn đường dẫn khác giúp nhé.', { field: 'slug' })
   const slug = data.slug ?? (await buildUniqueSlug(slugify(data.title) || 'dot-tuyen', slugTaken))
 
   // Phần không hỏi trong hộp mở đợt thì chép từ đợt trước.
@@ -350,7 +350,7 @@ export async function updateRecruitmentRound(request: FastifyRequest, id: string
       where: { id },
       include: { departments: { select: { id: true } }, _count: { select: { applications: true } } },
     })
-    if (round.status === 'ARCHIVED') throw conflict('Đợt này đã lưu trữ nên chỉ xem được thôi.')
+    if (round.status === 'ARCHIVED') throw conflict('Đợt này đã lưu trữ nên bạn chỉ có thể xem lại.')
 
     const now = new Date()
     const dates = Object.fromEntries(MILESTONES.flatMap((field) => (data[field] === undefined ? [] : [[field, toDate(data[field])]]))) as Partial<Milestones>
@@ -489,7 +489,7 @@ export async function changeRecruitmentRoundStatus(
     })
 
     if (count === 0){
-      throw conflict('Đợt tuyển đã được cập nhật bởi một thao tác khác. Vui lòng tải lại.')
+      throw conflict('Có người vừa cập nhật đợt tuyển này. Bạn tải lại để xem bản mới nhất nhé.')
     }
 
     const updated = await tx.recruitmentRound.findUniqueOrThrow({
@@ -605,7 +605,7 @@ export async function submitApplication(
   const findReplay = async (client: Prisma.TransactionClient) => {
     if (!idempotencyKey) return null
     const app = await client.membershipApplication.findUnique({ where: { idempotencyKey }, select: receiptSelect })
-    if (app && app.recruitmentRoundId !== initialRound.id) throw conflict('Khóa Idempotency-Key không thuộc đợt tuyển này.')
+    if (app && app.recruitmentRoundId !== initialRound.id) throw conflict('Lần gửi này thuộc một đợt tuyển khác. Bạn tải lại trang rồi thử lại nhé.')
     return app
   }
 
@@ -700,16 +700,21 @@ export async function submitApplication(
 }
 
 const APPLICATION_STATUS_LABELS: Record<ApplicationStatus, string> = {
-  NEW: 'Mới nộp',
-  REVIEWING: 'Đang xét duyệt',
-  INTERVIEW: 'Mời phỏng vấn',
-  WAITLISTED: 'Trong danh sách dự bị',
-  ACCEPTED: 'Đã chấp nhận',
-  REJECTED: 'Không chấp nhận',
+  NEW: 'Đơn mới',
+  REVIEWING: 'Đang xem',
+  INTERVIEW: 'Phỏng vấn',
+  WAITLISTED: 'Dự bị',
+  ACCEPTED: 'Đã nhận',
+  REJECTED: 'Không nhận',
   WITHDRAWN: 'Đã rút đơn',
 }
 /** Nộp lại sau khi rút: thay dữ liệu, mã mới, bỏ kết quả và lịch hẹn của lần trước. Ghi chú nội bộ và lịch sử vẫn giữ. */
-async function reopenWithdrawn(tx: Prisma.TransactionClient, id: string, data: Prisma.MembershipApplicationUncheckedUpdateManyInput, now: Date) {
+async function reopenWithdrawn(
+  tx: Prisma.TransactionClient,
+  id: string,
+  data: Prisma.MembershipApplicationUncheckedUpdateManyInput & { applicantEmail: string; desiredDepartmentId: string | null },
+  now: Date,
+) {
   const { count } = await tx.membershipApplication.updateMany({
     where: { id, status: 'WITHDRAWN' },
     data: {
@@ -733,8 +738,14 @@ async function reopenWithdrawn(tx: Prisma.TransactionClient, id: string, data: P
   if (count === 0) throw duplicateApplication()
   await tx.interview.updateMany({ where: { applicationId: id, status: 'SCHEDULED' }, data: { status: 'CANCELLED' } })
   await tx.applicationStatusHistory.create({
-    data: { applicationId: id, fromStatus: 'WITHDRAWN', toStatus: 'NEW', reason: 'Ứng viên nộp lại đơn', changedById: null },
+    data: { applicationId: id, fromStatus: 'WITHDRAWN', toStatus: 'NEW', reason: 'Bạn ấy nộp lại đơn', changedById: null },
   })
+
+  // Thư cũ đọc đơn lúc gửi hoặc lúc xem, nên phải đi theo đơn: ban cũ thôi thấy, thư chưa gửi (có mã mới) chỉ về email mới.
+  const interviews = await tx.interview.findMany({ where: { applicationId: id }, select: { id: true } })
+  const mails = { refType: { in: ['APPLICATION', 'INTERVIEW'] }, refId: { in: [id, ...interviews.map((interview) => interview.id)] } }
+  await tx.notificationDelivery.updateMany({ where: mails, data: { departmentId: data.desiredDepartmentId } })
+  await tx.notificationDelivery.updateMany({ where: { ...mails, status: { not: 'SENT' } }, data: { recipient: data.applicantEmail } })
 }
 
 
@@ -859,7 +870,7 @@ export async function withdrawApplication(request: FastifyRequest, rawInput: unk
     // Trả lại giờ cho người phỏng vấn.
     await tx.interview.updateMany({ where: { applicationId: app.id, status: 'SCHEDULED', startAt: { gt: new Date() } }, data: { status: 'CANCELLED' } })
     await tx.applicationStatusHistory.create({
-      data: { applicationId: app.id, fromStatus: app.status, toStatus: 'WITHDRAWN', reason: 'Ứng viên tự rút đơn', changedById: null },
+      data: { applicationId: app.id, fromStatus: app.status, toStatus: 'WITHDRAWN', reason: 'Bạn ấy tự rút đơn', changedById: null },
     })
     // Nhật ký không ghi mã hồ sơ (OPS-11, BR-07).
     await audit(
@@ -939,7 +950,7 @@ export const STALE_APPLICATION = 'Đơn này vừa có người khác sửa. B�
 function applicationFilter(
   scope: Prisma.MembershipApplicationWhereInput,
   roundId: string,
-  { status, departmentId, search }: { status?: ApplicationStatus | undefined; departmentId?: string | undefined; search?: string | undefined },
+  { status, departmentId, search, ids }: { status?: ApplicationStatus | undefined; departmentId?: string | undefined; search?: string | undefined; ids?: string[] | undefined },
 ): Prisma.MembershipApplicationWhereInput {
   const contains = { contains: search ?? '', mode: 'insensitive' as const }
   return {
@@ -949,15 +960,16 @@ function applicationFilter(
       scope,
       departmentId ? { desiredDepartmentId: departmentId } : {},
       search ? { OR: [{ applicantName: contains }, { applicantEmail: contains }, { studentId: contains }] } : {},
+      ids ? { id: { in: ids } } : {},
     ],
   }
 }
 
 export const personSelect = { select: { id: true, fullName: true, avatarUrl: true } } as const
 
+/** Không có mã hồ sơ: ai cầm mã kèm email là rút đơn, trả lời thay ứng viên được. */
 const applicationListSelect = {
   id: true,
-  profileCode: true,
   applicantName: true,
   applicantEmail: true,
   phoneNumber: true,
@@ -1023,6 +1035,7 @@ export async function listAdminApplications(user: AuthUser, roundId: string, raw
           select: { changedBy: { select: { id: true, fullName: true } } },
         },
         interviews: {
+          where: { status: { not: 'CANCELLED' } },
           orderBy: { startAt: 'desc' },
           take: 1,
           select: {
@@ -1063,13 +1076,14 @@ export async function getAdminApplicationById(user: AuthUser, roundId: string, a
       internalNote: true,
       reviewedBy: { select: { id: true, fullName: true } },
       reviewedAt: true,
-      convertedUser: { select: { id: true, fullName: true, username: true } },
+      convertedUser: { select: { id: true, fullName: true } },
       convertedAt: true,
       statusHistories: {
         orderBy: { changedAt: 'desc' },
         select: { id: true, fromStatus: true, toStatus: true, reason: true, changedBy: { select: { id: true, fullName: true } }, changedAt: true },
       },
       interviews: {
+        where: { status: { not: 'CANCELLED' } },
         orderBy: { startAt: 'desc' },
         select: {
           ...interviewSelect,
@@ -1093,10 +1107,11 @@ export async function getAdminApplicationById(user: AuthUser, roundId: string, a
   }
 }
 
+const NOTE_SITTING_MS = 15 * 60_000
+
 /**
- * API 3: Cập nhật ghi chú nội bộ & đánh giá (PATCH /admin/recruitment/:id/applications/:applicationId/review)
- * - Cập nhật internalNote, reviewedById, reviewedAt.
- * - Chống xung đột đồng thời (STATE-09): kiểm tra updatedAt.
+ * API 3: Lưu ghi chú nội bộ (PATCH /admin/recruitment/:id/applications/:applicationId/review), kèm người sửa và lúc sửa.
+ * `updatedAt` cũ thì 409 (STATE-09); chữ không đổi thì không ghi gì.
  */
 export async function updateApplicationReview(
   request: FastifyRequest,
@@ -1108,68 +1123,43 @@ export async function updateApplicationReview(
   const body = UpdateApplicationReviewSchema.parse(rawBody)
   const application = await db.membershipApplication.findFirst({
     where: { id: applicationId, recruitmentRoundId: roundId, AND: await applicationScope(user) },
-    select: { id: true, updatedAt: true },
+    select: { id: true, internalNote: true, reviewedById: true, reviewedAt: true, updatedAt: true },
   })
   if (!application) throw notFound()
+  if (new Date(body.updatedAt).getTime() !== application.updatedAt.getTime()) throw conflict(STALE_APPLICATION)
 
-  // Chống xung đột đồng thời (STATE-09): bắt buộc kiểm tra updatedAt
-  const clientTime = new Date(body.updatedAt).getTime()
-  const serverTime = application.updatedAt.getTime()
-  if (clientTime !== serverTime) {
-    throw conflict(STALE_APPLICATION)
-  }
+  const { internalNote } = body
+  if (internalNote === undefined || internalNote === application.internalNote) return application
+
+  const now = new Date()
+  // Ghi chú tự lưu theo từng nhịp gõ, nên một người sửa liền mạch chỉ để lại một dòng nhật ký.
+  const sameSitting = application.reviewedById === user.id && !!application.reviewedAt && now.getTime() - application.reviewedAt.getTime() < NOTE_SITTING_MS
 
   return db.$transaction(async (tx) => {
-    const updateData: {
-      internalNote?: string | null
-      reviewedById: string
-      reviewedAt: Date
-      updatedAt: Date
-    } = {
-      reviewedById: user.id,
-      reviewedAt: new Date(),
-      updatedAt: new Date(),
-    }
-    if (body.internalNote !== undefined) {
-      updateData.internalNote = body.internalNote
-    }
-
     const { count } = await tx.membershipApplication.updateMany({
-      where: {
-        id: applicationId,
-        updatedAt: application.updatedAt,
-      },
-      data: updateData,
+      where: { id: applicationId, updatedAt: application.updatedAt },
+      data: { internalNote, reviewedById: user.id, reviewedAt: now },
     })
-    if (count === 0) {
-      throw conflict(STALE_APPLICATION)
+    if (count === 0) throw conflict(STALE_APPLICATION)
+
+    if (!sameSitting) {
+      await audit(
+        request,
+        {
+          action: AUDIT_ACTIONS.APPLICATION_REVIEW,
+          category: AuditCategory.BUSINESS,
+          result: AuditResult.SUCCESS,
+          targetType: 'APPLICATION',
+          targetId: application.id,
+          metadata: { field: 'internalNote' },
+        },
+        tx,
+      )
     }
-
-    const updated = await tx.membershipApplication.findUniqueOrThrow({
+    return tx.membershipApplication.findUniqueOrThrow({
       where: { id: applicationId },
-      select: {
-        id: true,
-        internalNote: true,
-        reviewedById: true,
-        reviewedAt: true,
-        updatedAt: true,
-      },
+      select: { id: true, internalNote: true, reviewedById: true, reviewedAt: true, updatedAt: true },
     })
-
-    await audit(
-      request,
-      {
-        action: AUDIT_ACTIONS.APPLICATION_REVIEW,
-        category: AuditCategory.BUSINESS,
-        result: AuditResult.SUCCESS,
-        targetType: 'APPLICATION',
-        targetId: application.id,
-        metadata: { field: 'internalNote' },
-      },
-      tx,
-    )
-
-    return updated
   })
 }
 
@@ -1197,6 +1187,7 @@ export async function changeApplicationStatus(
     select: {
       id: true,
       status: true,
+      decision: true,
       applicantEmail: true,
       desiredDepartmentId: true,
       decidedDepartmentId: true,
@@ -1225,6 +1216,9 @@ export async function changeApplicationStatus(
   if (steps.slice(1).some((step, index) => !APPLICATION_VALID_TRANSITIONS[steps[index]!].includes(step))) {
     throw conflict(`Đơn đang ở bước "${APPLICATION_STATUS_LABELS[currentStatus]}" nên chưa chuyển sang "${APPLICATION_STATUS_LABELS[targetStatus]}" được. Bạn tải lại để xem bản mới nhé.`)
   }
+  if (application.decision && targetStatus === 'INTERVIEW') {
+    throw conflict('Đơn này Ban Chủ nhiệm đã chốt kết quả rồi, nên bạn chưa mời phỏng vấn được. Bạn tải lại để xem bản mới nhé.')
+  }
 
   // Chống xung đột đồng thời (STATE-09)
   const clientTime = new Date(body.updatedAt).getTime()
@@ -1236,9 +1230,13 @@ export async function changeApplicationStatus(
   const now = new Date()
   // Đường này báo ứng viên ngay, nên kết quả chốt và lúc báo ghi cùng một lần.
   const decision = RESULT_DECISIONS[targetStatus]
+  const departmentId = application.decidedDepartmentId ?? application.desiredDepartmentId
+  if (decision === 'ACCEPT' && !departmentId) {
+    throw new ZodError([{ code: 'custom', path: ['departmentId'], message: 'Bạn ấy chưa chọn ban. Bạn chốt kết quả kèm ban nhận trước nhé.', input: null }])
+  }
   const result = decision && {
     decision,
-    decidedDepartmentId: decision === 'REJECT' ? null : (application.decidedDepartmentId ?? application.desiredDepartmentId),
+    decidedDepartmentId: decision === 'REJECT' ? null : departmentId,
     decidedAt: now,
     decidedById: user.id,
     resultNotifiedAt: now,
@@ -1356,22 +1354,22 @@ export async function exportApplicationsCsv(
     take: MAX_EXPORT_APPLICATIONS,
     include: {
       desiredDepartment: { select: { name: true } },
-      statusHistories: { orderBy: { changedAt: 'desc' }, take: 1, select: { changedBy: { select: { fullName: true } } } },
+      reviewedBy: { select: { fullName: true } },
+      statusHistories: { where: { changedById: { not: null } }, orderBy: { changedAt: 'desc' }, take: 1, select: { changedBy: { select: { fullName: true } } } },
     },
   })
 
   const statusLabels: Record<string, string> = {
-    NEW: 'Mới',
-    REVIEWING: 'Đang xét',
-    INTERVIEW: 'Mời phỏng vấn',
+    NEW: 'Đơn mới',
+    REVIEWING: 'Đang xem',
+    INTERVIEW: 'Phỏng vấn',
     WAITLISTED: 'Dự bị',
-    ACCEPTED: 'Đã chấp nhận',
-    REJECTED: 'Không chấp nhận',
+    ACCEPTED: 'Đã nhận',
+    REJECTED: 'Không nhận',
     WITHDRAWN: 'Đã rút',
   }
 
   const rows: Record<string, unknown>[] = apps.map((app) => ({
-    'Mã hồ sơ': app.profileCode,
     'Họ và tên': app.applicantName,
     'Email': app.applicantEmail,
     'MSSV': app.studentId,
@@ -1383,9 +1381,9 @@ export async function exportApplicationsCsv(
     'Kinh nghiệm': app.experience ?? '',
     'Trạng thái': statusLabels[app.status] ?? app.status,
     'Ghi chú nội bộ': app.internalNote ?? '',
-    'Người xét gần nhất': app.statusHistories[0]?.changedBy?.fullName ?? '',
-    'Thời gian nộp': app.submittedAt.toISOString(),
-    'Cập nhật lần cuối': app.updatedAt.toISOString(),
+    'Người xét gần nhất': (app.statusHistories[0]?.changedBy ?? app.reviewedBy)?.fullName ?? '',
+    'Thời gian nộp': formatVnDateTime(app.submittedAt),
+    'Cập nhật lần cuối': formatVnDateTime(app.updatedAt),
   }))
 
   const filename = `apc-ung-tuyen-${round.slug}.csv`

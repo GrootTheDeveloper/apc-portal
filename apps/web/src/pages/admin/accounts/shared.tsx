@@ -57,7 +57,7 @@ const ACTIONS: Record<AccountActionKey, (name: string) => { title: string; effec
   'two-factor-reset': (name) => ({
     title: `Gửi duyệt đặt lại 2 bước cho ${name}?`,
     effect:
-      'Dùng khi bạn ấy mất cả điện thoại lẫn mã dự phòng. Sau khi một bạn giữ quyền kỹ thuật duyệt, mã cũ bị xóa, bạn ấy bị đăng xuất và cài lại 2 bước ở lần đăng nhập sau.',
+      'Bạn dùng mục này khi bạn ấy mất cả điện thoại lẫn mã dự phòng. Sau khi một bạn giữ quyền kỹ thuật duyệt, mã cũ sẽ được xóa, bạn ấy bị đăng xuất và cài lại 2 bước ở lần đăng nhập sau.',
     confirm: 'Gửi duyệt',
     done: 'Đã gửi yêu cầu, đang chờ người thứ hai duyệt',
     reasonLabel: 'Bạn đã xác nhận đúng là bạn ấy bằng cách nào',

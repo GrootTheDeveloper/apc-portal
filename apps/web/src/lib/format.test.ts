@@ -18,9 +18,9 @@ it('splits codes into groups of four', () => {
 })
 
 it('nói còn phải chờ bao lâu, làm tròn lên', () => {
-  expect(waitText(900)).toBe('Thử lại sau 15 phút nhé')
-  expect(waitText(841)).toBe('Thử lại sau 15 phút nhé')
-  expect(waitText(5)).toBe('Thử lại sau 1 phút nhé')
-  expect(waitText(5400)).toBe('Thử lại sau 2 giờ nhé')
+  expect(waitText(900)).toBe('Bạn thử lại sau 15 phút nhé')
+  expect(waitText(841)).toBe('Bạn thử lại sau 15 phút nhé')
+  expect(waitText(5)).toBe('Bạn thử lại sau 1 phút nhé')
+  expect(waitText(5400)).toBe('Bạn thử lại sau 2 giờ nhé')
   expect(waitText(undefined)).toBe('Bạn chờ một lát rồi thử lại nhé')
 })

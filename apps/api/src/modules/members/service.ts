@@ -49,7 +49,7 @@ export const updateMemberSchema = z
     departmentId: z.string().trim().nullable().optional(),
     reason: z.string({ error: 'Bạn ghi lý do giúp nhé.' }).trim().min(3, 'Bạn ghi lý do giúp nhé, ít nhất 3 ký tự.').max(500, 'Lý do dài tối đa 500 ký tự.'),
     /** `updatedAt` của bản đang xem: khác bản trên server thì 409, không ghi đè (STATE-09). */
-    updatedAt: z.iso.datetime({ error: 'Thiếu thời điểm cập nhật. Bạn tải lại trang giúp nhé.' }),
+    updatedAt: z.iso.datetime({ error: 'Tụi mình chưa rõ bạn đang sửa bản nào. Bạn tải lại trang rồi thử lại nhé.' }),
   })
   .refine(({ reason: _reason, updatedAt: _updatedAt, ...fields }) => Object.values(fields).some((value) => value !== undefined), {
     message: 'Bạn chưa đổi thông tin nào.',
@@ -373,7 +373,7 @@ export async function updateMember(
           where: { studentId: { equals: fields.studentId, mode: 'insensitive' }, id: { not: id } },
           select: { id: true },
         })
-        if (dupStudentId) throw conflict('MSSV này đã có trong CLB.', { field: 'studentId' })
+        if (dupStudentId) throw conflict('MSSV này đã có trong CLB rồi, bạn kiểm tra lại nhé.', { field: 'studentId' })
       }
     }
 
@@ -383,7 +383,7 @@ export async function updateMember(
         where: { email: fields.email, id: { not: id } },
         select: { id: true },
       })
-      if (dupEmail) throw conflict('Email này đã có người dùng.', { field: 'email' })
+      if (dupEmail) throw conflict('Email này đã có bạn khác dùng rồi, bạn kiểm tra lại nhé.', { field: 'email' })
     }
 
     // 3. Đổi ban (RP-08)

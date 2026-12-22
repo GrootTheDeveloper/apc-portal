@@ -61,10 +61,10 @@ export function moveFace(all: readonly string[], shown: readonly string[], id: s
 const inviteLink = () => `${window.location.origin}/portal/featured-invite`
 
 export const inviteText = (name: string) =>
-  `Chào ${name}, tụi mình muốn giới thiệu bạn ở trang Gương mặt trên web APC. Bạn xem thẻ của mình rồi chọn có hiện hay không ở ${inviteLink()} nhé. Bạn chưa trả lời thì tụi mình chưa đưa lên.`
+  `Chào ${name}, tụi mình muốn giới thiệu bạn ở trang Gương mặt trên web APC. Bạn xem thẻ của mình rồi chọn có hiện hay không ở ${inviteLink()} nhé. Khi bạn chưa trả lời, tụi mình sẽ chưa đưa lên.`
 
 export const groupInviteText = () =>
-  `Chào cả nhà, tụi mình đang làm trang Gương mặt trên web APC. Bạn nào chưa trả lời thì xem thẻ của mình rồi chọn có hiện hay không ở ${inviteLink()} giúp tụi mình nhé. Ai chưa trả lời thì tụi mình chưa đưa lên.`
+  `Chào cả nhà, tụi mình đang làm trang Gương mặt trên web APC. Bạn nào chưa trả lời thì xem thẻ của mình rồi chọn có hiện hay không ở ${inviteLink()} giúp tụi mình nhé. Khi bạn chưa trả lời, tụi mình sẽ chưa đưa lên.`
 
 /** Hỏi người không có tài khoản: kể đủ những gì sẽ hiện, vì câu trả lời này được ghi lại làm bằng chứng đồng ý. */
 export const askText = (name: string) =>

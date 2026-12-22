@@ -50,7 +50,7 @@ export async function answerSurvey(request: FastifyRequest, eventId: string, raw
     const { count } = await tx.eventRegistration.updateMany({ where: { ...where, surveyAnswered: false }, data: { surveyAnswered: true } })
     if (count === 0) {
       if (await tx.eventRegistration.count({ where })) throw conflict(ANSWERED)
-      throw notFound('Không tìm thấy khảo sát này.')
+      throw notFound('Tụi mình không tìm thấy khảo sát này.')
     }
     return record(tx, eventId, input.rating)
   })
@@ -77,7 +77,7 @@ function surveyBlocked(event: SurveyEvent, now = new Date()): string | null {
 /** Mở khảo sát để chiếu. Mã đứng sau dấu # trong link nên không tới máy chủ. */
 export async function openSurvey(eventId: string, webUrl: string) {
   const event = await db.event.findUnique({ where: { id: eventId }, select: surveySelect })
-  if (!event) throw notFound('Không tìm thấy sự kiện.')
+  if (!event) throw notFound('Tụi mình không tìm thấy buổi này.')
   const blocked = surveyBlocked(event)
   if (blocked) throw conflict(blocked)
   await db.event.updateMany({ where: { id: eventId, surveyToken: null }, data: { surveyToken: publicCode() } })
@@ -113,7 +113,7 @@ async function eventByToken(value: string) {
 
 /** Người đang đăng nhập mà có giữ chỗ thì biết là đã trả lời chưa; khách thì trình duyệt tự nhớ. */
 const mySeat = (request: FastifyRequest, eventId: string) =>
-  request.user && !request.user.pendingActivation ? ({ eventId, userId: request.user.id, status: 'REGISTERED' } satisfies Prisma.EventRegistrationWhereInput) : null
+  request.user && !request.user.pendingActivation && !request.user.pendingTwoFactor ? ({ eventId, userId: request.user.id, status: 'REGISTERED' } satisfies Prisma.EventRegistrationWhereInput) : null
 
 export async function lookupSurvey(request: FastifyRequest, rawInput: unknown) {
   const event = await eventByToken(lookupSchema.parse(rawInput).token)

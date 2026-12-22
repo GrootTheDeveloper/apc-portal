@@ -198,7 +198,7 @@ async function findPapers({ has, inScope, inYear }: Query) {
     JOIN events e ON e.id = ep."eventId"
     LEFT JOIN year_programs p ON p."eventId" = e.id
     CROSS JOIN LATERAL (SELECT COALESCE(p.year, ${schoolYearSql(sql`e."startAt"`)}) AS year) y
-    CROSS JOIN LATERAL (SELECT concat_ws(' ', CASE ep.kind WHEN 'PLAN' THEN 'Kế hoạch' WHEN 'PROPOSAL' THEN 'Tờ trình' WHEN 'ROOM' THEN 'Giấy mượn phòng' WHEN 'BUDGET' THEN 'Dự trù kinh phí' ELSE 'Báo cáo sau' END, e.title) AS title) t
+    CROSS JOIN LATERAL (SELECT concat_ws(' ', CASE ep.kind WHEN 'PLAN' THEN 'Kế hoạch' WHEN 'PROPOSAL' THEN 'Tờ trình' WHEN 'ROOM' THEN 'Phiếu đăng ký phòng' WHEN 'BUDGET' THEN 'Dự trù kinh phí' ELSE 'Báo cáo sau' END, e.title) AS title) t
     WHERE ${has(fold(sql`t.title`))} AND ${inScope(sql`e."departmentId"`)} AND ${inYear(sql`y.year`)}
     ORDER BY ep."statusDate" DESC, ep.id
     LIMIT ${LIMIT}`
@@ -253,7 +253,7 @@ export async function searchAdmin(request: FastifyRequest) {
     inScope: (department) => (managed ? sql`COALESCE(${department} = ANY(${managed}::text[]), FALSE)` : sql`TRUE`),
     inYear: (column) => (year === null ? sql`TRUE` : sql`${column} = ${year}`),
   }
-  // Quản trị viên kỹ thuật không đọc giấy tờ nghiệp vụ, kể cả khi còn quản lý một ban.
+  // Giữ quyền kỹ thuật không đọc giấy tờ nghiệp vụ, kể cả khi còn quản lý một ban.
   const papers = !hasRole(user, 'TECH_ADMIN')
   const [events, programs, members, contacts, documents, eventPapers, posts, partners] = await Promise.all([
     findEvents(query),

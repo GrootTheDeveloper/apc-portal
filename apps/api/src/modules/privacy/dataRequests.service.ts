@@ -22,8 +22,8 @@ const STATUSES = ['NEW', 'PROCESSING', 'COMPLETED', 'REJECTED'] as const
 const SCOPES = ['PROFILE', 'ACTIVITY', 'RECRUITMENT', 'CONSENT'] as const
 
 const requiredText = (message: string, max = 1000) =>
-  z.string({ error: message }).trim().min(1, message).max(max, `Tối đa ${max} ký tự.`)
-const updatedAt = z.iso.datetime({ error: 'Thiếu thời điểm cập nhật. Vui lòng tải lại trang.' })
+  z.string({ error: message }).trim().min(1, message).max(max, `Bạn viết gọn trong ${max} ký tự giúp tụi mình nhé.`)
+const updatedAt = z.iso.datetime({ error: 'Tụi mình chưa rõ bạn đang sửa bản nào. Bạn tải lại trang rồi thử lại nhé.' })
 
 const imageUrl = z
   .string({ error: 'Bạn dán link ảnh hoặc link bài đăng giúp tụi mình nhé.' })
@@ -35,14 +35,14 @@ const imageUrl = z
 const createSchema = z.discriminatedUnion('type', [
   z.strictObject({
     type: z.enum(['EXPORT', 'CORRECTION']),
-    reason: requiredText('Nhập lý do.'),
+    reason: requiredText('Bạn ghi lý do giúp tụi mình nhé.'),
     scopes: z
-      .array(z.enum(SCOPES), { error: 'Chọn ít nhất một phạm vi dữ liệu.' })
-      .min(1, 'Chọn ít nhất một phạm vi dữ liệu.')
+      .array(z.enum(SCOPES), { error: 'Bạn chọn ít nhất một phần dữ liệu nhé.' })
+      .min(1, 'Bạn chọn ít nhất một phần dữ liệu nhé.')
       .transform((items) => [...new Set(items)]),
   }),
   // Xóa có phạm vi cố định ở bản phát hành đầu: trường tùy chọn của hồ sơ và đồng ý công khai (PRD §13.1).
-  z.strictObject({ type: z.literal('DELETION'), reason: requiredText('Nhập lý do.') }),
+  z.strictObject({ type: z.literal('DELETION'), reason: requiredText('Bạn ghi lý do giúp tụi mình nhé.') }),
   z.strictObject({
     type: z.literal('PHOTO_REMOVAL'),
     reason: requiredText('Bạn mô tả ảnh giúp tụi mình nhé.'),
@@ -75,8 +75,8 @@ const recordSchema = z
 
 const transitionSchema = z.discriminatedUnion('status', [
   z.strictObject({ status: z.literal('PROCESSING'), updatedAt }),
-  z.strictObject({ status: z.literal('COMPLETED'), updatedAt, result: requiredText('Nhập kết quả xử lý.').optional() }),
-  z.strictObject({ status: z.literal('REJECTED'), updatedAt, reason: requiredText('Nhập lý do từ chối.', 500) }),
+  z.strictObject({ status: z.literal('COMPLETED'), updatedAt, result: requiredText('Bạn ghi lại đã làm gì giúp tụi mình nhé.').optional() }),
+  z.strictObject({ status: z.literal('REJECTED'), updatedAt, reason: requiredText('Bạn ghi lý do từ chối yêu cầu này giúp tụi mình nhé.', 500) }),
 ])
 const executeSchema = z.strictObject({ updatedAt })
 
@@ -189,7 +189,7 @@ export async function listMyDataRequests(userId: string, rawQuery: unknown) {
 /** Yêu cầu của người khác và yêu cầu không tồn tại trả cùng một 404. */
 export async function getMyDataRequest(userId: string, id: string) {
   const row = await db.dataRequest.findFirst({ where: { id, requesterId: userId }, select: baseSelect })
-  if (!row) throw notFound('Không tìm thấy yêu cầu.')
+  if (!row) throw notFound('Tụi mình không tìm thấy yêu cầu này.')
   return present(row)
 }
 
@@ -297,9 +297,9 @@ export async function findRequestRecords(id: string) {
  */
 async function loadForProcessing(request: FastifyRequest, id: string) {
   const row = await db.dataRequest.findUnique({ where: { id } })
-  if (!row) throw notFound('Không tìm thấy yêu cầu.')
+  if (!row) throw notFound('Tụi mình không tìm thấy yêu cầu này.')
   if (row.requesterId === currentUser(request).id) {
-    const message = 'Không thể tự xử lý yêu cầu dữ liệu của chính mình. Cần một thành viên Ban Chủ nhiệm khác.'
+    const message = 'Đây là yêu cầu của chính bạn, nên bạn nhờ một bạn khác trong Ban Chủ nhiệm xử lý giúp nhé.'
     await audit(request, {
       action: AUDIT_ACTIONS.DATA_REQUEST_PROCESS,
       targetType: 'DATA_REQUEST',
@@ -313,7 +313,7 @@ async function loadForProcessing(request: FastifyRequest, id: string) {
   return row
 }
 
-const STALE = 'Yêu cầu vừa được người khác cập nhật. Vui lòng tải lại.'
+const STALE = 'Có người vừa cập nhật yêu cầu này. Bạn tải lại để xem bản mới nhất nhé.'
 
 /**
  * Chuyển trạng thái có điều kiện trên trạng thái và `updatedAt` đã đọc: hai BOARD bấm cùng lúc thì chỉ một người
@@ -341,7 +341,7 @@ export async function processDataRequest(request: FastifyRequest, id: string, ra
   const input = transitionSchema.parse(rawInput)
   const current = await loadForProcessing(request, id)
   const from = input.status === 'PROCESSING' ? 'NEW' : 'PROCESSING'
-  if (current.status !== from) throw conflict('Yêu cầu không ở trạng thái cho phép bước chuyển này. Vui lòng tải lại.')
+  if (current.status !== from) throw conflict('Yêu cầu này đang ở bước khác nên chưa làm việc này được. Bạn tải lại để xem bản mới nhất nhé.')
   let result: string | null = null
   if (input.status === 'COMPLETED') {
     if (current.type === 'CORRECTION' || current.type === 'PHOTO_REMOVAL') {
@@ -377,8 +377,8 @@ export async function processDataRequest(request: FastifyRequest, id: string, ra
 
 /** Kiểm trước khi tạo file/ẩn danh: đúng loại, đang xử lý. */
 function assertExecutable(row: { type: string; status: string }, type: 'EXPORT' | 'DELETION') {
-  if (row.type !== type) throw conflict('Thao tác không khớp loại yêu cầu.')
-  if (row.status !== 'PROCESSING') throw conflict('Chỉ thực hiện được khi yêu cầu đang xử lý.')
+  if (row.type !== type) throw conflict('Việc này không khớp với loại yêu cầu bạn đang mở. Bạn tải lại trang rồi thử lại nhé.')
+  if (row.status !== 'PROCESSING') throw conflict('Yêu cầu này chưa bắt đầu xử lý hoặc đã đóng rồi, nên chưa làm việc này được. Bạn tải lại để xem bản mới nhất nhé.')
 }
 
 /** Yêu cầu Ban Chủ nhiệm ghi tay: làm xong vẫn mở, tới khi nhắn báo cho người đó rồi mới đóng. */
@@ -419,7 +419,7 @@ export async function exportDataRequest(request: FastifyRequest, context: Export
     : null
   try {
     await db.$transaction(async (tx) => {
-      const result = file ? 'Đã tạo file dữ liệu cá nhân. File tải được trong 24 giờ.' : 'Tụi mình đã tìm và không thấy dữ liệu nào.'
+      const result = file ? 'Tụi mình đã tạo tệp dữ liệu cá nhân. Tệp tải được trong 24 giờ.' : 'Tụi mình đã tìm và không thấy dữ liệu nào.'
       const done = executed(request, current, result)
       await transition(tx, id, 'PROCESSING', input.updatedAt, { ...(beforeErase ? { handledById: done.handledById } : done), ...(file ? { exportFileId: file.id } : {}) })
       // Tạo lại thì tệp cũ hết hạn, để mỗi yêu cầu chỉ còn một tệp.

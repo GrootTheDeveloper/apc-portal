@@ -49,7 +49,7 @@ export function QuestionEditor(props: QuestionEditorProps) {
         <Icon name={icon} className="text-[22px] text-apc-blue" />
         <span className="min-w-0 [overflow-wrap:anywhere]">
           <span className="sr-only">Sửa câu {position}: </span>
-          <span className="font-bold">{question.label.trim() || <i className="text-apc-red-deep">Câu này chưa có chữ</i>}</span>
+          <span className="font-bold">{question.label.trim() || <i className="text-apc-red-deep">Câu chưa có nội dung</i>}</span>
           {!question.required && <span className="text-[14.5px] text-muted"> (nếu có)</span>}
           <span className="block text-[14px] font-semibold leading-snug text-muted">
             {typeLabel}
@@ -117,7 +117,7 @@ function Editing({ question, position, locked, lockedOptions, onChange, handle, 
           maxLength={500}
           value={question.label}
           onChange={(event) => onChange({ ...question, label: event.target.value.replace(/\n/g, ' ') })}
-          className="min-h-[46px] min-w-0 flex-1 resize-none border-b-2 border-ink bg-transparent px-1 py-2 text-[18px] font-extrabold leading-normal [field-sizing:content] max-sm:basis-[200px]"
+          className="min-h-[46px] min-w-0 flex-1 resize-none border-b-2 border-ink bg-transparent px-1 py-2 text-[18px] font-extrabold leading-normal focus:border-apc-blue focus:shadow-[0_2px_0_#1568C9] focus-visible:outline-none [field-sizing:content] max-sm:basis-[200px]"
         />
         <label className="select-pale max-sm:ml-8">
           <Icon name={QUESTION_TYPES[question.type].icon} className="text-[20px]" />
@@ -202,7 +202,7 @@ function Options({ question, position, lockedOptions, onChange, children }: Opti
               className={inputClass}
             />
             {lockedOptions.has(option.id) || options.length === 1 ? (
-              <span className="w-10 shrink-0" />
+              <span className="w-11 shrink-0" />
             ) : (
               <button type="button" aria-label={`Xóa lựa chọn ${index + 1}`} className={iconButton} onClick={() => set(options.filter((item) => item.id !== option.id))}>
                 <Icon name="close" className="text-[20px]" />

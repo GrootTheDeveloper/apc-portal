@@ -39,7 +39,7 @@ export const grantSchema = z.object({
 type GrantInput = z.infer<typeof grantSchema>
 const reasonOnly = z.object({ reason: reasonSchema })
 const expirySchema = z.object({ expiresAt: expiryField, reason: reasonSchema })
-const changeDepartmentSchema = z.object({ departmentId: z.string({ error: 'Chọn ban mới.' }).trim().min(1, 'Chọn ban mới.'), reason: reasonSchema })
+const changeDepartmentSchema = z.object({ departmentId: z.string({ error: 'Bạn chọn ban mới nhé.' }).trim().min(1, 'Bạn chọn ban mới nhé.'), reason: reasonSchema })
 
 // ─── KIỂM TRA DÙNG CHUNG ────────────────────────────────────────────────────
 
@@ -63,22 +63,24 @@ async function recordDenied(actor: Actor, userId: string, reason: string, metada
 
 const SELF_CHANGE = 'Không ai tự đổi vai của chính mình được. Bạn nhờ một bạn khác trong Ban Chủ nhiệm giúp nhé.'
 
-/** Tài khoản đích: tồn tại (404), không phải chính mình (RP-05 → 403, có audit); khi gán thì phải đang hoạt động (409). */
+/** Tài khoản đích: tồn tại (404), không phải chính mình (RP-05 → 403, có audit); khi gán thì phải đang hoạt động và chưa ra trường (409). */
 async function loadTarget(tx: Tx, actor: Actor, userId: string, { mustBeActive }: { mustBeActive: boolean }) {
-  const user = await tx.user.findUnique({ where: { id: userId }, select: { id: true, status: true } })
+  const user = await tx.user.findUnique({ where: { id: userId }, select: { id: true, status: true, memberStatus: true } })
   if (!user) throw notFound()
   if (actorId(actor) === userId) {
     await recordDenied(actor, userId, SELF_CHANGE, { rule: 'RP-05' })
     throw forbidden(SELF_CHANGE)
   }
   if (mustBeActive && user.status !== 'ACTIVE') throw conflict('Bạn này chưa dùng được tài khoản nên chưa nhận vai được. Bạn nhắn bạn ấy đăng nhập trước nhé.')
+  // Cựu thành viên vẫn đăng nhập được nhưng chỉ xem phần của mình (RP-09).
+  if (mustBeActive && user.memberStatus === 'ALUMNI') throw conflict('Bạn này là cựu thành viên nên không nhận vai được nữa. Bạn chọn một bạn đang trong CLB nhé.')
   return user
 }
 
 async function assertActiveDepartment(tx: Tx, departmentId: string | null | undefined) {
   if (!departmentId) throw fieldError('departmentId', 'Bạn chọn một ban nhé.')
   const department = await tx.department.findUnique({ where: { id: departmentId }, select: { status: true } })
-  if (department?.status !== 'ACTIVE') throw fieldError('departmentId', 'Chọn một ban đang hoạt động.')
+  if (department?.status !== 'ACTIVE') throw fieldError('departmentId', 'Bạn chọn một ban đang hoạt động nhé.')
 }
 
 /**
@@ -131,7 +133,7 @@ async function replaceHolder(tx: Tx, actor: Actor, body: GrantInput, options: Ro
   const row = await tx.userRole.findUnique({ where: { id: body.replaceRoleId } })
   const sameSeat = body.role === 'BOARD' ? row?.position === body.position : row?.departmentId === body.departmentId
   if (!row || row.role !== body.role || !sameSeat || (row.status !== 'PENDING' && row.status !== 'ACTIVE')) {
-    throw conflict('Người đang giữ vai này vừa thay đổi. Bạn tải lại rồi thử lại nhé.')
+    throw conflict('Người đang giữ vai này vừa thay đổi. Bạn tải lại trang rồi thử lại nhé.')
   }
   if (row.userId === actorId(actor)) {
     await recordDenied(actor, row.userId, SELF_CHANGE, { rule: 'RP-05' })
@@ -221,7 +223,7 @@ export async function grantRoleInTx(tx: Tx, actor: Actor, userId: string, input:
       where: { role: 'BOARD', position, id: { not: body.replaceRoleId ?? '' }, status: { in: ['PENDING', 'ACTIVE'] }, ...effectiveRoleWindow(now) },
       select: { user: { select: { fullName: true } } },
     })
-    if (holder) throw conflict(`${holder.user.fullName} đang giữ chức ${SEAT_LABEL[position]}. Bạn tải lại rồi thử lại nhé.`)
+    if (holder) throw conflict(`${holder.user.fullName} đang giữ chức ${SEAT_LABEL[position]}. Bạn tải lại trang rồi thử lại nhé.`)
   }
   const enrolled = await hasTwoFactorEnrolled(tx, userId)
   const row = await tx.userRole.create({
@@ -241,14 +243,24 @@ async function markRevoked(tx: Tx, actor: Actor, roleId: string, reason: string,
     where: { id: roleId, status: { in: ['PENDING', 'ACTIVE'] } },
     data: { status: 'REVOKED', revokedAt: now, revokedById: actorId(actor), revokeReason: reason },
   })
-  if (count !== 1) throw conflict('Vai này vừa được người khác đổi. Bạn tải lại rồi thử lại nhé.')
+  if (count !== 1) throw conflict('Vai này vừa được người khác đổi. Bạn tải lại trang rồi thử lại nhé.')
 }
+
+const ENDED = 'Vai này đã hết hạn hoặc đã được gỡ rồi.'
 
 async function loadRoleRow(tx: Tx, userId: string, roleId: string) {
   const row = await tx.userRole.findUnique({ where: { id: roleId } })
   if (!row || row.userId !== userId) throw notFound()
-  if (row.status !== 'PENDING' && row.status !== 'ACTIVE') throw conflict('Vai này đã hết hạn hoặc đã được gỡ rồi.')
+  if (row.status !== 'PENDING' && row.status !== 'ACTIVE') throw conflict(ENDED)
   return row
+}
+
+/**
+ * Vai đã quá hạn thì phải giao lại, không kéo dài: từ lúc đó người này, hoặc ghế này, có thể đã nhận vai khác (RP-19). Riêng
+ * BOARD, TECH_ADMIN đang giữ thì quá hạn vẫn còn hiệu lực nên kéo dài được.
+ */
+async function assertExtendable(tx: Tx, roleId: string, now: Date) {
+  if ((await tx.userRole.count({ where: { id: roleId, ...effectiveRoleWindow(now) } })) === 0) throw conflict(ENDED)
 }
 
 async function revokeRow(tx: Tx, actor: Actor, row: { id: string; userId: string; role: Role }, reason: string, options: RoleOptions, extra: Record<string, unknown> = {}) {
@@ -293,7 +305,7 @@ async function writeExpiry(tx: Tx, row: { id: string; expiresAt: Date | null }, 
     where: { id: row.id, status: { in: ['PENDING', 'ACTIVE'] }, expiresAt: row.expiresAt },
     data: { expiresAt },
   })
-  if (count !== 1) throw conflict('Vai này vừa được người khác đổi. Bạn tải lại rồi thử lại nhé.')
+  if (count !== 1) throw conflict('Vai này vừa được người khác đổi. Bạn tải lại trang rồi thử lại nhé.')
 }
 
 /** BOARD đổi ngày hết hạn của một vai. TECH_ADMIN: chỉ ghi quyết định, chờ TECH_ADMIN khác duyệt (DUAL). */
@@ -303,6 +315,7 @@ export async function changeExpiryInTx(tx: Tx, actor: Actor, userId: string, rol
   await lockPrivilegedRoles(tx)
   await loadTarget(tx, actor, userId, { mustBeActive: true })
   const row = await loadRoleRow(tx, userId, roleId)
+  await assertExtendable(tx, row.id, now)
   const expiresAt = (await parseExpiry(tx, row.role, body.expiresAt, now))!
   if (row.expiresAt?.getTime() === expiresAt.getTime()) throw fieldError('expiresAt', 'Đây đang là hạn hiện tại rồi, bạn chọn ngày khác nhé.')
 
@@ -332,7 +345,7 @@ export async function changeDepartmentInTx(tx: Tx, actor: Actor, userId: string,
   await loadTarget(tx, actor, userId, { mustBeActive: true })
   const row = await loadRoleRow(tx, userId, roleId)
   if (row.role !== 'DEPARTMENT_MANAGER') throw conflict('Chỉ vai Trưởng ban mới đổi ban được.')
-  if (row.departmentId === body.departmentId) throw fieldError('departmentId', 'Chọn một ban khác ban hiện tại.')
+  if (row.departmentId === body.departmentId) throw fieldError('departmentId', 'Bạn chọn một ban khác ban hiện tại nhé.')
   await assertActiveDepartment(tx, body.departmentId)
   // Không chuyển sang ban người đó đang quản lý sẵn ở một dòng khác (sẽ thành hai dòng trùng ban).
   const alreadyManaged = await tx.userRole.count({
@@ -400,9 +413,11 @@ export async function executeDecisionInTx(tx: Tx, actor: Actor, decisionId: stri
     await recordDenied(actor, decision.userId, message, { rule: 'DUAL', decisionId })
     throw forbidden(message)
   }
-  // Người gửi đã bị gỡ khỏi Ban Chủ nhiệm hoặc bị khóa thì yêu cầu của họ không còn giá trị.
-  const decidedByBoard = await tx.userRole.count({ where: { userId: decision.decidedById, role: 'BOARD', user: { status: 'ACTIVE' }, ...activeRoleWhere(now) } })
-  if (decidedByBoard === 0) throw conflict('Người gửi yêu cầu không còn trong Ban Chủ nhiệm. Bạn nhờ Ban Chủ nhiệm rút lại rồi gửi yêu cầu mới nhé.')
+  // Người gửi đã bị gỡ khỏi Ban Chủ nhiệm hoặc bị khóa thì yêu cầu của họ không còn giá trị. Yêu cầu sinh ra từ bàn giao thì
+  // vẫn còn: người lên lịch thường rời ghế đúng hôm đó.
+  const fromHandover = await tx.handoverItem.count({ where: { roleDecisionId: decisionId } })
+  const decidedByBoard = fromHandover || await tx.userRole.count({ where: { userId: decision.decidedById, role: 'BOARD', user: { status: 'ACTIVE' }, ...activeRoleWhere(now) } })
+  if (decision.status === 'PENDING' && decidedByBoard === 0) throw conflict('Người gửi yêu cầu không còn trong Ban Chủ nhiệm. Bạn nhờ Ban Chủ nhiệm rút lại rồi gửi yêu cầu mới nhé.')
   const claimed = await tx.roleDecision.updateMany({
     where: { id: decision.id, status: 'PENDING' },
     data: { status: 'EXECUTED', executedById: actorId(actor), executedAt: now },
@@ -434,6 +449,7 @@ export async function executeDecisionInTx(tx: Tx, actor: Actor, decisionId: stri
 
   const row = await loadRoleRow(tx, decision.userId, decision.userRoleId ?? '')
   if (decision.action === 'EXTEND') {
+    await assertExtendable(tx, row.id, now)
     const expiresAt = await assertDecisionExpiry(tx, decision.expiresAt, now)
     await writeExpiry(tx, row, expiresAt)
     await audit(actor, roleAudit(AUDIT_ACTIONS.ROLE_EXTEND, decision.userId, decision.reason, { role: row.role, userRoleId: row.id, from: row.expiresAt, to: expiresAt, ...meta }), tx)
@@ -478,15 +494,15 @@ const person = { select: { id: true, username: true, fullName: true } } as const
 
 /**
  * PAGE-MGT-MEM-06: vai trò, phạm vi, ngày hiệu lực/hết hạn, lý do và lịch sử; kèm quyết định DUAL của tài khoản.
- * TECH_ADMIN (không có BOARD) chỉ thấy phần DUAL: các dòng TECH_ADMIN và quyết định về TECH_ADMIN.
+ * TECH_ADMIN (không có BOARD) chỉ thấy phần DUAL: các dòng TECH_ADMIN và quyết định về TECH_ADMIN, không thấy khóa và ban.
  */
 export async function getAccountRoles(viewer: AuthUser, userId: string) {
+  const dualOnly = !hasRole(viewer, 'BOARD')
   const user = await db.user.findUnique({
     where: { id: userId },
-    select: { id: true, username: true, fullName: true, avatarUrl: true, cohort: true, status: true, department: { select: { name: true } } },
+    select: { id: true, username: true, fullName: true, avatarUrl: true, status: true, cohort: !dualOnly, department: dualOnly ? false : { select: { name: true } } },
   })
   if (!user) throw notFound()
-  const dualOnly = !hasRole(viewer, 'BOARD')
   const [roles, decisions, setting, departments] = await db.$transaction([
     db.userRole.findMany({
       where: { userId, ...(dualOnly ? { role: 'TECH_ADMIN' as const } : {}) },

@@ -177,6 +177,19 @@ describe('Báo kết quả', () => {
     expect((await decide([{ id, decision: 'REJECT' }])).statusCode).toBe(409)
   })
 
+  it('trưởng ban nhận không thấy thư kết quả của đơn chưa rõ hay đơn vào ban khác', async () => {
+    const outOfScope = [await apply({ desiredDepartmentId: null }), await apply({ desiredDepartmentId: deptB })]
+    const own = await apply()
+    for (const { id } of [...outOfScope, own]) {
+      await decide([{ id, decision: 'ACCEPT' }])
+      await act('board', id, 'result-notified')
+      expect(await emails(id)).toBe(1)
+    }
+    const list = await call('manager', 'GET', '/admin/email-deliveries?pageSize=100')
+    expect(list.body).toContain(own.applicantEmail)
+    for (const { applicantEmail } of outOfScope) expect(list.body).not.toContain(applicantEmail)
+  })
+
   it('không nhận từ đơn mới thì đi qua Đang xét; chưa chốt thì chưa báo được', async () => {
     const { id } = await apply({ status: 'NEW' })
     expect((await act('board', id, 'result-notified')).statusCode).toBe(409)
@@ -240,7 +253,7 @@ describe('Ghi trả lời và tạo tài khoản', () => {
 })
 
 describe('Sửa kết quả đã báo', () => {
-  it('đổi sang kết quả đúng, đi qua Mời phỏng vấn, ghi lý do, trả tin đính chính, không tự gửi thư', async () => {
+  it('đổi sang kết quả đúng, đi qua Phỏng vấn, ghi lý do, trả tin đính chính, không tự gửi thư', async () => {
     const { id } = await apply()
     await decide([{ id, decision: 'ACCEPT' }])
     await act('board', id, 'result-notified')

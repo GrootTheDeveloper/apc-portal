@@ -8,9 +8,10 @@ export type MyCard = {
   /** khách đang thấy gì; `name` tắt là cả trang ẩn */
   web: WebConsents
   invited: boolean
-  shareCode: string
-  shareUrl: string
-  qrSvg: string
+  /** ba dòng dưới trống khi trang Gương mặt đang ẩn */
+  shareCode: string | null
+  shareUrl: string | null
+  qrSvg: string | null
 }
 
 export type WebConsents = { name: boolean; photo: boolean; profile: boolean }

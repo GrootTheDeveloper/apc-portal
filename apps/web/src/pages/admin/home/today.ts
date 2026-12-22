@@ -213,7 +213,7 @@ export function taskLine(task: TodayTask, { departments, now = new Date(), canPu
         ...base,
         icon: 'manage_accounts',
         title: 'Vai sắp hết hạn',
-        note: `${shortName(task.first.name)} giữ vai ${ROLE_LABEL[task.first.role]}${count > 1 ? `, cùng ${count - 1} vai khác` : ''}`,
+        note: `${shortName(task.first.name)}: ${ROLE_LABEL[task.first.role]}${count > 1 ? `, cùng ${count - 1} vai khác` : ''}`,
         phoneNote: `${shortName(task.first.name)}, ${lowerFirst(due!.text)}`,
         due: due!,
         action: { label: 'Xem', to: count === 1 ? `/admin/accounts/${task.first.userId}/roles` : '/admin/access-control' },

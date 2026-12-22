@@ -56,14 +56,14 @@ const applicationSelect = {
 
 function addApplication(add: Add, application: Prisma.MembershipApplicationGetPayload<{ select: typeof applicationSelect }>) {
   const round = application.recruitmentRound
-  add('Hồ sơ ứng tuyển', round.title, {
+  add('Đơn tuyển', round.title, {
     'Họ tên': application.applicantName,
     'Email': application.applicantEmail,
     'Số Zalo': application.phoneNumber,
     'MSSV': application.studentId,
     'Khoa': application.faculty,
     'Ngành': application.major,
-    'Niên khóa': application.cohort,
+    'Khóa': application.cohort,
     'Ban mong muốn': application.desiredDepartment?.name,
     'Kỹ năng': application.skills,
     'Kinh nghiệm': application.experience,
@@ -71,7 +71,7 @@ function addApplication(add: Add, application: Prisma.MembershipApplicationGetPa
     'Nộp lúc': application.submittedAt,
     ...filled({ 'Trả lời lời mời': application.offerReply, 'Trả lời lúc': application.offerRepliedAt }),
   })
-  addAnswers(add, 'Câu trả lời ứng tuyển', round.title, round.questions, application.answers)
+  addAnswers(add, 'Câu trả lời trong đơn', round.title, round.questions, application.answers)
   for (const interview of application.interviews) {
     add('Phỏng vấn', round.title, {
       ...filled({ 'Giờ hẹn': interview.startAt, 'Hình thức': interview.mode, 'Nơi gặp': interview.location, 'Trạng thái': interview.status, 'Lời xin đổi giờ': interview.rescheduleRequest }),
@@ -131,9 +131,9 @@ const registrationSelect = {
 function addRegistration(add: Add, item: Prisma.EventRegistrationGetPayload<{ select: typeof registrationSelect }>) {
   add('Sự kiện', item.event.title, {
     'Bắt đầu': item.event.startAt,
-    'Trạng thái đăng ký': item.status,
+    'Trạng thái giữ chỗ': item.status,
     'Điểm danh': item.attendanceStatus,
-    'Đăng ký lúc': item.registeredAt,
+    'Giữ chỗ lúc': item.registeredAt,
     'Hủy lúc': item.cancelledAt,
     ...filled({
       'Vào lúc': item.checkedInAt,
@@ -294,7 +294,7 @@ export async function personalDataRows(userId: string, scopes: readonly DataScop
       'MSSV': user.studentId,
       'Khoa': user.faculty,
       'Ngành': user.major,
-      'Niên khóa': user.cohort,
+      'Khóa': user.cohort,
       'Lớp': user.className,
       'Ngày vào CLB': user.joinedAt,
       'Ban': user.department?.name,

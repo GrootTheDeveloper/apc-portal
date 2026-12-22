@@ -207,6 +207,18 @@ describe('thành viên tự điểm danh', () => {
   })
 })
 
+describe('quét mã sau khi buổi đã chốt', () => {
+  it('thành viên và khách đều được báo là đã chốt, không phải mã sai; không mở lại mã được', async () => {
+    const closed = await createEvent({ startAt: fromNow(-3), endAt: fromNow(-1), attendanceFinalizedAt: new Date() })
+    for (const path of ['/portal/check-in/lookup', '/portal/check-in']) {
+      expect(await call('member', 'POST', path, { code: closed.code }), path).toMatchObject({ status: 409, body: { reason: 'finalized', eventId: closed.id } })
+    }
+    expect(await call(null, 'POST', '/public/check-ins/lookup', { code: closed.code })).toMatchObject({ status: 409, body: { reason: 'finalized' } })
+    expect(await db.eventRegistration.count({ where: { eventId: closed.id } })).toBe(0)
+    expect((await call('manager', 'POST', `/admin/events/${closed.id}/check-in/open`)).status).toBe(409)
+  })
+})
+
 describe('khách tự điểm danh', () => {
   it('đã giữ chỗ: gõ email là có mặt, không bao giờ nhận lại mã vé', async () => {
     const { id, code } = await createEvent()
@@ -308,6 +320,33 @@ describe('giới hạn lượt', () => {
   })
 })
 
+describe('giới hạn lượt theo tài khoản', () => {
+  it('đổi địa chỉ mạng liên tục hay gửi cùng lúc cũng không dò mã được', async () => {
+    const limited = buildApp(config)
+    actAs(limited)
+    await limited.ready()
+    try {
+      const code = await freeCode()
+      const guesses = await Promise.all(
+        Array.from({ length: 40 }, (_, index) =>
+          limited.inject({
+            method: 'POST',
+            url: '/portal/check-in',
+            payload: { code },
+            headers: { origin: 'http://localhost:5173', 'x-test-user': 'guesser' },
+            remoteAddress: `10.9.0.${index + 1}`,
+          }),
+        ),
+      )
+      const count = (status: number) => guesses.filter(({ statusCode }) => statusCode === status).length
+      expect([count(404), count(429)]).toEqual([30, 10])
+      expect((await call('member', 'POST', '/portal/check-in/lookup', { code }, limited)).status).toBe(404)
+    } finally {
+      await limited.close()
+    }
+  })
+})
+
 describe('báo bận', () => {
   it('báo, đổi lý do, rút lại; chỗ và kết quả giữ nguyên; người giữ chỗ không thấy trong danh sách bạn bè đi cùng', async () => {
     const { id } = await createEvent(upcoming)
@@ -327,6 +366,14 @@ describe('báo bận', () => {
     const { id } = await createEvent({ ...upcoming, audience: 'CLUB', capacity: null })
     expect((await call('member', 'GET', `/portal/events/${id}/my-attendance`)).body).toMatchObject({ canChangeBusy: true, busy: null })
     expect((await call('member', 'POST', `/portal/events/${id}/busy`, { reason: 'HOMETOWN' })).body.busy.reason).toBe('HOMETOWN')
+    // Lời báo bận không phải một lượt giữ chỗ, và khi buổi đã chốt cũng không thành một lượt vắng.
+    const detail = async () => (await call('member', 'GET', `/portal/events/${id}`)).body
+    expect(await detail()).toMatchObject({ registeredCount: 0, state: 'free', myAttendance: 'NONE' })
+    await db.event.update({ where: { id }, data: { startAt: fromNow(-5), endAt: fromNow(-3), attendanceFinalizedAt: fromNow(-2) } })
+    expect(await detail()).toMatchObject({ registeredCount: 0, myAttendance: 'NONE' })
+    const past = await call('member', 'GET', '/portal/events?when=past&pageSize=100')
+    expect(past.body.items.find((item: { id: string }) => item.id === id)).toMatchObject({ registeredCount: 0, myAttendance: 'NONE' })
+    await db.event.update({ where: { id }, data: { startAt: fromNow(48), endAt: fromNow(50), attendanceFinalizedAt: null } })
     // Rút lại thì không để lại một lượt giữ chỗ, và vẫn báo lại được.
     expect((await call('member', 'POST', `/portal/events/${id}/busy/cancel`)).body).toMatchObject({ busy: null, canChangeBusy: true })
     expect(await mine(id, 'member')).toMatchObject({ status: 'CANCELLED', busyReason: null })

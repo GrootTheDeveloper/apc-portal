@@ -119,7 +119,7 @@ function EventInfo({ event: loaded, reload }: { event: AdminEventDetail; reload:
                   save={(value) => patch({ capacity: capacityValue(value) })}
                   field="capacity"
                 >
-                  {noSeat ? 'Khỏi giữ chỗ, ai cũng tới được' : event.capacity === null ? `${event.registeredCount} bạn đã ${contest ? 'đăng ký' : 'giữ chỗ'}, không giới hạn` : `${event.registeredCount} trên ${event.capacity} chỗ, còn ${Math.max(0, event.capacity - event.registeredCount)}`}
+                  {noSeat ? 'Không cần giữ chỗ, ai cũng tới được' : event.capacity === null ? `${event.registeredCount} bạn đã ${contest ? 'đăng ký' : 'giữ chỗ'}, không giới hạn` : `${event.registeredCount} trên ${event.capacity} chỗ, còn ${Math.max(0, event.capacity - event.registeredCount)}`}
                 </InlineField>
                 <InlineField icon="person" label="Người trả lời câu hỏi" editable={editable} value={event.contactPoint ?? ''} save={(value) => patch({ contactPoint: value })} field="contactPoint" onReload={reload}>
                   {event.contactPoint ? `Hỏi ${event.contactPoint} nếu cần` : <Empty>Chưa có người trả lời câu hỏi</Empty>}
@@ -471,7 +471,7 @@ function RulesDialog({ current, onSave, onClose, onReload }: RulesDialogProps) {
           </p>
         )}
         <FileUpload purpose="EVENT_RULES" label={current ? 'Thả tệp PDF mới vào đây' : 'Thả tệp PDF vào đây'} disabled={pending} onUploaded={(id) => void run(id)} />
-        <p className="text-[14.5px] text-muted">Tải lên xong là thể lệ hiện ngay ở trang cuộc thi.</p>
+        <p className="text-[14.5px] text-muted">Sau khi bạn tải lên, thể lệ sẽ hiện ngay ở trang cuộc thi.</p>
       </div>
       <div className="admin-actions">
         {current && (

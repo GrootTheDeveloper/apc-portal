@@ -65,7 +65,7 @@ export const writeCount = () => writes
 const TIMEOUT_MS = 30_000
 const UPLOAD_TIMEOUT_MS = 5 * 60_000
 
-/** 422: nói rõ sai gì thay cho câu chung "Dữ liệu không hợp lệ.", cho những chỗ chỉ hiện `error.message`. */
+/** 422: nói rõ sai gì thay cho câu chung "Có phần chưa đúng, bạn xem lại giúp tụi mình nhé.", cho những chỗ chỉ hiện `error.message`. */
 function validationMessage(issues: unknown): string | undefined {
   if (!Array.isArray(issues)) return undefined
   const messages = issues.flatMap((issue: { message?: unknown } | null) => (typeof issue?.message === 'string' ? [issue.message] : []))
@@ -104,13 +104,13 @@ export async function api<T = unknown>(path: string, { method, body, headers }: 
     response = await fetch(`/api${path}`, init)
   } catch {
     if (signal.aborted) throw timedOut()
-    throw new ApiError(0, 'network', 'Không kết nối được máy chủ. Vui lòng thử lại.')
+    throw new ApiError(0, 'network', 'Tụi mình chưa kết nối được máy chủ. Bạn kiểm tra mạng rồi thử lại nhé.')
   }
 
   const data = response.status === 204 ? undefined : await response.json().catch(() => undefined)
   if (data === undefined && signal.aborted) throw timedOut()
   if (!response.ok && data === undefined && response.status >= 502) {
-    throw new ApiError(response.status, 'network', 'Không kết nối được máy chủ. Vui lòng thử lại.')
+    throw new ApiError(response.status, 'network', 'Máy chủ chưa trả lời. Bạn chờ một chút rồi thử lại nhé.')
   }
   // Sai mật khẩu ở /auth/login cũng là 401 nhưng không phải phiên hết hạn.
   if (response.status === 401 && path !== '/auth/login') unauthorizedHandler?.()
@@ -118,7 +118,7 @@ export async function api<T = unknown>(path: string, { method, body, headers }: 
     throw new ApiError(
       response.status,
       data?.error ?? 'unknown',
-      validationMessage(data?.issues) ?? data?.message ?? 'Đã có lỗi xảy ra. Vui lòng thử lại.',
+      validationMessage(data?.issues) ?? data?.message ?? 'Tụi mình chưa làm được việc này. Bạn thử lại giúp nhé.',
       data?.issues,
       data,
     )

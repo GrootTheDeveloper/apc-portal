@@ -6,6 +6,7 @@ import { buildApp } from '../../app.js'
 import { loadConfig } from '../../config.js'
 import { db } from '../../db/client.js'
 import { hashPassword } from '../../lib/password.js'
+import { FAILED_LOGIN_MS } from './service.js'
 import { hashToken, SESSION_COOKIE, SESSION_IDLE_MS, SESSION_MAX_MS } from './session.js'
 
 // Test tích hợp với Postgres thật: tự tạo tài khoản bằng db + hashPassword, không chờ dữ liệu mẫu D1.
@@ -136,21 +137,47 @@ describe('POST /auth/login', () => {
     expect((await db.user.findUniqueOrThrow({ where: { id: user.id } })).failedLoginAttempts).toBe(0)
   })
 
-  it('compares at most 5 passwords even when 12 arrive together from different addresses', async () => {
+  it.each([
+    ['cấp lại mật khẩu', { passwordHash: 'da-doi' }],
+    ['khóa tài khoản', { status: 'LOCKED' as const }],
+  ])('đang đăng nhập bằng mật khẩu cũ thì bị %s: không có phiên nào sống sót', async (name, change) => {
+    const user = await createUser(`race-${Object.keys(change)[0]!.toLowerCase()}`)
+    let pending!: ReturnType<typeof login>
+    await db.$transaction(async (tx) => {
+      await tx.user.update({ where: { id: user.id }, data: change })
+      await tx.session.updateMany({ where: { userId: user.id, revokedAt: null }, data: { revokedAt: new Date() } })
+      pending = login(user.username, PASSWORD)
+      pending.catch(() => undefined)
+      // Đủ lâu để lượt đăng nhập đọc xong mật khẩu cũ và tới bước tạo phiên trước khi thay đổi này được ghi.
+      await new Promise((resolve) => setTimeout(resolve, 1500))
+    })
+    const response = await pending
+    expect(response.statusCode, name).toBe(401)
+    expect(response.json()).toEqual({ error: 'unauthenticated', message: GENERIC })
+    expect(await db.session.count({ where: { userId: user.id, revokedAt: null } })).toBe(0)
+  })
+
+  it('compares only 5 passwords when 20 wrong ones arrive at once, then refuses even the right one', async () => {
     const user = await createUser('burst')
-    const statuses = (await Promise.all(Array.from({ length: 12 }, (_, i) => login(user.username, `sai-mat-khau-don-${i}`)))).map((res) => res.statusCode)
-    expect(statuses).toEqual(Array(12).fill(401))
-    const reasons = (await db.auditLog.findMany({ where: { targetId: user.id, action: 'auth.login' } })).map((log) => log.reason ?? '')
+    const burst = await Promise.all(Array.from({ length: 20 }, (_, index) => login(user.username, `sai-mat-khau-dong-loat-${index}`)))
+    expect(burst.every((response) => response.statusCode === 401)).toBe(true)
+    const reasons = (await db.auditLog.findMany({ where: { targetId: user.id }, select: { reason: true } })).map((log) => log.reason ?? '')
     expect(reasons.filter((reason) => reason.startsWith('Sai mật khẩu'))).toHaveLength(5)
-    expect(reasons.filter((reason) => reason === 'Sai mật khẩu, tài khoản bị chặn 15 phút')).toHaveLength(1)
+    expect(reasons.filter((reason) => reason.includes('bị chặn 15 phút'))).toHaveLength(1)
+    expect(reasons.filter((reason) => reason === 'Tài khoản đang bị chặn tạm thời')).toHaveLength(15)
     expect((await login(user.username, PASSWORD)).statusCode).toBe(401)
   })
 
-  it('does not touch updatedAt, so an admin editing the account does not hit a 409', async () => {
-    const user = await createUser('untouched')
-    await login(user.username, 'mat-khau-sai-hoan-toan')
-    expect((await login(user.username, PASSWORD)).statusCode).toBe(200)
-    expect(await db.user.findUniqueOrThrow({ where: { id: user.id } })).toMatchObject({ failedLoginAttempts: 0, updatedAt: user.updatedAt })
+  it('answers every kind of failed login after the same minimum time, and leaves updatedAt alone', async () => {
+    const user = await createUser('timing')
+    const locked = await createUser('timing-locked', { status: 'LOCKED' })
+    for (const [username, password] of [[`khong-co-${tag}@test.local`, 'sai'], [user.email, 'sai'], [locked.email, PASSWORD]] as const) {
+      const started = performance.now()
+      expect((await login(username, password)).statusCode).toBe(401)
+      expect(performance.now() - started).toBeGreaterThanOrEqual(FAILED_LOGIN_MS - 5)
+    }
+    expect((await login(user.email, PASSWORD)).statusCode).toBe(200)
+    expect((await db.user.findUniqueOrThrow({ where: { id: user.id } })).updatedAt).toEqual(user.updatedAt)
   })
 
   it('ignores extra fields in the body', async () => {

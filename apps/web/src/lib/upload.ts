@@ -16,7 +16,7 @@ export const DOCUMENT_ACCEPT = [
 export function rejectReason(file: File, purpose: FilePurpose) {
   if (/\.hei[cf]$/i.test(file.name)) return 'Tụi mình chưa đọc được loại ảnh này, bạn đổi sang JPG giúp nhé.'
   if (purpose === 'EVENT_RULES') {
-    if (file.type !== 'application/pdf') return 'Thể lệ chỉ nhận tệp PDF. Bạn đổi sang PDF giúp nhé.'
+    if (file.type !== 'application/pdf') return 'Thể lệ cần là tệp PDF, bạn chọn tệp khác nhé. Bạn đổi sang PDF giúp nhé.'
   } else if (purpose !== 'DOCUMENT' && !IMAGE_ACCEPT.split(',').includes(file.type)) return 'Tệp này không phải ảnh JPG, PNG, WebP hay GIF. Bạn chọn ảnh khác giúp nhé.'
   if (file.size > MAX_SIZE) return 'Tệp này lớn hơn 20 MB. Bạn thu nhỏ lại rồi thử lần nữa nhé.'
   return ''

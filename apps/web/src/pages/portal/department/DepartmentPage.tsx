@@ -310,8 +310,8 @@ function PostRow({ post, onOpen }: { post: FeedPost; onOpen: (post: FeedPost) =>
           <span className="sr-only">Mở bài và {post.commentCount} bình luận</span>
         </button>
         {!post.hidden && (
-          <p className="-mb-1.5 mt-0.5 flex items-center gap-1 text-[14.5px] font-bold text-muted max-sm:hidden">
-            <button type="button" aria-pressed={like.on} aria-label={`Thích bài của ${post.author.name}, ${like.count} lượt`} onClick={toggleLike} className="relative z-[1] -ml-2 inline-flex min-h-9 items-center gap-[5px] rounded-lg px-2 hover:bg-apc-red-pale">
+          <p className="-mb-2.5 -mt-0.5 flex items-center gap-1 text-[14.5px] font-bold text-muted max-sm:hidden">
+            <button type="button" aria-pressed={like.on} aria-label={`Thích bài của ${post.author.name}, ${like.count} lượt`} onClick={toggleLike} className="relative z-[1] -ml-2 inline-flex min-h-11 items-center gap-[5px] rounded-lg px-2 hover:bg-apc-red-pale">
               <Icon name="favorite" className={`text-[18px] text-apc-red ${like.on ? '[font-variation-settings:"FILL"_1]' : ''}`} />
               {like.count}
             </button>
@@ -346,7 +346,7 @@ function Members({ members }: { members: DepartmentMember[] }) {
                 </Link>
                 <p className="text-[14.5px] text-muted">{[member.skill, cohortLabel(member.cohort)].filter(Boolean).join(', ')}</p>
               </div>
-              {member.isLeader ? <span className={TAG_BLUE}>Trưởng ban</span> : member.newSince && <span className={`${TAG} bg-apc-gold-pale text-[#6B4700]`}>Mới tham gia</span>}
+              {member.isLeader ? <span className={TAG_BLUE}>Trưởng ban</span> : member.newSince && <span className={`${TAG} bg-apc-gold-pale text-[#6B4700] sm:bg-apc-gold sm:text-ink`}>Mới tham gia</span>}
             </li>
           ))}
         </ul>

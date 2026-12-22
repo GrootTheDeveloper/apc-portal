@@ -31,7 +31,7 @@ const REASONS: [RegExp, string][] = [
 export function errorReason(lastError: string | null) {
   if (!lastError) return 'Chưa gửi được thư này'
   if (lastError.startsWith('Thiếu dữ liệu')) return lastError
-  return REASONS.find(([pattern]) => pattern.test(lastError))?.[1] ?? 'Máy chủ thư không nhận'
+  return REASONS.find(([pattern]) => pattern.test(lastError))?.[1] ?? 'Máy chủ thư chưa nhận thư này'
 }
 
 const dayNumber = (value: string | Date) => {

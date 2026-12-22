@@ -9,6 +9,7 @@ import { PersonAvatar } from '../../../components/PersonAvatar'
 import { PersonCard } from '../../../components/PersonCard'
 import { Seo } from '../../../components/Seo'
 import { useApi } from '../../../hooks/useApi'
+import { useAuth } from '../../../hooks/useAuth'
 import { useToast } from '../../../hooks/useToast'
 import { api, ApiError, type Page } from '../../../lib/api'
 import type { DataRequest } from '../../../lib/dataRequests'
@@ -25,6 +26,7 @@ const REQUESTS_SHOWN = 3
 
 /** Quyền riêng tư của tôi (PAGE-MEM-12 tới 15): hiện gì trên web, và dữ liệu CLB giữ về mình. Gạt là đổi ngay. */
 export function PortalPrivacyPage() {
+  const { user } = useAuth()
   const card = useApi<MyCard>('/portal/me/card')
   const consents = useApi<Consents>('/portal/privacy/consents')
   const requests = useApi<Page<DataRequest>>('/portal/data-requests?pageSize=50')
@@ -101,7 +103,7 @@ export function PortalPrivacyPage() {
         onConfirm={async () => {
           await api('/portal/data-requests', { body: { type: 'DELETION', reason: 'Gửi từ trang Quyền riêng tư' } })
           requests.reload()
-          toast('Đã gửi yêu cầu, xử lý xong tụi mình sẽ báo ở chuông')
+          toast(user?.alumni ? 'Đã gửi yêu cầu, bạn theo dõi ở trang này nhé' : 'Đã gửi yêu cầu. Khi xử lý xong, tụi mình sẽ báo ở chuông thông báo')
         }}
         onClose={() => setDialog(null)}
       />
@@ -233,7 +235,7 @@ function SwitchRow({ title, checked, disabled, onChange, small = false, children
   return (
     <div className="flex items-center gap-4 border-t border-[#D5DDE8] py-[17px]">
       <div className="min-w-0 flex-1">
-        <p id={id} className={`font-display font-bold leading-[1.12] [overflow-wrap:anywhere] ${small ? 'text-[18px]' : 'text-[20px] lg:text-[21px]'}`}>
+        <p id={id} className={`font-display font-bold leading-[1.12] [overflow-wrap:anywhere] ${small ? 'text-[18px]' : 'text-[19px] lg:text-[21px]'}`}>
           {title}
         </p>
         <p id={`${id}-note`} className="mt-0.5 text-[15px] text-muted">

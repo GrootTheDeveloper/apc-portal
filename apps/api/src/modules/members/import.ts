@@ -6,7 +6,7 @@ import { z } from 'zod'
 
 import type { Prisma } from '../../db/generated/client.js'
 import { db } from '../../db/client.js'
-import { readCsv } from '../../lib/csv.js'
+import { csvError, readCsv } from '../../lib/csv.js'
 import { slugify } from '../../lib/ids.js'
 import { vnDay } from '../../lib/vnTime.js'
 import { createAccount, newTemporaryPassword } from '../accounts/service.js'
@@ -54,27 +54,21 @@ const rowsSchema = z.array(rawRowSchema).min(1, 'Danh sách chưa có bạn nào
 type RawRow = z.infer<typeof rawRowSchema>
 type Tx = Pick<Prisma.TransactionClient, 'department' | 'user'>
 
-const textError = (message: string) => new z.ZodError([{ code: 'custom', path: ['text'], message, input: undefined }])
-
 export async function memberCsvTemplate() {
   const department = await db.department.findFirst({ where: { status: 'ACTIVE' }, orderBy: [{ order: 'asc' }, { name: 'asc' }], select: { name: true } })
   const example = ['Nguyễn Văn A', '20260001', 'SE26A', 'Khóa 5', 'Công nghệ', 'Kỹ thuật phần mềm', '0900000001', 'nguyenvana@example.com', department?.name ?? '']
   return Buffer.from(`﻿${stringify([Object.values(COLUMNS), example], { record_delimiter: 'windows' })}`, 'utf8')
 }
 
-/** Đọc nội dung tệp CSV hoặc bảng dán từ Excel; cột xếp thứ tự nào cũng được. */
+/** Các cột xếp theo thứ tự nào cũng được. */
 function readTable(text: string): RawRow[] {
-  const records = readCsv(text)
-  if (!records) {
-    throw textError('Tụi mình chưa đọc được bảng này. Bạn thử lưu lại tệp ở dạng CSV UTF-8, hoặc dán thẳng từ Excel nhé.')
-  }
-  const [head = [], ...body] = records
+  const [head = [], ...body] = readCsv(text)
   const columns = head.map((name) => {
     const key = name.normalize('NFC').trim().toLowerCase()
     return COLUMN_KEYS.find((column) => COLUMNS[column].toLowerCase() === key) ?? ALIASES[key]
   })
   const missing = REQUIRED.filter((column) => !columns.includes(column)).map((column) => COLUMNS[column])
-  if (missing.length > 0) throw textError(`Dòng đầu cần có tên cột. Bảng này còn thiếu cột ${missing.join(', ')}. Bạn xem tệp mẫu giúp tụi mình nhé.`)
+  if (missing.length > 0) throw csvError(`Dòng đầu cần có tên cột. Bảng này còn thiếu cột ${missing.join(', ')}. Bạn xem tệp mẫu giúp tụi mình nhé.`)
   return rowsSchema.parse(body.map((record) => Object.fromEntries(columns.flatMap((column, index) => (column ? [[column, record[index] ?? '']] : [])))))
 }
 

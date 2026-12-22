@@ -1,4 +1,4 @@
-import type { FastifyInstance } from 'fastify'
+import type { FastifyInstance, FastifyRequest } from 'fastify'
 
 import type { AppConfig } from '../../config.js'
 import { createBodyCodeRateLimitKey, createLookupAttemptLimiter, createSourceIpLimiter } from '../../lib/rateLimit.js'
@@ -34,7 +34,12 @@ export function registerCheckInRoutes(app: FastifyInstance, config: AppConfig) {
     rateLimit: { max: 600, timeWindow: '15 minutes', hook: 'preHandler' as const, keyGenerator: createBodyCodeRateLimitKey('check-in-event') },
   }
 
-  const member = { preHandler: [requireAuth, memberGuesses.limit] }
+  /** Trần theo tài khoản, đếm mọi lượt: đổi địa chỉ mạng hay gửi cùng lúc cũng không dò thêm được. */
+  const limitPerAccount = {
+    rateLimit: { max: 30, timeWindow: '15 minutes', hook: 'preHandler' as const, keyGenerator: (request: FastifyRequest) => `check-in-account:${request.user?.id ?? request.ip}` },
+  }
+
+  const member = { preHandler: [requireAuth, memberGuesses.limit], config: limitPerAccount }
   /** Thành viên xem mã này là buổi nào, mình đã có mặt chưa. */
   app.post('/portal/check-in/lookup', member, memberGuesses.wrap(async (request) => lookupMemberCheckIn(request, request.body)))
   /** Thành viên ghi mình có mặt; gửi lại trả giờ vào lần đầu. */

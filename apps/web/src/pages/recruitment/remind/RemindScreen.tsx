@@ -38,7 +38,7 @@ function RemindForm({ opensAt }: { opensAt: string | undefined }) {
     if (sending) return
     const wrong: Record<string, string[]> = {
       ...(form.fullName.trim().length < 2 && { fullName: ['Bạn ghi tên giúp tụi mình nhé.'] }),
-      ...(!zaloLink(form.phoneNumber) && { phoneNumber: ['Số Zalo gồm 10 chữ số, bắt đầu bằng số 0.'] }),
+      ...(!zaloLink(form.phoneNumber) && { phoneNumber: ['Số Zalo gồm 10 chữ số, bắt đầu bằng số 0. Bạn xem lại giúp tụi mình nhé.'] }),
       ...(!form.consent && { consent: ['Bạn đánh dấu ô này để tụi mình được giữ tên và số Zalo nhé.'] }),
     }
     if (Object.keys(wrong).length > 0) return errors.reject(wrong)
@@ -90,7 +90,7 @@ function RemindForm({ opensAt }: { opensAt: string | undefined }) {
             Mình đồng ý để CLB giữ tên và số Zalo tới khi mở đợt và xóa sau khi nhắn.
           </label>
           {errors.fields.consent && (
-            <Problem id="loi-dong-y">
+            <Problem id="loi-dong-y" icon={false}>
               <FieldError messages={errors.fields.consent} />
             </Problem>
           )}
