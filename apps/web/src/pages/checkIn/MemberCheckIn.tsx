@@ -14,7 +14,7 @@ import type { Me } from '../../lib/auth'
 import { formatTime } from '../../lib/format'
 import { authLinkClass } from '../auth/authClass'
 import { shortName } from '../portal/feed/text'
-import { isCodeError, keepCode, keptCode, type MemberLookup, type MemberResult, milestone, placeLine, toApiError } from './checkIn'
+import { isCodeError, keepCode, keepEvent, keptCode, lookupBody, type MemberLookup, type MemberResult, milestone, placeLine, toApiError } from './checkIn'
 import { Blocked, BlueScreen, CodeEntry, Message, Offline, Stage, StepTitle } from './screens'
 import { quietClass } from './styles'
 
@@ -28,8 +28,12 @@ export function MemberCheckIn({ user }: { user: Me }) {
   const [done, setDone] = useState<MemberResult | null>(null)
   const [failure, setFailure] = useState<{ error: ApiError; code: string } | null>(null)
   const [pending, setPending] = useState(false)
-  const options = useMemo(() => ({ body: { code } }), [code])
+  const options = useMemo(() => ({ body: lookupBody(code) }), [code])
   const lookup = useApi<MemberLookup>(code ? '/portal/check-in/lookup' : null, options)
+  const foundId = lookup.data?.event.id
+  useEffect(() => {
+    if (code && foundId) keepEvent(code, foundId)
+  }, [code, foundId])
 
   // Tải sẵn hình của màn mất mạng: lúc cần tới nó thì không còn mạng để tải.
   useEffect(() => {

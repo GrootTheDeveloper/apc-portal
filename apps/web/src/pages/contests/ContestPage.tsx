@@ -109,7 +109,7 @@ function Contest({ contest }: { contest: PublicContest | null }) {
               short.text
             )}
           </p>
-          {contest?.results && <Results results={contest.results} />}
+          {contest?.results && <Results results={contest.results} twoRounds={contest.qualifierStartAt !== null} />}
           <Steps contest={contest} state={state} />
         </div>
       </div>
@@ -251,7 +251,7 @@ function lineOf(contest: PublicContest | null, state: ContestState): { text: str
 
 const RESULT_COLORS = ['bg-apc-gold', 'bg-apc-blue-pale', 'bg-apc-red-pale']
 
-function Results({ results }: { results: NonNullable<PublicContest['results']> }) {
+function Results({ results, twoRounds }: { results: NonNullable<PublicContest['results']>; twoRounds: boolean }) {
   const cards = results.flatMap(({ name, winners }, index) => winners.map((winner, order) => ({ ...winner, name, key: `${name}-${order}`, color: RESULT_COLORS[index] ?? 'bg-soft' })))
   return (
     <section aria-label="Kết quả" className="mt-3.5 lg:mt-6">
@@ -264,7 +264,7 @@ function Results({ results }: { results: NonNullable<PublicContest['results']> }
           </li>
         ))}
       </ul>
-      <p className="mt-3">Tên mỗi bạn chỉ hiện ở đây khi bạn ấy đồng ý. Bạn nào thi đủ hai vòng đều có giấy xác nhận và có thể tải về ở trang xem điểm.</p>
+      <p className="mt-3">Tên mỗi bạn chỉ hiện ở đây khi bạn ấy đồng ý. Bạn nào thi {twoRounds ? 'đủ hai vòng' : 'xong'} đều có giấy xác nhận và có thể tải về ở trang xem điểm.</p>
     </section>
   )
 }

@@ -3,7 +3,8 @@
 /* máy tính: mỗi phần cao đúng một màn hình và cuộn luôn hít trọn vào một phần (bật bằng class snap-home trên <html>).
    Phần nào lỡ cao hơn màn hình thì trình duyệt vẫn cho cuộn tự do bên trong phần đó. */
 @media (min-width: 1024px) and (min-height: 640px) {
-  html.snap-home { scroll-snap-type: y mandatory; }
+  /* đang xem bản nháp hay bản cũ thì cuộn thường, để dải trên cùng không bị hít ra khỏi màn hình */
+  html.snap-home:not(:has(.site-preview-bar)) { scroll-snap-type: y mandatory; }
   .snap-home main > section { scroll-snap-align: start; scroll-snap-stop: always; }
   /* hero nằm dưới thanh nav: điểm hít là đầu trang để nav không che hero */
   .snap-home main > section:first-child { scroll-margin-top: 72px; }

@@ -25,7 +25,7 @@ export function SitePreviewBar({ preview: { mode, version, error } }: { preview:
         ? `Bạn đang xem bản ngày ${day}, ${version.pageTitle}: ${capital(version.note)}`
         : 'Tụi mình đang mở bản này…'
   return (
-    <div role="status" className="admin-area relative z-[60] flex flex-wrap items-center gap-x-4 gap-y-2.5 bg-ink px-4 py-3 text-paper md:px-8">
+    <div role="status" className="admin-area site-preview-bar relative z-[60] flex flex-wrap items-center gap-x-4 gap-y-2.5 bg-ink px-4 py-3 text-paper md:px-8">
       <b className="min-w-0 flex-1 basis-64">{text}</b>
       <div className="flex flex-wrap gap-2">
         <Button type="button" variant="outline" onClick={() => void navigate(HOME)}>

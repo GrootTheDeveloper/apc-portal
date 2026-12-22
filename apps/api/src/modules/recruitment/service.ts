@@ -165,6 +165,8 @@ const roundListSelect = {
   resultsBy: true,
   replyDueAt: true,
   firstMeetingAt: true,
+  // Hộp mời phỏng vấn đọc từ danh sách để biết có cho chọn "Chưa rõ ban" không.
+  allowUndecided: true,
   departments: roundDepartments,
 } satisfies Prisma.RecruitmentRoundSelect
 const roundSelect = {
@@ -174,7 +176,6 @@ const roundSelect = {
   requirements: true,
   questions: true,
   interviewQuestions: true,
-  allowUndecided: true,
   interviewFrom: true,
   interviewTo: true,
   interviewMode: true,

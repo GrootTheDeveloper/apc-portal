@@ -32,7 +32,7 @@ const base = { updatedAt: z.iso.datetime({ error: 'Tụi mình chưa rõ bạn �
 const handover = z.record(z.string().max(80), z.string().min(1).max(80)).default({})
 const reasonError = { error: 'Bạn chọn một lý do giúp nhé.' }
 
-export const statusSchema = z.discriminatedUnion('action', [
+const statusSchema = z.discriminatedUnion('action', [
   z.strictObject({ ...base, action: z.literal('PAUSE'), reasonKind: z.enum(['BUSY', 'INTERNSHIP', 'HEALTH', 'OTHER'], reasonError), note, effectiveOn: day, returnOn: day }),
   z.strictObject({ ...base, action: z.literal('EXTEND'), returnOn: day }),
   z.strictObject({ ...base, action: z.literal('RESUME') }),

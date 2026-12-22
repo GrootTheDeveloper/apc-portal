@@ -76,7 +76,7 @@ export function WinnersDialog({ eventId, prize, standings, onClose, onEdit, onDo
             <p role="status" className="font-extrabold">
               Đã chọn {picked.length} trên {prize.quantity}
             </p>
-            <Button type="button" variant="text" onClick={onEdit}>
+            <Button type="button" variant="text" disabled={pending} onClick={onEdit}>
               Sửa giải này
             </Button>
           </div>

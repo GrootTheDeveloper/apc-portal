@@ -191,7 +191,7 @@ export function ContestantDialog({ event, person, editable, onClose, onChanged, 
       <div className="admin-actions">
         <ContactButton person={person} event={event} />
         {editable && (
-          <Button type="button" onClick={onAccount}>
+          <Button type="button" disabled={pending} onClick={onAccount}>
             <Icon name="key" className="text-[20px]" />
             {person.judgeAccount ? 'Đổi tài khoản' : 'Điền tài khoản'}
           </Button>

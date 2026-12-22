@@ -58,6 +58,7 @@ export function AssetDialog({ mode, asset, people, onClose, onDone, onReload, on
       ...(mode !== 'renew' && { backupId: text('backupId') }),
       ...(mode !== 'backup' && { expiresOn: expires ? (text('expiresOn') ?? '') : null }),
     }
+    if (mode === 'backup' && !body.backupId) return errors.reject({ backupId: ['Bạn chọn một người giúp nhé.'] })
     setSaving(true)
     errors.reset()
     try {

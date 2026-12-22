@@ -4,6 +4,7 @@ import { buttonClass } from '../../../components/buttonClass'
 import { Icon } from '../../../components/Icon'
 import { SeatBar } from '../../../components/SeatBar'
 import { useAuth } from '../../../hooks/useAuth'
+import { guardRedirect } from '../../../lib/auth'
 import { formatTime } from '../../../lib/format'
 import { capitalize, dayLabel } from '../../../lib/when'
 import { EventCover } from '../../portal/events/EventCover'
@@ -57,7 +58,7 @@ export function FeaturedEvent({ event, from }: { event: EventListItem; from: str
           {state === 'open' ? (
             <>
               {/* Thành viên giữ chỗ một chạm ngay ở trang của buổi, không phải điền gì. */}
-              <Link to={user ? to : `${to}/register`} state={{ from }} className={buttonClass('primary', 'max-lg:w-full')}>
+              <Link to={guardRedirect(user).action === 'allow' ? to : `${to}/register`} state={{ from }} className={buttonClass('primary', 'max-lg:w-full')}>
                 Giữ chỗ cho mình
               </Link>
               <Link to={to} state={{ from }} className="inline-flex min-h-11 items-center text-[17px] font-extrabold text-paper underline decoration-2 underline-offset-[5px] hover:text-apc-gold-soft max-lg:hidden">

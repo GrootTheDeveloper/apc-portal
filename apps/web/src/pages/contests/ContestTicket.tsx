@@ -159,7 +159,7 @@ function Review({ ticket, contest, credentials, fanpage, onChange, onReload, onE
   const round = nextRound({ contest, ticket })
   const open = cancellationOpen(ticket)
   const over = event.status !== 'PUBLISHED' || new Date(event.endAt) < new Date()
-  const until = event.registrationClosesAt && deadline(event.registrationClosesAt)
+  const until = !event.postponedAt && event.registrationClosesAt && deadline(event.registrationClosesAt)
   const groupUrl = safeHttpUrl(event.groupUrl)
   return (
     <>
@@ -240,7 +240,7 @@ function Review({ ticket, contest, credentials, fanpage, onChange, onReload, onE
         open={asking}
         reason="none"
         title="Bạn muốn hủy đăng ký?"
-        description={`Khi bạn hủy, tên bạn sẽ không còn trong danh sách ${contest.qualifierStartAt ? 'sơ loại' : 'thi'}. Nếu muốn thi lại, bạn vẫn có thể đăng ký mới${until ? ` trước ${until}` : ''}.`}
+        description={`Khi bạn hủy, tên bạn sẽ không còn trong danh sách ${contest.qualifierStartAt ? 'sơ loại' : 'thi'}. ${event.postponedAt ? 'Nếu muốn thi lại, bạn đợi có ngày mới rồi đăng ký nhé.' : `Nếu muốn thi lại, bạn vẫn có thể đăng ký mới${until ? ` trước ${until}` : ''}.`}`}
         cancelLabel="Giữ đăng ký"
         confirmLabel="Hủy đăng ký"
         confirmIcon="person_remove"

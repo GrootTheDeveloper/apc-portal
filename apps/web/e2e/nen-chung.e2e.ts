@@ -44,7 +44,7 @@ const leaveDialog = (page: Page) => page.getByRole('alertdialog', { name: 'Bạn
 test.beforeAll(async ({ browser, baseURL }) => {
   test.setTimeout(180_000)
   origin = new URL(baseURL!).origin
-  board = await (await browser.newContext({ baseURL })).newPage()
+  board = await (await browser.newContext({ baseURL, permissions: ['clipboard-read', 'clipboard-write'] })).newPage()
   await loginAsAdmin(board, 'board')
   member = await (await browser.newContext({ baseURL })).newPage()
   await loginAsUser(member, 'member.a')
@@ -297,7 +297,7 @@ test('mất mạng ngay sau khi máy chủ lưu xong: viết tiếp là lưu ti�
     await route.abort()
   })
   await summary.fill('Câu bị rớt')
-  await expect(board.getByRole('alert')).toContainText('Mất mạng')
+  await expect(board.getByRole('alert')).toContainText('mất mạng')
   await summary.fill('Câu viết tiếp')
   await expect(board.getByText(/Đã lưu \d\d:\d\d/)).toBeVisible()
   expect((await call<{ summary: string }>(board, 'GET', `/admin/content/posts/${post.id}`)).summary).toBe('Câu viết tiếp')

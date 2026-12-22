@@ -136,7 +136,14 @@ export function EventActionCard({ event, fanpage, onChanged, preview = false }: 
           </Panel>
         )
       case 'members_only':
-        return <MembersOnly slug={event.slug} />
+        // Cựu thành viên đã đăng nhập rồi, mời đăng nhập nữa thì quay vòng về đúng trang này.
+        return !preview && user?.alumni ? (
+          <Panel icon="lock" iconClass={BLUE_ICON} title="Buổi dành riêng cho APC" action={<OtherEvents />}>
+            Buổi này dành cho các bạn đang sinh hoạt. Hẹn gặp bạn ở một buổi mở cho khách nhé.
+          </Panel>
+        ) : (
+          <MembersOnly slug={event.slug} />
+        )
       case 'not_open':
         return (
           <Panel icon="schedule" iconClass={BLUE_ICON} title="Chưa mở giữ chỗ" action={<OtherEvents />}>

@@ -28,7 +28,7 @@ const PAPERS: { key: PaperKey; label: string }[] = [
 const NEXT_LABEL = ['Tiếp: việc đang dở', 'Tiếp: đồ dùng chung', 'Tiếp: xem lại']
 type StepNumber = 1 | 2 | 3 | 4
 
-/** PAGE-MGT-YEAR: bàn giao cho nhiệm kỳ mới, bốn bước tự lưu. Mở từ bước 4 của Sang năm mới. */
+/** PAGE-MGT-YEAR-08: bàn giao cho nhiệm kỳ mới, bốn bước tự lưu. Mở từ Sang năm mới, hoặc từ trang của năm đó khi đã sang năm. */
 export function AdminHandoverPage() {
   const { startYear } = useParams()
   const { data, loading, error, reload } = useApi<Handover>(`/admin/years/${startYear}/handover`)
@@ -252,7 +252,7 @@ function HandoverForm({ data, reload }: { data: Handover; reload: () => void }) 
         )}
         {step === 4 && !scheduled && blocked && <p className="mr-auto text-muted">{blocked}</p>}
         {step === 1 ? (
-          <Link to="/admin/years/rollover" className={buttonClass('outline')}>
+          <Link to={data.year > data.current ? '/admin/years/rollover' : `/admin/years/${data.year}`} className={buttonClass('outline')}>
             <Icon name="arrow_back" className="text-[20px]" />
             Quay lại
           </Link>

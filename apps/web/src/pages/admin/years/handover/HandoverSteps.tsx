@@ -39,8 +39,7 @@ function Receiver({ line, people, labels, scheduled, readOnly, errors, onEdit }:
     <div className="grid min-w-0 grid-cols-1 gap-1">
       <label className={`select-pale w-full ${to ? '' : 'receiver-empty'}`}>
         {to ? <PersonAvatar name={to.fullName} src={to.avatarUrl} size={28} /> : <Icon name="person_add" className="text-[20px]" />}
-        <span className="sr-only">Người nhận {line.title}</span>
-        <select className="w-0 flex-1" value={to?.id ?? ''} disabled={readOnly || !!line.acceptedAt} aria-invalid={!!messages} onChange={(event) => onEdit(line.key, { toUserId: event.target.value || null })}>
+        <select aria-label={`Người nhận ${line.title}`} className="w-0 flex-1" value={to?.id ?? ''} disabled={readOnly || !!line.acceptedAt} aria-invalid={!!messages} onChange={(event) => onEdit(line.key, { toUserId: event.target.value || null })}>
           {(!to || !scheduled) && <option value="">Chọn người nhận</option>}
           {missing && <option value={missing.id}>{missing.fullName}</option>}
           {people.map((person) => (

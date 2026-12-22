@@ -305,7 +305,7 @@ function MemberRecord({ detail, onReload }: { detail: MemberDetail; onReload: ()
       action(moving, 'Rời CLB', 'logout', 'LEAVE', true),
       action(moving, 'Xóa tư cách thành viên', 'person_off', 'EXPEL', true),
     ],
-    PAUSED: [merge, action(moving, 'Tạm nghỉ thêm', 'pause_circle', 'EXTEND'), action(moving, 'Rời CLB', 'logout', 'LEAVE', true)],
+    PAUSED: [merge, action(moving, 'Tạm nghỉ thêm', 'pause_circle', 'EXTEND'), action(moving, 'Ra trường', 'school', 'GRADUATE'), action(moving, 'Rời CLB', 'logout', 'LEAVE', true)],
     ALUMNI: [...(profile.accountStatus === 'INACTIVE' ? [] : [password]), merge],
     LEFT: [],
   }

@@ -9,6 +9,7 @@ import type { Prisma } from '../../db/generated/client.js'
 import { termYearRange } from '../../lib/clubYear.js'
 import { lockPrivilegedRoles } from '../accounts/privileged.js'
 import { executeDecisionInTx } from '../accounts/roles.js'
+import { handOver } from '../members/handover.js'
 import { scheduleHandover } from './service.js'
 import { settleHandover } from './settle.js'
 
@@ -111,6 +112,8 @@ describe('lên lịch và nhận', () => {
     await expect(schedule()).rejects.toMatchObject({ statusCode: 409 })
     const notices = (await call('chair', 'GET', '/portal/notifications')).json() as { items: { type: string; data: object }[] }
     expect(notices.items[0]).toMatchObject({ type: 'HANDOVER_ASSIGNED', data: { year: YEAR, waiting: 1 } })
+    // Đã sang năm thì trang của năm đó vẫn dẫn được tới bàn giao.
+    expect((await call('board', 'GET', `/admin/years/${YEAR}`)).json()).toMatchObject({ handover: 'SCHEDULED' })
     // Chưa ai đổi vai.
     expect(await db.userRole.count({ where: { userId: { in: [id('chair'), id('vice')] } } })).toBe(0)
   })
@@ -133,6 +136,22 @@ describe('lên lịch và nhận', () => {
     expect((await save([{ key: 'OTHER:moi', title: 'Việc mới' }])).statusCode).toBe(409)
     expect((await save([{ key: `ASSET:${assetId}`, oldRemoved: true }])).statusCode).toBe(200)
     expect((await line(`ASSET:${assetId}`))!.oldRemovedAt).not.toBeNull()
+  })
+
+  it('người đang nhận vai vẫn sửa được dòng khác, nhưng không tự giao vai cho mình', async () => {
+    await db.handoverItem.updateMany({ where: { handover: { year: YEAR }, refType: 'ROLE', refId: 'CHAIR' }, data: { toUserId: id('board') } })
+    expect((await save([{ key: 'OTHER:quy', toUserId: id('old') }])).statusCode).toBe(200)
+    expect((await save([{ key: 'ROLE:VICE_ACADEMIC', toUserId: id('board') }])).statusCode).toBe(403)
+    await db.handoverItem.updateMany({ where: { handover: { year: YEAR }, refType: 'ROLE', refId: 'CHAIR' }, data: { toUserId: id('chair') } })
+  })
+
+  it('người đã nhận mà rời đi trước ngày bàn giao thì phần đó mở lại để chọn người khác', async () => {
+    await rolledBack(async (tx) => {
+      const mine = { toUserId: id('chair'), handover: { year: YEAR } }
+      await tx.handoverItem.updateMany({ where: mine, data: { acceptedAt: new Date() } })
+      await handOver(tx, { user: users.board!, ip: '127.0.0.1', headers: {} } as never, id('chair'), {}, { enforcePrivilegedMinimum: false }, new Date())
+      expect(await tx.handoverItem.findMany({ where: mine, select: { acceptedAt: true } })).toEqual([{ acceptedAt: null }])
+    })
   })
 })
 
@@ -193,6 +212,17 @@ describe('đổi vai', () => {
       expect(await live(tx, 'oldVice')).toMatchObject([{ status: 'EXPIRED' }])
       expect(await tx.handover.findUnique({ where: { id: handoverId } })).toMatchObject({ status: 'DONE' })
       expect(await live(tx, 'chair')).toHaveLength(1)
+    })
+  })
+
+  it('người nhận đã ra trường thì không giao vai và vai cũ vẫn giữ', async () => {
+    await rolledBack(async (tx) => {
+      const { id: handoverId, items } = await setUp(tx, [{ ref: 'CHAIR', role: 'BOARD', position: 'CHAIR', from: 'old', to: 'left' }])
+      await accept(tx, items[0]!.id)
+      await settleHandover(tx, handoverId, at(1))
+      expect(await live(tx, 'left')).toEqual([])
+      expect(await live(tx, 'old')).toMatchObject([{ status: 'ACTIVE' }])
+      expect(await tx.handover.findUnique({ where: { id: handoverId } })).toMatchObject({ status: 'SCHEDULED' })
     })
   })
 

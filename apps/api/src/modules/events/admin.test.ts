@@ -434,7 +434,7 @@ describe('PATCH /admin/events/:id', () => {
 
     const response = await patchReq('board', `/admin/events/${event.id}`, { capacity: 1 })
     expect(response.statusCode).toBe(422)
-    expect(response.json().message).toContain('đã đăng ký')
+    expect(response.json().message).toContain('bạn giữ chỗ')
   })
 
   it('gửi kèm updatedAt cũ thì 409 và không ghi đè; đúng bản đang có thì lưu được', async () => {

@@ -10,7 +10,6 @@ import { PersonAvatar } from '../../../components/PersonAvatar'
 import { useApi } from '../../../hooks/useApi'
 import { yearLabel } from '../../../lib/clubYear'
 import { formatDate, vnParts } from '../../../lib/format'
-import { adminPageReady } from '../../../lib/menu'
 import type { YearRow, YearStats } from './types'
 
 const Missing = () => <span className="text-muted">Chưa ghi</span>
@@ -46,26 +45,20 @@ export function AdminYearsPage() {
   return (
     <main className="[&_.admin-panel]:overflow-hidden [&_.admin-panel]:rounded-xl">
       <h1 className="sr-only">Các năm học</h1>
-      {(adminPageReady('/admin/years/import') || adminPageReady('/admin/years/rollover')) && (
-        <ListHead
-          extra={
-            adminPageReady('/admin/years/import') && (
-              <Link to="/admin/years/import" className={buttonClass('outline')}>
-                <Icon name="add" className="text-[20px]" />
-                Thêm năm cũ
-              </Link>
-            )
-          }
-          action={
-            adminPageReady('/admin/years/rollover') && (
-              <Link to="/admin/years/rollover" className={buttonClass(due ? 'primary' : 'outline')}>
-                <Icon name="redo" className="text-[20px]" />
-                Sang năm mới
-              </Link>
-            )
-          }
-        />
-      )}
+      <ListHead
+        extra={
+          <Link to="/admin/years/import" className={buttonClass('outline')}>
+            <Icon name="add" className="text-[20px]" />
+            Thêm năm cũ
+          </Link>
+        }
+        action={
+          <Link to="/admin/years/rollover" className={buttonClass(due ? 'primary' : 'outline')}>
+            <Icon name="redo" className="text-[20px]" />
+            Sang năm mới
+          </Link>
+        }
+      />
       <AsyncState loading={loading} error={error} empty={data?.items.length === 0} emptyText="Chưa có năm học nào" onRetry={reload}>
         <AdminPanel>
           <div className="admin-scroll">

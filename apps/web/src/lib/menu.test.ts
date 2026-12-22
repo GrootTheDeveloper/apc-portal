@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 
 import { ADMIN_ROLES, hasAnyRole, hasRole, type Me, type RoleGrant, roleTitle } from './auth'
-import { ADMIN_MENU, isPortalLinkActive, type MenuGroup, menuPages, PORTAL_ACCOUNT, PORTAL_BOTTOM, PORTAL_MENU, PORTAL_TABS, portalAccount, portalTabs, visibleMenu } from './menu'
+import { ADMIN_MENU, isPortalLinkActive, landingPage, type MenuGroup, menuPages, PORTAL_ACCOUNT, PORTAL_BOTTOM, PORTAL_MENU, PORTAL_TABS, portalAccount, portalTabs, visibleMenu } from './menu'
 
 // Giống /auth/me: luôn có MEMBER kèm ban của người dùng.
 const person = (roles: RoleGrant[]): Me => ({
@@ -112,6 +112,13 @@ describe('portal links', () => {
     expect(portalTabs(member)).toBe(PORTAL_TABS)
     const open = [...menuPages(PORTAL_MENU), ...menuPages(ADMIN_MENU)].filter(({ page }) => page.alumni).map(({ page }) => page.to)
     expect(open.toSorted()).toEqual([...own, '/portal/alumni', '/portal/certificates/:id', '/portal/journey/summary', '/portal/me', '/portal/profile/edit'].toSorted())
+  })
+
+  it('cựu thành viên đăng nhập xong không rơi vào trang bị chặn', () => {
+    const alumna = { ...member, alumni: true }
+    for (const blocked of ['/portal', '/portal/feed?post=1', '/portal/events/abc', '/portal/certificates', '/admin/members']) expect(landingPage(alumna, blocked)).toBe('/portal/alumni')
+    for (const open of ['/portal/journey?tab=certificates', '/portal/certificates/abc', '/portal/privacy#requests', '/news?page=2', '/check-in']) expect(landingPage(alumna, open)).toBe(open)
+    expect(landingPage(member, '/portal/events/abc')).toBe('/portal/events/abc')
   })
 })
 

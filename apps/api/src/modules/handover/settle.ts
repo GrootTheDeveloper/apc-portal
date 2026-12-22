@@ -57,6 +57,8 @@ async function giveRole(tx: Tx, item: Item, context: Context) {
   const role = item.role!
   const meta = { role, position: item.position, departmentId: item.departmentId, handover: year }
   const held = await currentRole(tx, item, now)
+  // Bạn ấy có thể đã ra trường hoặc rời CLB sau khi nhận: chờ Ban Chủ nhiệm chọn người khác, vai cũ vẫn giữ.
+  if ((await tx.user.count({ where: { id: userId, status: { not: 'INACTIVE' }, memberStatus: { in: ['ACTIVE', 'PAUSED'] } } })) === 0) return
 
   if (role === 'TECH_ADMIN') {
     // Vẫn cần người kỹ thuật thứ hai duyệt như khi giao ở Phân quyền.

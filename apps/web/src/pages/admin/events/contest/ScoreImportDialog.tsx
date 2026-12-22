@@ -40,6 +40,7 @@ export function ScoreImportDialog({ eventId, results, onClose, onDone }: Props) 
   const dropped = results.standings.filter((row) => (round === 'FINAL' ? row.final : row.qualifier) && !used.has(row.id))
 
   async function read(name: string, text: string) {
+    if (busy) return
     setBusy('reading')
     setError('')
     try {
@@ -112,6 +113,7 @@ export function ScoreImportDialog({ eventId, results, onClose, onDone }: Props) 
                     type="file"
                     accept=".csv,text/csv,.txt,.tsv"
                     aria-label="Tệp điểm"
+                    disabled={busy !== null}
                     className="absolute inset-0 cursor-pointer opacity-0"
                     onChange={(event) => {
                       void readFile(event.target.files?.[0])
@@ -151,7 +153,7 @@ export function ScoreImportDialog({ eventId, results, onClose, onDone }: Props) 
                     <legend className="mb-1.5 font-extrabold">Điểm của vòng nào</legend>
                     <div className="flex flex-wrap gap-2">
                       {(['QUALIFIER', 'FINAL'] as const).map((value) => (
-                        <button key={value} type="button" aria-pressed={round === value} className={pillClass(round === value)} onClick={() => setRound(value)}>
+                        <button key={value} type="button" aria-pressed={round === value} disabled={busy !== null} className={pillClass(round === value)} onClick={() => setRound(value)}>
                           {ROUND_LABELS[value]}
                         </button>
                       ))}
@@ -181,7 +183,7 @@ export function ScoreImportDialog({ eventId, results, onClose, onDone }: Props) 
                                     Dòng {line.line}: {line.problem}
                                   </span>
                                 ) : line.picked || !line.registrationId ? (
-                                  <select aria-label={`Thí sinh dùng tài khoản ${line.account}`} className={`${inputClass} !bg-paper`} value={line.registrationId ?? ''} onChange={(event) => match(line.line, event.target.value)}>
+                                  <select aria-label={`Thí sinh dùng tài khoản ${line.account}`} disabled={busy !== null} className={`${inputClass} !bg-paper`} value={line.registrationId ?? ''} onChange={(event) => match(line.line, event.target.value)}>
                                     <option value="">Chưa khớp thí sinh</option>
                                     {items
                                       .filter(({ id }) => id === line.registrationId || !used.has(id))

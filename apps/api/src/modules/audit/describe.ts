@@ -116,7 +116,7 @@ const PHRASES: Record<AuditActionName, string> = {
   'year.import': 'đã nhập số liệu năm {name}|cũ',
   'year.rollover': 'đã sang năm mới và khóa năm {name}|cũ',
   'handover.schedule': 'đã lên lịch bàn giao năm {name}|mới',
-  'handover.update': 'đã sửa bàn giao năm {name}|mới sau khi lên lịch',
+  'handover.update': 'đã sửa bàn giao năm {name}|mới',
   'handover.accept': 'đã nhận một phần bàn giao',
   'shared_asset.create': 'đã thêm đồ chung {name}|',
   'shared_asset.update': 'đã sửa đồ chung {name}|',

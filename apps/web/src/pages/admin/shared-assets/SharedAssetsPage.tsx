@@ -27,7 +27,7 @@ const Person = ({ person }: { person: AssetPerson }) => (
 /** Tên cột đứng ngay trong ô, chỉ hiện trên điện thoại. */
 const CellLabel = ({ children }: { children: string }) => <span className="mb-0.5 block text-[13px] font-bold text-muted md:hidden">{children}</span>
 
-/** PAGE-MGT-ACC: đồ và tài khoản chung của CLB, ai đang giữ và ai thay được. */
+/** PAGE-MGT-MEM-11: đồ và tài khoản chung của CLB, ai đang giữ và ai thay được. */
 export function SharedAssetsPage() {
   const toast = useToast()
   const { data, loading, error, reload } = useApi<SharedAssets>('/admin/shared-assets')

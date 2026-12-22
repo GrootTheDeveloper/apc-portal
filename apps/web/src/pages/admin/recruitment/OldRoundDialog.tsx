@@ -24,6 +24,7 @@ export function OldRoundDialog({ round, stats, hasApplications, onClose }: { rou
   const draft = useApi<Page<RecruitmentRound>>('/admin/recruitment?status=DRAFT&pageSize=1')
   const target = [...(open.data?.items ?? []), ...(draft.data?.items ?? [])].find(({ id }) => id !== round.id)
   const loading = open.loading || draft.loading
+  const failed = open.error ?? draft.error
   const questions = round.questions.filter((question) => !question.hidden)
 
   async function copy() {
@@ -85,8 +86,23 @@ export function OldRoundDialog({ round, stats, hasApplications, onClose }: { rou
               ))}
             </ol>
             <p id="old-copy-hint" className="mt-2 text-[14.5px] text-muted">
-              {target ? `Câu hỏi sẽ được chép vào bản đang soạn của ${target.title}. Đơn trên web chưa đổi cho tới khi bạn đưa lên.` : !loading && 'Bạn mở một đợt tuyển mới trước, rồi mới chép câu hỏi sang được nhé.'}
+              {target ? `Câu hỏi sẽ được chép vào bản đang soạn của ${target.title}. Đơn trên web chưa đổi cho tới khi bạn đưa lên.` : !loading && !failed && 'Bạn mở một đợt tuyển mới trước, rồi mới chép câu hỏi sang được nhé.'}
             </p>
+            {!target && failed && (
+              <p role="alert" className="admin-note admin-note-red mt-2 flex flex-wrap items-center gap-2">
+                Tụi mình chưa tìm được đợt để chép câu hỏi sang.
+                <Button
+                  type="button"
+                  variant="outline"
+                  onClick={() => {
+                    open.reload()
+                    draft.reload()
+                  }}
+                >
+                  Thử lại
+                </Button>
+              </p>
+            )}
           </>
         )}
         {problem && (

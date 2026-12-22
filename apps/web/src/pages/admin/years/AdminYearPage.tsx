@@ -16,7 +16,6 @@ import { useToast } from '../../../hooks/useToast'
 import { api, ApiError } from '../../../lib/api'
 import { yearLabel } from '../../../lib/clubYear'
 import { formatDate } from '../../../lib/format'
-import { adminPageReady } from '../../../lib/menu'
 import { documentHref, type PaperKind, positionLabel, type StatValue, type YearDetail, type YearDocument, yearOptions, type YearProgram } from './types'
 
 const PAPER_LABELS: Record<PaperKind, string> = { PLAN: 'Kế hoạch', PROPOSAL: 'Tờ trình', ROOM: 'Phiếu đăng ký phòng', BUDGET: 'Dự trù kinh phí', REPORT: 'Báo cáo' }
@@ -159,7 +158,6 @@ function MembersModal({ year, onClose }: { year: number; onClose: () => void }) 
 function YearNotice({ year, sparse, onReopen, onLock }: { year: YearDetail; sparse: boolean; onReopen: () => void; onLock: () => void }) {
   const locked = !!year.lockedAt
   const reopened = !locked && year.status === 'CLOSED'
-  const canImport = sparse && adminPageReady('/admin/years/import')
   if (!sparse && !locked && !reopened) return null
   return (
     <>
@@ -181,7 +179,7 @@ function YearNotice({ year, sparse, onReopen, onLock }: { year: YearDetail; spar
           )}
         </span>
       </p>
-      {locked && !canImport && (
+      {locked && !sparse && (
         <Button type="button" variant="outline" onClick={onReopen}>
           <Icon name="lock_open" className="text-[20px]" />
           Mở lại
@@ -193,7 +191,7 @@ function YearNotice({ year, sparse, onReopen, onLock }: { year: YearDetail; spar
           Khóa lại
         </Button>
       )}
-      {canImport && (
+      {sparse && (
         <Link to={`/admin/years/import?year=${year.year}`} className={buttonClass()}>
           <Icon name="edit" className="text-[20px]" />
           Bổ sung
@@ -388,6 +386,12 @@ export function AdminYearPage() {
                       </li>
                     ))}
                   </ul>
+                  {year.handover && (
+                    <Link to={`/admin/years/${year.year}/handover`} className={buttonClass('outline', 'my-1.5')}>
+                      <Icon name="swap_horiz" className="text-[20px]" />
+                      {year.handover === 'DONE' ? 'Xem bàn giao' : 'Mở bàn giao'}
+                    </Link>
+                  )}
                 </section>
                 <section className="admin-panel px-4 py-2.5">
                   <h2 className="mb-1.5 font-display text-[20px] font-bold">Giấy tờ của năm</h2>

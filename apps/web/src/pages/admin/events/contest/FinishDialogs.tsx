@@ -116,7 +116,7 @@ export function PublishDialog({ event, results, onClose, onPick, onDone }: Publi
               <b className="min-w-0 flex-1 leading-[1.4]">
                 Giải {prize.name} {count === 0 ? 'hiện chưa có người đạt giải.' : `mới chọn ${count} trên ${prize.quantity} người.`}
               </b>
-              <Button type="button" variant="text" className="shrink-0" onClick={() => onPick(prize)}>
+              <Button type="button" variant="text" className="shrink-0" disabled={pending} onClick={() => onPick(prize)}>
                 Chọn giải
               </Button>
             </div>

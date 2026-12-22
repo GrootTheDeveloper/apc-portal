@@ -503,8 +503,8 @@ describe('POST /portal/events/:id/registrations', () => {
     // PUBLISHED đã qua thời điểm diễn ra mà registrationClosesAt để trống vẫn bị chặn (cùng phép kiểm với tác vụ event-end)
     const pastEnd = await createEventFixture({ suffix: 'reg-past-end', audience: 'CLUB', startInHours: -3, durationHours: 1 })
 
-    expect((await postRegister('memberA', notOpen.id)).json().message).toContain('chưa mở đăng ký')
-    expect((await postRegister('memberA', closed.id)).json().message).toContain('hết thời hạn đăng ký')
+    expect((await postRegister('memberA', notOpen.id)).json().message).toContain('chưa mở giữ chỗ')
+    expect((await postRegister('memberA', closed.id)).json().message).toContain('ngừng nhận giữ chỗ')
     expect((await postRegister('memberA', cancelled.id)).json().message).toContain('đã bị hủy')
     expect((await postRegister('memberA', ended.id)).json().message).toContain('đã kết thúc')
     expect((await postRegister('memberA', pastEnd.id)).json().message).toContain('đã diễn ra')

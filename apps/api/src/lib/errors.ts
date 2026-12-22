@@ -56,7 +56,7 @@ export function zodMessage(issue: z.core.$ZodRawIssue): string {
       if (issue.origin === 'string') return `Phần này dài tối đa ${issue.maximum} ký tự, bạn viết gọn lại nhé.`
       if (issue.origin === 'array' || issue.origin === 'set') return `Bạn chọn tối đa ${issue.maximum} mục nhé.`
       if (issue.origin === 'date') return 'Ngày giờ này muộn quá, bạn chọn sớm hơn nhé.'
-      return `Số này cần ${issue.inclusive === false ? 'nhỏ hơn' : 'không quá'} ${issue.maximum}.`
+      return `Số này ${issue.inclusive === false ? 'cần nhỏ hơn' : 'tối đa là'} ${issue.maximum}.`
     case 'invalid_value':
       return 'Lựa chọn này không có trong danh sách, bạn chọn lại nhé.'
     case 'invalid_union':

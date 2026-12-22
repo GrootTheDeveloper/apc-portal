@@ -259,6 +259,16 @@ describe('điểm và giải', () => {
     expect(removed.body.prizes).toHaveLength(3)
     expect((await call('manager', 'PATCH', `${url}/prizes/${extra.id}`, { name: 'Khác' })).status).toBe(404)
   })
+
+  it('bỏ hết giải thì không hiện lại ba giải gợi ý; người đã hủy không giữ suất', async () => {
+    const { people, url, score } = await finishedContest()
+    const { body } = await score('final', [30, 20, 10])
+    const [first, ...others] = body.prizes as { id: string }[]
+    await call('manager', 'PUT', `${url}/prizes/${first!.id}/winners`, { registrationIds: [people[0].id] })
+    await db.eventRegistration.update({ where: { id: people[0].id }, data: { status: 'CANCELLED' } })
+    for (const { id } of [first!, ...others]) expect((await call('manager', 'PATCH', `${url}/prizes/${id}`, { archived: true })).status).toBe(200)
+    expect((await call('manager', 'GET', `${url}/results`)).body.prizes).toEqual([])
+  })
 })
 
 describe('báo kết quả và cấp giấy', () => {
@@ -361,7 +371,9 @@ describe('đăng ký dự thi', () => {
     expect((await update({ code: 'SAIMA2345678' })).status).toBe(404)
     await db.event.update({ where: { id: event.id }, data: { registrationClosesAt: new Date(Date.now() - HOUR) } })
     expect((await update()).status).toBe(409)
-    await db.event.update({ where: { id: event.id }, data: { registrationClosesAt: null } })
+    await db.event.update({ where: { id: event.id }, data: { postponedAt: new Date() } })
+    expect((await update()).status).toBe(200)
+    await db.event.update({ where: { id: event.id }, data: { registrationClosesAt: null, postponedAt: null } })
     await call(null, 'POST', '/public/event-registrations/cancel', key)
     expect((await update()).status).toBe(409)
     // Đăng ký lại dùng tài khoản đã cấp, lời đồng ý cũ không kéo theo.

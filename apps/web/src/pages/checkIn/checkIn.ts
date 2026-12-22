@@ -42,6 +42,28 @@ export function keptCode(): string | null {
   }
 }
 
+const EVENT_KEY = 'apc-check-in-event'
+
+/** Nhớ buổi vừa tra được bằng mã này: chốt xong thì mã bị xóa, còn id buổi thì quét lại vẫn báo đúng là đã chốt. */
+export function keepEvent(code: string, eventId: string) {
+  try {
+    sessionStorage.setItem(EVENT_KEY, `${code}:${eventId}`)
+  } catch {
+    // Không nhớ được thì lần quét sau chỉ báo mã chưa khớp.
+  }
+}
+
+/** Phần gửi đi để tra buổi theo mã. */
+export function lookupBody(code: string | null): { code: string | null; eventId?: string } {
+  try {
+    const [keptFor, eventId] = (sessionStorage.getItem(EVENT_KEY) ?? '').split(':')
+    if (code && keptFor === code && eventId) return { code, eventId }
+  } catch {
+    // Tra bằng mã là đủ.
+  }
+  return { code }
+}
+
 /** "Phòng 502, bắt đầu lúc 19:00" */
 export function placeLine({ location, isOnline, startAt }: CheckInEvent): string {
   const place = location ?? (isOnline ? 'Online' : null)

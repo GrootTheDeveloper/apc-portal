@@ -22,6 +22,8 @@ export type Line = {
 export type PaperKey = 'minutes' | 'proposal' | 'decision'
 export type Handover = {
   year: number
+  /** năm học đang chạy */
+  current: number
   status: 'DRAFT' | 'SCHEDULED' | 'DONE'
   effectiveAt: string
   opensAt: string

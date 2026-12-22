@@ -175,7 +175,7 @@ test('đổi ảnh đại diện xong thì ảnh trên thanh đầu đổi theo,
 test('đăng xuất: còn phần chưa lưu thì hỏi trước, máy chủ lỗi thì ở lại và báo', async ({ page }) => {
   await loginAsAdmin(page, 'board')
   await page.goto('/admin/content/posts/new')
-  const mission = page.getByLabel('Tiêu đề').first()
+  const mission = page.getByRole('textbox', { name: 'Tiêu đề' }).first()
   await mission.fill('Đang gõ dở')
   const account = page.locator('.account-menu')
   const logout = async () => {

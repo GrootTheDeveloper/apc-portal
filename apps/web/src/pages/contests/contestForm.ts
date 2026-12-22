@@ -27,7 +27,7 @@ export function contestErrors(values: ContestValues, withEmail: boolean): Record
     cohort: !values.cohort && 'Bạn chọn khóa của mình nhé.',
     faculty: !facultyOf(values) && (values.faculty === OTHER_FACULTY ? 'Bạn ghi tên khoa đang học nhé.' : 'Bạn chọn khoa đang học nhé.'),
     email: withEmail && schoolEmailProblem(values.email)?.message,
-    phoneNumber: !zaloLink(values.phoneNumber) && 'Số Zalo gồm 10 chữ số, bắt đầu bằng số 0. Bạn xem lại giúp tụi mình nhé. Bạn xem lại giúp tụi mình nhé.',
+    phoneNumber: !zaloLink(values.phoneNumber) && 'Số Zalo gồm 10 chữ số, bắt đầu bằng số 0. Bạn xem lại giúp tụi mình nhé.',
   }
   return Object.fromEntries(Object.entries(problems).flatMap(([name, message]) => (message ? [[name, [message]]] : [])))
 }

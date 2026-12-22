@@ -12,7 +12,7 @@ import { fieldError } from '../auth/password-policy.js'
 import { type AuthUser, currentUser } from '../auth/rbac.js'
 import { createExport, type ExportsContext } from '../exports/service.js'
 import { notify } from '../notices/notify.js'
-import { documentSelect, lockYear, toDocument, yearParam } from '../years/clubYears.js'
+import { currentYear, documentSelect, lockYear, toDocument, yearParam } from '../years/clubYears.js'
 import { sameVersion } from '../years/reports.service.js'
 import { draftLines, hasLeft, itemSelect, keyOf, type Line, toPerson } from './lines.js'
 import { settleHandover } from './settle.js'
@@ -60,7 +60,8 @@ const toLine = (item: Prisma.HandoverItemGetPayload<{ select: typeof itemSelect 
 
 export async function getHandover(request: FastifyRequest, now = new Date()) {
   const year = yearParam(request.params)
-  const [row, clubYear, people, unseated] = await Promise.all([
+  const [current, row, clubYear, people, unseated] = await Promise.all([
+    currentYear(db, now),
     db.handover.findUnique({ where: { year }, select: handoverSelect }),
     db.clubYear.findUnique({ where: { startYear: year }, select: { advisors: true, lockedAt: true } }),
     db.user.findMany({ where: receiverWhere, select: { id: true, fullName: true, avatarUrl: true, department: { select: { name: true } } }, orderBy: [{ fullName: 'asc' }, { id: 'asc' }] }),
@@ -71,6 +72,7 @@ export async function getHandover(request: FastifyRequest, now = new Date()) {
   const lines = draft ? (await draftLines(db, year, row?.items ?? [], now)).map((line) => ({ ...line, acceptedAt: null })) : row.items.map(toLine)
   return {
     year,
+    current,
     status: row?.status ?? 'DRAFT',
     effectiveAt: row?.effectiveAt ?? termYearRange(year).from,
     opensAt: opensAt(year),
@@ -178,6 +180,8 @@ async function updateScheduled(tx: Tx, request: FastifyRequest, handover: Prisma
   const year = yearParam(request.params)
   const changed: string[] = []
   const receivers: string[] = []
+  let ownRole = false
+  let rolesMoved = false
   const next = handover.items.map((item) => ({ ...item }))
   for (const input of items) {
     const item = next.find((row) => keyOf(row) === input.key)
@@ -188,6 +192,10 @@ async function updateScheduled(tx: Tx, request: FastifyRequest, handover: Prisma
     if (reassign) {
       item.toUser = await tx.user.findUniqueOrThrow({ where: { id: input.toUserId! }, select: { id: true, fullName: true, avatarUrl: true } })
       receivers.push(input.toUserId!)
+      if (item.kind === 'ROLE') {
+        rolesMoved = true
+        ownRole ||= input.toUserId === currentUser(request).id
+      }
     }
     await tx.handoverItem.update({
       where: { id: item.id },
@@ -199,8 +207,10 @@ async function updateScheduled(tx: Tx, request: FastifyRequest, handover: Prisma
     })
     changed.push(input.key)
   }
+  // Người khác đã giao vai cho mình từ lúc lên lịch thì vẫn sửa được các dòng còn lại.
+  if (ownRole) throw forbidden(OWN_ROLE)
+  if (rolesMoved) await assertRoles(tx, next.map(toLine))
   if (receivers.length > 0) {
-    await assertRoles(tx, request, next.map(toLine))
     await notify(tx, { type: 'HANDOVER_ASSIGNED', refId: handover.id, userIds: receivers, actorId: currentUser(request).id })
   }
   await record(request, tx, year, 'HANDOVER_UPDATE', { changed })
@@ -209,12 +219,11 @@ async function updateScheduled(tx: Tx, request: FastifyRequest, handover: Prisma
 /** Đồ và việc vẫn do người cũ giữ tiếp thì không cần bấm nhận. Vai thì luôn cần, vì nhận tiếp là thêm một nhiệm kỳ. */
 const sameHands = (item: { kind: string; fromUser: { id: string } | null; toUser: { id: string } | null }) => item.kind !== 'ROLE' && item.fromUser !== null && item.fromUser.id === item.toUser?.id
 
-/** Các luật về vai trước khi lên lịch: RP-05 (không tự giao cho mình), BR-21 (không giữ cả Ban Chủ nhiệm lẫn kỹ thuật), mỗi bạn một ghế, đủ 2 người. */
-async function assertRoles(tx: Tx, request: FastifyRequest, lines: Line[]) {
+const OWN_ROLE = 'Bạn có tên trong phần Người mới, mà không ai tự giao vai cho chính mình được. Bạn nhờ một bạn khác trong Ban Chủ nhiệm làm giúp nhé.'
+
+/** Các luật về bộ vai mới: BR-21 (không giữ cả Ban Chủ nhiệm lẫn kỹ thuật), mỗi bạn một ghế, đủ 2 người. */
+async function assertRoles(tx: Tx, lines: Line[]) {
   const roles = lines.filter((line) => line.kind === 'ROLE' && line.to)
-  if (roles.some((line) => line.to!.id === currentUser(request).id)) {
-    throw forbidden('Bạn có tên trong phần Người mới, mà không ai tự giao vai cho chính mình được. Bạn nhờ một bạn khác trong Ban Chủ nhiệm lên lịch giúp nhé.')
-  }
   const board = roles.filter((line) => line.role === 'BOARD').map((line) => line.to!)
   const twice = board.find((person, index) => board.findIndex(({ id }) => id === person.id) !== index)
   if (twice) throw conflict(`${twice.fullName} đang được chọn cho hai chức danh trong Ban Chủ nhiệm. Mỗi bạn chỉ giữ một chức danh thôi nhé.`)
@@ -247,7 +256,9 @@ export async function scheduleHandover(request: FastifyRequest, now = new Date()
     if (now < opensAt(year)) throw conflict(`Từ ngày 01/10/${year} bạn mới lên lịch được. Từ giờ tới lúc đó bạn cứ soạn dần nhé.`)
     if (now >= termYearRange(year).to) throw conflict('Nhiệm kỳ này đã qua rồi nên không lên lịch bàn giao được nữa.')
     const lines = await draftLines(tx, year, found.items, now)
-    await assertRoles(tx, request, lines)
+    // RP-05: không ai tự giao vai cho mình.
+    if (lines.some((line) => line.kind === 'ROLE' && line.to?.id === currentUser(request).id)) throw forbidden(OWN_ROLE)
+    await assertRoles(tx, lines)
     await checkReceivers(tx, lines.map((line) => ({ key: line.key, toUserId: line.to?.id ?? null })))
 
     // Việc đã xong từ lúc soạn thì không còn trong danh sách, bỏ dòng cũ đi rồi ghi lại đủ mọi dòng.

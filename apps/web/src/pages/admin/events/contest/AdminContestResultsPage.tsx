@@ -45,12 +45,13 @@ export function AdminContestResultsPage() {
   const scored = !!results && results.standings.length > 0
   const finalScored = !!results?.scoredRounds.includes('FINAL')
   const moment = !results ? undefined : results.publishedAt ? 'Đã báo kết quả' : finalScored ? 'Đã thi xong' : scored ? 'Đã có điểm sơ loại' : 'Chưa có điểm'
-  // Báo rồi thì điểm và giải chỉ Ban Chủ nhiệm sửa; buổi đã cất thì không ai sửa.
-  const editable = !!results && (info?.status === 'PUBLISHED' || info?.status === 'ENDED') && (!results.publishedAt || isBoard)
+  // Báo rồi thì điểm và giải chỉ Ban Chủ nhiệm sửa; cuộc thi nháp, đã hủy hay đã lưu trữ thì không ai sửa, báo hay cấp giấy.
+  const alive = info?.status === 'PUBLISHED' || info?.status === 'ENDED'
+  const editable = !!results && alive && (!results.publishedAt || isBoard)
 
   return (
     <main>
-      <EventTabHead id={id} onChanged={reload} moment={moment} />
+      <EventTabHead id={id} event={info} reload={reload} moment={moment} />
       <AsyncState loading={event.loading || list.loading} error={list.error ?? event.error} empty={false} refreshing={list.refreshing} onRetry={reload}>
         {results && info && (
           <div className="grid grid-cols-[minmax(0,1fr)] items-start gap-5 lg:grid-cols-[minmax(0,1fr)_330px]">
@@ -93,8 +94,8 @@ export function AdminContestResultsPage() {
                   </Button>
                 )}
               </Step>
-              <PublishStep results={results} isBoard={isBoard} ready={finalScored} onOpen={() => setDialog({ kind: 'publish' })} />
-              <PapersStep results={results} isBoard={isBoard} ready={finalScored} onOpen={() => setDialog({ kind: 'papers' })} />
+              <PublishStep results={results} isBoard={isBoard} alive={alive} ready={finalScored} onOpen={() => setDialog({ kind: 'publish' })} />
+              <PapersStep results={results} isBoard={isBoard} alive={alive} ready={finalScored} onOpen={() => setDialog({ kind: 'papers' })} />
             </div>
 
             {dialog?.kind === 'scores' && (
@@ -158,7 +159,10 @@ function StepButton({ icon, label, enabled, main = false, onClick }: { icon: str
 
 const note = 'text-[14.5px] text-muted'
 
-function PublishStep({ results, isBoard, ready, onOpen }: { results: Results; isBoard: boolean; ready: boolean; onOpen: () => void }) {
+type StepProps = { results: Results; isBoard: boolean; alive: boolean; ready: boolean; onOpen: () => void }
+const NOT_ALIVE = 'Cuộc thi đang là bản nháp, đã hủy hoặc đã lưu trữ nên chưa làm được bước này.'
+
+function PublishStep({ results, isBoard, alive, ready, onOpen }: StepProps) {
   const open = results.prizes.reduce((sum, prize) => sum + (winnersOf(results, prize).length < prize.quantity ? 1 : 0), 0)
   const picked = results.standings.some(({ prizeId }) => prizeId)
   if (results.publishedAt)
@@ -168,19 +172,19 @@ function PublishStep({ results, isBoard, ready, onOpen }: { results: Results; is
         <StepButton icon="content_copy" label="Chép tin cho nhóm" enabled onClick={onOpen} />
       </Step>
     )
-  const enabled = ready && picked && isBoard
+  const enabled = alive && ready && picked && isBoard
   return (
     <Step title="3. Báo kết quả">
       {enabled && <p className={`mb-2.5 ${note}`}>{open > 0 ? `Hiện còn ${open} giải chưa chọn đủ, hộp báo kết quả sẽ nhắc bạn.` : 'Các giải đã chọn đủ, bạn có thể báo kết quả rồi.'}</p>}
       <StepButton icon="campaign" label="Báo kết quả" main enabled={enabled} onClick={onOpen} />
-      {!enabled && <p className={`mt-1.5 ${note}`}>{ready && picked ? 'Ban Chủ nhiệm sẽ báo kết quả. Bạn nhắn các bạn ấy khi đã chọn giải xong nhé.' : 'Khi đã có điểm và chọn giải, bạn có thể báo kết quả.'}</p>}
+      {!enabled && <p className={`mt-1.5 ${note}`}>{!alive ? NOT_ALIVE : ready && picked ? 'Ban Chủ nhiệm sẽ báo kết quả. Bạn nhắn các bạn ấy khi đã chọn giải xong nhé.' : 'Khi đã có điểm và chọn giải, bạn có thể báo kết quả.'}</p>}
     </Step>
   )
 }
 
-function PapersStep({ results, isBoard, ready, onOpen }: { results: Results; isBoard: boolean; ready: boolean; onOpen: () => void }) {
+function PapersStep({ results, isBoard, alive, ready, onOpen }: StepProps) {
   const { prizes, participation, issued } = results.papers
-  const enabled = ready && isBoard && prizes + participation > 0
+  const enabled = alive && ready && isBoard && prizes + participation > 0
   return (
     <Step title="4. Cấp giấy">
       {enabled && (
@@ -191,7 +195,7 @@ function PapersStep({ results, isBoard, ready, onOpen }: { results: Results; isB
         </p>
       )}
       <StepButton icon="description" label={issued > 0 ? 'Cấp lại giấy' : 'Cấp giấy'} enabled={enabled} onClick={onOpen} />
-      {!enabled && <p className={`mt-1.5 ${note}`}>{ready ? (isBoard ? 'Chưa có bạn nào thi đủ các vòng.' : issued > 0 ? `Đã cấp ${issued} giấy.` : 'Ban Chủ nhiệm sẽ cấp giấy cho các bạn.') : 'Khi đã có điểm, bạn có thể cấp giấy.'}</p>}
+      {!enabled && <p className={`mt-1.5 ${note}`}>{!alive ? NOT_ALIVE : ready ? (isBoard ? 'Chưa có bạn nào thi đủ các vòng.' : issued > 0 ? `Đã cấp ${issued} giấy.` : 'Ban Chủ nhiệm sẽ cấp giấy cho các bạn.') : 'Khi đã có điểm, bạn có thể cấp giấy.'}</p>}
     </Step>
   )
 }

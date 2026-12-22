@@ -710,9 +710,10 @@ export async function updateContestRegistration(rawInput: unknown) {
 
     const current = await tx.eventRegistration.findUniqueOrThrow({ where: { id: found.id }, select: { id: true, status: true, judgeAccount: true, event: { select: eventWindowSelect } } })
     if (current.status !== 'REGISTERED') throw conflict('Đăng ký này đã được hủy nên không sửa được nữa. Nếu muốn thi, bạn đăng ký lại nhé.')
-    const { status, endAt, registrationClosesAt } = current.event
+    const { status, postponedAt, endAt, registrationClosesAt } = current.event
     const now = new Date()
-    if (status !== 'PUBLISHED' || endAt < now || (registrationClosesAt && registrationClosesAt < now)) {
+    // Đang hoãn thì hạn cũ không còn nghĩa, như lúc hủy chỗ.
+    if (status !== 'PUBLISHED' || (!postponedAt && (endAt < now || (registrationClosesAt && registrationClosesAt < now)))) {
       throw conflict('Đã hết hạn sửa thông tin. Nếu cần đổi, bạn nhắn fanpage để tụi mình sửa giúp nhé.')
     }
     const updated = await tx.eventRegistration.update({ where: { id: found.id }, data: await contestantData(tx, found.eventId, input, current), select: guestSummarySelect })

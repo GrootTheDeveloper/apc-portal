@@ -202,6 +202,8 @@ describe('thành viên tự điểm danh', () => {
     const late = await call('member', 'POST', '/portal/check-in', { code: closed.code, eventId: closed.id })
     expect(late).toMatchObject({ status: 409, body: { reason: 'finalized', eventId: closed.id } })
     expect(await mine(closed.id, 'member')).toBeNull()
+    // Quét lại sau khi chốt: máy còn nhớ id buổi nên vẫn được báo là đã chốt.
+    expect(await call('member', 'POST', '/portal/check-in/lookup', { code: closed.code, eventId: closed.id })).toMatchObject({ status: 409, body: { reason: 'finalized' } })
 
     expect((await call('member', 'POST', '/portal/check-in', { code: '12 456' })).status).toBe(422)
   })

@@ -154,13 +154,13 @@ export async function updateContestant(request: FastifyRequest, eventId: string,
 /** Bảng xếp hạng, giải và những việc còn lại sau cuộc thi. */
 export async function getResults(eventId: string) {
   const contest = await findContest(db, eventId)
-  const [people, prizes, issuedCount] = await Promise.all([
+  const [people, savedPrizes, issuedCount] = await Promise.all([
     db.eventRegistration.findMany({
       where: registered(eventId),
       orderBy: { registeredAt: 'asc' },
       select: { ...standingSelect, prizeId: true, guestFullName: true, guestStudentId: true, guestCohort: true, guestSchool: true, user: { select: { fullName: true, studentId: true, cohort: true } } },
     }),
-    db.eventPrize.findMany({ where: { eventId, archivedAt: null }, orderBy: [{ order: 'asc' }, { id: 'asc' }], select: { id: true, name: true, quantity: true } }),
+    db.eventPrize.findMany({ where: { eventId }, orderBy: [{ order: 'asc' }, { id: 'asc' }], select: { id: true, name: true, quantity: true, archivedAt: true } }),
     db.certificate.count({ where: { kind: 'CONTEST', revokedAt: null, registration: { eventId } } }),
   ])
   const hasQualifier = contest.qualifierStartAt !== null
@@ -173,7 +173,7 @@ export async function getResults(eventId: string) {
     publishedAt: contest.resultsPublishedAt,
     papers: { prizes: finished.filter(({ prizeId }) => prizeId).length, participation: finished.filter(({ prizeId }) => !prizeId).length, issued: issuedCount },
     // Chưa ai đặt giải thì gợi ý ba giải quen thuộc; ba dòng này chỉ được lưu khi nhập điểm lần đầu.
-    prizes: prizes.length > 0 ? prizes : DEFAULT_PRIZES.map((name) => ({ id: null, name, quantity: 1 })),
+    prizes: savedPrizes.length > 0 ? savedPrizes.filter(({ archivedAt }) => !archivedAt).map(({ id, name, quantity }) => ({ id, name, quantity })) : DEFAULT_PRIZES.map((name) => ({ id: null, name, quantity: 1 })),
     standings: standings.map((row) => ({
       id: row.id,
       fullName: row.user?.fullName ?? row.guestFullName ?? 'Khách',
@@ -269,7 +269,7 @@ export async function createPrize(request: FastifyRequest, eventId: string, rawB
 }
 
 async function findPrize(tx: Prisma.TransactionClient, eventId: string, prizeId: string) {
-  const prize = await tx.eventPrize.findFirst({ where: { id: prizeId, eventId, archivedAt: null }, select: { id: true, quantity: true, _count: { select: { winners: true } } } })
+  const prize = await tx.eventPrize.findFirst({ where: { id: prizeId, eventId, archivedAt: null }, select: { id: true, quantity: true, _count: { select: { winners: { where: { status: 'REGISTERED' } } } } } })
   if (!prize) throw notFound('Giải này không còn nữa. Bạn tải lại trang giúp nhé.')
   return prize
 }

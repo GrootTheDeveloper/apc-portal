@@ -23,7 +23,7 @@ const httpUrl = z
     } catch {
       return false
     }
-  }, 'Link này chưa đúng, link cần bắt đầu bằng http:// hoặc https:// bạn nhé.')
+  }, { error: 'Link này chưa đúng, link cần bắt đầu bằng http:// hoặc https:// bạn nhé.', abort: true })
 /** Link của ban: dán thiếu https:// thì tự thêm, để trống thì xóa. */
 const departmentLink = z
   .string()

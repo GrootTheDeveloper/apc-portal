@@ -330,6 +330,14 @@ describe('ra trường', () => {
     for (const url of ['/portal/feed', '/portal/me/home', '/portal/members', '/portal/documents', '/portal/department', '/portal/events', '/portal/notifications', '/admin/members/counts']) expect((await call('GET', url, token)).statusCode, url).toBe(403)
   }, 30_000)
 
+  it('đang tạm nghỉ vẫn ra trường được, đã ra trường rồi thì 409', async () => {
+    const { id } = await person()
+    expect((await pause(id)).statusCode).toBe(200)
+    expect((await change(id, { action: 'GRADUATE', effectiveOn: dayFromNow(0) })).statusCode).toBe(200)
+    expect(await statusOf(id)).toBe('ALUMNI')
+    expect((await change(id, { action: 'GRADUATE', effectiveOn: dayFromNow(0) })).statusCode).toBe(409)
+  })
+
   it('hẹn ngày ra trường: thiếu người nhận báo ngay; đủ thì chưa giao gì cho tới ngày đó', async () => {
     const target = await person({ role: 'DEPARTMENT_MANAGER' })
     const payload = { action: 'GRADUATE', effectiveOn: dayFromNow(20) }

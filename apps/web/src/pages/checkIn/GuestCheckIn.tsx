@@ -1,4 +1,4 @@
-import { type FormEvent, type InputHTMLAttributes, useMemo, useState } from 'react'
+import { type FormEvent, type InputHTMLAttributes, useEffect, useMemo, useState } from 'react'
 import { Link } from 'react-router-dom'
 
 import { AsyncState } from '../../components/AsyncState'
@@ -17,7 +17,7 @@ import { formatCode, formatTime } from '../../lib/format'
 import { loginUrl } from '../../lib/returnTo'
 import { authLinkClass } from '../auth/authClass'
 import { AuthScreen, FormAlert } from '../auth/AuthScreen'
-import { type CheckInEvent, type GuestResult, isCodeError, keepCode, keptCode } from './checkIn'
+import { type CheckInEvent, type GuestResult, isCodeError, keepCode, keepEvent, keptCode, lookupBody } from './checkIn'
 import { Blocked, BlueScreen, CodeEntry, Offline, StepTitle } from './screens'
 
 const KINDS = [
@@ -48,8 +48,12 @@ export function GuestCheckIn() {
   const [asking, setAsking] = useState(false)
   const [done, setDone] = useState<Done | null>(null)
   const [blocked, setBlocked] = useState<ApiError | null>(null)
-  const options = useMemo(() => ({ body: { code } }), [code])
+  const options = useMemo(() => ({ body: lookupBody(code) }), [code])
   const lookup = useApi<{ event: CheckInEvent }>(code ? '/public/check-ins/lookup' : null, options)
+  const foundId = lookup.data?.event.id
+  useEffect(() => {
+    if (code && foundId) keepEvent(code, foundId)
+  }, [code, foundId])
 
   if (done) return <GuestPresent result={done} />
 

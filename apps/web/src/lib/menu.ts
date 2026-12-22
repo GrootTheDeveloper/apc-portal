@@ -1,6 +1,7 @@
 import type { ComponentType } from 'react'
+import { matchPath } from 'react-router-dom'
 
-import { hasAnyRole, type Me, type Role } from './auth'
+import { hasAnyRole, type Me, portalHome, type Role } from './auth'
 
 // Menu portal và quản trị — MỘT chỗ khai báo cho cả menu lẫn route (A3).
 // Thêm trang: thêm một phần tử vào nhóm phù hợp. Router (src/routes.tsx) tự tạo route, tự chặn theo `roles`,
@@ -944,6 +945,13 @@ export function menuPages(menu: readonly MenuGroup[]) {
 export const adminPageReady = (to: string) => menuPages(ADMIN_MENU).some(({ page }) => page.to === to && !!page.page)
 
 const alumniPages = new Set(menuPages(PORTAL_MENU).flatMap(({ page }) => (page.alumni ? [page.to] : [])))
+
+/** Trang mở ra sau khi đăng nhập: cựu thành viên định vào trang không còn mở được thì về trang của mình. */
+export function landingPage(user: Me | null, returnTo: string): string {
+  const pathname = returnTo.split(/[?#]/, 1)[0]!
+  if (!user?.alumni || !(isUnder(pathname, '/portal') || isUnder(pathname, '/admin'))) return returnTo
+  return [...alumniPages].some((pattern) => matchPath(pattern, pathname)) ? returnTo : portalHome(user)
+}
 
 /** Menu dưới tên của một người: cựu thành viên chỉ còn các trang riêng của mình. */
 export const portalAccount = (user: Me | null) => (user?.alumni ? PORTAL_ACCOUNT.filter((link) => alumniPages.has(link.to)) : PORTAL_ACCOUNT)

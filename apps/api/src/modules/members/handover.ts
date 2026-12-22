@@ -23,7 +23,7 @@ const ledEvents = (userId: string, now: Date) =>
 const keptContacts = (userId: string) => ({ keeperId: userId, mergedIntoId: null }) satisfies Prisma.ContactWhereInput
 
 /** Vai, việc chưa xong, buổi sắp tới đang phụ trách, đồ chung và mối liên hệ, mỗi thứ một dòng để chọn người nhận. */
-export async function heldThings(client: Tx, userId: string, now: Date) {
+async function heldThings(client: Tx, userId: string, now: Date) {
   const [roles, assets, tasks, events, contacts] = await Promise.all([
     client.userRole.findMany({
       // Vai trưởng của ban đã lưu trữ thì không giao cho ai được nữa, chỉ thôi vai.
@@ -105,6 +105,11 @@ export async function handOver(tx: Tx, actor: HandoverActor, userId: string, to:
   // Không còn kèm ai, không còn là người dự phòng của món nào.
   await tx.user.updateMany({ where: { mentorId: userId }, data: { mentorId: null } })
   await tx.sharedAsset.updateMany({ where: { backupId: userId }, data: { backupId: null } })
+  // Phần của nhiệm kỳ sau đã nhận nhưng chưa tới ngày: mở lại để Ban Chủ nhiệm chọn người khác.
+  await tx.handoverItem.updateMany({
+    where: { toUserId: userId, kind: { in: ['ROLE', 'TASK'] }, acceptedAt: { not: null }, userRoleId: null, roleDecisionId: null, handover: { status: 'SCHEDULED' } },
+    data: { acceptedAt: null },
+  })
   return held.length
 }
 

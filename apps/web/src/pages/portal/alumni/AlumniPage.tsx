@@ -111,6 +111,7 @@ function Answers({ initial }: { initial: Alumni }) {
                   key={String(keep)}
                   type="button"
                   aria-pressed={form.keep === keep}
+                  disabled={pending}
                   onClick={() => set({ keep })}
                   className={`min-h-[52px] rounded-[13px] px-2 text-[16px] font-extrabold ${form.keep === keep ? 'bg-apc-blue text-paper' : 'bg-paper hover:bg-apc-blue-pale'}`}
                 >
@@ -154,7 +155,7 @@ function Answers({ initial }: { initial: Alumni }) {
   if (step === 'contact')
     return (
       <>
-        <button type="button" onClick={() => setStep('ask')} className="inline-flex min-h-11 items-center gap-1.5 font-extrabold text-apc-blue">
+        <button type="button" disabled={pending} onClick={() => setStep('ask')} className="inline-flex min-h-11 items-center gap-1.5 font-extrabold text-apc-blue">
           <Icon name="arrow_back" className="text-[20px]" />
           Quay lại
         </button>

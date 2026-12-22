@@ -6,6 +6,7 @@ import { PasswordField } from '../../../components/PasswordField'
 import { useAuth } from '../../../hooks/useAuth'
 import { api } from '../../../lib/api'
 import type { Me } from '../../../lib/auth'
+import { landingPage } from '../../../lib/menu'
 import { authLinkClass, authTitleClass } from '../authClass'
 import { AuthScreen } from '../AuthScreen'
 import { Continue } from '../Continue'
@@ -19,7 +20,7 @@ import { RecoveryCodes } from './RecoveryCodes'
  */
 export function RecoveryCodesPage() {
   const { user, setMe } = useAuth()
-  const returnTo = useReturnTo()
+  const returnTo = landingPage(user, useReturnTo())
   /** bật xong 2 bước mà chưa kịp thấy bộ mã đầu tiên */
   const missed = (useLocation().state as { missed?: boolean } | null)?.missed
   const errors = useAuthErrors()

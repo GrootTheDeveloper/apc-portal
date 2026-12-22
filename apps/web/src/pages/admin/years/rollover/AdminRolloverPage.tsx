@@ -17,7 +17,7 @@ import { formatDate, formatDayMonth } from '../../../../lib/format'
 import { fieldErrors } from '../../../../lib/formErrors'
 import { progressText, type Rollover, type RolloverMember, rolloverSteps, type Step } from './rollover'
 
-/** PAGE-MGT-YEAR: năm bước khép năm cũ, mở năm mới. Mỗi bước tính từ dữ liệu thật nên làm dần được. */
+/** PAGE-MGT-YEAR-07: năm bước khép năm cũ, mở năm mới. Mỗi bước tính từ dữ liệu thật nên làm dần được. */
 export function AdminRolloverPage() {
   const { data, loading, error, reload } = useApi<Rollover>('/admin/years/rollover')
   return (
@@ -281,7 +281,7 @@ function OpenYear({ data, unfinished, onLater }: { data: Rollover; unfinished: r
 
   async function openYear() {
     try {
-      await api(`/admin/years/${data.year}/rollover`, { body: Object.fromEntries(TARGETS.map(({ name }) => [name, values[name] === '' ? null : Number(values[name])])) })
+      await api(`/admin/years/${data.year}/rollover`, { body: Object.fromEntries(TARGETS.map(({ name }) => [name, values[name]!.trim() === '' ? null : Number(values[name])])) })
     } catch (caught) {
       setErrors(fieldErrors(caught))
       throw caught

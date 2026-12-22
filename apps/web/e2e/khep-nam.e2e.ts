@@ -64,7 +64,7 @@ test('sang năm mới và bàn giao: làm dở rồi quay lại vẫn còn nguy�
   const picked = await chair.inputValue()
   const note = `Lời dặn ${Date.now()}`
   await page.getByLabel('Lời dặn cho Chủ nhiệm', { exact: true }).fill(note)
-  await expect(page.getByText(/^Đã lưu/)).toBeVisible()
+  await expect(page.getByText(/Đã lưu \d\d:\d\d/)).toBeVisible()
   await page.reload()
   await expect(chair).toHaveValue(picked)
   await expect(page.getByLabel('Lời dặn cho Chủ nhiệm', { exact: true })).toHaveValue(note)

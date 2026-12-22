@@ -149,7 +149,7 @@ test('báo kết quả qua Zalo, bạn ấy nhận lời trên điện thoại, 
   await message.getByRole('link', { name: /^Nhắn Zalo/ }).click()
   expect((await chat).url()).toBe('https://zalo.me/0900000197')
   await (await chat).close()
-  await expect(message.getByText('Đã ghi lại là bạn báo rồi.')).toBeVisible()
+  await expect(message.getByText('Tụi mình đã ghi lại là bạn báo rồi', { exact: false })).toBeVisible()
   await message.getByRole('button', { name: 'Đóng' }).last().click()
   await expect(resultRow()).toContainText('Chưa trả lời')
   await expect(resultRow().getByRole('button', { name: /^Tạo tài khoản/ })).toHaveCount(0)

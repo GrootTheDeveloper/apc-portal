@@ -661,7 +661,7 @@ Cây trên thể hiện quan hệ thông tin, không cấp quyền theo quan h�
 | `PAGE-MGT-YEAR-07` | Sang năm mới | `/admin/years/rollover` | `-` | `ALL` | `FLOW-32`, `YEAR-05`, `BR-22` |
 | `PAGE-MGT-YEAR-08` | Bàn giao | `/admin/years/[startYear]/handover` | `-` | `ALL` | `FLOW-32`, `YEAR-06`, `RP-03` |
 
-Năm và học kỳ đang xem nằm ở query `?year=` và `?term=`. `[startYear]` là năm bắt đầu của năm học, ví dụ `2026`. `PAGE-MGT-YEAR-08` chỉ mở từ `PAGE-MGT-YEAR-07`. `TECH_ADMIN` không vào nhóm này; phần vai trò kỹ thuật của bàn giao đi qua `PAGE-MGT-MEM-07`.
+Năm và học kỳ đang xem nằm ở query `?year=` và `?term=`. `[startYear]` là năm bắt đầu của năm học, ví dụ `2026`. `PAGE-MGT-YEAR-08` mở từ `PAGE-MGT-YEAR-07`; đã sang năm mới thì mở từ `PAGE-MGT-YEAR-05` của năm đó. `TECH_ADMIN` không vào nhóm này; phần vai trò kỹ thuật của bàn giao đi qua `PAGE-MGT-MEM-07`.
 
 ## 9. Khu vực vận hành kỹ thuật
 

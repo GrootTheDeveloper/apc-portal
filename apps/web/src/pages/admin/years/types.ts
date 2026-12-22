@@ -65,6 +65,7 @@ export type YearDetail = {
   lockedAt: string | null
   stats: YearStats
   memberList: number | null
+  handover: 'DRAFT' | 'SCHEDULED' | 'DONE' | null
   retention: string | null
   programs: YearProgram[]
   officers: { id: string; position: OfficerPosition | null; department: Department | null; fullName: string; avatarUrl: string | null; phoneNumber: string | null }[]

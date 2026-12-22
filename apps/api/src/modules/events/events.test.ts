@@ -556,8 +556,8 @@ describe('POST /public/events/:slug/registrations', () => {
     const postponed = await createEvent({ suffix: 'reg-postponed', postponedAt: new Date() })
     const full = await createEvent({ suffix: 'reg-full', capacity: 1 })
 
-    expect((await postRegister(notOpen.slug, guestPayload('a1'))).json().message).toContain('chưa mở đăng ký')
-    expect((await postRegister(closed.slug, guestPayload('a2'))).json().message).toContain('hết thời hạn đăng ký')
+    expect((await postRegister(notOpen.slug, guestPayload('a1'))).json().message).toContain('chưa mở giữ chỗ')
+    expect((await postRegister(closed.slug, guestPayload('a2'))).json().message).toContain('ngừng nhận giữ chỗ')
     expect((await postRegister(guestsOff.slug, guestPayload('a3'))).json().message).toContain('khách ngoài APC')
     expect((await postRegister(cancelled.slug, guestPayload('a4'))).json().message).toContain('đã bị hủy')
     expect((await postRegister(ended.slug, guestPayload('a5'))).json().message).toContain('đã kết thúc')

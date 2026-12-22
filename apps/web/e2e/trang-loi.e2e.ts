@@ -72,7 +72,7 @@ test.describe('Trang lỗi (C6)', () => {
 
     reply = 'busy'
     await alert.getByRole('button', { name: 'Thử lại' }).click()
-    await expect(alert).toContainText('Thử lại sau 15 phút nhé')
+    await expect(alert).toContainText('thử lại sau 15 phút nhé')
     await expect(alert.getByRole('link', { name: /^Nhắn fanpage/ })).toHaveAttribute('href', /^https?:/)
 
     reply = 'offline'

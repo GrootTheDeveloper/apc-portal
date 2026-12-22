@@ -118,7 +118,7 @@ export function eventsRoutes(config: AppConfig, deps: { storage: FileStorage }) 
       { preHandler: [limitPerSourceIp, guestAttempts.limit] },
       guestAttempts.wrap(async (request) => setContestPublicName(request.body)),
     )
-    registerPublicContestRoutes(app)
+    registerPublicContestRoutes(app, readLimit)
 
     // ─── PORTAL: THÀNH VIÊN (E5) ───────────────────────────────────────────
     // Thành viên đã đăng nhập (requireAuth — tài khoản chờ kích hoạt bị chặn 403). Phạm vi xem lọc

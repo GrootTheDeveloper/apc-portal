@@ -92,6 +92,7 @@ test('Thiết lập: tự lưu nháp, sai ô thì báo đúng ô', async ({ page
 
 test('trưởng ban khác Truyền thông không có mục Website, vào thẳng thì bị chặn', async ({ page }) => {
   await loginAsUser(page, 'manager.a')
+  await page.waitForURL(/\/(portal|admin)/)
   await page.goto('/admin/content/posts')
   await expect(page.getByRole('navigation', { name: 'Website' }).getByRole('link', { name: 'Bài viết' })).toBeVisible()
   await expect(page.getByRole('navigation', { name: 'Website' }).getByRole('link', { name: 'Thiết lập' })).toHaveCount(0)

@@ -38,6 +38,8 @@ test('mở thẳng link chi tiết thì danh sách vẫn nằm phía sau, bấm 
   await page.goto(href!)
   await expect(page.getByRole('dialog', { name: 'Tài khoản của User member.b' })).toBeVisible()
   await page.getByRole('dialog').getByRole('button', { name: 'Đóng' }).first().click()
+  // Hộp còn mở thì ô tìm phía sau chưa nhận chữ.
+  await expect(page.getByRole('dialog')).toHaveCount(0)
   // Bảng chỉ hiện 10 dòng đầu, nên tìm lại đúng người thay vì trông vào thứ tự.
   await page.getByRole('searchbox', { name: 'Tên hoặc email' }).fill('member.b')
   await expect(link).toBeVisible()

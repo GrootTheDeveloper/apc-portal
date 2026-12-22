@@ -77,7 +77,7 @@ test('đăng nhập: báo lỗi đúng ô, hiện/ẩn mật khẩu, sang trang 
 
   await page.route('**/api/auth/login', (route) => route.abort())
   await submit(page).click()
-  await expect(page.getByRole('alert')).toContainText('Không kết nối được máy chủ')
+  await expect(page.getByRole('alert')).toContainText('chưa kết nối được máy chủ')
   await expect(submit(page)).toBeEnabled()
   await page.unroute('**/api/auth/login')
 
@@ -286,7 +286,7 @@ test('bật 2 bước xong mà mạng rớt lúc trả lời: bấm lại thì s
   await page.getByLabel('Mã 6 số').fill('482917')
   const confirm = confirmCode(page)
   await confirm.click()
-  await expect(page.getByRole('alert')).toContainText('Không kết nối được máy chủ')
+  await expect(page.getByRole('alert')).toContainText('chưa kết nối được máy chủ')
   await expect(page.getByLabel('Mã 6 số')).toHaveValue('482917')
   await confirm.click()
   await expect(page).toHaveURL(/\/account\/recovery-codes$/)

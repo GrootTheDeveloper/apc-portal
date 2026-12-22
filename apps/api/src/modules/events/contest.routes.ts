@@ -1,4 +1,4 @@
-import type { FastifyInstance, preHandlerAsyncHookHandler } from 'fastify'
+import type { FastifyInstance, preHandlerAsyncHookHandler, RouteShorthandOptions } from 'fastify'
 
 import { currentUser } from '../auth/rbac.js'
 import { getCurrentContest, getPublicContest } from './contestPublic.service.js'
@@ -16,10 +16,10 @@ import {
   updatePrize,
 } from './contest.service.js'
 
-/** Trang cuộc thi, ai cũng xem được. */
-export function registerPublicContestRoutes(app: FastifyInstance) {
-  app.get('/public/contests', async () => getCurrentContest())
-  app.get<{ Params: { slug: string } }>('/public/contests/:slug', async ({ params }) => getPublicContest(params.slug))
+/** Trang cuộc thi, ai cũng xem được. `limit`: giới hạn đọc chung với danh sách sự kiện. */
+export function registerPublicContestRoutes(app: FastifyInstance, limit: RouteShorthandOptions) {
+  app.get('/public/contests', limit, async () => getCurrentContest())
+  app.get<{ Params: { slug: string } }>('/public/contests/:slug', limit, async ({ params }) => getPublicContest(params.slug))
 }
 
 type EventParams = { Params: { id: string } }

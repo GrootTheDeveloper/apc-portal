@@ -3,6 +3,7 @@ import { z } from 'zod'
 
 import { db } from '../../db/client.js'
 import type { OfficerPosition, Prisma } from '../../db/generated/client.js'
+import { termYearRange } from '../../lib/clubYear.js'
 import { conflict, notFound } from '../../lib/errors.js'
 import { activeRoleWhere } from '../accounts/privileged.js'
 import { AUDIT_ACTIONS, audit, AuditCategory, AuditResult } from '../audit/service.js'
@@ -192,7 +193,7 @@ export async function getYear(request: FastifyRequest) {
         officers: { select: officerSelect },
         planDocument: { select: documentSelect },
         reports: { select: { term: true, fanpagePosts: true, fanpageFollowers: true, retentionText: true, submittedDocument: { select: documentSelect } }, orderBy: { term: 'asc' } },
-        handover: { select: { effectiveAt: true, proposalDocument: { select: documentSelect } } },
+        handover: { select: { status: true, effectiveAt: true, proposalDocument: { select: documentSelect } } },
       },
     }),
     yearChoices(year, current),
@@ -220,6 +221,8 @@ export async function getYear(request: FastifyRequest) {
     retention: wholeYear?.retentionText ?? null,
     programs: programs.map(({ sortAt: _sortAt, ...program }) => program),
     officers,
+    /** bàn giao cho năm này; sang năm trước ngày bàn giao mà chưa soạn thì vẫn cần lối vào */
+    handover: row?.handover?.status ?? (isCurrent && new Date() < termYearRange(year).from ? 'DRAFT' : null),
     vacancies: [
       ...POSITIONS.filter((position) => !officers.some((officer) => officer.position === position)).map((position) => ({ position, department: null })),
       ...departments.filter(({ id }) => !officers.some((officer) => officer.department?.id === id)).map((department) => ({ position: 'DEPARTMENT_HEAD' as const, department })),

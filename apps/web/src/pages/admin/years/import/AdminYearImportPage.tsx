@@ -37,7 +37,7 @@ const MANUAL_FIELDS = [
   { name: 'visits', label: 'Lượt người tham gia', placeholder: 'Để trống nếu không nhớ', maxLength: 40, wide: false },
 ] as const
 
-/** PAGE-MGT-YEAR: nhập một năm cũ từ tệp CSV hoặc gõ tay, mở thành hộp trên trang Các năm. */
+/** PAGE-MGT-YEAR-06: nhập một năm cũ từ tệp CSV hoặc gõ tay, mở thành hộp trên trang Các năm. */
 export function AdminYearImportPage() {
   const years = useApi<{ current: number; items: YearRow[] }>('/admin/years')
   return (

@@ -49,6 +49,10 @@ type Level = keyof typeof LEVELS
 
 const ACCESS: Record<Level, string> = {
   public: `
+    GET /public/contests
+    GET /public/contests/:slug
+    POST /public/event-registrations/public-name
+    POST /public/event-registrations/update
     POST /auth/login
     GET /health
     GET /public/_test/500
@@ -125,6 +129,7 @@ const ACCESS: Record<Level, string> = {
     GET /portal/me/alumni
     POST /portal/me/alumni`,
   member: `
+    POST /portal/handover/:itemId/accept
     POST /portal/me/card/rotate
     POST /portal/me/featured-invite
     GET /portal/me/roles
@@ -175,6 +180,17 @@ const ACCESS: Record<Level, string> = {
   staff: `
     GET /admin/today`,
   manager: `
+    POST /admin/events/:id/certificates
+    GET /admin/events/:id/contestants
+    PATCH /admin/events/:id/contestants/:registrationId
+    PUT /admin/events/:id/judge-accounts
+    POST /admin/events/:id/prizes
+    PATCH /admin/events/:id/prizes/:prizeId
+    PUT /admin/events/:id/prizes/:prizeId/winners
+    GET /admin/events/:id/results
+    POST /admin/events/:id/results/publish
+    PUT /admin/events/:id/scores/:round
+    POST /admin/events/:id/scores/inspect
     GET /admin/content/posts
     POST /admin/content/posts
     GET /admin/content/posts/:id
@@ -307,6 +323,19 @@ const ACCESS: Record<Level, string> = {
     POST /admin/email/test
     GET /admin/system/status`,
   board: `
+    GET /admin/shared-assets
+    POST /admin/shared-assets
+    PATCH /admin/shared-assets/:id
+    GET /admin/years/:startYear/handover
+    PATCH /admin/years/:startYear/handover
+    POST /admin/years/:startYear/handover/export
+    POST /admin/years/:startYear/handover/schedule
+    POST /admin/years/:startYear/rollover
+    PUT /admin/years/:startYear/rollover/members
+    POST /admin/years/import/commit
+    GET /admin/years/import/template
+    POST /admin/years/import/validate
+    GET /admin/years/rollover
     POST /admin/access-control/:decisionId/cancel
     POST /admin/accounts
     POST /admin/accounts/:id/deactivate
@@ -430,10 +459,12 @@ const tokens = { guest: '' } as Record<Person, string>
 const users = {} as Record<Exclude<Person, 'guest'> | 'owner', string>
 const ids = {} as Record<
   | 'event' | 'registration' | 'eventTask' | 'task' | 'document' | 'version' | 'post' | 'project' | 'feedPost' | 'comment'
-  | 'milestone' | 'invite' | 'delivery' | 'round' | 'application' | 'interview' | 'certificate' | 'dataRequest' | 'exportFile' | 'session',
+  | 'milestone' | 'invite' | 'delivery' | 'round' | 'application' | 'interview' | 'certificate' | 'dataRequest' | 'exportFile' | 'session' | 'handoverItem',
   string
 >
 const newDepartmentIds: string[] = []
+/** Năm xa để không đụng bàn giao thật. */
+const HANDOVER_YEAR = 2091
 
 /** Tham số không phải mã bản ghi thì phải đúng dạng mới đi tới bước kiểm quyền. */
 const PLAIN: Record<string, string> = { startYear: '2031', term: '1', kind: 'PLAN', key: 'khong-co-khoa-nay' }
@@ -566,15 +597,22 @@ async function seedOwned(departmentId: string) {
     data: { createdById: owner, downloaderId: owner, kind: 'event', filename: 'a.csv', storageKey: slug('xuat'), status: 'READY', expiresAt: new Date(now + day) },
   })
   const session = await db.session.create({ data: { userId: owner, tokenHash: slug('phien'), ipAddress: '10.0.0.1' } })
+  await db.clubYear.create({ data: { startYear: HANDOVER_YEAR } })
+  const handover = await db.handover.create({
+    data: { year: HANDOVER_YEAR, effectiveAt: new Date(now + 400 * day), status: 'SCHEDULED', items: { create: { kind: 'TASK', title: 'Tiền quỹ', toUserId: owner } } },
+    select: { items: { select: { id: true } } },
+  })
   Object.assign(ids, {
     event: event.id, registration: registration.id, eventTask: eventTask.id, task: task.id, document: document.id, version: document.versions[0]!.id, post: post.id,
     project: project.id, milestone: project.milestones[0]!.id, invite: invite.id, feedPost: feedPost.id, comment: feedPost.comments[0]!.id, delivery: delivery.id, round: round.id, application: application.id,
-    interview: interview.id, certificate: certificate.id, dataRequest: dataRequest.id, exportFile: exportFile.id, session: session.id,
+    interview: interview.id, certificate: certificate.id, dataRequest: dataRequest.id, exportFile: exportFile.id, session: session.id, handoverItem: handover.items[0]!.id,
   } satisfies typeof ids)
 }
 
 afterAll(async () => {
   const mine = { in: Object.values(users) }
+  await db.handover.deleteMany({ where: { year: HANDOVER_YEAR } })
+  await db.clubYear.deleteMany({ where: { startYear: HANDOVER_YEAR } })
   await db.auditLog.deleteMany({ where: { OR: [{ actorId: mine }, { targetId: mine }] } })
   await db.memberNotice.deleteMany({ where: { userId: mine } })
   await db.certificate.deleteMany({ where: { userId: mine } })
@@ -649,6 +687,7 @@ const SCOPED: [route: RegExp, params: () => Record<string, string>][] = [
   [/ \/auth\/sessions\/:id/, () => ({ id: ids.session })],
   [/ \/portal\/projects\/:id/, () => ({ id: ids.project })],
   [/ \/portal\/events\/:id/, () => ({ id: ids.event })],
+  [/ \/portal\/handover\/:itemId/, () => ({ itemId: ids.handoverItem })],
   [/ \/portal\/announcements\/:id/, () => ({ id: ids.post })],
   [/ \/portal\/documents\/:id/, () => ({ id: ids.document, versionId: ids.version })],
   [/ \/portal\/department\/tasks\/:id/, () => ({ id: ids.task })],

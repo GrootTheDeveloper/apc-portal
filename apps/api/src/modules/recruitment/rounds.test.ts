@@ -238,7 +238,7 @@ describe('danh sách đợt', () => {
     const round = await createRound(dates)
     const { body } = await call('GET', '/admin/recruitment?pageSize=100', undefined, board)
     const item = body.items.find(({ id }: { id: string }) => id === round.id)
-    expect(item).toMatchObject(dates)
+    expect(item).toMatchObject({ ...dates, allowUndecided: true })
     expect(item).not.toHaveProperty('interviewQuestions')
     expect((await call('GET', '/admin/recruitment', undefined, null)).status).toBe(401)
   })
