@@ -73,7 +73,8 @@ sh "$root/ops/nginx/render.sh" portal.test /srv/apc 18180 13100 > "$work/nginx/c
 w=$(host_path "$work")
 docker run -d --name "$project-nginx" --network host -v "$w/nginx/conf.d:/etc/nginx/conf.d:ro" \
   -v "$w/nginx/snippets:/etc/nginx/snippets:ro" -v "$w/certs:/etc/letsencrypt:ro" -v "$w/base:/srv/apc:ro" nginx:1.24-alpine > /dev/null
-sleep 2
+# Chờ Nginx nhận kết nối: máy CI bận thì vài giây cố định không đủ.
+for _ in $(seq 30); do in_net curl -s -o /dev/null --max-time 2 --resolve portal.test:80:127.0.0.1 http://portal.test/ && break; sleep 1; done
 docker exec "$project-nginx" nginx -t > "$work/log" 2>&1 && ok "nginx -t" || { docker logs "$project-nginx"; fail "nginx -t"; }
 req() { in_net curl -sk --max-time 10 --resolve portal.test:443:127.0.0.1 --resolve portal.test:80:127.0.0.1 "$@" | tr -d '\r'; }
 
