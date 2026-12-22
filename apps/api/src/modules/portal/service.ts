@@ -4,11 +4,12 @@ import { db } from '../../db/client.js'
 import { AppError, conflict, notFound } from '../../lib/errors.js'
 import { type PageQuery, pageArgs, toPage } from '../../lib/pagination.js'
 
-// Schema Zod strict: chỉ nhận avatarFileId, contactEmail, skills, interestAreas, và updatedAt (đối chiếu xung đột).
+// Schema Zod strict: chỉ nhận avatarFileId, coverFileId, contactEmail, skills, interestAreas, và updatedAt (đối chiếu xung đột).
 // Bất kỳ trường nào khác (studentId, email, departmentId, role, memberStatus...) đều bị từ chối 422 (FLOW-12, T3).
 export const updateProfileSchema = z
   .object({
     avatarFileId: z.string().cuid('Mã tệp không đúng định dạng.').nullable().optional(),
+    coverFileId: z.string().cuid('Mã tệp không đúng định dạng.').nullable().optional(),
     contactEmail: z
       .string()
       .trim()
@@ -32,7 +33,7 @@ export const updateProfileSchema = z
 export type UpdateProfileInput = z.infer<typeof updateProfileSchema>
 
 export async function getProfile(userId: string) {
-  const [user, roles, pendingAvatar] = await Promise.all([
+  const [user, roles, pendingFiles] = await Promise.all([
     db.user.findUnique({
       where: { id: userId },
       include: {
@@ -42,13 +43,13 @@ export async function getProfile(userId: string) {
       },
     }),
     getRoles({ id: userId }),
-    db.storedFile.findFirst({
+    db.storedFile.findMany({
       where: {
         uploadedById: userId,
-        purpose: 'AVATAR',
+        purpose: { in: ['AVATAR', 'COVER'] },
         scanStatus: 'PENDING',
       },
-      select: { id: true },
+      select: { purpose: true },
     }),
   ])
   if (!user) throw notFound()
@@ -60,7 +61,9 @@ export async function getProfile(userId: string) {
     email: user.email,
     contactEmail: user.contactEmail,
     avatarUrl: user.avatarUrl,
-    avatarProcessing: Boolean(pendingAvatar),
+    avatarProcessing: pendingFiles.some((f) => f.purpose === 'AVATAR'),
+    coverUrl: user.coverUrl,
+    coverProcessing: pendingFiles.some((f) => f.purpose === 'COVER'),
     studentId: user.studentId,
     faculty: user.faculty,
     major: user.major,
@@ -73,7 +76,7 @@ export async function getProfile(userId: string) {
     memberStatus: user.memberStatus,
     roles,
     updatedAt: user.updatedAt.toISOString(),
-    editableFields: ['avatarFileId', 'contactEmail', 'skills', 'interestAreas'] as const,
+    editableFields: ['avatarFileId', 'coverFileId', 'contactEmail', 'skills', 'interestAreas'] as const,
   }
 }
 
@@ -86,29 +89,33 @@ export async function updateProfile(userId: string, input: UpdateProfileInput) {
 
   const updateData: {
     avatarUrl?: string | null
+    coverUrl?: string | null
     contactEmail?: string | null
     skills?: string[]
     interestAreas?: string[]
   } = {}
 
-  if (input.avatarFileId !== undefined) {
-    if (input.avatarFileId === null) {
-      updateData.avatarUrl = null
-    } else {
-      const file = await db.storedFile.findUnique({
-        where: { id: input.avatarFileId },
-      })
-      if (!file || file.uploadedById !== userId || file.purpose !== 'AVATAR') {
-        throw new AppError(422, 'validation', 'Tệp ảnh không hợp lệ.')
-      }
-      if (file.scanStatus === 'REJECTED') {
-        throw new AppError(422, 'validation', 'Tệp ảnh bị từ chối do chứa mã độc.')
-      }
-      if (file.scanStatus === 'CLEAN') {
-        updateData.avatarUrl = `/api/portal/files/${file.id}`
-      }
-      // Khi scanStatus === 'PENDING': không đổi avatarUrl, giữ ảnh cũ (FLOW-12)
+  // Ảnh đại diện và ảnh bìa dùng chung cơ chế: tệp phải do chính mình tải, đúng mục đích; đang quét thì giữ ảnh cũ.
+  for (const [fileId, purpose, field] of [
+    [input.avatarFileId, 'AVATAR', 'avatarUrl'],
+    [input.coverFileId, 'COVER', 'coverUrl'],
+  ] as const) {
+    if (fileId === undefined) continue
+    if (fileId === null) {
+      updateData[field] = null
+      continue
     }
+    const file = await db.storedFile.findUnique({ where: { id: fileId } })
+    if (!file || file.uploadedById !== userId || file.purpose !== purpose) {
+      throw new AppError(422, 'validation', 'Tệp ảnh không hợp lệ.')
+    }
+    if (file.scanStatus === 'REJECTED') {
+      throw new AppError(422, 'validation', 'Tệp ảnh bị từ chối do chứa mã độc.')
+    }
+    if (file.scanStatus === 'CLEAN') {
+      updateData[field] = `/api/portal/files/${file.id}`
+    }
+    // Khi scanStatus === 'PENDING': không đổi URL, giữ ảnh cũ (FLOW-12)
   }
 
   if (input.contactEmail !== undefined) {

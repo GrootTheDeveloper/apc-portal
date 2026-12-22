@@ -8,7 +8,7 @@ import { db } from '../../db/client.js'
 import type { AuthUser } from '../auth/rbac.js'
 import { LEFT_NAME } from './service.js'
 
-/** Test tích hợp bảng tin (docs/08-feed.md) với Postgres thật; người dùng giả qua header x-test-user. */
+/** Test tích hợp bảng tin (docs/09-feed.md) với Postgres thật; người dùng giả qua header x-test-user. */
 const config = loadConfig({ NODE_ENV: 'test' })
 const ORIGIN = 'http://localhost:5173'
 const tag = randomUUID().slice(0, 8)
@@ -82,9 +82,12 @@ beforeAll(async () => {
 })
 
 afterAll(async () => {
+  await db.feedCommentLike.deleteMany({ where: { userId: { in: userIds } } })
   await db.feedLike.deleteMany({ where: { userId: { in: userIds } } })
+  await db.feedComment.updateMany({ where: { authorId: { in: userIds } }, data: { parentId: null } })
   await db.feedComment.deleteMany({ where: { authorId: { in: userIds } } })
   await db.feedPost.deleteMany({ where: { authorId: { in: userIds } } })
+  await db.storedFile.deleteMany({ where: { uploadedById: { in: userIds } } })
   await db.dataRequest.deleteMany({ where: { requesterId: { in: userIds } } })
   await db.userRole.deleteMany({ where: { userId: { in: userIds } } })
   await db.auditLog.deleteMany({ where: { actorId: { in: userIds } } })
@@ -249,7 +252,7 @@ describe('người rời CLB hoặc đã ẩn danh', () => {
     post = await find()
     expect(post.likeCount).toBe(1)
     expect(post.commentCount).toBe(1)
-    expect(post.latestComments[0].author).toEqual({ name: LEFT_NAME, role: null })
+    expect(post.latestComments[0].author).toEqual({ name: LEFT_NAME, avatarUrl: null, role: null, roleLabel: null })
 
     // Rời CLB (INACTIVE) cũng vậy
     await db.dataRequest.deleteMany({ where: { requesterId: ids.leaver } })
@@ -257,5 +260,72 @@ describe('người rời CLB hoặc đã ẩn danh', () => {
     post = await find()
     expect(post.latestComments[0].author.name).toBe(LEFT_NAME)
     expect(post.likeCount).toBe(1)
+  })
+})
+
+describe('bảng tin kiểu mạng xã hội', () => {
+  it('nhãn chức vụ, lọc theo người đăng và ban, trả lời một cấp, thích bình luận', async () => {
+    const id = await newPost('managerA', 'Bài của trưởng ban A', 'DEPARTMENT', deptA)
+    const root = (await call('memberA', 'POST', `/portal/feed/${id}/comments`, { body: 'Gốc' })).json().id as string
+    const reply = (await call('board', 'POST', `/portal/feed/${id}/comments`, { body: 'Trả lời', parentId: root })).json()
+    expect(reply.parentId).toBe(root)
+    // Trả lời một trả lời: gắn vào bình luận gốc
+    const nested = (await call('memberA', 'POST', `/portal/feed/${id}/comments`, { body: 'Lồng', parentId: reply.id })).json()
+    expect(nested.parentId).toBe(root)
+    // parentId không thuộc bài: 404
+    const other = await newPost('board', 'Bài khác')
+    expect((await call('memberA', 'POST', `/portal/feed/${other}/comments`, { body: 'x', parentId: root })).statusCode).toBe(404)
+
+    const liked = await call('board', 'POST', `/portal/feed/comments/${root}/like`)
+    expect(liked.json()).toEqual({ liked: true, likeCount: 1 })
+
+    const feed = (await call('board', 'GET', `/portal/feed?authorId=${ids.managerA}&departmentId=${deptA}&pageSize=100`)).json()
+    const post = feed.items.find((p: { id: string }) => p.id === id)
+    expect(feed.items.every((p: { author: { name: string } }) => p.author.name === 'Người managerA')).toBe(true)
+    expect(post.author.roleLabel).toBe(`Trưởng ban A ${tag}`)
+    expect(post.imageUrl).toBeNull()
+    const rootOut = post.latestComments.find((c: { id: string }) => c.id === root)
+    expect(rootOut).toMatchObject({ likeCount: 1, likedByMe: true, parentId: null })
+    expect(post.latestComments).toHaveLength(3)
+    const boardPost = (await call('memberA', 'GET', '/portal/feed?pageSize=100')).json().items.find((p: { author: { role: string } }) => p.author.role === 'BOARD')
+    expect(boardPost.author.roleLabel).toBe('Ban Chủ nhiệm')
+    // Ẩn bình luận gốc thì các trả lời của nó cũng không hiện và không được đếm.
+    expect((await call('managerA', 'POST', `/portal/feed/comments/${root}/hide`)).statusCode).toBe(200)
+    const left = (await call('memberA', 'GET', `/portal/feed/${id}/comments`)).json()
+    expect(left.items.every((c: { id: string; parentId: string | null }) => c.id !== root && c.parentId !== root)).toBe(true)
+    const pinned = async (value: boolean) => (await call('memberA', 'GET', `/portal/feed?departmentId=${deptA}&pinned=${value}&pageSize=100`)).json().items as { id: string; pinned: boolean }[]
+    expect((await pinned(false)).some((p) => p.id === id)).toBe(true)
+    expect((await pinned(true)).every((p) => p.pinned)).toBe(true)
+    const off = (await call('memberA', 'GET', `/portal/feed?departmentId=${deptB}`)).json()
+    expect(off.items).toEqual([])
+  })
+
+  it('thích bình luận bị từ chối: 401, bài ngoài phạm vi 404', async () => {
+    const id = await newPost('managerA', 'Riêng ban A', 'DEPARTMENT', deptA)
+    const commentId = (await call('memberA', 'POST', `/portal/feed/${id}/comments`, { body: 'A' })).json().id as string
+    expect((await call(null, 'POST', `/portal/feed/comments/${commentId}/like`)).statusCode).toBe(401)
+    expect((await call('memberB', 'POST', `/portal/feed/comments/${commentId}/like`)).statusCode).toBe(404)
+  })
+
+  it('ảnh đính kèm: chỉ dùng tệp FEED_IMAGE của chính mình; ngoài phạm vi 404', async () => {
+    const file = (purpose: 'FEED_IMAGE' | 'AVATAR', uploadedById: string) =>
+      db.storedFile.create({
+        data: { storageKey: `feed-test/${randomUUID()}`, originalName: 'a.png', mimeType: 'image/png', size: 1, purpose, uploadedById, scanStatus: 'CLEAN' },
+      })
+    const mine = await file('FEED_IMAGE', ids.board)
+    const foreign = await file('FEED_IMAGE', ids.managerA)
+    const wrongPurpose = await file('AVATAR', ids.board)
+    for (const f of [foreign, wrongPurpose]) {
+      expect((await call('board', 'POST', '/portal/feed', { audience: 'ALL', body: 'x', imageFileId: f.id })).statusCode).toBe(422)
+    }
+    const created = await call('managerA', 'POST', '/portal/feed', { audience: 'DEPARTMENT', departmentId: deptA, body: 'Có ảnh', imageFileId: mine.id })
+    expect(created.statusCode).toBe(422)
+    const ok = await call('board', 'POST', '/portal/feed', { audience: 'DEPARTMENT', departmentId: deptA, body: 'Có ảnh', imageFileId: mine.id })
+    expect(ok.statusCode).toBe(201)
+    const id = ok.json().id as string
+    const post = (await call('memberA', 'GET', '/portal/feed?pageSize=100')).json().items.find((p: { id: string }) => p.id === id)
+    expect(post.imageUrl).toBe(`/api/portal/feed/${id}/image`)
+    expect((await call(null, 'GET', `/portal/feed/${id}/image`)).statusCode).toBe(401)
+    expect((await call('memberB', 'GET', `/portal/feed/${id}/image`)).statusCode).toBe(404)
   })
 })

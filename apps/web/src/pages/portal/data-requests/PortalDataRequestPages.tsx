@@ -20,7 +20,7 @@ export function PortalDataRequestListPage() {
   return (
     <main>
       <Seo title="Dữ liệu cá nhân — APC Portal" robots="noindex, nofollow" path="/portal/data-requests" />
-      <h1 className="sr-only">Dữ liệu cá nhân</h1>
+      <h1 className="portal-title">Dữ liệu cá nhân</h1>
       <DataRequestList
         base="/portal/data-requests"
         emptyText="Bạn chưa gửi yêu cầu nào."

@@ -297,6 +297,19 @@ describe('T6: Danh bạ thành viên (/portal/members)', () => {
       expect(unauth.statusCode).toBe(401)
     })
 
+    it('q khớp cả kỹ năng; sort=newest xếp tài khoản mới tạo trước', async () => {
+      const search = async (query: string) => {
+        const res = await app.inject({ method: 'GET', url: `/portal/members?${query}`, cookies: viewerCookies })
+        expect(res.statusCode).toBe(200)
+        return res.json().items.map((item: { id: string }) => item.id)
+      }
+      expect(await search(`q=${encodeURIComponent('figma')}`)).toContain(memberBId)
+      expect(await search(`q=${encodeURIComponent('figma')}`)).not.toContain(memberAId)
+      await db.user.update({ where: { id: memberAId }, data: { createdAt: new Date(Date.now() + 3_600_000) } })
+      const newest = await search('sort=newest&pageSize=1')
+      expect(newest).toEqual([memberAId])
+    })
+
     it('tìm theo tên không phân biệt hoa thường; không tìm được bằng MSSV hay email', async () => {
       const byName = await app.inject({
         method: 'GET',
@@ -361,6 +374,20 @@ describe('T6: Danh bạ thành viên (/portal/members)', () => {
       expect(page1.json().total).toBe(4)
       expect(page1.json().items).toHaveLength(2)
       expect(page2.json().items).toHaveLength(2)
+    })
+  })
+
+  describe('GET /portal/members/skills', () => {
+    it('chưa đăng nhập nhận 401; đã đăng nhập nhận tối đa 8 kỹ năng phổ biến kèm số người', async () => {
+      const unauth = await app.inject({ method: 'GET', url: '/portal/members/skills' })
+      expect(unauth.statusCode).toBe(401)
+
+      const res = await app.inject({ method: 'GET', url: '/portal/members/skills', cookies: viewerCookies })
+      expect(res.statusCode).toBe(200)
+      const { items } = res.json() as { items: { name: string; count: number }[] }
+      expect(items.length).toBeLessThanOrEqual(8)
+      expect(items.every((item) => item.count >= 1)).toBe(true)
+      expect(items.map((item) => item.count)).toEqual([...items.map((item) => item.count)].sort((a, b) => b - a))
     })
   })
 

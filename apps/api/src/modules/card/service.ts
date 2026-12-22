@@ -133,8 +133,17 @@ export async function listFeaturedMembers() {
 
   const rows = await db.user.findMany({
     where: { id: { in: ids }, shareCode: { not: null }, avatarUrl: { not: null }, ...activeMember },
-    select: { id: true, fullName: true, shareCode: true, department: { select: { name: true } } },
+    select: { id: true, fullName: true, shareCode: true, cohort: true, department: { select: { name: true } } },
   })
+  // Niên khóa chỉ hiện với người đã đồng ý PUBLIC_PROFILE (không bao giờ trả MSSV).
+  const profileIds = new Set(
+    (
+      await db.consentRecord.findMany({
+        where: { subjectType: 'USER', purpose: 'PUBLIC_PROFILE', targetType: null, targetId: null, revokedAt: null, subjectId: { in: ids } },
+        select: { subjectId: true },
+      })
+    ).map((row) => row.subjectId),
+  )
   const byId = new Map(rows.map((row) => [row.id, row]))
   const items = ids
     .flatMap((id) => byId.get(id) ?? [])
@@ -142,6 +151,7 @@ export async function listFeaturedMembers() {
     .map((row) => ({
       fullName: row.fullName,
       department: row.department?.name ?? null,
+      cohort: profileIds.has(row.id) ? row.cohort : null,
       shareCode: row.shareCode!,
       avatarUrl: avatarPath(row.shareCode!),
     }))

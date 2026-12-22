@@ -14,7 +14,7 @@ test.describe('Danh bạ thành viên (/portal/members)', () => {
 
     await page.getByRole('link', { name: 'Thành viên', exact: true }).click()
     await expect(page).toHaveURL(/\/portal\/members$/)
-    await expect(page.getByRole('heading', { name: 'Danh bạ thành viên' })).toBeVisible()
+    await expect(page.getByRole('heading', { name: 'Tìm người giúp' })).toBeVisible()
 
     // Không hiển thị email, MSSV hoặc số điện thoại của thành viên mẫu trên danh bạ
     const table = page.getByRole('list', { name: 'Danh sách thành viên' })
@@ -30,13 +30,12 @@ test.describe('Danh bạ thành viên (/portal/members)', () => {
     await expect(table.getByText('User member.b')).toHaveCount(0)
 
     // Tìm theo tên
-    await page.getByLabel('Tìm theo tên').fill('manager.a')
-    await page.getByRole('button', { name: 'Tìm kiếm' }).click()
+    await page.getByLabel('Tìm thành viên').fill('manager.a')
     await expect(page).toHaveURL(/q=manager\.a/)
     await expect(table.getByText('User manager.a')).toBeVisible()
 
     // Chi tiết mở trong modal, đóng lại vẫn giữ bộ lọc
-    await page.getByRole('link', { name: 'User manager.a' }).click()
+    await page.getByRole('link', { name: 'Xem hồ sơ User manager.a' }).click()
     await expect(page).toHaveURL(/\/portal\/members\/.+/)
     await expect(page.getByRole('heading', { name: 'User manager.a' })).toBeVisible()
     await expect(page.getByText('manager.a@example.com')).toHaveCount(0)

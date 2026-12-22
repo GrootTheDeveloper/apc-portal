@@ -14,10 +14,20 @@ test.describe('Thẻ thành viên (/portal/card)', () => {
     await page.goto('/portal/card')
 
     await expect(page.getByRole('img', { name: 'Mã QR tới hồ sơ công khai của bạn' })).toBeVisible()
-    const link = (await page.locator('p', { hasText: '/m/' }).first().innerText()).trim()
+    // Đường dẫn rút gọn (không có http://), dạng host/m/<mã>.
+    const link = (await page.locator('span', { hasText: '/m/' }).first().innerText()).trim()
     expect(link).toMatch(/\/m\/[\w-]+$/)
+    await expect(page.getByRole('article', { name: /^Thẻ thành viên / })).toBeVisible()
 
-    await page.goto(new URL(link).pathname)
+    await page.goto(`/m/${link.split('/m/')[1]}`)
     await expect(page.getByText('404').first()).toBeVisible()
+  })
+
+  test('Tải thẻ về xuất ảnh PNG mặt trước', async ({ page }) => {
+    await loginAsUser(page, 'member.b')
+    await page.waitForURL(/\/portal/)
+    await page.goto('/portal/card')
+    const [download] = await Promise.all([page.waitForEvent('download'), page.getByRole('button', { name: 'Tải thẻ về' }).click()])
+    expect(download.suggestedFilename()).toMatch(/\.png$/)
   })
 })

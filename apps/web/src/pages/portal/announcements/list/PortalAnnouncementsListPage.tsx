@@ -38,7 +38,7 @@ export function PortalAnnouncementsListPage() {
   return (
     <main>
       <Seo title="Thông báo nội bộ — APC Portal" robots="noindex, nofollow" path="/portal/announcements" />
-      <h1 className="sr-only">Thông báo nội bộ</h1>
+      <h1 className="portal-title">Thông báo nội bộ</h1>
       <AdminPanel>
         <AsyncState
           loading={announcements.loading}

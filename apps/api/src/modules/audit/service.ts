@@ -74,6 +74,10 @@ export const AUDIT_ACTIONS = {
   FEED_POST_PIN: 'feed_post.pin',
   FEED_POST_UNPIN: 'feed_post.unpin',
   FEED_COMMENT_HIDE: 'feed_comment.hide',
+  // Việc của ban
+  DEPARTMENT_TASK_CREATE: 'department_task.create',
+  DEPARTMENT_TASK_DONE: 'department_task.done',
+  DEPARTMENT_TASK_ARCHIVE: 'department_task.archive',
   // Tài liệu
   DOCUMENT_UPLOAD: 'document.upload',
   DOCUMENT_REPLACE: 'document.replace',

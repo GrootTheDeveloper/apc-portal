@@ -43,7 +43,7 @@ const myListQuery = pageQuery.extend({ status: z.enum(STATUSES).optional() })
 const adminListQuery = myListQuery.extend({ type: z.enum(TYPES).optional() })
 
 /** Trường tùy chọn của hồ sơ bị xóa khi ẩn danh; họ tên, MSSV, lịch sử hoạt động giữ lại (RP-12, PRD §10.5). */
-const OPTIONAL_PROFILE_FIELDS = ['avatarUrl', 'contactEmail', 'phoneNumber', 'skills', 'interestAreas'] as const
+const OPTIONAL_PROFILE_FIELDS = ['avatarUrl', 'coverUrl', 'contactEmail', 'phoneNumber', 'skills', 'interestAreas'] as const
 
 const baseSelect = {
   id: true,
@@ -282,11 +282,11 @@ export async function anonymizeDataRequest(request: FastifyRequest, id: string, 
     await tx.$queryRaw`SELECT id FROM users WHERE id = ${userId} FOR UPDATE`
     const profile = await tx.user.findUniqueOrThrow({
       where: { id: userId },
-      select: { avatarUrl: true, contactEmail: true, phoneNumber: true, skills: true, interestAreas: true },
+      select: { avatarUrl: true, coverUrl: true, contactEmail: true, phoneNumber: true, skills: true, interestAreas: true },
     })
     await tx.user.update({
       where: { id: userId },
-      data: { avatarUrl: null, contactEmail: null, phoneNumber: null, skills: Prisma.DbNull, interestAreas: Prisma.DbNull },
+      data: { avatarUrl: null, coverUrl: null, contactEmail: null, phoneNumber: null, skills: Prisma.DbNull, interestAreas: Prisma.DbNull },
     })
     const revokedConsents = await revokeAllPublicConsents(tx, userId)
     // Chỉ ghi tên trường, không ghi giá trị cũ (docs/02 §11).

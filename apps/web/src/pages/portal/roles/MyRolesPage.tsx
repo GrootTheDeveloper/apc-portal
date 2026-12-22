@@ -56,7 +56,7 @@ export function MyRolesPage() {
 
   return (
     <main>
-      <h1 className="sr-only">Vai trò và phạm vi của tôi</h1>
+      <h1 className="portal-title">Vai trò và phạm vi của tôi</h1>
       <AdminPanel>
         <AsyncState
           loading={loading}
