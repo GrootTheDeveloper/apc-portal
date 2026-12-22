@@ -58,12 +58,33 @@ export function memberNotes({ memberStatus, accountStatus }: Pick<MemberListItem
   ]
 }
 
+export type StatusAction = 'PAUSE' | 'EXTEND' | 'RESUME' | 'GRADUATE' | 'LEAVE' | 'EXPEL'
+
+export type TimelineItem =
+  | { kind: 'YEAR'; year: number; department: string | null; title: string | null; joinedAt: string | null; attendance: { present: number; held: number } | null; led: number; projects: string[] }
+  | { kind: 'JOINED'; at: string; submittedAt: string | null; interviewedAt: string | null }
+  | { kind: 'GUEST'; at: string; events: string[]; count: number }
+
 export type MemberDetail = {
+  status: {
+    pause: { from: string | null; returnAt: string | null } | null
+    leftAt: string | null
+    /** đổi tình trạng đã hẹn ngày; `overdue` là quá ngày mà web chưa làm được */
+    scheduled: { id: string; action: StatusAction; effectiveAt: string; returnAt: string | null; overdue: boolean }[]
+  }
+  timeline: TimelineItem[]
+  /** đang hiện ở trang Gương mặt từ ngày nào; không hiện thì null */
+  web: { since: string; code: string | null } | null
+  certificates: { id: string; code: string; kind: 'ATTENDANCE' | 'CONTEST' | 'TENURE' | 'PRAISE'; roleLabel: string | null; issuedAt: string; eventTitle: string | null }[]
+  /** hai phần này chỉ Ban Chủ nhiệm nhận được */
+  notes?: { id: string; text: string; createdAt: string; author: string }[]
+  reasons?: { id: string; action: StatusAction; reasonKind: string | null; note: string | null; effectiveAt: string; createdAt: string; author: string }[]
   profile: {
     id: string
     fullName: string
     studentId: string | null
-    email: string
+    /** email đăng nhập; đã ra trường hoặc rời CLB thì API không trả */
+    email: string | null
     contactEmail: string | null
     faculty: string | null
     major: string | null
@@ -78,6 +99,9 @@ export type MemberDetail = {
     createdAt: string
     updatedAt: string
     deactivatedAt: string | null
+    joinedAt: string | null
+    /** bạn ấy không muốn CLB liên hệ nữa */
+    doNotContact: boolean
   }
   organization: {
     department: { id: string; name: string; code: string; status: string } | null

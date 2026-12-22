@@ -148,6 +148,37 @@ describe('năm chưa có dữ liệu', () => {
   })
 })
 
+describe('GET /public/years', () => {
+  it('chỉ có năm đang chạy và đã khép; tên chỉ hiện khi bạn đó đồng ý, không lộ dữ liệu riêng', async () => {
+    const named = users.board.id
+    const hidden = users.member.id
+    await db.clubYear.create({ data: { startYear: CLOSED, status: 'CLOSED', tag: 'Năm thử', headline: 'Một năm đáng nhớ.', highlights: [{ title: '17 bạn đầu tiên' }], manualStats: { members: '17' }, note: 'Ghi chú nội bộ' } })
+    await db.clubYear.create({ data: { startYear: NEXT, status: 'PLANNED' } })
+    await db.clubYearOfficer.createMany({
+      data: [
+        { year: CLOSED, position: 'VICE_STANDING', fullName: 'Bạn board', userId: named },
+        { year: CLOSED, position: 'CHAIR', fullName: 'Bạn member', userId: hidden },
+        { year: CLOSED, position: 'VICE_ACADEMIC', fullName: 'Người không còn tài khoản' },
+      ],
+    })
+    await db.consentRecord.create({ data: { subjectType: 'USER', subjectId: named, purpose: 'PUBLIC_NAME', policyVersion: 'test' } })
+
+    const read = async () => ((await call(null, 'GET', '/public/years')).json() as { items: { year: number; board: unknown[]; counts: { members: unknown } }[] }).items
+    const items = await read()
+    expect(items.some((item) => item.year === NEXT)).toBe(false)
+    const year = items.find((item) => item.year === CLOSED)!
+    expect(Object.keys(year).sort()).toEqual(['board', 'counts', 'headline', 'highlights', 'running', 'tag', 'year'])
+    expect(year).toMatchObject({ running: false, tag: 'Năm thử', highlights: [{ title: '17 bạn đầu tiên' }], counts: { members: 17 } })
+    expect(year.board).toEqual([{ title: 'Phó Chủ nhiệm thường trực', fullName: 'Bạn board', avatarUrl: null }])
+
+    await db.consentRecord.updateMany({ where: { subjectId: named }, data: { revokedAt: new Date() } })
+    expect((await read()).find((item) => item.year === CLOSED)!.board).toEqual([])
+    await db.consentRecord.deleteMany({ where: { subjectId: named } })
+    await db.clubYearOfficer.deleteMany({ where: { year: CLOSED } })
+    await db.clubYear.deleteMany({ where: { startYear: { in: [CLOSED, NEXT] } } })
+  })
+})
+
 describe('kế hoạch năm', () => {
   it('thêm việc, sửa, đổi người, dời tháng; bản cũ thì 409', async () => {
     const created = await addProgram(PLAN, { title: 'Hội xuân', month: `${NEXT}-01`, ownerId: users.manager.id })

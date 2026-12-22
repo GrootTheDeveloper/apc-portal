@@ -1,265 +1,140 @@
 import { type FormEvent, useState } from 'react'
 import { Link, useNavigate, useParams } from 'react-router-dom'
 
+import { ModalCloseButton, ModalTitle } from '../../../../components/AdminModal'
 import { AsyncState } from '../../../../components/AsyncState'
 import { Button } from '../../../../components/Button'
-import { buttonClass } from '../../../../components/buttonClass'
+import { FieldError } from '../../../../components/FieldError'
 import { inputClass, labelClass } from '../../../../components/formClass'
-import { AdminPanel } from '../../../../components/AdminPanel'
+import { Icon } from '../../../../components/Icon'
+import { PersonAvatar } from '../../../../components/PersonAvatar'
 import { useApi } from '../../../../hooks/useApi'
-import { api, ApiError } from '../../../../lib/api'
-import type { ActiveMember, AdminDepartment } from '../types'
+import { useFormErrors } from '../../../../hooks/useFormErrors'
+import { useToast } from '../../../../hooks/useToast'
+import { api } from '../../../../lib/api'
+import { departmentLabel } from '../../../../lib/documents'
+import type { AdminDepartment } from '../types'
 
+const LIST = '/admin/organization/departments'
+const MAX_DESCRIPTION = 120
+
+/** Hộp Thêm ban và Sửa ban. */
 export function AdminDepartmentEditPage() {
   const { id } = useParams<{ id: string }>()
-  const isNew = !id || id === 'new'
-
-  const { data, loading, error, reload } = useApi<AdminDepartment>(
-    isNew ? null : `/admin/organization/departments/${id}`,
-  )
-
+  const { data, loading, error, reload } = useApi<AdminDepartment>(id ? `${LIST}/${id}` : null)
+  if (!id) return <DepartmentForm />
   return (
-    <div >
-      <h1 className="sr-only">{isNew ? 'Tạo Ban chuyên môn mới' : `Ban: ${data?.name ?? ''}`}</h1>
-
-      <div >
-        {isNew ? (
-          <DepartmentForm isNew={true} />
-        ) : (
-          <AsyncState loading={loading} error={error} empty={!data} onRetry={reload}>
-            {data && <DepartmentForm initial={data} isNew={false} reload={reload} />}
-          </AsyncState>
-        )}
-      </div>
-    </div>
+    <AsyncState loading={loading} error={error} empty={false} onRetry={reload}>
+      {data && <DepartmentForm initial={data} />}
+    </AsyncState>
   )
 }
 
-function DepartmentForm({
-  initial,
-  isNew,
-  reload,
-}: {
-  initial?: AdminDepartment
-  isNew: boolean
-  reload?: () => void
-}) {
+const hintClass = 'text-[14.5px] font-normal text-muted'
+
+function DepartmentForm({ initial }: { initial?: AdminDepartment }) {
   const navigate = useNavigate()
-
-  const [name, setName] = useState(initial?.name ?? '')
-  const [code, setCode] = useState(initial?.code ?? '')
+  const toast = useToast()
+  const errors = useFormErrors()
+  const [pending, setPending] = useState(false)
   const [description, setDescription] = useState(initial?.description ?? '')
-  const [contactPoint, setContactPoint] = useState(initial?.contactPoint ?? '')
-  const [status, setStatus] = useState<'ACTIVE' | 'ARCHIVED'>(initial?.status ?? 'ACTIVE')
-
-  const [saving, setSaving] = useState(false)
-  const [statusMessage, setStatusMessage] = useState<{ type: 'success' | 'error'; text: string } | null>(null)
-  const [conflictMembers, setConflictMembers] = useState<ActiveMember[] | null>(null)
 
   async function handleSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault()
-    setSaving(true)
-    setStatusMessage(null)
-    setConflictMembers(null)
-
+    if (pending) return
+    const values = Object.fromEntries(new FormData(event.currentTarget)) as Record<'name' | 'description' | 'zaloGroupUrl' | 'jobDescriptionUrl', string>
+    // Chỉ gửi ô đã đổi, để không đè lên phần người khác vừa sửa.
+    const changed = Object.fromEntries(Object.entries(values).filter(([key, value]) => value.trim() !== ((initial?.[key as keyof typeof values] ?? '') as string)))
+    setPending(true)
     try {
-      if (isNew) {
-        const created = await api<AdminDepartment>('/admin/organization/departments', {
-          method: 'POST',
-          body: {
-            name,
-            code: code.trim() ? code.trim() : undefined,
-            description: description.trim() ? description.trim() : null,
-            contactPoint: contactPoint.trim() ? contactPoint.trim() : null,
-          },
-        })
-        // FLOW-24 & Sitemap §8.8: Tạo xong chuyển đến trang sửa của ban vừa tạo
-        navigate(`/admin/organization/departments/${created.id}`, { replace: true })
-      } else {
-        await api<AdminDepartment>(`/admin/organization/departments/${initial?.id}`, {
-          method: 'PATCH',
-          body: {
-            name,
-            description: description.trim() ? description.trim() : null,
-            contactPoint: contactPoint.trim() ? contactPoint.trim() : null,
-            status,
-          },
-        })
-        setStatusMessage({ type: 'success', text: 'Cập nhật ban chuyên môn thành công.' })
-        reload?.()
-      }
-    } catch (err) {
-      if (err instanceof ApiError) {
-        if (err.status === 409 && Array.isArray(err.data?.members)) {
-          // FLOW-24: Lưu trữ ban còn thành viên active trả 409 kèm danh sách thành viên cần chuyển
-          setConflictMembers(err.data.members as ActiveMember[])
-          setStatusMessage({
-            type: 'error',
-            text: err.message || 'Không thể lưu trữ ban còn thành viên đang hoạt động.',
-          })
-        } else {
-          setStatusMessage({ type: 'error', text: err.message })
-        }
-      } else {
-        setStatusMessage({ type: 'error', text: 'Đã có lỗi xảy ra. Vui lòng thử lại.' })
-      }
-    } finally {
-      setSaving(false)
+      if (!initial) await api(LIST, { body: values })
+      else if (Object.keys(changed).length > 0) await api(`${LIST}/${initial.id}`, { method: 'PATCH', body: changed })
+      navigate(LIST)
+      toast(initial ? `Đã lưu ${departmentLabel(values.name.trim())}` : `Đã thêm ${departmentLabel(values.name.trim())}`)
+    } catch (caught) {
+      errors.fail(caught, 'Tụi mình chưa lưu được. Bạn thử lại giúp nhé.')
+      setPending(false)
     }
   }
 
+  const { fields } = errors
+  const leaders = initial?.leaders ?? []
+  // Ban có hai trưởng ban thì hộp Giao vai thay người giữ lâu hơn, đứng đầu danh sách.
+  const leaving = leaders[0]?.fullName.trim().split(/\s+/).at(-1)
+
   return (
-    <div className="grid gap-2 lg:grid-cols-[2fr_1fr]">
-      <AdminPanel><form onSubmit={handleSubmit}>
-        {statusMessage && (
-          <div
-            className={`admin-note ${statusMessage.type === 'success' ? '' : 'admin-note-red'}`}
-          >
-            {statusMessage.text}
-          </div>
+    <form {...errors.form} onSubmit={handleSubmit} noValidate>
+      {initial && <ModalTitle>{`Sửa ${departmentLabel(initial.name)}`}</ModalTitle>}
+      <div className="grid gap-4 px-2 pb-4">
+        {errors.message && (
+          <p role="alert" className="admin-note admin-note-red !mb-0">
+            {errors.message}
+          </p>
         )}
-
-        {conflictMembers && conflictMembers.length > 0 && (
-          <div className="admin-note admin-note-red">
-            <h4 className="text-base font-bold text-apc-red">
-              Danh sách thành viên cần chuyển ban ({conflictMembers.length})
-            </h4>
-            <p className="mt-1 font-sans text-sm text-ink/80">
-              Cần chuyển ban hoặc cập nhật trạng thái cho các thành viên sau trước khi
-              có thể lưu trữ ban này:
-            </p>
-            <ul className="mt-3 divide-y divide-ink/20 font-code text-sm">
-              {conflictMembers.map((m) => (
-                <li key={m.id} className="flex items-center justify-between py-2">
-                  <div>
-                    <span className="font-bold text-ink">{m.fullName}</span>
-                    {m.studentId && <span className="ml-2 text-ink/60">({m.studentId})</span>}
-                  </div>
-                  <span className="text-ink/70">{m.email}</span>
-                </li>
-              ))}
-            </ul>
-          </div>
-        )}
-
-        <div className="admin-body admin-form">
-          <label className={labelClass}>
-            <span>
-              Tên ban chuyên môn <span className="text-apc-red">*</span>
-            </span>
-            <input
-              className={inputClass}
-              required
-              value={name}
-              onChange={(e) => setName(e.target.value)}
-            />
-          </label>
-
-          <label className={labelClass}>
-            <span>Mã định danh</span>
-            <p className="font-sans text-xs font-normal text-ink/70">
-              Dùng cho URL và tham chiếu. Để trống hệ thống sẽ tự sinh từ tên ban.
-            </p>
-            <input
-              className={`${inputClass} disabled:opacity-60`}
-              disabled={!isNew}
-              placeholder={isNew ? 'vd: ban-ky-thuat' : ''}
-              value={code}
-              onChange={(e) => setCode(e.target.value)}
-            />
-          </label>
-
-          <label className={labelClass}>
-            <span>Mô tả nhiệm vụ ban</span>
-            <textarea
-              className={`${inputClass} min-h-[100px]`}
-              rows={3}
-              value={description}
-              onChange={(e) => setDescription(e.target.value)}
-            />
-          </label>
-
-          <label className={labelClass}>
-            <span>Đầu mối liên hệ chung của ban</span>
-            <p className="font-sans text-xs font-normal text-ink/70">
-              Kênh liên hệ chung: email ban, fanpage hoặc chức danh. Không dùng thông tin cá nhân.
-            </p>
-            <input
-              className={inputClass}
-              placeholder="vd: Email ban: kythuat@umt.edu.vn"
-              value={contactPoint}
-              onChange={(e) => setContactPoint(e.target.value)}
-            />
-          </label>
-
-          {!isNew && (
-            <label className={labelClass}>
-              <span>Trạng thái hoạt động</span>
-              <select
-                className={inputClass}
-                value={status}
-                onChange={(e) => setStatus(e.target.value as 'ACTIVE' | 'ARCHIVED')}
-              >
-                <option value="ACTIVE">Đang hoạt động</option>
-                <option value="ARCHIVED">Lưu trữ</option>
-              </select>
-            </label>
-          )}
-        </div>
-
-        <div className="admin-actions">
-          <Link className={buttonClass('outline')} to="/admin/organization/departments">
-            Hủy
-          </Link>
-          <Button disabled={saving} type="submit" variant="primary">
-            {saving ? 'Đang lưu...' : isNew ? 'Tạo ban chuyên môn' : 'Lưu thay đổi'}
-          </Button>
-        </div>
-      </form></AdminPanel>
-
-      {!isNew && initial && (
-        <div className="space-y-6">
-          <div className="admin-panel admin-body">
-            <h3 className="text-base font-bold">Thông tin quản lý</h3>
-            <div className="mt-4 space-y-3 font-code text-sm">
-              <div className="flex justify-between">
-                <span className="text-ink/60">Trạng thái:</span>
-                <span
-                  className={`admin-badge ${
-                    initial.status === 'ACTIVE' ? 'admin-badge-blue' : ''
-                  }`}
-                >
-                  {initial.status === 'ACTIVE' ? 'Đang hoạt động' : 'Lưu trữ'}
+        <label className={labelClass}>
+          Tên ban
+          <input name="name" className={inputClass} defaultValue={initial?.name} autoComplete="off" aria-invalid={!!fields.name} readOnly={pending} />
+          <FieldError messages={fields.name} />
+        </label>
+        <label className={labelClass}>
+          Mô tả hiện trên web
+          <span className={`${hintClass} ${description.length > MAX_DESCRIPTION ? '!text-apc-red-deep' : ''}`}>
+            {description.length} trên {MAX_DESCRIPTION} ký tự, bạn viết ngắn gọn nhé.
+          </span>
+          <textarea
+            name="description"
+            rows={4}
+            className={`${inputClass} resize-y`}
+            value={description}
+            onChange={(event) => setDescription(event.target.value)}
+            aria-invalid={!!fields.description}
+            readOnly={pending}
+          />
+          <FieldError messages={fields.description} />
+        </label>
+        {initial && (
+          <div className="grid gap-[5px]">
+            <p className="text-[15.5px] font-extrabold">Trưởng ban</p>
+            <div className="flex flex-wrap items-center gap-x-4 gap-y-2 rounded-[9px] px-3 py-2 shadow-[inset_0_0_0_1.5px_#081F3D]">
+              {leaders.map((leader) => (
+                <span key={leader.id} className="flex min-w-0 items-center gap-2.5 font-bold">
+                  <PersonAvatar name={leader.fullName} src={leader.avatarUrl} size={36} />
+                  {leader.fullName}
                 </span>
-              </div>
-              <div className="flex justify-between">
-                <span className="text-ink/60">Thứ tự hiển thị:</span>
-                <span className="font-bold">{initial.order}</span>
-              </div>
-              <div className="flex justify-between">
-                <span className="text-ink/60">Thành viên hoạt động:</span>
-                <span className="font-bold">{initial.activeMembers?.length ?? 0}</span>
-              </div>
+              ))}
+              {leaders.length === 0 && <span className="text-muted">Chưa có trưởng ban</span>}
+              <Link to={`/admin/access-control?grant=DEPARTMENT_MANAGER&at=${initial.id}`} className="ml-auto inline-flex min-h-8 items-center font-bold text-apc-blue hover:underline">
+                {leaders.length > 0 ? 'Đổi trưởng ban' : 'Chọn trưởng ban'}
+              </Link>
             </div>
+            <p className={hintClass}>
+              Khi bạn bấm {leaders.length > 0 ? 'Đổi trưởng ban' : 'Chọn trưởng ban'}, hộp Giao vai sẽ mở ra.
+              {leaving && ` ${leaving} sẽ thôi vai trưởng ban sau khi bạn bấm Giao.`}
+            </p>
           </div>
-
-          {initial.activeMembers && initial.activeMembers.length > 0 && (
-            <div className="admin-panel admin-body">
-              <h3 className="text-base font-bold">Thành viên trong ban ({initial.activeMembers.length})</h3>
-              <ul className="mt-3 divide-y divide-ink/20 font-sans text-sm">
-                {initial.activeMembers.map((member) => (
-                  <li key={member.id} className="py-2.5">
-                    <p className="font-bold text-ink">{member.fullName}</p>
-                    <p className="font-code text-xs text-ink/60">
-                      {member.studentId ?? '—'} · {member.email}
-                    </p>
-                  </li>
-                ))}
-              </ul>
-            </div>
-          )}
-        </div>
-      )}
-    </div>
+        )}
+        <label className={labelClass}>
+          Link nhóm Zalo của ban
+          <span className={hintClass}>Chỉ các bạn trong ban mới thấy link này.</span>
+          <input name="zaloGroupUrl" inputMode="url" className={inputClass} defaultValue={initial?.zaloGroupUrl ?? ''} autoComplete="off" aria-invalid={!!fields.zaloGroupUrl} readOnly={pending} />
+          <FieldError messages={fields.zaloGroupUrl} />
+        </label>
+        <label className={labelClass}>
+          Link mô tả công việc
+          <input name="jobDescriptionUrl" inputMode="url" className={inputClass} defaultValue={initial?.jobDescriptionUrl ?? ''} autoComplete="off" aria-invalid={!!fields.jobDescriptionUrl} readOnly={pending} />
+          <FieldError messages={fields.jobDescriptionUrl} />
+        </label>
+        {!initial && <p className={hintClass}>Thêm ban xong, bạn mở lại ban này để chọn trưởng ban nhé.</p>}
+      </div>
+      <div className="admin-actions">
+        <ModalCloseButton variant="text" disabled={pending}>
+          Quay lại
+        </ModalCloseButton>
+        <Button type="submit" disabled={pending}>
+          <Icon name={initial ? 'check' : 'add'} className="text-[20px]" />
+          {pending ? 'Đang lưu…' : initial ? 'Lưu' : 'Thêm ban'}
+        </Button>
+      </div>
+    </form>
   )
 }

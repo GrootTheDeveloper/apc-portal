@@ -14,6 +14,7 @@ import { accountRoutes } from './modules/accounts/routes.js'
 import { authRoutes } from './modules/auth/routes.js'
 import { adminPostsRoutes } from './modules/content/admin-posts.routes.js'
 import { adminProjectsRoutes } from './modules/content/admin-projects.routes.js'
+import { contactRoutes } from './modules/contacts/routes.js'
 import { contentRoutes } from './modules/content/routes.js'
 import { portalAnnouncementsRoutes } from './modules/content/portal-announcements.routes.js'
 import { registerSession } from './modules/auth/session.js'
@@ -26,6 +27,7 @@ import { organizationRoutes } from './modules/organization/routes.js'
 import { exportsRoutes } from './modules/exports/routes.js'
 import { documentsRoutes } from './modules/documents/routes.js'
 import { lookupRoutes } from './modules/lookup/routes.js'
+import { followUpRoutes } from './modules/members/follow-ups.routes.js'
 import { memberRoutes } from './modules/members/routes.js'
 import { noticeRoutes } from './modules/notices/routes.js'
 import { departmentRoutes } from './modules/department/routes.js'
@@ -39,6 +41,7 @@ import { privacyRoutes } from './modules/privacy/routes.js'
 import { recruitmentRoutes } from './modules/recruitment/routes.js'
 import { searchRoutes } from './modules/search/routes.js'
 import { seoRoutes } from './modules/seo/routes.js'
+import { websiteRoutes } from './modules/website/routes.js'
 import { yearRoutes } from './modules/years/routes.js'
 import { systemRoutes } from './modules/system/routes.js'
 
@@ -111,7 +114,10 @@ export function buildApp(config: AppConfig, deps: AppDeps = {}) {
   app.register(eventsRoutes(config, { storage }))
   app.register(aboutRoutes)
   app.register(organizationRoutes)
+  app.register(websiteRoutes)
   app.register(memberRoutes(config, { storage }))
+  app.register(followUpRoutes)
+  app.register(contactRoutes)
   app.register(filesRoutes({ storage, scanner, mediaUrl: config.MEDIA_URL }))
   app.register(exportsRoutes({ storage }))
   app.register(overviewRoutes)

@@ -90,6 +90,18 @@ const PROBES: Record<string, { act: Probe; weaker?: { level: Level; act: Probe }
   'application.read': { act: async (as, dept) => call(as, 'GET', `/admin/recruitment/${roundId}/applications/${(await application(dept)).id}`) },
   'application.convert': { act: async (as, dept) => call(as, 'POST', `/admin/recruitment/${roundId}/applications/${(await application(dept)).id}/convert`, {}) },
   'member.read': { act: async (as, dept) => call(as, 'GET', `/admin/members/${(await account(dept)).id}`) },
+  'member.status': {
+    act: async (as, dept) => {
+      const { id, updatedAt } = await account(dept)
+      return call(as, 'POST', `/admin/members/${id}/status`, { action: 'LEAVE', reasonKind: 'OTHER', updatedAt })
+    },
+  },
+  // Bạn vừa tạo không cần hỏi thăm, nên người ghi được dừng ở 409.
+  'follow_up.record': {
+    act: async (as, dept) => call(as, 'PATCH', `/admin/follow-ups/${(await account(dept)).id}`, { updatedAt: null, messaged: true }),
+    weaker: { level: 'view', act: (as) => call(as, 'GET', '/admin/follow-ups') },
+  },
+  'contact.manage': { act: (as) => call(as, 'POST', '/admin/contacts/search', { group: 'alumni' }) },
   'event.create': {
     act: (as, departmentId) =>
       call(as, 'POST', '/admin/events', {
@@ -117,7 +129,7 @@ const PROBES: Record<string, { act: Probe; weaker?: { level: Level; act: Probe }
     },
   },
   // Dữ liệu sai có chủ ý, ở đây và ở mẫu thư: người có quyền dừng ở bước kiểm dữ liệu, nội dung thật không bị đổi.
-  'website.update': { act: (as) => call(as, 'PUT', '/admin/organization/featured-content', { postIds: 'x' }) },
+  'website.update': { act: (as) => call(as, 'PUT', '/admin/website/pages/home', { hidden: 'x' }) },
   'document.upload': {
     act: async (as, departmentId) => {
       const uploader = userIds[['board', 'tech', 'member', 'manager', 'press', 'people'].indexOf(as)]!
@@ -253,6 +265,7 @@ afterAll(async () => {
   await db.document.deleteMany({ where: { createdById: mine } })
   await db.storedFile.deleteMany({ where: { uploadedById: mine } })
   await db.twoFactorReset.deleteMany({ where: { userId: mine } })
+  await db.memberStatusChange.deleteMany({ where: { userId: mine } })
   await db.session.deleteMany({ where: { userId: mine } })
   await db.userRole.deleteMany({ where: { userId: mine } })
   await db.user.deleteMany({ where: { id: mine } })

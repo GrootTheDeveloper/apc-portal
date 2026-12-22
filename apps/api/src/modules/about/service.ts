@@ -74,7 +74,7 @@ export async function getClubContact() {
 }
 
 /** Người phụ trách dữ liệu cá nhân: chỉ kèm tên khi người đó còn đồng ý công khai tên, không thì web hiện vai. */
-async function publicContacts(contacts: { userId: string; label: string }[]) {
+export async function publicContacts(contacts: { userId: string; label: string }[]) {
   if (contacts.length === 0) return []
   const ids = contacts.map((contact) => contact.userId)
   const [users, named] = await Promise.all([

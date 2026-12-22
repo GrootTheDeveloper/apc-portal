@@ -1,99 +1,43 @@
-import { useState } from 'react'
+import { type FormEvent, type ReactNode, useState } from 'react'
 import { Link, useParams, useSearchParams } from 'react-router-dom'
 
 import { AdminModal } from '../../../../components/AdminModal'
-import { ROLE_STATUS_LABEL, type RoleStatus } from '../../accounts/accountTypes'
-import { AccountAction } from '../../accounts/shared'
 import { AsyncState } from '../../../../components/AsyncState'
 import { Button } from '../../../../components/Button'
 import { ConfirmDialog } from '../../../../components/ConfirmDialog'
+import { FieldError } from '../../../../components/FieldError'
+import { inputClass } from '../../../../components/formClass'
 import { Icon } from '../../../../components/Icon'
 import { PersonAvatar } from '../../../../components/PersonAvatar'
-import { RecordBar, RecordFrame, RecordHead, RecordRow, RecordSection, RecordTimeline } from '../../../../components/Record'
+import { type RecordAction, RecordBar, RecordHead, RecordSection, RecordTimeline } from '../../../../components/Record'
 import { PageTitle } from '../../../../components/Seo'
+import { ZaloButton } from '../../../../components/ZaloButton'
 import { useApi } from '../../../../hooks/useApi'
 import { useAuth } from '../../../../hooks/useAuth'
+import { useFormErrors } from '../../../../hooks/useFormErrors'
 import { useToast } from '../../../../hooks/useToast'
+import { useUnsaved } from '../../../../hooks/useUnsaved'
 import { api, type Page } from '../../../../lib/api'
 import { hasRole } from '../../../../lib/auth'
-import { type ConsentPurpose, PURPOSE_LABEL } from '../../../../lib/dataRequests'
-import { formatDate, formatDateTime, formatTime } from '../../../../lib/format'
+import { formatDate, formatDateTime, formatDayMonth, formatTime } from '../../../../lib/format'
 import { uploadedImage } from '../../../../lib/image'
+import { capitalize } from '../../../../lib/when'
+import { departmentLabel, shortName } from '../../../portal/feed/text'
+import { givenName } from '../../accounts/accountTypes'
+import { AccountAction } from '../../accounts/shared'
 import { actorLabel, type AuditLogItem, RESULT_LABEL, vnDay, vnDayRange } from '../../audit-logs/types'
-import {
-  ACCOUNT_STATUS_LABEL,
-  type AccountStatus,
-  ATTENDANCE_STATUS_LABEL,
-  type AttendanceStatus,
-  type MemberDetail,
-  MEMBER_STATUS_LABEL,
-  type MemberStatus,
-  ROLE_LABEL,
-} from '../members.types'
 import { MemberEditForm } from '../MemberEditForm'
+import { ATTENDANCE_STATUS_LABEL, type AttendanceStatus, MEMBER_STATUS_LABEL, type MemberDetail, memberNotes, type MemberStatus } from '../members.types'
+import { reasonText, spacedPhone, STATUS_ACTION_LABEL, timelineText } from './memberText'
+import { ExpelDialog, ExtendDialog, GraduateDialog, LeaveDialog, PauseDialog } from './StatusDialogs'
 
-const DAY_MS = 86_400_000
-const MEMBER_STATUS_BADGE: Record<MemberStatus, string> = { ACTIVE: 'admin-badge-blue', PAUSED: 'admin-badge-gold', LEFT: '', ALUMNI: '' }
-const ACCOUNT_STATUS_BADGE: Record<AccountStatus, string> = { ACTIVE: 'admin-badge-blue', PENDING_ACTIVATION: 'admin-badge-gold', LOCKED: 'admin-badge-red', INACTIVE: '' }
+const MEMBER_STATUS_BADGE: Record<MemberStatus, string> = { ACTIVE: 'member-active', PAUSED: '', LEFT: '', ALUMNI: '' }
 const ATTENDANCE_BADGE: Record<AttendanceStatus, string> = { PRESENT: 'admin-badge-blue', EXCUSED: 'admin-badge-blue', ABSENT: 'admin-badge-red', NOT_MARKED: '' }
-const PURPOSES = ['PUBLIC_NAME', 'PUBLIC_PHOTO', 'PUBLIC_PROFILE'] as const
+const CERTIFICATE_LABEL: Record<MemberDetail['certificates'][number]['kind'], string> = { ATTENDANCE: 'Giấy xác nhận có mặt', CONTEST: 'Giấy chứng nhận cuộc thi', TENURE: 'Giấy xác nhận thành viên', PRAISE: 'Giấy khen' }
+const STATUS_DIALOGS = { PAUSE: PauseDialog, EXTEND: ExtendDialog, GRADUATE: GraduateDialog, LEAVE: LeaveDialog, EXPEL: ExpelDialog }
 
-/** Các bước đổi tình trạng, mở từ nút Thao tác. */
-const STATUS_CHANGES = {
-  PAUSED: {
-    title: (name: string) => `Cho ${name} tạm nghỉ?`,
-    effect: 'Bạn ấy vẫn đăng nhập được và vẫn ở trong ban. Những buổi trong lúc nghỉ không tính là vắng.',
-    confirm: 'Cho tạm nghỉ',
-    done: (name: string) => `Đã cho ${name} tạm nghỉ`,
-  },
-  ACTIVE: {
-    title: (name: string) => `${name} đi lại rồi?`,
-    effect: 'Từ buổi tới, bạn ấy được tính có mặt và vắng như mọi người.',
-    confirm: 'Đi lại rồi',
-    done: (name: string) => `${name} đã đi lại`,
-  },
-  LEFT: {
-    title: (name: string) => `${name} rời CLB?`,
-    effect: 'Việc này không lấy lại được. Bạn ấy bị đăng xuất khỏi mọi máy, không đăng nhập được nữa và thôi mọi vai đang giữ. Tên, ban và các buổi đã tới vẫn còn.',
-    confirm: 'Cho rời CLB',
-    done: (name: string) => `${name} đã rời CLB`,
-  },
-} as const
-
-type Consents = { targets: { project: { id: string; title: string } | null; consents: { purpose: ConsentPurpose; effective: boolean }[] }[] }
-
-/** Kỹ năng, lĩnh vực quan tâm lưu dạng danh sách hoặc một chuỗi. */
-const toList = (value: unknown): string[] => (Array.isArray(value) ? value.map(String) : typeof value === 'string' && value ? [value] : [])
-
-function Tags({ items }: { items: string[] }) {
-  if (items.length === 0) return null
-  return (
-    <span className="flex flex-wrap justify-end gap-1">
-      {items.map((item) => (
-        <span key={item} className="admin-badge admin-badge-blue">
-          {item}
-        </span>
-      ))}
-    </span>
-  )
-}
-
-function ConsentBadge({ effective }: { effective: boolean }) {
-  return <span className={`admin-badge ${effective ? 'admin-badge-blue' : ''}`}>{effective ? 'Đang công khai' : 'Không công khai'}</span>
-}
-
-/** Việc quản trị nên xử lý, suy ra từ chính hồ sơ. */
-function todoItems({ profile, organization }: MemberDetail, now: number): string[] {
-  return [
-    ...(profile.accountStatus === 'PENDING_ACTIVATION' ? ['Chưa kích hoạt tài khoản'] : []),
-    ...(profile.accountStatus === 'LOCKED' ? ['Tài khoản đang bị khóa'] : []),
-    ...(organization.memberStatus !== 'LEFT' && !organization.department ? ['Chưa xếp vào ban'] : []),
-    ...(profile.studentId ? [] : ['Chưa có MSSV']),
-    ...organization.roles
-      .filter((role) => role.status === 'ACTIVE' && role.expiresAt && Date.parse(role.expiresAt) - now < 30 * DAY_MS)
-      .map((role) => `Vai trò ${ROLE_LABEL[role.role]} hết hạn ngày ${formatDate(role.expiresAt!)}`),
-  ]
-}
+type Registration = MemberDetail['activity']['eventRegistrations'][number]
+type Dialog = 'edit' | 'password' | 'follow-up' | 'RESUME' | keyof typeof STATUS_DIALOGS | { cancel: MemberDetail['status']['scheduled'][number] }
 
 /** Tab Nhật ký: 30 ngày gần nhất của đúng người này; xa hơn thì tra ở trang Nhật ký. */
 function MemberLogs({ id }: { id: string }) {
@@ -111,7 +55,7 @@ function MemberLogs({ id }: { id: string }) {
         node: (
           <div className="flex flex-wrap items-center justify-between gap-2">
             <Link className="min-w-0 font-bold text-apc-blue hover:underline [overflow-wrap:anywhere]" to={`/admin/audit-logs/${log.id}`}>
-              {log.action}
+              {capitalize(log.summary)}
             </Link>
             <span className={`admin-badge ${log.result === 'SUCCESS' ? 'admin-badge-blue' : 'admin-badge-red'}`}>{RESULT_LABEL[log.result]}</span>
           </div>
@@ -127,40 +71,241 @@ function MemberLogs({ id }: { id: string }) {
   )
 }
 
+function EventTable({ title, items }: { title: string; items: Registration[] }) {
+  const [now] = useState(() => Date.now())
+  if (items.length === 0) return null
+  return (
+    <section className="member-card">
+      <h2>{title}</h2>
+      <div className="admin-scroll">
+        <table className="admin-table">
+          <thead>
+            <tr>
+              <th>Sự kiện</th>
+              <th>Thời gian</th>
+              <th>Địa điểm</th>
+              <th>Điểm danh</th>
+            </tr>
+          </thead>
+          <tbody>
+            {items.map((item) => (
+              <tr key={item.id}>
+                <td>
+                  <Link to={`/admin/events/${item.event.id}`}>{item.event.title}</Link>
+                </td>
+                <td className="whitespace-nowrap">{formatDateTime(item.event.startAt)}</td>
+                <td>{item.event.location || 'Trực tuyến'}</td>
+                <td>
+                  <span className={`admin-badge ${item.status === 'CANCELLED' ? '' : ATTENDANCE_BADGE[item.attendanceStatus]}`}>
+                    {item.status === 'CANCELLED' ? 'Đã hủy chỗ' : item.attendanceStatus === 'NOT_MARKED' && Date.parse(item.event.startAt) > now ? 'Sắp diễn ra' : ATTENDANCE_STATUS_LABEL[item.attendanceStatus]}
+                  </span>
+                </td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
+    </section>
+  )
+}
+
+function Certificates({ items }: { items: MemberDetail['certificates'] }) {
+  return (
+    <section className="member-card">
+      <h2>Giấy của bạn ấy</h2>
+      <ul className="member-rows">
+        {items.map((item) => (
+          <li key={item.id}>
+            <b className="block [overflow-wrap:anywhere]">{item.eventTitle ?? CERTIFICATE_LABEL[item.kind]}</b>
+            <span className="text-[15px] text-muted">{[item.eventTitle && CERTIFICATE_LABEL[item.kind], item.roleLabel, formatDate(item.issuedAt), `Mã ${item.code}`].filter(Boolean).join(' · ')}</span>
+          </li>
+        ))}
+      </ul>
+    </section>
+  )
+}
+
+/** Ghi chú và lý do nghỉ, rời: chỉ Ban Chủ nhiệm đọc và viết. */
+function BoardNotes({ detail, onReload }: { detail: MemberDetail; onReload: () => void }) {
+  const toast = useToast()
+  const errors = useFormErrors()
+  const [text, setText] = useState('')
+  const [pending, setPending] = useState(false)
+  useUnsaved(text.trim() !== '' && !pending)
+  const notes = [
+    ...(detail.notes ?? []).map((note) => ({ ...note, at: note.createdAt })),
+    ...(detail.reasons ?? []).map(({ id, action, reasonKind, note, createdAt, author }) => ({
+      id,
+      at: createdAt,
+      author,
+      text: `${[STATUS_ACTION_LABEL[action], reasonText(action, reasonKind)].filter(Boolean).join(', lý do: ')}.${note ? ` ${note}` : ''}`,
+    })),
+  ].sort((a, b) => b.at.localeCompare(a.at))
+
+  async function save(event: FormEvent) {
+    event.preventDefault()
+    if (pending) return
+    setPending(true)
+    try {
+      await api(`/admin/members/${detail.profile.id}/notes`, { body: { text } })
+      setText('')
+      toast('Đã lưu ghi chú')
+      onReload()
+    } catch (caught) {
+      errors.fail(caught, 'Tụi mình chưa lưu được ghi chú. Bạn thử lại giúp nhé.')
+    } finally {
+      setPending(false)
+    }
+  }
+
+  return (
+    <section className="member-card">
+      <h2>Ghi chú của Ban Chủ nhiệm</h2>
+      <ul className="grid gap-2">
+        {notes.map((note) => (
+          <li key={note.id} className="rounded-[10px] bg-apc-gold-pale px-[13px] py-2.5">
+            <p className="whitespace-pre-wrap [overflow-wrap:anywhere]">{note.text}</p>
+            <p className="text-[14.5px] text-[#6B4700]">
+              {shortName(note.author)} ghi, {formatDayMonth(note.at)}
+            </p>
+          </li>
+        ))}
+      </ul>
+      <form {...errors.form} onSubmit={save} noValidate className={`grid gap-2 ${notes.length > 0 ? 'mt-2.5' : ''}`}>
+        <input name="text" aria-label="Thêm ghi chú" placeholder="Thêm ghi chú" autoComplete="off" maxLength={500} className={inputClass} value={text} onChange={(event) => setText(event.target.value)} aria-invalid={!!errors.fields.text} readOnly={pending} />
+        <FieldError messages={errors.fields.text ?? (errors.message ? [errors.message] : undefined)} />
+        {text.trim() !== '' && (
+          <Button type="submit" variant="outline" className="justify-self-end" disabled={pending}>
+            {pending ? 'Đang lưu…' : 'Lưu ghi chú'}
+          </Button>
+        )}
+      </form>
+    </section>
+  )
+}
+
+function Timeline({ items, inClub }: { items: MemberDetail['timeline']; inClub: boolean }) {
+  return (
+    <section className="member-card">
+      <h2>Từ ngày đầu đến nay</h2>
+      <ol className="member-path">
+        {items.map((item, index) => {
+          const { when, title, text } = timelineText(item)
+          return (
+            <li key={`${item.kind}-${when}`} aria-current={inClub && index === 0 ? 'date' : undefined}>
+              <span>{when}</span>
+              <div>
+                <b>{title}</b>
+                {text && <p className="text-[15px] text-muted">{text}</p>}
+              </div>
+            </li>
+          )
+        })}
+      </ol>
+    </section>
+  )
+}
+
+function FacePage({ detail: { profile, web } }: { detail: MemberDetail }) {
+  const name = shortName(profile.fullName)
+  return (
+    <section className="member-card">
+      <h2>Trang Gương mặt</h2>
+      <div className="flex items-center gap-[13px]">
+        <PersonAvatar name={profile.fullName} src={profile.avatarUrl} size={52} />
+        <p className="min-w-0">
+          <b className="block">{web ? 'Đang hiện trên web' : 'Chưa hiện trên web'}</b>
+          <span className="text-[15px] text-muted">
+            {web ? `${name} đã đồng ý từ ngày ${formatDate(web.since)}, chỉ bạn ấy tắt được.` : `Khi muốn hiện, ${name} tự bật ở trang của mình.`}
+          </span>
+        </p>
+      </div>
+      {web && (
+        <Link to={web.code ? `/people/${web.code}` : '/people'} className="mt-2 inline-flex min-h-11 items-center font-extrabold text-apc-blue underline underline-offset-[3px]">
+          Xem trang Gương mặt
+        </Link>
+      )}
+    </section>
+  )
+}
+
+function Row({ label, children }: { label: string; children: ReactNode }) {
+  return (
+    <div>
+      <dt>{label}</dt>
+      <dd>{children || <span className="font-normal text-muted">Chưa có</span>}</dd>
+    </div>
+  )
+}
+
+/** Đổi tình trạng đã hẹn ngày: tới ngày web tự chuyển, trước đó bỏ được. */
+function Scheduled({ detail, canManage, onCancel }: { detail: MemberDetail; canManage: boolean; onCancel: (change: MemberDetail['status']['scheduled'][number]) => void }) {
+  return detail.status.scheduled.map((change) => (
+    <div key={change.id} className={`admin-note flex flex-wrap items-center justify-between gap-2 !px-4 ${change.overdue ? 'admin-note-red' : ''}`}>
+      <p className="min-w-0 flex-1 basis-60">
+        {STATUS_ACTION_LABEL[change.action]} từ ngày {formatDate(change.effectiveAt)}
+        {change.returnAt && `, dự kiến quay lại ngày ${formatDate(change.returnAt)}`}.
+        {change.overdue && ' Đã quá ngày mà web chưa chuyển được, thường là vì người nhận việc không còn nhận được nữa. Bạn mở Thao tác và làm lại giúp nhé.'}
+      </p>
+      {canManage && (
+        <Button variant="outline" onClick={() => onCancel(change)}>
+          Bỏ lịch hẹn
+        </Button>
+      )}
+    </div>
+  ))
+}
+
 function MemberRecord({ detail, onReload }: { detail: MemberDetail; onReload: () => void }) {
   const { user } = useAuth()
   const isBoard = hasRole(user, 'BOARD')
   const [searchParams] = useSearchParams()
   const toast = useToast()
-  const [dialog, setDialog] = useState<'edit' | 'password' | keyof typeof STATUS_CHANGES | null>(null)
-  const change = dialog === 'PAUSED' || dialog === 'ACTIVE' || dialog === 'LEFT' ? { status: dialog, ...STATUS_CHANGES[dialog] } : null
-  const [now] = useState(() => Date.now())
-  const consentsApi = useApi<Consents>(`/admin/members/${detail.profile.id}/consents`)
-  const departmentsApi = useApi<{ id: string; name: string }[]>(isBoard ? '/admin/accounts/departments' : null)
-  const { profile, organization } = detail
-  const base = `/admin/members/${profile.id}`
+  const [dialog, setDialog] = useState<Dialog | null>(null)
+  const close = () => setDialog(null)
+  const { profile, organization, status, certificates } = detail
+  const { memberStatus } = organization
   // Không ai tự sửa hồ sơ, tình trạng của chính mình ở đây.
   const canManage = isBoard && user?.id !== profile.id
-  const inClub = organization.memberStatus === 'ACTIVE' || organization.memberStatus === 'PAUSED'
+  const departmentsApi = useApi<{ id: string; name: string }[]>(canManage ? '/admin/accounts/departments' : null)
+  const base = `/admin/members/${profile.id}`
+  const name = shortName(profile.fullName)
+  const inClub = memberStatus === 'ACTIVE' || memberStatus === 'PAUSED'
   const registrations = detail.activity.eventRegistrations
-  const registered = registrations.filter((item) => item.status === 'REGISTERED')
-  const upcoming = registered.filter((item) => item.event.status === 'PUBLISHED' && Date.parse(item.event.endAt) > now).sort((a, b) => a.event.startAt.localeCompare(b.event.startAt))
-  const latest = registered.filter((item) => Date.parse(item.event.startAt) <= now).sort((a, b) => b.event.startAt.localeCompare(a.event.startAt))[0]
-  const attendance = (status: AttendanceStatus) => registered.filter((item) => item.attendanceStatus === status).length
-  const activeRoles = organization.roles.filter((role) => role.status === 'ACTIVE')
-  const roleLabel = ROLE_LABEL[(activeRoles.find((role) => role.role === 'BOARD') ?? activeRoles[0])?.role ?? 'MEMBER']
-  const todos = todoItems(detail, now)
-  const generalConsents = consentsApi.data?.targets.find((target) => !target.project)?.consents
+  const attended = registrations.filter((item) => item.status === 'REGISTERED' && item.attendanceStatus === 'PRESENT')
+  const year = detail.timeline[0]
+  const title = memberStatus === 'ACTIVE' ? ((year?.kind === 'YEAR' && year.title) || 'Thành viên') : null
 
   const tabs = [
     { key: '', label: 'Hồ sơ', icon: 'person' },
-    { key: 'events', label: 'Sự kiện', icon: 'event', count: registrations.length },
-    { key: 'roles', label: 'Vai trò', icon: 'key', count: organization.roles.length },
-    { key: 'privacy', label: 'Quyền riêng tư', icon: 'shield_person' },
+    { key: 'events', label: 'Buổi đã đi', icon: 'event', count: attended.length },
+    ...(certificates.length > 0 ? [{ key: 'certificates', label: 'Giấy', icon: 'workspace_premium', count: certificates.length }] : []),
     ...(isBoard ? [{ key: 'logs', label: 'Nhật ký', icon: 'history' }] : []),
   ]
   const wanted = searchParams.get('tab') ?? ''
   const tab = tabs.some((item) => item.key === wanted) ? wanted : ''
+
+  const action = (group: string, label: string, icon: string, open: Dialog, danger = false): RecordAction => ({ group, label, icon, danger, onClick: () => setDialog(open) })
+  const moving = 'Tạm nghỉ hoặc rời'
+  const password = action('Tài khoản', 'Cấp lại mật khẩu', 'key', 'password')
+  const merge: RecordAction = { group: 'Hồ sơ', label: 'Gộp với người khác', icon: 'merge', to: `${base}/merge` }
+  const actions: Record<MemberStatus, RecordAction[]> = {
+    ACTIVE: [
+      ...(profile.accountStatus === 'INACTIVE' ? [] : [password]),
+      { group: 'Tài khoản', label: 'Giao vai', icon: 'swap_horiz', to: `${base}/account/roles` },
+      action('Hồ sơ', 'Đánh dấu cần hỏi thăm', 'bookmark_add', 'follow-up'),
+      merge,
+      action(moving, 'Chuyển tạm nghỉ', 'pause_circle', 'PAUSE'),
+      action(moving, 'Ra trường', 'school', 'GRADUATE'),
+      action(moving, 'Rời CLB', 'logout', 'LEAVE', true),
+      action(moving, 'Xóa tư cách thành viên', 'person_off', 'EXPEL', true),
+    ],
+    PAUSED: [merge, action(moving, 'Tạm nghỉ thêm', 'pause_circle', 'EXTEND'), action(moving, 'Rời CLB', 'logout', 'LEAVE', true)],
+    ALUMNI: [...(profile.accountStatus === 'INACTIVE' ? [] : [password]), merge],
+    LEFT: [],
+  }
+  const StatusDialog = typeof dialog === 'string' && dialog in STATUS_DIALOGS ? STATUS_DIALOGS[dialog as keyof typeof STATUS_DIALOGS] : null
+  const scheduled = typeof dialog === 'object' ? dialog?.cancel : undefined
 
   return (
     <>
@@ -176,297 +321,157 @@ function MemberRecord({ detail, onReload }: { detail: MemberDetail; onReload: ()
           )
         }
         title={profile.fullName}
-        sub={[organization.department?.name ?? 'Chưa vào ban', roleLabel, profile.cohort, profile.studentId && `MSSV ${profile.studentId}`].filter(Boolean).join(' · ')}
-        badge={<span className={`admin-badge ${MEMBER_STATUS_BADGE[organization.memberStatus]}`}>{MEMBER_STATUS_LABEL[organization.memberStatus]}</span>}
-        actions={
-          isBoard
-            ? [
-                { group: 'Tài khoản', label: 'Tài khoản đăng nhập', icon: 'manage_accounts', to: `${base}/account` },
-                ...(canManage && profile.accountStatus !== 'INACTIVE' ? [{ group: 'Tài khoản', label: 'Cấp lại mật khẩu', icon: 'key', onClick: () => setDialog('password') }] : []),
-                { group: 'Tài khoản', label: 'Vai trò và phạm vi', icon: 'badge', to: `${base}/account/roles` },
-                ...(canManage && organization.memberStatus === 'ACTIVE' ? [{ group: 'Nghỉ hay rời', label: 'Cho tạm nghỉ', icon: 'pause_circle', onClick: () => setDialog('PAUSED') }] : []),
-                ...(canManage && organization.memberStatus === 'PAUSED' ? [{ group: 'Nghỉ hay rời', label: 'Đi lại rồi', icon: 'play_circle', onClick: () => setDialog('ACTIVE') }] : []),
-                ...(canManage && inClub ? [{ group: 'Nghỉ hay rời', label: 'Rời CLB', icon: 'logout', danger: true, onClick: () => setDialog('LEFT') }] : []),
-              ]
-            : []
+        sub={[organization.department ? departmentLabel(organization.department.name) : 'Chưa vào ban', title, profile.cohort, profile.className, profile.studentId && `MSSV ${profile.studentId}`].filter(Boolean).join(' · ')}
+        badge={
+          <>
+            <span className={`admin-badge ${MEMBER_STATUS_BADGE[memberStatus]}`}>{MEMBER_STATUS_LABEL[memberStatus]}</span>
+            {memberNotes({ memberStatus, accountStatus: profile.accountStatus })
+              .filter((note) => note.className)
+              .map((note) => (
+                <span key={note.text} className={`admin-badge ${note.className}`}>
+                  {note.text}
+                </span>
+              ))}
+            {status.pause?.from && (
+              <b>
+                Từ ngày {formatDayMonth(status.pause.from)}
+                {status.pause.returnAt && `, dự kiến quay lại ngày ${formatDayMonth(status.pause.returnAt)}`}.
+              </b>
+            )}
+            {status.leftAt && <b>Từ ngày {formatDate(status.leftAt)}.</b>}
+          </>
         }
+        actions={canManage ? actions[memberStatus] : []}
       >
-        {canManage && (
+        {!profile.doNotContact && user?.id !== profile.id && <ZaloButton phone={profile.phoneNumber} text={`Chào ${givenName(profile.fullName)}, tụi mình là APC đây. `} />}
+        {canManage && memberStatus === 'PAUSED' && (
+          <Button onClick={() => setDialog('RESUME')}>
+            <Icon name="play_arrow" className="text-[20px]" />
+            Đã quay lại
+          </Button>
+        )}
+        {canManage && memberStatus !== 'PAUSED' && (
           <Button variant="outline" onClick={() => setDialog('edit')}>
             <Icon name="edit" className="text-[20px]" />
             Sửa hồ sơ
           </Button>
         )}
       </RecordHead>
-      <RecordFrame
-        strip={
-          tab === '' ? undefined : (
-            <dl className="flex gap-6">
-              {[
-                ['Đã đăng ký', registered.length, 'text-ink'],
-                ['Có mặt', attendance('PRESENT'), 'text-apc-blue'],
-                ['Vắng', attendance('ABSENT'), attendance('ABSENT') > 0 ? 'text-apc-red' : 'text-ink'],
-              ].map(([label, value, color]) => (
-                <div key={label as string}>
-                  <dt className="text-[13px] text-muted">{label}</dt>
-                  <dd className={`text-[18px] font-bold ${color}`}>{value}</dd>
-                </div>
-              ))}
-            </dl>
-          )
-        }
-        side={
-          <>
-            <dl className="record-group">
-              <RecordRow label="Tài khoản">
-                <span className={`admin-badge ${ACCOUNT_STATUS_BADGE[profile.accountStatus]}`}>{ACCOUNT_STATUS_LABEL[profile.accountStatus]}</span>
-              </RecordRow>
-              <RecordRow label="Ngày tham gia">{formatDate(profile.createdAt)}</RecordRow>
-              {profile.deactivatedAt && <RecordRow label="Ngừng hoạt động">{formatDateTime(profile.deactivatedAt)}</RecordRow>}
-            </dl>
-            <dl className="record-group">
-              <RecordRow label="SĐT">{profile.phoneNumber}</RecordRow>
-              <RecordRow label="Email tài khoản">{profile.email}</RecordRow>
-              <RecordRow label="Email liên hệ">{profile.contactEmail}</RecordRow>
-            </dl>
-            <dl className="record-group">
-              <RecordRow label="Khoa">{profile.faculty}</RecordRow>
-              <RecordRow label="Ngành">{profile.major}</RecordRow>
-              <RecordRow label="Lớp">{profile.className}</RecordRow>
-              <RecordRow label="Khóa">{profile.cohort}</RecordRow>
-              <RecordRow label="Người kèm">{profile.mentor?.fullName}</RecordRow>
-            </dl>
-            <dl className="record-group">
-              <RecordRow label="Kỹ năng">{toList(profile.skills).length > 0 && <Tags items={toList(profile.skills)} />}</RecordRow>
-              <RecordRow label="Quan tâm">{toList(profile.interestAreas).length > 0 && <Tags items={toList(profile.interestAreas)} />}</RecordRow>
-            </dl>
-          </>
-        }
-      >
-        {tab === '' && (
-          <>
-            <RecordSection icon="event" title="Sự kiện và điểm danh">
-              <dl>
-                <RecordRow label="Sắp tham gia" empty="Chưa đăng ký sự kiện nào sắp tới">
-                  {upcoming[0] && (
-                    <>
-                      {formatDateTime(upcoming[0].event.startAt)}
-                      <Link className="block text-[15px] font-bold text-apc-blue hover:underline" to={`/admin/events/${upcoming[0].event.id}`}>
-                        {upcoming[0].event.title}
-                      </Link>
-                    </>
-                  )}
-                </RecordRow>
-                <RecordRow label="Số lần đăng ký" action={registrations.length > 0 && <Link to={`${base}?tab=events`}>Xem tất cả</Link>}>
-                  <span className="admin-badge admin-badge-blue">{registered.length}</span>
-                </RecordRow>
-                <RecordRow label="Có mặt">
-                  <b className="text-apc-blue">{attendance('PRESENT')}</b>
-                </RecordRow>
-                <RecordRow label="Vắng">
-                  <b className={attendance('ABSENT') > 0 ? 'text-apc-red' : ''}>{attendance('ABSENT')}</b>
-                  {attendance('EXCUSED') > 0 && <span className="text-muted"> · {attendance('EXCUSED')} có phép</span>}
-                </RecordRow>
-                <RecordRow label="Gần nhất" empty="Chưa tham gia sự kiện nào">
-                  {latest && (
-                    <>
-                      {formatDate(latest.event.startAt)} · {ATTENDANCE_STATUS_LABEL[latest.attendanceStatus]}
-                      <Link className="block text-[15px] font-bold text-apc-blue hover:underline" to={`/admin/events/${latest.event.id}`}>
-                        {latest.event.title}
-                      </Link>
-                    </>
-                  )}
-                </RecordRow>
-              </dl>
-            </RecordSection>
-            <RecordSection icon="key" title="Vai trò" action={isBoard && <Link to={`${base}/account/roles`}>Quản lý vai trò</Link>}>
-              <dl>
-                {activeRoles.length === 0 ? (
-                  <RecordRow label="Đang giữ">Thành viên</RecordRow>
-                ) : (
-                  activeRoles.map((role, index) => (
-                    <RecordRow
-                      key={role.id}
-                      label={index === 0 ? 'Đang giữ' : ''}
-                      action={<span className="admin-badge">{role.expiresAt ? `Đến ${formatDate(role.expiresAt)}` : 'Vô thời hạn'}</span>}
-                    >
-                      {ROLE_LABEL[role.role]}
-                      {role.department && <span className="text-muted"> · {role.department.name}</span>}
-                    </RecordRow>
-                  ))
+
+      <Scheduled detail={detail} canManage={canManage} onCancel={(cancel) => setDialog({ cancel })} />
+
+      {tab === '' && (
+        <div className="member-grid">
+          <div>
+            <section className="member-card">
+              <h2>Liên hệ</h2>
+              {profile.doNotContact && <p className="admin-note admin-note-gold">Bạn ấy không muốn CLB liên hệ nữa.</p>}
+              <dl className="member-rows">
+                <Row label="Số Zalo">{profile.phoneNumber && spacedPhone(profile.phoneNumber)}</Row>
+                <Row label="Email">{profile.contactEmail ?? profile.email}</Row>
+                <Row label="Khoa, ngành">{[profile.faculty, profile.major].filter(Boolean).join(', ')}</Row>
+                {inClub && (
+                  <Row label="Người kèm">
+                    {profile.mentor && shortName(profile.mentor.fullName)}
+                    {canManage && (
+                      <>
+                        {profile.mentor && ', '}
+                        <button type="button" className="font-extrabold text-apc-blue underline underline-offset-[3px]" onClick={() => setDialog('edit')}>
+                          {profile.mentor ? 'Thay đổi' : 'Chọn người kèm'}
+                        </button>
+                      </>
+                    )}
+                  </Row>
                 )}
               </dl>
-            </RecordSection>
-            <RecordSection icon="visibility" title="Đồng ý công khai" action={<Link to={`${base}?tab=privacy`}>Xem theo dự án</Link>}>
-              <AsyncState loading={consentsApi.loading} error={consentsApi.error} empty={!generalConsents} onRetry={consentsApi.reload}>
-                <dl>
-                  {generalConsents?.map((consent) => (
-                    <RecordRow key={consent.purpose} label={PURPOSE_LABEL[consent.purpose].title}>
-                      <ConsentBadge effective={consent.effective} />
-                    </RecordRow>
-                  ))}
-                </dl>
-              </AsyncState>
-            </RecordSection>
-            <RecordSection icon="checklist" title="Việc cần làm">
-              {todos.length === 0 ? (
-                <p className="py-1 text-[14px] italic text-muted">Không có việc cần làm</p>
-              ) : (
-                <ul>
-                  {todos.map((todo) => (
-                    <li key={todo} className="flex items-center gap-1.5 py-1 text-apc-red">
-                      <Icon name="error" className="text-[20px]" />
-                      {todo}
-                    </li>
-                  ))}
-                </ul>
-              )}
-            </RecordSection>
-          </>
-        )}
-
-        {tab === 'events' && (
-          <RecordSection icon="event" title={`Sự kiện (${registrations.length})`}>
-            {registrations.length === 0 ? (
-              <p className="py-1 text-[14px] italic text-muted">Chưa đăng ký sự kiện nào</p>
-            ) : (
-              <div className="admin-scroll">
-                <table className="admin-table">
-                  <thead>
-                    <tr>
-                      <th>Sự kiện</th>
-                      <th>Thời gian</th>
-                      <th>Địa điểm</th>
-                      <th>Đăng ký</th>
-                      <th>Điểm danh</th>
-                    </tr>
-                  </thead>
-                  <tbody>
-                    {registrations.map((item) => (
-                      <tr key={item.id}>
-                        <td>
-                          <Link to={`/admin/events/${item.event.id}`}>{item.event.title}</Link>
-                        </td>
-                        <td className="whitespace-nowrap">{formatDateTime(item.event.startAt)}</td>
-                        <td>{item.event.location || 'Trực tuyến'}</td>
-                        <td>
-                          <span className="admin-badge">{item.status === 'REGISTERED' ? 'Đã đăng ký' : item.status === 'CANCELLED' ? 'Đã hủy' : item.status}</span>
-                        </td>
-                        <td>
-                          <span className={`admin-badge ${ATTENDANCE_BADGE[item.attendanceStatus]}`}>{ATTENDANCE_STATUS_LABEL[item.attendanceStatus]}</span>
-                        </td>
-                      </tr>
-                    ))}
-                  </tbody>
-                </table>
-              </div>
-            )}
-          </RecordSection>
-        )}
-
-        {tab === 'roles' && (
-          <RecordSection icon="key" title={`Vai trò (${organization.roles.length})`} action={isBoard && <Link to={`${base}/account/roles`}>Quản lý vai trò</Link>}>
-            {organization.roles.length === 0 ? (
-              <p className="py-1 text-[14px] italic text-muted">Chỉ có vai trò Thành viên</p>
-            ) : (
-              <div className="admin-scroll">
-                <table className="admin-table">
-                  <thead>
-                    <tr>
-                      <th>Vai trò</th>
-                      <th>Ban</th>
-                      <th>Trạng thái</th>
-                      <th>Ngày bắt đầu</th>
-                      <th>Ngày hết hạn</th>
-                    </tr>
-                  </thead>
-                  <tbody>
-                    {organization.roles.map((role) => (
-                      <tr key={role.id}>
-                        <td>{ROLE_LABEL[role.role]}</td>
-                        <td>{role.department?.name || '—'}</td>
-                        <td>
-                          <span className={`admin-badge ${role.status === 'ACTIVE' ? 'admin-badge-blue' : ''}`}>{ROLE_STATUS_LABEL[role.status as RoleStatus] ?? role.status}</span>
-                        </td>
-                        <td className="whitespace-nowrap">{formatDate(role.startsAt)}</td>
-                        <td className="whitespace-nowrap">{role.expiresAt ? formatDate(role.expiresAt) : 'Vô thời hạn'}</td>
-                      </tr>
-                    ))}
-                  </tbody>
-                </table>
-              </div>
-            )}
-          </RecordSection>
-        )}
-
-        {tab === 'privacy' && (
-          <RecordSection icon="visibility" title="Đồng ý công khai" action={<span className="text-[14px] text-muted">Chỉ thành viên tự đổi được</span>}>
-            <AsyncState loading={consentsApi.loading} error={consentsApi.error} empty={!consentsApi.data} onRetry={consentsApi.reload}>
-              <div className="admin-scroll">
-                <table className="admin-table">
-                  <thead>
-                    <tr>
-                      <th>Áp dụng cho</th>
-                      {PURPOSES.map((purpose) => (
-                        <th key={purpose}>{PURPOSE_LABEL[purpose].title}</th>
-                      ))}
-                    </tr>
-                  </thead>
-                  <tbody>
-                    {consentsApi.data?.targets.map(({ project, consents }) => (
-                      <tr key={project?.id ?? 'general'}>
-                        <td>{project ? `Dự án ${project.title}` : 'Mọi nội dung công khai'}</td>
-                        {PURPOSES.map((purpose) => (
-                          <td key={purpose}>
-                            <ConsentBadge effective={consents.some((consent) => consent.purpose === purpose && consent.effective)} />
-                          </td>
-                        ))}
-                      </tr>
-                    ))}
-                  </tbody>
-                </table>
-              </div>
-            </AsyncState>
-          </RecordSection>
-        )}
-
-        {tab === 'logs' && <MemberLogs id={profile.id} />}
-      </RecordFrame>
+            </section>
+            {isBoard && <BoardNotes detail={detail} onReload={onReload} />}
+          </div>
+          <div>
+            <Timeline items={detail.timeline} inClub={inClub} />
+            <FacePage detail={detail} />
+          </div>
+        </div>
+      )}
+      {tab === 'events' && (
+        <div className="grid gap-4">
+          {registrations.length === 0 && <p className="member-card text-muted">Bạn ấy chưa giữ chỗ buổi nào.</p>}
+          <EventTable title="Buổi đã đi" items={attended} />
+          <EventTable title="Các buổi khác đã giữ chỗ" items={registrations.filter((item) => !attended.includes(item))} />
+        </div>
+      )}
+      {tab === 'certificates' && <Certificates items={certificates} />}
+      {tab === 'logs' && (
+        <div className="member-card record-main">
+          <MemberLogs id={profile.id} />
+        </div>
+      )}
 
       {dialog === 'edit' && (
-        <AdminModal narrow title={`Sửa hồ sơ ${profile.fullName}`} onClose={() => setDialog(null)}>
+        <AdminModal narrow title={`Sửa hồ sơ ${profile.fullName}`} onClose={close}>
           <MemberEditForm
             detail={detail}
             departments={departmentsApi.data ?? []}
             onSaved={() => {
-              setDialog(null)
+              close()
               toast(`Đã lưu hồ sơ ${profile.fullName}`)
               onReload()
             }}
             onReload={() => {
-              setDialog(null)
+              close()
               onReload()
             }}
           />
         </AdminModal>
       )}
       <AccountAction
-        target={dialog === 'password' ? { key: 'reset-password', account: { ...profile, department: organization.department } } : null}
-        onClose={() => setDialog(null)}
+        target={dialog === 'password' && profile.email !== null ? { key: 'reset-password', account: { ...profile, email: profile.email, department: organization.department } } : null}
+        onClose={close}
         onChanged={onReload}
       />
+      {StatusDialog && <StatusDialog detail={detail} onClose={close} onChanged={onReload} />}
       <ConfirmDialog
-        open={!!change}
-        danger={dialog === 'LEFT'}
-        title={change?.title(profile.fullName) ?? ''}
-        description={change?.effect}
-        confirmLabel={change?.confirm ?? ''}
-        onConfirm={async ({ reason }) => {
-          await api(base, { method: 'PATCH', body: { memberStatus: change!.status, reason, updatedAt: profile.updatedAt } })
-          toast(change!.done(profile.fullName))
+        open={dialog === 'RESUME'}
+        title={`${name} đã quay lại?`}
+        description="Từ hôm nay, các buổi lại được tính có mặt và vắng cho bạn ấy như mọi người."
+        confirmLabel="Đã quay lại"
+        reason="none"
+        onConfirm={async () => {
+          await api(`${base}/status`, { body: { action: 'RESUME', updatedAt: profile.updatedAt } })
+          toast(`${name} đã quay lại`)
           onReload()
         }}
-        onClose={() => setDialog(null)}
+        onClose={close}
+        onReload={onReload}
+      />
+      <ConfirmDialog
+        open={dialog === 'follow-up'}
+        title={`Đánh dấu cần hỏi thăm ${name}?`}
+        description="Bạn ấy sẽ nằm trong danh sách cần hỏi thăm của Ban Chủ nhiệm, để có người nhắn hỏi thăm."
+        confirmLabel="Đánh dấu"
+        reason="optional"
+        reasonLabel="Vì sao cần hỏi thăm"
+        onConfirm={async ({ reason }) => {
+          await api(`${base}/follow-ups`, { body: { reason } })
+          toast(`Đã đánh dấu cần hỏi thăm ${name}`)
+          onReload()
+        }}
+        onClose={close}
+        onReload={onReload}
+      />
+      <ConfirmDialog
+        open={!!scheduled}
+        title="Bỏ lịch hẹn này?"
+        description={scheduled && `${STATUS_ACTION_LABEL[scheduled.action]} từ ngày ${formatDate(scheduled.effectiveAt)} sẽ không diễn ra nữa. Tình trạng của ${name} giữ như hiện tại.`}
+        confirmLabel="Bỏ lịch hẹn"
+        cancelLabel="Giữ lại"
+        reason="none"
+        onConfirm={async () => {
+          await api(`${base}/status/${scheduled!.id}/cancel`, { method: 'POST' })
+          toast('Đã bỏ lịch hẹn')
+          onReload()
+        }}
+        onClose={close}
         onReload={onReload}
       />
     </>

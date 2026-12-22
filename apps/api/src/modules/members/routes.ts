@@ -4,7 +4,10 @@ import type { AppConfig } from '../../config.js'
 import type { FileStorage } from '../files/storage.js'
 import { currentUser, requireRole } from '../auth/rbac.js'
 import { exportMembers, importMembers, inspectMemberImport, memberCsvTemplate } from './import.js'
+import { getHandover } from './handover.js'
+import { addMemberNote, markForFollowUp } from './notes.service.js'
 import { countMembers, getMemberDetail, listMembers, updateMember } from './service.js'
+import { cancelScheduledChange, changeMemberStatus } from './status.service.js'
 
 const BOARD = requireRole('BOARD')
 const MANAGER_OR_BOARD = requireRole('DEPARTMENT_MANAGER', 'BOARD')
@@ -44,7 +47,21 @@ export function memberRoutes(config: AppConfig, exportsContext: { storage: FileS
     })
 
     app.patch<IdParams>('/admin/members/:id', { preHandler: BOARD }, async (request) => {
-      return updateMember(request, request.params.id, request.body, options())
+      return updateMember(request, request.params.id, request.body)
     })
+
+    // Đang giữ những gì, giao được cho ai: mở ở hộp Ra trường, Rời CLB.
+    app.get<IdParams>('/admin/members/:id/handover', { preHandler: BOARD }, async (request) => getHandover(request.params.id))
+
+    app.post<IdParams>('/admin/members/:id/status', { preHandler: BOARD }, async (request) => changeMemberStatus(request, request.params.id, request.body, options()))
+
+    app.post<{ Params: { id: string; changeId: string } }>('/admin/members/:id/status/:changeId/cancel', { preHandler: BOARD }, async (request, reply) => {
+      await cancelScheduledChange(request, request.params.id, request.params.changeId)
+      return reply.code(204).send()
+    })
+
+    app.post<IdParams>('/admin/members/:id/notes', { preHandler: BOARD }, async (request, reply) => reply.code(201).send(await addMemberNote(request, request.params.id, request.body)))
+
+    app.post<IdParams>('/admin/members/:id/follow-ups', { preHandler: BOARD }, async (request, reply) => reply.code(201).send(await markForFollowUp(request, request.params.id, request.body)))
   }
 }

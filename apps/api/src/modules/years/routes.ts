@@ -4,6 +4,7 @@ import { requireRole } from '../auth/rbac.js'
 import type { ExportsContext } from '../exports/service.js'
 import { copyPrograms, createProgram, createProgramEvent, getPlan, getPlanOptions, updateProgram } from './programs.js'
 import { exportReport, getReport, saveCopiedReport, updateReport, updateTargets } from './reports.service.js'
+import { listPublicYears } from './public.service.js'
 import { fillReviews, finalizeReviews, listReviews, setReview } from './reviews.service.js'
 import { exportYear, getYear, listYearMembers, listYears, relockYear, reopenYear, updateYear } from './service.js'
 
@@ -12,6 +13,8 @@ const idOf = (request: { params: unknown }) => (request.params as { id: string }
 export const yearRoutes = (context: ExportsContext) =>
   async function register(app: FastifyInstance) {
     const board = { preHandler: requireRole('BOARD') }
+
+    app.get('/public/years', () => listPublicYears())
 
     app.get('/admin/years', board, () => listYears())
     app.get('/admin/years/:startYear', board, (request) => getYear(request))

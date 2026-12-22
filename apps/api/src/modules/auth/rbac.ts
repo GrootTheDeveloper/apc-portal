@@ -35,6 +35,8 @@ export type AuthUser = {
   roles: RoleGrant[]
   /** Có khi tài khoản chờ kích hoạt hoặc phải đổi mật khẩu tạm (FLOW-09): chỉ dùng được các API `requireSession`. */
   pendingActivation?: true
+  /** Có khi là cựu thành viên: vẫn đăng nhập được nhưng chỉ dùng được phần của chính mình (`ALUMNI_ROUTES`). */
+  alumni?: true
 }
 
 declare module 'fastify' {
@@ -72,6 +74,12 @@ export async function denied(request: FastifyRequest, error: AppError): Promise<
 }
 
 /**
+ * Những đường cựu thành viên còn dùng được: tài khoản, hồ sơ, hành trình, giấy, thẻ, quyền riêng tư, thông báo của chính
+ * mình, và ảnh đại diện. Đường mới mặc định bị chặn, muốn mở thì thêm vào đây.
+ */
+const ALUMNI_ROUTES = /^\/(auth|portal\/(me(?!\/(home|onboarding)$)|privacy|data-requests|exports|notifications|files))(\/|$)/
+
+/**
  * Người đang đăng nhập, hoặc ghi audit rồi ném 401. Dùng trong preHandler.
  * Tài khoản chưa kích hoạt chỉ qua được khi `allowPending` (FLOW-09 bước 2: chỉ được đổi mật khẩu), còn lại 403.
  */
@@ -79,6 +87,9 @@ async function authedUser(request: FastifyRequest, allowPending = false): Promis
   if (!request.user) throw await denied(request, unauthenticated())
   if (request.user.pendingActivation && !allowPending) {
     throw await denied(request, forbidden('Bạn cần đổi mật khẩu tạm thời trước khi dùng tài khoản.'))
+  }
+  if (request.user.alumni && !ALUMNI_ROUTES.test(request.routeOptions?.url ?? '')) {
+    throw await denied(request, forbidden('Phần này dành cho các bạn đang sinh hoạt ở CLB. Bạn vẫn xem được hồ sơ, hành trình và giấy của mình nhé.'))
   }
   return request.user
 }
@@ -160,6 +171,11 @@ export function requireRole(...roles: [Role, ...Role[]]) {
     const user = await authedUser(request)
     if (!roles.some((role) => hasRole(user, role))) throw await denied(request, forbidden())
   }
+}
+
+/** preHandler: người được sửa website (`canPublishWeb`). */
+export async function requireWebEditor(request: FastifyRequest) {
+  if (!canPublishWeb(await authedUser(request))) throw await denied(request, forbidden())
 }
 
 /**

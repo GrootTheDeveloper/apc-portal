@@ -1,5 +1,6 @@
 import { db } from '../../db/client.js'
 import { formatVnDay, formatVnTime } from '../../lib/vnTime.js'
+import { SITE_PAGES } from '../website/pages.js'
 import { AUDIT_ACTIONS, type AuditActionName } from './service.js'
 
 // Đổi một dòng nhật ký thành câu đọc được: "<ai> <việc> <đối tượng>", kèm Trước/Sau nếu có.
@@ -49,6 +50,15 @@ const PHRASES: Record<AuditActionName, string> = {
   'member.change_role': 'đã đổi vai thành viên của {name}|một bạn',
   'member.change_status': 'đã đổi trạng thái của {name}|một bạn',
   'member.update_managed_data': 'đã sửa hồ sơ của {name}|một bạn',
+  'member.note_add': 'đã ghi chú về {name}|một bạn',
+  'follow_up.update': 'đã ghi lượt hỏi thăm {name}|một bạn',
+  'contact.create': 'đã thêm liên hệ {name}|mới',
+  'contact.update': 'đã sửa liên hệ của {name}|một người',
+  'contact.invite': 'đã mời {name}|một người| nộp đơn',
+  'contact.stop': 'đã ghi {name}|một người| nhờ đừng liên hệ',
+  'contact.merge': 'đã gộp một hồ sơ trùng vào {name}|liên hệ khác',
+  'contact.split': 'đã tách lại hồ sơ đã gộp vào {name}|liên hệ khác',
+  'contact.not_same': 'đã ghi {name}|một người| và một hồ sơ gần giống là hai người',
   'event.publish': 'đã đăng buổi {name}|',
   'event.unpublish': 'đã thu buổi {name}|| khỏi web',
   'event.end': 'đã khép các buổi vừa qua giờ',
@@ -100,6 +110,8 @@ const PHRASES: Record<AuditActionName, string> = {
   'org.update_info': 'đã sửa thông tin CLB',
   'org.update_departments': 'đã sửa ban {name}|',
   'org.update_featured': 'đã đổi nội dung nổi bật trên web',
+  'website.publish': 'đã đưa bản mới của trang {name}|| lên web',
+  'website.restore': 'đã dùng lại bản trước của trang {name}|',
   'face.update': 'đã sửa thẻ Gương mặt',
   'face.reorder': 'đã đổi thứ tự trang Gương mặt',
   'face.invite': 'đã mời một bạn lên trang Gương mặt',
@@ -147,10 +159,10 @@ const DATA_ACTIONS: readonly AuditActionName[] = [
 
 const AREA_BY_PREFIX: Record<string, Area> = {
   account: 'accounts', role: 'accounts', auth: 'accounts',
-  member: 'members', consent: 'members', certificate: 'members',
+  member: 'members', consent: 'members', certificate: 'members', contact: 'members', follow_up: 'members',
   event: 'events',
   recruitment: 'recruitment', application: 'recruitment', interview: 'recruitment',
-  post: 'website', project: 'website', org: 'website', face: 'website',
+  post: 'website', project: 'website', org: 'website', face: 'website', website: 'website',
   document: 'documents',
   email: 'email',
   feed_post: 'feed', feed_comment: 'feed',
@@ -230,11 +242,14 @@ export async function resolveNames(rows: LogRow[], board: boolean): Promise<Name
     load('RecruitmentRound', true, async (ids) => titles(await db.recruitmentRound.findMany({ ...byId(ids), select: titleOf }))),
     load('APPLICATION', true, async (ids) =>
       (await db.membershipApplication.findMany({ ...byId(ids), select: { id: true, applicantName: true } })).map((item) => [item.id, item.applicantName])),
+    load('CONTACT', true, async (ids) =>
+      (await db.contact.findMany({ ...byId(ids), select: { id: true, fullName: true, user: { select: { fullName: true } } } })).map((item) => [item.id, item.user?.fullName ?? item.fullName])),
     load('EVENT_REGISTRATION', true, async (ids) =>
       (await db.eventRegistration.findMany({ ...byId(ids), select: { id: true, guestFullName: true, user: { select: { fullName: true } } } }))
         .map((item) => [item.id, item.user?.fullName ?? item.guestFullName])),
   ])
   for (const id of wanted.get('CLUB_YEAR') ?? []) if (/^\d{4}$/.test(id)) names.set(keyOf('CLUB_YEAR', id), `${id}-${Number(id) + 1}`)
+  for (const [key, page] of Object.entries(SITE_PAGES)) names.set(keyOf('SITE_PAGE', key), page.title.replace(/^Trang /, ''))
   return names
 }
 
@@ -243,7 +258,7 @@ const ROLE_LABEL: Record<string, string> = { BOARD: 'Ban Chủ nhiệm', TECH_AD
 const STATUS_LABEL: Record<string, string> = {
   DRAFT: 'Nháp', OPEN: 'Đang nhận đơn', CLOSED: 'Đã đóng', ARCHIVED: 'Đã cất', PUBLISHED: 'Đã đăng', CANCELLED: 'Đã hủy', ENDED: 'Đã kết thúc',
   SUBMITTED: 'Mới gửi', REVIEWING: 'Đang xem', INTERVIEW: 'Phỏng vấn', ACCEPTED: 'Nhận', WAITLISTED: 'Dự bị', REJECTED: 'Không nhận', WITHDRAWN: 'Đã rút',
-  ACTIVE: 'Đang hoạt động', INACTIVE: 'Ngừng hoạt động', PAUSED: 'Tạm nghỉ', ALUMNI: 'Cựu thành viên',
+  ACTIVE: 'Đang hoạt động', INACTIVE: 'Ngừng hoạt động', PAUSED: 'Tạm nghỉ', ALUMNI: 'Cựu thành viên', LEFT: 'Đã rời CLB',
 }
 
 /** Câu sau tên người làm, đã thế tên đối tượng và chi tiết quan trọng. */
@@ -275,6 +290,9 @@ export function summarize(row: LogRow, names: Names): string {
     const next = names.get(keyOf('DEPARTMENT', text(meta.newDepartmentId) ?? ''))
     if (next) phrase += ` sang ${next}`
   } else if (row.action === 'system.restore' && meta.result === 'failure') phrase = 'đã ghi một lần thử khôi phục không thành công'
+  else if (row.action === 'member.change_status' && meta.stage) phrase = phrase.replace('đã đổi', meta.stage === 'cancelled' ? 'đã bỏ lịch hẹn đổi' : 'đã hẹn ngày đổi')
+  else if (row.action === 'follow_up.update' && meta.step === 'marked') phrase = phrase.replace('đã ghi lượt hỏi thăm', 'đã đánh dấu cần hỏi thăm')
+  else if (row.action === 'contact.stop' && meta.stop === false) phrase = phrase.replace('nhờ đừng liên hệ', 'liên hệ lại được')
   else if (row.action === 'event.checkin' && meta.finalized === true) phrase = phrase.replace('đã điểm danh ở', 'đã chốt điểm danh')
   else if (row.action === 'post.update' && meta.draft === true) phrase = phrase.replace('đã sửa bài', 'đã sửa bản nháp')
 

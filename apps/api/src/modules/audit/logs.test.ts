@@ -7,6 +7,7 @@ import { loadConfig } from '../../config.js'
 import { db } from '../../db/client.js'
 import type { Prisma } from '../../db/generated/client.js'
 import type { AuthUser } from '../auth/rbac.js'
+import { summarize } from './describe.js'
 
 // B4: xem nhật ký. Postgres thật; mọi dòng mẫu mang targetId chứa `tag` để dọn và assert đúng phần của mình.
 const config = loadConfig({ NODE_ENV: 'test' })
@@ -145,6 +146,16 @@ describe('GET /admin/audit-logs', () => {
     expect((await call('GET', `/admin/audit-logs?${range}&q=a@test.local`, 'board')).statusCode).toBe(422)
     await db.auditLog.delete({ where: { id: row.id } })
     await db.user.delete({ where: { id: target.id } })
+  })
+
+  it('hẹn ngày đổi trạng thái, đánh dấu hỏi thăm và đưa trang lên web có câu riêng', () => {
+    const say = (action: string, targetType: string, targetId: string, metadata: object) => summarize({ action, targetType, targetId, result: 'SUCCESS', metadata }, new Map([['USER:a', 'An'], ['CONTACT:c', 'Chi'], ['SITE_PAGE:home', 'chủ']]))
+    expect(say('member.change_status', 'USER', 'a', { stage: 'scheduled' })).toBe('đã hẹn ngày đổi trạng thái của An')
+    expect(say('member.change_status', 'USER', 'a', { stage: 'cancelled' })).toBe('đã bỏ lịch hẹn đổi trạng thái của An')
+    expect(say('follow_up.update', 'USER', 'a', { step: 'marked' })).toBe('đã đánh dấu cần hỏi thăm An')
+    expect(say('contact.stop', 'CONTACT', 'c', { stop: true })).toBe('đã ghi Chi nhờ đừng liên hệ')
+    expect(say('contact.stop', 'CONTACT', 'c', { stop: false })).toBe('đã ghi Chi liên hệ lại được')
+    expect(say('website.publish', 'SITE_PAGE', 'home', {})).toBe('đã đưa bản mới của trang chủ lên web')
   })
 
   it('thiếu khoảng thời gian, khoảng ngược hoặc quá 31 ngày trả 422; đúng 31 ngày thì được', async () => {

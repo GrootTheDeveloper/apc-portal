@@ -3,9 +3,11 @@ import { z } from 'zod'
 
 import { db } from '../../db/client.js'
 import type { Prisma } from '../../db/generated/client.js'
+import { schoolYearOf } from '../../lib/clubYear.js'
 import { conflict, notFound } from '../../lib/errors.js'
 import { slugify } from '../../lib/ids.js'
 import { endOfVnDay } from '../../lib/vnTime.js'
+import { activeRoleWhere } from '../accounts/privileged.js'
 import { AUDIT_ACTIONS, AuditCategory, AuditResult, audit } from '../audit/service.js'
 import { eventListSelect, hideOnlineUrl } from '../events/service.js'
 
@@ -21,6 +23,16 @@ const httpUrl = z
       return false
     }
   }, 'Liên kết phải là địa chỉ http:// hoặc https:// hợp lệ')
+/** Link của ban: dán thiếu https:// thì tự thêm, để trống thì xóa. */
+const departmentLink = z
+  .string()
+  .trim()
+  .transform((value) => (!value || /^[a-z][a-z0-9+.-]*:/i.test(value) ? value : `https://${value}`))
+  .pipe(z.union([z.literal(''), httpUrl.refine((value) => URL.canParse(value) && new URL(value).hostname.includes('.'), 'Link này chưa đúng, bạn dán lại giúp tụi mình nhé.')], { error: 'Link này chưa đúng, bạn dán lại giúp tụi mình nhé.' }))
+  .nullish()
+  .transform((value) => (value === undefined ? undefined : value || null))
+const departmentName = z.string({ error: 'Bạn đặt tên ban giúp tụi mình nhé.' }).trim().min(1, 'Bạn đặt tên ban giúp tụi mình nhé.').max(200, 'Tên ban dài tối đa 200 ký tự.')
+const departmentText = z.string().trim().max(120, 'Mô tả dài tối đa 120 ký tự, bạn viết ngắn gọn giúp nhé.').optional().nullable()
 const idList = z.array(z.string().min(1).max(100)).max(100)
 
 export const organizationProfileSchema = z.object({
@@ -55,15 +67,19 @@ export const organizationProfileSchema = z.object({
 })
 
 export const createDepartmentSchema = z.object({
-  name: z.string().trim().min(1, 'Tên ban không được để trống').max(200),
+  name: departmentName,
   code: z.string().trim().min(1).max(50).optional(),
-  description: z.string().trim().max(5000).optional().nullable(),
+  description: departmentText,
   contactPoint: z.string().trim().max(500).optional().nullable(),
+  zaloGroupUrl: departmentLink,
+  jobDescriptionUrl: departmentLink,
 })
 
 export const updateDepartmentSchema = z.object({
-  name: z.string().trim().min(1, 'Tên ban không được để trống').max(200).optional(),
-  description: z.string().trim().max(5000).optional().nullable(),
+  name: departmentName.optional(),
+  description: departmentText,
+  zaloGroupUrl: departmentLink,
+  jobDescriptionUrl: departmentLink,
   contactPoint: z.string().trim().max(500).optional().nullable(),
   fitFor: z.string().trim().max(300).optional().nullable(),
   status: z.enum(['ACTIVE', 'ARCHIVED']).optional(),
@@ -269,6 +285,8 @@ export async function updateAdminProfile(request: FastifyRequest, rawBody: unkno
   const body = organizationProfileSchema.parse(rawBody)
 
   return await db.$transaction(async (tx) => {
+    // Khóa dòng để không đè lên phần Thiết lập vừa đưa lên web cùng lúc.
+    await tx.$queryRaw`SELECT id FROM site_settings WHERE id = 'singleton' FOR UPDATE`
     const contactIds = [...new Set(body.privacyContacts?.map((contact) => contact.userId))]
     if (contactIds.length > 0 && (await tx.user.count({ where: { id: { in: contactIds }, memberStatus: 'ACTIVE' } })) !== contactIds.length) {
       throw new z.ZodError([{ code: 'custom', path: ['privacyContacts'], message: 'Có người không còn trong CLB, bạn chọn lại giúp tụi mình nhé.', input: undefined }])
@@ -332,34 +350,78 @@ export async function updateAdminProfile(request: FastifyRequest, rawBody: unkno
   })
 }
 
+type DepartmentRow = Prisma.DepartmentGetPayload<object>
+
+const presentDepartment = (d: DepartmentRow) => ({
+  id: d.id,
+  name: d.name,
+  code: d.code,
+  description: d.description ?? '',
+  contactPoint: d.contactPoint ?? '',
+  fitFor: d.fitFor ?? '',
+  zaloGroupUrl: d.zaloGroupUrl,
+  jobDescriptionUrl: d.jobDescriptionUrl,
+  status: d.status,
+  order: d.order,
+})
+
+const NAME_TAKEN = 'Đã có một ban đang hoạt động mang tên này. Bạn chọn tên khác giúp tụi mình nhé.'
+
+const personSelect = { id: true, fullName: true, avatarUrl: true } satisfies Prisma.UserSelect
+
+/** Người đang giữ vai trong Ban Chủ nhiệm và trưởng các ban. */
+async function currentLeaders(departmentId?: string) {
+  const roles = await db.userRole.findMany({
+    where: { role: { in: ['BOARD', 'DEPARTMENT_MANAGER'] }, user: { status: 'ACTIVE' }, ...(departmentId ? { departmentId } : {}), ...activeRoleWhere(new Date()) },
+    orderBy: [{ startsAt: 'asc' }, { id: 'asc' }],
+    select: { role: true, departmentId: true, user: { select: personSelect } },
+  })
+  const people = (rows: typeof roles) => [...new Map(rows.map(({ user }) => [user.id, user])).values()]
+  return {
+    of: (id: string) => people(roles.filter((row) => row.role === 'DEPARTMENT_MANAGER' && row.departmentId === id)),
+    board: people(roles.filter((row) => row.role === 'BOARD')),
+  }
+}
+
+const departmentsQuery = z.object({ year: z.coerce.number().int().min(2000).max(2100).optional() })
+
 /**
  * GET /admin/organization/departments (chỉ BOARD)
+ * Năm học này lấy theo người và vai đang có; năm cũ lấy theo danh sách đã lưu của năm đó, chỉ để xem lại.
  */
-export async function listAdminDepartments() {
+export async function listAdminDepartments(rawQuery: unknown) {
+  const current = schoolYearOf(new Date())
+  const year = departmentsQuery.parse(rawQuery).year ?? current
   const departments = await db.department.findMany({
     orderBy: [{ order: 'asc' }, { name: 'asc' }],
-    include: {
-      _count: {
-        select: {
-          users: { where: { memberStatus: 'ACTIVE' } },
-        },
-      },
-    },
+    include: { _count: { select: { users: { where: { memberStatus: 'ACTIVE' } } } } },
   })
+  if (year >= current) {
+    const { of, board } = await currentLeaders()
+    return { year: current, current, departments: departments.map((d) => ({ ...presentDepartment(d), leaders: of(d.id), activeMemberCount: d._count.users })), board }
+  }
 
-  return departments.map((d) => ({
-    id: d.id,
-    name: d.name,
-    code: d.code,
-    description: d.description ?? '',
-    contactPoint: d.contactPoint ?? '',
-    fitFor: d.fitFor ?? '',
-    status: d.status,
-    order: d.order,
-    activeMemberCount: d._count.users,
-    createdAt: d.createdAt.toISOString(),
-    updatedAt: d.updatedAt.toISOString(),
-  }))
+  const [officers, members] = await Promise.all([
+    db.clubYearOfficer.findMany({
+      where: { year },
+      orderBy: [{ position: 'asc' }, { startsAt: 'asc' }, { id: 'asc' }],
+      select: { id: true, position: true, departmentId: true, fullName: true, user: { select: { avatarUrl: true } } },
+    }),
+    db.clubYearMember.groupBy({ by: ['departmentId'], where: { year }, _count: true }),
+  ])
+  const people = (rows: typeof officers) => rows.map(({ id, fullName, user }) => ({ id, fullName, avatarUrl: user?.avatarUrl ?? null }))
+  return {
+    year,
+    current,
+    departments: departments
+      .map((d) => ({
+        ...presentDepartment(d),
+        leaders: people(officers.filter((row) => row.position === 'DEPARTMENT_HEAD' && row.departmentId === d.id)),
+        activeMemberCount: members.find((row) => row.departmentId === d.id)?._count ?? 0,
+      }))
+      .filter((d) => d.leaders.length > 0 || d.activeMemberCount > 0),
+    board: people(officers.filter((row) => row.position !== 'DEPARTMENT_HEAD')),
+  }
 }
 
 /**
@@ -367,97 +429,52 @@ export async function listAdminDepartments() {
  */
 export async function createAdminDepartment(request: FastifyRequest, rawBody: unknown) {
   const body = createDepartmentSchema.parse(rawBody)
-
-  // Kiểm tra tên ban không trùng với ban ACTIVE khác (ORG-02, FLOW-24)
-  const existingActive = await db.department.findFirst({
-    where: { name: body.name, status: 'ACTIVE' },
+  return db.$transaction(async (tx) => {
+    // Bấm hai lần thì lần sau thấy ban vừa tạo và dừng ở bước kiểm tên.
+    await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtext('department-create'))`
+    if (await tx.department.findFirst({ where: { name: { equals: body.name, mode: 'insensitive' }, status: 'ACTIVE' }, select: { id: true } })) {
+      throw conflict(NAME_TAKEN, { field: 'name' })
+    }
+    let code = slugify(body.code ?? body.name) || 'ban'
+    if (await tx.department.findUnique({ where: { code }, select: { id: true } })) code = `${code}-${Date.now().toString(36)}`
+    const last = await tx.department.findFirst({ orderBy: { order: 'desc' }, select: { order: true } })
+    const department = await tx.department.create({
+      data: {
+        name: body.name,
+        code,
+        description: body.description || null,
+        contactPoint: body.contactPoint || null,
+        zaloGroupUrl: body.zaloGroupUrl ?? null,
+        jobDescriptionUrl: body.jobDescriptionUrl ?? null,
+        order: (last?.order ?? -1) + 1,
+      },
+    })
+    await audit(
+      request,
+      {
+        action: AUDIT_ACTIONS.ORG_UPDATE_DEPARTMENTS,
+        targetType: 'DEPARTMENT',
+        targetId: department.id,
+        category: AuditCategory.BUSINESS,
+        result: AuditResult.SUCCESS,
+        metadata: { action: 'create', name: department.name, departmentCode: department.code },
+      },
+      tx,
+    )
+    return presentDepartment(department)
   })
-  if (existingActive) {
-    throw conflict('Tên ban đã tồn tại trong các ban đang hoạt động.')
-  }
-
-  // Sinh mã code duy nhất nếu chưa có
-  let code = body.code ? slugify(body.code) : slugify(body.name)
-  if (!code) code = 'ban'
-  const codeConflict = await db.department.findUnique({ where: { code } })
-  if (codeConflict) {
-    code = `${code}-${Date.now().toString(36)}`
-  }
-
-  // Thứ tự mặc định là sau ban cuối cùng
-  const lastDept = await db.department.findFirst({
-    orderBy: { order: 'desc' },
-    select: { order: true },
-  })
-  const order = (lastDept?.order ?? -1) + 1
-
-  const department = await db.department.create({
-    data: {
-      name: body.name,
-      code,
-      description: body.description ?? null,
-      contactPoint: body.contactPoint ?? null,
-      status: 'ACTIVE',
-      order,
-    },
-  })
-
-  await audit(request, {
-    action: AUDIT_ACTIONS.ORG_UPDATE_DEPARTMENTS,
-    targetType: 'DEPARTMENT',
-    targetId: department.id,
-    category: AuditCategory.BUSINESS,
-    result: AuditResult.SUCCESS,
-    metadata: {
-      action: 'create',
-      name: department.name,
-      code: department.code,
-    },
-  })
-
-  return {
-    id: department.id,
-    name: department.name,
-    code: department.code,
-    description: department.description ?? '',
-    contactPoint: department.contactPoint ?? '',
-    fitFor: department.fitFor ?? '',
-    status: department.status,
-    order: department.order,
-  }
 }
 
 /**
  * GET /admin/organization/departments/:id (chỉ BOARD)
  */
 export async function getAdminDepartment(id: string) {
-  const department = await db.department.findUnique({
-    where: { id },
-    include: {
-      users: {
-        where: { memberStatus: 'ACTIVE' },
-        select: {
-          id: true,
-          fullName: true,
-          studentId: true,
-          email: true,
-        },
-      },
-    },
-  })
-  if (!department) throw notFound('Không tìm thấy ban.')
-
-  return {
-    id: department.id,
-    name: department.name,
-    code: department.code,
-    description: department.description ?? '',
-    contactPoint: department.contactPoint ?? '',
-    fitFor: department.fitFor ?? '',
-    status: department.status,
-    order: department.order,
-    activeMembers: department.users,
-  }
+  const [department, leaders] = await Promise.all([
+    db.department.findUnique({ where: { id }, include: { _count: { select: { users: { where: { memberStatus: 'ACTIVE' } } } } } }),
+    currentLeaders(id),
+  ])
+  if (!department) throw notFound('Tụi mình không tìm thấy ban này.')
+  return { ...presentDepartment(department), leaders: leaders.of(id), activeMemberCount: department._count.users }
 }
 
 /**
@@ -471,7 +488,7 @@ export async function updateAdminDepartment(request: FastifyRequest, id: string,
   const updated = await db.$transaction(async (tx) => {
     await tx.$queryRaw`SELECT id FROM departments WHERE id = ${id} FOR UPDATE`
     const current = await tx.department.findUnique({ where: { id } })
-    if (!current) throw notFound('Không tìm thấy ban.')
+    if (!current) throw notFound('Tụi mình không tìm thấy ban này.')
 
     const nextName = body.name ?? current.name
     const nextStatus = body.status ?? current.status
@@ -481,17 +498,18 @@ export async function updateAdminDepartment(request: FastifyRequest, id: string,
         where: { id: { not: id }, name: { equals: nextName, mode: 'insensitive' }, status: 'ACTIVE' },
         select: { id: true },
       })
-      if (existingActive) throw conflict('Tên ban đã tồn tại trong các ban đang hoạt động.')
+      if (existingActive) throw conflict(NAME_TAKEN, { field: 'name' })
     }
 
     // Nếu chuyển trạng thái sang ARCHIVED: kiểm tra thành viên memberStatus = ACTIVE (FLOW-24, ORG-03)
     if (body.status === 'ARCHIVED' && current.status === 'ACTIVE') {
       const activeMembers = await tx.user.findMany({
         where: { departmentId: id, memberStatus: 'ACTIVE' },
-        select: { id: true, fullName: true, studentId: true, email: true },
+        select: { id: true, fullName: true },
+        orderBy: { fullName: 'asc' },
       })
       if (activeMembers.length > 0) {
-        throw conflict('Không thể lưu trữ ban còn thành viên đang hoạt động.', { members: activeMembers })
+        throw conflict(`Ban này còn ${activeMembers.length} bạn đang hoạt động. Bạn chuyển các bạn sang ban khác trước rồi quay lại nhé.`, { members: activeMembers })
       }
     }
 
@@ -501,6 +519,8 @@ export async function updateAdminDepartment(request: FastifyRequest, id: string,
         ...(body.name !== undefined ? { name: body.name } : {}),
         ...(body.description !== undefined ? { description: body.description } : {}),
         ...(body.contactPoint !== undefined ? { contactPoint: body.contactPoint } : {}),
+        ...(body.zaloGroupUrl !== undefined ? { zaloGroupUrl: body.zaloGroupUrl } : {}),
+        ...(body.jobDescriptionUrl !== undefined ? { jobDescriptionUrl: body.jobDescriptionUrl } : {}),
         ...(body.fitFor !== undefined ? { fitFor: body.fitFor } : {}),
         ...(body.status !== undefined ? { status: body.status } : {}),
         ...(body.order !== undefined ? { order: body.order } : {}),
@@ -515,23 +535,15 @@ export async function updateAdminDepartment(request: FastifyRequest, id: string,
         targetId: id,
         category: AuditCategory.BUSINESS,
         result: AuditResult.SUCCESS,
-        metadata: { action: 'update', changes: body },
+        // Link nhóm Zalo chỉ dành cho người trong ban nên không chép vào nhật ký.
+        metadata: { action: 'update', changes: { ...body, ...(body.zaloGroupUrl ? { zaloGroupUrl: 'đã đổi' } : {}) } },
       },
       tx,
     )
     return result
   })
 
-  return {
-    id: updated.id,
-    name: updated.name,
-    code: updated.code,
-    description: updated.description ?? '',
-    contactPoint: updated.contactPoint ?? '',
-    fitFor: updated.fitFor ?? '',
-    status: updated.status,
-    order: updated.order,
-  }
+  return presentDepartment(updated)
 }
 
 /**
@@ -576,7 +588,7 @@ export async function reorderAdminDepartments(request: FastifyRequest, rawBody: 
 }
 
 /**
- * GET /admin/organization/featured-content (chỉ BOARD)
+ * GET /admin/organization/featured-content (người sửa được website)
  */
 export async function getAdminFeaturedContent() {
   const [setting, publicPosts, publicEvents, publicProjects] = await Promise.all([
@@ -681,7 +693,7 @@ export async function getAdminFeaturedContent() {
 }
 
 /**
- * PUT /admin/organization/featured-content (chỉ BOARD)
+ * PUT /admin/organization/featured-content (người sửa được website)
  * Nội dung nổi bật chỉ chọn được mục đang công khai (FLOW-24, ORG-04, ORG-05).
  */
 export async function updateAdminFeaturedContent(request: FastifyRequest, rawBody: unknown) {
@@ -727,6 +739,7 @@ export async function updateAdminFeaturedContent(request: FastifyRequest, rawBod
   }
 
   return await db.$transaction(async (tx) => {
+    await tx.$queryRaw`SELECT id FROM site_settings WHERE id = 'singleton' FOR UPDATE`
     const current = await tx.siteSetting.findUnique({ where: { id: 'singleton' } })
     const currentInfo = (current?.info as Record<string, unknown> | null) ?? {}
 

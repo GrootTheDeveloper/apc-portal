@@ -19,12 +19,7 @@ export type OrganizationProfile = {
   privacyContacts: { userId: string; label: string }[]
 }
 
-export type ActiveMember = {
-  id: string
-  fullName: string
-  studentId: string | null
-  email: string
-}
+export type DepartmentPerson = { id: string; fullName: string; avatarUrl: string | null }
 
 export type AdminDepartment = {
   id: string
@@ -32,13 +27,16 @@ export type AdminDepartment = {
   code: string
   description: string
   contactPoint: string
+  zaloGroupUrl: string | null
+  jobDescriptionUrl: string | null
   status: 'ACTIVE' | 'ARCHIVED'
   order: number
-  activeMemberCount?: number
-  activeMembers?: ActiveMember[]
-  createdAt?: string
-  updatedAt?: string
+  leaders: DepartmentPerson[]
+  activeMemberCount: number
 }
+
+/** `year` khác `current` là năm cũ, chỉ xem lại. */
+export type DepartmentYear = { year: number; current: number; departments: AdminDepartment[]; board: DepartmentPerson[] }
 
 export type FeaturedCandidates = {
   posts: Array<{

@@ -24,7 +24,7 @@ export type RoleOptions = { enforcePrivilegedMinimum: boolean; now?: Date }
 const MANAGED_ROLES = ['DEPARTMENT_MANAGER', 'BOARD', 'TECH_ADMIN'] as const
 /** Ba ghế của Ban Chủ nhiệm. */
 const SEATS = ['CHAIR', 'VICE_STANDING', 'VICE_ACADEMIC'] as const satisfies readonly OfficerPosition[]
-const SEAT_LABEL: Record<(typeof SEATS)[number], string> = { CHAIR: 'Chủ nhiệm', VICE_STANDING: 'Phó Chủ nhiệm thường trực', VICE_ACADEMIC: 'Phó Chủ nhiệm chuyên môn' }
+export const SEAT_LABEL: Record<(typeof SEATS)[number], string> = { CHAIR: 'Chủ nhiệm', VICE_STANDING: 'Phó Chủ nhiệm thường trực', VICE_ACADEMIC: 'Phó Chủ nhiệm chuyên môn' }
 
 const expiryField = z.iso.datetime({ error: 'Ngày này chưa đúng, bạn chọn lại nhé.' })
 export const grantSchema = z.object({

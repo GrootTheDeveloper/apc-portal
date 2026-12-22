@@ -4,7 +4,7 @@ import type { FastifyReply } from 'fastify'
 import { z } from 'zod'
 
 import { db } from '../../db/client.js'
-import type { OfficerPosition, Prisma } from '../../db/generated/client.js'
+import type { MemberStatus, OfficerPosition, Prisma } from '../../db/generated/client.js'
 import { notFound } from '../../lib/errors.js'
 import { activeRoleWhere } from '../accounts/privileged.js'
 import { consentedSubjects, hasActiveConsent } from '../consent/service.js'
@@ -15,8 +15,16 @@ import { normalizeStringList } from '../portal/directory.js'
 
 export const byCodeSchema = z.strictObject({ code: z.string().min(1).max(64) })
 
-/** Chưa rời CLB, tài khoản chưa ngừng; gồm cả cựu thành viên. */
-const reachable: Prisma.UserWhereInput = { memberStatus: { not: 'LEFT' }, status: { not: 'INACTIVE' } }
+/** Chưa rời CLB, tài khoản chưa ngừng, gồm cả cựu thành viên; hoặc đã rời mà lúc rời đồng ý giữ lại trang của mình. */
+const reachable: Prisma.UserWhereInput = {
+  OR: [
+    { memberStatus: { not: 'LEFT' }, status: { not: 'INACTIVE' } },
+    { memberStatus: 'LEFT', statusChanges: { some: { action: 'LEAVE', handover: { path: ['publicProfile'], equals: 'KEEP' } } } },
+  ],
+}
+/** Người đi trước: đã ra trường hoặc đã rời. Vai trong phân quyền không còn, chỉ đứng ở hàng riêng. */
+const FORMER = ['ALUMNI', 'LEFT'] as const satisfies readonly MemberStatus[]
+const isFormer = ({ memberStatus }: { memberStatus: MemberStatus }) => FORMER.some((status) => status === memberStatus)
 
 /** Mã chia sẻ ngẫu nhiên, không tuần tự (10 ký tự base64url ~ 60 bit). */
 export const newShareCode = () => randomBytes(8).toString('base64url').slice(0, 10)
@@ -148,7 +156,7 @@ const FEATURED_MAX = 5
 
 /** Hàng gương mặt ở trang chủ: Ban Chủ nhiệm đứng đầu. */
 export async function listFeaturedMembers() {
-  const rows = await consentedMembers({ memberStatus: { not: 'ALUMNI' } })
+  const rows = await consentedMembers({ memberStatus: { notIn: [...FORMER] } })
   return {
     items: rows.slice(0, FEATURED_MAX).map((row) => {
       const { work: _work, ...face } = toFace(row)
@@ -165,7 +173,7 @@ export async function listPublicPeople() {
     db.user.groupBy({ by: ['departmentId'], where: { memberStatus: 'ACTIVE' }, _count: true }),
     consentedContacts(),
   ])
-  const current = rows.filter((row) => row.memberStatus !== 'ALUMNI')
+  const current = rows.filter((row) => !isFormer(row))
   const parts = await partsOf(current.filter((row) => !row.tagline).map((row) => row.id))
   const face = (row: Consented) => toFace(row, parts.get(row.id))
   const others = current.filter((row) => !isBoard(row))
@@ -186,7 +194,7 @@ export async function listPublicPeople() {
       // Đã đồng ý mà chưa vào ban nào thì vẫn phải có mặt.
       ...(unplaced.length > 0 ? [{ code: 'chua-vao-ban', name: 'Cả nhà APC', description: 'Các bạn chưa vào ban nào.', memberCount: unplaced.length, items: unplaced.map(face) }] : []),
     ],
-    alumni: [...(await alumniMembers(rows.filter((row) => row.memberStatus === 'ALUMNI'))), ...contacts]
+    alumni: [...(await alumniMembers(rows.filter(isFormer))), ...contacts]
       .sort((a, b) => a.order - b.order || a.fullName.localeCompare(b.fullName, 'vi'))
       .map(({ order: _order, ...item }) => item),
   }
@@ -262,12 +270,12 @@ export async function getPublicProfile(rawInput: unknown) {
   const [person] = await consentedMembers({ shareCode: code })
   if (!person) throw notFound('Không tìm thấy hồ sơ.')
 
-  const alumnus = person.memberStatus === 'ALUMNI'
+  const alumnus = isFormer(person)
   const departmentId = person.departmentId ?? ''
   const [profile, department, peers, projects] = await Promise.all([
     person.hasProfile ? db.user.findUniqueOrThrow({ where: { id: person.id }, select: { skills: true } }) : null,
     alumnus ? null : db.department.findFirst({ where: { id: departmentId, status: 'ACTIVE' }, select: { code: true, name: true, description: true } }),
-    alumnus ? [] : consentedMembers({ departmentId, id: { not: person.id }, memberStatus: { not: 'ALUMNI' } }),
+    alumnus ? [] : consentedMembers({ departmentId, id: { not: person.id }, memberStatus: { notIn: [...FORMER] } }),
     person.hasProfile
       ? db.projectMember.findMany({
           where: { userId: person.id, project: { status: 'PUBLISHED' } },

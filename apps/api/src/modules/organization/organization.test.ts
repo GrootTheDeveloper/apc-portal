@@ -343,6 +343,62 @@ describe('T4 - Quản lý Ban chuyên môn (/admin/organization/departments)', (
     expect(auditLog).toBeTruthy()
   })
 
+  it('link nhóm Zalo và mô tả công việc: tự thêm https, sai thì 422, không ra trang công khai, nhật ký không chép link', async () => {
+    const url = `/admin/organization/departments/${deptActive1}`
+    const saved = await patchReq('board', url, { zaloGroupUrl: `zalo.me/g/${tag}`, jobDescriptionUrl: 'https://drive.example.com/mo-ta' })
+    expect(saved.json()).toMatchObject({ zaloGroupUrl: `https://zalo.me/g/${tag}`, jobDescriptionUrl: 'https://drive.example.com/mo-ta' })
+    for (const zaloGroupUrl of ['javascript:alert(1)', 'chua co link']) {
+      const bad = await patchReq('board', url, { zaloGroupUrl })
+      expect(bad.statusCode, zaloGroupUrl).toBe(422)
+      expect(bad.json().issues[0].path).toEqual(['zaloGroupUrl'])
+    }
+    expect((await patchReq('board', url, { description: 'a'.repeat(121) })).statusCode).toBe(422)
+    expect((await app.inject({ method: 'GET', url: '/public/about' })).body).not.toContain(`zalo.me/g/${tag}`)
+    expect(JSON.stringify(await db.auditLog.findMany({ where: { targetId: deptActive1 } }))).not.toContain(`zalo.me/g/${tag}`)
+    expect((await patchReq('board', url, { zaloGroupUrl: '' })).json().zaloGroupUrl).toBeNull()
+  })
+
+  it('danh sách kèm trưởng ban đang giữ vai và Ban Chủ nhiệm; vai đã thu hồi thì không hiện', async () => {
+    const role = (userId: string, name: 'DEPARTMENT_MANAGER' | 'BOARD', departmentId: string | null, status: 'ACTIVE' | 'REVOKED' = 'ACTIVE') =>
+      db.userRole.create({ data: { userId, role: name, departmentId, status, startsAt: new Date(Date.now() - 1000), reason: 'Thử', grantedById: users.board.id } })
+    await db.user.updateMany({ where: { id: { in: userIds } }, data: { status: 'ACTIVE' } })
+    await role(users.manager.id, 'DEPARTMENT_MANAGER', deptActive1)
+    await role(users.member.id, 'DEPARTMENT_MANAGER', deptActive1, 'REVOKED')
+    await role(users.board.id, 'BOARD', null)
+
+    const data = (await get('board', '/admin/organization/departments')).json()
+    expect(data.year).toBe(data.current)
+    const dept = data.departments.find((item: { id: string }) => item.id === deptActive1)
+    expect(dept).toMatchObject({ activeMemberCount: 2, leaders: [{ id: users.manager.id, fullName: `User manager ${tag}`, avatarUrl: null }] })
+    expect(data.board.map((person: { id: string }) => person.id)).toContain(users.board.id)
+    expect(JSON.stringify(data)).not.toContain(`org-manager-${tag}@test.local`)
+    expect((await get('board', `/admin/organization/departments/${deptActive1}`)).json().leaders).toHaveLength(1)
+    await db.userRole.deleteMany({ where: { userId: { in: userIds } } })
+  })
+
+  it('năm cũ lấy người của năm đó, không lấy người đang giữ vai; năm sai dạng 422', async () => {
+    const year = 2001 // không năm nào khác dùng
+    await db.clubYear.create({ data: { startYear: year, isManual: true } })
+    await db.clubYearOfficer.createMany({
+      data: [
+        { year, position: 'DEPARTMENT_HEAD', departmentId: deptActive1, fullName: `Trưởng cũ ${tag}` },
+        { year, position: 'CHAIR', fullName: `Chủ nhiệm cũ ${tag}` },
+      ],
+    })
+    await db.clubYearMember.create({ data: { year, userId: users.member.id, departmentId: deptActive1 } })
+    try {
+      const data = (await get('board', `/admin/organization/departments?year=${year}`)).json()
+      expect(data.departments).toHaveLength(1)
+      expect(data.departments[0]).toMatchObject({ id: deptActive1, activeMemberCount: 1, leaders: [{ fullName: `Trưởng cũ ${tag}` }] })
+      expect(data.board).toMatchObject([{ fullName: `Chủ nhiệm cũ ${tag}` }])
+    } finally {
+      await db.clubYearMember.deleteMany({ where: { year } })
+      await db.clubYearOfficer.deleteMany({ where: { year } })
+      await db.clubYear.delete({ where: { startYear: year } })
+    }
+    expect((await get('board', '/admin/organization/departments?year=abc')).statusCode).toBe(422)
+  })
+
   it('Đổi thứ tự ban thì /about hiện đúng thứ tự mới', async () => {
     // Đảo thứ tự: deptActive2 lên trước deptActive1
     const res = await put('board', '/admin/organization/departments/order', {
@@ -365,9 +421,10 @@ describe('T4 - Quản lý Ban chuyên môn (/admin/organization/departments)', (
     expect(res.statusCode).toBe(409)
     const body = res.json()
     expect(body.error).toBe('conflict')
-    expect(body.message).toContain('Không thể lưu trữ ban còn thành viên đang hoạt động')
+    expect(body.message).toContain('bạn đang hoạt động')
     expect(Array.isArray(body.members)).toBe(true)
     expect(body.members.some((m: { id: string }) => m.id === users.member.id)).toBe(true)
+    expect(Object.keys(body.members[0]).sort()).toEqual(['fullName', 'id'])
   })
 
   it('Lưu trữ ban không có thành viên hoạt động thành công', async () => {

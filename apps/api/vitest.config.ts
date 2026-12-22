@@ -7,8 +7,8 @@ import { defineConfig } from 'vitest/config'
 config({ path: path.resolve(import.meta.dirname, '../../.env'), quiet: true })
 
 const exclude = ['dist/**', 'node_modules/**']
-/** Các tệp so số đếm của cả CLB, nên chạy sau cùng, khi không còn tệp nào khác đang ghi vào database. */
-const wholeClub = ['src/modules/overview/overview.test.ts']
+/** Các tệp so số đếm hoặc sửa thiết lập chung của cả CLB, nên chạy sau cùng, khi không còn tệp nào khác đang ghi vào database. */
+const wholeClub = ['src/modules/overview/overview.test.ts', 'src/modules/website/settings.test.ts']
 /** Thu hồi mọi phiên trong database, nên chạy một mình ở lượt cuối. */
 const signOutAll = ['src/modules/accounts/revokeAll.test.ts']
 

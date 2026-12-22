@@ -167,6 +167,27 @@ export async function createAccount(tx: Tx, actor: AuditRequestLike, input: Crea
 }
 
 /**
+ * Gỡ mọi quyền của một người trong transaction của nghiệp vụ: đăng xuất khỏi mọi máy, thôi mọi vai, hủy quyết định phân
+ * quyền và yêu cầu đặt lại 2 lớp đang chờ. Trả số dòng đã đổi để ghi nhật ký.
+ */
+export async function endAccess(tx: Tx, actor: AuditRequestLike, userId: string, reason: string, now: Date) {
+  const actorId = 'service' in actor ? null : (actor.user?.id ?? null)
+  const revokedSessions = await revokeAllSessions(tx, userId, now)
+  const roles = await tx.userRole.updateMany({
+    where: { userId, status: { in: ['PENDING', 'ACTIVE'] } },
+    data: { status: 'REVOKED', revokedAt: now, revokedById: actorId, revokeReason: reason },
+  })
+  // Quyết định TECH_ADMIN đang chờ về người này không còn thực hiện được nữa: hủy luôn (A6).
+  const decisions = await tx.roleDecision.updateMany({ where: { userId, status: 'PENDING' }, data: { status: 'CANCELLED', cancelledAt: now } })
+  // Yêu cầu khôi phục 2 lớp đang chờ (B6) cũng không còn thực hiện được.
+  await tx.twoFactorReset.updateMany({
+    where: { userId, status: 'PENDING' },
+    data: { status: 'CANCELLED', cancelledAt: now, cancelledById: actorId, cancelReason: reason },
+  })
+  return { revokedSessions, revokedRoles: roles.count, cancelledDecisions: decisions.count }
+}
+
+/**
  * Ngừng hoạt động (QĐ-3, RP-09): INACTIVE + deactivatedAt, thu hồi mọi phiên, mọi vai trò quản lý/đặc quyền
  * đang PENDING/ACTIVE chuyển REVOKED, ghi audit. Gọi trong transaction của nghiệp vụ.
  */
@@ -181,19 +202,7 @@ export async function deactivateAccount(
   if (!user) throw notFound()
   if (enforcePrivilegedMinimum) await assertPrivilegedMinimum(tx, userId)
   await transitionAccount(tx, userId, ['PENDING_ACTIVATION', 'ACTIVE', 'LOCKED'], { status: 'INACTIVE', deactivatedAt: now }, 'Tài khoản đã ngừng hoạt động.')
-  const sessions = await revokeAllSessions(tx, userId, now)
-  const actorId = 'service' in actor ? null : (actor.user?.id ?? null)
-  const roles = await tx.userRole.updateMany({
-    where: { userId, status: { in: ['PENDING', 'ACTIVE'] } },
-    data: { status: 'REVOKED', revokedAt: now, revokedById: actorId, revokeReason: reason },
-  })
-  // Quyết định TECH_ADMIN đang chờ về người này không còn thực hiện được nữa: hủy luôn (A6).
-  const decisions = await tx.roleDecision.updateMany({ where: { userId, status: 'PENDING' }, data: { status: 'CANCELLED', cancelledAt: now } })
-  // Yêu cầu khôi phục 2 lớp đang chờ (B6) cũng không còn thực hiện được.
-  await tx.twoFactorReset.updateMany({
-    where: { userId, status: 'PENDING' },
-    data: { status: 'CANCELLED', cancelledAt: now, cancelledById: actorId, cancelReason: reason },
-  })
+  const metadata = await endAccess(tx, actor, userId, reason, now)
   await audit(
     actor,
     {
@@ -203,7 +212,7 @@ export async function deactivateAccount(
       category: AuditCategory.SECURITY,
       result: AuditResult.SUCCESS,
       reason,
-      metadata: { revokedSessions: sessions, revokedRoles: roles.count, cancelledDecisions: decisions.count },
+      metadata,
     },
     tx,
   )

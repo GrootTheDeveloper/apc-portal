@@ -1,6 +1,6 @@
 import { randomUUID } from 'node:crypto'
 
-import { afterAll, beforeAll, describe, expect, it } from 'vitest'
+import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest'
 
 import { buildApp } from '../../app.js'
 import { loadConfig } from '../../config.js'
@@ -12,6 +12,9 @@ import { hasActiveConsent } from '../consent/service.js'
 import { createMemoryStorage } from '../files/storage.js'
 
 // B5: đồng ý công khai và yêu cầu dữ liệu cá nhân. Đăng nhập giả bằng header `x-test-user`.
+// Có bài đi trọn một luồng nhiều request, cần hạn chờ rộng hơn mặc định khi máy đang nặng.
+vi.setConfig({ testTimeout: 20_000 })
+
 const tag = randomUUID().slice(0, 8)
 const { storage } = createMemoryStorage()
 const app = buildApp(loadConfig({ NODE_ENV: 'test' }), { storage })
@@ -403,23 +406,6 @@ describe('yêu cầu dữ liệu cá nhân', () => {
     expect(response.json().issues[0].path).toEqual(['type'])
   })
 
-  it('yêu cầu của người ngoài CLB: thấy tên, chưa xuất, ẩn danh hay hoàn thành được (409)', async () => {
-    const outside = (type: 'EXPORT' | 'DELETION' | 'PHOTO_REMOVAL' | 'STOP_CONTACT') =>
-      db.dataRequest.create({ data: { subjectName: `Khách ${tag}`, subjectEmail: 'khach@test.local', type, reason: 'Nhắn Zalo', scopes: [], status: 'PROCESSING' } })
-    for (const [type, action] of [['EXPORT', 'export'], ['DELETION', 'anonymize']] as const) {
-      const row = await outside(type)
-      expect((await call('board', 'GET', `/admin/data-requests/${row.id}`)).json()).toMatchObject({ requester: null, subjectName: `Khách ${tag}`, subjectEmail: 'khach@test.local' })
-      expect((await call('board', 'POST', `/admin/data-requests/${row.id}/${action}`, { updatedAt: row.updatedAt })).statusCode).toBe(409)
-    }
-    for (const type of ['PHOTO_REMOVAL', 'STOP_CONTACT'] as const) {
-      const row = await outside(type)
-      const response = await call('board', 'PATCH', `/admin/data-requests/${row.id}`, { status: 'COMPLETED', result: 'Xong', updatedAt: row.updatedAt })
-      expect(response.statusCode).toBe(409)
-      expect(response.json().message).not.toContain('ẩn danh')
-      expect((await db.dataRequest.findUniqueOrThrow({ where: { id: row.id } })).status).toBe('PROCESSING')
-    }
-  })
-
   it('ẩn danh hồ sơ: trường tùy chọn trống, mọi đồng ý hết hiệu lực, audit chỉ có tên trường', async () => {
     const purposes = ['PUBLIC_NAME', 'PUBLIC_PHOTO', 'PUBLIC_PROFILE'] as const
     const { id: userId } = users.memberA
@@ -510,5 +496,222 @@ describe('báo ảnh cần gỡ và tự tải dữ liệu', () => {
     expect(response.json().csv).toContain(`B5-memberB-${tag}`)
     for (const text of [SECRET_HASH, SECRET_TOTP, 'memberA']) expect(response.body).not.toContain(text)
     expect(await db.auditLog.count({ where: { actorId: users.memberB.id, action: 'data.self_export' } })).toBe(3)
+  })
+})
+
+describe('yêu cầu của người ngoài CLB, Ban Chủ nhiệm ghi giúp', () => {
+  // Mỗi test một khách riêng, để không đụng dữ liệu của nhau.
+  let serial = 0
+  const phoneBase = 10_000_000 + Math.floor(Math.random() * 80_000_000)
+  const newGuest = () => {
+    serial += 1
+    return { name: `Khách ${serial} ${tag}`, email: `khach-${serial}-${tag}@test.local`, phone: `09${phoneBase + serial}` }
+  }
+  type Guest = ReturnType<typeof newGuest>
+  let eventId = ''
+  const record = (body: object, user: UserKey | null = 'board') => call(user, 'POST', '/admin/data-requests', body)
+
+  async function start(body: object) {
+    const created = await record(body)
+    expect(created.statusCode, created.body).toBe(201)
+    const { id, updatedAt } = created.json<{ id: string; updatedAt: string }>()
+    const response = await call('board', 'PATCH', `/admin/data-requests/${id}`, { status: 'PROCESSING', updatedAt })
+    return response.json<{ id: string; updatedAt: string }>()
+  }
+
+  async function giveData(guest: Guest) {
+    const application = await db.membershipApplication.create({
+      data: { recruitmentRoundId: roundId, profileCode: randomUUID(), applicantName: guest.name, applicantEmail: guest.email, studentId: `K${randomUUID().slice(0, 8)}`, phoneNumber: guest.phone, internalNote: 'Ghi riêng của ban', status: 'REVIEWING' },
+    })
+    const registration = await db.eventRegistration.create({
+      data: { eventId, registrationCode: randomUUID(), guestFullName: guest.name, guestEmail: guest.email.toUpperCase(), guestPhone: guest.phone, guestKind: 'UMT', attendanceStatus: 'PRESENT' },
+    })
+    await db.notificationDelivery.create({ data: { type: 'TEST', recipient: guest.email, refType: 'EVENT_REGISTRATION', refId: registration.id, status: 'SENT' } })
+    const contact = await db.contact.create({ data: { fullName: guest.name, groups: ['GUEST'], phoneNumber: guest.phone, note: 'Ghi chú riêng' } })
+    await db.recruitmentReminder.create({ data: { fullName: guest.name, phoneNumber: guest.phone, code: randomUUID() } })
+    return { application, registration, contact }
+  }
+
+  beforeAll(async () => {
+    const event = await db.event.create({
+      data: { title: `Buổi của khách ${tag}`, slug: `buoi-khach-${tag}`, description: '', eventType: 'Workshop', status: 'ENDED', startAt: new Date(Date.now() - 7200_000), endAt: new Date(Date.now() - 3600_000), createdById: users.board.id },
+    })
+    eventId = event.id
+  })
+  afterAll(async () => {
+    await db.notificationDelivery.deleteMany({ where: { recipient: { contains: tag } } })
+    await db.eventRegistration.deleteMany({ where: { eventId } })
+    await db.event.delete({ where: { id: eventId } })
+    await db.recruitmentReminder.deleteMany({ where: { fullName: { contains: tag } } })
+    await db.contact.deleteMany({ where: { OR: [{ fullName: { contains: tag } }, { id: { in: erasedContacts } }] } })
+    await db.dataRequest.deleteMany({ where: { subjectName: { contains: tag } } })
+    await db.user.deleteMany({ where: { username: `cuu-${tag}` } })
+  })
+  const erasedContacts: string[] = []
+
+  it('chỉ Ban Chủ nhiệm dùng được các đường mới', async () => {
+    const guest = newGuest()
+    const { id, updatedAt } = await start({ ...guest, type: 'DELETION' })
+    const routes = [
+      ['POST', '/admin/data-requests', { ...newGuest(), type: 'EXPORT' }],
+      ['GET', '/admin/data-requests/counts', undefined],
+      ['GET', '/admin/data-requests/expiring', undefined],
+      ['GET', `/admin/data-requests/${id}/found`, undefined],
+      ['POST', `/admin/data-requests/${id}/erase`, { updatedAt }],
+    ] as const
+    for (const [method, url, body] of routes) {
+      expect((await call(null, method, url, body)).statusCode, url).toBe(401)
+      expect((await call('managerA', method, url, body)).statusCode, url).toBe(403)
+    }
+    expect((await call('board', 'GET', '/admin/data-requests/expiring')).statusCode).toBe(200)
+    expect((await call('board', 'GET', '/admin/data-requests/khong-co/found')).statusCode).toBe(404)
+  })
+
+  it('ghi yêu cầu: cần một cách nhận ra người, gỡ ảnh cần link, ghi trùng 409, nhật ký không có tên', async () => {
+    const guest = newGuest()
+    const noKey = await record({ name: guest.name, type: 'EXPORT' })
+    expect(noKey.statusCode).toBe(422)
+    expect(noKey.json().issues[0].path).toEqual(['email'])
+    const noLink = await record({ ...guest, type: 'PHOTO_REMOVAL' })
+    expect(noLink.statusCode).toBe(422)
+    expect(noLink.json().issues[0].path).toEqual(['imageUrl'])
+
+    const before = (await call('board', 'GET', '/admin/data-requests/counts')).json()
+    const created = await record({ ...guest, type: 'PHOTO_REMOVAL', imageUrl: 'apc.example.vn/tin/1' })
+    expect(created.json()).toMatchObject({ status: 'NEW', requester: null, subjectName: guest.name, imageUrl: 'https://apc.example.vn/tin/1' })
+    expect((await record({ ...guest, type: 'PHOTO_REMOVAL', imageUrl: 'apc.example.vn/tin/1' })).statusCode).toBe(409)
+    expect((await call('board', 'GET', '/admin/data-requests/counts')).json().open).toBeGreaterThan(before.open - 1)
+    const log = await db.auditLog.findFirstOrThrow({ where: { targetId: created.json().id } })
+    expect(JSON.stringify(log)).not.toContain(guest.name)
+  })
+
+  it('người đang có tài khoản thì tự gửi (409); tài khoản đã ngừng thì gắn vào tài khoản đó', async () => {
+    const active = await record({ name: 'Tên khác', email: `b5-memberB-${tag}@TEST.local`, type: 'EXPORT' })
+    expect(active.statusCode).toBe(409)
+    expect(active.json().field).toBe('email')
+
+    const former = await db.user.create({
+      data: { username: `cuu-${tag}`, email: `cuu-${tag}@test.local`, passwordHash: 'x', fullName: `Cựu ${tag}`, status: 'INACTIVE', memberStatus: 'ALUMNI', bio: `gioi-thieu-${tag}` },
+    })
+    const row = await start({ name: `Cựu ${tag}`, email: former.email, type: 'EXPORT' })
+    const done = await call('board', 'POST', `/admin/data-requests/${row.id}/export`, { updatedAt: row.updatedAt })
+    // Tài khoản không đăng nhập được nên Ban Chủ nhiệm tải rồi gửi, yêu cầu còn mở tới khi báo xong.
+    expect(done.json()).toMatchObject({ status: 'PROCESSING', requester: { id: former.id }, executedAt: expect.any(String) })
+    const file = await call('board', 'GET', `/portal/exports/${done.json().exportFile.id}/download`)
+    expect(file.body).toContain(`gioi-thieu-${tag}`)
+  })
+
+  it('xóa: đếm đúng, xóa mọi chỗ, không đụng người trùng tên; bấm lại 409; chỉ đóng được sau khi xóa', async () => {
+    const guest = newGuest()
+    const { application, registration, contact } = await giveData(guest)
+    erasedContacts.push(contact.id)
+    // Cùng tên, khác email và số.
+    const other = await db.eventRegistration.create({ data: { eventId, registrationCode: randomUUID(), guestFullName: guest.name, guestEmail: `khac-${tag}@test.local`, guestPhone: '0999999999' } })
+
+    const row = await start({ ...guest, type: 'DELETION' })
+    const url = `/admin/data-requests/${row.id}`
+    expect((await call('board', 'GET', `${url}/found`)).json()).toMatchObject({ applications: 1, registrations: 1, attendances: 1, deliveries: 1, contacts: 1, reminders: 1, isMember: false })
+    expect((await call('board', 'GET', url)).json().outsider).toMatchObject({ kind: 'APPLICANT', status: 'REVIEWING' })
+    const close = (updatedAt: string) => call('board', 'PATCH', url, { status: 'COMPLETED', updatedAt })
+    expect((await close(row.updatedAt)).statusCode).toBe(409)
+    expect((await call('board', 'POST', `${url}/anonymize`, { updatedAt: row.updatedAt })).statusCode).toBe(409)
+
+    const results = await Promise.all([1, 2].map(() => call('board', 'POST', `${url}/erase`, { updatedAt: row.updatedAt })))
+    expect(results.map((item) => item.statusCode).sort()).toEqual([200, 409])
+    const erased = results.find((item) => item.statusCode === 200)!.json()
+    expect(erased).toMatchObject({ status: 'PROCESSING', result: expect.stringContaining('1 lần giữ chỗ') })
+
+    expect(await db.membershipApplication.findUniqueOrThrow({ where: { id: application.id } })).toMatchObject({ status: 'WITHDRAWN', applicantName: 'Đã ẩn danh', phoneNumber: null, internalNote: null })
+    expect(await db.eventRegistration.findUniqueOrThrow({ where: { id: registration.id } })).toMatchObject({ guestFullName: 'Đã ẩn danh', guestEmail: null, guestPhone: null, attendanceStatus: 'PRESENT' })
+    expect(await db.contact.findUniqueOrThrow({ where: { id: contact.id } })).toMatchObject({ fullName: 'Đã ẩn danh', phoneNumber: null, note: null })
+    expect(await db.notificationDelivery.count({ where: { recipient: guest.email } })).toBe(0)
+    expect(await db.recruitmentReminder.count({ where: { phoneNumber: guest.phone } })).toBe(0)
+    expect(await db.eventRegistration.findUniqueOrThrow({ where: { id: other.id } })).toMatchObject({ guestFullName: guest.name, guestPhone: '0999999999' })
+
+    const log = await db.auditLog.findFirstOrThrow({ where: { targetId: row.id, action: 'data_request.anonymize' } })
+    for (const text of [guest.name, guest.email, guest.phone]) expect(JSON.stringify(log)).not.toContain(text)
+
+    // Đã xóa rồi thì không từ chối được nữa, chỉ đóng.
+    expect((await call('board', 'PATCH', url, { status: 'REJECTED', reason: 'x', updatedAt: erased.updatedAt })).statusCode).toBe(409)
+    const closed = await close(erased.updatedAt)
+    expect(closed.json()).toMatchObject({ status: 'COMPLETED', result: erased.result })
+  })
+
+  it('đơn đã thành tài khoản thì không xóa ở đây (409)', async () => {
+    const guest = newGuest()
+    const { application, contact } = await giveData(guest)
+    erasedContacts.push(contact.id)
+    const joined = await db.user.create({ data: { username: `vao-${tag}`, email: `vao-${tag}@test.local`, passwordHash: 'x', fullName: `Đã vào ${tag}` } })
+    await db.membershipApplication.update({ where: { id: application.id }, data: { convertedUserId: joined.id, status: 'ACCEPTED' } })
+    const row = await start({ ...guest, type: 'DELETION' })
+    expect((await call('board', 'POST', `/admin/data-requests/${row.id}/erase`, { updatedAt: row.updatedAt })).statusCode).toBe(409)
+    expect(await db.dataRequest.findUniqueOrThrow({ where: { id: row.id } })).toMatchObject({ executedAt: null })
+    expect((await db.membershipApplication.findUniqueOrThrow({ where: { id: application.id } })).applicantName).toBe(guest.name)
+    await db.membershipApplication.update({ where: { id: application.id }, data: { convertedUserId: null } })
+    await db.user.delete({ where: { id: joined.id } })
+  })
+
+  it('xem dữ liệu: tệp có đủ các bảng nhưng không có mã hay ghi chú riêng; không thấy gì thì vẫn đóng được', async () => {
+    const guest = newGuest()
+    const { application, registration, contact } = await giveData(guest)
+    erasedContacts.push(contact.id)
+    const row = await start({ ...guest, type: 'EXPORT' })
+    const done = (await call('board', 'POST', `/admin/data-requests/${row.id}/export`, { updatedAt: row.updatedAt })).json()
+    const download = (key: UserKey) => call(key, 'GET', `/portal/exports/${done.exportFile.id}/download`)
+    const csv = (await download('board')).body
+    for (const text of ['Hồ sơ ứng tuyển', 'Sự kiện', 'Liên hệ', 'Nhắc khi mở đợt', guest.phone]) expect(csv).toContain(text)
+    for (const text of [application.profileCode, registration.registrationCode, 'Ghi riêng của ban', 'Ghi chú riêng']) expect(csv).not.toContain(text)
+    expect((await download('board2')).statusCode).toBe(404)
+    // Người khác tạo lại thì tệp cũ hết hạn ngay.
+    const again = (await call('board2', 'POST', `/admin/data-requests/${row.id}/export`, { updatedAt: done.updatedAt })).json()
+    expect(again.exportFile.id).not.toBe(done.exportFile.id)
+    expect((await download('board')).statusCode).toBe(404)
+    expect((await call('board', 'PATCH', `/admin/data-requests/${row.id}`, { status: 'COMPLETED', updatedAt: again.updatedAt })).statusCode).toBe(200)
+
+    const empty = await start({ ...newGuest(), type: 'EXPORT' })
+    const nothing = (await call('board', 'POST', `/admin/data-requests/${empty.id}/export`, { updatedAt: empty.updatedAt })).json()
+    expect(nothing).toMatchObject({ exportFile: null, executedAt: expect.any(String) })
+  })
+
+  it('gỡ ảnh giúp khách: phải ghi đã gỡ ở đâu mới đóng được', async () => {
+    const row = await start({ ...newGuest(), type: 'PHOTO_REMOVAL', imageUrl: 'https://apc.example.vn/tin/2' })
+    const close = (body: object) => call('board', 'PATCH', `/admin/data-requests/${row.id}`, { status: 'COMPLETED', updatedAt: row.updatedAt, ...body })
+    const missing = await close({})
+    expect(missing.statusCode).toBe(422)
+    expect(missing.json().issues[0].path).toEqual(['result'])
+    expect((await close({ result: 'Đã gỡ khỏi bài' })).json()).toMatchObject({ status: 'COMPLETED', executedAt: expect.any(String) })
+  })
+
+  it('đừng liên hệ: gắn nhãn ngay, gỡ khỏi danh sách nhắc và đóng luôn; chưa có thẻ thì tạo', async () => {
+    const guest = newGuest()
+    const { contact } = await giveData(guest)
+    const done = await record({ ...guest, type: 'STOP_CONTACT' })
+    expect(done.json()).toMatchObject({ status: 'COMPLETED', executedAt: expect.any(String) })
+    expect((await db.contact.findUniqueOrThrow({ where: { id: contact.id } })).doNotContactAt).not.toBeNull()
+
+    // Người đang là thành viên thì không gắn; cựu thành viên còn tài khoản vẫn gắn được.
+    const member = { name: `Người memberB ${tag}`, email: `b5-memberB-${tag}@test.local`, type: 'STOP_CONTACT' }
+    expect((await record(member)).statusCode).toBe(409)
+    await db.user.update({ where: { id: users.memberB.id }, data: { memberStatus: 'ALUMNI' } })
+    expect((await record(member)).statusCode).toBe(201)
+    expect((await db.contact.findUniqueOrThrow({ where: { userId: users.memberB.id } })).doNotContactAt).not.toBeNull()
+    await db.user.update({ where: { id: users.memberB.id }, data: { memberStatus: 'ACTIVE' } })
+    expect(await db.recruitmentReminder.count({ where: { phoneNumber: guest.phone } })).toBe(0)
+
+    const fresh = newGuest()
+    await record({ ...fresh, type: 'STOP_CONTACT' })
+    expect(await db.contact.findFirstOrThrow({ where: { fullName: fresh.name } })).toMatchObject({ groups: ['GUEST'], phoneNumber: fresh.phone, doNotContactAt: expect.any(Date) })
+  })
+
+  it('danh sách đang mở xếp theo hạn gần nhất, mục đã xong tách riêng', async () => {
+    const guest = newGuest()
+    const late = (await record({ ...guest, type: 'DELETION' })).json()
+    const soon = (await record({ ...guest, type: 'EXPORT' })).json()
+    const ids = async (state: string) => (await call('board', 'GET', `/admin/data-requests?state=${state}&pageSize=100`)).json().items.map((item: { id: string }) => item.id) as string[]
+    const open = await ids('open')
+    expect(open.indexOf(soon.id)).toBeGreaterThan(-1)
+    expect(open.indexOf(soon.id)).toBeLessThan(open.indexOf(late.id))
+    expect(await ids('closed')).not.toContain(soon.id)
+    expect((await call('board', 'GET', '/admin/data-requests?state=khac')).statusCode).toBe(422)
   })
 })

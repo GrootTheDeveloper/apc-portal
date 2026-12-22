@@ -73,7 +73,7 @@ export function sortAccounts(accounts: readonly AccountRow[]): AccountRow[] {
 }
 
 /** Bỏ dấu và viết hoa để tìm "khanh van" ra "Khánh Vân". */
-const fold = (text: string) => text.normalize('NFD').replace(/\p{M}/gu, '').replace(/đ/gi, 'd').toLowerCase()
+export const fold = (text: string) => text.normalize('NFD').replace(/\p{M}/gu, '').replace(/đ/gi, 'd').toLowerCase()
 export const matchesAccount = (account: AccountRow, query: string) =>
   [account.fullName, account.username, account.email ?? ''].some((text) => fold(text).includes(fold(query.trim())))
 

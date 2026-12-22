@@ -485,8 +485,8 @@ Các hành động tạo, sửa, mở, đóng, mở lại và lưu trữ đợt 
 | `PAGE-MGT-MEM-05` | Chi tiết tài khoản | `/admin/accounts/[id]` | `-` | `ALL` | `INCIDENT` và metadata kỹ thuật | `FLOW-11`, `AUTH-06`, `AUTH-08`, `ADM-02` |
 | `PAGE-MGT-MEM-06` | Vai trò và phạm vi của tài khoản | `/admin/accounts/[id]/roles` | `-` | `ALL` | Phần `DUAL` của `TECH_ADMIN` | `FLOW-20`, `ADM-01`, `ADM-08`, `RP-01` đến `RP-19` |
 | `PAGE-MGT-MEM-07` | Phân quyền: người giữ vai trò và việc chờ người thứ hai duyệt | `/admin/access-control` | `-` | Quyết định và theo dõi | Thực hiện phần kỹ thuật | `FLOW-20`, `FLOW-27`, `AUTH-11`, `AUTH-12`, `ADM-08`, `RP-03` |
-| `PAGE-MGT-MEM-08` | Thêm khách quen, diễn giả hoặc đối tác | `/admin/members/contacts/new` | `-` | `ALL` | `-` | `FLOW-13`, `MEM-16` |
-| `PAGE-MGT-MEM-09` | Chi tiết khách quen, diễn giả, đối tác hoặc cựu thành viên | `/admin/members/contacts/[id]` | `-` | `ALL` | `-` | `FLOW-13`, `MEM-16` |
+| `PAGE-MGT-MEM-08` | Thêm cựu thành viên, khách quen, diễn giả hoặc đối tác | `/admin/members/contacts/new` | `-` | `ALL` | `-` | `FLOW-13`, `MEM-16` |
+| `PAGE-MGT-MEM-09` | Chi tiết khách quen, diễn giả, đối tác hoặc cựu thành viên; gộp hai hồ sơ của một người | `/admin/members/contacts/[id]`, `/admin/members/contacts/[id]/merge`, `/admin/members/[id]/merge` | `-` | `ALL` | `-` | `FLOW-13`, `MEM-16` |
 | `PAGE-MGT-MEM-10` | Sửa vai trò, giao cho người khác hoặc duyệt việc đang chờ | `/admin/access-control/[id]` | `-` | `ALL` | Phần `DUAL` của `TECH_ADMIN` | `FLOW-20`, `ADM-08`, `RP-03` |
 | `PAGE-MGT-MEM-11` | Đồ và tài khoản dùng chung | `/admin/shared-assets` | `-` | `ALL` | `-` | `FLOW-32`, `YEAR-07` |
 

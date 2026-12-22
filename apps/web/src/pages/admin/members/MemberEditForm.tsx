@@ -44,7 +44,7 @@ export function MemberEditForm({ detail: { profile, organization }, departments,
     className: profile.className ?? '',
     cohort: profile.cohort ?? '',
     phoneNumber: profile.phoneNumber ?? '',
-    email: profile.email,
+    email: profile.email ?? '',
     mentorId: profile.mentor?.id ?? '',
     departmentId: organization.department?.id ?? '',
   })
@@ -81,17 +81,17 @@ export function MemberEditForm({ detail: { profile, organization }, departments,
   return (
     <form {...errors.form} onSubmit={handleSubmit} noValidate>
       {errors.message && (
-        <div role="alert" className="admin-note admin-note-red flex flex-wrap items-center justify-between gap-2">
+        <div role="alert" className="admin-note admin-note-red flex flex-wrap items-center gap-y-2">
           {errors.message}
           {errors.stale && (
-            <Button variant="outline" onClick={onReload}>
+            <Button variant="outline" className="ml-auto" onClick={onReload}>
               Tải lại
             </Button>
           )}
         </div>
       )}
       <div className="admin-form px-2 pb-4">
-        {TEXT_FIELDS.map(({ name: field, label, type }) => (
+        {TEXT_FIELDS.filter(({ name: field }) => field !== 'email' || profile.email !== null).map(({ name: field, label, type }) => (
           <label key={field} className={labelClass}>
             {label}
             <input name={field} type={type} autoComplete="off" className={inputClass} value={values[field]} onChange={(event) => set(field, event.target.value)} aria-invalid={!!errors.fields[field]} readOnly={pending} />

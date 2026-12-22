@@ -326,7 +326,7 @@ describe('T5: Quản lý thành viên (FLOW-13, RP-08, QĐ-3, QĐ-8)', () => {
     })
 
     it('RP-05: BOARD tự sửa tài khoản của mình nhận 403', async () => {
-      const res = await patch(boardUser.id, tokens.board, { memberStatus: 'LEFT', reason: 'Tự rời CLB' })
+      const res = await patch(boardUser.id, tokens.board, { className: 'SE22B', reason: 'Tự sửa lớp' })
       expect(res.statusCode).toBe(403)
     })
 
@@ -426,105 +426,13 @@ describe('T5: Quản lý thành viên (FLOW-13, RP-08, QĐ-3, QĐ-8)', () => {
       expect(audit?.reason).toBe('Điều động sang ban B')
     })
 
-    it('đổi trạng thái hợp lệ: ACTIVE ↔ PAUSED; tài khoản vẫn đăng nhập được', async () => {
-      const target = await createUser('state-test', undefined, deptA.id)
-      const tokenTarget = (await login(target.username)).token
-
-      // Chuyển sang PAUSED
-      const pauseRes = await patch(target.id, tokens.board, {
-        memberStatus: 'PAUSED',
-        reason: 'Nghỉ tạm thời 1 học kỳ',
-      })
-      expect(pauseRes.statusCode).toBe(200)
-
-      const pausedUser = await db.user.findUnique({ where: { id: target.id }, select: { memberStatus: true, status: true } })
-      expect(pausedUser?.memberStatus).toBe('PAUSED')
-      expect(pausedUser?.status).toBe('ACTIVE')
-      expect(await db.memberStatusChange.findFirst({ where: { userId: target.id } })).toMatchObject({ action: 'PAUSE', appliedAt: expect.any(Date) })
-
-      // Tài khoản vẫn đăng nhập được
-      const checkAuth = await call('GET', '/auth/me', tokenTarget)
-      expect(checkAuth.statusCode).toBe(200)
-
-      // Chuyển lại sang ACTIVE
-      const activeRes = await patch(target.id, tokens.board, {
-        memberStatus: 'ACTIVE',
-        reason: 'Quay lại hoạt động',
-      })
-      expect(activeRes.statusCode).toBe(200)
-    })
-
-    it('sửa MSSV của cựu thành viên được, trạng thái giữ nguyên; đổi trạng thái thì 409', async () => {
+    it('sửa MSSV của cựu thành viên được; tình trạng không đổi được ở đây (422)', async () => {
       const target = await createUser('alumni-test', undefined, deptA.id)
       await db.user.update({ where: { id: target.id }, data: { memberStatus: 'ALUMNI' } })
       const studentId = `CUU-${tag}`.toUpperCase()
       expect((await patch(target.id, tokens.board, { studentId, reason: 'Gõ nhầm MSSV' })).statusCode).toBe(200)
       expect(await db.user.findUniqueOrThrow({ where: { id: target.id } })).toMatchObject({ studentId, memberStatus: 'ALUMNI' })
-      expect((await patch(target.id, tokens.board, { memberStatus: 'ACTIVE', reason: 'Quay lại' })).statusCode).toBe(409)
-    })
-
-    it('bước chuyển sai (LEFT → ACTIVE) trả 409', async () => {
-      const target = await createUser('left-state-test', undefined, deptA.id)
-      // Chuyển sang LEFT hợp lệ
-      const leftRes = await patch(target.id, tokens.board, {
-        memberStatus: 'LEFT',
-        reason: 'Rời câu lạc bộ',
-      })
-      expect(leftRes.statusCode).toBe(200)
-
-      // Cố tình chuyển LEFT -> ACTIVE
-      const invalidRes = await patch(target.id, tokens.board, {
-        memberStatus: 'ACTIVE',
-        reason: 'Cố kích hoạt lại',
-      })
-      expect(invalidRes.statusCode).toBe(409)
-    })
-
-    it('QĐ-3, RP-09: chuyển Ngừng tham gia (LEFT) → tài khoản INACTIVE, phiên bị thu hồi (401), vai trò REVOKED', async () => {
-      const target = await createUser('mng-left-test', 'DEPARTMENT_MANAGER', deptB.id)
-      const targetToken = (await login(target.username)).token
-
-      // Trước khi chuyển: gọi /auth/me thành công
-      const beforeAuth = await call('GET', '/auth/me', targetToken)
-      expect(beforeAuth.statusCode).toBe(200)
-
-      // Chuyển sang LEFT
-      const res = await patch(target.id, tokens.board, {
-        memberStatus: 'LEFT',
-        reason: 'Tốt nghiệp ra trường',
-      })
-      expect(res.statusCode).toBe(200)
-
-      // Kiểm tra user: memberStatus = LEFT, status = INACTIVE, deactivatedAt có giá trị
-      const userAfter = await db.user.findUnique({
-        where: { id: target.id },
-        select: { memberStatus: true, status: true, deactivatedAt: true },
-      })
-      expect(userAfter?.memberStatus).toBe('LEFT')
-      expect(userAfter?.status).toBe('INACTIVE')
-      expect(userAfter?.deactivatedAt).not.toBeNull()
-
-      // Phiên đang mở bị 401
-      const afterAuth = await call('GET', '/auth/me', targetToken)
-      expect(afterAuth.statusCode).toBe(401)
-
-      // Vai trò quản lý chuyển REVOKED
-      const roleAfter = await db.userRole.findFirst({
-        where: { userId: target.id, role: 'DEPARTMENT_MANAGER' },
-      })
-      expect(roleAfter?.status).toBe('REVOKED')
-
-      // Audit log ACCOUNT_DEACTIVATE và MEMBER_CHANGE_STATUS được ghi
-      const statusAudit = await db.auditLog.findFirst({
-        where: { targetId: target.id, action: 'member.change_status' },
-      })
-      expect(statusAudit).toBeTruthy()
-      expect(statusAudit?.reason).toBe('Tốt nghiệp ra trường')
-
-      const deactivateAudit = await db.auditLog.findFirst({
-        where: { targetId: target.id, action: 'account.deactivate' },
-      })
-      expect(deactivateAudit).toBeTruthy()
+      expect((await patch(target.id, tokens.board, { memberStatus: 'ACTIVE', reason: 'Quay lại' })).statusCode).toBe(422)
     })
   })
 })

@@ -14,7 +14,7 @@ const optional = (label: string, max: number) =>
     .transform((value) => (value === undefined ? undefined : value || null))
 
 /** Số di động viết liền 10 số. Excel hay bỏ mất số 0 đầu nên tự thêm lại. */
-function cleanPhone(value: string) {
+export function cleanPhone(value: string) {
   const digits = value.replace(/\D/g, '').replace(/^84(?=\d{9}$)/, '0')
   return /^[1-9]\d{8}$/.test(digits) ? `0${digits}` : digits
 }

@@ -8,7 +8,7 @@ type Range = { from: Date; to: Date }
  * Các lần có mặt, vắng được tính cho từng bạn, buổi mới trước. Chỉ tính buổi đã chốt điểm danh; bỏ vắng có phép, chưa điểm
  * danh và buổi vắng trong lúc tạm nghỉ.
  */
-async function countedAttendance(userIds: string[], { from, to }: Range) {
+export async function countedAttendance(userIds: string[], { from, to }: Range) {
   const [registrations, changes] = await Promise.all([
     db.eventRegistration.findMany({
       where: {
@@ -47,19 +47,25 @@ export async function attendanceSummary(userIds: string[], range: Range) {
 
 const ABSENT_IN_A_ROW = 3
 
-/** Ai cần hỏi thăm: đang có lượt hỏi thăm chưa xong, hoặc vắng 3 buổi gần nhất trong năm học kể từ lần hỏi thăm trước. */
+/** Ai cần hỏi thăm: đang có lượt hỏi thăm chưa xong, vắng 3 buổi gần nhất trong năm học kể từ lần hỏi thăm trước, hoặc tạm nghỉ đã tới ngày dự kiến quay lại. */
 export async function followUpIds(scope: Prisma.UserWhereInput, now = new Date()): Promise<string[]> {
-  const members = await db.user.findMany({
-    where: { ...scope, memberStatus: 'ACTIVE' },
-    select: { id: true, followUps: { select: { closedAt: true } } },
+  const people = await db.user.findMany({
+    where: { ...scope, memberStatus: { in: ['ACTIVE', 'PAUSED'] } },
+    select: {
+      id: true,
+      memberStatus: true,
+      followUps: { select: { closedAt: true } },
+      statusChanges: { where: { appliedAt: { not: null } }, orderBy: { effectiveAt: 'desc' }, take: 1, select: { returnAt: true } },
+    },
   })
+  const members = people.filter((person) => person.memberStatus === 'ACTIVE')
+  const back = people.filter(({ memberStatus, statusChanges: [last] }) => memberStatus === 'PAUSED' && last?.returnAt && last.returnAt <= now)
   const attendance = await countedAttendance(members.map(({ id }) => id), schoolYearRange(schoolYearOf(now)))
-  return members
-    .filter(({ id, followUps }) => {
-      if (followUps.some(({ closedAt }) => closedAt === null)) return true
-      const asked = Math.max(0, ...followUps.map(({ closedAt }) => closedAt!.getTime()))
-      const recent = attendance.filter((item) => item.userId === id && item.startAt.getTime() > asked).slice(0, ABSENT_IN_A_ROW)
-      return recent.length === ABSENT_IN_A_ROW && recent.every((item) => !item.present)
-    })
-    .map(({ id }) => id)
+  const quiet = members.filter(({ id, followUps }) => {
+    if (followUps.some(({ closedAt }) => closedAt === null)) return true
+    const asked = Math.max(0, ...followUps.map(({ closedAt }) => closedAt!.getTime()))
+    const recent = attendance.filter((item) => item.userId === id && item.startAt.getTime() > asked).slice(0, ABSENT_IN_A_ROW)
+    return recent.length === ABSENT_IN_A_ROW && recent.every((item) => !item.present)
+  })
+  return [...quiet, ...back].map(({ id }) => id)
 }

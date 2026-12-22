@@ -125,8 +125,10 @@ export async function listAdminFaces(now = new Date()) {
         fullName: user?.fullName ?? contact.fullName,
         cohort: user?.cohort ?? contact.cohort,
         major: user?.major ?? contact.major,
-        phoneNumber: user ? user.phoneNumber : contact.phoneNumber,
-        email: user ? null : contact.email,
+        // Đã xin đừng liên hệ thì không trả số và email, để không nút nhắn nào hiện được.
+        doNotContact: !!doNotContactAt,
+        phoneNumber: doNotContactAt ? null : user ? user.phoneNumber : contact.phoneNumber,
+        email: doNotContactAt || user ? null : contact.email,
         /** Có tài khoản thì tự trả lời và tự đổi ảnh, không ai làm thay. */
         userId: user?.id ?? null,
         shareCode: consent ? (user?.shareCode ?? null) : null,

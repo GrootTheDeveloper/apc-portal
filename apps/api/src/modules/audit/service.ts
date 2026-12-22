@@ -60,6 +60,16 @@ export const AUDIT_ACTIONS = {
   MEMBER_CHANGE_ROLE: 'member.change_role',
   MEMBER_CHANGE_STATUS: 'member.change_status',
   MEMBER_UPDATE_MANAGED: 'member.update_managed_data',
+  MEMBER_NOTE_ADD: 'member.note_add', // Ghi chú của Ban Chủ nhiệm; không chép chữ vào nhật ký
+  FOLLOW_UP_UPDATE: 'follow_up.update', // Đánh dấu hỏi thăm, đã nhắn, ghi kết quả
+  // Người quanh CLB: cựu thành viên, khách quen, đối tác
+  CONTACT_CREATE: 'contact.create',
+  CONTACT_UPDATE: 'contact.update',
+  CONTACT_INVITE: 'contact.invite',
+  CONTACT_STOP: 'contact.stop', // bật hoặc gỡ "Không liên hệ"
+  CONTACT_MERGE: 'contact.merge',
+  CONTACT_SPLIT: 'contact.split',
+  CONTACT_NOT_SAME: 'contact.not_same',
   // Sự kiện
   EVENT_PUBLISH: 'event.publish',
   EVENT_UNPUBLISH: 'event.unpublish', // E4: hạ sự kiện khỏi PUBLIC qua PATCH (gửi email báo hủy cho người còn đăng ký)
@@ -119,6 +129,9 @@ export const AUDIT_ACTIONS = {
   ORG_UPDATE_INFO: 'org.update_info',
   ORG_UPDATE_DEPARTMENTS: 'org.update_departments',
   ORG_UPDATE_FEATURED: 'org.update_featured',
+  // Website
+  WEBSITE_PUBLISH: 'website.publish',
+  WEBSITE_RESTORE: 'website.restore', // Dùng lại một bản trước
   // Gương mặt trên web
   FACE_UPDATE: 'face.update',
   FACE_REORDER: 'face.reorder',

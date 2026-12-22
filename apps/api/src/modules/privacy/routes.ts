@@ -7,14 +7,19 @@ import type { ExportsContext } from '../exports/service.js'
 import { getMemberConsents, getMyConsents, setMyConsent } from './consents.service.js'
 import {
   anonymizeDataRequest,
+  countDataRequests,
   createDataRequest,
+  eraseDataRequest,
   exportDataRequest,
+  findRequestRecords,
   getDataRequest,
   getMyDataRequest,
   listDataRequests,
   listMyDataRequests,
   processDataRequest,
+  recordDataRequest,
 } from './dataRequests.service.js'
+import { listExpiring } from '../retention/service.js'
 import { exportMyData } from './selfExport.js'
 
 type IdParams = { Params: { id: string } }
@@ -61,6 +66,11 @@ export function privacyRoutes(context: ExportsContext) {
     )
 
     app.get('/admin/data-requests', { preHandler: BOARD }, async (request) => listDataRequests(request.query))
+    app.post('/admin/data-requests', { preHandler: BOARD }, async (request, reply) => reply.code(201).send(await recordDataRequest(request, request.body)))
+    app.get('/admin/data-requests/counts', { preHandler: BOARD }, async () => countDataRequests())
+    app.get('/admin/data-requests/expiring', { preHandler: BOARD }, async () => listExpiring())
+    app.get<IdParams>('/admin/data-requests/:id/found', { preHandler: BOARD }, async (request) => findRequestRecords(request.params.id))
+    app.post<IdParams>('/admin/data-requests/:id/erase', { preHandler: BOARD }, async (request) => eraseDataRequest(request, request.params.id, request.body))
     app.get<IdParams>('/admin/data-requests/:id', { preHandler: BOARD }, async (request) =>
       getDataRequest(request.params.id),
     )

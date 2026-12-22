@@ -15,7 +15,6 @@ import { Pagination } from '../../../../components/Pagination'
 import { PersonAvatar } from '../../../../components/PersonAvatar'
 import { SearchField } from '../../../../components/SearchField'
 import { SelectBar } from '../../../../components/SelectBar'
-import { SubTabs } from '../../../../components/SubTabs'
 import { YearSelect } from '../../../../components/YearSelect'
 import { useApi } from '../../../../hooks/useApi'
 import { useAuth } from '../../../../hooks/useAuth'
@@ -27,10 +26,16 @@ import { hasRole } from '../../../../lib/auth'
 import { schoolYearOf, yearLabel } from '../../../../lib/clubYear'
 import { departmentText, lowerFirst } from '../../events/eventText'
 import { MEMBER_STATUS_LABEL, type MemberListItem, memberNotes, type MemberStatus, ROLE_LABEL, type RoleName } from '../members.types'
+import { ContactList } from '../contacts/ContactList'
+import { GROUPS } from '../contacts/contactText'
+import { FollowUps } from '../followUps/FollowUps'
+import { STATES } from '../followUps/followUpText'
+import { type PeopleCounts, PeopleTabs } from '../PeopleTabs'
 import { MoveDepartmentDialog } from './MoveDepartmentDialog'
 import type { MoveResult } from './moveMembers'
 
 const PAGE_SIZE = 20
+const NO_COUNTS: Partial<PeopleCounts> = {}
 const STATUSES = ['ACTIVE', 'PAUSED', 'LEFT'] as const
 const ROLE_NAME: Record<RoleName, string> = { ...ROLE_LABEL, DEPARTMENT_MANAGER: 'Trưởng ban', TECH_ADMIN: 'Giữ quyền kỹ thuật' }
 
@@ -49,7 +54,15 @@ function Attendance({ value }: { value: MemberListItem['attendance'] }) {
   )
 }
 
+/** Trang Thành viên: trong CLB, hoặc một trong ba nhóm người quanh CLB (`?group=`, chỉ Ban Chủ nhiệm). */
 export function AdminMemberListPage() {
+  const isBoard = hasRole(useAuth().user, 'BOARD')
+  const [params] = useSearchParams()
+  const group = GROUPS.find(({ key }) => key === params.get('group'))?.key
+  return isBoard && group ? <ContactList key={group} group={group} /> : <MemberList />
+}
+
+function MemberList() {
   const { user } = useAuth()
   const isBoard = hasRole(user, 'BOARD')
   const toast = useToast()
@@ -63,10 +76,12 @@ export function AdminMemberListPage() {
   const departmentId = searchParams.get('departmentId') ?? ''
   const role = searchParams.get('role') ?? ''
   const status = searchParams.get('status') ?? ''
+  /** Cần hỏi thăm: chưa nhắn, đã nhắn hay hẹn xem lại */
+  const asked = searchParams.get('asked') ?? ''
 
   const departments = useApi<{ id: string; name: string }[]>(isBoard ? '/admin/accounts/departments' : null)
 
-  const counts = useApi<{ inside: number; followUp: number }>('/admin/members/counts')
+  const counts = useApi<PeopleCounts>('/admin/members/counts')
 
   const request = useMemo(() => {
     // Dùng cho cả danh sách lẫn tệp tải về: thấy ai trên màn thì tải đúng những người đó.
@@ -74,8 +89,9 @@ export function AdminMemberListPage() {
     return { filters, options: { method: 'POST' as const, body: { ...filters, year, page, pageSize: PAGE_SIZE } } }
   }, [q, departmentId, role, status, followUp, year, page])
   const filtered = Object.keys(request.filters).length > 0
-  const members = useApi<Page<MemberListItem>>('/admin/members/search', request.options, { keepPrevious: true })
-  const items = members.data?.items ?? []
+  const members = useApi<Page<MemberListItem>>(followUp ? null : '/admin/members/search', request.options, { keepPrevious: true })
+  // Đang xem Cần hỏi thăm thì dữ liệu cũ của bảng này còn được giữ, nên bỏ hẳn để không tính là đang chọn ai.
+  const items = followUp ? [] : (members.data?.items ?? [])
 
   const selection = useSelection(items.map((member) => member.id))
   const chosen = items.filter((member) => selection.has(member.id))
@@ -126,10 +142,10 @@ export function AdminMemberListPage() {
   const names = new Intl.ListFormat('vi').format(chosen.map((member) => member.fullName))
 
   return (
-    <main>
+    <main className={followUp ? 'follow-up-view' : undefined}>
       <h1 className="sr-only">Danh sách thành viên</h1>
       <ListHead
-        tabs={<SubTabs label="Nhóm người" tabs={[{ to: '/admin/members', label: 'Trong CLB', count: counts.data?.inside }]} />}
+        tabs={<PeopleTabs counts={counts.data ?? NO_COUNTS} />}
         extra={<YearSelect />}
         more={
           isBoard && (
@@ -154,10 +170,10 @@ export function AdminMemberListPage() {
       >
         <SearchField label="Tên hoặc MSSV" value={q} onSearch={(value) => update({}, { search: value, replace: true })} />
         <div role="group" aria-label="Lọc nhanh" className="flex flex-wrap gap-2">
-          <button type="button" className={pillClass(!followUp)} aria-pressed={!followUp} onClick={() => update({ view: '' })}>
+          <button type="button" className={pillClass(!followUp)} aria-pressed={!followUp} onClick={() => update({ view: '', asked: '' })}>
             Mọi người {counts.data?.inside}
           </button>
-          <button type="button" className={pillClass(followUp)} aria-pressed={followUp} title="Đã vắng 3 buổi gần nhất, hoặc đang có người hỏi thăm" onClick={() => update({ view: 'followup' })}>
+          <button type="button" className={pillClass(followUp)} aria-pressed={followUp} title="Đã vắng 3 buổi gần nhất, hoặc đang có người hỏi thăm" onClick={() => update({ view: 'followup', role: '', status: '' })}>
             <Icon name="volunteer_activism" className="text-[20px]" />
             Cần hỏi thăm {counts.data?.followUp}
           </button>
@@ -173,22 +189,35 @@ export function AdminMemberListPage() {
             ))}
           </FilterSelect>
         )}
-        <FilterSelect label="Vai trò" value={role} onChange={(value) => update({ role: value })}>
-          <option value="">Mọi vai trò</option>
-          {(['DEPARTMENT_MANAGER', 'BOARD', 'TECH_ADMIN'] as const).map((value) => (
-            <option key={value} value={value}>
-              {ROLE_NAME[value]}
-            </option>
-          ))}
-        </FilterSelect>
-        <FilterSelect label="Tình trạng" value={status} onChange={(value) => update({ status: value })}>
-          <option value="">Mọi tình trạng</option>
-          {STATUSES.map((value) => (
-            <option key={value} value={value}>
-              {MEMBER_STATUS_LABEL[value]}
-            </option>
-          ))}
-        </FilterSelect>
+        {followUp ? (
+          <FilterSelect label="Tình trạng" value={asked} onChange={(value) => update({ asked: value })}>
+            <option value="">Mọi tình trạng</option>
+            {STATES.map(({ key, label }) => (
+              <option key={key} value={key}>
+                {label}
+              </option>
+            ))}
+          </FilterSelect>
+        ) : (
+          <>
+            <FilterSelect label="Vai trò" value={role} onChange={(value) => update({ role: value })}>
+              <option value="">Mọi vai trò</option>
+              {(['DEPARTMENT_MANAGER', 'BOARD', 'TECH_ADMIN'] as const).map((value) => (
+                <option key={value} value={value}>
+                  {ROLE_NAME[value]}
+                </option>
+              ))}
+            </FilterSelect>
+            <FilterSelect label="Tình trạng" value={status} onChange={(value) => update({ status: value })}>
+              <option value="">Mọi tình trạng</option>
+              {STATUSES.map((value) => (
+                <option key={value} value={value}>
+                  {MEMBER_STATUS_LABEL[value]}
+                </option>
+              ))}
+            </FilterSelect>
+          </>
+        )}
       </ListHead>
       {exporting && (
         <p role="status" className="admin-note">
@@ -214,87 +243,103 @@ export function AdminMemberListPage() {
         </div>
       )}
 
-      <AsyncState
-        loading={members.loading}
-        error={members.error}
-        refreshing={members.refreshing}
-        empty={items.length === 0}
-        filtered={filtered}
-        emptyText={q ? `Không thấy ai tên “${q}”` : followUp ? 'Chưa có ai cần hỏi thăm' : filterText ? 'Không có bạn nào khớp bộ lọc' : 'Chưa có bạn nào ở đây'}
-        emptyNote={filterText ? `Bạn đang lọc theo ${filterText}.` : undefined}
-        emptyAction={
-          filtered && (
-            <Button variant="blue" onClick={() => setSearchParams(new URLSearchParams(), { state: null })}>
-              {isBoard ? 'Xem cả CLB' : 'Xem cả ban'}
+      {followUp ? (
+        <FollowUps
+          canRecord={isBoard}
+          self={user?.id}
+          q={q}
+          departmentId={departmentId}
+          state={asked}
+          resetAction={
+            <Button variant="blue" onClick={() => setSearchParams({ view: 'followup' }, { state: null })}>
+              Bỏ lọc
             </Button>
-          )
-        }
-        onRetry={members.reload}
-      >
-        <AdminPanel>
-          <div className="admin-scroll">
-            <table className="admin-table">
-              <thead>
-                <tr>
-                  <th className="tick">
-                    <span className="sr-only">Chọn</span>
-                  </th>
-                  <th>Họ và tên</th>
-                  <th className="max-sm:hidden">Ban</th>
-                  <th className="max-sm:hidden">Vai trò</th>
-                  <th className="max-sm:hidden">{year === schoolYearOf(new Date()) ? 'Có mặt kỳ này' : `Có mặt ${yearLabel(year)}`}</th>
-                  <th className="max-sm:hidden">Tình trạng</th>
-                </tr>
-              </thead>
-              <tbody>
-                {items.map((member) => {
-                  const department = member.department?.name ?? 'Chưa có ban'
-                  const roles = [...new Set(member.roles.filter((grant) => grant.role !== 'MEMBER').map((grant) => ROLE_NAME[grant.role]))].join(', ')
-                  const notes = memberNotes(member)
-                  return (
-                    <tr key={member.id}>
-                      <td className="tick">
-                        <label>
-                          <input type="checkbox" aria-label={`Chọn ${member.fullName}`} checked={selection.has(member.id)} onChange={() => selection.toggle(member.id)} />
-                        </label>
-                      </td>
-                      <td>
-                        <div className="flex items-center gap-3">
-                          <PersonAvatar name={member.fullName} src={member.avatarUrl} size={42} />
-                          <div className="min-w-0">
-                            <Link to={`/admin/members/${member.id}`}>{member.fullName}</Link>
-                            <p className="text-muted max-sm:hidden">{[member.studentId ?? 'Chưa có MSSV', member.className].filter(Boolean).join(' · ')}</p>
-                            <p className="text-muted sm:hidden">{[member.department ? departmentText(member.department.name) : department, roles, ...notes.map(({ text }) => lowerFirst(text))].filter(Boolean).join(', ')}</p>
+          }
+          onChanged={counts.reload}
+        />
+      ) : (
+        <AsyncState
+          loading={members.loading}
+          error={members.error}
+          refreshing={members.refreshing}
+          empty={items.length === 0}
+          filtered={filtered}
+          emptyText={q ? `Không thấy ai tên “${q}”` : filterText ? 'Không có bạn nào khớp bộ lọc' : 'Chưa có bạn nào ở đây'}
+          emptyNote={filterText ? `Bạn đang lọc theo ${filterText}.` : undefined}
+          emptyAction={
+            filtered && (
+              <Button variant="blue" onClick={() => setSearchParams(new URLSearchParams(), { state: null })}>
+                {isBoard ? 'Xem cả CLB' : 'Xem cả ban'}
+              </Button>
+            )
+          }
+          onRetry={members.reload}
+        >
+          <AdminPanel>
+            <div className="admin-scroll">
+              <table className="admin-table">
+                <thead>
+                  <tr>
+                    <th className="tick">
+                      <span className="sr-only">Chọn</span>
+                    </th>
+                    <th>Họ và tên</th>
+                    <th className="max-sm:hidden">Ban</th>
+                    <th className="max-sm:hidden">Vai trò</th>
+                    <th className="max-sm:hidden">{year === schoolYearOf(new Date()) ? 'Có mặt kỳ này' : `Có mặt ${yearLabel(year)}`}</th>
+                    <th className="max-sm:hidden">Tình trạng</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {items.map((member) => {
+                    const department = member.department?.name ?? 'Chưa có ban'
+                    const roles = [...new Set(member.roles.filter((grant) => grant.role !== 'MEMBER').map((grant) => ROLE_NAME[grant.role]))].join(', ')
+                    const notes = memberNotes(member)
+                    return (
+                      <tr key={member.id}>
+                        <td className="tick">
+                          <label>
+                            <input type="checkbox" aria-label={`Chọn ${member.fullName}`} checked={selection.has(member.id)} onChange={() => selection.toggle(member.id)} />
+                          </label>
+                        </td>
+                        <td>
+                          <div className="flex items-center gap-3">
+                            <PersonAvatar name={member.fullName} src={member.avatarUrl} size={42} />
+                            <div className="min-w-0">
+                              <Link to={`/admin/members/${member.id}`}>{member.fullName}</Link>
+                              <p className="text-muted max-sm:hidden">{[member.studentId ?? 'Chưa có MSSV', member.className].filter(Boolean).join(' · ')}</p>
+                              <p className="text-muted sm:hidden">{[member.department ? departmentText(member.department.name) : department, roles, ...notes.map(({ text }) => lowerFirst(text))].filter(Boolean).join(', ')}</p>
+                            </div>
                           </div>
-                        </div>
-                      </td>
-                      <td className="font-bold max-sm:hidden">{department}</td>
-                      <td className="max-sm:hidden">{roles ? <b>{roles}</b> : <span className="text-muted">{ROLE_NAME.MEMBER}</span>}</td>
-                      <td className="whitespace-nowrap max-sm:hidden">
-                        <Attendance value={member.attendance} />
-                      </td>
-                      <td className="max-sm:hidden">
-                        <span className="flex flex-wrap gap-1.5">
-                          {notes.map(({ text, className }) => (
-                            <span key={text} className={`admin-badge ${className}`}>
-                              {text}
-                            </span>
-                          ))}
-                        </span>
-                      </td>
-                    </tr>
-                  )
-                })}
-              </tbody>
-            </table>
-          </div>
-          {members.data && members.data.total > PAGE_SIZE && (
-            <div className="admin-body">
-              <Pagination currentPage={page} totalPages={Math.ceil(members.data.total / PAGE_SIZE)} onPageChange={(next) => update({ page: String(next) })} />
+                        </td>
+                        <td className="font-bold max-sm:hidden">{department}</td>
+                        <td className="max-sm:hidden">{roles ? <b>{roles}</b> : <span className="text-muted">{ROLE_NAME.MEMBER}</span>}</td>
+                        <td className="whitespace-nowrap max-sm:hidden">
+                          <Attendance value={member.attendance} />
+                        </td>
+                        <td className="max-sm:hidden">
+                          <span className="flex flex-wrap gap-1.5">
+                            {notes.map(({ text, className }) => (
+                              <span key={text} className={`admin-badge ${className}`}>
+                                {text}
+                              </span>
+                            ))}
+                          </span>
+                        </td>
+                      </tr>
+                    )
+                  })}
+                </tbody>
+              </table>
             </div>
-          )}
-        </AdminPanel>
-      </AsyncState>
+            {members.data && members.data.total > PAGE_SIZE && (
+              <div className="admin-body">
+                <Pagination currentPage={page} totalPages={Math.ceil(members.data.total / PAGE_SIZE)} onPageChange={(next) => update({ page: String(next) })} />
+              </div>
+            )}
+          </AdminPanel>
+        </AsyncState>
+      )}
 
       {chosen.length > 0 && (
         <SelectBar label={`Đang chọn ${chosen.length} bạn`} onClear={selection.clear}>

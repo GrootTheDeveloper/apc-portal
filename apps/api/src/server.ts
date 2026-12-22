@@ -13,7 +13,8 @@ import { rescanPendingFiles } from './modules/files/service.js'
 import { createMemoryStorage, createS3Storage } from './modules/files/storage.js'
 import { cleanupExpiredExports } from './modules/exports/service.js'
 import { closeExpiredRecruitmentRounds } from './modules/recruitment/service.js'
-import { runDailyRetentionDryRun } from './modules/retention/service.js'
+import { applyDueStatusChanges, clearExpiredContacts } from './modules/members/status.service.js'
+import { runDailyRetention, runDailyRetentionDryRun } from './modules/retention/service.js'
 
 // .env nằm ở gốc repo (docs/07). Production truyền biến môi trường trực tiếp, không cần file.
 loadEnvFile({ path: fileURLToPath(new URL('../../../.env', import.meta.url)), quiet: true })
@@ -47,7 +48,21 @@ try {
     jobs.push(startJob('event-end', 60_000, () => endPastEvents(app.log), app.log))
     // Vai trò quá hạn → EXPIRED và cảnh báo 30/7 ngày (O6).
     jobs.push(startJob('role-expiry', 60 * 60_000, () => runRoleExpiry(), app.log))
+    // Tạm nghỉ, ra trường hẹn trước đã tới ngày; và liên hệ của người rời CLB đã quá hạn giữ.
+    jobs.push(
+      startJob(
+        'member-status',
+        60 * 60_000,
+        async () => {
+          await applyDueStatusChanges({ enforcePrivilegedMinimum: config.ENFORCE_PRIVILEGED_MINIMUM }, app.log)
+          await clearExpiredContacts()
+        },
+        app.log,
+      ),
+    )
     jobs.push(startJob('export-cleanup', 60 * 60_000, () => cleanupExpiredExports({ storage }), app.log))
+    // Ẩn danh đơn quá 12 tháng, xóa tên đã nhắc; lượt đầu tiên sau 0 giờ mỗi ngày (RP-20).
+    jobs.push(startJob('retention', 60 * 60_000, () => runDailyRetention(), app.log))
     // Đếm bản ghi hết hạn lưu giữ, mỗi ngày một dòng nhật ký (B7). Tự bỏ qua nếu hôm nay đã chạy.
     jobs.push(startJob('retention-dry-run', 60 * 60_000, () => runDailyRetentionDryRun(), app.log))
     // Quét lại tệp PENDING do lúc upload clamd không phản hồi (D2).

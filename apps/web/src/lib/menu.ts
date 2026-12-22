@@ -63,6 +63,9 @@ const isContest = (event: Record<string, unknown>) => event.eventType === 'Cuộ
 const ACCOUNT_PAGE: PageLoader = () => import('../pages/admin/accounts/detail/AccountDetailPage').then((m) => ({ Component: m.AccountDetailPage }))
 const ACCOUNT_ROLES_PAGE: PageLoader = () => import('../pages/admin/accounts/roles/AccountRolesPage').then((m) => ({ Component: m.AccountRolesPage }))
 
+// Gộp hai hồ sơ mở được từ hộp liên hệ và từ hồ sơ thành viên.
+const MERGE_PAGE: PageLoader = () => import('../pages/admin/members/contacts/MergePage').then((m) => ({ Component: m.MergePage }))
+
 /** Trang sửa hồ sơ: trên điện thoại chiếm trọn màn, không có thanh menu (PortalLayout). */
 export const PROFILE_EDIT = '/portal/profile/edit'
 
@@ -329,6 +332,27 @@ export const ADMIN_MENU: readonly MenuGroup[] = [
             page: () => import('../pages/admin/members/new/AdminMemberNewPage').then((m) => ({ Component: m.AdminMemberNewPage })),
           },
           {
+            label: 'Thêm liên hệ',
+            to: '/admin/members/contacts/new',
+            roles: BOARD,
+            narrow: true,
+            page: () => import('../pages/admin/members/contacts/ContactNewPage').then((m) => ({ Component: m.ContactNewPage })),
+          },
+          {
+            label: 'Thông tin liên hệ',
+            to: '/admin/members/contacts/:id',
+            roles: BOARD,
+            narrow: true,
+            page: () => import('../pages/admin/members/contacts/ContactDetailPage').then((m) => ({ Component: m.ContactDetailPage })),
+          },
+          {
+            label: 'Gộp với người khác',
+            to: '/admin/members/contacts/:id/merge',
+            roles: BOARD,
+            narrow: true,
+            page: MERGE_PAGE,
+          },
+          {
             label: 'Chi tiết thành viên',
             to: '/admin/members/:id',
             roles: MANAGER_OR_BOARD,
@@ -352,6 +376,13 @@ export const ADMIN_MENU: readonly MenuGroup[] = [
                 roles: BOARD,
                 narrow: true,
                 page: ACCOUNT_ROLES_PAGE,
+              },
+              {
+                label: 'Gộp với người khác',
+                to: '/admin/members/:id/merge',
+                roles: BOARD,
+                narrow: true,
+                page: MERGE_PAGE,
               },
             ],
           },
@@ -419,18 +450,20 @@ export const ADMIN_MENU: readonly MenuGroup[] = [
           })),
         children: [
           {
-            label: 'Tạo Ban chuyên môn',
+            label: 'Thêm ban',
             to: '/admin/organization/departments/new',
             roles: BOARD,
+            narrow: true,
             page: () =>
               import('../pages/admin/organization/departments/AdminDepartmentEditPage').then((m) => ({
                 Component: m.AdminDepartmentEditPage,
               })),
           },
           {
-            label: 'Chỉnh sửa Ban chuyên môn',
+            label: 'Sửa ban',
             to: '/admin/organization/departments/:id',
             roles: BOARD,
+            narrow: true,
             page: () =>
               import('../pages/admin/organization/departments/AdminDepartmentEditPage').then((m) => ({
                 Component: m.AdminDepartmentEditPage,
@@ -443,9 +476,10 @@ export const ADMIN_MENU: readonly MenuGroup[] = [
         icon: 'shield_person',
         to: '/admin/data-requests',
         roles: BOARD,
-        page: () => import('../pages/admin/data-requests/AdminDataRequestPages').then((m) => ({ Component: m.AdminDataRequestListPage })),
+        page: () => import('../pages/admin/data-requests/AdminDataRequestListPage').then((m) => ({ Component: m.AdminDataRequestListPage })),
         children: [
-          { label: 'Xử lý yêu cầu', to: '/admin/data-requests/:id', roles: BOARD, page: () => import('../pages/admin/data-requests/AdminDataRequestPages').then((m) => ({ Component: m.AdminDataRequestDetailPage })) },
+          { label: 'Ghi yêu cầu', to: '/admin/data-requests/new', roles: BOARD, narrow: true, page: () => import('../pages/admin/data-requests/AdminDataRequestNewPage').then((m) => ({ Component: m.AdminDataRequestNewPage })) },
+          { label: 'Xử lý yêu cầu', to: '/admin/data-requests/:id', roles: BOARD, narrow: true, page: () => import('../pages/admin/data-requests/AdminDataRequestDetailPage').then((m) => ({ Component: m.AdminDataRequestDetailPage })) },
         ],
       },
     ],

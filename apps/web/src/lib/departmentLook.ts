@@ -7,15 +7,16 @@ export type DepartmentLook = {
   card: string
   /** chữ nhấn trên thẻ nhạt */
   accent: string
+  icon: string
   image: string
   width: number
 }
 
 const LOOKS: readonly DepartmentLook[] = [
-  { tile: 'bg-apc-blue text-paper', card: 'bg-apc-blue-pale', accent: 'text-[#0B4A94]', image: 'song_code', width: 371 },
-  { tile: 'bg-apc-red text-paper', card: 'bg-apc-red-pale', accent: 'text-apc-red-deep', image: 'lua_loa', width: 388 },
-  { tile: 'bg-apc-gold text-ink', card: 'bg-apc-gold-pale', accent: 'text-[#6B4700]', image: 'nang_ve', width: 406 },
-  { tile: 'bg-ink text-paper', card: 'bg-[#DFE6F0]', accent: 'text-[#2B4468]', image: 'nhom_daptay', width: 515 },
+  { tile: 'bg-apc-blue text-paper', card: 'bg-apc-blue-pale', accent: 'text-[#0B4A94]', icon: 'code', image: 'song_code', width: 371 },
+  { tile: 'bg-apc-red text-paper', card: 'bg-apc-red-pale', accent: 'text-apc-red-deep', icon: 'campaign', image: 'lua_loa', width: 388 },
+  { tile: 'bg-apc-gold text-ink', card: 'bg-apc-gold-pale', accent: 'text-[#6B4700]', icon: 'event', image: 'nang_ve', width: 406 },
+  { tile: 'bg-ink text-paper', card: 'bg-[#DFE6F0]', accent: 'text-[#2B4468]', icon: 'groups', image: 'nhom_daptay', width: 515 },
 ]
 const BY_CODE: Record<string, number> = { 'chuyen-mon': 0, 'truyen-thong': 1, 'su-kien': 2, 'nhan-su': 3 }
 

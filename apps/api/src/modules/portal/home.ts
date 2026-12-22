@@ -9,6 +9,7 @@ import { recordConsent, revokeConsent } from '../consent/service.js'
 import { seatSelect, toSeat } from '../events/seats.js'
 import { memberVisibleWhere } from '../events/service.js'
 import { surveyOpenWhere } from '../events/survey.service.js'
+import { clubGroupUrl } from '../website/settings.js'
 
 // Các thẻ quanh Bảng tin, gộp một lượt gọi để trang chủ của thành viên mở nhanh.
 
@@ -123,7 +124,7 @@ async function findOnboarding(user: AuthUser, now: Date) {
   })
   const state = readOnboarding(row.onboarding)
   if (!state || now.getTime() - (row.joinedAt ?? row.createdAt).getTime() > NEW_MEMBER) return null
-  const groupUrl = row.department?.zaloGroupUrl ?? null
+  const groupUrl = row.department?.zaloGroupUrl ?? (await clubGroupUrl())
   const steps = [
     ...(groupUrl ? [{ key: 'group' as const, done: state.steps.includes('group') }] : []),
     { key: 'photo' as const, done: row.avatarUrl !== null },

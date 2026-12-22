@@ -28,6 +28,7 @@ export async function loadAuthUser(
     select: {
       id: true,
       status: true,
+      memberStatus: true,
       mustChangePassword: true,
       departmentId: true,
       roles: {
@@ -52,7 +53,13 @@ export async function loadAuthUser(
   // Chờ kích hoạt hoặc đang dùng mật khẩu tạm (kể cả tài khoản ACTIVE vừa được cấp lại mật khẩu tạm ở A5):
   // chỉ được gọi /auth/me, /auth/logout, /auth/activate (FLOW-09 bước 2).
   const pending = user.status === 'PENDING_ACTIVATION' || user.mustChangePassword
-  return { id: user.id, departmentId: user.departmentId, roles, ...(pending ? { pendingActivation: true as const } : {}) }
+  return {
+    id: user.id,
+    departmentId: user.departmentId,
+    roles,
+    ...(pending ? { pendingActivation: true as const } : {}),
+    ...(user.memberStatus === 'ALUMNI' ? { alumni: true as const } : {}),
+  }
 }
 
 // ĐĂNG NHẬP (A2) ─────────────────────────────────────────────────────────────
