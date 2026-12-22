@@ -203,7 +203,7 @@ const AskForQr = ({ invited }: { invited: boolean }) => (
       <Icon name="qr_code_2" className="text-[58px]" />
     </span>
     <h2 className="mt-2.5 font-display text-[22px] font-bold leading-[1.15]">Bạn muốn thêm mã QR vào thẻ?</h2>
-    <p className="mt-1 max-w-[320px] text-apc-blue-pale">Để có mã QR trên thẻ, bạn cho phép APC giới thiệu bạn trên web công khai nhé.</p>
+    <p className="mt-1 max-w-[320px]">Để có mã QR trên thẻ, bạn cho phép APC giới thiệu bạn trên web công khai nhé.</p>
     <Link to={invited ? '/portal/featured-invite' : '/portal/privacy'} className={buttonClass('light', 'mt-3.5 w-full max-w-[320px] !min-h-[50px] !rounded-xl')}>
       <Icon name="visibility" className="text-[20px]" />
       Xem trước

@@ -94,8 +94,8 @@ export function MeetingCard({ event, onEnterCode }: { event: PortalEventDetail; 
   const frame = 'rounded-[18px] bg-ink px-3.5 text-paper lg:rounded-[22px] lg:bg-apc-blue lg:px-5 lg:py-[18px]'
   const chip = <span className="rounded-[7px] bg-apc-gold px-[9px] py-0.5 text-[14px] font-extrabold text-ink">Online</span>
   const label = (
-    <p className="flex items-center gap-2 font-extrabold text-apc-gold-soft max-lg:hidden">
-      <Icon name="videocam" className="text-[24px]" />
+    <p className="flex items-center gap-2 font-extrabold max-lg:hidden">
+      <Icon name="videocam" className="text-[24px] text-apc-gold-soft" />
       Họp online
     </p>
   )
@@ -109,7 +109,7 @@ export function MeetingCard({ event, onEnterCode }: { event: PortalEventDetail; 
         </div>
         {label}
         <h2 className="font-extrabold lg:font-display lg:text-[29px] lg:leading-[1.15]">Link họp mở lúc {opensAt}</h2>
-        <p className="mt-0.5 text-[15px] text-apc-blue-pale">
+        <p className="mt-0.5 text-[15px] text-apc-blue-pale lg:text-paper">
           Khi đến giờ, nút Vào họp sẽ hiện <span className="lg:hidden">ở cuối trang này.</span>
           <span className="max-lg:hidden">ngay tại đây.</span>
         </p>
@@ -129,15 +129,15 @@ export function MeetingCard({ event, onEnterCode }: { event: PortalEventDetail; 
           Chép
         </Button>
       </div>
-      <div className="grid gap-2 max-lg:hidden">
+      <div className="grid grid-cols-[minmax(0,1fr)] gap-2 max-lg:hidden">
         <div>
           {label}
           <h2 className="font-display text-[29px] font-extrabold leading-[1.15]">Bạn có thể vào họp rồi</h2>
-          <p className="mt-1 text-apc-blue-pale">
+          <p className="mt-1">
             Buổi họp bắt đầu lúc {formatTime(event.startAt)}. Link này mở từ {opensAt}, trước đó bạn chỉ thấy giờ mở link.
           </p>
         </div>
-        <div className="my-1 rounded-xl bg-paper/15 px-3 py-2.5">{address}</div>
+        <div className="my-1 rounded-xl bg-apc-blue-deep px-3 py-2.5">{address}</div>
         <a href={url} target="_blank" rel="noopener noreferrer" className={buttonClass('light', GOLD)}>
           <Icon name="videocam" />
           Vào họp

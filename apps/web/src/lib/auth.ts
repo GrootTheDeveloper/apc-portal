@@ -94,6 +94,8 @@ export type GuardOptions = {
   gate?: 'activation' | 'two-factor' | undefined
   /** cựu thành viên cũng mở được */
   alumni?: boolean | undefined
+  /** điều kiện hẹp hơn vai trò, vd sửa website */
+  onlyFor?: ((user: Me) => boolean) | undefined
 }
 
 export type GuardResult =
@@ -107,7 +109,7 @@ export type GuardResult =
  * phiên → trạng thái tài khoản / phải đổi mật khẩu → xác thực 2 lớp → vai trò.
  * Bước phạm vi (dữ liệu ban khác) do API trả 404 và trang hiện <NotFound />.
  */
-export function guardRedirect(user: Me | null, { roles, gate, alumni }: GuardOptions = {}): GuardResult {
+export function guardRedirect(user: Me | null, { roles, gate, alumni, onlyFor }: GuardOptions = {}): GuardResult {
   if (!user) return { action: 'login' }
   if (gate === 'activation') return { action: 'allow' }
   if (needsActivation(user)) return { action: 'redirect', to: ACTIVATE_PATH }
@@ -117,5 +119,6 @@ export function guardRedirect(user: Me | null, { roles, gate, alumni }: GuardOpt
   if (user.twoFactor === 'regenerate') return { action: 'redirect', to: RECOVERY_CODES_PATH }
   if (user.alumni && !alumni) return { action: 'forbidden' }
   if (roles && !hasAnyRole(user, roles)) return { action: 'forbidden' }
+  if (onlyFor && !onlyFor(user)) return { action: 'forbidden' }
   return { action: 'allow' }
 }

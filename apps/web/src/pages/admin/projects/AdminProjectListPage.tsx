@@ -46,7 +46,7 @@ function ProjectRow({ project, place, onHome, board, busy, onMove, onToggle }: R
       )}
       <div className="min-w-0 flex-1 basis-[260px]">
         <h2 className="font-display text-[20px] font-bold leading-[1.2] [overflow-wrap:anywhere]">
-          <Link to={`${PROJECTS}/${project.id}`} className="hover:text-apc-blue hover:underline">
+          <Link to={`${PROJECTS}/${project.id}`} className="tap hover:text-apc-blue hover:underline">
             {project.title}
           </Link>
           <span className={`ml-2 inline-block whitespace-nowrap rounded-[7px] px-[9px] py-0.5 align-middle font-body text-[14px] font-extrabold ${stage.tag}`}>{stage.label}</span>

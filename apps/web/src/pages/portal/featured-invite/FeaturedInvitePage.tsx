@@ -55,6 +55,7 @@ export function FeaturedInvitePage() {
 const NoCard = ({ title, text }: { title: string; text: string }) => (
   <MascotState
     kind="rest"
+    heading="h1"
     title={title}
     text={text}
     action={

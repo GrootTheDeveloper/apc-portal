@@ -47,10 +47,10 @@ async function type(page: Page, target: Locator, text: string) {
   await tabTo(page, target)
   await page.keyboard.type(text)
 }
-/** Chọn mục đầu tiên có giá trị. Có máy mũi tên đổi thẳng, có máy mở danh sách rồi chọn bằng Enter. */
+/** Chọn mục đầu tiên có giá trị. Có máy mũi tên đổi thẳng; có máy mũi tên đầu chỉ mở danh sách, mũi tên sau mới xuống mục kế, Enter để lấy. */
 async function choose(page: Page, select: Locator) {
   await tabTo(page, select)
-  for (const key of ['ArrowDown', 'Enter', 'ArrowDown', 'Enter']) {
+  for (const key of ['ArrowDown', 'ArrowDown', 'Enter']) {
     if ((await select.inputValue()) !== '') break
     await page.keyboard.press(key)
     await page.waitForTimeout(150)

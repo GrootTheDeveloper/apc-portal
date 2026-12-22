@@ -92,7 +92,7 @@ function Editor({ detail }: { detail: PageDetail }) {
         <h1 className="sr-only">Sửa trang {detail.title}</h1>
         <label className="relative">
           <span className="sr-only">Trang đang sửa</span>
-          <select value={page} onChange={(event) => void navigate(`${WEBSITE}/edit/${event.target.value}`)} className="min-h-11 cursor-pointer appearance-none rounded-[10px] bg-apc-blue-pale py-2 pl-4 pr-10 font-extrabold text-apc-blue-deep">
+          <select value={page} onChange={(event) => void navigate(`${WEBSITE}/edit/${event.target.value}`)} className="min-h-11 cursor-pointer appearance-none rounded-[10px] bg-apc-blue-pale py-2 pl-4 pr-10 text-[16px] font-extrabold text-apc-blue-deep">
             {PAGES.map((item) => (
               <option key={item.key} value={item.key}>
                 {item.title}

@@ -42,7 +42,7 @@ export function HomePage() {
     <main>
       <Seo fullTitle title={shareTitle} description={shareText} path="/" imageUrl={shareImage || '/assets/home/photos/hero.jpg'} />
       {preview && (
-        <div className="sticky top-0 z-30 flex flex-wrap items-center justify-between gap-3 border-b-2 border-ink bg-apc-gold px-6 py-3 font-bold text-ink">
+        <div className="sticky top-[72px] z-30 flex transition-[top] duration-200 [.site-body:has(.nav-up)_&]:top-0 flex-wrap items-center justify-between gap-3 border-b-2 border-ink bg-apc-gold px-6 py-3 font-bold text-ink">
           <span>{error ? `Tụi mình chưa tải được bản xem trước. ${error.message}` : 'Bạn đang xem trước nội dung nổi bật vừa chọn, chưa lưu.'}</span>
           <Link className={buttonClass('outline')} to="/admin/organization/featured-content" state={{ picked: preview }}>
             ← Quay lại quản lý

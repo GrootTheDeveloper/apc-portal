@@ -63,7 +63,7 @@ function NotStarted() {
         <section className="mt-3 rounded-[20px] bg-ink px-[18px] pb-5 pt-3.5 text-paper">
           <p className="font-code text-[15px] font-bold text-apc-gold-soft">{'// buổi sắp tới'}</p>
           <h3 className="mt-1 font-display text-[22px] font-bold leading-[1.15] [overflow-wrap:anywhere]">
-            <Link to={`/portal/events/${event.id}`} className="text-paper hover:underline">
+            <Link to={`/portal/events/${event.id}`} className="tap text-paper hover:underline">
               {event.title}
             </Link>
           </h3>

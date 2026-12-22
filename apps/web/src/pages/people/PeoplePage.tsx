@@ -66,7 +66,7 @@ export function PeoplePage() {
                     type="button"
                     aria-pressed={filter === chip.code}
                     onClick={() => setParams(chip.code ? { ban: chip.code } : {}, { replace: true })}
-                    className={`min-h-11 shrink-0 whitespace-nowrap rounded-full px-[15px] text-[15.5px] font-bold transition-colors ${filter === chip.code ? 'bg-ink text-paper' : 'bg-soft text-ink hover:bg-paper'}`}
+                    className={`min-h-11 min-w-11 shrink-0 whitespace-nowrap rounded-full px-[15px] text-[15.5px] font-bold transition-colors ${filter === chip.code ? 'bg-ink text-paper' : 'bg-soft text-ink hover:bg-paper'}`}
                   >
                     {chip.label}
                   </button>

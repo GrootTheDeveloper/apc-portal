@@ -98,13 +98,16 @@ test('đơn ứng tuyển: chưa chọn ban thì ô ban đọc được lỗi; m
 test('trang chờ dữ liệu: tiêu đề hiện ra sau thì tiêu điểm vẫn tới đó', async ({ page }) => {
   await openRound(page)
   await page.goto('/recruitment/dot-thu')
+  // Trang này tải xong rồi mới giữ lượt gọi sau, kẻo giữ luôn dữ liệu của chính nó.
+  const apply = page.locator('main a[href="/recruitment/dot-thu/apply"]').first()
+  await expect(apply).toBeVisible()
   let release = () => {}
   const held = new Promise<void>((resolve) => (release = resolve))
   await page.route('**/api/public/recruitment-rounds/dot-thu', async (route) => {
     await held
     await route.fallback()
   })
-  await page.locator('main a[href="/recruitment/dot-thu/apply"]').first().click()
+  await apply.click()
   await expect(page).toHaveURL(/\/apply$/)
   await expect(page.locator('main h1')).toHaveCount(0)
   release()

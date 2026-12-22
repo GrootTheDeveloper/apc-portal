@@ -222,7 +222,7 @@ function WebSettings({ card, consents: initial, onReportPhoto }: { card: MyCard;
           <Icon name={web.name ? 'visibility' : 'visibility_off'} className="text-[20px] text-apc-blue" />
           {web.name ? 'Khách xem web sẽ thấy bạn thế này' : 'Khách xem web chưa thấy bạn'}
         </p>
-        <PersonCard fullName={card.fullName} title={card.title} line={web.profile || !web.name ? card.tagline : null} avatarUrl={web.photo || !web.name ? card.avatarUrl : null} className={`transition-opacity [--photo:250px] ${web.name ? '' : 'opacity-45'}`} />
+        <PersonCard fullName={card.fullName} title={card.title} line={web.profile || !web.name ? card.tagline : null} avatarUrl={web.photo || !web.name ? card.avatarUrl : null} className={`[--photo:250px] ${web.name ? '' : '[&>div:first-child]:opacity-45'}`} />
         <p className="mt-2 text-[14.5px] text-muted">{web.name ? 'Nếu bạn tắt công tắc đầu tiên, thẻ này sẽ không còn hiện trên web nữa.' : 'Khi bạn bật công tắc đầu tiên, thẻ này sẽ hiện trên web.'}</p>
       </aside>
     </div>

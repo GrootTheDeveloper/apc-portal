@@ -1,4 +1,4 @@
-import type { ReactNode } from 'react'
+import { type ReactNode, useEffect, useRef } from 'react'
 import { Link, useLocation, useSearchParams } from 'react-router-dom'
 
 import { AsyncState } from '../../components/AsyncState'
@@ -7,6 +7,7 @@ import { FacePhoto } from '../../components/FacePhoto'
 import { Icon } from '../../components/Icon'
 import { Seo } from '../../components/Seo'
 import { useApi } from '../../hooks/useApi'
+import { useSiteContext } from '../../layouts/siteData'
 import { SiteSearch } from '../../layouts/SiteSearch'
 import type { NewsItem, ProjectItem } from '../../lib/content'
 import { departmentLook } from '../../lib/departmentLook'
@@ -104,6 +105,12 @@ export function SearchPage() {
   const query = (searchParams.get('q') ?? '').trim()
   const found = useApi<SearchResponse>(query ? `/public/search?${new URLSearchParams({ q: query })}` : null)
   const people = useApi<People>(query ? '/public/members' : null)
+  const { rounds } = useSiteContext()
+  const box = useRef<HTMLDivElement>(null)
+  // Mở thẳng trang này thì lúc đầu nội dung còn ẩn (hold-paint) nên ô tìm chưa nhận con trỏ; hiện ra rồi thì đặt lại.
+  useEffect(() => {
+    if (!query && !rounds.loading && document.activeElement === document.body) box.current?.querySelector('input')?.focus()
+  }, [query, rounds.loading])
   const { events = [], news = [], projects = [] } = found.data ?? {}
 
   const groups: { title: string; rows: Row[] }[] = [
@@ -132,7 +139,9 @@ export function SearchPage() {
       <div className="mx-auto w-full max-w-[760px] px-4 pb-16 pt-4 md:px-8 md:pt-12">
         <h1 className="mb-2.5 font-display text-[30px] font-extrabold leading-[1.05] md:mb-5 md:text-[44px]">Tìm kiếm trong APC</h1>
         {/* key: bấm Lùi, bấm Xóa từ khóa thì ô tìm theo địa chỉ mới. */}
-        <SiteSearch key={query} defaultValue={query} autoFocus={!query} />
+        <div ref={box}>
+          <SiteSearch key={query} defaultValue={query} autoFocus={!query} />
+        </div>
         {query ? (
           <AsyncState
             loading={found.loading || people.loading}

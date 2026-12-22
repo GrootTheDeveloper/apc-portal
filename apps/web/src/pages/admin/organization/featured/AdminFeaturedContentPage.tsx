@@ -14,15 +14,13 @@ export function AdminFeaturedContentPage() {
   const { data, loading, error, reload } = useApi<FeaturedContentData>('/admin/organization/featured-content')
 
   return (
-    <div >
+    <main>
       <h1 className="sr-only">Nội dung nổi bật trang chủ</h1>
 
-      <div >
-        <AsyncState loading={loading} error={error} empty={!data} onRetry={reload}>
-          {data && <FeaturedContentForm initial={data} reload={reload} />}
-        </AsyncState>
-      </div>
-    </div>
+      <AsyncState loading={loading} error={error} empty={!data} onRetry={reload}>
+        {data && <FeaturedContentForm initial={data} reload={reload} />}
+      </AsyncState>
+    </main>
   )
 }
 
@@ -103,7 +101,7 @@ function FeaturedContentForm({
         <AdminPanel><div className="admin-body">
           <div className="flex flex-wrap items-center justify-between gap-2">
             <div>
-              <h3 className="text-base font-bold">Tin tức nổi bật trên trang chủ</h3>
+              <h2 className="text-base font-bold">Tin tức nổi bật trên trang chủ</h2>
               <p className="font-sans text-sm text-ink/75">
                 Bạn có thể ghim tối đa 3 bài viết công khai. Nếu bạn chưa chọn, trang chủ sẽ hiện 3 bài mới nhất.
               </p>
@@ -113,7 +111,7 @@ function FeaturedContentForm({
 
           <div className="mt-2 divide-y divide-[#d5dde8]">
             {initial.candidates.posts.length === 0 ? (
-              <p className="py-4 text-center font-code text-sm text-ink/60">Chưa có bài viết công khai nào để chọn.</p>
+              <p className="py-4 text-center font-code text-sm text-muted">Chưa có bài viết công khai nào để chọn.</p>
             ) : (
               initial.candidates.posts.map((post) => {
                 const isSelected = selectedPosts.includes(post.id)
@@ -133,7 +131,7 @@ function FeaturedContentForm({
                       />
                       <div>
                         <span className="font-bold text-ink">{post.title}</span>
-                        <div className="flex gap-2 font-code text-xs text-ink/60">
+                        <div className="flex gap-2 font-code text-xs text-muted">
                           <span className="font-bold text-apc-blue">{post.category}</span>
                           {post.publishedAt && <span>{formatDate(post.publishedAt)}</span>}
                         </div>
@@ -155,7 +153,7 @@ function FeaturedContentForm({
         <AdminPanel><div className="admin-body">
           <div className="flex flex-wrap items-center justify-between gap-2">
             <div>
-              <h3 className="text-base font-bold">Sự kiện nổi bật trên trang chủ</h3>
+              <h2 className="text-base font-bold">Sự kiện nổi bật trên trang chủ</h2>
               <p className="font-sans text-sm text-ink/75">
                 Chọn tối đa 3 sự kiện công khai sắp diễn ra. Nếu chưa đủ 3, trang chủ thêm những sự kiện gần nhất. Sự kiện
                 đã qua hoặc tạm hoãn thì tự nhường chỗ.
@@ -166,7 +164,7 @@ function FeaturedContentForm({
 
           <div className="mt-2 divide-y divide-[#d5dde8]">
             {initial.candidates.events.length === 0 ? (
-              <p className="py-4 text-center font-code text-sm text-ink/60">Chưa có sự kiện công khai nào sắp diễn ra.</p>
+              <p className="py-4 text-center font-code text-sm text-muted">Chưa có sự kiện công khai nào sắp diễn ra.</p>
             ) : (
               initial.candidates.events.map((evt) => {
                 const isSelected = selectedEvents.includes(evt.id)
@@ -186,7 +184,7 @@ function FeaturedContentForm({
                       />
                       <div>
                         <span className="font-bold text-ink">{evt.title}</span>
-                        <div className="flex gap-2 font-code text-xs text-ink/60">
+                        <div className="flex gap-2 font-code text-xs text-muted">
                           <span className="font-bold text-apc-red">{evt.eventType}</span>
                           <span>{formatDate(evt.startAt)}</span>
                         </div>
@@ -206,7 +204,7 @@ function FeaturedContentForm({
 
         {/* 3. Dự án: xếp thứ tự ở mục Dự án */}
         <AdminPanel><div className="admin-body">
-          <h3 className="text-base font-bold">Dự án trên trang chủ</h3>
+          <h2 className="text-base font-bold">Dự án trên trang chủ</h2>
           <p className="font-sans text-sm text-ink/75">
             Trang chủ hiện ba dự án đứng đầu danh sách. Bạn đổi thứ tự ở{' '}
             <Link to="/admin/content/projects" className="font-bold text-apc-blue underline">

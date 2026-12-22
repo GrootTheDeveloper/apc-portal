@@ -24,7 +24,7 @@ function areaRoutes(menu: readonly MenuGroup[], root: string): RouteObject[] {
     return {
       ...(path ? { path } : {}),
       element: (
-        <RequireAuth roles={page.roles} alumni={page.alumni} compact>
+        <RequireAuth roles={page.roles} alumni={page.alumni} onlyFor={page.onlyFor} compact>
           {/* Đứng trước nội dung: trang có Seo riêng (tên bài, tên người) thì tên đó đè lên. */}
           <PageTitle title={page.title ?? page.label} />
           <Outlet />
@@ -52,7 +52,7 @@ function modalRoutes(items: readonly MenuItem[], root: string): RouteObject[] {
           const [{ Component: Page }, { AdminListShell }] = await Promise.all([loadPage(), import('./layouts/AdminListShell')])
           return {
             Component: () => (
-              <RequireAuth roles={item.roles} alumni={item.alumni} compact>
+              <RequireAuth roles={item.roles} alumni={item.alumni} onlyFor={item.onlyFor} compact>
                 <PageTitle title={item.title ?? item.label} />
                 <AdminListShell item={{ ...item, children: modals }}>
                   <Page />

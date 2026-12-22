@@ -23,6 +23,8 @@ export type MenuPage = {
   roles: readonly Role[]
   /** cựu thành viên cũng mở được; chỉ dành cho trang riêng của chính mình */
   alumni?: true
+  /** điều kiện hẹp hơn `roles` để thấy mục và mở được trang, khi quyền không chỉ theo vai (sửa website). Quyền thật do API kiểm */
+  onlyFor?: (user: Me) => boolean
   page?: PageLoader
 }
 
@@ -33,8 +35,6 @@ export type MenuItem = MenuPage & {
   icon?: string
   /** ai thấy mục này trên menu, khi hẹp hơn số người được mở trang */
   menuRoles?: readonly Role[]
-  /** thêm điều kiện để thấy mục trên menu, khi quyền không chỉ theo vai (sửa website). Quyền thật do API kiểm */
-  menuFor?: (user: Me) => boolean
   /**
    * Trang con không hiện trên menu, kế thừa nhóm của mục cha. Ở quản trị, trang con mở thành modal trên trang cha;
    * `view: 'page'` là hồ sơ nhiều mục (thành viên, sự kiện, đợt tuyển) hoặc trang soạn dài, nên mở thành trang riêng;
@@ -255,6 +255,7 @@ export const PORTAL_MENU: readonly MenuGroup[] = [
         to: '/portal/alumni',
         roles: MEMBER,
         alumni: true,
+        onlyFor: (user) => !!user.alumni,
         page: () => import('../pages/portal/alumni/AlumniPage').then((m) => ({ Component: m.AlumniPage })),
       },
       {
@@ -642,13 +643,14 @@ export const ADMIN_MENU: readonly MenuGroup[] = [
         icon: 'language',
         to: '/admin/website',
         roles: MANAGER_OR_BOARD,
-        menuFor: editsWeb,
+        onlyFor: editsWeb,
         page: () => import('../pages/admin/website/AdminWebsitePage').then((m) => ({ Component: m.AdminWebsitePage })),
         children: [
           {
             label: 'Sửa website',
             to: '/admin/website/edit/:page',
             roles: MANAGER_OR_BOARD,
+            onlyFor: editsWeb,
             page: () => import('../pages/admin/website/SiteEditorPage').then((m) => ({ Component: m.SiteEditorPage })),
             view: 'full',
           },
@@ -656,6 +658,7 @@ export const ADMIN_MENU: readonly MenuGroup[] = [
             label: 'Nội dung nổi bật',
             to: '/admin/organization/featured-content',
             roles: MANAGER_OR_BOARD,
+            onlyFor: editsWeb,
             page: () =>
               import('../pages/admin/organization/featured/AdminFeaturedContentPage').then((m) => ({
                 Component: m.AdminFeaturedContentPage,
@@ -754,7 +757,7 @@ export const ADMIN_MENU: readonly MenuGroup[] = [
         icon: 'settings',
         to: '/admin/website/settings',
         roles: MANAGER_OR_BOARD,
-        menuFor: editsWeb,
+        onlyFor: editsWeb,
         page: () => import('../pages/admin/website/SiteSettingsPage').then((m) => ({ Component: m.SiteSettingsPage })),
       },
     ],
@@ -926,7 +929,7 @@ export const isPortalLinkActive = (pathname: string, link: PortalLink) => isUnde
 /** Các nhóm người dùng được thấy, mỗi nhóm chỉ còn mục đã có trang và được thấy; nhóm rỗng bị bỏ. */
 export function visibleMenu(menu: readonly MenuGroup[], user: Me | null): MenuGroup[] {
   return menu
-    .map((group) => ({ ...group, items: group.items.filter((item) => item.page && hasAnyRole(user, item.menuRoles ?? item.roles) && (!item.menuFor || (!!user && item.menuFor(user)))) }))
+    .map((group) => ({ ...group, items: group.items.filter((item) => item.page && hasAnyRole(user, item.menuRoles ?? item.roles) && (!item.onlyFor || (!!user && item.onlyFor(user)))) }))
     .filter((group) => group.items.length > 0)
 }
 

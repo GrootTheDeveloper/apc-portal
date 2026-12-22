@@ -42,6 +42,13 @@ describe('guardRedirect — thứ tự kiểm tra Sitemap §11.1', () => {
     expect(guardRedirect(person())).toEqual({ action: 'allow' })
     expect(guardRedirect(person({}, [{ role: 'DEPARTMENT_MANAGER', departmentId: 'a' }]), { roles: ADMIN_ROLES })).toEqual({ action: 'allow' })
   })
+
+  it('then checks the narrower condition: a manager without web duty gets 403', () => {
+    const manager = (canPublishWeb: boolean) => person({ canPublishWeb }, [{ role: 'DEPARTMENT_MANAGER', departmentId: 'a' }])
+    const page = { roles: ADMIN_ROLES, onlyFor: (user: Me) => !!user.canPublishWeb }
+    expect(guardRedirect(manager(false), page)).toEqual({ action: 'forbidden' })
+    expect(guardRedirect(manager(true), page)).toEqual({ action: 'allow' })
+  })
 })
 
 describe('cựu thành viên', () => {

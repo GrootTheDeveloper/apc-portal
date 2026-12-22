@@ -2,7 +2,7 @@ import type { ReactNode } from 'react'
 import { Navigate, useLocation } from 'react-router-dom'
 
 import { useAuth } from '../hooks/useAuth'
-import { type GuardOptions, guardRedirect } from '../lib/auth'
+import { type GuardOptions, guardRedirect, hasAnyRole } from '../lib/auth'
 import { loginUrl } from '../lib/returnTo'
 import { Forbidden } from '../pages/Forbidden'
 import { AsyncState } from './AsyncState'
@@ -18,7 +18,7 @@ type RequireAuthProps = GuardOptions & {
  * Chỉ để điều hướng; API vẫn tự kiểm quyền mọi request.
  *   { path: 'admin', element: <RequireAuth roles={ADMIN_ROLES}><AdminLayout /></RequireAuth>, children: [...] }
  */
-export function RequireAuth({ roles, gate, alumni, compact = false, children }: RequireAuthProps) {
+export function RequireAuth({ roles, gate, alumni, onlyFor, compact = false, children }: RequireAuthProps) {
   const { status, user, error, refresh } = useAuth()
   const location = useLocation()
 
@@ -31,12 +31,13 @@ export function RequireAuth({ roles, gate, alumni, compact = false, children }: 
       </main>
     )
   }
-  const result = guardRedirect(user, { roles, gate, alumni })
+  const result = guardRedirect(user, { roles, gate, alumni, onlyFor })
   // Chưa đăng nhập hoặc phiên hết hạn/bị thu hồi → đăng nhập rồi quay lại đúng trang.
   const here = `${location.pathname}${location.search}`
   if (result.action === 'login') return <Navigate to={loginUrl(here)} replace />
   // Còn bước phải qua trước: nhớ trang đang định vào. Đang ở một bước rồi (`gate`) thì chuyền tiếp trang đã nhớ.
   if (result.action === 'redirect') return <Navigate to={result.to} state={gate ? location.state : { returnTo: here }} replace />
-  if (result.action === 'forbidden') return <Forbidden compact={compact} roles={roles} />
+  // Đủ vai mà vướng `onlyFor` thì không nói trang của vai nào.
+  if (result.action === 'forbidden') return <Forbidden compact={compact} roles={onlyFor && hasAnyRole(user, roles ?? []) ? undefined : roles} />
   return <>{children}</>
 }
