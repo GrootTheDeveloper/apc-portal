@@ -7,7 +7,7 @@ import { Icon } from '../components/Icon'
 import { TabCount } from '../components/Record'
 import { useApi } from '../hooks/useApi'
 import { useAuth } from '../hooks/useAuth'
-import { ADMIN_ROLES, hasAnyRole } from '../lib/auth'
+import { hasAnyRole } from '../lib/auth'
 import { type MenuGroup, menuPages, type RailSection, TAB_ICONS, visibleMenu } from '../lib/menu'
 
 const tabClass = ({ isActive }: { isActive: boolean }) =>
@@ -72,16 +72,16 @@ function MenuTabCount({ path, pick }: { path: string; pick: (record: Record<stri
 }
 
 type AreaLayoutProps = {
-  /** tên khu: "Quản trị", "Portal" */
+  /** tên khu, ví dụ "Quản trị" */
   title: string
-  /** đường dẫn gốc: /admin, /portal */
+  /** đường dẫn gốc, ví dụ /admin */
   root: string
   menu: readonly MenuGroup[]
   rail: readonly RailSection[]
 }
 
 /**
- * Khung chung của /portal và /admin (Sitemap mục 7, 8, 10), không có header và footer của trang web: thanh icon dọc theo
+ * Khung của /admin (Sitemap mục 8, 10; portal có khung riêng ở PortalLayout), không có header và footer của trang web: thanh icon dọc theo
  * phân hệ; một hàng trên cùng gồm tìm nhanh, tab các mục của phân hệ và tài khoản; rồi tới thẳng nội dung. Không ghi tên
  * trang: mục đang mở đã sáng trên menu. Menu sửa trong src/lib/menu.ts. Quy tắc bố cục trang: DESIGN.md.
  */
@@ -90,7 +90,6 @@ export function AreaLayout({ title, root, menu, rail }: AreaLayoutProps) {
   const { pathname } = useLocation()
   const navigate = useNavigate()
   const [open, setOpen] = useState(false)
-  const admin = root === '/admin'
 
   const visible = visibleMenu(menu, user).flatMap((group) => group.items)
   const sections = rail
@@ -106,11 +105,9 @@ export function AreaLayout({ title, root, menu, rail }: AreaLayoutProps) {
   const openItem = visible.filter((item) => pathname === item.to || (item.to !== root && pathname.startsWith(`${item.to}/`))).sort((a, b) => b.to.length - a.to.length)[0]
   const current = sections.find((section) => openItem && section.items.includes(openItem))
   // Quản trị chỉ có quyền kỹ thuật thì không xem được danh sách thành viên, nên tìm tài khoản.
-  const search = !admin
-    ? { target: '/portal/members', hint: 'Tìm thành viên theo tên' }
-    : hasAnyRole(user, ['DEPARTMENT_MANAGER', 'BOARD'])
-      ? { target: '/admin/members', hint: 'Tìm thành viên theo tên, MSSV' }
-      : { target: '/admin/accounts', hint: 'Tìm tài khoản theo tên' }
+  const search = hasAnyRole(user, ['DEPARTMENT_MANAGER', 'BOARD'])
+    ? { target: '/admin/members', hint: 'Tìm thành viên theo tên, MSSV' }
+    : { target: '/admin/accounts', hint: 'Tìm tài khoản theo tên' }
 
   return (
     <div className="admin-area flex min-h-screen bg-paper">
@@ -192,17 +189,9 @@ export function AreaLayout({ title, root, menu, rail }: AreaLayoutProps) {
               <Link to="/" className={iconButtonClass} aria-label="Trang web" title="Trang web">
                 <Icon name="public" />
               </Link>
-              {admin ? (
-                <Link to="/portal" className={iconButtonClass} aria-label="Portal thành viên" title="Portal thành viên">
-                  <Icon name="badge" />
-                </Link>
-              ) : (
-                hasAnyRole(user, ADMIN_ROLES) && (
-                  <Link to="/admin" className={iconButtonClass} aria-label="Quản trị" title="Quản trị">
-                    <Icon name="admin_panel_settings" />
-                  </Link>
-                )
-              )}
+              <Link to="/portal" className={iconButtonClass} aria-label="Portal thành viên" title="Portal thành viên">
+                <Icon name="badge" />
+              </Link>
               <button
                 type="button"
                 className={iconButtonClass}

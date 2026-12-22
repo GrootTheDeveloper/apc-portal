@@ -36,7 +36,7 @@ export function PortalPrivacyPage() {
   return (
     <main>
       <Seo title="Quyền riêng tư — APC Portal" robots="noindex, nofollow" path="/portal/privacy" />
-      <h1 className="sr-only">Quyền riêng tư</h1>
+      <h1 className="portal-title">Quyền riêng tư</h1>
       <AdminPanel
         filters={
           <p className="self-center text-muted">

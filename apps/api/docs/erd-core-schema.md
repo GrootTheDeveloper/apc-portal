@@ -62,8 +62,13 @@ erDiagram
   feed_posts }o--|o departments : "department"
   feed_comments }o--|| feed_posts : "post"
   feed_comments }o--|| users : "author"
+  feed_comments }o--|o feed_comments : "parent"
   feed_likes }o--|| feed_posts : "post"
   feed_likes }o--|| users : "user"
+  feed_comment_likes }o--|| feed_comments : "comment"
+  feed_comment_likes }o--|| users : "user"
+  department_tasks }o--|| departments : "department"
+  department_tasks }o--|| users : "createdBy"
 ```
 
 ## Chi tiết từng bảng
@@ -109,6 +114,7 @@ erDiagram
     String major "tùy chọn"
     String cohort "tùy chọn"
     String avatarUrl "tùy chọn"
+    String coverUrl "tùy chọn. Ảnh bìa hồ sơ trong portal, chỉ người đã đăng nhập xem được"
     String phoneNumber "tùy chọn"
     Json skills "tùy chọn"
     Json interestAreas "tùy chọn"
@@ -430,6 +436,7 @@ erDiagram
     FeedAudience audience "ALL / DEPARTMENT"
     String departmentId FK "tùy chọn. Có khi audience = DEPARTMENT"
     String body "Văn bản thuần, tối đa 2000 ký tự"
+    String imageFileId "tùy chọn. StoredFile purpose FEED_IMAGE"
     Boolean pinned
     FeedPostStatus status "ACTIVE / ARCHIVED"
     DateTime createdAt
@@ -439,6 +446,7 @@ erDiagram
     String id PK
     String postId FK
     String authorId FK
+    String parentId FK "tùy chọn. Trả lời một bình luận gốc; chỉ một cấp"
     String body "Tối đa 500 ký tự"
     FeedCommentStatus status "ACTIVE / HIDDEN"
     DateTime createdAt
@@ -447,6 +455,22 @@ erDiagram
     String postId FK
     String userId FK
     DateTime createdAt
+  }
+  feed_comment_likes {
+    String commentId FK
+    String userId FK
+    DateTime createdAt
+  }
+  department_tasks {
+    String id PK
+    String departmentId FK
+    String title "Tối đa 200 ký tự"
+    DateTime dueAt "tùy chọn"
+    DateTime doneAt "tùy chọn"
+    DateTime archivedAt "tùy chọn. Không xóa vật lý (BR-13)"
+    String createdById FK
+    DateTime createdAt
+    DateTime updatedAt
   }
 
   users }o--|o departments : "department"
@@ -501,8 +525,13 @@ erDiagram
   feed_posts }o--|o departments : "department"
   feed_comments }o--|| feed_posts : "post"
   feed_comments }o--|| users : "author"
+  feed_comments }o--|o feed_comments : "parent"
   feed_likes }o--|| feed_posts : "post"
   feed_likes }o--|| users : "user"
+  feed_comment_likes }o--|| feed_comments : "comment"
+  feed_comment_likes }o--|| users : "user"
+  department_tasks }o--|| departments : "department"
+  department_tasks }o--|| users : "createdBy"
 ```
 
 ## Giá trị trạng thái (enum)

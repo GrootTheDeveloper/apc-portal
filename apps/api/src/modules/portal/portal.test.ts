@@ -57,7 +57,7 @@ async function userSession(userId: string) {
 async function createStoredFile(
   userId: string,
   data: {
-    purpose?: 'AVATAR' | 'CONTENT_IMAGE' | 'DOCUMENT'
+    purpose?: 'AVATAR' | 'COVER' | 'CONTENT_IMAGE' | 'DOCUMENT'
     scanStatus?: 'CLEAN' | 'PENDING' | 'REJECTED'
   } = {},
 ) {
@@ -149,7 +149,7 @@ describe('GET /portal/me/profile', () => {
       departmentId: testDepartmentId,
       department: { id: testDepartmentId },
       memberStatus: 'ACTIVE',
-      editableFields: ['avatarFileId', 'contactEmail', 'skills', 'interestAreas'],
+      editableFields: ['avatarFileId', 'coverFileId', 'contactEmail', 'skills', 'interestAreas'],
     })
     expect(Array.isArray(body.roles)).toBe(true)
     expect(body.roles.length).toBeGreaterThanOrEqual(1)
@@ -317,6 +317,42 @@ describe('PATCH /portal/me/profile', () => {
 
     const inDb = await db.user.findUniqueOrThrow({ where: { id: user.id } })
     expect(inDb.avatarUrl).toBeNull()
+  })
+
+  it('đặt, báo đang quét và gỡ ảnh bìa; từ chối tệp sai mục đích hoặc của người khác', async () => {
+    const user = await createUser('cover-edit')
+    const other = await createUser('cover-other')
+    const cookies = await userSession(user.id)
+    const patch = async (coverFileId: string | null) => {
+      const fresh = await db.user.findUniqueOrThrow({ where: { id: user.id } })
+      return app.inject({
+        method: 'PATCH',
+        url: '/portal/me/profile',
+        cookies,
+        headers: { origin: ORIGIN },
+        payload: { coverFileId, updatedAt: fresh.updatedAt.toISOString() },
+      })
+    }
+
+    const clean = await createStoredFile(user.id, { purpose: 'COVER', scanStatus: 'CLEAN' })
+    const ok = await patch(clean.id)
+    expect(ok.statusCode).toBe(200)
+    expect(ok.json().coverUrl).toBe(`/api/portal/files/${clean.id}`)
+    expect(ok.json().coverProcessing).toBe(false)
+
+    const pending = await createStoredFile(user.id, { purpose: 'COVER', scanStatus: 'PENDING' })
+    const waiting = await patch(pending.id)
+    expect(waiting.json().coverUrl).toBe(`/api/portal/files/${clean.id}`)
+    expect(waiting.json().coverProcessing).toBe(true)
+
+    const wrongPurpose = await createStoredFile(user.id, { purpose: 'AVATAR', scanStatus: 'CLEAN' })
+    expect((await patch(wrongPurpose.id)).statusCode).toBe(422)
+    const foreign = await createStoredFile(other.id, { purpose: 'COVER', scanStatus: 'CLEAN' })
+    expect((await patch(foreign.id)).statusCode).toBe(422)
+
+    const removed = await patch(null)
+    expect(removed.statusCode).toBe(200)
+    expect(removed.json().coverUrl).toBeNull()
   })
 
   it('rejects forbidden fields (studentId, departmentId, role, memberStatus, email) with 422 and does not change anything', async () => {

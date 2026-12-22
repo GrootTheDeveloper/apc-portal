@@ -1,6 +1,6 @@
 generator client {
-  provider = "prisma-client"
-  output   = "./generated"
+  provider            = "prisma-client"
+  output              = "./generated"
   // Mã sinh ra phải import `.js` thì bản build (`node dist/server.js`) mới chạy được.
   importFileExtension = "js"
 }
@@ -197,6 +197,8 @@ enum FilePurpose {
   CONTENT_IMAGE // Ảnh bài viết, dự án, sự kiện
   AVATAR // Ảnh đại diện — luôn INTERNAL (MEM-10)
   DOCUMENT // Tài liệu nội bộ — chỉ tải qua thư viện tài liệu (D4)
+  COVER // Ảnh bìa hồ sơ thành viên — luôn INTERNAL
+  FEED_IMAGE // Ảnh trong bài Bảng tin — luôn INTERNAL, tải qua bài để kiểm tra phạm vi ban
 }
 
 // Server quyết định, không nhận từ client (D2)
@@ -251,6 +253,7 @@ model Department {
 
   users             User[]
   feedPosts         FeedPost[]
+  tasks             DepartmentTask[]
   roles             UserRole[]
   posts             Post[]                  @relation("PostOwnerDepartment")
   audiencePosts     Post[]                  @relation("PostAudienceDepartment")
@@ -294,6 +297,7 @@ model User {
   major         String?
   cohort        String?
   avatarUrl     String?
+  coverUrl      String? // Ảnh bìa hồ sơ trong portal, chỉ người đã đăng nhập xem được
   phoneNumber   String?
   skills        Json?
   interestAreas Json?
@@ -307,12 +311,12 @@ model User {
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
 
-  roles                 UserRole[]     @relation("RoleHolder")
-  grantedRoles          UserRole[]     @relation("RoleGrantor")
-  revokedRoles          UserRole[]     @relation("RoleRevoker")
-  roleDecisionsAbout    RoleDecision[] @relation("RoleDecisionTarget")
-  roleDecisionsMade     RoleDecision[] @relation("RoleDecisionDecider")
-  roleDecisionsExecuted RoleDecision[] @relation("RoleDecisionExecutor")
+  roles                 UserRole[]              @relation("RoleHolder")
+  grantedRoles          UserRole[]              @relation("RoleGrantor")
+  revokedRoles          UserRole[]              @relation("RoleRevoker")
+  roleDecisionsAbout    RoleDecision[]          @relation("RoleDecisionTarget")
+  roleDecisionsMade     RoleDecision[]          @relation("RoleDecisionDecider")
+  roleDecisionsExecuted RoleDecision[]          @relation("RoleDecisionExecutor")
   sessions              Session[]
   auditLogs             AuditLog[]
   recoveryCodes         TwoFactorRecoveryCode[]
@@ -347,6 +351,9 @@ model User {
 
   dataRequests        DataRequest[] @relation("DataRequester")
   handledDataRequests DataRequest[] @relation("DataRequestHandler")
+
+  feedCommentLikes FeedCommentLike[]
+  departmentTasks  DepartmentTask[]  @relation("DepartmentTaskCreator")
 
   feedPosts    FeedPost[]    @relation("FeedPostAuthor")
   feedComments FeedComment[] @relation("FeedCommentAuthor")
@@ -932,7 +939,7 @@ model ExportFile {
   @@map("export_files")
 }
 
-// MODELS — BẢNG TIN (docs/08-feed.md)
+// MODELS — BẢNG TIN (docs/09-feed.md)
 
 enum FeedAudience {
   ALL
@@ -957,6 +964,7 @@ model FeedPost {
   departmentId String? // Có khi audience = DEPARTMENT
   department   Department?    @relation(fields: [departmentId], references: [id])
   body         String // Văn bản thuần, tối đa 2000 ký tự
+  imageFileId  String? // StoredFile purpose FEED_IMAGE
   pinned       Boolean        @default(false)
   status       FeedPostStatus @default(ACTIVE)
   createdAt    DateTime       @default(now())
@@ -976,9 +984,14 @@ model FeedComment {
   post      FeedPost          @relation(fields: [postId], references: [id])
   authorId  String
   author    User              @relation("FeedCommentAuthor", fields: [authorId], references: [id])
+  parentId  String? // Trả lời một bình luận gốc; chỉ một cấp
+  parent    FeedComment?      @relation("FeedCommentReplies", fields: [parentId], references: [id])
   body      String // Tối đa 500 ký tự
   status    FeedCommentStatus @default(ACTIVE)
   createdAt DateTime          @default(now())
+
+  replies FeedComment[]     @relation("FeedCommentReplies")
+  likes   FeedCommentLike[]
 
   @@index([postId, status, createdAt])
   @@map("feed_comments")
@@ -993,4 +1006,33 @@ model FeedLike {
 
   @@unique([postId, userId])
   @@map("feed_likes")
+}
+
+model FeedCommentLike {
+  commentId String
+  comment   FeedComment @relation(fields: [commentId], references: [id])
+  userId    String
+  user      User        @relation(fields: [userId], references: [id])
+  createdAt DateTime    @default(now())
+
+  @@unique([commentId, userId])
+  @@map("feed_comment_likes")
+}
+
+/// Việc của ban, hiện ở trang "Ban của tôi". Quản lý ban và BOARD tạo, đánh dấu xong, lưu trữ.
+model DepartmentTask {
+  id           String     @id @default(cuid())
+  departmentId String
+  department   Department @relation(fields: [departmentId], references: [id])
+  title        String // Tối đa 200 ký tự
+  dueAt        DateTime?
+  doneAt       DateTime?
+  archivedAt   DateTime? // Không xóa vật lý (BR-13)
+  createdById  String
+  createdBy    User       @relation("DepartmentTaskCreator", fields: [createdById], references: [id])
+  createdAt    DateTime   @default(now())
+  updatedAt    DateTime   @updatedAt
+
+  @@index([departmentId, archivedAt, dueAt])
+  @@map("department_tasks")
 }

@@ -6,7 +6,7 @@ import { buildApp } from '../../app.js'
 import { loadConfig } from '../../config.js'
 import { db } from '../../db/client.js'
 import type { AuthUser } from '../auth/rbac.js'
-import { recordConsent } from '../consent/service.js'
+import { recordConsent, revokeConsent } from '../consent/service.js'
 import { createMemoryStorage } from '../files/storage.js'
 
 // Thẻ thành viên và hồ sơ công khai theo mã. Đăng nhập giả bằng header `x-test-user`.
@@ -176,6 +176,17 @@ describe('ảnh và gương mặt APC', () => {
     await consent(users.me.id, 'PUBLIC_PHOTO')
 
     expect(await inList()).toBe(true)
+    // Featured trả ban; niên khóa chỉ khi đồng ý PUBLIC_PROFILE; không bao giờ có MSSV.
+    const mine = async () =>
+      (await call(null, 'GET', '/public/members/featured')).json<{ items: Record<string, unknown>[] }>().items.find(
+        (item) => item.shareCode === code,
+      )!
+    await db.$transaction((tx) => revokeConsent(tx, { subjectType: 'USER', subjectId: users.me.id, purpose: 'PUBLIC_PROFILE' }))
+    expect(await mine()).toMatchObject({ department: `Ban thẻ ${tag}`, cohort: null })
+    await consent(users.me.id, 'PUBLIC_PROFILE')
+    const shown = await mine()
+    expect(shown.cohort).toBe('K2026')
+    expect(JSON.stringify(shown)).not.toContain('MSSV')
     const avatar = await call(null, 'GET', `/public/members/${code}/avatar`)
     expect(avatar.statusCode).toBe(200)
     expect(avatar.headers['content-type']).toContain('image/png')

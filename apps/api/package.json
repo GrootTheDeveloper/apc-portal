@@ -12,6 +12,7 @@
     "test": "vitest run",
     "postinstall": "prisma generate",
     "db:seed": "tsx src/db/seed.ts",
+    "db:seed-demo": "tsx src/db/seed-demo.ts",
     "bootstrap": "tsx src/scripts/bootstrap.ts",
     "retention:dry-run": "tsx src/scripts/retention-dry-run.ts",
     "db:migrate": "prisma migrate dev",

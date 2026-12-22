@@ -32,6 +32,8 @@ export type PortalEventDetail = Omit<PortalEventListItem, 'myRegistrationStatus'
   cancelReason: string | null
   registeredCount: number
   myRegistration: { status: 'REGISTERED' | 'CANCELLED'; registeredAt: string; cancelledAt: string | null } | null
+  /** Tối đa 3 người đã đăng ký và đồng ý công khai tên; người chưa đồng ý chỉ nằm trong `registeredCount`. */
+  attendees: { id: string; fullName: string; avatarUrl: string | null }[]
 }
 
 /** Phản hồi POST /portal/events/:id/registrations: đã đăng ký từ trước thì `alreadyRegistered = true`. */

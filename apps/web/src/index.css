@@ -140,6 +140,28 @@ button, a { -webkit-tap-highlight-color: transparent; }
 .admin-badge-red { background: #f6ded6; color: var(--red-deep); }
 .admin-badge-ink { background: var(--ink); color: var(--paper); }
 
+/* ---------- khu thành viên (PortalLayout) ----------
+   Dùng chung nút, ô nhập của khu quản trị nhưng thoáng hơn: chữ 16px, nút cao 44px, khối bo 8px cách nhau 16px. */
+.portal-area { font-size: 16px; line-height: 1.45; }
+.portal-area .btn { min-height: 44px; padding: 0 16px; font-size: 16px; }
+.portal-area .field { min-height: 44px; font-size: 16px; }
+.portal-card { border: 1px solid var(--line); border-radius: 8px; background: var(--paper); }
+.portal-title { margin-bottom: 12px; font-family: 'Baloo 2', sans-serif; font-size: 28px; font-weight: 700; line-height: 1.2; }
+.portal-h2 { font-size: 14px; font-weight: 800; text-transform: uppercase; color: #4f6178; }
+.portal-round { min-height: 44px; width: 100%; padding: 0 16px; border: 0; border-radius: 22px; background: #eef3f9; color: var(--ink); }
+.portal-round::placeholder { color: #5b6b80; }
+.portal-round:focus-visible { outline: 2px solid var(--blue); outline-offset: 0; }
+.portal-area .admin-panel { border-radius: 8px; }
+
+.portal-account { position: relative; }
+.portal-account > summary { display: flex; align-items: center; gap: 8px; min-height: 48px; padding: 0 4px 0 10px; border-radius: 8px; font-weight: 700; cursor: pointer; list-style: none; }
+.portal-account > summary::-webkit-details-marker { display: none; }
+.portal-account > summary:hover, .portal-account[open] > summary { background: var(--soft); }
+.portal-account > div { position: absolute; right: 0; top: calc(100% + 6px); z-index: 30; width: 270px; max-height: calc(100dvh - 90px); overflow-y: auto; padding: 6px; border: 1px solid #9fb0c6; border-radius: 8px; background: var(--paper); }
+.portal-account p { padding: 8px 10px 2px; font-size: 12px; font-weight: 800; text-transform: uppercase; color: var(--muted); }
+.portal-account li > * { display: flex; align-items: center; gap: 10px; width: 100%; min-height: 44px; padding: 0 10px; border-radius: 6px; font-weight: 600; text-align: left; }
+.portal-account li > *:hover { background: var(--soft); }
+
 /* trang hồ sơ (components/Record): một khung hai cột ngăn bằng kẻ dọc, chia nhóm bằng kẻ ngang */
 .record { border: 1px solid var(--line); border-radius: 6px; background: var(--paper); font-size: 16px; }
 .record-side, .record-main { min-width: 0; padding: 4px 16px 12px; }

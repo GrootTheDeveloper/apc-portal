@@ -57,13 +57,6 @@ export const PORTAL_MENU: readonly MenuGroup[] = [
     label: 'Portal',
     items: [
       {
-        label: 'Tổng quan',
-        to: '/portal',
-        roles: MEMBER,
-        page: () =>
-          import('../pages/portal/dashboard/PortalDashboard').then((m) => ({ Component: m.PortalDashboard })),
-      },
-      {
         label: 'Bảng tin',
         to: '/portal/feed',
         roles: MEMBER,
@@ -163,7 +156,13 @@ export const PORTAL_MENU: readonly MenuGroup[] = [
         page: () =>
           import('../pages/portal/activity/ActivityHistoryPage').then((m) => ({ Component: m.ActivityHistoryPage })),
       },
-      { label: 'Thẻ thành viên', to: '/portal/card', roles: MEMBER, page: () => import('../pages/portal/card/PortalCardPage').then((m) => ({ Component: m.PortalCardPage })) },
+      {
+        label: 'Ban của tôi',
+        to: '/portal/department',
+        roles: MEMBER,
+        page: () => import('../pages/portal/department/DepartmentPage').then((m) => ({ Component: m.DepartmentPage })),
+      },
+      { label: 'Thẻ của tôi', to: '/portal/card', roles: MEMBER, page: () => import('../pages/portal/card/PortalCardPage').then((m) => ({ Component: m.PortalCardPage })) },
       { label: 'Quyền riêng tư', to: '/portal/privacy', roles: MEMBER, page: () => import('../pages/portal/privacy/PortalPrivacyPage').then((m) => ({ Component: m.PortalPrivacyPage })) },
       {
         label: 'Dữ liệu cá nhân',
@@ -632,19 +631,29 @@ export const ADMIN_RAIL: readonly RailSection[] = [
   { label: 'Hệ thống', icon: 'monitoring', paths: ['/admin/email-deliveries', '/admin/audit-logs'] },
 ]
 
-/** Thanh icon dọc của khung thành viên. */
-export const PORTAL_RAIL: readonly RailSection[] = [
-  { label: 'Tổng quan', icon: 'space_dashboard', paths: ['/portal'] },
-  { label: 'Bảng tin', icon: 'dynamic_feed', paths: ['/portal/feed'] },
-  { label: 'Thông báo', icon: 'campaign', paths: ['/portal/announcements'] },
-  { label: 'Sự kiện', icon: 'event', paths: ['/portal/events'] },
-  { label: 'Tài liệu', icon: 'folder_open', paths: ['/portal/documents'] },
-  { label: 'Thành viên', icon: 'groups', paths: ['/portal/members'] },
-  {
-    label: 'Của tôi',
-    icon: 'person',
-    paths: ['/portal/profile', '/portal/card', '/portal/journey', '/portal/activity-history', '/portal/privacy', '/portal/data-requests', '/portal/account/roles', '/portal/account/security'],
-  },
+/** Hàng tab của khung portal. Trang không nằm đây thì vào từ menu cá nhân (`PORTAL_ACCOUNT`). */
+export const PORTAL_TABS: readonly { label: string; to: string }[] = [
+  { label: 'Bảng tin', to: '/portal/feed' },
+  { label: 'Sự kiện', to: '/portal/events' },
+  { label: 'Hành trình', to: '/portal/journey' },
+  { label: 'Ban của tôi', to: '/portal/department' },
+  { label: 'Thành viên', to: '/portal/members' },
+  { label: 'Thẻ của tôi', to: '/portal/card' },
+]
+
+/** Thanh dưới trên điện thoại. */
+export const PORTAL_BOTTOM: readonly { label: string; to: string }[] = [
+  { label: 'Bảng tin', to: '/portal/feed' },
+  { label: 'Sự kiện', to: '/portal/events' },
+  { label: 'Ban', to: '/portal/department' },
+  { label: 'Thành viên', to: '/portal/members' },
+  { label: 'Tôi', to: '/portal/profile' },
+]
+
+/** Menu cá nhân dưới ảnh đại diện. */
+export const PORTAL_ACCOUNT: readonly { label: string; paths: readonly string[] }[] = [
+  { label: 'Của tôi', paths: ['/portal/profile', '/portal/announcements', '/portal/documents', '/portal/activity-history'] },
+  { label: 'Tài khoản', paths: ['/portal/privacy', '/portal/data-requests', '/portal/account/roles', '/portal/account/security'] },
 ]
 
 /** Icon của từng mục trên hàng tab (Material Symbols). */
@@ -662,6 +671,12 @@ export const TAB_ICONS: Readonly<Record<string, string>> = {
   '/admin/organization/featured-content': 'star',
   '/admin/email-deliveries': 'mail',
   '/admin/audit-logs': 'history',
+  '/portal/feed': 'dynamic_feed',
+  '/portal/events': 'event',
+  '/portal/department': 'diversity_3',
+  '/portal/members': 'groups',
+  '/portal/announcements': 'campaign',
+  '/portal/documents': 'folder_open',
   '/portal/profile': 'person',
   '/portal/journey': 'route',
   '/portal/activity-history': 'history',

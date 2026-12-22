@@ -104,15 +104,16 @@ describe('role-expiry job', () => {
 
   it('sends the 7-day round after the 30-day one, once', async () => {
     const now = new Date()
-    const { row } = await createExpiring('warn7', 29, now)
+    const { holder, row } = await createExpiring('warn7', 29, now)
+    // Chỉ đếm email gửi người giữ vai trò (lý do như test gia hạn bên dưới).
+    const toHolder = async () => (await deliveries(row.id)).filter((d) => d.recipient === holder.email)
     await runRoleExpiry(now, [row.id])
-    const size = (await deliveries(row.id)).length
-    expect(size).toBeGreaterThan(0)
+    expect(await toHolder()).toHaveLength(1)
     const later = new Date(now.getTime() + 23 * DAY) // còn 6 ngày
     await runRoleExpiry(later, [row.id])
-    expect(await deliveries(row.id)).toHaveLength(size * 2)
+    expect(await toHolder()).toHaveLength(2)
     await runRoleExpiry(later, [row.id])
-    expect(await deliveries(row.id)).toHaveLength(size * 2)
+    expect(await toHolder()).toHaveLength(2)
     expect(await db.userRole.findUniqueOrThrow({ where: { id: row.id }, select: { warnedLevel: true } })).toEqual({ warnedLevel: 7 })
   })
 
