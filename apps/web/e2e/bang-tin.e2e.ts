@@ -8,7 +8,7 @@ test.describe('Bảng tin (docs/09-feed.md)', () => {
     const boardPage = await (await browser.newContext()).newPage();
     await loginAsAdmin(boardPage, 'board');
     await boardPage.goto('/portal/feed');
-    await boardPage.getByLabel('Nội dung bài').fill(text);
+    await boardPage.getByLabel('Soạn bài đăng').fill(text);
     await boardPage.getByRole('button', { name: 'Đăng', exact: true }).click();
     await expect(boardPage.getByText(text)).toBeVisible();
 
@@ -19,14 +19,24 @@ test.describe('Bảng tin (docs/09-feed.md)', () => {
     const card = memberPage.locator('article', { hasText: text });
     await expect(card).toBeVisible();
     // Thành viên thường không có ô soạn bài
-    await expect(memberPage.getByLabel('Nội dung bài')).toHaveCount(0);
+    await expect(memberPage.getByLabel('Soạn bài đăng')).toHaveCount(0);
 
-    await card.getByRole('button', { name: /Thích/ }).click();
-    await expect(card.getByRole('button', { name: /Thích · 1/ })).toBeVisible();
+    await card.getByRole('button', { name: 'Thích bài viết' }).click();
+    await expect(card.getByText('1 lượt thích')).toBeVisible();
 
+    // Bình luận gửi bằng Enter, không có nút Gửi
     await card.getByLabel('Viết bình luận').fill('Bình luận thử');
-    await card.getByRole('button', { name: 'Gửi' }).click();
+    await card.getByLabel('Viết bình luận').press('Enter');
     await expect(card.getByText('Bình luận thử')).toBeVisible();
-    await expect(card.getByText('Bình luận · 1')).toBeVisible();
+    await expect(card.getByText('1 bình luận')).toBeVisible();
+
+    // Thích và trả lời bình luận
+    await card.getByRole('button', { name: /^Thích bình luận của/ }).click();
+    await expect(card.getByRole('button', { name: /^Thích bình luận của/ })).toHaveText('Đã thích');
+    await card.getByRole('button', { name: /^Trả lời bình luận của/ }).click();
+    await card.getByPlaceholder(/^Trả lời /).fill('Trả lời thử');
+    await card.getByPlaceholder(/^Trả lời /).press('Enter');
+    await expect(card.getByText('Trả lời thử')).toBeVisible();
+    await expect(card.getByText('2 bình luận')).toBeVisible();
   });
 });

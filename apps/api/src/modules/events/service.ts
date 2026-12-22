@@ -11,7 +11,7 @@ import { pageArgs, pageQuery, toPage } from '../../lib/pagination.js'
 import { formatVnDateTime } from '../../lib/vnTime.js'
 import { AUDIT_ACTIONS, audit, type AuditActionName, AuditCategory, AuditResult } from '../audit/service.js'
 import { canAccessDepartment, currentUser, departmentScope, hasRole, type AuthUser } from '../auth/rbac.js'
-import { recordConsent } from '../consent/service.js'
+import { hasActiveConsent, recordConsent } from '../consent/service.js'
 import { enqueueEmail } from '../email/service.js'
 
 // ─── SCHEMA VALIDATION ───────────────────────────────────────────────────────
@@ -595,7 +595,32 @@ export async function getPortalEvent(request: FastifyRequest, eventId: string) {
     select: portalEventDetailSelect(user.id),
   })
   if (!event) throw notFound(PORTAL_EVENT_NOT_FOUND_MESSAGE)
-  return toPortalEventDetail(event)
+  return { ...toPortalEventDetail(event), attendees: await friendlyAttendees(event.id, user.id) }
+}
+
+/** Tối đa 3 người đã đăng ký (khác mình, còn hoạt động) và đang đồng ý công khai tên; ảnh chỉ trả khi có thêm đồng ý ảnh. */
+async function friendlyAttendees(eventId: string, viewerId: string) {
+  const rows = await db.eventRegistration.findMany({
+    where: {
+      eventId,
+      status: 'REGISTERED',
+      userId: { not: viewerId },
+      user: { memberStatus: { not: 'LEFT' }, status: { not: 'INACTIVE' } },
+    },
+    orderBy: { registeredAt: 'asc' },
+    take: 60, // ponytail: chỉ xét 60 người đăng ký đầu; đủ cho nhóm 3 người, tăng nếu phần lớn không đồng ý
+    select: { user: { select: { id: true, fullName: true, avatarUrl: true } } },
+  })
+  const result: { id: string; fullName: string; avatarUrl: string | null }[] = []
+  for (const { user } of rows) {
+    if (!user) continue
+    const key = (purpose: 'PUBLIC_NAME' | 'PUBLIC_PHOTO') => ({ subjectType: 'USER', subjectId: user.id, purpose }) as const
+    if (!(await hasActiveConsent(key('PUBLIC_NAME')))) continue
+    const photo = user.avatarUrl && (await hasActiveConsent(key('PUBLIC_PHOTO')))
+    result.push({ id: user.id, fullName: user.fullName, avatarUrl: photo ? user.avatarUrl : null })
+    if (result.length === 3) break
+  }
+  return result
 }
 
 /** Kết quả đăng ký của thành viên: `alreadyRegistered` để web hiện đúng trạng thái đã có mà không tạo lượt mới (FLOW-14). */

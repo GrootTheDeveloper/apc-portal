@@ -22,7 +22,7 @@ export function PortalDocumentsListPage() {
   return (
     <main>
       <Seo title="Tài liệu của bạn" description="Thư viện tài liệu nội bộ APC dành cho thành viên." path="/portal/documents" robots="noindex, nofollow" />
-      <h1 className="sr-only">Tài liệu của bạn</h1>
+      <h1 className="portal-title">Tài liệu của bạn</h1>
       <AdminPanel>
         <AsyncState loading={loading} error={error} empty={documents.length === 0} emptyText="Hiện chưa có tài liệu nào được cấp cho bạn." onRetry={reload}>
           <div className="admin-scroll">

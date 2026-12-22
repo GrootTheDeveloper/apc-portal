@@ -30,6 +30,7 @@ export async function personalDataRows(userId: string, scopes: readonly DataScop
         major: true,
         cohort: true,
         avatarUrl: true,
+        coverUrl: true,
         phoneNumber: true,
         skills: true,
         interestAreas: true,
@@ -59,6 +60,7 @@ export async function personalDataRows(userId: string, scopes: readonly DataScop
       'Email liên hệ': user.contactEmail,
       'Số điện thoại': user.phoneNumber,
       'Ảnh đại diện': user.avatarUrl,
+      'Ảnh bìa': user.coverUrl,
       'Kỹ năng': user.skills,
       'Lĩnh vực quan tâm': user.interestAreas,
     })

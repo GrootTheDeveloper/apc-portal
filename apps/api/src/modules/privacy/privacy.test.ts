@@ -374,6 +374,7 @@ describe('yêu cầu dữ liệu cá nhân', () => {
     for (const purpose of purposes) await call('memberA', 'PUT', '/portal/privacy/consents', { purpose, granted: true })
     await call('memberA', 'PUT', '/portal/privacy/consents', { purpose: 'PUBLIC_PHOTO', projectId: projectA.id, granted: true })
 
+    await db.user.update({ where: { id: userId }, data: { coverUrl: '/api/portal/files/anh-bia' } })
     const row = await processing('memberA', { type: 'DELETION', reason: 'Không muốn lưu nữa' })
     const url = `/admin/data-requests/${row.id}/anonymize`
     expect((await call('board', 'POST', url, { updatedAt: new Date(0).toISOString() })).statusCode).toBe(409)
@@ -383,6 +384,7 @@ describe('yêu cầu dữ liệu cá nhân', () => {
     expect(done.json().status).toBe('COMPLETED')
     expect(await db.user.findUniqueOrThrow({ where: { id: userId } })).toMatchObject({
       avatarUrl: null,
+      coverUrl: null,
       contactEmail: null,
       phoneNumber: null,
       skills: null,
@@ -399,6 +401,7 @@ describe('yêu cầu dữ liệu cá nhân', () => {
     const log = await db.auditLog.findFirstOrThrow({ where: { targetId: row.id, action: 'data_request.anonymize' } })
     expect((log.metadata as { fields: string[] }).fields).toEqual([
       'avatarUrl',
+      'coverUrl',
       'contactEmail',
       'phoneNumber',
       'skills',
