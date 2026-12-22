@@ -1,6 +1,7 @@
-import { useMemo } from 'react'
+import { useMemo, useState } from 'react'
 import { Link, useSearchParams } from 'react-router-dom'
 
+import { AdminModal } from '../../../components/AdminModal'
 import { AsyncState } from '../../../components/AsyncState'
 import { buttonClass } from '../../../components/buttonClass'
 import { Icon } from '../../../components/Icon'
@@ -10,13 +11,15 @@ import { useSchoolYear } from '../../../hooks/useSchoolYear'
 import type { ApiOptions, Page } from '../../../lib/api'
 import { hasRole } from '../../../lib/auth'
 import { schoolYearOf, yearLabel } from '../../../lib/clubYear'
-import type { ApplicationList, RecruitmentRound } from '../../recruitment/types'
+import type { ApplicationList, RecruitmentReminder, RecruitmentRound } from '../../recruitment/types'
 import { ReviewTab } from './applications/ReviewTab'
 import { InterviewsTab } from './InterviewsTab'
 import { roundDialogLink } from './questions'
 import { RecruitmentHead } from './RecruitmentHead'
 import { ResultsTab } from './ResultsTab'
 import { RoundDialog } from './RoundDialog'
+import { WaitingList } from './WaitingList'
+import { REMINDERS_PATH } from './waitingText'
 
 const EVERY_APPLICATION: ApiOptions = { method: 'POST', body: { pageSize: 200 } }
 
@@ -43,6 +46,9 @@ export function AdminRecruitmentPage() {
 
   const isBoard = hasRole(user, 'BOARD')
   const canOpenRound = isBoard && year >= schoolYearOf(new Date())
+  const [messaging, setMessaging] = useState(false)
+  const reminders = useApi<{ items: RecruitmentReminder[] }>(canOpenRound && rounds.data && !round ? REMINDERS_PATH : null)
+  const waiting = reminders.data?.items.filter(({ contactedAt }) => !contactedAt).length ?? 0
   const tab = params.get('tab')
   const Tab = tab === 'interviews' ? InterviewsTab : tab === 'results' ? ResultsTab : ReviewTab
 
@@ -71,10 +77,24 @@ export function AdminRecruitmentPage() {
             }
             emptyAction={
               canOpenRound && (
-                <Link to={roundDialogLink('new', null, params)} className={buttonClass()}>
-                  <Icon name="add" className="text-[20px]" />
-                  Mở đợt tuyển
-                </Link>
+                <div className="grid justify-items-center gap-4">
+                  <Link to={roundDialogLink('new', null, params)} className={buttonClass()}>
+                    <Icon name="add" className="text-[20px]" />
+                    Mở đợt tuyển
+                  </Link>
+                  {waiting > 0 && (
+                    <p className="flex flex-wrap items-center justify-center gap-x-3">
+                      <span className="flex items-center gap-2">
+                        <Icon name="hourglass_top" className="text-[20px] text-apc-gold-deep" />
+                        Hiện có {waiting} bạn đang chờ đợt tuyển sau,
+                      </span>
+                      <button type="button" className="flex min-h-11 items-center gap-2 font-extrabold text-apc-blue hover:underline" onClick={() => setMessaging(true)}>
+                        <Icon name="chat" className="text-[20px]" />
+                        Nhắn tin
+                      </button>
+                    </p>
+                  )}
+                </div>
               )
             }
             onRetry={reload}
@@ -84,6 +104,11 @@ export function AdminRecruitmentPage() {
         </>
       )}
       <RoundDialog onChanged={reload} />
+      {messaging && (
+        <AdminModal narrow title="Nhắn các bạn đang chờ" onClose={() => setMessaging(false)}>
+          <WaitingList />
+        </AdminModal>
+      )}
     </main>
   )
 }

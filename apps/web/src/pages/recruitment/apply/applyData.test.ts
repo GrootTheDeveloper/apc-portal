@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 
 import type { Question } from '../../../lib/questions'
-import { answerErrors, cohortFromStudentId, cohortOptions, EMPTY, infoErrors, OTHER_MAJOR, questionsFor, schoolEmailProblem, toBody, UNDECIDED } from './applyData'
+import { answerErrors, cohortFromStudentId, cohortOptions, EMPTY, infoErrors, inviteTokenOf, OTHER_MAJOR, questionsFor, schoolEmailProblem, toBody, UNDECIDED, valuesFromInvite } from './applyData'
 
 const now = new Date('2026-12-22T00:00:00Z')
 
@@ -22,6 +22,20 @@ describe('email trường', () => {
   it('gõ gần đúng thì gợi ý sửa, email riêng thì chỉ nhắc', () => {
     for (const typo of ['an@st.umt.edu.vm', 'an@st.utm.edu.vn', 'an@', 'an']) expect(schoolEmailProblem(typo)?.fix).toBe('an@st.umt.edu.vn')
     expect(schoolEmailProblem('an@gmail.com')).toEqual({ message: 'Bạn dùng email trường có đuôi @st.umt.edu.vn nhé.' })
+  })
+})
+
+describe('link mời', () => {
+  it('chỉ nhận mã đúng dạng sau dấu #', () => {
+    expect(inviteTokenOf(`#${'aB3-_'.repeat(4)}xy`)).toBe(`${'aB3-_'.repeat(4)}xy`)
+    for (const other of ['', '#', '#cau-hoi', `#${'a'.repeat(23)}`, `#${'a'.repeat(21)}?`]) expect(inviteTokenOf(other)).toBeUndefined()
+  })
+  it('điền sẵn tên, số Zalo, ban; ban không còn tuyển thì để trống', () => {
+    const invite = { fullName: 'Ngô Hà Vy', phoneNumber: '0900000112', department: { id: 'd1', name: 'Ban A' } }
+    const round = { departments: [{ id: 'd1', name: 'Ban A', code: 'a' }] }
+    expect(valuesFromInvite(invite, round)).toEqual({ ...EMPTY, applicantName: 'Ngô Hà Vy', phoneNumber: '0900000112', department: 'd1' })
+    expect(valuesFromInvite(invite, { departments: [] }).department).toBe('')
+    expect(valuesFromInvite({ ...invite, department: null }, round).department).toBe('')
   })
 })
 

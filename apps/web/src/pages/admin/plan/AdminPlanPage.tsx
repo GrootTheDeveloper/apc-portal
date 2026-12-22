@@ -37,10 +37,13 @@ function eventLine(event: PlanEvent, done: boolean) {
 }
 
 const CardLink = ({ to, children }: { to: string; children: ReactNode }) => (
-  <Link to={to} className="font-bold text-apc-blue hover:underline">
+  <Link to={to} className="tap font-bold text-apc-blue hover:underline">
     {children} <span aria-hidden>›</span>
   </Link>
 )
+
+// Nút ba chấm nằm trong thẻ: nền xám, trên máy tính thì nhỏ lại.
+const MENU = '[&_.btn-square]:!rounded-[7px] [&_.btn-square]:!bg-soft [&_.btn-square]:!shadow-none [&_.btn-square:hover]:!bg-apc-blue-pale md:[&_.btn-square]:!min-h-8 md:[&_.btn-square]:!w-8'
 
 type CardProps = { title: string; line: ReactNode; owner: Person | null; look: 'plain' | 'dashed' | 'done' | 'cancelled'; menu?: ReactNode; children: ReactNode }
 
@@ -59,12 +62,12 @@ function Card({ title, line, owner, look, menu, children }: CardProps) {
           <h3 className={`font-extrabold [overflow-wrap:anywhere] ${look === 'cancelled' ? 'line-through' : ''}`}>{title}</h3>
           <p className="text-[14.5px] text-muted [overflow-wrap:anywhere]">{line}</p>
         </div>
-        {menu}
+        {menu && <span className={`-mr-1 shrink-0 ${MENU}`}>{menu}</span>}
       </div>
       <div className="mt-auto flex flex-wrap items-center gap-2">
         {owner ? (
           <span className="flex min-w-0 items-center gap-2 text-[14.5px] font-bold" title={owner.fullName}>
-            <PersonAvatar name={owner.fullName} src={owner.avatarUrl} size={26} />
+            <PersonAvatar name={owner.fullName} src={owner.avatarUrl} size={26} {...(look === 'done' && { className: '!bg-paper' })} />
             <span className="truncate">{shortName(owner.fullName)}</span>
           </span>
         ) : (
@@ -286,7 +289,7 @@ export function AdminPlanPage() {
         <div className="mb-3 flex flex-wrap items-baseline justify-between gap-x-6 gap-y-1">
           <p className="text-muted">{inPlan > 0 ? `Kế hoạch này có ${inPlan} việc.` : 'Kế hoạch chưa có việc nào, dưới đây là các buổi CLB đã tổ chức.'} Những tháng không hiện ở đây là tháng chưa có việc.</p>
           {plan && adminPageReady('/admin/reports') && hasRole(user, 'BOARD') && (
-            <Link to={`/admin/reports?year=${plan.year}`} className="font-bold text-apc-blue underline">
+            <Link to={`/admin/reports?year=${plan.year}`} className="tap font-bold text-apc-blue underline">
               Xem số liệu ở Sơ kết
             </Link>
           )}
@@ -360,7 +363,7 @@ function Month({ row, programCard, outsideCard, menuFor }: MonthProps) {
           <div key={marker.id} className={`flex min-h-11 items-center gap-2 font-bold ${hasWork ? 'border-y-2 border-dashed border-[#8093ad]' : ''} ${now ? 'text-ink' : 'text-muted'}`}>
             <Icon name={markerIcon(marker.title)} className="text-[20px]" />
             <span className="min-w-0 flex-1 [overflow-wrap:anywhere]">{marker.title}</span>
-            {menuFor(marker)}
+            <span className={MENU}>{menuFor(marker)}</span>
           </div>
         ))}
       </div>

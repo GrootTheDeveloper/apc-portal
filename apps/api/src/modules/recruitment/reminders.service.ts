@@ -1,6 +1,7 @@
 import { db } from '../../db/client.js'
-import { notFound } from '../../lib/errors.js'
+import { conflict, notFound } from '../../lib/errors.js'
 import { publicCode } from '../../lib/ids.js'
+import { startOfVnDay } from '../../lib/vnTime.js'
 import { recordConsent, revokeConsent } from '../consent/service.js'
 import { CancelReminderSchema, ReminderSchema } from './validation.js'
 
@@ -29,5 +30,27 @@ export async function cancelReminder(rawBody: unknown) {
     if (!row || count === 0) throw notFound('Tên bạn không còn trong danh sách nhắc nữa.')
     await revokeConsent(tx, { subjectType: 'RECRUITMENT_REMINDER', subjectId: row.id, purpose: 'RECRUITMENT_REMINDER' })
   })
+  return { ok: true }
+}
+
+/** Các bạn đang chờ đợt mới, kèm bạn vừa được nhắn hôm nay để khỏi nhắn trùng. Nhắn từ hôm trước thì đã hết lý do giữ tên. */
+export async function listReminders() {
+  const items = await db.recruitmentReminder.findMany({
+    where: { OR: [{ contactedAt: null }, { contactedAt: { gte: startOfVnDay(new Date()) } }] },
+    orderBy: [{ createdAt: 'asc' }, { id: 'asc' }],
+    take: 500,
+    select: { id: true, fullName: true, phoneNumber: true, source: true, contactedAt: true },
+  })
+  return { items }
+}
+
+/** Ghi lại đã nhắn link nộp đơn. Nhắn rồi thì tên sẽ bị xóa, nên chỉ ghi khi có đợt đang nhận đơn. */
+export async function markReminded(id: string) {
+  const reminder = await db.recruitmentReminder.findUnique({ where: { id }, select: { id: true } })
+  if (!reminder) throw notFound('Bạn ấy vừa tự xóa tên khỏi danh sách rồi.')
+  const now = new Date()
+  const open = await db.recruitmentRound.count({ where: { status: 'OPEN', opensAt: { lte: now }, closesAt: { gt: now } } })
+  if (open === 0) throw conflict('Chưa có đợt nào đang nhận đơn. Bạn mở đợt rồi hãy nhắn để các bạn có link nộp đơn nhé.')
+  await db.recruitmentReminder.updateMany({ where: { id, contactedAt: null }, data: { contactedAt: now } })
   return { ok: true }
 }

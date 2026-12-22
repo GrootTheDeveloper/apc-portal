@@ -7,7 +7,15 @@ import { visibleQuestions } from '../../../lib/questions'
 import { EventActionCard } from '../../events/detail/EventActionCard'
 import { EventView } from '../../events/detail/EventView'
 import type { EventDetail } from '../../events/types'
-import { ADMIN_EVENT_STATUS_LABELS, type AdminEvent, CONTEST_TYPE } from './types'
+import { type AdminEvent, type AdminEventStatus, CONTEST_TYPE } from './types'
+
+const STATUS_NOTES: Record<AdminEventStatus, string> = {
+  DRAFT: 'Buổi này còn là bản nháp. Đây là trang khách sẽ thấy sau khi bạn công bố.',
+  PUBLISHED: 'Đây là trang khách đang thấy.',
+  CANCELLED: 'Buổi này đã hủy. Đây là trang khách đang thấy.',
+  ENDED: 'Buổi này đã xong. Đây là trang khách đang thấy.',
+  ARCHIVED: 'Buổi này đã lưu trữ nên khách không mở được nữa. Đây là trang trước lúc lưu trữ.',
+}
 
 /**
  * PAGE-ADM-EVT-04 — xem trước sự kiện cho quản trị: vẽ trang công khai từ GET /admin/events/:id, vì DRAFT không bao giờ lộ
@@ -36,7 +44,7 @@ export function AdminEventPreviewPage() {
               robots="noindex, nofollow"
             />
             <p className="admin-note admin-note-gold">
-              Đây là trang khách sẽ thấy. Buổi này {ADMIN_EVENT_STATUS_LABELS[event.status].label.toLowerCase()}.
+              {event.audience !== 'PUBLIC' ? 'Buổi này chỉ hiện trong khu thành viên. Nội dung trang thì giống như dưới đây.' : STATUS_NOTES[event.status]}
             </p>
             <PublicEvent event={event} />
           </>

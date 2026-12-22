@@ -16,6 +16,8 @@ export const PERMISSIONS: PermissionGroup[] = [
     icon: 'person_add',
     rows: [
       { ...row('application.read', 'Xem đơn tuyển', 'yes', 'department'), note: 'Trưởng ban Nhân sự xem được mọi đơn' },
+      row('application.invite', 'Mời thẳng một bạn vào phỏng vấn', 'yes', 'department'),
+      row('application.import', 'Nhập đơn từ tệp', 'yes'),
       row('application.convert', 'Nhận thành viên vào CLB', 'yes'),
       row('member.read', 'Xem số Zalo và hồ sơ quản lý', 'yes', 'department'),
       row('member.status', 'Chuyển tạm nghỉ, ra trường, rời CLB', 'yes'),
@@ -58,6 +60,8 @@ export const PERMISSIONS: PermissionGroup[] = [
     rows: [
       row('project.draft', 'Soạn dự án chưa lên web', 'yes', 'department'),
       row('project.publish', 'Đưa dự án lên web', 'yes'),
+      row('project.internal', 'Sửa mốc, người làm và thông tin vận hành', 'yes', 'department'),
+      { ...row('project.log', 'Ghi nhật ký dự án', 'yes'), note: 'Bạn nào đang làm dự án thì ghi được nhật ký của dự án đó' },
     ],
   },
   {

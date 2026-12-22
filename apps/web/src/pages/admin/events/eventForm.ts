@@ -42,7 +42,6 @@ export type EventFormValues = {
   /** trống là nhận tới giờ bắt đầu; cuộc thi thì tới giờ sơ loại */
   registrationClosesAt: string
   questions: EventQuestion[]
-  teamSize: number | null
   surveyEnabled: boolean
   guestCertificate: boolean
   seriesName: string
@@ -50,6 +49,9 @@ export type EventFormValues = {
   partnerContribution: string
   partnerUrl: string
   partnerLogoUrl: string
+
+  /** buổi đang sửa, đúng như lúc mở form; tạo mới thì null */
+  saved: AdminEvent | null
 }
 
 export const emptyEventForm = (preset: Partial<EventFormValues> = {}): EventFormValues => ({
@@ -81,7 +83,6 @@ export const emptyEventForm = (preset: Partial<EventFormValues> = {}): EventForm
   registrationOpensAt: '',
   registrationClosesAt: '',
   questions: [],
-  teamSize: null,
   surveyEnabled: true,
   guestCertificate: false,
   seriesName: '',
@@ -89,6 +90,7 @@ export const emptyEventForm = (preset: Partial<EventFormValues> = {}): EventForm
   partnerContribution: '',
   partnerUrl: '',
   partnerLogoUrl: '',
+  saved: null,
   ...preset,
 })
 
@@ -126,7 +128,6 @@ export function toEventForm(event: AdminEvent): EventFormValues {
     registrationOpensAt: toVnDatetimeInput(event.registrationOpensAt),
     registrationClosesAt: event.registrationClosesAt === seatsUntil ? '' : toVnDatetimeInput(event.registrationClosesAt),
     questions: event.questions,
-    teamSize: event.teamSize,
     surveyEnabled: event.surveyEnabled,
     guestCertificate: event.guestCertificate,
     seriesName: event.seriesName ?? '',
@@ -134,17 +135,22 @@ export function toEventForm(event: AdminEvent): EventFormValues {
     partnerContribution: event.partner?.contribution ?? '',
     partnerUrl: event.partner?.url ?? '',
     partnerLogoUrl: event.partner?.logoUrl ?? '',
+    saved: event,
   }
 }
 
 export const isContest = (values: Pick<EventFormValues, 'eventType'>) => values.eventType === CONTEST_TYPE
+/** Hackathon hay kéo qua đêm; loại khác mà đã có ngày kết thúc riêng thì ô vẫn phải hiện, vì ngày đó vẫn được gửi. */
+export const showsEndDate = (values: Pick<EventFormValues, 'eventType' | 'endDate'>) => values.eventType === 'Hackathon' || values.endDate !== ''
 /** Buổi nội bộ không ghi số chỗ: ai cũng tới được, khỏi giữ chỗ. */
 export const needsNoSeat = (event: { audience: EventAudience; capacity: string | number | null }) => event.audience !== 'PUBLIC' && (event.capacity === null || event.capacity === '')
 
 /** Chuỗi trong ô số chỗ quy về giá trị của API; trống là null. */
 export const capacityValue = (value: string) => (value.trim() ? Number(value) : null)
 
-const join = (date: string, time: string) => (date && time ? fromVnDatetimeInput(`${date}T${time}`) : '')
+/** Ô ngày giờ ra dạng ISO; trống, hoặc gõ lố thành năm có năm chữ số, thì là "". */
+export const isoOf = (value: string) => (/^\d{4}-\d\d-\d\dT\d\d:\d\d$/.test(value) ? fromVnDatetimeInput(value) : '')
+const join = (date: string, time: string) => isoOf(`${date}T${time}`)
 
 /** Các mốc giờ dạng ISO; chưa đủ ngày và giờ thì là "". */
 export function eventTimes(values: EventFormValues) {
@@ -158,14 +164,50 @@ export function eventTimes(values: EventFormValues) {
   }
 }
 
+const DAY_MS = 86_400_000
+const dayNumber = (date: string) => Date.parse(date) / DAY_MS
+
+/** Giờ có mặt và hạn nhận của `initial` khi buổi dời sang giờ bắt đầu trong `values`. Cùng luật với `moveDeadlines` của API. */
+function movedDeadlines(initial: EventFormValues, values: EventFormValues) {
+  const from = eventTimes(initial).startAt
+  const { startAt, endAt } = eventTimes(values)
+  const { arriveAt, registrationClosesAt } = initial
+  if (!from || !startAt || from === startAt) return { arriveAt, registrationClosesAt }
+
+  const arrive = arriveAt && toVnDatetimeInput(new Date(Date.parse(eventTimes(initial).arriveAt) + Date.parse(startAt) - Date.parse(from)).toISOString())
+  if (!registrationClosesAt) return { arriveAt: sameDayTime(arrive, values), registrationClosesAt }
+  // Hạn nhận dời theo số ngày, giữ giờ trong ngày; có vòng sơ loại thì hạn đi theo sơ loại nên đứng yên.
+  const days = isContest(values) && values.qualifierDate ? 0 : Math.max(0, dayNumber(values.date) - dayNumber(initial.date))
+  const closesAt = Date.parse(isoOf(registrationClosesAt))
+  const latest = Date.parse(closesAt > Date.parse(from) && endAt > startAt ? endAt : startAt)
+  return { arriveAt: sameDayTime(arrive, values), registrationClosesAt: toVnDatetimeInput(new Date(Math.min(closesAt + days * DAY_MS, latest)).toISOString()) }
+}
+
+/** Ô có mặt chỉ ghi giờ trong ngày diễn ra: dời lùi qua nửa đêm thì lấy luôn giờ bắt đầu. */
+const sameDayTime = (at: string, { date, from }: EventFormValues) => (at && (at.slice(0, 10) === date ? at.slice(11) : from))
+
+/** Đổi ngày giờ của buổi: giờ có mặt và hạn nhận dời theo, trừ ô người dùng đã tự sửa. `initial` là lúc mới mở form. */
+export function changeTimes(initial: EventFormValues, current: EventFormValues, patch: Partial<Pick<EventFormValues, 'date' | 'from' | 'to' | 'endDate'>>): EventFormValues {
+  const next = { ...current, ...patch }
+  const before = movedDeadlines(initial, current)
+  const after = movedDeadlines(initial, next)
+  return {
+    ...next,
+    ...(current.arriveAt === before.arriveAt && { arriveAt: after.arriveAt }),
+    ...(current.registrationClosesAt === before.registrationClosesAt && { registrationClosesAt: after.registrationClosesAt }),
+  }
+}
+
+export const isPast = (startAt: string) => new Date(startAt) < new Date()
+
 const orNull = (value: string) => value.trim() || null
 
-/** Dữ liệu gửi lên POST và PATCH. `lockAudience`: quản lý ban sửa buổi thì không gửi đối tượng, vì chỉ Ban Chủ nhiệm đổi được. */
-export function toEventPayload(values: EventFormValues, { lockAudience = false } = {}) {
+function fullPayload(values: EventFormValues) {
+  const { saved } = values
   const times = eventTimes(values)
-  const closesAt = values.registrationClosesAt ? fromVnDatetimeInput(values.registrationClosesAt) : times.qualifierStartAt || times.startAt
+  const closesAt = isoOf(values.registrationClosesAt) || times.qualifierStartAt || times.startAt
   return {
-    ...(lockAudience ? {} : { audience: values.audience }),
+    audience: values.audience,
     title: values.title.trim(),
     eventType: values.eventType,
     description: values.description.trim(),
@@ -176,9 +218,9 @@ export function toEventPayload(values: EventFormValues, { lockAudience = false }
     location: values.format === 'online' ? null : orNull(values.location),
     onlineUrl: values.format === 'onsite' ? null : orNull(values.onlineUrl),
     capacity: capacityValue(values.capacity),
-    // Mở cho sinh viên thì khách ngoài CLB giữ chỗ được.
-    allowGuestRegistration: values.audience === 'PUBLIC',
-    registrationOpensAt: values.registrationOpensAt ? fromVnDatetimeInput(values.registrationOpensAt) : null,
+    // Tạo mới, hoặc chuyển sang mở cho sinh viên, thì khách ngoài CLB giữ chỗ được. Buổi đang mở sẵn thì giữ như đã lưu.
+    allowGuestRegistration: values.audience === 'PUBLIC' && (saved?.audience !== 'PUBLIC' || saved.allowGuestRegistration),
+    registrationOpensAt: isoOf(values.registrationOpensAt) || null,
     registrationClosesAt: needsNoSeat(values) ? null : closesAt,
     coverImageUrl: values.coverImageUrl || null,
     departmentId: values.departmentId || null,
@@ -191,7 +233,6 @@ export function toEventPayload(values: EventFormValues, { lockAudience = false }
     groupUrl: orNull(values.groupUrl),
     mapUrl: orNull(values.mapUrl),
     questions: values.questions,
-    teamSize: isContest(values) ? values.teamSize : null,
     surveyEnabled: values.surveyEnabled,
     guestCertificate: values.guestCertificate,
     seriesName: orNull(values.seriesName),
@@ -201,19 +242,65 @@ export function toEventPayload(values: EventFormValues, { lockAudience = false }
   }
 }
 
+export type EventPayload = ReturnType<typeof fullPayload>
+/** API tự dời các mốc này khi chỉ nhận giờ mới, nên đổi giờ thì gửi kèm đúng những gì form đang hiện. */
+const DEADLINES: readonly string[] = ['arriveAt', 'registrationOpensAt', 'registrationClosesAt', 'qualifierStartAt', 'qualifierEndAt']
+
+/**
+ * Dữ liệu gửi lên API: tạo mới thì đủ mọi ô, sửa buổi có sẵn thì chỉ những ô đã đổi.
+ * `lockAudience`: quản lý ban sửa buổi thì không gửi đối tượng, vì chỉ Ban Chủ nhiệm đổi được.
+ */
+export function toEventPayload(values: EventFormValues, { lockAudience = false } = {}): Partial<EventPayload> {
+  const { audience, ...rest } = fullPayload(values)
+  const payload = lockAudience ? rest : { audience, ...rest }
+  if (!values.saved) return payload
+  const before: Record<string, unknown> = fullPayload(toEventForm(values.saved))
+  const same = (key: string, value: unknown) => JSON.stringify(value) === JSON.stringify(before[key])
+  const retimed = !same('startAt', payload.startAt) || !same('endAt', payload.endAt)
+  return Object.fromEntries(Object.entries(payload).filter(([key, value]) => !same(key, value) || (retimed && DEADLINES.includes(key))))
+}
+
+/** Nhóm của hộp Thêm tùy chọn chứa từng ô, theo tên trường của API, để lỗi dẫn đúng chỗ. */
+export type OptionGroup = 'cover' | 'people' | 'before' | 'seats' | 'after' | 'series' | 'partner'
+const OPTION_GROUPS: Record<string, OptionGroup> = {
+  coverImageUrl: 'cover',
+  departmentId: 'people',
+  contactPoint: 'people',
+  speaker: 'people',
+  speakerNote: 'people',
+  arriveAt: 'before',
+  bringNote: 'before',
+  agenda: 'before',
+  groupUrl: 'before',
+  mapUrl: 'before',
+  registrationOpensAt: 'seats',
+  registrationClosesAt: 'seats',
+  questions: 'seats',
+  surveyEnabled: 'after',
+  guestCertificate: 'after',
+  seriesName: 'series',
+  partner: 'partner',
+}
+export const OPTION_FIELDS = Object.keys(OPTION_GROUPS)
+/** `field` là tên trường hoặc đường dẫn, vd `partner.url`. */
+export const optionGroupOf = (field: string): OptionGroup | undefined => OPTION_GROUPS[field.split('.')[0]!]
+
 /** Tên ô trùng tên trường của API để lỗi 422 rơi đúng ô. */
 export type EventFormErrors = Partial<
-  Record<'title' | 'description' | 'startAt' | 'endAt' | 'qualifierStartAt' | 'qualifierEndAt' | 'onlineUrl' | 'capacity' | 'departmentId' | 'registrationClosesAt' | 'arriveAt', string>
+  Record<'title' | 'description' | 'startAt' | 'endAt' | 'qualifierStartAt' | 'qualifierEndAt' | 'onlineUrl' | 'capacity' | 'departmentId' | 'registrationClosesAt' | 'arriveAt' | 'groupUrl' | 'mapUrl' | 'partner.name' | 'partner.url', string>
 >
+
+const isLink = (value: string) => /^https?:\/\/\S+$/.test(value.trim())
 
 type ValidateOptions = {
   /** quản lý ban luôn phải gắn buổi với ban mình */
   requireDepartment?: boolean
   /** đang sửa buổi có ngần này bạn giữ chỗ */
   registeredCount?: number
+  now?: Date
 }
 
-export function validateEventForm(values: EventFormValues, { requireDepartment = false, registeredCount = 0 }: ValidateOptions = {}): EventFormErrors {
+export function validateEventForm(values: EventFormValues, { requireDepartment = false, registeredCount = 0, now = new Date() }: ValidateOptions = {}): EventFormErrors {
   const errors: EventFormErrors = {}
   const { startAt, endAt, qualifierStartAt, qualifierEndAt, arriveAt } = eventTimes(values)
 
@@ -221,7 +308,12 @@ export function validateEventForm(values: EventFormValues, { requireDepartment =
   if (!values.description.trim()) errors.description = 'Bạn viết vài câu giới thiệu để mọi người biết buổi này có gì nhé.'
   if (!startAt) errors.startAt = values.date ? 'Bạn chọn giờ bắt đầu nhé.' : 'Bạn chọn ngày và giờ bắt đầu nhé.'
   if (!values.to) errors.endAt = 'Bạn chọn giờ kết thúc nhé.'
-  else if (startAt && endAt <= startAt) errors.endAt = `Giờ kết thúc cần sau giờ bắt đầu ${values.from}.`
+  else if (startAt && endAt <= startAt) errors.endAt = values.endDate ? 'Ngày giờ kết thúc cần sau lúc bắt đầu.' : `Giờ kết thúc cần sau giờ bắt đầu ${values.from}.`
+  else if (startAt && values.saved?.status === 'PUBLISHED' && new Date(endAt) < now && hasNewTimes(values)) {
+    // Buổi đang công bố không dời về lúc đã qua được; báo ở đúng ô cần sửa.
+    if (daysUntil(endAt, now) < 0) errors.startAt = 'Ngày này đã qua rồi. Bạn chọn ngày sắp tới giúp tụi mình nhé.'
+    else errors.endAt = 'Giờ này đã qua rồi. Bạn chọn giờ sắp tới giúp tụi mình nhé.'
+  }
 
   if (isContest(values) && (values.qualifierDate || values.qualifierFrom || values.qualifierTo)) {
     if (!qualifierStartAt) errors.qualifierStartAt = 'Vòng sơ loại cần đủ ngày và giờ bắt đầu.'
@@ -230,12 +322,19 @@ export function validateEventForm(values: EventFormValues, { requireDepartment =
     else if (startAt && qualifierEndAt > startAt) errors.qualifierEndAt = 'Vòng sơ loại cần xong trước khi chung kết bắt đầu.'
   }
 
-  if (values.format !== 'onsite' && values.onlineUrl.trim() && !/^https?:\/\/\S+$/.test(values.onlineUrl.trim())) errors.onlineUrl = 'Link họp cần bắt đầu bằng http:// hoặc https://.'
+  if (values.format !== 'onsite' && values.onlineUrl.trim() && !isLink(values.onlineUrl)) errors.onlineUrl = 'Link họp cần bắt đầu bằng http:// hoặc https://.'
   if (arriveAt && startAt && arriveAt > startAt) errors.arriveAt = `Giờ có mặt cần trước giờ bắt đầu ${values.from}.`
 
-  if (values.registrationClosesAt) {
-    const closesAt = fromVnDatetimeInput(values.registrationClosesAt)
-    if (values.registrationOpensAt && closesAt <= fromVnDatetimeInput(values.registrationOpensAt)) errors.registrationClosesAt = 'Hạn nhận cần sau lúc bắt đầu nhận.'
+  if (values.groupUrl.trim() && !isLink(values.groupUrl)) errors.groupUrl = 'Link nhóm cần bắt đầu bằng http:// hoặc https://.'
+  if (values.mapUrl.trim() && !isLink(values.mapUrl)) errors.mapUrl = 'Link bản đồ cần bắt đầu bằng http:// hoặc https://.'
+  if (values.partnerUrl.trim() && !isLink(values.partnerUrl)) errors['partner.url'] = 'Link của đơn vị cần bắt đầu bằng http:// hoặc https://.'
+  if (!values.partnerName.trim() && [values.partnerContribution, values.partnerUrl, values.partnerLogoUrl].some((value) => value.trim())) errors['partner.name'] = 'Bạn điền tên đơn vị giúp tụi mình nhé.'
+
+  // Buổi khỏi giữ chỗ thì không có hạn nhận.
+  if (values.registrationClosesAt && !needsNoSeat(values)) {
+    const closesAt = isoOf(values.registrationClosesAt)
+    if (!closesAt) errors.registrationClosesAt = 'Bạn chọn lại hạn nhận giúp tụi mình nhé.'
+    else if (closesAt <= isoOf(values.registrationOpensAt)) errors.registrationClosesAt = 'Hạn nhận cần sau lúc bắt đầu nhận.'
     else if (endAt && closesAt > endAt) errors.registrationClosesAt = 'Hạn nhận cần trước khi buổi kết thúc.'
   }
 
@@ -249,15 +348,17 @@ export function validateEventForm(values: EventFormValues, { requireDepartment =
   return errors
 }
 
-/** Đổi giờ, số chỗ hoặc đối tượng của buổi đã có người giữ chỗ thì phải hỏi lại. So theo giá trị gửi đi, nên sửa rồi trả về như cũ không tính. */
-export function affectsRegisteredUsers(event: Pick<AdminEvent, 'startAt' | 'endAt' | 'capacity' | 'audience'>, values: EventFormValues): boolean {
-  const { startAt, endAt } = eventTimes(values)
-  return startAt !== event.startAt || endAt !== event.endAt || capacityValue(values.capacity) !== event.capacity || values.audience !== event.audience
+const hasNewTimes = (values: EventFormValues) => 'startAt' in toEventPayload(values) || 'endAt' in toEventPayload(values)
+
+/** Đổi giờ, số chỗ hoặc đối tượng của buổi đã có người giữ chỗ thì phải hỏi lại; sửa rồi trả về như cũ không tính. */
+export function affectsRegisteredUsers(values: EventFormValues): boolean {
+  const payload = toEventPayload(values)
+  return (['startAt', 'endAt', 'capacity', 'audience'] as const).some((key) => key in payload)
 }
 
 /** Trường cần hồ sơ trước buổi 30 ngày, 45 ngày nếu có đơn vị ngoài trường. Buổi nội bộ và buổi chưa có ngày thì không có hạn. */
 export function paperDeadline(event: { audience: EventAudience; startAt: string; hasPartner: boolean }, now = new Date()) {
   if (event.audience !== 'PUBLIC' || !event.startAt) return null
-  const due = new Date(new Date(event.startAt).getTime() - (event.hasPartner ? 45 : 30) * 86_400_000)
+  const due = new Date(new Date(event.startAt).getTime() - (event.hasPartner ? 45 : 30) * DAY_MS)
   return { day: formatDayMonth(due), overdue: daysUntil(due, now) < 0 }
 }

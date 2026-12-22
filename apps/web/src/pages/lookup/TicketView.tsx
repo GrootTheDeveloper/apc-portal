@@ -13,9 +13,9 @@ import { api } from '../../lib/api'
 import { calendarUrl } from '../../lib/calendar'
 import { safeHttpUrl } from '../../lib/content'
 import { eventPhoto } from '../../lib/eventVisual'
-import { formatTime } from '../../lib/format'
+import { formatTime, formatWeekday } from '../../lib/format'
 import { uploadedImage } from '../../lib/image'
-import { capitalize, formatDay } from '../../lib/when'
+import { formatDay } from '../../lib/when'
 import { copyText } from '../../lib/zalo'
 import { cancellationOpen, type RegistrationLookupResult } from '../events/types'
 import { ticketState, timeChange } from './states'
@@ -87,8 +87,12 @@ function EventCancelled({ event }: { event: TicketEvent }) {
       <h1 className={`${titleClass} mt-4`}>Buổi này đã hủy</h1>
       <p className="mb-4 mt-1.5">
         {event.title}
-        <br />
-        {capitalize(formatDay(event.startAt))}, {formatTime(event.startAt)}
+        {event.startAt && (
+          <>
+            <br />
+            {formatWeekday(event.startAt)}, {formatTime(event.startAt)}
+          </>
+        )}
       </p>
       <div className="mb-5 rounded-2xl bg-apc-red-pale px-4 py-3 text-left">
         {event.cancelReason && (
@@ -112,7 +116,7 @@ function Past({ ticket, credentials }: Pick<Props, 'ticket' | 'credentials'>) {
       <img {...uploadedImage(eventPhoto(event.eventType, event.coverImageUrl), '460px')} alt="" width={460} height={190} className="h-[190px] w-full rounded-[20px] object-cover" />
       <h1 className={`${titleClass} mb-1 mt-3.5`}>{event.title}</h1>
       <p className="text-muted">
-        {capitalize(formatDay(event.startAt))}, {event.location ?? 'online'}
+        {formatWeekday(event.startAt)}, {event.location ?? 'online'}
       </p>
       <div className="mb-[18px] mt-4 flex items-center gap-3.5 rounded-[18px] bg-apc-blue px-4 py-3.5 text-paper">
         <Icon name={presence.icon} className="text-[34px] text-apc-gold-soft" />

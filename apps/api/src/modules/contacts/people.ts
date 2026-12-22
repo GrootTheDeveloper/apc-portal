@@ -202,8 +202,11 @@ export async function findContacts(where: Prisma.ContactWhereInput, client: Clie
   return (await client.contact.findMany({ where: { AND: [where, { mergedIntoId: null }] }, select: withUser })).map(seedOf)
 }
 
+// Email liên hệ do chủ tài khoản tự gõ nên có thể còn chữ hoa.
+export const accountWithEmail = (emails: string[]) =>
+  ({ OR: [{ email: { in: emails, mode: 'insensitive' } }, { contactEmail: { in: emails, mode: 'insensitive' } }] }) satisfies Prisma.UserWhereInput
 const ownsEmail = (emails: string[]) => ({
-  OR: [{ email: { in: emails } }, { otherEmails: { hasSome: emails } }, { user: { OR: [{ email: { in: emails } }, { contactEmail: { in: emails } }] } }] satisfies Prisma.ContactWhereInput[],
+  OR: [{ email: { in: emails } }, { otherEmails: { hasSome: emails } }, { user: accountWithEmail(emails) }] satisfies Prisma.ContactWhereInput[],
 })
 export const findByEmails = (emails: string[], client: Client = db) => findContacts(ownsEmail(emails), client)
 
@@ -233,7 +236,11 @@ async function findSeed(ref: string, client: Client): Promise<Seed> {
   const registration = application ? null : await client.eventRegistration.findUnique({ where: { id: ref }, select: { guestEmail: true } })
   const email = (application?.applicantEmail ?? registration?.guestEmail)?.toLowerCase()
   if (!email) throw notFound(PERSON_MISSING)
-  return (await findByEmails([email], client))[0] ?? { ref, contact: null, user: null, email }
+  const known = (await findByEmails([email], client))[0]
+  if (known) return known
+  // Khách nay đã có tài khoản bằng chính email này: mở đúng tài khoản, để không tạo thêm một hồ sơ khách.
+  const account = await client.user.findFirst({ where: accountWithEmail([email]), select: userSelect })
+  return account ? { ref: account.id, contact: null, user: account, email: null } : { ref, contact: null, user: null, email }
 }
 
 export async function loadPerson(ref: string, client: Client = db): Promise<Person> {
@@ -302,7 +309,10 @@ export function guestStatus(person: Person): { status: GuestStatus; appliedYear:
   return { status, appliedYear }
 }
 
-export const canInvite = (person: Person) => person.keepsContact && !person.user && ['APPLIED_BEFORE', 'NOT_INVITED'].includes(guestStatus(person).status)
+/** Đơn cũ đã thành tài khoản, hoặc đã có kết quả ở đợt đang mở: mời nữa cũng không nộp được. */
+const cannotApply = ({ user, applications }: Person) => !!user || applications.some((row) => row.convertedUserId || (row.status !== 'WITHDRAWN' && row.recruitmentRound.status === 'OPEN'))
+
+export const canInvite = (person: Person) => person.keepsContact && !cannotApply(person) && ['APPLIED_BEFORE', 'NOT_INVITED'].includes(guestStatus(person).status)
 
 /** Tới từ bao nhiêu buổi thì thành khách quen. */
 export const REGULAR_VISITS = 2

@@ -6,6 +6,8 @@ import type { EventAudience } from '../types'
 
 export type EventSummary = {
   title: string
+  /** buổi đã diễn ra, chưa diễn ra (gồm bản nháp, đang hoãn) hay đã hủy */
+  state: 'HELD' | 'UPCOMING' | 'CANCELLED'
   audience: EventAudience
   startAt: string
   endAt: string

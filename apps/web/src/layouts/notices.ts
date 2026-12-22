@@ -3,6 +3,7 @@ import { useLocation } from 'react-router-dom'
 
 import { useApi } from '../hooks/useApi'
 import { api, type ApiError, type Page } from '../lib/api'
+import { yearLabel } from '../lib/clubYear'
 import { formatTime } from '../lib/format'
 import { daysUntil } from '../lib/vnTime'
 import { dayMonth, weekday, weekdayDate } from '../lib/when'
@@ -11,10 +12,10 @@ import { departmentLabel, shortName } from '../pages/portal/feed/text'
 type NoticeData = {
   COMMENT_REPLY: { postId: string; body: string }
   DEPARTMENT_POST: { postId: string; body: string; departmentName: string | null }
-  EVENT_TIME_CHANGED: { eventId: string; title: string; startAt: string; previousStartAt: string | null }
+  EVENT_TIME_CHANGED: { eventId: string; title: string; startAt: string; previousStartAt: string | null; postponed: boolean }
   EVENT_CANCELLED: { eventId: string; title: string; reason: string | null }
   FEATURE_INVITE: Record<string, never>
-  CERTIFICATE_READY: { certificateId: string; title: string | null; startAt: string | null }
+  CERTIFICATE_READY: { certificateId: string; title: string | null; startAt: string | null; /** chỉ có khi là giấy khen */ praise: { year: number; term: number } | null }
   DATA_REQUEST_DONE: { requestId: string; requestType: 'EXPORT' | 'CORRECTION' | 'DELETION' | 'PHOTO_REMOVAL'; status: 'COMPLETED' | 'REJECTED'; note: string | null }
   APPEAL_ANSWERED: { eventId: string; title: string; accepted: boolean }
   TASK_ASSIGNED: { title: string; dueAt: string | null; eventTitle: string | null }
@@ -64,6 +65,8 @@ export function noticeView(notice: Notice, now = new Date()): NoticeView {
         to: `/portal/feed?post=${notice.data.postId}`,
       }
     case 'EVENT_TIME_CHANGED':
+      if (notice.data.postponed)
+        return { icon: 'schedule', tone: 'gold', title: `${notice.data.title} đang tạm hoãn`, text: 'Khi có giờ mới, tụi mình sẽ báo bạn ngay nhé.', action: 'Mở buổi', to: `/portal/events/${notice.data.eventId}` }
       return { icon: 'schedule', tone: 'gold', title: `${notice.data.title} đổi giờ`, text: newTimeText(notice.data, now), action: 'Mở buổi', to: `/portal/events/${notice.data.eventId}` }
     case 'EVENT_CANCELLED':
       return { icon: 'event_busy', tone: 'red', title: `${notice.data.title} đã hủy`, text: notice.data.reason ?? '', action: 'Mở buổi', to: `/portal/events/${notice.data.eventId}` }
@@ -73,8 +76,8 @@ export function noticeView(notice: Notice, now = new Date()): NoticeView {
       return {
         icon: 'workspace_premium',
         tone: 'blue',
-        title: 'Giấy của bạn đã sẵn sàng',
-        text: [notice.data.title, notice.data.startAt && dayMonth(notice.data.startAt)].filter(Boolean).join(', '),
+        title: notice.data.praise ? 'Bạn được tặng giấy khen' : 'Giấy của bạn đã sẵn sàng',
+        text: notice.data.praise ? `Học kỳ ${notice.data.praise.term}, năm học ${yearLabel(notice.data.praise.year)}` : [notice.data.title, notice.data.startAt && dayMonth(notice.data.startAt)].filter(Boolean).join(', '),
         action: 'Tải giấy',
         to: `/portal/certificates/${notice.data.certificateId}`,
       }
@@ -112,6 +115,7 @@ export function noticeView(notice: Notice, now = new Date()): NoticeView {
 
 type Notices = {
   items: Notice[] | undefined
+  total: number
   unread: number
   error: ApiError | undefined
   reload: () => void
@@ -119,14 +123,23 @@ type Notices = {
   markRead: (id?: string) => void
 }
 
-/** Khung thành viên tải thông báo một lần, chuông và trang Thông báo dùng chung nên số luôn khớp. */
-export const NoticesContext = createContext<Notices>({ items: undefined, unread: 0, error: undefined, reload: () => {}, markRead: () => {} })
+/** Chuông và trang Thông báo dùng chung một danh sách nên số luôn khớp. */
+export const NoticesContext = createContext<Notices>({ items: undefined, total: 0, unread: 0, error: undefined, reload: () => {}, markRead: () => {} })
 export const useNotices = () => useContext(NoticesContext)
 
-/** Tải lại khi đổi trang và khi quay lại tab, để số chưa đọc không cũ. */
+/** Số dòng trong khung xổ xuống; còn nữa thì sang trang Thông báo. */
+export const BELL_ROWS = 8
+/** Đổi trang trong khoảng này thì dùng lại danh sách vừa tải. */
+const FRESH_MS = 30_000
+
+/**
+ * Chuông chỉ cần số chưa đọc và vài dòng đầu, trang Thông báo thì tải cả danh sách. Tải lại khi quay lại tab, và khi đổi trang
+ * mà danh sách đã cũ.
+ */
 export function useLoadNotices(): Notices {
   const { pathname } = useLocation()
-  const { data, error, reload } = useApi<Page<Notice> & { unreadCount: number }>('/portal/notifications?pageSize=100')
+  const path = `/portal/notifications?pageSize=${pathname === '/portal/notifications' ? 100 : BELL_ROWS}`
+  const { data, error, reload } = useApi<Page<Notice> & { unreadCount: number }>(path, undefined, { keepPrevious: true })
   /** đã bấm đọc nhưng API chưa trả danh sách mới */
   const [read, setRead] = useState<readonly string[] | 'all'>([])
   const latest = useRef(reload)
@@ -134,11 +147,15 @@ export function useLoadNotices(): Notices {
     latest.current = reload
   })
 
-  const first = useRef(true)
+  const asked = useRef({ path: '', at: 0 })
   useEffect(() => {
-    if (first.current) first.current = false
-    else latest.current()
-  }, [pathname])
+    const now = Date.now()
+    const changed = asked.current.path !== path
+    if (!changed && now - asked.current.at < FRESH_MS) return
+    asked.current = { path, at: now }
+    // Đổi `path` thì useApi tự tải rồi.
+    if (!changed) latest.current()
+  }, [pathname, path])
   useEffect(() => {
     const onVisible = () => document.visibilityState === 'visible' && latest.current()
     document.addEventListener('visibilitychange', onVisible)
@@ -159,5 +176,7 @@ export function useLoadNotices(): Notices {
     setRead([])
   }
   const items = data?.items.map((item) => (read === 'all' || read.includes(item.id) ? { ...item, read: true } : item))
-  return { items, unread: items?.filter((item) => !item.read).length ?? 0, error, reload, markRead }
+  const justRead = data?.items.filter((item) => !item.read && read.includes(item.id)).length ?? 0
+  const unread = !data || read === 'all' ? 0 : data.unreadCount - justRead
+  return { items, total: data?.total ?? 0, unread, error, reload, markRead }
 }

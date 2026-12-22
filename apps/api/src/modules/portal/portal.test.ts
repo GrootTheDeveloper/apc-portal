@@ -641,6 +641,7 @@ describe('GET /portal/me/activity', () => {
         slug: `workshop-react-${tag}`,
         description: 'Mô tả',
         eventType: 'Workshop',
+        status: 'PUBLISHED',
         location: 'Phòng 401',
         onlineUrl: `https://hop.test/${tag}`,
         startAt: new Date(Date.now() + 86400000),
@@ -714,6 +715,14 @@ describe('GET /portal/me/activity', () => {
         onlineUrl: null,
       },
     })
+
+    // Buổi thu về nội bộ một ban khác: còn tên trong lịch sử, không còn chỗ và link, kể cả lúc phòng họp đang mở.
+    await db.event.update({ where: { id: event1.id }, data: { audience: 'DEPARTMENT', startAt: new Date(Date.now() - 60_000) } })
+    const activity = async () => (await app.inject({ method: 'GET', url: '/portal/me/activity', cookies })).json()
+    expect((await activity()).items[0].event).toMatchObject({ title: event1.title, location: null, onlineUrl: null })
+    // Về lại bản nháp thì coi như chưa có.
+    await db.event.update({ where: { id: event1.id }, data: { status: 'DRAFT' } })
+    expect((await activity()).total).toBe(0)
 
     // User 1 cannot see User 2's registration
     const codes = body.items.map((i: { registrationCode: string }) => i.registrationCode)

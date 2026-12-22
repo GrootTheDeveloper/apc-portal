@@ -260,7 +260,7 @@ function Editor({ profile, onReload }: { profile: ProfileData; onReload: () => v
             <Icon name="lock" className="text-[20px]" />
             <span>
               Bạn không tự sửa tên và MSSV được, hãy gửi yêu cầu để tụi mình sửa giúp nhé.{' '}
-              <button type="button" className="font-extrabold text-apc-blue underline" onClick={() => setAsking(true)}>
+              <button type="button" className="tap font-extrabold text-apc-blue underline" onClick={() => setAsking(true)}>
                 Yêu cầu sửa tên, MSSV
               </button>
             </span>
@@ -329,7 +329,7 @@ function Extra({ open, children }: { open: boolean; children: ReactNode }) {
   const [shown, setShown] = useState(false)
   return (
     <details open={shown || open} onToggle={(event) => setShown(event.currentTarget.open)}>
-      <summary className="w-fit cursor-pointer py-1.5 font-extrabold text-apc-blue">Email liên hệ và lĩnh vực quan tâm</summary>
+      <summary className="min-h-11 w-fit cursor-pointer py-2.5 font-extrabold text-apc-blue">Email liên hệ và lĩnh vực quan tâm</summary>
       <div className="mt-2 grid gap-5">{children}</div>
     </details>
   )

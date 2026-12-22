@@ -41,7 +41,7 @@ export const SkillPills = ({ items }: { items: readonly string[] }) => (
   </ul>
 )
 
-/** Dự án đang tham gia. `linked`: mỗi dòng mở trang dự án trên web. */
+/** Dự án đang tham gia. `linked`: mỗi dòng mở phần nội bộ của dự án, chỉ dùng ở hồ sơ của chính mình. */
 export function ProjectRows({ projects, linked = false }: { projects: readonly MemberProject[]; linked?: boolean }) {
   return (
     <ul className="grid gap-2">
@@ -60,7 +60,7 @@ export function ProjectRows({ projects, linked = false }: { projects: readonly M
         return (
           <li key={project.id}>
             {linked ? (
-              <Link to={`/projects/${project.slug}`} className={`${ROW} hover:bg-apc-blue-pale`}>
+              <Link to={`/portal/projects/${project.id}`} className={`${ROW} hover:bg-apc-blue-pale`}>
                 {content}
               </Link>
             ) : (

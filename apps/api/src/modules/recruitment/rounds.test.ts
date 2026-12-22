@@ -233,6 +233,15 @@ describe('sửa câu hỏi', () => {
 })
 
 describe('danh sách đợt', () => {
+  it('trả các mốc mà tab Báo kết quả cần, không kèm câu hỏi phỏng vấn; chưa đăng nhập thì 401', async () => {
+    const dates = { resultsBy: inDays(15), replyDueAt: inDays(18), firstMeetingAt: inDays(20) }
+    const round = await createRound(dates)
+    const { body } = await call('GET', '/admin/recruitment?pageSize=100', undefined, board)
+    const item = body.items.find(({ id }: { id: string }) => id === round.id)
+    expect(item).toMatchObject(dates)
+    expect(item).not.toHaveProperty('interviewQuestions')
+    expect((await call('GET', '/admin/recruitment', undefined, null)).status).toBe(401)
+  })
   it('lọc theo năm học và trạng thái, trưởng ban vẫn chỉ thấy đợt có đơn vào ban mình', async () => {
     const mine = await createRound()
     const other = await createRound()

@@ -16,17 +16,18 @@ import { api } from '../../../../lib/api'
 import { formatDate } from '../../../../lib/format'
 import { copyText } from '../../../../lib/zalo'
 import { shortName, vnDate } from '../../accounts/accountTypes'
+import { phoneText } from '../../../portal/members/types'
 import { ContactForm } from './ContactForm'
 import { type ContactDetail, inviteText, keeperLine, personLine, recentDay, recentTitle } from './contactText'
 import { InviteButton, ReachButton } from './ReachButton'
 
-function CopyRow({ label, value }: { label: string; value: string | null }) {
+function CopyRow({ label, value, shown = value }: { label: string; value: string | null; /** cách viết trên màn, khi khác giá trị được chép */ shown?: string | null }) {
   const toast = useToast()
   return (
     <div className="flex min-h-[45px] items-center gap-3 border-b border-[#d5dde8]">
       <dt className="w-[86px] shrink-0 text-muted">{label}</dt>
       <dd className="flex min-w-0 flex-1 items-center justify-between gap-2">
-        {value ? <b className="[overflow-wrap:anywhere]">{value}</b> : <span className="text-muted">Chưa có</span>}
+        {value ? <b className="[overflow-wrap:anywhere]">{shown}</b> : <span className="text-muted">Chưa có</span>}
         {value && (
           <Button variant="text" className="shrink-0" onClick={async () => toast((await copyText(value)) ? `Đã chép ${label.toLowerCase()}` : 'Trình duyệt chưa cho chép, bạn bôi đen rồi chép tay giúp nhé.')}>
             <Icon name="content_copy" className="text-[20px]" />
@@ -89,7 +90,7 @@ function ContactBox({ person, onEdit, onReload }: { person: ContactDetail; onEdi
         </p>
       ) : (
         <dl className="mt-2">
-          <CopyRow label="Số Zalo" value={person.phoneNumber} />
+          <CopyRow label="Số Zalo" value={person.phoneNumber} shown={person.phoneNumber && phoneText(person.phoneNumber)} />
           <CopyRow label="Email" value={person.email} />
         </dl>
       )}
@@ -116,7 +117,7 @@ function ContactBox({ person, onEdit, onReload }: { person: ContactDetail; onEdi
         </Section>
       )}
       {inviting && !openRound && <p className="mt-3 text-muted">Hiện chưa có đợt tuyển nào đang nhận đơn, nên tụi mình tạm khóa nút Mời nộp đơn.</p>}
-      {groups.includes('GUEST') && !person.keepsContact && !doNotContact && !person.application && (
+      {groups.includes('GUEST') && !person.userId && !person.keepsContact && !doNotContact && !person.application && (
         <p className="mt-3 text-muted">Bạn ấy chưa trả lời về việc giữ liên hệ. Bạn nhắn hỏi trước, bạn ấy đồng ý thì tụi mình mới mời nộp đơn được.</p>
       )}
 

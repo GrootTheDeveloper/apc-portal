@@ -43,6 +43,16 @@ async function loadCandidates(subjects: readonly Subject[], client: Client) {
   })
 }
 
+/**
+ * Người nhắn Zalo thường chỉ để lại số, còn lượt giữ chỗ có khi chỉ có email. Lấy thêm email trong đơn và lượt đã khớp, mỗi
+ * email một dòng để tìm tiếp; email đã khai đứng đầu.
+ */
+async function withKnownEmails(subject: Subject, client: Client): Promise<Subject[]> {
+  const { applications, registrations } = (await loadCandidates([subject], client))(subject)
+  const emails = [subject.email, ...applications.map((row) => row.applicantEmail), ...registrations.map((row) => row.guestEmail)].flatMap((email) => (email ? [plain(email)] : []))
+  return emails.length > 0 ? [...new Set(emails)].map((email) => ({ ...subject, email })) : [subject]
+}
+
 /** Mỗi người là ai với CLB, để danh sách yêu cầu ghi dưới tên; `null` khi chưa thấy dữ liệu nào. */
 export async function describeSubjects(subjects: readonly Subject[]) {
   if (subjects.length === 0) return () => null
@@ -55,6 +65,8 @@ export async function describeSubjects(subjects: readonly Subject[]) {
   }
 }
 
+const findAllContacts = async (people: readonly Subject[], client: Client) => [...new Set((await Promise.all(people.map((person) => findContacts(person, client)))).flat())]
+
 /** Liên hệ của người ngoài, kèm những dòng đã gộp vào nhau. Người có tài khoản đi theo hồ sơ thành viên. */
 export async function findContacts(subject: Subject, client: Client = db) {
   const rows = await client.contact.findMany({
@@ -62,8 +74,15 @@ export async function findContacts(subject: Subject, client: Client = db) {
     select: { id: true, fullName: true, email: true, otherEmails: true, phoneNumber: true, mergedIntoId: true },
   })
   const mine = rows.filter((row) => belongsTo(subject, { name: row.fullName, emails: [row.email, ...row.otherEmails], phone: row.phoneNumber }))
-  const roots = mine.map((row) => row.mergedIntoId ?? row.id)
-  const family = await client.contact.findMany({ where: { userId: null, OR: [{ id: { in: roots } }, { mergedIntoId: { in: roots } }] }, select: { id: true } })
+  // Có hồ sơ gộp nhiều lần nên tìm tiếp tới khi không thấy dòng nào mới.
+  const links = new Set(mine.flatMap((row) => [row.id, row.mergedIntoId ?? row.id]))
+  let family: { id: string; mergedIntoId: string | null }[] = []
+  for (let seen = -1; seen < links.size; ) {
+    seen = links.size
+    const ids = [...links]
+    family = await client.contact.findMany({ where: { userId: null, OR: [{ id: { in: ids } }, { mergedIntoId: { in: ids } }] }, select: { id: true, mergedIntoId: true } })
+    for (const row of family) links.add(row.id).add(row.mergedIntoId ?? row.id)
+  }
   return family.map(({ id }) => id)
 }
 
@@ -74,10 +93,12 @@ export async function findReminders({ name, phone }: Subject, client: Client = d
 }
 
 export async function findOutsiderRecords(subject: Subject, client: Client = db) {
-  const pick = await loadCandidates([subject], client)
-  const { applications, registrations } = pick(subject)
+  const people = await withKnownEmails(subject, client)
+  const matches = people.map(await loadCandidates(people, client))
+  const applications = [...new Set(matches.flatMap((match) => match.applications))]
+  const registrations = [...new Set(matches.flatMap((match) => match.registrations))]
   const [contacts, reminders, inviteRows] = await Promise.all([
-    findContacts(subject, client),
+    findAllContacts(people, client),
     findReminders(subject, client),
     subject.phone ? client.recruitmentInvite.findMany({ where: { fullName: same(subject.name) }, select: { id: true, phoneNumber: true } }) : [],
   ])
@@ -88,12 +109,14 @@ export async function findOutsiderRecords(subject: Subject, client: Client = db)
     reminders,
     invites: inviteRows.filter((row) => cleanPhone(row.phoneNumber) === subject.phone).map(({ id }) => id),
   }
+  const emails = emailsOf(people)
   const [deliveries, certificates] = await Promise.all([
-    client.notificationDelivery.count({ where: await deliveryWhere(subject, ids, client) }),
+    client.notificationDelivery.count({ where: await deliveryWhere(emails, ids, client) }),
     client.certificate.count({ where: { registrationId: { in: ids.registrations }, revokedAt: null } }),
   ])
   return {
     ids,
+    emails,
     found: {
       applications: applications.length,
       registrations: registrations.length,
@@ -109,14 +132,14 @@ export async function findOutsiderRecords(subject: Subject, client: Client = db)
 }
 export type Found = Awaited<ReturnType<typeof findOutsiderRecords>>['found']
 
-async function deliveryWhere({ email }: Subject, ids: OutsiderIds, client: Client): Promise<Prisma.NotificationDeliveryWhereInput> {
+async function deliveryWhere(emails: string[], ids: OutsiderIds, client: Client): Promise<Prisma.NotificationDeliveryWhereInput> {
   const interviews = await client.interview.findMany({ where: { applicationId: { in: ids.applications } }, select: { id: true } })
   return {
     OR: [
       { refType: 'APPLICATION', refId: { in: ids.applications } },
       { refType: 'INTERVIEW', refId: { in: interviews.map(({ id }) => id) } },
       { refType: 'EVENT_REGISTRATION', refId: { in: ids.registrations } },
-      ...(email ? [{ recipient: same(email) }] : []),
+      { recipient: { in: emails } },
     ],
   }
 }
@@ -137,7 +160,7 @@ export function foundText(found: Found) {
 
 /** Xóa phần nhận ra được người ở mọi chỗ tìm thấy, trong transaction của yêu cầu. Trả số lượng đã xử lý. */
 export async function eraseOutsider(tx: Client, subject: Subject): Promise<Found> {
-  const { ids, found, isMember } = await findOutsiderRecords(subject, tx)
+  const { ids, emails, found, isMember } = await findOutsiderRecords(subject, tx)
   if (isMember) throw conflict('Bạn ấy đã là thành viên nên dữ liệu nằm trong hồ sơ. Bạn nhờ bạn ấy gửi yêu cầu ở trang Quyền riêng tư giúp tụi mình nhé.')
   const now = new Date()
 
@@ -146,9 +169,11 @@ export async function eraseOutsider(tx: Client, subject: Subject): Promise<Found
   const openIds = open.map(({ id }) => id)
   await tx.membershipApplication.updateMany({ where: { id: { in: openIds } }, data: { status: 'WITHDRAWN' } })
   await tx.applicationStatusHistory.createMany({ data: open.map(({ id, status }) => ({ applicationId: id, fromStatus: status, toStatus: 'WITHDRAWN' as const })) })
+  // Đơn đã nhận mà chưa có tài khoản thì coi như không vào, để không ai tạo tài khoản từ đơn trống.
+  await tx.membershipApplication.updateMany({ where: { id: { in: ids.applications }, status: 'ACCEPTED' }, data: { offerReply: 'DECLINE', offerRepliedAt: now } })
   await tx.interview.updateMany({ where: { applicationId: { in: ids.applications }, status: 'SCHEDULED', startAt: { gt: now } }, data: { status: 'CANCELLED' } })
 
-  await tx.notificationDelivery.deleteMany({ where: await deliveryWhere(subject, ids, tx) })
+  await tx.notificationDelivery.deleteMany({ where: await deliveryWhere(emails, ids, tx) })
   await anonymizeApplications(tx, ids.applications)
   await anonymizeGuestRegistrations(tx, ids.registrations)
   await tx.contact.updateMany({
@@ -185,12 +210,15 @@ export async function eraseOutsider(tx: Client, subject: Subject): Promise<Found
 /** Gắn nhãn đừng liên hệ. Chưa có trong danh sách liên hệ thì thêm một dòng để lần sau còn biết mà tránh. */
 export async function stopContacting(tx: Client, subject: Subject, account: { id: string } | null) {
   const now = new Date()
-  const listed = await tx.contact.findMany({ where: { OR: [...(account ? [{ userId: account.id }] : []), ...(subject.email ? [{ email: subject.email }] : [])] }, select: { id: true } })
-  const ids = [...listed.map(({ id }) => id), ...(await findContacts(subject, tx))]
+  // Danh sách khách ghép theo email, nên chỉ có số Zalo thì phải gắn nhãn kèm email đã tìm ra.
+  const people = await withKnownEmails(subject, tx)
+  const [email = null, ...otherEmails] = emailsOf(people)
+  const listed = await tx.contact.findMany({ where: { OR: [...(account ? [{ userId: account.id }] : []), { email: { in: emailsOf(people) } }] }, select: { id: true } })
+  const ids = [...listed.map(({ id }) => id), ...(await findAllContacts(people, tx))]
   if (ids.length > 0) await tx.contact.updateMany({ where: { id: { in: ids } }, data: { doNotContactAt: now } })
   else
     await tx.contact.create({
-      data: { fullName: subject.name, doNotContactAt: now, ...(account ? { groups: ['ALUMNI'], userId: account.id } : { groups: ['GUEST'], email: subject.email, phoneNumber: subject.phone }) },
+      data: { fullName: subject.name, doNotContactAt: now, ...(account ? { groups: ['ALUMNI'], userId: account.id } : { groups: ['GUEST'], email, otherEmails, phoneNumber: subject.phone }) },
     })
   await tx.recruitmentReminder.deleteMany({ where: { id: { in: await findReminders(subject, tx) } } })
 }

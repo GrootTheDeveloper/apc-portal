@@ -154,6 +154,7 @@ describe('khách xem', () => {
 
     const { items } = (await call(null, 'GET', '/public/members/featured')).json<{ items: (Face & { isBoard: boolean })[] }>()
     expect(items.length).toBeLessThanOrEqual(5)
+    for (const url of ['/public/members', '/public/members/featured']) expect((await call(null, 'GET', url)).headers['x-ratelimit-limit']).toBe('300')
     const flags = items.map((face) => face.isBoard)
     expect(flags.lastIndexOf(true)).toBe(flags.filter(Boolean).length - 1)
   })
@@ -175,6 +176,12 @@ describe('khách xem', () => {
 
     await revoke(users.me.id, 'PUBLIC_PROFILE')
     expect((await lookup(`me-${tag}`)).json()).toMatchObject({ cohort: null, quote: null, skills: [], projects: [], doneItems: [] })
+
+    // Người đã rời CLB thì không hiện, dù lời đồng ý còn đó.
+    await db.user.update({ where: { id: users.head.id }, data: { memberStatus: 'LEFT' } })
+    expect((await lookup(`head-${tag}`)).statusCode).toBe(404)
+    expect((await myDepartment()).items.some((face) => face.shareCode === `head-${tag}`)).toBe(false)
+    await db.user.update({ where: { id: users.head.id }, data: { memberStatus: 'ACTIVE' } })
 
     const wrong = await lookup('khong-co-ma')
     expect(wrong.statusCode).toBe(404)

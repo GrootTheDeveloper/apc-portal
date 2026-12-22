@@ -13,14 +13,13 @@ import { YearSelect } from '../../../components/YearSelect'
 import { useApi } from '../../../hooks/useApi'
 import { useAuth } from '../../../hooks/useAuth'
 import { useSchoolYear } from '../../../hooks/useSchoolYear'
-import { hasRole } from '../../../lib/auth'
 import { yearLabel } from '../../../lib/clubYear'
 import { eventIcon } from '../../../lib/eventVisual'
 import { formatDayMonth } from '../../../lib/format'
 import { ADMIN_MENU, hasPage } from '../../../lib/menu'
 import { daysUntil } from '../../../lib/vnTime'
 import { EVENT_TYPES } from '../../events/types'
-import { departmentText, midSentence, momentLabel, restoreDaysLeft, sublineText, type Tone } from './eventText'
+import { canDecide, departmentText, midSentence, momentLabel, restoreDaysLeft, sublineText, type Tone } from './eventText'
 import { PublishedDialog, RestoreConfirm } from './EventDialogs'
 import { type AdminEvent, type AdminEventPage, type AdminEventRow, CONTEST_TYPE, type EventView, PAPER_LABELS } from './types'
 
@@ -53,6 +52,9 @@ const EMPTY: Record<EventView, string> = {
   cancelled: 'Chưa hủy buổi nào',
   archived: 'Chưa có buổi nào được lưu trữ',
 }
+
+/** Bản nháp, hoặc buổi đã công bố mà chưa diễn ra xong; đang hoãn cũng là chưa diễn ra. */
+const isAhead = ({ status, postponedAt, endAt }: AdminEventRow) => status === 'DRAFT' || (status === 'PUBLISHED' && (postponedAt !== null || new Date(endAt) >= new Date()))
 
 /** PAGE-MGT-EVT-01: danh sách sự kiện. Ban Chủ nhiệm thấy cả CLB, quản lý ban chỉ thấy ban mình (API tự thu hẹp phạm vi). */
 export function AdminEventListPage() {
@@ -93,7 +95,7 @@ export function AdminEventListPage() {
 
   const filtered = !!q || !!type
   // Theo tình trạng của từng buổi, không theo mục đang chọn: lúc chờ tải mục mới, dữ liệu cũ còn hiện một nhịp.
-  const cards = events.filter((event) => event.status === 'DRAFT' || (event.status === 'PUBLISHED' && momentLabel(event).text !== 'Đã xong'))
+  const cards = events.filter(isAhead)
   const rows = events.filter((event) => !cards.includes(event))
 
   return (
@@ -254,7 +256,7 @@ function EventLine({ event, onRestore }: { event: AdminEventRow; onRestore: () =
   const { user } = useAuth()
   const cancelled = event.status === 'CANCELLED'
   const daysLeft = restoreDaysLeft(event)
-  const canRestore = daysLeft !== null && (hasRole(user, 'BOARD') || event.audience === 'DEPARTMENT')
+  const canRestore = daysLeft !== null && canDecide(user, event)
   const missing = event.missingPapers
   const reason = event.cancelReason ? ` vì ${midSentence(event.cancelReason.replace(/\.$/, ''))}` : ''
   return (
@@ -287,7 +289,8 @@ function EventLine({ event, onRestore }: { event: AdminEventRow; onRestore: () =
             <span className="sr-only"> {event.title}</span>
           </Button>
         )}
-        {!cancelled && missing.length > 0 && hasPage(ADMIN_MENU, '/admin/events/:id/prep') && (
+        {/* Buổi đã lưu trữ thì tab Chuẩn bị chỉ để xem. */}
+        {!cancelled && event.status !== 'ARCHIVED' && missing.length > 0 && hasPage(ADMIN_MENU, '/admin/events/:id/prep') && (
           <Link to={`/admin/events/${event.id}/prep`} className={buttonClass('blue')}>
             <Icon name="upload" className="text-[20px]" />
             Bổ sung giấy

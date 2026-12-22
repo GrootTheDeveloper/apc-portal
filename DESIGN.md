@@ -12,8 +12,8 @@ colors:
   blue-deep: "#0F52A0"
   blue-pale: "#DCEAFB"    # tinted placeholder, hover on soft pills
   gold: "#F0A202"         # accent: News field, highlighted words on navy
-  gold-deep: "#B87A00"    # gold text on white, keycap edge of light buttons
-  gold-soft: "#FFD36B"    # comment labels and accents on navy/red
+  gold-deep: "#B87A00"    # keycap edge of light buttons, icons on white
+  gold-soft: "#FFD36B"    # comment labels and accents on navy
   gold-pale: "#FCEACA"
   ink: "#081F3D"          # all text on white, navy fields, rules
   paper: "#FFFFFF"        # page background, text on red/blue/navy
@@ -99,14 +99,14 @@ The APC logo hides three letters: the red **flame** is the A, the flame together
 |---|---|---|---|---|
 | white `paper` | `ink` | `blue` (or `red`) | `red` | `primary` / `outline` |
 | navy `ink` | `paper` | `gold-soft` | `gold` | `primary` or `light` |
-| `red` | `paper` | `paper/85` | `gold-soft` | `light` |
-| `blue` | `paper` | `paper/85` | `gold-soft` | `light` |
+| `red` | `paper` | `paper` or `gold-pale` | `gold-soft` (24px up) | `light` |
+| `blue` | `paper` | `paper` or `gold-pale` | `gold-soft` (24px up) | `light` |
 | `gold` | `ink` | `ink/75` | — | `outline` |
 | `soft` | `ink` | `blue` | `red` | `primary` / `outline` |
 
 Rules:
 - Running text is `ink` (or `paper` on dark fields) at 16px or more. `muted` is only for secondary text: meta, captions, card descriptions.
-- Never white text on gold; never gold text on white (use `gold-deep`).
+- Never white text on gold; never gold text on white (use `#8A5B00`; `gold-deep` is too light for text).
 - Red is the action colour: at most one red button per screen.
 - The pale tints (`red-pale`, `blue-pale`, `gold-pale`) are only for placeholders in long grids, where many solid fields side by side would shout.
 - Tokens live in two places that must match: CSS variables in `apps/web/src/index.css` and Tailwind colours in `apps/web/tailwind.config.cjs` (`apc-red`, `apc-blue`, `apc-gold`, `apc-*-deep|pale|soft`, `ink`, `paper`, `soft`, `muted`).
@@ -165,7 +165,7 @@ Forms: inputs are white with a 2px ink inset border; focus switches to a blue bo
 ## 7. Imagery
 
 - Photos live in `/assets/home/photos/` (club life: workshop, training, tech talk, hackathon, award, contest, demo day, teamwork, hero). They are 3D scenes of the three APC mascots (Lửa đỏ, Nắng vàng, Sóng xanh) in one style: same model sheets, blue sky or night sky, saturated colours, a different expression for each mascot. Real photos of members need their consent. Events without a cover use the photo for their type (`eventPhoto()` in `lib/eventVisual.ts`); finished or cancelled events show it in greyscale.
-- Real product screenshots for projects; a project without one shows a soft box with its folder as a shell line, not a fake screenshot.
+- Real product screenshots for projects; a project without one shows a mascot on a flat logo colour, picked by its stage (`STAGES` in `lib/project.ts`), not a fake screenshot. The home page still uses the shell line.
 - News without a cover shows a mascot on a flat logo colour (`<NewsCover>`), picked from the slug so a post always keeps the same one. The home page still uses a flat tinted block with one Material Symbol, except for the newest post.
 - Event types have a 3D object icon (`eventIcon()` in `lib/eventVisual.ts`). People without a photo, or without consent to show it, get a mascot.
 - No gradient placeholders, no stock icons as decoration, no stickers.
@@ -279,11 +279,13 @@ Dùng được cả trong hộp thoại và dòng bảng: `invalid` khi còn thi
 Việc còn phải lo (sắp tới, nháp) thì đừng giấu theo năm: tháng 8 đã phải thấy buổi của tháng 9. Mục đó dùng `<YearSelect anyYear />` và chỉ gửi `year` khi URL có `?year=`.
 Trang giữ năm ở nơi khác thì truyền `value`, `onChange`; `options` là danh sách năm kèm tình trạng, ví dụ "đã chốt".
 
-**`lib/clubYear.ts`** (web và API giống nhau): năm học từ 01/09 dùng cho sự kiện, bài, tài liệu, số liệu, giấy; nhiệm kỳ từ 01/11 dùng cho vai, Ban Chủ nhiệm, bàn giao. Khoảng là `[from, to)`.
+**`lib/clubYear.ts`** (bản của web chỉ có phần năm học cho ô chọn; khoảng năm và nhiệm kỳ do API tính): năm học từ 01/09 dùng cho sự kiện, bài, tài liệu, số liệu, giấy; nhiệm kỳ từ 01/11 dùng cho vai, Ban Chủ nhiệm, bàn giao. Khoảng là `[from, to)`.
 `schoolYearOf(date)` · `termYearOf(date)` · `const { from, to } = schoolYearRange(2026)` · `where: { startAt: { gte: from, lt: to } }`
 
 **`useSelection` + `SelectBar`**: đánh dấu nhiều dòng rồi làm một việc. Đặt sau bảng, chỉ vẽ khi có dòng được chọn. Chạy lần lượt từng dòng: lỗi chung (sai ô, mất mạng) thì dừng và giữ dấu các dòng chưa chạy bằng `selection.set(ids)`; dòng bị 409 thì bỏ dấu và nêu tên, để người dùng xem lại rồi mới chọn. Mẫu: `members/list/MoveDepartmentDialog.tsx`.
 `const selection = useSelection(items.map((item) => item.id))` · `<SelectBar label={`Đang chọn ${n} bạn`} onClear={selection.clear}><Button variant="blue">Đổi ban</Button></SelectBar>`
+
+**Đang mở trang khác** (`RouteProgress`, đặt sẵn một lần ở `routes.tsx`): vạch đỏ chạy ở mép trên khi mã của trang tải quá 150ms. Trang không tự thêm. Mã của trang tải hỏng thì `RouteErrorBoundary` tự tải lại một lần, hoặc báo rớt mạng rồi tự mở tiếp khi có mạng.
 
 **`StickyAction`**: nút chính của màn điện thoại, dính đáy, tự nằm trên thanh menu dưới của khu thành viên. `ListHead action` đã bọc sẵn.
 `<StickyAction><Button>Giữ chỗ</Button></StickyAction>`

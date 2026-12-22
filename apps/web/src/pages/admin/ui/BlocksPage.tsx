@@ -3,6 +3,7 @@ import { useSearchParams } from 'react-router-dom'
 
 import { ActionMenu } from '../../../components/ActionMenu'
 import { AdminModal, ModalCloseButton } from '../../../components/AdminModal'
+import { AreaSwitch } from '../../../components/AreaSwitch'
 import { AsyncState } from '../../../components/AsyncState'
 import { Button } from '../../../components/Button'
 import { pillClass } from '../../../components/buttonClass'
@@ -12,9 +13,11 @@ import { DeniedState } from '../../../components/DeniedState'
 import { FieldError } from '../../../components/FieldError'
 import { FileUpload } from '../../../components/FileUpload'
 import { inputClass, labelClass } from '../../../components/formClass'
+import { Icon } from '../../../components/Icon'
 import { ListHead } from '../../../components/ListHead'
 import { MascotState } from '../../../components/MascotState'
 import { PublishBar } from '../../../components/PublishBar'
+import { RecordHead } from '../../../components/Record'
 import { SearchField } from '../../../components/SearchField'
 import { SelectBar } from '../../../components/SelectBar'
 import { Skeleton } from '../../../components/Skeleton'
@@ -123,7 +126,7 @@ function Composer() {
 export function BlocksPage() {
   const toast = useToast()
   const [params, setParams] = useSearchParams()
-  const [dialog, setDialog] = useState<'form' | 'cancel' | null>(null)
+  const [dialog, setDialog] = useState<'form' | 'long' | 'cancel' | null>(null)
   const [on, setOn] = useState(true)
   const [name, setName] = useState('')
   const q = params.get('q') ?? ''
@@ -156,7 +159,12 @@ export function BlocksPage() {
         }
         extra={<YearSelect />}
         more={<ActionMenu compact label="Việc khác với danh sách" items={[{ label: 'Tải danh sách', icon: 'download', onClick: () => toast('Đã tải danh sách') }]} />}
-        action={<Button onClick={() => setDialog('form')}>Thêm đơn</Button>}
+        action={
+          <Button onClick={() => setDialog('form')}>
+            <Icon name="add" className="text-[20px]" />
+            Thêm đơn
+          </Button>
+        }
       >
         <SearchField
           label="Tìm theo tên"
@@ -196,10 +204,18 @@ export function BlocksPage() {
             <Button variant="blue">Nhắn bạn ấy</Button>
             <Button variant="outline">Tải danh sách</Button>
             <Button variant="text">Xem tất cả</Button>
-            <Button variant="danger" onClick={() => setDialog('cancel')}>
-              Hủy buổi
-            </Button>
+            <Button variant="danger">Khóa tài khoản</Button>
           </div>
+        </Block>
+        <Block title="Hộp dài trên màn thấp">
+          <Button variant="outline" onClick={() => setDialog('long')}>
+            Mở hộp dài
+          </Button>
+        </Block>
+        <Block title="Hỏi lại trước khi làm">
+          <Button variant="danger" onClick={() => setDialog('cancel')}>
+            Hủy buổi
+          </Button>
         </Block>
         <Block title="Làm xong">
           <div className="flex flex-wrap gap-2">
@@ -207,16 +223,6 @@ export function BlocksPage() {
               Cất bài
             </Button>
           </div>
-        </Block>
-        <Block title="Nút Thao tác">
-          <ActionMenu
-            label="Thao tác"
-            items={[
-              { label: 'Sửa thông tin', icon: 'edit', onClick: () => setDialog('form') },
-              { label: 'Xem trang chủ', icon: 'open_in_new', to: '/' },
-              { label: 'Hủy buổi', icon: 'event_busy', danger: true, onClick: () => setDialog('cancel') },
-            ]}
-          />
         </Block>
         <Block title="Điền sai">
           <Wrong />
@@ -230,15 +236,42 @@ export function BlocksPage() {
           </AsyncState>
         </Block>
         <Block title="Chưa có gì">
-          <MascotState kind="empty" title="Chưa có đơn nào" text="Bạn chép link nộp đơn rồi gửi vào Zalo cho mọi người nhé." action={<Button>Chép link nộp đơn</Button>} />
+          <MascotState
+            kind="empty"
+            title="Chưa có đơn nào"
+            text="Bạn chép link nộp đơn rồi gửi vào Zalo cho mọi người nhé."
+            action={
+              <Button>
+                <Icon name="link" className="text-[20px]" />
+                Chép link nộp đơn
+              </Button>
+            }
+          />
         </Block>
         <Block title="Tìm không ra">
           <AsyncState loading={false} empty filtered emptyText="Không thấy ai tên “Hân”" emptyNote="Bạn đang lọc trong ban Chuyên môn." emptyAction={<Button variant="blue">Tìm trong cả CLB</Button>}>
             {null}
           </AsyncState>
         </Block>
-        <Block title="Hết việc">
-          <MascotState kind="rest" title="Hôm nay hết việc rồi" text="Bạn nghỉ ngơi nhé." />
+        <Block title="Không vào được">
+          <DeniedState roles={['BOARD']} />
+        </Block>
+        <Block title="Tải ảnh lên">
+          <FileUpload purpose="CONTENT_IMAGE" onUploaded={noop} />
+        </Block>
+        <Block title="Một tài khoản, hai khu">
+          <AreaSwitch current="admin" />
+        </Block>
+        <Block title="Tin cho Zalo">
+          <div className="grid gap-3">
+            <CopyMessage text="Tối nay 18:30 có Tech talk ở Phòng 502, mời cả nhà tới nghe nhé." />
+            <div>
+              <ZaloButton phone="0900 000 180" text="Chào Long, tụi mình mời bạn phỏng vấn." />
+            </div>
+          </div>
+        </Block>
+        <Block title="Thử nhiều lần quá">
+          <WaitState seconds={870} text="Bạn gõ sai mật khẩu 5 lần rồi." />
         </Block>
         <Block title="Rớt mạng hẳn">
           <AsyncState loading={false} error={new ApiError(0, 'network', '')} empty={false} onRetry={noop}>
@@ -255,31 +288,33 @@ export function BlocksPage() {
             {null}
           </AsyncState>
         </Block>
-        <Block title="Không vào được">
-          <DeniedState roles={['BOARD']} />
+        <Block title="Hết việc">
+          <MascotState kind="rest" title="Hôm nay hết việc rồi" text="Bạn nghỉ ngơi nhé." />
         </Block>
-        <Block title="Thử nhiều lần quá">
-          <WaitState seconds={870} text="Bạn gõ sai mật khẩu 5 lần rồi." />
+        <Block title="Đầu trang hồ sơ">
+          <RecordHead title="Workshop Git" sub="Thứ Sáu 25/12, 19:00, Phòng 502">
+            <Button variant="blue">
+              <Icon name="how_to_reg" className="text-[20px]" />
+              Điểm danh
+            </Button>
+            <ActionMenu
+              label="Thao tác"
+              items={[
+                { label: 'Sửa thông tin', icon: 'edit', onClick: () => setDialog('form') },
+                { label: 'Xem trang chủ', icon: 'open_in_new', to: '/' },
+                { label: 'Hủy buổi', icon: 'event_busy', danger: true, onClick: () => setDialog('cancel') },
+              ]}
+            />
+          </RecordHead>
+        </Block>
+        <Block title="Công tắc">
+          <Switch label="Đưa thẻ tin lên Bảng tin" checked={on} onChange={setOn} />
+          <Switch label="Chia sẻ số Zalo" note="Nếu bạn tắt mục này, chỉ Ban Chủ nhiệm mới thấy số của bạn." checked={on} onChange={setOn} />
         </Block>
         <Block title="Chỗ nhúng nhỏ">
           <AsyncState compact loading={false} empty emptyText="Không thấy ai tên “Hân”">
             {null}
           </AsyncState>
-        </Block>
-        <Block title="Tải ảnh lên">
-          <FileUpload purpose="CONTENT_IMAGE" onUploaded={noop} />
-        </Block>
-        <Block title="Tin cho Zalo">
-          <div className="grid gap-3">
-            <CopyMessage text="Tối nay 18:30 có Tech talk ở Phòng 502, mời cả nhà tới nghe nhé." />
-            <div>
-              <ZaloButton phone="0900 000 180" text="Chào Long, tụi mình mời bạn phỏng vấn." />
-            </div>
-          </div>
-        </Block>
-        <Block title="Công tắc">
-          <Switch label="Đưa thẻ tin lên Bảng tin" checked={on} onChange={setOn} />
-          <Switch label="Chia sẻ số Zalo" note="Nếu bạn tắt mục này, chỉ Ban Chủ nhiệm mới thấy số của bạn." checked={on} onChange={setOn} />
         </Block>
       </div>
 
@@ -311,6 +346,29 @@ export function BlocksPage() {
             <div className="admin-actions">
               <ModalCloseButton>Quay lại</ModalCloseButton>
               <Button type="submit">Lưu</Button>
+            </div>
+          </form>
+        </AdminModal>
+      )}
+      {dialog === 'long' && (
+        <AdminModal narrow title="Tạo sự kiện" onClose={() => setDialog(null)}>
+          <form
+            onSubmit={(event) => {
+              event.preventDefault()
+              setDialog(null)
+            }}
+          >
+            <div className="admin-form pb-3">
+              {Array.from({ length: 12 }, (_, index) => (
+                <label key={index} className={labelClass}>
+                  Ô thứ {index + 1}
+                  <input className={inputClass} />
+                </label>
+              ))}
+            </div>
+            <div className="admin-actions">
+              <ModalCloseButton>Quay lại</ModalCloseButton>
+              <Button type="submit">Tạo sự kiện</Button>
             </div>
           </form>
         </AdminModal>

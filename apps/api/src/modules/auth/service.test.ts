@@ -80,6 +80,7 @@ describe('loadAuthUser', () => {
         { role: 'MEMBER', departmentId: deptA.id },
         { role: 'DEPARTMENT_MANAGER', departmentId: deptA.id, departmentCode: deptA.code },
       ],
+      pendingTwoFactor: true, // BOARD chờ bật 2 lớp
     })
   })
 
@@ -112,7 +113,12 @@ describe('loadAuthUser', () => {
     for (const user of [board, tech]) {
       const unverified = await loadAuthUser(user.id, { twoFactorVerified: false }, now)
       expect(unverified?.roles.map((grant) => grant.role)).toEqual(['MEMBER'])
+      expect(unverified?.pendingTwoFactor).toBe(true)
     }
+    // Đã bật 2 lớp: phiên chưa nhập mã thì còn thiếu bước, nhập rồi thì hết.
+    await db.user.update({ where: { id: board.id }, data: { totpEnabledAt: now } })
+    expect((await loadAuthUser(board.id, { twoFactorVerified: false }, now))?.pendingTwoFactor).toBe(true)
+    expect(await loadAuthUser(board.id, VERIFIED, now)).not.toHaveProperty('pendingTwoFactor')
     expect((await loadAuthUser(board.id, VERIFIED, now))?.roles.map((grant) => grant.role)).toEqual(['MEMBER', 'BOARD'])
     expect((await loadAuthUser(tech.id, VERIFIED, now))?.roles.map((grant) => grant.role)).toEqual([
       'MEMBER',

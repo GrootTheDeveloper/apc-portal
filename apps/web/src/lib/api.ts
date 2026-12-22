@@ -91,9 +91,12 @@ export async function api<T = unknown>(path: string, { method, body, headers }: 
     new ApiError(
       0,
       'timeout',
-      init.method === 'GET'
-        ? 'Máy chủ phản hồi lâu quá. Bạn kiểm tra mạng rồi thử lại nhé.'
-        : 'Máy chủ phản hồi lâu quá nên tụi mình chưa chắc việc này đã xong. Bạn tải lại trang để xem trước khi làm lại nhé.',
+      // Có khóa chống trùng thì gửi lại là an toàn; tải lại trang chỉ làm mất chữ đang điền.
+      new Headers(headers).has('idempotency-key')
+        ? 'Máy chủ phản hồi lâu quá. Bạn cứ bấm gửi lại nhé, đơn của bạn không bị trùng đâu.'
+        : isWrite(init.method, path)
+          ? 'Máy chủ phản hồi lâu quá nên tụi mình chưa chắc việc này đã xong. Bạn tải lại trang để xem trước khi làm lại nhé.'
+          : 'Máy chủ phản hồi lâu quá. Bạn kiểm tra mạng rồi thử lại nhé.',
     )
 
   let response: Response

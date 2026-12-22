@@ -53,7 +53,7 @@ function Profile({ member }: { member: DirectoryProfile }) {
           <h1 className="font-display text-[34px] font-extrabold leading-[1.05] [overflow-wrap:anywhere] max-sm:text-[28px]">{member.fullName}</h1>
           <p className="text-[17px] font-extrabold text-apc-gold-soft">{memberTitle(member)}</p>
           {jobUrl && (
-            <a href={jobUrl} target="_blank" rel="noreferrer" className="inline-flex min-h-8 items-center font-extrabold underline">
+            <a href={jobUrl} target="_blank" rel="noreferrer" className="tap inline-flex min-h-8 items-center font-extrabold underline">
               Mô tả công việc
             </a>
           )}

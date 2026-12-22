@@ -190,6 +190,7 @@ describe('T4 - Phân quyền quản trị thông tin APC', () => {
       ['PATCH', `/admin/organization/departments/${deptActive1}`],
       ['GET', '/admin/organization/featured-content'],
       ['PUT', '/admin/organization/featured-content'],
+      ['POST', '/admin/organization/featured-content/preview'],
     ]
     for (const [method, url] of routes) {
       const send = (user: UserKey | null) =>
@@ -287,6 +288,35 @@ describe('Năm bắt đầu, văn phòng, người phụ trách dữ liệu', ()
     expect((await put('board', '/admin/organization/profile', { ...base, foundedYear: 99 })).statusCode).toBe(422)
     const res = await put('board', '/admin/organization/profile', { ...base, privacyContacts: [{ userId: 'khong-ton-tai', label: 'Người phụ trách' }] })
     expect(res.statusCode).toBe(422)
+  })
+
+  it('người phụ trách tạm nghỉ không làm kẹt các ô khác; chọn mới người tạm nghỉ thì vẫn 422; nhật ký ghi ai thay ai', async () => {
+    const url = '/admin/organization/profile'
+    const owner = [{ userId: users.member.id, label: 'Người phụ trách' }]
+    const next = [{ userId: users.manager.id, label: 'Người phụ trách' }]
+    await put('board', url, { ...base, privacyContacts: owner })
+    await db.user.update({ where: { id: users.member.id }, data: { memberStatus: 'PAUSED' } })
+    try {
+      expect((await put('board', url, { ...base, description: 'Mô tả khác', privacyContacts: owner })).statusCode).toBe(200)
+      expect((await put('board', url, { ...base, privacyContacts: next })).statusCode).toBe(200)
+      const log = await db.auditLog.findFirstOrThrow({ where: { action: AUDIT_ACTIONS.ORG_UPDATE_INFO, actorId: users.board.id }, orderBy: { createdAt: 'desc' } })
+      expect(log.metadata).toMatchObject({ privacyContacts: { before: owner, after: next } })
+      expect((await put('board', url, { ...base, privacyContacts: owner })).statusCode).toBe(422)
+    } finally {
+      await db.user.update({ where: { id: users.member.id }, data: { memberStatus: 'ACTIVE' } })
+    }
+  })
+
+  it('hai người cùng sửa: người lưu sau dựa trên bản cũ nhận 409, bản của người trước còn nguyên', async () => {
+    const url = '/admin/organization/profile'
+    const { updatedAt } = (await get('board', url)).json()
+    const first = await put('board', url, { ...base, description: 'Bản của người trước', updatedAt })
+    expect(first.statusCode).toBe(200)
+    const late = await put('board', url, { ...base, description: 'Bản của người sau', updatedAt })
+    expect(late.statusCode).toBe(409)
+    expect((await get('board', url)).json().description).toBe('Bản của người trước')
+    // Lưu tiếp bằng mốc vừa nhận thì được.
+    expect((await put('board', url, { ...base, updatedAt: first.json().updatedAt })).statusCode).toBe(200)
   })
 
   it('dòng "Hợp với bạn" của ban hiện ở /public/about', async () => {
@@ -548,7 +578,12 @@ describe('T4 - API GET /public/home & QĐ-4, BR-11', () => {
   })
 
   it('sự kiện kèm sức chứa và số chỗ đã giữ, không tính lượt đã hủy, không lộ phần nội bộ', async () => {
-    await db.event.update({ where: { id: event1Id }, data: { capacity: 10, groupUrl: 'https://zalo.me/g/noi-bo' } })
+    const registrationOpensAt = new Date(Date.now() - 3_600_000)
+    const registrationClosesAt = new Date(Date.now() - 60_000)
+    await db.event.update({
+      where: { id: event1Id },
+      data: { capacity: 10, groupUrl: 'https://zalo.me/g/noi-bo', onlineUrl: 'https://meet.test/phong-kin', allowGuestRegistration: true, registrationOpensAt, registrationClosesAt },
+    })
     await put('board', '/admin/organization/featured-content', { postIds: [], eventIds: [event1Id], projectIds: [] })
     await db.eventRegistration.createMany({
       data: [
@@ -557,10 +592,67 @@ describe('T4 - API GET /public/home & QĐ-4, BR-11', () => {
       ],
     })
     const res = await app.inject({ method: 'GET', url: '/public/home' })
-    expect(res.json().events[0]).toMatchObject({ id: event1Id, capacity: 10, registeredCount: 1 })
+    expect(res.json().events[0]).toMatchObject({
+      id: event1Id,
+      capacity: 10,
+      registeredCount: 1,
+      isOnline: true,
+      allowGuestRegistration: true,
+      registrationOpensAt: registrationOpensAt.toISOString(),
+      registrationClosesAt: registrationClosesAt.toISOString(),
+    })
+    expect(res.body).not.toContain('meet.test')
     expect(res.body).not.toContain('zalo.me/g/noi-bo')
     expect(res.json().events[0]).not.toHaveProperty('_count')
     await db.eventRegistration.deleteMany({ where: { eventId: event1Id } })
+  })
+
+  it('sự kiện nổi bật đã qua, tạm hoãn hay đã hủy thì nhường chỗ, và không chọn lại được', async () => {
+    const home = async () => (await app.inject({ method: 'GET', url: '/public/home' })).json().events.map((event: { id: string }) => event.id)
+    const running = await db.event.findUniqueOrThrow({ where: { id: event1Id } })
+    const selection = { postIds: [], eventIds: [event1Id], projectIds: [] }
+    expect((await put('board', '/admin/organization/featured-content', selection)).statusCode).toBe(200)
+    expect((await home())[0]).toBe(event1Id)
+    try {
+      for (const data of [
+        { startAt: new Date(Date.now() - 7_200_000), endAt: new Date(Date.now() - 3_600_000) },
+        { postponedAt: new Date() },
+        { status: 'CANCELLED' as const },
+      ]) {
+        await db.event.update({ where: { id: event1Id }, data })
+        expect(await home()).not.toContain(event1Id)
+        expect((await get('board', '/admin/organization/featured-content')).json().selected.eventIds).toEqual([])
+        expect((await put('board', '/admin/organization/featured-content', selection)).statusCode).toBe(409)
+        await db.event.update({ where: { id: event1Id }, data: { startAt: running.startAt, endAt: running.endAt, postponedAt: null, status: 'PUBLISHED' } })
+      }
+    } finally {
+      await db.event.update({ where: { id: event1Id }, data: { startAt: running.startAt, endAt: running.endAt, postponedAt: null, status: 'PUBLISHED' } })
+    }
+  })
+
+  it('xem trước hiện lựa chọn đang đánh dấu, không lưu gì; mục không công khai thì bỏ qua', async () => {
+    const send = (user: 'board' | 'member', selection: Record<string, unknown>) => post(user, '/admin/organization/featured-content/preview', selection)
+    const other = await db.project.create({
+      data: { title: `Dự án B ${tag}`, slug: `project-b-${tag}`, description: 'Mô tả', status: 'PUBLISHED', publishedAt: new Date(0), order: -9999, createdById: users.board.id },
+    })
+    projectIds.push(other.id)
+    const addPost = (suffix: string, status: 'PUBLISHED' | 'DRAFT') =>
+      db.post.create({ data: { title: `Bài ${suffix} ${tag}`, slug: `preview-${suffix}-${tag}`, content: 'x', summary: 'x', category: 'Tin CLB', scope: 'PUBLIC', status, publishedAt: new Date(0), authorId: users.board.id } })
+    const latest = postIds[1]!
+    const [chosen, hidden] = [await addPost('chon', 'PUBLISHED'), await addPost('nhap', 'DRAFT')]
+    postIds.push(chosen.id, hidden.id)
+    await put('board', '/admin/organization/featured-content', { postIds: [latest], eventIds: [event1Id] })
+
+    expect((await send('member', { postIds: [chosen.id] })).statusCode).toBe(403)
+    const preview = await send('board', { postIds: [hidden.id, chosen.id] })
+    expect(preview.statusCode).toBe(200)
+    expect(preview.json().news.map((item: { id: string }) => item.id)).toEqual([chosen.id])
+    expect(preview.body).not.toContain(hidden.id)
+    const home = (await app.inject({ method: 'GET', url: '/public/home' })).json()
+    expect(home.news.map((item: { id: string }) => item.id)).toEqual([latest])
+    // Dự án theo thứ tự xếp ở trang Dự án, không theo lựa chọn nào.
+    for (const { projects } of [preview.json(), home]) expect(projects[0].id).toBe(other.id)
+    await db.project.update({ where: { id: other.id }, data: { order: 0 } })
   })
 
   it('Mục đã chọn bị gỡ công khai không còn trong selected, lưu lại không bị 409 (BR-11)', async () => {

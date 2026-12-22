@@ -79,7 +79,7 @@ export function AdminDocumentUploadPage() {
     <main>
       <Seo title="Tải tài liệu lên" description="Tải tài liệu nội bộ APC." path="/admin/documents/upload" robots="noindex, nofollow" />
       <h1 className="sr-only">Tải tài liệu lên</h1>
-      <form {...errors.form} onSubmit={submit} noValidate className="flex flex-col gap-4">
+      <form {...errors.form} onSubmit={submit} noValidate className="person-box flex flex-col gap-4">
         <FileField value={file} onChange={pick} error={errors.fields.storedFileId} />
         <p className="flex items-center gap-3 rounded-xl bg-apc-gold-pale px-3.5 py-3 font-bold text-[#6b4700]">
           <Icon name="phone_disabled" className="text-[24px]" />

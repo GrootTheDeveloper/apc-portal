@@ -5,10 +5,11 @@ import { Icon } from '../../../components/Icon'
 import { useApi } from '../../../hooks/useApi'
 import { useToast } from '../../../hooks/useToast'
 import { api, ApiError } from '../../../lib/api'
+import type { MailboxStatus } from './types'
 
 /** Hộp thư gửi đi: địa chỉ, đã nối chưa, gửi thử cho mình. Chỉ Ban Chủ nhiệm và kỹ thuật. */
 export function MailboxCard({ onSent }: { onSent: () => void }) {
-  const status = useApi<{ from: string; configured: boolean }>('/admin/email/status')
+  const status = useApi<MailboxStatus>('/admin/email/status')
   const toast = useToast()
   const [pending, setPending] = useState(false)
   const [error, setError] = useState('')
@@ -38,18 +39,22 @@ export function MailboxCard({ onSent }: { onSent: () => void }) {
     )
   }
   if (!status.data) return null
-  const { from, configured } = status.data
+  const { from, configured, failing, replyTo } = status.data
+  const [label, tone] = !configured ? ['Chưa kết nối', 'admin-badge-gold'] : failing ? ['Đang lỗi', 'admin-badge-red'] : ['Đang chạy', 'admin-badge-blue']
   return (
     <div className="grid content-start gap-3">
       <section className="admin-panel p-4">
         <div className="flex flex-wrap items-center justify-between gap-2">
           <h2 className="font-display text-[20px] font-bold">Hộp thư gửi đi</h2>
-          <span className={`admin-badge ${configured ? 'admin-badge-blue' : 'admin-badge-gold'}`}>{configured ? 'Đã kết nối' : 'Chưa kết nối'}</span>
+          <span className={`admin-badge ${tone}`}>{label}</span>
         </div>
         {configured && (
           <>
             <p className="mt-1 break-all font-extrabold">{from}</p>
-            <p className="text-muted">Khi có bạn trả lời email, thư phản hồi sẽ về hộp thư này.</p>
+            <p className="text-muted">
+              Khi có bạn trả lời email, thư phản hồi sẽ về {!replyTo || replyTo === from ? 'hộp thư này' : <b className="break-all">{replyTo}</b>}.
+            </p>
+            {failing && <p className="mt-1 font-bold text-apc-red-deep">Lượt gửi gần nhất không vào được máy chủ thư. Bạn nhờ người giữ quyền kỹ thuật xem lại giúp nhé.</p>}
           </>
         )}
         <Button type="button" variant="outline" className="mt-3 w-full" disabled={pending || !configured} onClick={test}>

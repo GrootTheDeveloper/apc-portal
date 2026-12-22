@@ -178,6 +178,7 @@ function ApplicationRecord({ app, path, onReload, onNoteChanged }: ApplicationRe
             {app.cohort && <span className="admin-badge !text-ink">{cohortLabel(app.cohort)}</span>}
             <span className="admin-badge !text-ink">{app.desiredDepartment ? departmentLabel(app.desiredDepartment) : 'Chưa chọn ban'}</span>
             <span className="admin-badge !text-ink">Nộp {dayLabel(app.submittedAt)}</span>
+            {app.source !== 'WEB' && <span className="admin-badge !text-ink">{app.source === 'INVITE' ? 'Được mời' : 'Từ Microsoft Forms'}</span>}
           </p>
           {interviewing && interview && <div className="mb-4 grid gap-2 lg:hidden">{contactButtons}</div>}
           <Answers application={app} />

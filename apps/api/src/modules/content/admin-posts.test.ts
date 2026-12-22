@@ -439,13 +439,13 @@ describe('PATCH /admin/content/posts/:id/status', () => {
 
   it('403 khi MEMBER gọi', async () => {
     const post = await seedPost({ authorId: users.board.id })
-    const res = await req('PATCH', `/admin/content/posts/${post.id}/status`, 'member', { action: 'PUBLISH' })
+    const res = await setStatus(post.id, 'member', 'PUBLISH')
     expect(res.statusCode).toBe(403)
   })
 
   it('404 khi DEPARTMENT_MANAGER thao tác bài ngoài phạm vi', async () => {
     const post = await seedPost({ authorId: users.otherManager.id, departmentId: dept2Id })
-    const res = await req('PATCH', `/admin/content/posts/${post.id}/status`, 'manager', { action: 'PUBLISH' })
+    const res = await setStatus(post.id, 'manager', 'PUBLISH')
     expect(res.statusCode).toBe(404)
   })
 
@@ -453,7 +453,7 @@ describe('PATCH /admin/content/posts/:id/status', () => {
 
   it('BOARD publish bài DRAFT → PUBLISHED thành công', async () => {
     const post = await seedPost({ authorId: users.board.id, status: 'DRAFT', departmentId: null })
-    const res = await req('PATCH', `/admin/content/posts/${post.id}/status`, 'board', { action: 'PUBLISH' })
+    const res = await setStatus(post.id, 'board', 'PUBLISH')
     expect(res.statusCode).toBe(200)
     expect(res.json().status).toBe('PUBLISHED')
     // Kiểm tra DB: publishedAt và publishedById được gán
@@ -465,7 +465,7 @@ describe('PATCH /admin/content/posts/:id/status', () => {
 
   it('bấm công bố hai lần cùng lúc: một lượt được, một lượt 409, nhật ký chỉ một dòng', async () => {
     const post = await seedPost({ authorId: users.board.id, status: 'DRAFT', departmentId: null })
-    const publish = () => req('PATCH', `/admin/content/posts/${post.id}/status`, 'board', { action: 'PUBLISH' })
+    const publish = () => setStatus(post.id, 'board', 'PUBLISH')
     const results = await Promise.all([publish(), publish()])
     expect(results.map((res) => res.statusCode).sort()).toEqual([200, 409])
     expect(await db.auditLog.count({ where: { targetId: post.id, action: 'post.publish' } })).toBe(1)
@@ -473,34 +473,34 @@ describe('PATCH /admin/content/posts/:id/status', () => {
 
   it('409 khi PUBLISH bài đã PUBLISHED (state machine sai bước)', async () => {
     const post = await seedPost({ authorId: users.board.id, status: 'PUBLISHED', departmentId: null })
-    const res = await req('PATCH', `/admin/content/posts/${post.id}/status`, 'board', { action: 'PUBLISH' })
+    const res = await setStatus(post.id, 'board', 'PUBLISH')
     expect(res.statusCode).toBe(409)
     expect(res.json().error).toBe('conflict')
   })
 
   it('BOARD unpublish PUBLISHED → DRAFT thành công', async () => {
     const post = await seedPost({ authorId: users.board.id, status: 'PUBLISHED', departmentId: null })
-    const res = await req('PATCH', `/admin/content/posts/${post.id}/status`, 'board', { action: 'UNPUBLISH' })
+    const res = await setStatus(post.id, 'board', 'UNPUBLISH')
     expect(res.statusCode).toBe(200)
     expect(res.json().status).toBe('DRAFT')
   })
 
   it('409 khi UNPUBLISH bài DRAFT (sai bước chuyển)', async () => {
     const post = await seedPost({ authorId: users.board.id, status: 'DRAFT', departmentId: null })
-    const res = await req('PATCH', `/admin/content/posts/${post.id}/status`, 'board', { action: 'UNPUBLISH' })
+    const res = await setStatus(post.id, 'board', 'UNPUBLISH')
     expect(res.statusCode).toBe(409)
   })
 
   it('BOARD archive bài DRAFT → ARCHIVED thành công', async () => {
     const post = await seedPost({ authorId: users.board.id, status: 'DRAFT', departmentId: null })
-    const res = await req('PATCH', `/admin/content/posts/${post.id}/status`, 'board', { action: 'ARCHIVE' })
+    const res = await setStatus(post.id, 'board', 'ARCHIVE')
     expect(res.statusCode).toBe(200)
     expect(res.json().status).toBe('ARCHIVED')
   })
 
   it('409 khi ARCHIVE bài đã ARCHIVED', async () => {
     const post = await seedPost({ authorId: users.board.id, status: 'ARCHIVED', departmentId: null })
-    const res = await req('PATCH', `/admin/content/posts/${post.id}/status`, 'board', { action: 'ARCHIVE' })
+    const res = await setStatus(post.id, 'board', 'ARCHIVE')
     expect(res.statusCode).toBe(409)
   })
 
@@ -513,7 +513,7 @@ describe('PATCH /admin/content/posts/:id/status', () => {
       status: 'DRAFT',
       scope: 'PUBLIC',
     })
-    const res = await req('PATCH', `/admin/content/posts/${post.id}/status`, 'manager', { action: 'PUBLISH' })
+    const res = await setStatus(post.id, 'manager', 'PUBLISH')
     expect(res.statusCode).toBe(403)
     expect(res.json().error).toBe('forbidden')
   })
@@ -527,7 +527,7 @@ describe('PATCH /admin/content/posts/:id/status', () => {
       audience: 'DEPARTMENT',
       audienceDepartmentId: dept1Id,
     })
-    const res = await req('PATCH', `/admin/content/posts/${post.id}/status`, 'manager', { action: 'PUBLISH' })
+    const res = await setStatus(post.id, 'manager', 'PUBLISH')
     expect(res.statusCode).toBe(200)
     expect(res.json().status).toBe('PUBLISHED')
   })
@@ -540,13 +540,13 @@ describe('PATCH /admin/content/posts/:id/status', () => {
       scope: 'INTERNAL',
       audience: 'ALL',
     })
-    const res = await req('PATCH', `/admin/content/posts/${post.id}/status`, 'manager', { action: 'PUBLISH' })
+    const res = await setStatus(post.id, 'manager', 'PUBLISH')
     expect(res.statusCode).toBe(403)
   })
 
   it('422 khi publish bài INTERNAL chưa có đối tượng nhận', async () => {
     const post = await seedPost({ authorId: users.board.id, status: 'DRAFT', scope: 'INTERNAL', departmentId: null })
-    const res = await req('PATCH', `/admin/content/posts/${post.id}/status`, 'board', { action: 'PUBLISH' })
+    const res = await setStatus(post.id, 'board', 'PUBLISH')
     expect(res.statusCode).toBe(422)
   })
 
@@ -557,7 +557,7 @@ describe('PATCH /admin/content/posts/:id/status', () => {
       status: 'PUBLISHED',
       scope: 'PUBLIC',
     })
-    const res = await req('PATCH', `/admin/content/posts/${post.id}/status`, 'manager', { action: 'ARCHIVE' })
+    const res = await setStatus(post.id, 'manager', 'ARCHIVE')
     expect(res.statusCode).toBe(403)
   })
 
@@ -567,10 +567,7 @@ describe('PATCH /admin/content/posts/:id/status', () => {
     const post = await seedPost({ authorId: users.board.id, status: 'DRAFT', departmentId: null })
     // userId ngẫu nhiên, không có consent
     const fakeUserId = randomUUID()
-    const res = await req('PATCH', `/admin/content/posts/${post.id}/status`, 'board', {
-      action: 'PUBLISH',
-      mentionedUserIds: [fakeUserId],
-    })
+    const res = await setStatus(post.id, 'board', 'PUBLISH', { mentionedUserIds: [fakeUserId] })
     expect(res.statusCode).toBe(422)
     expect(res.json().error).toBe('validation')
     expect(res.json().issues[0].path).toEqual(['mentionedUserIds'])
@@ -605,24 +602,21 @@ describe('PATCH /admin/content/posts/:id/status', () => {
     createdConsentIds.push(consentRecord.id)
 
     const post = await seedPost({ authorId: users.board.id, status: 'DRAFT', departmentId: null })
-    const res = await req('PATCH', `/admin/content/posts/${post.id}/status`, 'board', {
-      action: 'PUBLISH',
-      mentionedUserIds: [consentUser.id],
-    })
+    const res = await setStatus(post.id, 'board', 'PUBLISH', { mentionedUserIds: [consentUser.id] })
     expect(res.statusCode).toBe(200)
     expect(res.json().status).toBe('PUBLISHED')
   })
 
   it('PUBLISH không có mentionedUserIds thành công (consent skip)', async () => {
     const post = await seedPost({ authorId: users.board.id, status: 'DRAFT', departmentId: null })
-    const res = await req('PATCH', `/admin/content/posts/${post.id}/status`, 'board', { action: 'PUBLISH' })
+    const res = await setStatus(post.id, 'board', 'PUBLISH')
     expect(res.statusCode).toBe(200)
     expect(res.json().status).toBe('PUBLISHED')
   })
 
   it('kiểm tra audit log được ghi khi PUBLISH', async () => {
     const post = await seedPost({ authorId: users.board.id, status: 'DRAFT', departmentId: null })
-    await req('PATCH', `/admin/content/posts/${post.id}/status`, 'board', { action: 'PUBLISH' })
+    await setStatus(post.id, 'board', 'PUBLISH')
     // Audit log phải tồn tại
     const auditEntry = await (db as any).auditLog?.findFirst({
       where: { targetType: 'POST', targetId: post.id, action: 'post.publish' },
@@ -772,8 +766,11 @@ describe('audience của bài viết (C5)', () => {
 // ─── PHẠM VI VÀ BỘ LỌC ───────────────────────────────────────────────────────
 
 const ids = (res: { json: () => any }) => res.json().items.map((item: { id: string }) => item.id)
-const setStatus = (id: string, user: UserKey, action: string, extra: Record<string, unknown> = {}) =>
-  req('PATCH', `/admin/content/posts/${id}/status`, user, { action, ...extra })
+/** Gửi kèm `updatedAt` đang có trong database như trang web, trừ khi `extra` nói khác. */
+const setStatus = async (id: string, user: UserKey, action: string, extra: Record<string, unknown> = {}) => {
+  const { updatedAt } = await db.post.findUniqueOrThrow({ where: { id }, select: { updatedAt: true } })
+  return req('PATCH', `/admin/content/posts/${id}/status`, user, { action, updatedAt: updatedAt.toISOString(), ...extra })
+}
 const edit = async (id: string, user: UserKey, fields: Record<string, unknown>) => {
   const { updatedAt } = await db.post.findUniqueOrThrow({ where: { id }, select: { updatedAt: true } })
   return req('PATCH', `/admin/content/posts/${id}`, user, { ...fields, updatedAt: updatedAt.toISOString() })
@@ -867,7 +864,30 @@ describe('gửi duyệt', () => {
   it('409 khi đăng theo bản cũ: người viết vừa sửa sau lúc người duyệt mở bài', async () => {
     const post = await seedPost({ authorId: users.manager.id, departmentId: dept1Id })
     await setStatus(post.id, 'manager', 'SUBMIT')
+    expect((await edit(post.id, 'manager', { content: 'Đoạn chưa ai duyệt' })).statusCode).toBe(200)
     expect((await setStatus(post.id, 'board', 'PUBLISH', { updatedAt: post.updatedAt.toISOString() })).statusCode).toBe(409)
+    const missing = await setStatus(post.id, 'board', 'PUBLISH', { updatedAt: undefined })
+    expect(missing.statusCode).toBe(422)
+    expect(missing.json().issues[0].path).toEqual(['updatedAt'])
+    expect((await db.post.findUniqueOrThrow({ where: { id: post.id } })).status).toBe('DRAFT')
+  })
+
+  it('gửi thừa trường thì bỏ qua: không tự đăng, không đổi ban hay người viết', async () => {
+    const extra = { status: 'PUBLISHED', publishedAt: new Date().toISOString(), authorId: users.board.id, departmentId: dept2Id, slug: `tu-dat-${tag}`, submittedAt: null }
+    const created = await req('POST', '/admin/content/posts', 'manager', { title: `Thừa trường ${tag}`, category: 'Tin CLB', ...extra })
+    expect(created.statusCode).toBe(201)
+    const { id } = created.json()
+    createdPostIds.push(id)
+    expect((await edit(id, 'manager', { summary: 'Câu mới', ...extra })).statusCode).toBe(200)
+    expect(await db.post.findUniqueOrThrow({ where: { id } })).toMatchObject({
+      status: 'DRAFT', publishedAt: null, authorId: users.manager.id, departmentId: dept1Id, slug: `thua-truong-${tag}`, summary: 'Câu mới',
+    })
+  })
+
+  it('bấm gửi duyệt hai lần cùng lúc: một lượt được, một lượt 409', async () => {
+    const post = await seedPost({ authorId: users.manager.id, departmentId: dept1Id })
+    const results = await Promise.all([setStatus(post.id, 'manager', 'SUBMIT'), setStatus(post.id, 'manager', 'SUBMIT')])
+    expect(results.map((res) => res.statusCode).sort()).toEqual([200, 409])
   })
 })
 

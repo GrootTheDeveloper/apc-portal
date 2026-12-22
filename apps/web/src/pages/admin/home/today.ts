@@ -100,12 +100,14 @@ type Reader = {
   /** tên ban khi người xem là trưởng ban; trống là xem cả CLB */
   departments?: string[]
   now?: Date
+  /** trưởng ban được tự đăng bài lên web */
+  canPublish?: boolean
   /** trang đích đã làm xong chưa */
   ready?: (to: string) => boolean
 }
 
 /** Viết một việc thành một dòng; null khi chưa có trang để xử lý việc đó. */
-export function taskLine(task: TodayTask, { departments, now = new Date(), ready = adminPageReady }: Reader = {}): TaskLine | null {
+export function taskLine(task: TodayTask, { departments, now = new Date(), canPublish = false, ready = adminPageReady }: Reader = {}): TaskLine | null {
   const { kind, count } = task
   const due = task.dueAt ? dueLabel(task.dueAt, now) : undefined
   /** Trưởng ban thấy icon thay cho ô số nên con số nằm trong tiêu đề. */
@@ -174,9 +176,9 @@ export function taskLine(task: TodayTask, { departments, now = new Date(), ready
         ...base,
         icon: 'edit_note',
         title: title('Bài chờ duyệt', `${count} bài chờ bạn đọc lại`),
-        note: departments && count === 1 ? `${namesText(task.names)} đã viết bài “${task.first.title}”.` : `${namesText(task.names)} viết`,
+        note: departments && count === 1 ? `${namesText(task.names)} đã viết bài “${task.first.title}”${canPublish ? ', khi bạn đăng thì bài sẽ được đưa lên web' : ''}.` : `${namesText(task.names)} viết`,
         phoneNote: departments ? `Do ${namesText(task.names)} viết` : namesText(task.names),
-        action: { label: title('Xem', 'Đọc bài'), to: count === 1 ? `/admin/content/posts/${task.first.id}` : '/admin/content/posts?view=review' },
+        action: { label: title('Xem', canPublish ? 'Đọc và đăng' : 'Đọc bài'), ...(departments && canPublish && { phoneLabel: 'Đọc bài', icon: 'publish' }), to: count === 1 ? `/admin/content/posts/${task.first.id}` : '/admin/content/posts?view=review' },
       }
     case 'EVENT_DRAFTS':
       return {

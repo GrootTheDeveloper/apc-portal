@@ -12,6 +12,7 @@ import { useApi } from '../../../../hooks/useApi'
 import { useToast } from '../../../../hooks/useToast'
 import { api, ApiError } from '../../../../lib/api'
 import { formatDate, formatDayMonth } from '../../../../lib/format'
+import { phoneText } from '../../../portal/members/types'
 import { type Comparison, type ContactDetail, foundLine, type FoundPerson, historyLine, KIND, type MergeSide, recentNote, recentTitle, sameText, sideLine } from './contactText'
 
 const messageOf = (caught: unknown, fallback: string) => (caught instanceof ApiError ? caught.message : fallback)
@@ -188,7 +189,7 @@ function CompareStep({ data, onMerged, onBack, onReload }: { data: Comparison; o
           <SideHead side={b} />
           <CompareRow label="Họ tên" a={a.fullName} b={b.fullName} choice={choice('fullName')} />
           <CompareRow label="Email chính" a={a.email} b={b.email} choice={choice('email')} />
-          <CompareRow label="Số Zalo" a={a.phoneNumber} b={b.phoneNumber} same={same.phone} strong choice={choice('phoneNumber')} />
+          <CompareRow label="Số Zalo" a={a.phoneNumber && phoneText(a.phoneNumber)} b={b.phoneNumber && phoneText(b.phoneNumber)} same={same.phone} strong choice={choice('phoneNumber')} />
           <CompareRow label="Lớp" a={a.place} b={b.place} />
           <CompareRow label="MSSV" a={a.studentId} b={b.studentId} />
           <CompareRow label="Đã tham gia" a={a.visits + a.applications > 0 ? historyLine(a) : null} b={b.visits + b.applications > 0 ? historyLine(b) : null} same={false} empty="Chưa có buổi nào" />
@@ -243,7 +244,7 @@ function DoneStep({ person, onSplit }: { person: ContactDetail; onSplit: () => v
     setPending(true)
     setError('')
     try {
-      await api(`/admin/contacts/${encodeURIComponent(person.id)}/split`, { method: 'POST' })
+      await api(`/admin/contacts/${encodeURIComponent(person.id)}/split`, { body: { mergedId: person.merged?.id } })
       toast('Đã tách lại thành hai hồ sơ')
       onSplit()
     } catch (caught) {

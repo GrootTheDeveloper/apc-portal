@@ -21,7 +21,7 @@ it('mã, người phụ trách, người cùng đi, tài liệu', () => {
   expect(formatCode('9TRM2KXD5HQ7')).toBe('9TRM 2KXD 5HQ7')
   expect(hostText({ host: { name: 'Minh Anh', departmentName: 'Truyền thông' }, contactPoint: 'Fanpage APC', departmentName: 'Sự kiện' })).toBe('Hỏi Minh Anh, Ban Truyền thông')
   expect(hostText({ host: null, contactPoint: null, departmentName: 'Ban Sự kiện' })).toBe('Hỏi Ban Sự kiện')
-  const attendees = ['Nguyễn Huy Hoàng', 'Phạm Gia Minh', 'Đỗ Khánh Linh', 'Hồ Gia Long'].map((fullName) => ({ id: fullName, fullName, avatarUrl: null }))
+  const attendees = ['Đinh Khải Hoàng', 'Phạm Gia Minh', 'Đỗ Khánh Linh', 'Hồ Gia Long'].map((fullName) => ({ id: fullName, fullName, avatarUrl: null }))
   expect(peopleText(attendees, 28)).toBe('Hoàng, Minh, Linh và các bạn khác')
   expect(peopleText(attendees.slice(0, 1), 1)).toBe('Hoàng')
   expect(peopleText([], 28)).toBe('')

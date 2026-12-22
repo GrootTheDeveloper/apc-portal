@@ -24,6 +24,7 @@ describe('loadConfig ở production', () => {
 
   it('để trống khóa kho tệp cũng bị chặn; máy phát triển vẫn dùng giá trị mẫu', () => {
     expect(() => loadConfig({ ...PROD_ENV, S3_SECRET_KEY: '' })).toThrow('S3_SECRET_KEY')
+    expect(() => loadConfig({ ...PROD_ENV, S3_BUCKET: ' ' })).toThrow('S3_BUCKET')
     expect(loadConfig({ NODE_ENV: 'development' }).S3_SECRET_KEY).toBe('apc_local_only')
   })
 })

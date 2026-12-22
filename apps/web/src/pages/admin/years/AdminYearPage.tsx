@@ -159,6 +159,7 @@ function MembersModal({ year, onClose }: { year: number; onClose: () => void }) 
 function YearNotice({ year, sparse, onReopen, onLock }: { year: YearDetail; sparse: boolean; onReopen: () => void; onLock: () => void }) {
   const locked = !!year.lockedAt
   const reopened = !locked && year.status === 'CLOSED'
+  const canImport = sparse && adminPageReady('/admin/years/import')
   if (!sparse && !locked && !reopened) return null
   return (
     <>
@@ -180,7 +181,7 @@ function YearNotice({ year, sparse, onReopen, onLock }: { year: YearDetail; spar
           )}
         </span>
       </p>
-      {locked && (
+      {locked && !canImport && (
         <Button type="button" variant="outline" onClick={onReopen}>
           <Icon name="lock_open" className="text-[20px]" />
           Mở lại
@@ -192,7 +193,7 @@ function YearNotice({ year, sparse, onReopen, onLock }: { year: YearDetail; spar
           Khóa lại
         </Button>
       )}
-      {sparse && adminPageReady('/admin/years/import') && (
+      {canImport && (
         <Link to={`/admin/years/import?year=${year.year}`} className={buttonClass()}>
           <Icon name="edit" className="text-[20px]" />
           Bổ sung
@@ -254,7 +255,7 @@ export function AdminYearPage() {
         <p className="border-t border-[#d5dde8] px-4 py-5 text-muted">
           Năm học {yearLabel(year.year)} chưa có chương trình nào.{' '}
           {!year.lockedAt && (
-            <Link to={`/admin/plan?year=${year.year}`} className="font-bold text-apc-blue underline">
+            <Link to={`/admin/plan?year=${year.year}`} className="tap font-bold text-apc-blue underline">
               Mở kế hoạch năm
             </Link>
           )}
@@ -291,7 +292,7 @@ export function AdminYearPage() {
                   </td>
                   <td className="font-bold">{program.attendees ?? 'Chưa ghi'}</td>
                   <td className="w-12 text-right">
-                    <Icon name="chevron_right" className="text-muted" />
+                    <Icon name="chevron_right" className="align-middle text-muted" />
                   </td>
                 </tr>
               ))}
@@ -303,7 +304,7 @@ export function AdminYearPage() {
   )
 
   return (
-    <main>
+    <main className="[&_.admin-panel]:overflow-hidden [&_.admin-panel]:rounded-xl">
       <h1 className="sr-only">Năm học{year && ` ${yearLabel(year.year)}`}</h1>
       <div className="list-head">
         <div className="list-head-row">
@@ -337,12 +338,12 @@ export function AdminYearPage() {
             <ul className="grid grid-cols-2 gap-2.5 sm:grid-cols-3 lg:grid-cols-5">
               <Stat value={year.stats.members} label="thành viên">
                 {isCurrent && (
-                  <Link to="/admin/members" className="font-bold text-apc-blue underline">
+                  <Link to="/admin/members" className="tap font-bold text-apc-blue underline">
                     Xem danh sách
                   </Link>
                 )}
                 {!!year.memberList && (
-                  <button type="button" className="font-bold text-apc-blue underline" onClick={() => setDialog('members')}>
+                  <button type="button" className="tap font-bold text-apc-blue underline" onClick={() => setDialog('members')}>
                     Xem {year.memberList} bạn
                   </button>
                 )}

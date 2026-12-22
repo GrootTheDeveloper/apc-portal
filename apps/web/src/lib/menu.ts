@@ -30,13 +30,16 @@ export type MenuItem = MenuPage & {
   icon?: string
   /** ai thấy mục này trên menu, khi hẹp hơn số người được mở trang */
   menuRoles?: readonly Role[]
+  /** thêm điều kiện để thấy mục trên menu, khi quyền không chỉ theo vai (sửa website). Quyền thật do API kiểm */
+  menuFor?: (user: Me) => boolean
   /**
    * Trang con không hiện trên menu, kế thừa nhóm của mục cha. Ở quản trị, trang con mở thành modal trên trang cha;
    * `view: 'page'` là hồ sơ nhiều mục (thành viên, sự kiện, đợt tuyển) hoặc trang soạn dài, nên mở thành trang riêng;
-   * `view: 'sub'` cũng là trang riêng nhưng giữ hàng tab của mục cha (một năm trong Các năm).
+   * `view: 'sub'` cũng là trang riêng nhưng giữ hàng tab của mục cha (một năm trong Các năm);
+   * `view: 'full'` chiếm trọn màn, không có khung quản trị (sửa website).
    */
   children?: readonly MenuItem[]
-  view?: 'page' | 'sub'
+  view?: 'page' | 'sub' | 'full'
   /** với `view: 'page'`: giữ hàng tab của nhóm sau nút quay lại, vd trang soạn bài */
   keepTabs?: boolean
   /** modal hẹp cho màn ít thông tin, ví dụ tài khoản */
@@ -56,6 +59,9 @@ const ADMIN_AREA = ['DEPARTMENT_MANAGER', 'BOARD', 'TECH_ADMIN'] as const
 const MANAGER_OR_BOARD = ['DEPARTMENT_MANAGER', 'BOARD'] as const
 const BOARD_OR_TECH = ['BOARD', 'TECH_ADMIN'] as const
 const BOARD = ['BOARD'] as const
+
+/** Ban Chủ nhiệm và Trưởng ban Truyền thông. */
+const editsWeb = (user: Me) => !!user.canPublishWeb
 
 const isContest = (event: Record<string, unknown>) => event.eventType === 'Cuộc thi'
 
@@ -188,6 +194,13 @@ export const PORTAL_MENU: readonly MenuGroup[] = [
             to: PROFILE_EDIT,
             roles: MEMBER,
             page: () => import('../pages/portal/profile/ProfileEditPage').then((m) => ({ Component: m.ProfileEditPage })),
+            view: 'page',
+          },
+          {
+            label: 'Dự án của tôi',
+            to: '/portal/projects/:id',
+            roles: MEMBER,
+            page: () => import('../pages/portal/projects/MyProjectPage').then((m) => ({ Component: m.MyProjectPage })),
             view: 'page',
           },
         ],
@@ -579,12 +592,29 @@ export const ADMIN_MENU: readonly MenuGroup[] = [
       {
         label: 'Website',
         icon: 'language',
-        to: '/admin/organization/featured-content',
-        roles: BOARD,
-        page: () =>
-          import('../pages/admin/organization/featured/AdminFeaturedContentPage').then((m) => ({
-            Component: m.AdminFeaturedContentPage,
-          })),
+        to: '/admin/website',
+        roles: MANAGER_OR_BOARD,
+        menuFor: editsWeb,
+        page: () => import('../pages/admin/website/AdminWebsitePage').then((m) => ({ Component: m.AdminWebsitePage })),
+        children: [
+          {
+            label: 'Sửa website',
+            to: '/admin/website/edit/:page',
+            roles: MANAGER_OR_BOARD,
+            page: () => import('../pages/admin/website/SiteEditorPage').then((m) => ({ Component: m.SiteEditorPage })),
+            view: 'full',
+          },
+          {
+            label: 'Nội dung nổi bật',
+            to: '/admin/organization/featured-content',
+            roles: MANAGER_OR_BOARD,
+            page: () =>
+              import('../pages/admin/organization/featured/AdminFeaturedContentPage').then((m) => ({
+                Component: m.AdminFeaturedContentPage,
+              })),
+            view: 'sub',
+          },
+        ],
       },
       {
         label: 'Gương mặt',
@@ -630,27 +660,54 @@ export const ADMIN_MENU: readonly MenuGroup[] = [
       },
       {
         label: 'Dự án',
-        title: 'Dự án và sản phẩm',
         icon: 'rocket_launch',
         to: '/admin/content/projects',
         roles: MANAGER_OR_BOARD,
-        page: () => import('../pages/admin/content/AdminProjectListPage').then((m) => ({ Component: m.AdminProjectListPage })),
+        page: () => import('../pages/admin/projects/AdminProjectListPage').then((m) => ({ Component: m.AdminProjectListPage })),
         children: [
-          { label: 'Thêm dự án', to: '/admin/content/projects/new', roles: MANAGER_OR_BOARD, page: () => import('../pages/admin/content/AdminProjectCreatePage').then((m) => ({ Component: m.AdminProjectCreatePage })) },
-          { label: 'Sửa dự án', to: '/admin/content/projects/:id', roles: MANAGER_OR_BOARD, page: () => import('../pages/admin/content/AdminProjectEditPage').then((m) => ({ Component: m.AdminProjectEditPage })) },
-          { label: 'Xem trước', to: '/admin/content/projects/:id/preview', roles: MANAGER_OR_BOARD, page: () => import('../pages/admin/content/AdminProjectPreviewPage').then((m) => ({ Component: m.AdminProjectPreviewPage })) },
+          {
+            label: 'Thêm dự án',
+            to: '/admin/content/projects/new',
+            roles: MANAGER_OR_BOARD,
+            page: () => import('../pages/admin/projects/AdminProjectCreatePage').then((m) => ({ Component: m.AdminProjectCreatePage })),
+            view: 'page',
+          },
+          {
+            label: 'Sửa dự án',
+            to: '/admin/content/projects/:id',
+            roles: MANAGER_OR_BOARD,
+            page: () => import('../pages/admin/projects/AdminProjectEditPage').then((m) => ({ Component: m.AdminProjectEditPage })),
+            view: 'page',
+            tab: 'Hiện trên web',
+            icon: 'language',
+          },
+          {
+            label: 'Nội bộ dự án',
+            to: '/admin/content/projects/:id/internal',
+            roles: MANAGER_OR_BOARD,
+            page: () => import('../pages/admin/projects/AdminProjectInternalPage').then((m) => ({ Component: m.AdminProjectInternalPage })),
+            view: 'page',
+            tab: 'Nội bộ',
+            icon: 'home',
+          },
+          {
+            label: 'Xem trước dự án',
+            to: '/admin/content/projects/:id/preview',
+            roles: MANAGER_OR_BOARD,
+            page: () => import('../pages/admin/projects/AdminProjectPreviewPage').then((m) => ({ Component: m.AdminProjectPreviewPage })),
+            view: 'page',
+            keepTabs: true,
+          },
         ],
       },
       {
         label: 'Thiết lập',
         title: 'Thiết lập website',
         icon: 'settings',
-        to: '/admin/organization/profile',
-        roles: BOARD,
-        page: () =>
-          import('../pages/admin/organization/profile/AdminOrganizationProfilePage').then((m) => ({
-            Component: m.AdminOrganizationProfilePage,
-          })),
+        to: '/admin/website/settings',
+        roles: MANAGER_OR_BOARD,
+        menuFor: editsWeb,
+        page: () => import('../pages/admin/website/SiteSettingsPage').then((m) => ({ Component: m.SiteSettingsPage })),
       },
     ],
   },
@@ -815,7 +872,7 @@ export const isPortalLinkActive = (pathname: string, link: PortalLink) => isUnde
 /** Các nhóm người dùng được thấy, mỗi nhóm chỉ còn mục đã có trang và được thấy; nhóm rỗng bị bỏ. */
 export function visibleMenu(menu: readonly MenuGroup[], user: Me | null): MenuGroup[] {
   return menu
-    .map((group) => ({ ...group, items: group.items.filter((item) => item.page && hasAnyRole(user, item.menuRoles ?? item.roles)) }))
+    .map((group) => ({ ...group, items: group.items.filter((item) => item.page && hasAnyRole(user, item.menuRoles ?? item.roles) && (!item.menuFor || (!!user && item.menuFor(user)))) }))
     .filter((group) => group.items.length > 0)
 }
 

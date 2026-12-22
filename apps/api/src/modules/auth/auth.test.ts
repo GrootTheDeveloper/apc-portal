@@ -103,8 +103,12 @@ describe('POST /auth/login', () => {
 
   it('answers a wrong password and an unknown username with the same generic 401', async () => {
     const user = await createUser('wrong')
+    const started = performance.now()
     const wrongPassword = await login(user.username, 'mat-khau-sai-hoan-toan')
+    const between = performance.now()
     const unknownUser = await login(`khong-ton-tai-${tag}`, PASSWORD)
+    // Cùng một mốc trả lời tối thiểu, để thời gian không lộ email nào có tài khoản.
+    expect(Math.min(between - started, performance.now() - between)).toBeGreaterThanOrEqual(145)
 
     expect(wrongPassword.statusCode).toBe(401)
     expect(wrongPassword.json()).toEqual({ error: 'unauthenticated', message: GENERIC })
@@ -130,6 +134,36 @@ describe('POST /auth/login', () => {
     await db.user.update({ where: { id: user.id }, data: { lockoutUntil: new Date(Date.now() - 1000) } })
     expect((await login(user.username, PASSWORD)).statusCode).toBe(200)
     expect((await db.user.findUniqueOrThrow({ where: { id: user.id } })).failedLoginAttempts).toBe(0)
+  })
+
+  it('compares at most 5 passwords even when 12 arrive together from different addresses', async () => {
+    const user = await createUser('burst')
+    const statuses = (await Promise.all(Array.from({ length: 12 }, (_, i) => login(user.username, `sai-mat-khau-don-${i}`)))).map((res) => res.statusCode)
+    expect(statuses).toEqual(Array(12).fill(401))
+    const reasons = (await db.auditLog.findMany({ where: { targetId: user.id, action: 'auth.login' } })).map((log) => log.reason ?? '')
+    expect(reasons.filter((reason) => reason.startsWith('Sai mật khẩu'))).toHaveLength(5)
+    expect(reasons.filter((reason) => reason === 'Sai mật khẩu, tài khoản bị chặn 15 phút')).toHaveLength(1)
+    expect((await login(user.username, PASSWORD)).statusCode).toBe(401)
+  })
+
+  it('does not touch updatedAt, so an admin editing the account does not hit a 409', async () => {
+    const user = await createUser('untouched')
+    await login(user.username, 'mat-khau-sai-hoan-toan')
+    expect((await login(user.username, PASSWORD)).statusCode).toBe(200)
+    expect(await db.user.findUniqueOrThrow({ where: { id: user.id } })).toMatchObject({ failedLoginAttempts: 0, updatedAt: user.updatedAt })
+  })
+
+  it('ignores extra fields in the body', async () => {
+    const user = await createUser('extra')
+    const response = await app.inject({
+      method: 'POST',
+      url: '/auth/login',
+      payload: { username: user.username, password: PASSWORD, roles: [{ role: 'BOARD' }], twoFactorVerified: true, id: 'khac' },
+      remoteAddress: nextIp(),
+      headers: { origin: ORIGIN },
+    })
+    expect(response.json()).toMatchObject({ id: user.id, roles: [{ role: 'MEMBER', departmentId: null }] })
+    expect((await app.inject({ method: 'POST', url: '/auth/login', payload: { username: { not: '' }, password: PASSWORD }, remoteAddress: nextIp(), headers: { origin: ORIGIN } })).statusCode).toBe(422)
   })
 
   it('refuses locked and inactive accounts with the generic message', async () => {
@@ -201,13 +235,11 @@ describe('POST /auth/login', () => {
 
   it('limits login attempts per IP address', async () => {
     const ip = nextIp()
+    // Lần lượt từng lượt: gửi dồn thì bộ đếm tính đủ 21 trước khi trả lời, lượt nào cũng 429.
     const statuses: number[] = []
-    for (let attempt = 0; attempt < 21; attempt++) {
-      statuses.push((await login(`ip-${tag}-${attempt}`, PASSWORD, { ip })).statusCode)
-    }
-    expect(statuses.slice(0, 20).every((status) => status === 401)).toBe(true)
-    expect(statuses[20]).toBe(429)
-  })
+    for (let attempt = 0; attempt < 21; attempt++) statuses.push((await login(`ip-${tag}-${attempt}`, PASSWORD, { ip })).statusCode)
+    expect(statuses).toEqual([...Array(20).fill(401), 429])
+  }, 20_000)
 })
 
 describe('GET /auth/me', () => {
@@ -334,5 +366,28 @@ describe('POST /auth/logout', () => {
   it('returns 401 without a session', async () => {
     const response = await app.inject({ method: 'POST', url: '/auth/logout', headers: { origin: ORIGIN } })
     expect(response.statusCode).toBe(401)
+  })
+})
+
+describe('mọi route /auth/* cần phiên', () => {
+  const urls = ['/auth/logout', '/auth/activate', '/auth/change-password', '/auth/two-factor/setup', '/auth/two-factor/confirm', '/auth/two-factor/verify', '/auth/two-factor/recovery-codes']
+  const post = async (url: string, token?: string, origin: string | null = ORIGIN) =>
+    (await app.inject({ method: 'POST', url, payload: {}, cookies: token ? { [SESSION_COOKIE]: token } : {}, headers: origin ? { origin } : {}, remoteAddress: nextIp() })).statusCode
+
+  it('từ chối khi không có phiên, sai Origin, phiên bị thu hồi hoặc tài khoản bị khóa', async () => {
+    const user = await createUser('sweep')
+    const token = sessionToken(await login(user.username, PASSWORD))
+    for (const url of urls) {
+      expect([url, await post(url), await post(url, token, null), await post(url, token, 'https://evil.example')]).toEqual([url, 401, 403, 403])
+    }
+    // Các lượt bị từ chối vì Origin không làm mất phiên.
+    expect((await me(token)).statusCode).toBe(200)
+
+    await db.session.updateMany({ where: { userId: user.id }, data: { revokedAt: new Date() } })
+    for (const url of urls) expect([url, await post(url, token)]).toEqual([url, 401])
+
+    const again = sessionToken(await login(user.username, PASSWORD))
+    await db.user.update({ where: { id: user.id }, data: { status: 'LOCKED' } })
+    for (const url of urls) expect([url, await post(url, again)]).toEqual([url, 401])
   })
 })

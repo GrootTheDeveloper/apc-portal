@@ -1,4 +1,4 @@
-import { useMemo, useState } from 'react'
+import { useContext, useMemo, useState } from 'react'
 import { useSearchParams } from 'react-router-dom'
 
 import { AsyncState } from '../../../components/AsyncState'
@@ -8,7 +8,7 @@ import { FilterSelect } from '../../../components/FilterSelect'
 import { Icon } from '../../../components/Icon'
 import { type IncidentAccess, IncidentGate } from '../../../components/IncidentGate'
 import { Seo } from '../../../components/Seo'
-import { useApi } from '../../../hooks/useApi'
+import { RefreshContext, useApi } from '../../../hooks/useApi'
 import { useAuth } from '../../../hooks/useAuth'
 import { hasAnyRole, hasRole } from '../../../lib/auth'
 import { DeliveryRows } from './DeliveryRows'
@@ -49,10 +49,7 @@ function MorePage({ page, query, search, access, incidentMode, canRetry, onChang
         search={search}
         access={access}
         canRetry={canRetry}
-        onChanged={() => {
-          more.reload()
-          onChanged()
-        }}
+        onChanged={onChanged}
       />
     </AsyncState>
   )
@@ -69,6 +66,9 @@ export function AdminEmailDeliveriesListPage() {
   const [params, setParams] = useSearchParams()
   const [access, setAccess] = useState<IncidentAccess | null>(null)
   const [pages, setPages] = useState(1)
+  // Một thư đổi trạng thái là đổi thứ tự, nên mọi trang đang mở cùng tải lại.
+  const refresh = useContext(RefreshContext)
+  const [version, setVersion] = useState(0)
   // `status=FAILED` là link từ trang Hôm nay.
   const group = params.get('group') ?? (params.get('status') === 'FAILED' ? 'failed' : '')
   const type = params.get('type') ?? ''
@@ -91,7 +91,12 @@ export function AdminEmailDeliveriesListPage() {
     setParams(next, { replace: true })
   }
 
-  const shared = { query, search: params.toString(), access, incidentMode, canRetry, onChanged: list.reload }
+  function reloadAll() {
+    list.reload()
+    setVersion((current) => current + 1)
+  }
+
+  const shared = { query, search: params.toString(), access, incidentMode, canRetry, onChanged: reloadAll }
 
   return (
     <main>
@@ -99,9 +104,12 @@ export function AdminEmailDeliveriesListPage() {
       <h1 className="sr-only">Email đã gửi</h1>
 
       {incidentMode && (!access || incidentError) ? (
-        <IncidentGate submitLabel="Xem email" onSubmit={setAccess} {...(incidentError ? { error: incidentError } : {})}>
-          {INCIDENT_NOTE}
-        </IncidentGate>
+        <div className="delivery-layout">
+          <IncidentGate submitLabel="Xem email" onSubmit={setAccess} {...(incidentError ? { error: incidentError } : {})}>
+            {INCIDENT_NOTE}
+          </IncidentGate>
+          <MailboxCard onSent={reloadAll} />
+        </div>
       ) : (
         <div className={hasAnyRole(user, ['BOARD', 'TECH_ADMIN']) ? 'delivery-layout' : undefined}>
           <section className="admin-panel min-w-0 self-start">
@@ -132,10 +140,12 @@ export function AdminEmailDeliveriesListPage() {
               emptyAction={query ? <Button type="button" variant="outline" onClick={() => setParams({}, { replace: true })}>Xem mọi thư</Button> : undefined}
               onRetry={list.reload}
             >
-              <DeliveryRows items={data?.items ?? []} search={shared.search} access={access} canRetry={canRetry} onChanged={list.reload} />
-              {Array.from({ length: pages - 1 }, (_, index) => (
-                <MorePage key={`${query}:${index}`} page={index + 2} {...shared} />
-              ))}
+              <DeliveryRows items={data?.items ?? []} search={shared.search} access={access} canRetry={canRetry} onChanged={reloadAll} />
+              <RefreshContext.Provider value={refresh + version}>
+                {Array.from({ length: pages - 1 }, (_, index) => (
+                  <MorePage key={`${query}:${index}`} page={index + 2} {...shared} />
+                ))}
+              </RefreshContext.Provider>
               <div className="flex flex-wrap items-center justify-between gap-2 p-3">
                 <p className="text-[14px] text-muted">{shown} trên {total} thư</p>
                 {shown < total && (
@@ -147,7 +157,7 @@ export function AdminEmailDeliveriesListPage() {
               </div>
             </AsyncState>
           </section>
-          {hasAnyRole(user, ['BOARD', 'TECH_ADMIN']) && <MailboxCard onSent={list.reload} />}
+          {hasAnyRole(user, ['BOARD', 'TECH_ADMIN']) && <MailboxCard onSent={reloadAll} />}
         </div>
       )}
     </main>

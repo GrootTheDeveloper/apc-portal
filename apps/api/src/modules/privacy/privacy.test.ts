@@ -33,6 +33,7 @@ const projectIds: string[] = []
 let projectA: { id: string; slug: string }
 let projectB: { id: string; slug: string }
 let roundId: string
+let mergedContactId = ''
 
 function call(user: UserKey | null, method: 'GET' | 'POST' | 'PUT' | 'PATCH', url: string, payload?: object) {
   return app.inject({
@@ -148,6 +149,7 @@ afterAll(async () => {
   const ids = Object.values(users).map((user) => user.id)
   await db.auditLog.deleteMany({ where: { actorId: { in: ids } } })
   await db.dataRequest.deleteMany({ where: { OR: [{ requesterId: { in: ids } }, { subjectName: { contains: tag } }] } })
+  await db.contact.deleteMany({ where: { id: mergedContactId } })
   await db.contact.deleteMany({ where: { userId: { in: ids } } })
   await db.exportFile.deleteMany({ where: { downloaderId: { in: ids } } })
   await db.consentRecord.deleteMany({ where: { subjectId: { in: ids } } })
@@ -202,6 +204,9 @@ describe('đồng ý công khai của chính mình', () => {
 
     const avatar = () => call(null, 'GET', `/public/projects/${projectA.slug}/members/${users.memberA.id}/avatar`)
     await setConsent('memberA', { purpose: 'PUBLIC_PHOTO', projectId: projectA.id, granted: true })
+    // Chưa đồng ý hiện tên thì chưa có ảnh.
+    expect((await avatar()).statusCode).toBe(404)
+    await setConsent('memberA', { purpose: 'PUBLIC_NAME', projectId: projectA.id, granted: true })
     expect((await avatar()).statusCode).toBe(200)
     await setConsent('memberA', { purpose: 'PUBLIC_PHOTO', projectId: projectA.id, granted: false })
     expect((await avatar()).statusCode).toBe(404)
@@ -414,6 +419,9 @@ describe('yêu cầu dữ liệu cá nhân', () => {
 
     await db.user.update({ where: { id: userId }, data: { coverUrl: '/api/portal/files/anh-bia', tagline: 'Câu cũ', bio: 'Kể cũ', linkUrl: 'https://cu.test', showZalo: true, className: 'SE23A' } })
     await db.contact.create({ data: { userId, fullName: 'x', groups: ['ALUMNI'], phoneNumber: '0900', quote: 'Câu nói cũ' } })
+    const { id: contactId } = await db.contact.findUniqueOrThrow({ where: { userId } })
+    const merged = await db.contact.create({ data: { fullName: `Gộp ${tag}`, groups: ['GUEST'], phoneNumber: '0911', mergedIntoId: contactId, mergedAt: new Date(), mergeBackup: { before: { phoneNumber: '0900' } } } })
+    mergedContactId = merged.id
     for (const purpose of ['EVENT_MEDIA', 'CONTACT_KEEP'] as const) await db.consentRecord.create({ data: { subjectType: 'USER', subjectId: userId, purpose, policyVersion: 'x' } })
     const row = await processing('memberA', { type: 'DELETION', reason: 'Không muốn lưu nữa' })
     const url = `/admin/data-requests/${row.id}/anonymize`
@@ -445,6 +453,7 @@ describe('yêu cầu dữ liệu cá nhân', () => {
 
     expect(await db.consentRecord.count({ where: { subjectType: 'USER', subjectId: userId, revokedAt: null } })).toBe(0)
     expect(await db.contact.findUniqueOrThrow({ where: { userId } })).toMatchObject({ phoneNumber: null, quote: null })
+    expect(await db.contact.findUniqueOrThrow({ where: { id: merged.id } })).toMatchObject({ phoneNumber: null, mergeBackup: null })
 
     const log = await db.auditLog.findFirstOrThrow({ where: { targetId: row.id, action: 'data_request.anonymize' } })
     expect((log.metadata as { fields: string[] }).fields).toEqual([
@@ -637,6 +646,37 @@ describe('yêu cầu của người ngoài CLB, Ban Chủ nhiệm ghi giúp', ()
     expect(closed.json()).toMatchObject({ status: 'COMPLETED', result: erased.result })
   })
 
+  it('chỉ có số Zalo: tìm tiếp bằng email trong đơn, xóa cả thư chờ gửi và hồ sơ gộp nhiều lần; đơn đã nhận không tạo tài khoản được nữa', async () => {
+    const guest = newGuest()
+    const { application, contact } = await giveData(guest)
+    await db.membershipApplication.update({ where: { id: application.id }, data: { status: 'ACCEPTED', offerReply: 'JOIN' } })
+    const event = await db.event.create({
+      data: { title: `Buổi hai ${tag}`, slug: `buoi-hai-${tag}`, description: '', eventType: 'Workshop', status: 'CANCELLED', startAt: new Date(), endAt: new Date(), createdById: users.board.id },
+    })
+    // Lượt này không để lại số, thư báo hủy lại gắn với buổi chứ không gắn với lượt giữ chỗ.
+    const emailOnly = await db.eventRegistration.create({ data: { eventId: event.id, registrationCode: randomUUID(), guestFullName: guest.name, guestEmail: guest.email } })
+    await db.notificationDelivery.create({ data: { type: 'EVENT_CANCELLED', recipient: guest.email, refType: 'EVENT', refId: event.id, nextAttemptAt: new Date(Date.now() + 86_400_000) } })
+    const chain = async (mergedIntoId: string | null) => (await db.contact.create({ data: { fullName: `Hồ sơ cũ ${tag}`, groups: ['GUEST'], phoneNumber: '0988888888', mergedIntoId } })).id
+    const top = await chain(null)
+    const middle = await chain(top)
+    await db.contact.update({ where: { id: contact.id }, data: { mergedIntoId: middle } })
+    try {
+      const row = await start({ name: guest.name, phone: guest.phone, type: 'DELETION' })
+      const erased = await call('board', 'POST', `/admin/data-requests/${row.id}/erase`, { updatedAt: row.updatedAt })
+      expect(erased.statusCode, erased.body).toBe(200)
+
+      expect(await db.eventRegistration.findUniqueOrThrow({ where: { id: emailOnly.id } })).toMatchObject({ guestFullName: 'Đã ẩn danh', guestEmail: null })
+      expect(await db.notificationDelivery.count({ where: { recipient: guest.email } })).toBe(0)
+      expect(await db.contact.count({ where: { id: { in: [top, middle, contact.id] }, phoneNumber: null } })).toBe(3)
+      const convert = await call('board', 'POST', `/admin/recruitment/${roundId}/applications/${application.id}/convert`, {})
+      expect(convert.statusCode).toBe(409)
+    } finally {
+      for (const id of [contact.id, middle, top]) await db.contact.delete({ where: { id } })
+      await db.eventRegistration.deleteMany({ where: { eventId: event.id } })
+      await db.event.delete({ where: { id: event.id } })
+    }
+  })
+
   it('đơn đã thành tài khoản thì không xóa ở đây (409)', async () => {
     const guest = newGuest()
     const { application, contact } = await giveData(guest)
@@ -701,6 +741,12 @@ describe('yêu cầu của người ngoài CLB, Ban Chủ nhiệm ghi giúp', ()
     const fresh = newGuest()
     await record({ ...fresh, type: 'STOP_CONTACT' })
     expect(await db.contact.findFirstOrThrow({ where: { fullName: fresh.name } })).toMatchObject({ groups: ['GUEST'], phoneNumber: fresh.phone, doNotContactAt: expect.any(Date) })
+
+    // Chỉ có số Zalo mà từng giữ chỗ bằng email: thẻ mang email đó để danh sách khách nhận ra.
+    const visitor = newGuest()
+    await db.eventRegistration.create({ data: { eventId, registrationCode: randomUUID(), guestFullName: visitor.name, guestEmail: visitor.email, guestPhone: visitor.phone } })
+    expect((await record({ name: visitor.name, phone: visitor.phone, type: 'STOP_CONTACT' })).statusCode).toBe(201)
+    expect(await db.contact.findFirstOrThrow({ where: { fullName: visitor.name } })).toMatchObject({ email: visitor.email, doNotContactAt: expect.any(Date) })
   })
 
   it('danh sách đang mở xếp theo hạn gần nhất, mục đã xong tách riêng', async () => {

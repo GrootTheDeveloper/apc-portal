@@ -49,7 +49,7 @@ test('báo cáo học kỳ: tự lưu nhận xét, nhắc ô trống rồi chép
   await expect(page.getByLabel('Điểm mạnh')).toHaveValue('')
 })
 
-test('đánh giá: chọn Tích cực thì vào danh sách khen, quản lý ban không chốt và không xem Sơ kết', async ({ page, browser }) => {
+test('đánh giá: chọn Tích cực thì vào danh sách khen, cấp giấy khen một lần, quản lý ban không chốt và không xem Sơ kết', async ({ page, browser }) => {
   await loginAsAdmin(page, 'board')
   await page.goto('/admin/reviews')
   await page.getByRole('button', { name: /^Cả CLB/ }).click()
@@ -66,6 +66,11 @@ test('đánh giá: chọn Tích cực thì vào danh sách khen, quản lý ban 
   await expect(dialog).toHaveCount(0)
   await page.reload()
   await expect(page.getByText('Luôn tới sớm')).toBeVisible()
+  await page.getByRole('button', { name: /^Cấp giấy khen cho \d+ bạn$/ }).click()
+  const certify = page.getByRole('dialog', { name: /^Cấp giấy khen cho/ })
+  await certify.getByRole('button', { name: 'Cấp giấy khen' }).click()
+  await expect(certify).toHaveCount(0)
+  await expect(page.getByRole('button', { name: 'Đã cấp đủ giấy khen' })).toBeDisabled()
 
   const context = await browser.newContext()
   const manager = await context.newPage()
@@ -74,8 +79,9 @@ test('đánh giá: chọn Tích cực thì vào danh sách khen, quản lý ban 
   await manager.goto('/admin/reviews')
   await expect(manager.getByRole('button', { name: /^Cả ban/ })).toBeVisible()
   await expect(manager.getByRole('button', { name: 'Chốt đánh giá' })).toHaveCount(0)
+  await expect(manager.getByRole('button', { name: /giấy khen/ })).toHaveCount(0)
   await manager.goto('/admin/reports')
-  await expect(manager.getByText('Không có quyền truy cập')).toBeVisible()
+  await expect(manager.getByRole('heading', { name: 'Trang này của Ban Chủ nhiệm', exact: true })).toBeVisible()
   await context.close()
 })
 

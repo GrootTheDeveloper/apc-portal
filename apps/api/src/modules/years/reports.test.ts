@@ -64,6 +64,7 @@ afterAll(async () => {
   await db.auditLog.deleteMany({ where: { actorId: { in: ids } } })
   await db.exportFile.deleteMany({ where: { createdById: { in: ids } } })
   const inYears = { where: { year: { in: YEARS } } }
+  await db.certificate.deleteMany({ where: { userId: { in: ids } } })
   await db.memberReview.deleteMany(inYears)
   await db.yearProgram.deleteMany(inYears)
   await db.semesterReport.deleteMany(inYears)
@@ -88,6 +89,7 @@ describe('quyền', () => {
       ['POST', `${report(1)}/export`],
       ['PATCH', `/admin/years/${YEAR}/targets`],
       ['POST', `${reviews(1)}/finalize`],
+      ['POST', `${reviews(1)}/certificates`],
     ] as const
     const reviewer = [
       ['GET', reviews(1)],
@@ -225,7 +227,7 @@ describe('sơ kết', () => {
 })
 
 describe('đánh giá học kỳ', () => {
-  type Item = { id: string; present: number; total: number; work: string | null; suggestion: string; paused: boolean; review: { level: string; praised: boolean; praise: string | null; updatedAt: string } | null }
+  type Item = { id: string; present: number; total: number; work: string | null; suggestion: string; paused: boolean; review: { level: string; praised: boolean; praise: string | null; updatedAt: string; certified: boolean } | null }
   const list = async (user: UserKey, term: number | string = 1, year: number | string = YEAR) => (await call(user, 'GET', reviews(term, year))).json() as { items: Item[]; canEdit: boolean; canFinalize: boolean; finalizedAt: string | null }
   const put = (user: UserKey, target: UserKey, payload: Record<string, unknown>) => call(user, 'PUT', `${reviews(1)}/${users[target].id}`, payload)
 
@@ -272,6 +274,42 @@ describe('đánh giá học kỳ', () => {
     expect(levels).toEqual({ [users.manager.id]: 'LOW', [users.member.id]: 'STEADY', [users.other.id]: 'STEADY' })
   })
 
+  it('cấp giấy khen: bấm lại không cấp thêm, đổi lý do thì cấp lại cùng mã, thôi khen thì thu hồi', async () => {
+    const issue = (user: UserKey = 'board', payload?: Record<string, unknown>) => call(user, 'POST', `${reviews(1)}/certificates`, payload)
+    const reviewOf = async (user: UserKey) => (await list(user)).items.find((item) => item.id === users.member.id)!.review!
+    expect((await issue()).json()).toEqual({ count: 0 })
+    expect((await issue('board', { userId: users.other.id })).statusCode).toBe(422)
+
+    expect((await put('board', 'member', { level: 'HIGH', updatedAt: (await reviewOf('board')).updatedAt })).json()).toMatchObject({ praised: true, certified: false })
+    const twice = await Promise.all([issue(), issue()])
+    expect(twice.map((response) => response.json().count).sort()).toEqual([0, 1])
+    expect(await reviewOf('manager')).toMatchObject({ certified: true })
+    const paper = await db.certificate.findFirstOrThrow({ where: { userId: users.member.id, kind: 'PRAISE' } })
+    expect(paper).toMatchObject({ content: { year: YEAR, term: 1, reason: 'Lo máy chiếu' }, issuedById: users.board.id, revokedAt: null })
+    expect(await db.memberNotice.count({ where: { userId: users.member.id, type: 'CERTIFICATE_READY', refId: paper.id } })).toBe(1)
+
+    const mine = `/portal/certificates/${paper.id}`
+    expect((await call('member', 'GET', mine)).json()).toMatchObject({ kind: 'PRAISE', event: null, tenure: null, praise: { term: 1, reason: 'Lo máy chiếu' } })
+    expect((await call('other', 'GET', mine)).statusCode).toBe(404)
+    expect((await call('member', 'GET', '/portal/me/journey')).json().praises).toMatchObject([{ certificateId: paper.id, year: YEAR, term: 1 }])
+    expect((await call('other', 'GET', '/portal/me/journey')).json().praises).toEqual([])
+    const verify = () => call(null, 'POST', '/public/certificates/verify', { code: paper.code })
+    expect((await verify()).json()).toMatchObject({ valid: true, praise: { year: YEAR, term: 1 } })
+    expect((await verify()).body).not.toContain('Lo máy chiếu')
+
+    const { updatedAt } = await reviewOf('manager')
+    expect((await put('manager', 'member', { level: 'LOW', updatedAt })).statusCode).toBe(409)
+    const reworded = await put('manager', 'member', { praise: 'Lo máy chiếu cả kỳ', updatedAt })
+    expect(reworded.json()).toMatchObject({ praised: true, certified: false })
+    expect((await issue()).json()).toEqual({ count: 1 })
+    expect(await db.certificate.findMany({ where: { reviewId: paper.reviewId }, select: { code: true, content: true } })).toEqual([{ code: paper.code, content: { year: YEAR, term: 1, reason: 'Lo máy chiếu cả kỳ' } }])
+
+    expect((await put('board', 'member', { praised: false, updatedAt: reworded.json().updatedAt })).json()).toMatchObject({ praised: false, certified: false })
+    expect((await call('member', 'GET', mine)).statusCode).toBe(404)
+    expect((await verify()).json()).toMatchObject({ valid: false })
+    expect((await issue()).json()).toEqual({ count: 0 })
+  })
+
   it('chốt một lần; sau đó quản lý ban không sửa được, Ban Chủ nhiệm sửa có nhật ký', async () => {
     const before = (await call('board', 'GET', report(1))).json().report.updatedAt
     expect((await call('board', 'POST', `${reviews(1)}/finalize`)).statusCode).toBe(200)
@@ -299,6 +337,7 @@ describe('đánh giá học kỳ', () => {
   it('năm đã chốt và học kỳ chưa mở thì không chọn được', async () => {
     expect(await list('board', 1, LOCKED)).toMatchObject({ canEdit: false, canFinalize: false })
     expect((await call('board', 'PUT', `${reviews(1, LOCKED)}/${users.member.id}`, { level: 'LOW', updatedAt: null })).statusCode).toBe(409)
+    expect((await call('board', 'POST', `${reviews(1, LOCKED)}/certificates`)).statusCode).toBe(409)
     expect((await call('board', 'GET', reviews(2, LOCKED))).statusCode).toBe(409)
   })
 })

@@ -17,7 +17,7 @@ const app = buildApp(config)
 const tag = randomUUID().slice(0, 8)
 const recipient = (name: string) => `${name}-${tag}@test.local`
 let userId: string
-let users: Record<'tech' | 'member', AuthUser>
+let users: Record<'tech' | 'member' | 'board' | 'manager', AuthUser>
 
 const error = vi.fn()
 const log = { error } as unknown as FastifyBaseLogger
@@ -60,10 +60,12 @@ beforeAll(async () => {
   users = {
     tech: { id: userId, departmentId: null, roles: [{ role: 'MEMBER', departmentId: null }, { role: 'TECH_ADMIN', departmentId: null }] },
     member: { id: userId, departmentId: null, roles: [{ role: 'MEMBER', departmentId: null }] },
+    board: { id: userId, departmentId: null, roles: [{ role: 'BOARD', departmentId: null }] },
+    manager: { id: userId, departmentId: null, roles: [{ role: 'DEPARTMENT_MANAGER', departmentId: null }] },
   }
   app.addHook('onRequest', async (request) => {
-    const key = request.headers['x-test-user']
-    request.user = key === 'tech' || key === 'member' ? users[key] : null
+    const key = request.headers['x-test-user'] as keyof typeof users | undefined
+    request.user = key ? users[key] : null
   })
   await app.ready()
 })
@@ -275,7 +277,7 @@ describe('describeError', () => {
 })
 
 describe('POST /admin/email/test', () => {
-  const send = (user?: 'tech' | 'member') =>
+  const send = (user?: 'tech' | 'member' | 'board' | 'manager') =>
     app.inject({
       method: 'POST',
       url: '/admin/email/test',
@@ -288,9 +290,16 @@ describe('POST /admin/email/test', () => {
     expect(await delivery(response.json().id)).toMatchObject({ type: 'TEST', recipient: recipient('tech'), status: 'PENDING' })
   })
 
+  it('BOARD cũng gửi thử được, chỉ tới địa chỉ của mình', async () => {
+    const response = await send('board')
+    expect(response.statusCode).toBe(202)
+    expect(await delivery(response.json().id)).toMatchObject({ type: 'TEST', recipient: recipient('tech') })
+  })
+
   it.each([
     [undefined, 401],
     ['member', 403],
+    ['manager', 403],
   ] as const)('người dùng %s bị từ chối %i', async (user, status) => {
     expect((await send(user)).statusCode).toBe(status)
   })

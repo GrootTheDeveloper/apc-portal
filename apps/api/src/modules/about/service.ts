@@ -1,6 +1,7 @@
 import { z } from 'zod'
 
 import { db } from '../../db/client.js'
+import type { Prisma } from '../../db/generated/client.js'
 import { notFound } from '../../lib/errors.js'
 import { consentedSubjects } from '../consent/service.js'
 
@@ -19,6 +20,9 @@ const aboutInfo = z.object({
   privacyContacts: z.array(z.object({ userId: z.string(), label: z.string() })).default([]),
 })
 
+/** Tài khoản đã ngừng thì không tính, dù chưa ai đổi tình trạng thành viên. */
+const activeMember = { memberStatus: 'ACTIVE', status: { not: 'INACTIVE' } } satisfies Prisma.UserWhereInput
+
 /**
  * GET /public/about — thông tin CLB và các ban ACTIVE theo thứ tự `order`, kèm số thành viên đang hoạt động.
  * termEndsAt KHÔNG trả ra ngoài (QĐ-6).
@@ -36,11 +40,11 @@ export async function getAbout() {
         fitFor: true,
         contactPoint: true,
         order: true,
-        _count: { select: { users: { where: { memberStatus: 'ACTIVE' } } } },
+        _count: { select: { users: { where: activeMember } } },
       },
       orderBy: [{ order: 'asc' }, { name: 'asc' }],
     }),
-    db.user.count({ where: { memberStatus: 'ACTIVE' } }),
+    db.user.count({ where: activeMember }),
   ])
   if (!setting) throw notFound('Chưa có thông tin giới thiệu.')
 

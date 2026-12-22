@@ -16,13 +16,18 @@ type Message = {
   samples: Record<string, string>
   /** mục bắt buộc phải còn trong nội dung */
   required?: string[]
-  /** phần web tự nối sau lời nhắn: câu mẫu, nhãn nút, hình */
+  /** phần web tự nối sau lời nhắn: câu mẫu (mỗi dòng một đoạn), nhãn nút, hình */
   note?: string
   button?: string
   image?: EmailImage
 }
 
 const SIGN = '\n\nThân mến,\nBan Chủ nhiệm APC'
+
+/** Câu dặn đi sau mã đơn, mã giữ chỗ. */
+export const PROFILE_CODE_NOTE = 'Bạn lưu lại mã này để xem đơn cùng email của mình nhé.'
+export const SEAT_CODE_NOTE = 'Bạn dùng mã này cùng email để xem lại hoặc hủy giữ chỗ nhé.'
+
 const EVENT_SAMPLES = { 'Tên buổi': 'Workshop Git', 'Thời gian': '18:00 thứ Sáu 08/01', 'Địa điểm': 'Phòng 502' }
 
 export const MESSAGES = {
@@ -31,7 +36,7 @@ export const MESSAGES = {
     subject: '[APC] Tụi mình đã nhận được đơn của bạn',
     body: `Thân chào bạn {Tên},\nTụi mình đã nhận được đơn của bạn cho đợt {Đợt tuyển}. Khi có tin mới, tụi mình sẽ báo cho bạn ngay.${SIGN}`,
     samples: { 'Tên': 'Hân', 'Đợt tuyển': 'Tuyển thành viên học kỳ 2' },
-    note: 'Mã đơn của bạn: 7K2F 9MXD 3HQ8', button: 'Xem đơn của mình', image: 'nang_thu',
+    note: `Mã đơn của bạn: 7K2F 9MXD 3HQ8\n${PROFILE_CODE_NOTE}`, button: 'Xem đơn của mình', image: 'nang_thu',
   },
   APPLICATION_INTERVIEW: {
     group: 'RECRUITMENT', label: 'Hẹn phỏng vấn', sentWhen: 'Gửi khi bạn bấm Hẹn', channel: 'EMAIL',
@@ -44,21 +49,21 @@ export const MESSAGES = {
     note: 'Mã đơn của bạn: 7K2F 9MXD 3HQ8', button: 'Mở đơn', image: 'song_ok',
   },
   APPLICATION_ACCEPTED: {
-    group: 'RECRUITMENT', label: 'Nhận', sentWhen: 'Gửi khi bạn báo kết quả', channel: 'EMAIL',
+    group: 'RECRUITMENT', label: 'Nhận', sentWhen: 'Gửi khi bạn báo ở mục Báo kết quả', channel: 'EMAIL',
     subject: '[APC] Chúc mừng {Tên}, bạn đã đậu vào APC!',
     body: `Thân chào bạn {Tên},\nChúc mừng bạn đã đậu vào APC. Buổi đầu tiên diễn ra lúc {Buổi đầu tiên}.\nBạn trả lời trước {Hạn trả lời} để tụi mình giữ chỗ cho bạn ở {Ban} nhé. Sau khi bạn trả lời, tụi mình sẽ nhắn riêng mật khẩu Portal qua Zalo.${SIGN}`,
     samples: { 'Tên': 'Hân', 'Ban': 'Ban Truyền thông', 'Buổi đầu tiên': '19:00 thứ Sáu 08/01', 'Hạn trả lời': 'thứ Hai 04/01', 'Đợt tuyển': 'Tuyển thành viên học kỳ 2' },
     note: 'Mã đơn của bạn: 7K2F 9MXD 3HQ8', button: 'Trả lời', image: 'lua_the',
   },
   APPLICATION_WAITLISTED: {
-    group: 'RECRUITMENT', label: 'Dự bị', sentWhen: 'Gửi khi bạn báo kết quả', channel: 'EMAIL',
+    group: 'RECRUITMENT', label: 'Dự bị', sentWhen: 'Gửi khi bạn báo ở mục Báo kết quả', channel: 'EMAIL',
     subject: '[APC] Kết quả đơn vào APC',
     body: `Thân chào bạn {Tên},\nCảm ơn bạn đã dành thời gian cho APC. Đợt này bạn đang ở danh sách dự bị. Khi có chỗ, tụi mình sẽ nhắn bạn ngay nhé.${SIGN}`,
     samples: { 'Tên': 'Nhi', 'Đợt tuyển': 'Tuyển thành viên học kỳ 2' },
     note: 'Mã đơn của bạn: 7K2F 9MXD 3HQ8', button: 'Xem đơn của mình', image: 'song_omvai',
   },
   APPLICATION_REJECTED: {
-    group: 'RECRUITMENT', label: 'Không nhận', sentWhen: 'Gửi khi bạn báo kết quả', channel: 'EMAIL',
+    group: 'RECRUITMENT', label: 'Không nhận', sentWhen: 'Gửi khi bạn báo ở mục Báo kết quả', channel: 'EMAIL',
     subject: '[APC] Kết quả đơn vào APC',
     body: `Thân chào bạn {Tên},\nCảm ơn bạn đã dành thời gian cho APC. Lần này tụi mình chưa thể nhận bạn, nhưng đợt sau bạn cứ thoải mái nộp đơn lại, còn các sự kiện của CLB thì lúc nào cũng mở đón bạn.${SIGN}`,
     samples: { 'Tên': 'Nhi', 'Đợt tuyển': 'Tuyển thành viên học kỳ 2' },
@@ -75,8 +80,8 @@ export const MESSAGES = {
     group: 'EVENT', label: 'Xác nhận giữ chỗ', sentWhen: 'Tự gửi khi giữ chỗ', channel: 'EMAIL',
     subject: '[APC] Bạn đã giữ chỗ: {Tên buổi}',
     body: 'Thân chào bạn {Tên},\nTụi mình đã giữ chỗ cho bạn ở {Tên buổi}.\nThời gian: {Thời gian}\nĐịa điểm: {Địa điểm}\n\nHẹn gặp bạn nhé.',
-    samples: { 'Tên': 'Hân', ...EVENT_SAMPLES },
-    note: 'Mã giữ chỗ của bạn: 7K2F 9MXD 3HQ8', button: 'Xem vé', image: 'nang_ve',
+    samples: { 'Tên': 'Hân', ...EVENT_SAMPLES, 'Thời gian': '18:00 đến 20:00 thứ Sáu 08/01' },
+    note: `Mã giữ chỗ của bạn: 7K2F 9MXD 3HQ8\n${SEAT_CODE_NOTE}`, button: 'Xem vé', image: 'nang_ve',
   },
   EVENT_CANCELLED: {
     group: 'EVENT', label: 'Hủy buổi', sentWhen: 'Gửi khi bạn bấm Hủy buổi', channel: 'EMAIL',

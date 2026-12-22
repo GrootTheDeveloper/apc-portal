@@ -9,7 +9,7 @@ import { moveItem } from '../../../lib/moveItem'
 import { isChoice, MAX_PER_DEPARTMENT, type Question, QUESTION_TYPES, type QuestionType } from '../../../lib/questions'
 import { newOption, withType } from './questions'
 
-const iconButton = 'grid h-11 w-10 shrink-0 place-items-center rounded-md text-muted hover:bg-soft hover:text-ink'
+const iconButton = 'grid h-11 w-11 shrink-0 place-items-center rounded-md text-muted hover:bg-soft hover:text-ink'
 
 type Audience = { id: string; name: string; full: boolean }
 
@@ -74,10 +74,10 @@ export function QuestionEditor(props: QuestionEditorProps) {
 function AudienceSelect({ position, question, audiences, onChange }: { position: number; question: Question; audiences: readonly Audience[]; onChange: (question: Question) => void }) {
   const known = !question.departmentId || audiences.some((audience) => audience.id === question.departmentId)
   return (
-    <label className="select-pale !min-h-9 !gap-1 !bg-soft !pl-3 !pr-1 !text-[14.5px] !text-ink">
+    <label className="select-pale max-md:!text-[16px] md:!min-h-9 !gap-1 !bg-soft !pl-3 !pr-1 md:!text-[14.5px] !text-ink">
       <span className="shrink-0 font-bold">Dành cho:</span>
       <span className="sr-only">câu {position}</span>
-      <select className="!min-h-9 [field-sizing:content]" value={question.departmentId ?? ''} onChange={(event) => onChange({ ...question, departmentId: event.target.value || null })}>
+      <select className="md:!min-h-9 [field-sizing:content]" value={question.departmentId ?? ''} onChange={(event) => onChange({ ...question, departmentId: event.target.value || null })}>
         <option value="">Mọi người</option>
         {audiences.map((audience) => (
           <option key={audience.id} value={audience.id} disabled={audience.full && audience.id !== question.departmentId}>

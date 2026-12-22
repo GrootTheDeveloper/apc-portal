@@ -14,9 +14,9 @@ import { useToast } from '../../../hooks/useToast'
 import { api, ApiError } from '../../../lib/api'
 import { guardRedirect } from '../../../lib/auth'
 import { calendarUrl } from '../../../lib/calendar'
-import { formatDate, formatTime, vnParts } from '../../../lib/format'
+import { formatDate, formatTime, vnParts, weekdayName } from '../../../lib/format'
 import { loginUrl } from '../../../lib/returnTo'
-import { capitalize, formatDay, weekday } from '../../../lib/when'
+import { formatDay } from '../../../lib/when'
 import { shortName } from '../../portal/feed/text'
 import type { PortalEventDetail } from '../../portal/events/types'
 import { timeLeft } from '../text'
@@ -185,7 +185,7 @@ function When({ event, off }: { event: EventDetail; off: boolean }) {
       </span>
       <p className={`min-w-0 ${off ? 'line-through' : ''}`}>
         <b className="block font-display text-[21px] font-bold leading-[1.12] lg:text-[24px]">
-          {capitalize(weekday(event.startAt))}
+          {weekdayName(event.startAt)}
           <span className="sr-only">
             {' '}
             {day}/{month}

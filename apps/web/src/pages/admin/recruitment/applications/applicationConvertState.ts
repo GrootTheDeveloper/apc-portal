@@ -28,13 +28,3 @@ export function getConvertActionState(
   }
   return 'BOARD_ONLY'
 }
-
-/**
- * Kiểm tra xem có được hiển thị nút "Tạo tài khoản thành viên" hay không.
- */
-export function canShowConvertButton(
-  user: Me | null,
-  application: { status: ApplicationStatus; convertedUserId?: string | null } | null | undefined,
-): boolean {
-  return getConvertActionState(user, application) === 'CAN_CONVERT'
-}

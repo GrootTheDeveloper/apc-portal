@@ -60,7 +60,12 @@ export function FileUpload({ purpose, label = purpose === 'DOCUMENT' || purpose 
     function onPaste(event: ClipboardEvent) {
       const data = event.clipboardData
       if (event.defaultPrevented || !data || data.types.includes('text/plain')) return
-      if ((inputRef.current?.closest('dialog') ?? undefined) !== [...document.querySelectorAll('dialog[open]')].at(-1)) return
+      const input = inputRef.current
+      if (!input || input.closest('details:not([open])')) return
+      if ((input.closest('dialog') ?? undefined) !== [...document.querySelectorAll('dialog[open]')].at(-1)) return
+      // Con trỏ đang ở nhóm có ô chọn tệp riêng thì ảnh vào ô của nhóm đó.
+      const group = event.target instanceof Element && event.target.closest('details:has(input[type="file"])')
+      if (group && !group.contains(input)) return
       if (take(data.files)) event.preventDefault()
     }
     document.addEventListener('paste', onPaste)

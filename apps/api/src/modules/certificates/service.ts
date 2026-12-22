@@ -16,6 +16,8 @@ import { lockUser } from '../privacy/consents.service.js'
 import { buildTenure, type TenureContent } from './tenure.js'
 
 type EventContent = { eventTitle: string; startAt: string; location: string }
+/** Giấy khen của một học kỳ. */
+export type PraiseContent = { year: number; term: number; reason: string }
 
 const paperSelect = {
   id: true,
@@ -30,11 +32,11 @@ const paperSelect = {
   registration: { select: { guestStudentId: true, guestClass: true } },
 } satisfies Prisma.CertificateSelect
 
-/** Phần chữ của giấy, tùy loại: một buổi, hoặc các giai đoạn ở CLB. */
-const contentOf = ({ kind, content }: { kind: string; content: Prisma.JsonValue }) =>
-  kind === 'TENURE'
-    ? { event: null, tenure: content as unknown as TenureContent }
-    : { event: content as unknown as EventContent, tenure: null }
+/** Phần chữ của giấy, tùy loại: một buổi, các giai đoạn ở CLB, hoặc lý do được khen. */
+function contentOf({ kind, content }: { kind: string; content: Prisma.JsonValue }) {
+  const as = <T>(...kinds: string[]) => (kinds.includes(kind) ? (content as unknown as T) : null)
+  return { event: as<EventContent>('ATTENDANCE', 'CONTEST'), tenure: as<TenureContent>('TENURE'), praise: as<PraiseContent>('PRAISE') }
+}
 
 /** Mọi thứ cần để in một tờ giấy. MSSV và lớp đọc từ hồ sơ lúc in, không chép vào giấy. */
 async function toPaper(row: Prisma.CertificateGetPayload<{ select: typeof paperSelect }>, webUrl: string) {
@@ -132,7 +134,7 @@ export async function verifyCertificate(rawInput: unknown) {
   })
   if (!row) throw notFound('Tụi mình chưa tìm thấy giấy xác nhận.')
   if (row.revokedAt) return { valid: false as const, code, revokedAt: row.revokedAt }
-  const { event, tenure } = contentOf(row)
+  const { event, tenure, praise } = contentOf(row)
   return {
     valid: true as const,
     code,
@@ -142,5 +144,7 @@ export async function verifyCertificate(rawInput: unknown) {
     event,
     // Số buổi của từng giai đoạn chỉ có trên tờ giấy.
     tenure: tenure && { joinedAt: tenure.joinedAt, leftAt: tenure.leftAt, periods: tenure.periods.map(({ from, role }) => ({ from, role })) },
+    // Lý do khen cũng chỉ có trên tờ giấy.
+    praise: praise && { year: praise.year, term: praise.term },
   }
 }

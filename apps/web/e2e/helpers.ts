@@ -1,3 +1,5 @@
+import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
+import { join } from 'node:path';
 import { type Page, test } from '@playwright/test';
 import * as OTPAuth from 'otpauth';
 
@@ -27,9 +29,28 @@ export async function loginAsUser(page: Page, username: string) {
   await page.locator('main').getByRole('button', { name: 'Đăng nhập' }).click();
 }
 
+/** Nơi giữ phiên đã qua 2 lớp trong một lượt chạy; Playwright dọn thư mục này trước mỗi lượt. */
+function savedSession(username: string) {
+  const dir = test.info().project.outputDir;
+  mkdirSync(dir, { recursive: true });
+  return join(dir, `phien-${username}.json`);
+}
+
+/** Dùng lại phiên còn hạn của lượt trước: mã 2 lớp chỉ dùng được một lần, nhập sai nhiều lần thì tài khoản bị khóa 15 phút. */
 export async function loginAsAdmin(page: Page, username: string = 'board') {
+  const file = savedSession(username);
+  if (existsSync(file)) {
+    await page.context().addCookies(JSON.parse(readFileSync(file, 'utf8')));
+    if ((await page.request.get('/api/auth/me')).ok()) {
+      await page.goto('/login');
+      await page.waitForURL((url) => url.pathname !== '/login', { timeout: 15000 });
+      return;
+    }
+    await page.context().clearCookies();
+  }
   await loginAsUser(page, username);
   await enterTwoFactorCode(page);
+  writeFileSync(file, JSON.stringify(await page.context().cookies()));
 }
 
 /** Đang ở bước nhập mã 2 lớp: nhập mã đúng cho tới khi qua. */

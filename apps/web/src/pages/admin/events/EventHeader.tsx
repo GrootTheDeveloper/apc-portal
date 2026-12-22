@@ -8,24 +8,22 @@ import { useApi } from '../../../hooks/useApi'
 import { useAuth } from '../../../hooks/useAuth'
 import { useToast } from '../../../hooks/useToast'
 import { api, ApiError } from '../../../lib/api'
-import { hasRole } from '../../../lib/auth'
 import { eventIcon } from '../../../lib/eventVisual'
 import { formatDayMonth } from '../../../lib/format'
-import { momentLabel, restoreDaysLeft, sublineText } from './eventText'
+import { canDecide, momentLabel, restoreDaysLeft, sublineText } from './eventText'
 import { type AdminEvent, CONTEST_TYPE } from './types'
 import { type EventDialog, useEventDialogs } from './useEventDialogs'
 
-type HeaderProps = { event: AdminEvent; open: (dialog: EventDialog) => void; onChanged: () => void }
+type HeaderProps = { event: AdminEvent; open: (dialog: EventDialog) => void; onSaved: (event: AdminEvent) => void }
 
 /** Đầu trang của một buổi, giống nhau ở mọi tab: hình theo loại, tên, ngày giờ, còn bao lâu và nút Thao tác. */
-export function EventHeader({ event, open, onChanged }: HeaderProps) {
+export function EventHeader({ event, open, onSaved }: HeaderProps) {
   const { user } = useAuth()
-  const isBoard = hasRole(user, 'BOARD')
   const icon = eventIcon(event.eventType)
   const moment = momentLabel(event)
   const editable = event.status === 'DRAFT' || event.status === 'PUBLISHED'
   const upcoming = event.status === 'PUBLISHED' && new Date(event.endAt) > new Date()
-  const ownDecision = isBoard || event.audience === 'DEPARTMENT'
+  const ownDecision = canDecide(user, event)
   const closesAt = event.eventType === CONTEST_TYPE && event.registrationClosesAt && moment.text === 'Đang nhận đăng ký' ? `, nhận đăng ký tới ${formatDayMonth(event.registrationClosesAt)}` : ''
 
   const item = (label: string, iconName: string, dialog: EventDialog, danger = false): RecordAction => ({ group: 'Buổi', label, icon: iconName, danger, onClick: () => open(dialog) })
@@ -64,31 +62,41 @@ export function EventHeader({ event, open, onChanged }: HeaderProps) {
               Công bố
             </Button>
           ) : (
-            <RequestPublish event={event} onDone={onChanged} />
+            <RequestPublish event={event} onDone={onSaved} />
           ))}
       </RecordHead>
     </>
   )
 }
 
-/** Đầu trang cho các tab chỉ biết mã buổi (Giữ chỗ, Điểm danh...): tự đọc buổi, tự có đủ hộp thoại. */
-export function EventTabHead({ id, onChanged }: { id: string | undefined; onChanged?: () => void }) {
-  const { data, reload } = useApi<AdminEvent>(id ? `/admin/events/${id}` : null)
-  return data ? <LoadedTabHead key={data.id} event={data} onChanged={() => (reload(), onChanged?.())} /> : null
+type TabHeadProps = {
+  id: string | undefined
+  /** đọc thêm phần dữ liệu riêng của tab */
+  onChanged?: () => void
+  /** trang đã tự đọc buổi thì đưa cả `event` lẫn `reload`, để không gọi API lần nữa; đang tải thì `event` để trống */
+  event?: AdminEvent | undefined
+  reload?: () => void
 }
 
-function LoadedTabHead({ event, onChanged }: { event: AdminEvent; onChanged: () => void }) {
-  const { open, dialogs } = useEventDialogs(event, onChanged)
+/** Đầu trang cho các tab ngoài Thông tin (Giữ chỗ, Điểm danh...): chỉ cần mã buổi, tự đọc buổi, tự có đủ hộp thoại. */
+export function EventTabHead({ id, onChanged, event, reload }: TabHeadProps) {
+  const own = useApi<AdminEvent>(id && !reload ? `/admin/events/${id}` : null)
+  const shown = reload ? event : own.data
+  return shown ? <LoadedTabHead key={shown.id} event={shown} onChanged={() => ((reload ?? own.reload)(), onChanged?.())} /> : null
+}
+
+function LoadedTabHead({ event: loaded, onChanged }: { event: AdminEvent; onChanged: () => void }) {
+  const { event, saved, open, dialogs } = useEventDialogs(loaded, onChanged)
   return (
     <>
-      <EventHeader event={event} open={open} onChanged={onChanged} />
+      <EventHeader event={event} open={open} onSaved={saved} />
       {dialogs}
     </>
   )
 }
 
 /** Buổi mở cho sinh viên hoặc cả CLB: quản lý ban gửi Ban Chủ nhiệm duyệt. */
-function RequestPublish({ event, onDone }: { event: AdminEvent; onDone: () => void }) {
+function RequestPublish({ event, onDone }: { event: AdminEvent; onDone: (event: AdminEvent) => void }) {
   const toast = useToast()
   const [pending, setPending] = useState(false)
   if (event.publishRequestedAt)
@@ -105,9 +113,8 @@ function RequestPublish({ event, onDone }: { event: AdminEvent; onDone: () => vo
       onClick={async () => {
         setPending(true)
         try {
-          await api(`/admin/events/${event.id}/request-publish`, { method: 'POST' })
+          onDone(await api<AdminEvent>(`/admin/events/${event.id}/request-publish`, { method: 'POST' }))
           toast('Đã gửi Ban Chủ nhiệm duyệt')
-          onDone()
         } catch (caught) {
           toast(caught instanceof ApiError ? caught.message : 'Tụi mình chưa gửi được, bạn thử lại nhé.')
         } finally {

@@ -15,24 +15,26 @@ export type DeliveryItem = {
   createdAt: string
   updatedAt: string
   department: { id: string; name: string } | null
-  /** ba trường dưới cũng không có ở quyền INCIDENT; số chỉ kèm thư chưa tới */
+  /** các trường dưới cũng không có ở quyền INCIDENT; số và lời chép sang Zalo chỉ kèm thư chưa tới */
   recipientName?: string | null
   context?: string | null
   phoneNumber?: string
+  zaloText?: string | null
 }
 
 export type DeliveryPageData = Page<DeliveryItem> & { counts: { all: number; failed: number; waiting: number } }
 
-/** Nhãn trạng thái thống nhất (STATE-13). */
-export const STATUS_LABEL: Record<DeliveryStatus, string> = {
-  PENDING: 'Chờ gửi',
-  SENDING: 'Đang gửi',
-  RETRY: 'Chờ thử lại',
-  SENT: 'Đã gửi',
-  FAILED: 'Gửi lỗi',
-}
+/** Hộp thư gửi đi; `replyTo` trống thì thư trả lời về chính hộp thư gửi. */
+export type MailboxStatus = { from: string; configured: boolean; failing: boolean; replyTo: string | null }
 
-export const STATUSES = Object.keys(STATUS_LABEL) as DeliveryStatus[]
+/** Nhãn trạng thái (STATE-13), khớp tên các viên lọc; ba trạng thái chưa xong cùng là "Đang chờ". */
+export const STATUS_LABEL: Record<DeliveryStatus, string> = {
+  PENDING: 'Đang chờ',
+  SENDING: 'Đang chờ',
+  RETRY: 'Đang chờ',
+  SENT: 'Đã gửi',
+  FAILED: 'Chưa gửi được',
+}
 
 /** Tên loại thư (khớp templates.ts của API); loại chưa có trong bảng thì hiện mã gốc. */
 export const TYPE_LABEL: Record<string, string> = {

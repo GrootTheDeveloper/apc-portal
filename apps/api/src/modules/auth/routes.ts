@@ -3,7 +3,7 @@ import type { FastifyInstance, FastifyReply, FastifyRequest } from 'fastify'
 import type { AppConfig } from '../../config.js'
 import { unauthenticated } from '../../lib/errors.js'
 import { AUDIT_ACTIONS, audit, AuditCategory, AuditResult } from '../audit/service.js'
-import { currentUser, requireAuth, requireSession, requireTwoFactorVerified } from './rbac.js'
+import { currentUser, requireAuth, requireSession, requireTwoFactorStep } from './rbac.js'
 import { activateAccount, changePassword, getMe, loadAuthUser, loginSchema, verifyLogin } from './service.js'
 import {
   clearSessionCookie,
@@ -52,6 +52,14 @@ export function authRoutes(config: AppConfig) {
       return getMe(user, { twoFactorVerified: session.twoFactorVerified })
     }
 
+    /** Như /auth/me, đọc lại sau khi phiên vừa qua bước 2 lớp để web khỏi hỏi thêm một lượt. */
+    async function verifiedMe(userId: string) {
+      const session = { twoFactorVerified: true }
+      const user = await loadAuthUser(userId, session)
+      if (!user) throw unauthenticated()
+      return getMe(user, session)
+    }
+
     // Giới hạn thô theo IP (SEC-05); khóa 15 phút sau 5 lần sai theo tài khoản nằm trong verifyLogin.
     app.post(
       '/auth/login',
@@ -91,8 +99,7 @@ export function authRoutes(config: AppConfig) {
     })
 
     // A4 — FLOW-10: đổi mật khẩu khi đang đăng nhập; các phiên khác bị đăng xuất, phiên này giữ nguyên.
-    // Phiên còn thiếu bước nhập mã thì chưa đổi được: đổi mật khẩu xóa bộ đếm sai, và mới có mật khẩu thì chưa đủ tin.
-    app.post('/auth/change-password', { preHandler: [requireAuth, requireTwoFactorVerified], ...PASSWORD_CHANGE_LIMIT }, async (request, reply) => {
+    app.post('/auth/change-password', { preHandler: requireAuth, ...PASSWORD_CHANGE_LIMIT }, async (request, reply) => {
       await changePassword(request, currentUser(request).id, request.sessionId ?? '', request.body)
       return reply.code(204).send()
     })
@@ -107,7 +114,7 @@ export function authRoutes(config: AppConfig) {
 
     app.post(
       '/auth/two-factor/setup',
-      { preHandler: requireAuth, config: guessLimit },
+      { preHandler: requireTwoFactorStep, config: guessLimit },
       async (request) => {
         const user = currentUser(request)
         const input = setupTwoFactorSchema.parse(request.body)
@@ -118,12 +125,13 @@ export function authRoutes(config: AppConfig) {
     /** Bước 2: Xác nhận mã 6 số đầu tiên -> kích hoạt 2FA, sinh 10 mã khôi phục */
     app.post(
       '/auth/two-factor/confirm',
-      { preHandler: requireAuth, config: guessLimit },
+      { preHandler: requireTwoFactorStep, config: guessLimit },
       async (request) => {
         const user = currentUser(request)
         const input = confirmTwoFactorSchema.parse(request.body)
         if (!request.sessionId) throw unauthenticated()
-        return confirmTwoFactorSetup(user.id, request.sessionId, input.code, config, request)
+        const result = await confirmTwoFactorSetup(user.id, request.sessionId, input.code, config, request)
+        return { ...result, me: await verifiedMe(user.id) }
       },
     )
 
@@ -131,7 +139,7 @@ export function authRoutes(config: AppConfig) {
     app.post(
       '/auth/two-factor/verify',
       {
-        preHandler: requireAuth,
+        preHandler: requireTwoFactorStep,
         config: { rateLimit: { max: 10, timeWindow: '1 minute' } },
       },
       async (request) => {
@@ -139,24 +147,20 @@ export function authRoutes(config: AppConfig) {
         const input = verifyTwoFactorSchema.parse(request.body)
         if (!request.sessionId) throw unauthenticated()
 
-        return verifyTwoFactorChallenge(
-          request.sessionId,
-          user.id,
-          input.code,
-          config,
-          request,
-        )
+        const result = await verifyTwoFactorChallenge(request.sessionId, user.id, input.code, config, request)
+        return { ...result, me: await verifiedMe(user.id) }
       },
     )
 
     /** Tạo lại 10 mã khôi phục mới (yêu cầu mật khẩu) */
     app.post(
       '/auth/two-factor/recovery-codes',
-      { preHandler: [requireAuth, requireTwoFactorVerified], config: guessLimit },
+      { preHandler: requireAuth, config: guessLimit },
       async (request) => {
         const user = currentUser(request)
         const input = setupTwoFactorSchema.parse(request.body)
-        return regenerateRecoveryCodes(user.id, input.password, config, request)
+        const result = await regenerateRecoveryCodes(user.id, input.password, config, request)
+        return { ...result, me: await verifiedMe(user.id) }
       },
     )
   }

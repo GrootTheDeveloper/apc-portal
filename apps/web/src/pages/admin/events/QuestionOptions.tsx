@@ -9,14 +9,12 @@ type Props = {
   question: Question
   /** vị trí của câu, cũng là đường dẫn lỗi của API: `questions.<index>.options` */
   index: number
-  /** câu đã có hồ sơ trả lời: không cho xóa lựa chọn cũ */
-  locked?: boolean
   errors: Record<string, string[]>
   onChange: (options: NonNullable<Question['options']>) => void
 }
 
 /** Các lựa chọn của câu trắc nghiệm. Enter thêm lựa chọn kế và đưa con trỏ xuống, không gửi form. */
-export function QuestionOptions({ question, index, locked = false, errors, onChange }: Props) {
+export function QuestionOptions({ question, index, errors, onChange }: Props) {
   const list = useRef<HTMLDivElement>(null)
   const focusId = useRef<string | null>(null)
   const options = question.options ?? []
@@ -59,12 +57,12 @@ export function QuestionOptions({ question, index, locked = false, errors, onCha
                 }}
                 className={inputClass}
               />
-              {!locked && options.length > 1 && (
+              {options.length > 1 && (
                 <button
                   type="button"
                   aria-label={`Xóa lựa chọn ${position + 1}`}
                   onClick={() => onChange(options.filter((item) => item.id !== option.id))}
-                  className="h-9 w-9 shrink-0 text-muted hover:text-apc-red"
+                  className="h-11 w-9 shrink-0 max-sm:w-11 text-muted hover:text-apc-red"
                 >
                   ✕
                 </button>
@@ -74,7 +72,7 @@ export function QuestionOptions({ question, index, locked = false, errors, onCha
           </span>
         )
       })}
-      <button type="button" onClick={() => addAfter(options.length - 1)} className="min-h-9 font-bold text-apc-blue hover:underline">
+      <button type="button" onClick={() => addAfter(options.length - 1)} className="min-h-9 font-bold max-sm:min-h-11 text-apc-blue hover:underline">
         + Thêm lựa chọn
       </button>
       <FieldError messages={errors[base]} />

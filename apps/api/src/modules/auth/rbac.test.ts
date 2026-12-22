@@ -32,11 +32,16 @@ const USERS = {
     ],
   },
   board: { id: 'u-board', departmentId: null, roles: [member(null), { role: 'BOARD', departmentId: null }] },
-  // BOARD có dòng user_roles ACTIVE nhưng phiên chưa nhập mã 2 lớp: loadAuthUser đã bỏ BOARD (RP-13).
-  boardNo2fa: { id: 'u-board-no-2fa', departmentId: null, roles: [member(null)] },
   techAdmin: { id: 'u-tech', departmentId: 'dept-a', roles: [member('dept-a'), { role: 'TECH_ADMIN', departmentId: null }] },
 } satisfies Record<string, AuthUser>
-type UserKey = keyof typeof USERS
+type UserKey = keyof typeof USERS | keyof typeof PENDING
+
+// Còn thiếu một bước: phiên của trưởng ban kiêm BOARD chưa nhập mã 2 lớp (loadAuthUser đã bỏ BOARD), hoặc chưa đổi mật khẩu tạm.
+const PENDING = {
+  noTwoFactor: { ...USERS.managerA, id: 'u-no-2fa', pendingTwoFactor: true },
+  noActivation: { ...USERS.managerA, id: 'u-no-activation', pendingActivation: true },
+} satisfies Record<string, AuthUser>
+const ALL: Record<UserKey, AuthUser> = { ...USERS, ...PENDING }
 
 // Tài liệu giả: mỗi tài liệu thuộc một ban (hoặc toàn CLB).
 const DOCUMENTS: Record<string, { departmentId: string | null }> = {
@@ -50,7 +55,7 @@ const app = buildApp(loadConfig({ NODE_ENV: 'test' }))
 beforeAll(async () => {
   app.addHook('onRequest', async (request) => {
     const key = request.headers['x-test-user']
-    request.user = typeof key === 'string' && key in USERS ? USERS[key as UserKey] : null
+    request.user = typeof key === 'string' && key in ALL ? ALL[key as UserKey] : null
   })
   app.get('/portal/ping', { preHandler: requireAuth }, async (request) => ({ id: currentUser(request).id }))
   app.get('/admin/board-only', { preHandler: requireRole('BOARD') }, async () => ({ ok: true }))
@@ -86,10 +91,18 @@ describe('requireAuth', () => {
     expect(response.json()).toEqual({ error: 'unauthenticated', message: expect.any(String) })
   })
 
-  it.each(Object.keys(USERS) as UserKey[])('lets %s in and exposes request.user', async (user) => {
+  it.each(Object.keys(USERS) as (keyof typeof USERS)[])('lets %s in and exposes request.user', async (user) => {
     const response = await call('/portal/ping', user)
     expect(response.statusCode).toBe(200)
     expect(response.json()).toEqual({ id: USERS[user].id })
+  })
+})
+
+describe('phiên còn thiếu một bước', () => {
+  it.each(Object.keys(PENDING) as UserKey[])('%s: requireAuth, requireRole và requireScope đều 403', async (user) => {
+    for (const url of ['/portal/ping', '/admin/board-only', '/__test/admin/documents/doc-a', '/__test/portal/documents/doc-a']) {
+      expect([url, (await call(url, user)).statusCode]).toEqual([url, 403])
+    }
   })
 })
 
@@ -100,7 +113,6 @@ describe('requireRole', () => {
     ['/admin/board-only', 'managerA', 403],
     ['/admin/board-only', 'techAdmin', 403],
     ['/admin/board-only', 'board', 200],
-    ['/admin/board-only', 'boardNo2fa', 403],
     ['/admin/tech-only', 'board', 403],
     ['/admin/tech-only', 'techAdmin', 200],
   ] as const)('GET %s as %s → %i', async (url, user, status) => {

@@ -258,6 +258,7 @@ export function LiveAttendance({ eventId, event, attendance }: LiveProps) {
           eventId={eventId}
           event={event}
           rows={rows}
+          pending={attendance.pending}
           onClose={() => setDialog(null)}
           onReview={() => show('waiting')}
           onDone={() => {

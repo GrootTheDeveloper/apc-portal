@@ -84,7 +84,7 @@ function PersonSelect({ id, name, label, empty, current, exclude = [], value, on
     <AsyncState loading={false} error={error} empty={false} onRetry={reload}>
       <label className={labelClass}>
         {label}
-        <select name={name} className={inputClass} value={loading ? '' : value} disabled={loading} aria-invalid={!!errors.fields[name]} onChange={(event) => onChange(event.target.value)}>
+        <select name={name} className={inputClass} value={loading ? '' : value} aria-busy={loading} aria-invalid={!!errors.fields[name]} onChange={(event) => onChange(event.target.value)}>
           <option value="">{loading ? 'Đang tải…' : empty}</option>
           {gone && <option value={gone.id}>{gone.fullName}</option>}
           {people.map((person) => (

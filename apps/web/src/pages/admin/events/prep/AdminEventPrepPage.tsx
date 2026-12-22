@@ -60,10 +60,10 @@ function PrepContent({ id, prep, reload }: { id: string; prep: Prep; reload: () 
       reload()
     }
   }
-  function saved(message: string, undo?: () => Promise<unknown>) {
+  function saved(message: string) {
     close()
     reload()
-    toast(message, undo && { label: 'Hoàn tác', onClick: () => void undo() })
+    toast(message)
   }
 
   const buttons = editable && (
@@ -196,12 +196,14 @@ function PrepContent({ id, prep, reload }: { id: string; prep: Prep; reload: () 
   )
 }
 
-type TaskRowProps = { task: PrepTask; startAt: string; editable: boolean; onToggle: (checked: boolean) => Promise<unknown>; onEdit: () => void; onRemind: () => void }
+type TaskRowProps = { task: PrepTask; startAt: string; editable: boolean; onToggle: (checked: boolean) => Promise<boolean>; onEdit: () => void; onRemind: () => void }
 
 function TaskRow({ task, startAt, editable, onToggle, onEdit, onRemind }: TaskRowProps) {
   const { user } = useAuth()
-  const [pending, setPending] = useState(false)
-  const done = task.doneAt !== null
+  // Vừa bấm thì hiện ngay ý người bấm, tới khi tải lại xong (`task` mới). Không khóa ô để bàn phím giữ được chỗ đang đứng.
+  const [wanted, setWanted] = useState<{ task: PrepTask; done: boolean } | null>(null)
+  const pending = wanted?.task === task
+  const done = pending ? wanted.done : task.doneAt !== null
   const name = <span className={done ? 'text-muted line-through' : ''}>{task.title}</span>
   return (
     <li className={`flex min-h-[50px] flex-wrap items-center gap-x-1.5 border-b border-[#D5DDE8] pr-3.5 sm:flex-nowrap sm:gap-x-3 ${task.late ? 'rounded-[11px] border-transparent bg-apc-red-pale' : ''}`}>
@@ -211,11 +213,12 @@ function TaskRow({ task, startAt, editable, onToggle, onEdit, onRemind }: TaskRo
           aria-label={`Đã xong: ${task.title}`}
           title={task.auto ? AUTO_NOTES[task.auto] : undefined}
           checked={done}
-          disabled={pending || !!task.auto || !editable}
+          disabled={!!task.auto || !editable}
+          aria-busy={pending}
           onChange={async (event) => {
-            setPending(true)
-            await onToggle(event.target.checked)
-            setPending(false)
+            if (pending) return
+            setWanted({ task, done: event.target.checked })
+            if (!(await onToggle(event.target.checked))) setWanted(null)
           }}
           className={`peer h-[26px] w-[26px] appearance-none rounded-[7px] border-2 bg-paper checked:border-apc-blue checked:bg-apc-blue ${task.late ? 'border-apc-red' : 'border-[#8093AD]'} ${pending ? 'opacity-50' : ''}`}
         />
@@ -223,7 +226,7 @@ function TaskRow({ task, startAt, editable, onToggle, onEdit, onRemind }: TaskRo
       </label>
       <div className="min-w-0 flex-1 py-1 font-bold leading-snug [overflow-wrap:anywhere]">
         {editable ? (
-          <button type="button" className="min-h-8 text-left hover:underline" onClick={onEdit}>
+          <button type="button" className="tap text-left hover:underline max-sm:min-h-11" onClick={onEdit}>
             {name}
           </button>
         ) : (
@@ -247,7 +250,7 @@ function TaskRow({ task, startAt, editable, onToggle, onEdit, onRemind }: TaskRo
         <span className="flex min-w-0 items-center gap-2 text-[15px] sm:w-[132px]">
           {task.assignee ? (
             <>
-              <PersonAvatar name={task.assignee.fullName} src={task.assignee.avatarUrl} size={32} />
+              <PersonAvatar name={task.assignee.fullName} src={task.assignee.avatarUrl} size={32} className={task.late ? 'ring-2 ring-paper' : ''} />
               <span className="truncate" title={task.assignee.fullName}>
                 {shortName(task.assignee.fullName)}
               </span>
@@ -263,12 +266,14 @@ function TaskRow({ task, startAt, editable, onToggle, onEdit, onRemind }: TaskRo
 
 const card = 'rounded-[14px] border border-[#D5DDE8] px-4 pt-3.5'
 
-type OrganizersProps = { prep: Prep; onAdd: () => void; onEdit: (organizer: Organizer) => void; onLead: () => void; onRole: (role: ClubRole) => Promise<unknown> }
+type OrganizersProps = { prep: Prep; onAdd: () => void; onEdit: (organizer: Organizer) => void; onLead: () => void; onRole: (role: ClubRole) => Promise<boolean> }
 
-function Organizers({ prep: { organizers, clubRole, editable }, onAdd, onEdit, onLead, onRole }: OrganizersProps) {
-  const [saving, setSaving] = useState<ClubRole | null>(null)
+function Organizers({ prep, onAdd, onEdit, onLead, onRole }: OrganizersProps) {
+  const { organizers, clubRole, editable } = prep
+  const [wanted, setWanted] = useState<{ prep: Prep; role: ClubRole } | null>(null)
+  const pending = wanted?.prep === prep
+  const role = pending ? wanted.role : clubRole
   const hasLead = organizers.some((person) => person.isLead)
-  const role = saving ?? clubRole
   return (
     <section className={`${card} pb-4`}>
       <h2 className="mb-2.5 text-[14px] font-extrabold uppercase text-muted">Ban tổ chức</h2>
@@ -317,13 +322,12 @@ function Organizers({ prep: { organizers, clubRole, editable }, onAdd, onEdit, o
             key={item.key}
             type="button"
             aria-pressed={role === item.key}
-            disabled={!editable || saving !== null}
+            disabled={!editable}
             className={pillClass(role === item.key)}
             onClick={async () => {
-              if (item.key === clubRole) return
-              setSaving(item.key)
-              await onRole(item.key)
-              setSaving(null)
+              if (pending || item.key === clubRole) return
+              setWanted({ prep, role: item.key })
+              if (!(await onRole(item.key))) setWanted(null)
             }}
           >
             {item.label}
@@ -343,14 +347,16 @@ const PAPER_ICONS = {
 
 function Papers({ id, prep, onOpen }: { id: string; prep: Prep; onOpen: (kind: EventPaperKind) => void }) {
   const deadline = paperDeadline(prep)
+  // Buổi đã hủy hay lưu trữ thì không còn gì để giục.
+  const overdue = prep.editable && !!deadline?.overdue
   return (
     <section className={`${card} pb-1`}>
       <h2 className="font-display text-[21px] font-bold leading-tight">Giấy tờ với trường</h2>
       <p className="mb-2 mt-0.5 text-[14.5px] text-muted">
         {deadline ? (
           <>
-            Hạn nộp giấy <b className={deadline.overdue ? 'text-apc-red-deep' : 'text-ink'}>{deadline.day}</b>: trước buổi {prep.hasPartner ? '45 ngày vì có đơn vị ngoài trường' : '30 ngày'}.
-            {deadline.overdue && ' Nếu quá hạn, bạn vẫn làm tiếp được.'}
+            Hạn nộp giấy <b className={overdue ? 'text-apc-red-deep' : 'text-ink'}>{deadline.day}</b>: trước buổi {prep.hasPartner ? '45 ngày vì có đơn vị ngoài trường' : '30 ngày'}.
+            {overdue && ' Nếu quá hạn, bạn vẫn làm tiếp được.'}
           </>
         ) : (
           'Buổi nội bộ không cần nộp giấy cho trường. Nếu có mượn phòng, bạn vẫn đính tệp ở đây được.'
@@ -360,18 +366,18 @@ function Papers({ id, prep, onOpen }: { id: string; prep: Prep; onOpen: (kind: E
         {PAPERS.map(({ kind, name, empty, upload }) => {
           const paper = prep.papers.find((item) => item.kind === kind)
           const icon = PAPER_ICONS[paper?.status ?? 'NONE']
-          const text = paper ? paperText(paper, !!deadline?.overdue) : { main: empty }
+          const text = paper ? paperText(paper, overdue) : { main: empty }
           const red = paper?.status === 'RETURNED' ? 'text-apc-red-deep' : 'text-muted'
           return (
             <li key={kind} className="flex items-center gap-[11px] border-t border-[#D5DDE8] py-2.5">
               <span aria-hidden className={`grid h-[30px] w-[30px] shrink-0 place-items-center rounded-full ${icon.className}`}>
                 <Icon name={icon.name} className="text-[19px]" />
               </span>
-              <div className="min-w-0 flex-1 leading-[1.35] [overflow-wrap:anywhere]">
-                <PaperName onOpen={prep.editable ? () => onOpen(kind) : undefined}>{name}</PaperName>
-                <span className={`text-[14.5px] font-bold ${red}`}>{text.main}</span>
+              <PaperText onOpen={prep.editable ? () => onOpen(kind) : undefined}>
+                <b className="block group-hover:underline">{name}</b>
+                <span className={`block text-[14.5px] font-bold ${red}`}>{text.main}</span>
                 {text.detail && <span className={`block text-[14.5px] ${red}`}>{text.detail}</span>}
-              </div>
+              </PaperText>
               {paper?.fileName && (paper.status !== 'RETURNED' || !prep.editable) ? (
                 <a
                   href={`/api/admin/events/${id}/papers/${kind}/file`}
@@ -398,11 +404,13 @@ function Papers({ id, prep, onOpen }: { id: string; prep: Prep; onOpen: (kind: E
   )
 }
 
-const PaperName = ({ onOpen, children }: { onOpen: (() => void) | undefined; children: ReactNode }) =>
-  onOpen ? (
-    <button type="button" className="block text-left font-bold hover:underline" onClick={onOpen}>
+/** Phần chữ của một dòng giấy: bấm vào đâu cũng mở hộp của giấy đó. */
+function PaperText({ onOpen, children }: { onOpen: (() => void) | undefined; children: ReactNode }) {
+  const className = 'min-h-11 min-w-0 flex-1 leading-[1.35] [overflow-wrap:anywhere]'
+  if (!onOpen) return <div className={className}>{children}</div>
+  return (
+    <button type="button" className={`group text-left ${className}`} onClick={onOpen}>
       {children}
     </button>
-  ) : (
-    <b className="block">{children}</b>
   )
+}

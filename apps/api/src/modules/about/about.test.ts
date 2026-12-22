@@ -88,9 +88,9 @@ describe('GET /public/about', () => {
     expect(orders).toEqual([...orders].sort((a, b) => a - b))
   })
 
-  it('đếm người đang hoạt động của từng ban, không tính người đã nghỉ hay rời CLB', async () => {
+  it('đếm người đang hoạt động của từng ban, không tính người đã nghỉ, rời CLB hay tài khoản đã ngừng', async () => {
     const users = await Promise.all(
-      (['ACTIVE', 'ACTIVE', 'PAUSED', 'LEFT', 'ALUMNI'] as const).map((memberStatus, index) =>
+      (['ACTIVE', 'ACTIVE', 'PAUSED', 'LEFT', 'ALUMNI', 'ACTIVE'] as const).map((memberStatus, index) =>
         db.user.create({
           data: {
             username: `gt-${index}-${run}`,
@@ -99,6 +99,7 @@ describe('GET /public/about', () => {
             fullName: `Người ${index} ${run}`,
             departmentId: activeDeptId,
             memberStatus,
+            status: index === 5 ? 'INACTIVE' : 'ACTIVE',
           },
         }),
       ),

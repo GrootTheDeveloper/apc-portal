@@ -368,7 +368,7 @@ function Message({ request, name, enabled }: { request: AdminDataRequest; name: 
     )
   }
   return (
-    <div className={`rounded-xl bg-apc-blue-pale p-3.5 ${enabled ? '' : 'opacity-60'}`}>
+    <div className={`rounded-xl bg-apc-blue-pale p-3.5 ${enabled ? '' : 'opacity-70'}`}>
       <div className="mb-2 flex flex-wrap items-center justify-between gap-2">
         <b>Tin nhắn gửi {name.trim().split(/\s+/).at(-1)}</b>
         {enabled ? (

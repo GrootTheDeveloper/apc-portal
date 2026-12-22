@@ -9,7 +9,7 @@ import { DOWNLOAD } from '../../../hooks/usePrint'
 import { api, ApiError } from '../../../lib/api'
 import { yearLabel } from '../../../lib/clubYear'
 import { formatDate, formatDayMonth } from '../../../lib/format'
-import { certificateGroups, type JourneyItem } from './journey'
+import { certificateGroups, type JourneyItem, type JourneyPaper, type JourneyPraise } from './journey'
 
 const quiet = 'shrink-0 !rounded-[10px] !shadow-[inset_0_0_0_1.5px_#8093AD]'
 
@@ -20,9 +20,9 @@ const DownloadLabel = () => (
   </>
 )
 
-/** Mọi giấy của mình: hai giấy hay dùng đứng đầu, rồi giấy từng buổi theo năm học. */
-export function CertificatesTab({ items }: { items: readonly JourneyItem[] }) {
-  const { total, groups } = certificateGroups(items)
+/** Mọi giấy của mình: hai giấy hay dùng đứng đầu, rồi giấy khen và giấy từng buổi theo năm học. */
+export function CertificatesTab({ items, praises }: { items: readonly JourneyItem[]; praises: readonly JourneyPraise[] }) {
+  const { total, groups } = certificateGroups(items, praises)
   const [year, setYear] = useState<number | null>(null)
   const years = groups.filter((group) => group.papers.length > 0).map((group) => group.year)
   const shown = groups.filter((group) => year === null || group.year === year)
@@ -109,7 +109,7 @@ function CommonPapers() {
   )
 }
 
-type GroupProps = { year: number; papers: JourneyItem[]; waiting: JourneyItem | null; /** số dòng hiện sẵn trên điện thoại */ preview: number }
+type GroupProps = { year: number; papers: JourneyPaper[]; waiting: JourneyItem | null; /** số dòng hiện sẵn trên điện thoại */ preview: number }
 
 function YearGroup({ year, papers, waiting, preview }: GroupProps) {
   const [all, setAll] = useState(false)
@@ -124,7 +124,7 @@ function YearGroup({ year, papers, waiting, preview }: GroupProps) {
       </div>
       <ul className="grid sm:grid-cols-2 sm:gap-3 lg:grid-cols-3">
         {papers.map((paper, index) => (
-          <PaperCard key={paper.eventId} paper={paper} className={!all && index >= preview ? 'max-sm:hidden' : ''} />
+          <PaperCard key={paper.id} paper={paper} className={!all && index >= preview ? 'max-sm:hidden' : ''} />
         ))}
         {waiting && (
           <li className="grid min-h-[170px] content-center justify-items-center rounded-2xl border-2 border-dashed border-[#9FB0C6] px-4 py-3 text-center max-sm:hidden">
@@ -146,7 +146,7 @@ function YearGroup({ year, papers, waiting, preview }: GroupProps) {
 }
 
 /** Máy tính là một thẻ có sọc ba màu; điện thoại là một dòng. */
-function PaperCard({ paper, className }: { paper: JourneyItem; className: string }) {
+function PaperCard({ paper, className }: { paper: JourneyPaper; className: string }) {
   return (
     <li className={`max-sm:flex max-sm:items-center max-sm:gap-3 max-sm:border-b max-sm:border-[#D5DDE8] max-sm:py-2 sm:flex sm:min-h-[170px] sm:flex-col sm:overflow-hidden sm:rounded-2xl sm:border sm:border-[#D5DDE8] ${className}`}>
       <span aria-hidden className="grid h-2 grid-cols-3 max-sm:hidden">
@@ -164,11 +164,11 @@ function PaperCard({ paper, className }: { paper: JourneyItem; className: string
       </span>
       <div className="min-w-0 flex-1 leading-snug sm:px-[15px] sm:pt-1.5">
         <h3 className="font-extrabold [overflow-wrap:anywhere] sm:font-display sm:text-[19px] sm:font-bold">{paper.title}</h3>
-        <p className="text-[15px] text-muted sm:hidden">{formatDate(paper.startAt)}</p>
+        <p className="text-[15px] text-muted sm:hidden">{formatDate(paper.date)}</p>
       </div>
       <div className="flex items-center justify-between gap-3 sm:px-[15px] sm:pb-3">
-        <span className="text-[15px] text-muted max-sm:hidden">{formatDate(paper.startAt)}</span>
-        <Link to={`/portal/certificates/${paper.certificateId}`} state={DOWNLOAD} aria-label={`Tải giấy ${paper.title}`} className={buttonClass('outline', quiet)}>
+        <span className="text-[15px] text-muted max-sm:hidden">{formatDate(paper.date)}</span>
+        <Link to={`/portal/certificates/${paper.id}`} state={DOWNLOAD} aria-label={`Tải giấy ${paper.title}`} className={buttonClass('outline', quiet)}>
           <DownloadLabel />
         </Link>
       </div>

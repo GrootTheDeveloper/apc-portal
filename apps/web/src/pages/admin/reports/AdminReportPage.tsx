@@ -73,7 +73,7 @@ function StatCard({ label, value, target, note, tone, bar }: StatCardProps) {
           <span className={`block h-full rounded-full ${bar}`} style={{ width: `${Math.min(reached ?? 0, 1) * 100}%` }} />
         </span>
       )}
-      <p className="mt-[3px] text-[15px] opacity-85">{note ?? (target === null ? 'Chưa đặt chỉ tiêu' : 'Chỉ tiêu cả năm')}</p>
+      <p className="mt-[3px] text-[15px]">{note ?? (target === null ? 'Chưa đặt chỉ tiêu' : 'Chỉ tiêu cả năm')}</p>
     </li>
   )
 }
@@ -284,6 +284,7 @@ function ReportContent({ data, onPick, reload }: { data: Report; onPick: (period
   const link = data.submittedDocument && documentHref(data.submittedDocument)
   return (
     <>
+      <h1 className="sr-only print:hidden">Báo cáo của CLB</h1>
       {head(
         <Button type="button" variant="outline" disabled={busy} onClick={download}>
           <Icon name="download" className="text-[20px]" />
@@ -342,7 +343,7 @@ function ReportContent({ data, onPick, reload }: { data: Report; onPick: (period
               <input
                 id="report-retentionText"
                 aria-labelledby="report-retention-label"
-                className="block w-full min-w-0 rounded-md bg-transparent font-display text-[28px] font-extrabold leading-tight placeholder:text-ink placeholder:opacity-100 max-sm:text-[19px]"
+                className="block min-h-11 w-full min-w-0 rounded-md bg-transparent font-display text-[28px] font-extrabold leading-tight placeholder:text-ink placeholder:opacity-100 max-sm:text-[19px]"
                 placeholder={locked ? 'Chưa ghi' : recruitment.retentionDue ? 'Bạn điền nhé' : 'Chưa đến mốc'}
                 value={form.retentionText}
                 maxLength={60}
@@ -386,7 +387,7 @@ function ReportContent({ data, onPick, reload }: { data: Report; onPick: (period
           <p className="flex min-h-11 items-center gap-2 font-bold">
             <Icon name="history" className="text-[20px] text-apc-blue" />
             Bản đã chép: {formatDate(data.copied.at)}
-            <button type="button" className="min-h-11 px-1 text-apc-blue underline" onClick={() => setDialog({ type: 'copied' })}>
+            <button type="button" className="min-h-11 px-2 text-apc-blue underline" onClick={() => setDialog({ type: 'copied' })}>
               Xem
             </button>
           </p>

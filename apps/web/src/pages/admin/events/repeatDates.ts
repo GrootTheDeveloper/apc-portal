@@ -6,10 +6,10 @@ export const MAX_REPEAT = 30
 
 const plusDays = (day: string, count: number) => new Date(Date.parse(day) + count * DAY_MS).toISOString().slice(0, 10)
 
-/** `count` ngày cách nhau `step` tuần, cùng thứ với buổi gốc, bắt đầu từ lần kế tiếp sau hôm nay. */
+/** `count` ngày cách nhau `step` tuần, đúng nhịp của buổi gốc, bắt đầu từ lần kế tiếp sau hôm nay. */
 export function everyWeeks(startDay: string, today: string, step: number, count: number): string[] {
-  const behind = Math.max(0, Math.floor((Date.parse(today) - Date.parse(startDay)) / (7 * DAY_MS)))
-  return Array.from({ length: count }, (_, index) => plusDays(startDay, (behind + step + index * step) * 7))
+  const behind = Math.max(0, Math.floor((Date.parse(today) - Date.parse(startDay)) / (7 * step * DAY_MS)))
+  return Array.from({ length: count }, (_, index) => plusDays(startDay, (behind + 1 + index) * step * 7))
 }
 
 /** Thêm hoặc bỏ một ngày; đủ giới hạn thì không thêm nữa. */

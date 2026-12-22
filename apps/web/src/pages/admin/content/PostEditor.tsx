@@ -14,7 +14,7 @@ import { useApi } from '../../../hooks/useApi'
 import { useAuth } from '../../../hooks/useAuth'
 import { useAutoSave } from '../../../hooks/useAutoSave'
 import { useToast } from '../../../hooks/useToast'
-import { api } from '../../../lib/api'
+import { api, ApiError } from '../../../lib/api'
 import { hasRole } from '../../../lib/auth'
 import { NEWS_CATEGORIES } from '../../../lib/content'
 import { formatDate } from '../../../lib/format'
@@ -41,6 +41,8 @@ export function PostEditor({ post: initial }: { post?: AdminPostDetail }) {
   const [returning, setReturning] = useState(false)
   /** bản mới nhất từ API: các lần lưu nối nhau không chờ React vẽ lại */
   const current = useRef(initial)
+  /** những bản gửi đi mà mất mạng trước khi có trả lời: có thể API đã lưu rồi */
+  const unsure = useRef<PostValues[]>([])
   const update = (patch: Partial<PostValues>) => setValues((previous) => ({ ...previous, ...patch }))
 
   function keep(next: AdminPostDetail) {
@@ -48,11 +50,30 @@ export function PostEditor({ post: initial }: { post?: AdminPostDetail }) {
     setPost(next)
   }
 
+  async function patch(known: AdminPostDetail, value: PostValues) {
+    const path = `${LIST}/${known.id}`
+    const send = (updatedAt: string) => api<AdminPostDetail>(path, { method: 'PATCH', body: { ...postPayload(value), updatedAt } })
+    try {
+      const next = await send(known.updatedAt).catch(async (caught: unknown) => {
+        if (!(caught instanceof ApiError) || caught.status !== 409 || unsure.current.length === 0) throw caught
+        // Bản mới hơn trên máy chủ chính là bản của mình, chỉ câu trả lời bị rớt: lưu tiếp lên đó, đừng báo có người khác sửa.
+        const saved = await api<AdminPostDetail>(path)
+        if (!unsure.current.some((sent) => postChanges(sent, initialPostValues(saved)).length === 0)) throw caught
+        return send(saved.updatedAt)
+      })
+      unsure.current = []
+      return next
+    } catch (caught) {
+      if (caught instanceof ApiError && ['network', 'timeout'].includes(caught.code)) unsure.current.push(value)
+      throw caught
+    }
+  }
+
   const save = useAutoSave(
     values,
     async (value) => {
       const { current: known } = current
-      if (known) return keep(await api<AdminPostDetail>(`${LIST}/${known.id}`, { method: 'PATCH', body: { ...postPayload(value), updatedAt: known.updatedAt } }))
+      if (known) return keep(await patch(known, value))
       const created = await api<AdminPostDetail>(LIST, { body: postPayload(value) })
       keep(created)
       // Đổi địa chỉ mà không qua router: chuyển route sẽ dựng lại trang, mất chữ đang gõ.
@@ -82,7 +103,7 @@ export function PostEditor({ post: initial }: { post?: AdminPostDetail }) {
     ? 'Bạn đặt tiêu đề trước, tụi mình sẽ tự lưu bài giúp bạn.'
     : audienceError(values)
       ? audienceError(values)!.message
-      : !values.content
+      : !values.content.trim()
         ? 'Bạn viết thêm nội dung rồi mình đi tiếp nhé.'
         : !values.summary.trim()
           ? 'Bạn viết thêm câu mở đầu nhé.'
@@ -118,11 +139,12 @@ export function PostEditor({ post: initial }: { post?: AdminPostDetail }) {
   const categories = [...new Set<string>([...NEWS_CATEGORIES, values.category])]
 
   return (
-    <main>
+    <>
       <div className="mb-3.5 flex flex-wrap items-start gap-x-4 gap-y-2.5">
         <h1 className="flex-1 whitespace-nowrap font-display text-[27px] font-extrabold leading-[44px] md:text-[31px]">Viết bài</h1>
         <PublishBar
-          save={save}
+          // Mở bài ra là biết bản này lưu lúc nào, chưa cần sửa gì.
+          save={{ ...save, savedAt: save.savedAt ?? (initial ? new Date(initial.updatedAt) : null) }}
           {...(post ? { previewTo: `${LIST}/${post.id}/preview` } : {})}
           label={label}
           icon={canPublish ? 'publish' : 'send'}
@@ -228,7 +250,7 @@ export function PostEditor({ post: initial }: { post?: AdminPostDetail }) {
         confirmLabel="Trả lại bài"
         reason="none"
         onConfirm={async () => {
-          if (save.dirty) await save.flush()
+          await save.flush()
           await act('RETURN')
           toast('Đã trả lại bài')
           navigate(`${LIST}?view=draft`)
@@ -236,6 +258,6 @@ export function PostEditor({ post: initial }: { post?: AdminPostDetail }) {
         onClose={() => setReturning(false)}
         onReload={() => window.location.reload()}
       />
-    </main>
+    </>
   )
 }

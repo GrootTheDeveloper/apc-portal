@@ -21,7 +21,9 @@ test.describe.configure({ mode: 'serial' })
 
 test.beforeAll(async ({ browser }) => {
   test.setTimeout(180_000)
-  context = await browser.newContext({ baseURL: test.info().project.use.baseURL! })
+  context = await browser.newContext({ baseURL: test.info().project.use.baseURL!, permissions: ['clipboard-read', 'clipboard-write'] })
+  // Không mở zalo.me thật khi chạy test.
+  await context.route('https://zalo.me/**', (route) => route.fulfill({ status: 200, contentType: 'text/html', body: 'Zalo' }))
   board = await context.newPage()
   await loginAsAdmin(board)
   const { departments } = await call<{ departments: { id: string }[] }>(board, 'GET', '/public/about')
@@ -44,7 +46,7 @@ test.beforeAll(async ({ browser }) => {
       guest,
       'POST',
       `/public/recruitment-rounds/${slug}/applications`,
-      { applicantName, applicantEmail: `pv${index}.${tag}@st.umt.edu.vn`, studentId: `V${index}${tag}`, desiredDepartmentId: departments[0]!.id, answers: {}, consent: true },
+      { applicantName, applicantEmail: `pv${index}.${tag}@st.umt.edu.vn`, studentId: `V${index}${tag}`, cohort: 'Khóa 5', major: 'Công nghệ thông tin', phoneNumber: `090000021${index}`, desiredDepartmentId: departments[0]!.id, answers: {}, consent: true },
       { 'idempotency-key': crypto.randomUUID() },
     )
   }
@@ -107,7 +109,9 @@ test('ghi phiếu trong đơn; điện thoại có khối ca của mình và nú
   await expect(modal.getByText('Đã tự lưu, bạn sửa lần cuối')).toBeVisible()
   // Nhắn xong đơn tải lại, phiếu đang gõ vẫn còn.
   const reloaded = board.waitForResponse((response) => response.request().method() === 'GET' && /\/applications\/[^/]+$/.test(response.url()))
-  await modal.getByRole('link', { name: 'Gửi email' }).click()
+  const chat = context.waitForEvent('page')
+  await modal.getByRole('link', { name: /^Nhắn Zalo/ }).click()
+  await (await chat).close()
   await reloaded
   await expect(modal.getByLabel('Ghi chú chung')).toHaveValue('Hẹn được rồi')
   await expect(sheet.getByLabel('Một dòng nhận xét')).toHaveValue('Nói chuyện vui')

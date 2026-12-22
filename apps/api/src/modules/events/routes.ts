@@ -33,6 +33,9 @@ import {
 } from './service.js'
 import { exportEventRegistrations, listEventRegistrations, listRegistrationEmails } from './registrations.service.js'
 
+// Cả phòng máy hay cả trường có thể đi chung một địa chỉ mạng.
+const readLimit = { config: { rateLimit: { max: 300, timeWindow: '1 minute' } } }
+
 export function eventsRoutes(config: AppConfig, deps: { storage: FileStorage }) {
   return async function registerEventsRoutes(app: FastifyInstance) {
     /**
@@ -57,7 +60,7 @@ export function eventsRoutes(config: AppConfig, deps: { storage: FileStorage }) 
      * when=upcoming|past (tab Sắp tới, Đã qua).
      * Chỉ trả sự kiện audience = PUBLIC ở trạng thái PUBLISHED, CANCELLED, ENDED.
      */
-    app.get('/public/events', async (request) => {
+    app.get('/public/events', readLimit, async (request) => {
       return listPublicEvents(request.query)
     })
 
@@ -65,7 +68,7 @@ export function eventsRoutes(config: AppConfig, deps: { storage: FileStorage }) 
      * Chi tiết sự kiện công khai theo slug. Không yêu cầu đăng nhập (public/*).
      * 404 nếu không tồn tại, DRAFT, ARCHIVED, hoặc audience nội bộ (CLUB/DEPARTMENT).
      */
-    app.get('/public/events/:slug', async (request) => {
+    app.get('/public/events/:slug', readLimit, async (request) => {
       const { slug } = request.params as { slug: string }
       return getPublicEventBySlug(slug)
     })
@@ -172,7 +175,7 @@ export function eventsRoutes(config: AppConfig, deps: { storage: FileStorage }) 
     /** Công bố (DRAFT → PUBLISHED); sai bước trả 409, sai đối tượng với quản lý ban trả 403. */
     app.post('/admin/events/:id/publish', { preHandler: adminPreHandler }, async (request) => {
       const { id } = request.params as { id: string }
-      return publishEvent(request, id)
+      return publishEvent(request, id, request.body)
     })
 
     /** Hủy (PUBLISHED → CANCELLED) với lý do bắt buộc trong body; giữ đăng ký và gửi email báo hủy (EVT-09). */
@@ -218,7 +221,7 @@ export function eventsRoutes(config: AppConfig, deps: { storage: FileStorage }) 
     })
     app.post('/admin/events/:id/notices/:registrationId', { preHandler: adminPreHandler }, async (request) => {
       const { id, registrationId } = request.params as { id: string; registrationId: string }
-      return markNoticed(id, registrationId)
+      return markNoticed(id, registrationId, request.body)
     })
 
     registerAttendanceRoutes(app, config, adminPreHandler)

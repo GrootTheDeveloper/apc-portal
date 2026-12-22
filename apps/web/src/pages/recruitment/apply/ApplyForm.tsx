@@ -18,17 +18,26 @@ import { FormAlert } from '../../auth/AuthScreen'
 import { boxClass, FormField, Problem, SelectBox } from '../FormField'
 import type { RecruitmentRound } from '../types'
 import type { ApplyReceipt } from './ApplyDone'
-import { answerErrors, type ApplyValues, clearDraft, cohortFromStudentId, cohortOptions, EMPTY, infoErrors, loadDraft, MAJORS, OTHER_MAJOR, questionsFor, saveDraft, schoolEmailProblem, toBody, UNDECIDED } from './applyData'
+import { answerErrors, type ApplyValues, clearDraft, cohortFromStudentId, cohortOptions, EMPTY, infoErrors, type Invite, loadDraft, MAJORS, OTHER_MAJOR, questionsFor, saveDraft, schoolEmailProblem, toBody, UNDECIDED, valuesFromInvite } from './applyData'
 import { ApplyFrame } from './ApplyFrame'
 
 const isDuplicate = (error: unknown) => error instanceof ApiError && error.status === 409 && error.data?.reason === 'duplicate'
 
+type ApplyFormProps = {
+  round: RecruitmentRound
+  /** mở từ link mời còn dùng được */
+  invite?: Invite & { token: string }
+  /** vì sao link mời không dùng được nữa */
+  deadInvite?: string
+}
+
 /** Đơn vào CLB, hai phần trên cùng một trang: thông tin của bạn, rồi câu hỏi. */
-export function ApplyForm({ round }: { round: RecruitmentRound }) {
+export function ApplyForm({ round, invite, deadInvite }: ApplyFormProps) {
   const { pathname } = useLocation()
   const navigate = useNavigate()
   const fanpage = useSiteContext().about.data?.fanpage
-  const [draft, setDraft] = useState(() => loadDraft(round))
+  const [start] = useState(() => (invite ? valuesFromInvite(invite, round) : EMPTY))
+  const [draft, setDraft] = useState(() => loadDraft(round, start))
   const [consent, setConsent] = useState(false)
   const [sending, setSending] = useState(false)
   const [duplicate, setDuplicate] = useState(false)
@@ -40,7 +49,7 @@ export function ApplyForm({ round }: { round: RecruitmentRound }) {
   const email = values.applicantEmail.trim() ? schoolEmailProblem(values.applicantEmail) : null
   const errors = useFormErrors({ applicantEmail: email?.message })
 
-  const dirty = JSON.stringify(values) !== JSON.stringify(EMPTY)
+  const dirty = JSON.stringify(values) !== JSON.stringify(start)
   useUnsaved(dirty && !sending)
   useEffect(() => {
     if (dirty) saveDraft(round.slug, draft)
@@ -88,7 +97,7 @@ export function ApplyForm({ round }: { round: RecruitmentRound }) {
     errors.reset()
     try {
       const receipt = await api<ApplyReceipt>(`/public/recruitment-rounds/${round.slug}/applications`, {
-        body: toBody(values, questions, consent),
+        body: { ...toBody(values, questions, consent), ...(invite ? { inviteToken: invite.token } : {}) },
         headers: { 'Idempotency-Key': draft.key },
       })
       // Giữ trong lịch sử của tab: tải lại trang vẫn thấy mã, bấm Lùi không quay về đơn đã gửi.
@@ -130,6 +139,16 @@ export function ApplyForm({ round }: { round: RecruitmentRound }) {
         <div hidden={part !== 1}>
           <div className="grid gap-[17px]">
             {part === 1 && alert}
+            {invite && (
+              <p className="flex gap-2.5 rounded-xl bg-apc-blue-pale px-3.5 py-3">
+                <Icon name="waving_hand" className="mt-0.5 text-[22px] text-apc-blue" />
+                <span>
+                  <b className="block">Tụi mình mời bạn phỏng vấn vào {invite.department ? departmentLabel(invite.department.name) : 'CLB'}</b>
+                  Tụi mình đã điền sẵn vài ô, bạn xem lại và điền nốt giúp nhé. Bạn gửi đơn xong, tụi mình sẽ hẹn giờ phỏng vấn với bạn.
+                </span>
+              </p>
+            )}
+            {deadInvite && <p className="rounded-xl bg-apc-gold-pale px-3.5 py-3 font-bold text-[#6b4700]">{deadInvite} Nếu chưa gửi, bạn vẫn có thể nộp đơn ở dưới đây.</p>}
             <FormField label="Họ và tên" errors={fields.applicantName}>
               {(field) => <input {...field} {...text('applicantName')} name="applicantName" autoComplete="name" maxLength={100} className={boxClass} />}
             </FormField>
@@ -273,7 +292,7 @@ function DepartmentChoice({ round, value, errors, onChange }: DepartmentChoicePr
   const options: { id: string; name: string; text: ReactNode }[] = round.departments.map(({ id, name, description }) => ({ id, name: name.replace(/^Ban /, ''), text: description }))
   if (round.allowUndecided) options.push({ id: UNDECIDED, name: 'Mình chưa rõ', text: 'Bạn cứ nộp đơn, tụi mình sẽ giúp bạn chọn ban sau' })
   return (
-    <fieldset aria-describedby={errors && 'loi-ban'} className="min-w-0">
+    <fieldset className="min-w-0">
       <legend className="mb-[7px] font-extrabold">Bạn muốn vào ban nào?</legend>
       <div className="grid gap-[7px]">
         {options.map((option) => {
@@ -283,7 +302,7 @@ function DepartmentChoice({ round, value, errors, onChange }: DepartmentChoicePr
               key={option.id}
               className={`flex min-h-[58px] cursor-pointer items-center gap-3 rounded-xl px-3.5 py-2 has-[:focus-visible]:outline has-[:focus-visible]:outline-[3px] has-[:focus-visible]:outline-offset-2 has-[:focus-visible]:outline-apc-blue ${checked ? 'bg-apc-blue text-paper' : 'bg-soft hover:bg-apc-blue-pale'}`}
             >
-              <input type="radio" name="desiredDepartmentId" checked={checked} aria-invalid={!!errors} onChange={() => onChange(option.id)} className="h-5 w-5 shrink-0 accent-[#F0A202] outline-none" />
+              <input type="radio" name="desiredDepartmentId" checked={checked} aria-invalid={!!errors} aria-describedby={errors && 'loi-ban'} onChange={() => onChange(option.id)} className="h-5 w-5 shrink-0 accent-[#F0A202] outline-none" />
               <span className="min-w-0">
                 <b className="block font-extrabold leading-tight">{option.name}</b>
                 {option.text && <span className={`block text-[14.5px] ${checked ? '' : 'text-muted'}`}>{option.text}</span>}

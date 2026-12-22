@@ -35,7 +35,7 @@ export function PostOptions({ values, onChange, board, published, fields }: Post
         <fieldset disabled={published}>
           <legend className="font-extrabold">Ai đọc được</legend>
           <label className={radioRow}>
-            <input type="radio" name="scope" className={radioClass} checked={!internal} onChange={() => onChange({ scope: 'PUBLIC' })} />
+            <input type="radio" name="scope" className={radioClass} checked={!internal} onChange={() => onChange({ scope: 'PUBLIC', toFeed: true })} />
             Mọi người, ở trang Tin tức
           </label>
           <label className={radioRow}>

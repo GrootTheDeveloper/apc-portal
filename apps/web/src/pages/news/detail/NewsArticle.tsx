@@ -5,6 +5,7 @@ import { Icon } from '../../../components/Icon'
 import { TeamMark } from '../../../components/NewsCard'
 import { PostContent } from '../../../components/PostContent'
 import { newsTeam } from '../../../lib/content'
+import { eventIcon } from '../../../lib/eventVisual'
 import { formatDate } from '../../../lib/format'
 import { uploadedImage } from '../../../lib/image'
 
@@ -17,11 +18,12 @@ export type Article = {
   publishedAt: string | null
   departmentName?: string | null
   readMinutes?: number
-  event?: { slug: string; title: string; startAt: string } | null
+  event?: { slug: string; title: string; eventType?: string; startAt: string } | null
 }
 
 /** Một bài viết như khách đọc; trang "Xem như khách" của quản trị dùng lại nguyên khối này. */
 export function NewsArticle({ item, back, children }: { item: Article; back?: { to: string; label: string }; children?: ReactNode }) {
+  const icon = eventIcon(item.event?.eventType ?? '')
   return (
     <article>
       <header className={`relative bg-apc-gold px-4 pt-2 text-ink md:px-8 md:pt-[18px] ${item.thumbnailUrl ? 'pb-28 md:pb-[196px]' : 'pb-8 md:pb-12'}`}>
@@ -29,7 +31,7 @@ export function NewsArticle({ item, back, children }: { item: Article; back?: { 
           <img alt="" src="/assets/mascot/manh_vang.webp" width={560} height={522} className="pointer-events-none absolute -right-11 -top-4 w-[230px] max-w-none md:-right-[60px] md:-top-[34px] md:w-[480px]" />
         </div>
         <div className="relative mx-auto max-w-container-max">
-          <img alt="" src="/assets/mascot/song_vay.webp" width={316} height={420} className={`pointer-events-none absolute right-16 h-[236px] w-auto max-lg:hidden ${item.thumbnailUrl ? '-bottom-7' : '-bottom-12'}`} />
+          <img alt="" src="/assets/mascot/song_sach.webp" width={430} height={420} className={`pointer-events-none absolute right-16 h-[236px] w-auto max-lg:hidden ${item.thumbnailUrl ? '-bottom-7' : '-bottom-12'}`} />
           <div className="relative max-w-[820px]">
             {back && (
               <Link to={back.to} className="inline-flex min-h-11 items-center gap-1.5 font-extrabold hover:underline">
@@ -64,7 +66,7 @@ export function NewsArticle({ item, back, children }: { item: Article; back?: { 
           <PostContent content={item.content} />
           {item.event && (
             <Link to={`/events/${item.event.slug}`} className="mt-7 flex items-center gap-4 rounded-[20px] bg-apc-blue p-4 pr-5 text-paper hover:bg-apc-blue-deep md:mt-9 md:gap-[22px] md:pl-5 md:pr-[26px]">
-              <img alt="" src="/assets/mascot/nang_ve.webp" width={406} height={420} loading="lazy" className="h-[72px] w-auto md:h-24" />
+              <img alt="" src={icon.src} width={icon.width} height={220} loading="lazy" className="h-[72px] w-[82px] shrink-0 object-contain md:h-24 md:w-[105px]" />
               <span className="min-w-0 flex-1">
                 <span className="block font-code text-[14px] font-bold text-apc-gold-soft md:text-[15px]">
                   <span aria-hidden className="opacity-60">

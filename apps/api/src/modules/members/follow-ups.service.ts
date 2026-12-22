@@ -141,9 +141,10 @@ export async function recordFollowUp(request: FastifyRequest, userId: string, no
     await tx.$queryRaw`SELECT id FROM users WHERE id = ${userId} FOR UPDATE`
     const user = await tx.user.findUnique({
       where: { id: userId },
-      select: { memberStatus: true, followUps: { where: { closedAt: null }, orderBy: { createdAt: 'desc' }, take: 1, select: { id: true, updatedAt: true, assigneeId: true } } },
+      select: { memberStatus: true, contact: { select: { doNotContactAt: true } }, followUps: { where: { closedAt: null }, orderBy: { createdAt: 'desc' }, take: 1, select: { id: true, updatedAt: true, assigneeId: true } } },
     })
     if (!user) throw notFound()
+    if (input.messaged && user.contact?.doNotContactAt) throw conflict('Bạn ấy đã nhờ CLB đừng liên hệ. Bạn gặp trực tiếp ở buổi sinh hoạt rồi hỏi thăm nhé.')
     const current = user.followUps[0]
     if ((current?.updatedAt.getTime() ?? null) !== (input.updatedAt === null ? null : Date.parse(input.updatedAt))) throw conflict('Có người vừa ghi lượt hỏi thăm này. Bạn tải lại để xem bản mới nhất nhé.')
     if (!current && !(await followUpIds({ id: userId }, now)).includes(userId)) throw conflict('Bạn này không còn trong danh sách cần hỏi thăm nữa. Bạn tải lại để xem nhé.')

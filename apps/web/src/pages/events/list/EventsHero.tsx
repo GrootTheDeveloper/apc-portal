@@ -25,7 +25,7 @@ export function EventsHero({ past, overlap }: { past: boolean; overlap: boolean 
           className={`pointer-events-none absolute -right-2 h-[138px] w-auto md:right-6 lg:right-[118px] lg:h-[296px] ${overlap ? 'bottom-[62px] lg:bottom-[106px]' : 'bottom-0'}`}
         />
         <div className="relative max-w-[680px]">
-          <p className="font-code text-[15px] font-bold text-apc-gold-soft">
+          <p className="font-code text-[15px] font-bold text-apc-gold-pale">
             <span aria-hidden className="opacity-60">
               {'// '}
             </span>

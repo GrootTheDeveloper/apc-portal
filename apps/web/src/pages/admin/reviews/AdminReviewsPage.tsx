@@ -140,7 +140,7 @@ export function AdminReviewsPage() {
   const [errors, setErrors] = useState<Record<string, string>>({})
   const [waitingOnly, setWaitingOnly] = useState(true)
   const [department, setDepartment] = useState('')
-  const [dialog, setDialog] = useState<{ type: 'finalize' | 'copy' } | { type: 'praise'; id: string }>()
+  const [dialog, setDialog] = useState<{ type: 'finalize' | 'copy' | 'certify' } | { type: 'praise'; id: string }>()
   const [filling, setFilling] = useState(false)
 
   const isBoard = hasRole(user, 'BOARD')
@@ -165,6 +165,9 @@ export function AdminReviewsPage() {
   const shown = waitingOnly ? [...waiting, ...chosen.slice(0, PREVIEW)] : people
   const praised = people.filter((item) => item.review?.level === 'HIGH')
   const listed = praised.filter((item) => item.review?.praised)
+  // Cấp giấy là cho cả CLB, nên cũng đếm mọi ban.
+  const uncertified = everyone.map(live).filter((item) => item.review?.praised && !item.review.certified).length
+  const allCertified = uncertified === 0 && everyone.some((item) => live(item).review?.praised)
 
   /** Lưu một thay đổi của một bạn; lỗi thì ném ra cho nơi gọi. */
   async function put(person: Person, change: { level?: Level; praised?: boolean; praise?: string }) {
@@ -220,6 +223,7 @@ export function AdminReviewsPage() {
 
   return (
     <main>
+      <h1 className="sr-only">Đánh giá học kỳ</h1>
       <ListHead
         tabs={
           <div className="flex flex-wrap gap-2">
@@ -369,10 +373,16 @@ export function AdminReviewsPage() {
                 <Icon name="content_copy" className="text-[20px]" />
                 Chép danh sách khen thưởng
               </Button>
+              {data?.canCertify && (
+                <Button type="button" variant="outline" className="mt-2 w-full" disabled={uncertified === 0 || saving.length > 0} onClick={() => setDialog({ type: 'certify' })}>
+                  <Icon name="workspace_premium" className="text-[20px]" />
+                  {allCertified ? 'Đã cấp đủ giấy khen' : `Cấp giấy khen cho ${uncertified} bạn`}
+                </Button>
+              )}
             </section>
             <p className="flex gap-2.5 px-1.5 text-[14.5px] leading-normal text-muted">
               <Icon name="lock" className="text-[19px]" />
-              Chỉ Ban Chủ nhiệm và trưởng ban mới xem được trang này.
+              Chỉ Ban Chủ nhiệm và trưởng ban mới xem được trang này. Bạn nào được khen sẽ thấy giấy ở mục Hành trình.
             </p>
           </aside>
         </div>
@@ -388,6 +398,20 @@ export function AdminReviewsPage() {
           await api(`${path}/finalize`, { method: 'POST' })
           reload()
           toast('Đã chốt đánh giá')
+        }}
+        onClose={() => setDialog(undefined)}
+        onReload={reload}
+      />
+      <ConfirmDialog
+        open={dialog?.type === 'certify'}
+        title={`Cấp giấy khen cho ${uncertified} bạn?`}
+        description="Mỗi bạn được đề nghị khen sẽ nhận thông báo và mở giấy ở mục Hành trình. Bạn xem lại lý do khen trước, vì lý do được in trên giấy."
+        confirmLabel="Cấp giấy khen"
+        reason="none"
+        onConfirm={async () => {
+          const { count } = await api<{ count: number }>(`${path}/certificates`, { method: 'POST' })
+          reload()
+          toast(`Đã cấp giấy khen cho ${count} bạn`)
         }}
         onClose={() => setDialog(undefined)}
         onReload={reload}

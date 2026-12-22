@@ -9,6 +9,7 @@ import { NewsCover } from '../../../components/NewsCover'
 import { Pagination } from '../../../components/Pagination'
 import { Seo } from '../../../components/Seo'
 import { useApi } from '../../../hooks/useApi'
+import { shortDate, timeLeft, useSiteContext } from '../../../layouts/siteData'
 import type { Page } from '../../../lib/api'
 import { NEWS_CATEGORIES, type NewsItem, newsTeam } from '../../../lib/content'
 import { formatDate } from '../../../lib/format'
@@ -18,8 +19,12 @@ const PINNED = 'relative z-[2] mx-auto -mt-[62px] grid max-w-[calc(1520px-64px)]
 
 /** Bài đang ghim: thẻ lớn đè lên mép dưới của mảng vàng. */
 function PinnedPost({ item }: { item: NewsItem }) {
+  const { round } = useSiteContext()
+  // Bài mời nộp đơn thì nhắc luôn hạn của đợt đang mở.
+  const deadline = round && /đơn|tuyển/i.test(item.title) ? `Hạn ${shortDate(round.closesAt)}, ${timeLeft(round.closesAt)}` : null
   return (
     <article className={PINNED}>
+      {deadline && <p className="absolute left-3 top-3 z-[1] rounded-[7px] bg-apc-gold px-2.5 py-1 font-display text-[16px] font-bold leading-[1.1] text-ink md:left-5 md:top-5 md:px-3.5 md:text-[20px]">{deadline}</p>}
       <NewsCover fileId={item.thumbnailUrl} slug={item.slug} sizes="(min-width: 768px) 800px, 100vw" className="h-[138px] !rounded-none md:h-0 md:min-h-full" />
       <div className="flex flex-col justify-center px-[18px] pb-5 pt-4 md:px-[38px] md:py-8">
         <p className="mb-2.5 flex gap-[7px]">
@@ -84,7 +89,10 @@ export function NewsListPage() {
               <br />
               <span className="mt-[0.09em] inline-block rounded-[0.12em] bg-apc-red px-[0.15em] pb-[0.05em] text-paper">ở APC?</span>
             </h1>
-            <p className="mt-[13px] max-w-[230px] text-[16.5px] leading-normal md:mt-[18px] md:max-w-[300px] md:text-[19px]">Chuyện trong nhà, chuyện nghề và những điều vừa học được.</p>
+            <p className="mt-[13px] max-w-[230px] text-[16.5px] leading-normal md:mt-[18px] md:max-w-[300px] md:text-[19px]">
+              <span className="md:hidden">Tụi mình chia sẻ chuyện trong nhà và chuyện nghề.</span>
+              <span className="max-md:hidden">Chuyện trong nhà, chuyện nghề và những điều vừa học được.</span>
+            </p>
           </div>
         </div>
       </section>

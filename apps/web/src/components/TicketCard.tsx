@@ -1,8 +1,7 @@
 import { useState } from 'react'
 
 import { eventPhoto } from '../lib/eventVisual'
-import { formatCode, formatTime, vnParts } from '../lib/format'
-import { capitalize, formatDay, weekday } from '../lib/when'
+import { formatCode, formatTime, formatWeekday, vnParts, weekdayName } from '../lib/format'
 import { uploadedImage } from '../lib/image'
 import { copyText } from '../lib/zalo'
 import { Button } from './Button'
@@ -28,7 +27,7 @@ function TicketTime({ startAt, previousStartAt }: Pick<TicketEvent, 'startAt' | 
   if (!previousStartAt || previousStartAt === startAt)
     return (
       <>
-        {capitalize(weekday(startAt))}, {formatTime(startAt)}
+        {weekdayName(startAt)}, {formatTime(startAt)}
       </>
     )
   const [before, after] = [vnParts(previousStartAt), vnParts(startAt)]
@@ -37,11 +36,11 @@ function TicketTime({ startAt, previousStartAt }: Pick<TicketEvent, 'startAt' | 
     <>
       <s className="opacity-70">
         <span className="sr-only">Giờ cũ: </span>
-        {capitalize(sameDay ? weekday(previousStartAt) : formatDay(previousStartAt))}, {formatTime(previousStartAt)}
+        {sameDay ? weekdayName(previousStartAt) : formatWeekday(previousStartAt)}, {formatTime(previousStartAt)}
       </s>{' '}
       <b className="text-apc-gold-soft">
         <span className="sr-only">Giờ mới: </span>
-        {sameDay ? formatTime(startAt) : `${capitalize(weekday(startAt))}, ${formatTime(startAt)}`}
+        {sameDay ? formatTime(startAt) : `${weekdayName(startAt)}, ${formatTime(startAt)}`}
       </b>
     </>
   )

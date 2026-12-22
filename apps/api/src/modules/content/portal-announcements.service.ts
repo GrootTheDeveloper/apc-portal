@@ -2,7 +2,7 @@ import { z } from 'zod'
 
 import { db } from '../../db/client.js'
 import type { Prisma } from '../../db/generated/client.js'
-import { notFound } from '../../lib/errors.js'
+import { forbidden, notFound } from '../../lib/errors.js'
 import { pageArgs, pageQuery } from '../../lib/pagination.js'
 import { hasRole, type AuthUser } from '../auth/rbac.js'
 
@@ -48,6 +48,11 @@ function buildAudienceWhere(user: AuthUser): Prisma.PostWhereInput {
 
 // ─── SELECT SETS ─────────────────────────────────────────────────────────────
 
+/** Cựu thành viên không đọc thông báo nội bộ (docs/02 mục 8.9). */
+async function assertReader(user: AuthUser) {
+  if (await db.user.count({ where: { id: user.id, memberStatus: 'ALUMNI' } })) throw forbidden('Thông báo nội bộ dành cho thành viên đang sinh hoạt.')
+}
+
 /** Trường trả về danh sách thông báo — KHÔNG trả audience, author, ban, người công bố. */
 const announcementListSelect = {
   id: true,
@@ -70,6 +75,7 @@ const announcementDetailSelect = {
 /** Danh sách thông báo nội bộ thành viên được xem, mới công bố trước. */
 export async function listAnnouncements(user: AuthUser, rawQuery: unknown) {
   const query = announcementListQuery.parse(rawQuery)
+  await assertReader(user)
   const where = buildAudienceWhere(user)
 
   const [items, total] = await db.$transaction([
@@ -88,6 +94,7 @@ export async function listAnnouncements(user: AuthUser, rawQuery: unknown) {
 /** Chi tiết thông báo theo id; 404 khi không tồn tại, chưa công bố, không phải INTERNAL hoặc ngoài đối tượng nhận. */
 export async function getAnnouncementById(user: AuthUser, rawParams: unknown) {
   const { id } = announcementParams.parse(rawParams)
+  await assertReader(user)
   const post = await db.post.findFirst({
     where: { id, ...buildAudienceWhere(user) },
     select: announcementDetailSelect,

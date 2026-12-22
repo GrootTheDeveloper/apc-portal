@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest'
 
 import type { Me, Role } from '../../../../lib/auth'
 import type { ApplicationStatus } from '../../../recruitment/types'
-import { canShowConvertButton, getConvertActionState } from './applicationConvertState'
+import { getConvertActionState } from './applicationConvertState'
 
 function mockUser(roles: Array<{ role: Role; departmentId?: string | null }>): Me {
   return {
@@ -25,14 +25,12 @@ describe('applicationConvertState (R6 Frontend Tests)', () => {
   it('Nút "Tạo tài khoản thành viên" hiển thị khi người dùng là BOARD, hồ sơ ACCEPTED và chưa convert', () => {
     const app = { status: 'ACCEPTED' as ApplicationStatus, convertedUserId: null }
 
-    expect(canShowConvertButton(boardUser, app)).toBe(true)
     expect(getConvertActionState(boardUser, app)).toBe('CAN_CONVERT')
   })
 
   it('Nếu hồ sơ đã chuyển (convertedUserId tồn tại): không hiển thị nút, chuyển sang trạng thái ALREADY_CONVERTED', () => {
     const app = { status: 'ACCEPTED' as ApplicationStatus, convertedUserId: 'user-created-123' }
 
-    expect(canShowConvertButton(boardUser, app)).toBe(false)
     expect(getConvertActionState(boardUser, app)).toBe('ALREADY_CONVERTED')
   })
 
@@ -40,11 +38,9 @@ describe('applicationConvertState (R6 Frontend Tests)', () => {
     const app = { status: 'ACCEPTED' as ApplicationStatus, convertedUserId: null }
 
     // DEPARTMENT_MANAGER
-    expect(canShowConvertButton(managerUser, app)).toBe(false)
     expect(getConvertActionState(managerUser, app)).toBe('BOARD_ONLY')
 
     // MEMBER
-    expect(canShowConvertButton(memberUser, app)).toBe(false)
     expect(getConvertActionState(memberUser, app)).toBe('BOARD_ONLY')
   })
 
@@ -53,15 +49,12 @@ describe('applicationConvertState (R6 Frontend Tests)', () => {
 
     for (const status of otherStatuses) {
       const app = { status, convertedUserId: null }
-      expect(canShowConvertButton(boardUser, app)).toBe(false)
       expect(getConvertActionState(boardUser, app)).toBe('HIDDEN')
     }
   })
 
   it('Nếu chưa đăng nhập hoặc hồ sơ chưa tải: không hiển thị nút, trả về HIDDEN', () => {
-    expect(canShowConvertButton(null, { status: 'ACCEPTED', convertedUserId: null })).toBe(false)
     expect(getConvertActionState(null, { status: 'ACCEPTED', convertedUserId: null })).toBe('BOARD_ONLY')
-    expect(canShowConvertButton(boardUser, null)).toBe(false)
     expect(getConvertActionState(boardUser, null)).toBe('HIDDEN')
   })
 })

@@ -23,13 +23,14 @@ async function inSandbox(fn: (tx: Prisma.TransactionClient) => Promise<void>) {
     })
 }
 
-const NOW = new Date('2028-03-15T05:00:00Z')
-// Hạn 12 tháng rơi vào 14/03/2028 (quá 1 ngày) và 16/03/2028 (còn 1 ngày).
-const YEAR = { expired: new Date('2027-03-14T05:00:00Z'), notYet: new Date('2027-03-16T05:00:00Z') }
-// Hạn 90 ngày rơi vào 14/03/2028 và 16/03/2028.
-const EMAIL = { expired: new Date('2027-12-15T05:00:00Z'), notYet: new Date('2027-12-17T05:00:00Z') }
+// Mốc ở xa trong quá khứ: chỉ dữ liệu tạo ở đây mới quá hạn, `runRetention` không khóa dòng của test file khác.
+const NOW = new Date('2008-03-15T05:00:00Z')
+// Hạn 12 tháng rơi vào 14/03/2008 (quá 1 ngày) và 16/03/2008 (còn 1 ngày).
+const YEAR = { expired: new Date('2007-03-14T05:00:00Z'), notYet: new Date('2007-03-16T05:00:00Z') }
+// Hạn 90 ngày rơi vào 14/03/2008 và 16/03/2008.
+const EMAIL = { expired: new Date('2007-12-15T05:00:00Z'), notYet: new Date('2007-12-17T05:00:00Z') }
 
-const INVITE = { expired: new Date('2028-03-14T05:00:00Z'), notYet: new Date('2028-03-16T05:00:00Z') }
+const INVITE = { expired: new Date('2008-03-14T05:00:00Z'), notYet: new Date('2008-03-16T05:00:00Z') }
 
 const uid = () => randomUUID()
 
@@ -42,7 +43,7 @@ async function createApplication(tx: Prisma.TransactionClient, closesAt: Date, s
   const { id: createdById } = await createUser(tx)
   await tx.recruitmentRound.create({
     data: {
-      title: 'Test', slug: uid(), description: '', status: 'CLOSED', opensAt: new Date('2027-01-01T00:00:00Z'), closesAt, createdById,
+      title: 'Test', slug: uid(), description: '', status: 'CLOSED', opensAt: new Date('2007-01-01T00:00:00Z'), closesAt, createdById,
       applications: { create: { profileCode: uid(), applicantName: 'Test', applicantEmail: 'a@test.local', studentId: uid(), status } },
     },
   })
@@ -122,9 +123,9 @@ describe('findExpired (B7)', () => {
 
   it('chạy ngày 29/02 không đếm sớm bản ghi hết hạn ngày 01/03', async () => {
     await inSandbox(async (tx) => {
-      const leapDay = new Date('2028-02-29T05:00:00Z')
+      const leapDay = new Date('2008-02-29T05:00:00Z')
       const before = await findExpired(leapDay, tx)
-      await createUser(tx, { status: 'INACTIVE', deactivatedAt: new Date('2027-03-01T04:00:00Z') })
+      await createUser(tx, { status: 'INACTIVE', deactivatedAt: new Date('2007-03-01T04:00:00Z') })
       expect(await findExpired(leapDay, tx)).toEqual(before)
     })
   })
@@ -245,12 +246,12 @@ describe('runRetention', () => {
   it('mỗi ngày theo giờ Việt Nam chỉ chạy một lần', async () => {
     await inSandbox(async (tx) => {
       await tx.auditLog.deleteMany({ where: { action: 'retention.run' } })
-      const now = new Date()
       // Tác vụ khác ghi cùng loại nhật ký thì không tính.
-      await tx.auditLog.create({ data: { actorType: 'SERVICE', serviceName: 'member-status', action: 'retention.run', targetType: 'RETENTION', category: 'OPERATIONS', result: 'SUCCESS' } })
-      expect(await runDailyRetention(now, tx)).not.toBeNull()
-      expect(await runDailyRetention(now, tx)).toBeNull()
-      expect(await runDailyRetention(new Date(now.getTime() + 24 * 3600 * 1000), tx)).not.toBeNull()
+      await tx.auditLog.create({ data: { actorType: 'SERVICE', serviceName: 'member-status', action: 'retention.run', targetType: 'RETENTION', category: 'OPERATIONS', result: 'SUCCESS', createdAt: NOW } })
+      expect(await runDailyRetention(NOW, tx)).not.toBeNull()
+      await tx.auditLog.updateMany({ where: { action: 'retention.run' }, data: { createdAt: NOW } })
+      expect(await runDailyRetention(NOW, tx)).toBeNull()
+      expect(await runDailyRetention(new Date(NOW.getTime() + 24 * 3600 * 1000), tx)).not.toBeNull()
     })
   })
 })
@@ -266,11 +267,14 @@ describe('listExpiring', () => {
       const former = { status: 'INACTIVE', phoneNumber: '0900', deactivatedAt: YEAR.notYet } as const
       await createUser(tx, former)
       const kept = await createUser(tx, former)
+      // Cựu thành viên còn tài khoản thì tính từ ngày ra trường.
+      const alumnus = await createUser(tx, { status: 'ACTIVE', memberStatus: 'ALUMNI', phoneNumber: '0900' })
+      await tx.memberStatusChange.create({ data: { userId: alumnus.id, action: 'GRADUATE', effectiveAt: YEAR.notYet, appliedAt: YEAR.notYet, createdById: alumnus.id } })
       await tx.consentRecord.create({ data: { subjectType: 'USER', subjectId: kept.id, purpose: 'CONTACT_KEEP', policyVersion: 'x' } })
 
       const rows = (await listExpiring(NOW, tx)).filter(({ id }) => !known.has(id))
-      expect(rows.map(({ kind, count }) => [kind, count]).sort()).toEqual([['APPLICATIONS', 1], ['FORMER_MEMBER', 1], ['GUESTS', 1]])
-      expect(rows.every(({ expiresAt }) => expiresAt.getTime() === new Date('2028-03-16T05:00:00Z').getTime())).toBe(true)
+      expect(rows.map(({ kind, count }) => [kind, count]).sort()).toEqual([['APPLICATIONS', 1], ['FORMER_MEMBER', 1], ['FORMER_MEMBER', 1], ['GUESTS', 1]])
+      expect(rows.every(({ expiresAt }) => expiresAt.getTime() === new Date('2008-03-16T05:00:00Z').getTime())).toBe(true)
     })
   })
 })

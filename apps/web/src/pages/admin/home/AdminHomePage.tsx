@@ -20,7 +20,7 @@ const QUICK: readonly { label: string; icon: string; to: string; roles: readonly
   { label: 'Tạo sự kiện', icon: 'event_available', to: '/admin/events/new', roles: ['DEPARTMENT_MANAGER', 'BOARD'] },
   { label: 'Viết bài', icon: 'edit_note', to: '/admin/content/posts/new', roles: ['DEPARTMENT_MANAGER', 'BOARD'] },
   { label: 'Thêm thành viên', icon: 'person_add', to: adminPageReady('/admin/members/new') ? '/admin/members/new' : '/admin/accounts', roles: ['BOARD'] },
-  { label: 'Sửa website', icon: 'language', to: '/admin/organization/featured-content', roles: ['BOARD'] },
+  { label: 'Sửa website', icon: 'language', to: '/admin/website', roles: ['BOARD'] },
 ]
 
 /** PAGE-MGT-01: việc hôm nay theo vai. Trưởng ban xem việc của ban mình, Ban Chủ nhiệm và người kỹ thuật xem một danh sách chung. */
@@ -125,21 +125,21 @@ function LiveBanner({ event, viewerId }: { event: TodayEvent; viewerId: string |
   const started = new Date(event.startAt) <= new Date()
   const attendance = `/admin/events/${event.id}/attendance`
   return (
-    <section className="order-2 mb-1 flex items-center gap-5 rounded-2xl bg-apc-red px-4 py-3 text-paper max-lg:flex-wrap lg:mb-4 lg:px-[22px] lg:py-4">
+    <section aria-label={event.title} className="order-2 mb-1 flex items-center gap-5 rounded-2xl bg-apc-red px-4 py-3 text-paper max-lg:flex-wrap lg:mb-4 lg:px-[22px] lg:py-4">
       <span aria-hidden className="grid h-[78px] w-[78px] shrink-0 place-items-center rounded-[18px] bg-apc-gold-pale max-lg:hidden">
         <img src={icon.src} alt="" className="h-[61px] max-w-[67px] object-contain" />
       </span>
       <div className="min-w-0 flex-1 max-lg:basis-full">
-        <p className="font-extrabold lg:text-[16px] lg:text-apc-gold-soft">
+        <p className="font-extrabold lg:text-[16px] lg:text-apc-gold-pale">
           <span className="max-lg:hidden">{liveWhen(event)}</span>
           <span className="lg:hidden">{started ? 'Đang diễn ra' : timeAndDay(event.startAt)}</span>
         </p>
-        <h2 className="font-display text-[20px] font-bold leading-[1.12] [overflow-wrap:anywhere] lg:mb-0.5 lg:mt-px lg:text-[31px] lg:font-extrabold lg:leading-[1.05]">
-          <Link to={`/admin/events/${event.id}`} className="hover:underline focus-visible:outline-paper">
+        <p className="font-display text-[20px] font-bold leading-[1.12] [overflow-wrap:anywhere] lg:mb-0.5 lg:mt-px lg:text-[31px] lg:font-extrabold lg:leading-[1.05]">
+          <Link to={`/admin/events/${event.id}`} className="tap hover:underline focus-visible:outline-paper">
             {event.title}
           </Link>
-        </h2>
-        <p className="text-[16px] font-bold text-apc-red-pale max-lg:hidden">{liveNote(event, viewerId)}</p>
+        </p>
+        <p className="text-[16px] font-bold max-lg:hidden">{liveNote(event, viewerId)}</p>
       </div>
       <div className="grid grid-cols-2 gap-2 max-lg:-mt-2.5 max-lg:w-full lg:flex lg:gap-[9px] lg:[&_.btn]:!min-h-[52px] lg:[&_.btn]:!px-5 lg:[&_.btn]:!text-[17px]">
         <Link to={`${attendance}?screen=1`} className={buttonClass('light', '!bg-ink !text-paper focus-visible:outline-paper')}>
@@ -194,7 +194,7 @@ function NextEvent({ event }: { event: TodayEvent | null }) {
 function DepartmentToday({ today, department }: { today: Today; department: NonNullable<Today['department']> }) {
   const { user } = useAuth()
   const quick = useQuickLinks()
-  const lines = today.tasks.map((task) => taskLine(task, { departments: department.names })).filter(notNull)
+  const lines = today.tasks.map((task) => taskLine(task, { departments: department.names, canPublish: !!user?.canPublishWeb })).filter(notNull)
   const live = today.live.map((event) => ({ id: event.id, ...liveLine(event) }))
   const total = lines.length + live.length
   const role = `Trưởng ban ${department.names.map((name) => name.replace(/^Ban /, '')).join(', ')}`

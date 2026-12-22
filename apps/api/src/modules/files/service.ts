@@ -24,6 +24,8 @@ import { type FileStorage, readAll } from './storage.js'
 export const MAX_FILE_SIZE = 20 * 1024 * 1024
 
 const IMAGE_TYPES = ['image/jpeg', 'image/png', 'image/webp', 'image/gif']
+// GIF giữ nguyên bản để còn chuyển động; loại này không chứa EXIF.
+const SHRINK_TYPES = IMAGE_TYPES.filter((type) => type !== 'image/gif')
 // PDF, DOCX, XLSX, PPTX (DOC-05). Không nhận tệp thực thi, SVG/HTML (chạy được script) hay định dạng khác.
 const DOCUMENT_TYPES = [
   ...IMAGE_TYPES,
@@ -42,7 +44,7 @@ const ALLOWED_TYPES: Record<FilePurpose, readonly string[]> = {
 }
 
 export const uploadPurposeSchema = z.enum(['CONTENT_IMAGE', 'AVATAR', 'DOCUMENT', 'COVER', 'FEED_IMAGE', 'EVENT_RULES'])
-export const fileParamsSchema = z.object({ id: z.string().min(1).max(64) })
+export const fileParamsSchema = z.object({ id: z.string().max(64).regex(/^[\w-]+$/, 'Mã tệp không đúng.') })
 const imageQuerySchema = z.object({ w: z.coerce.number().int().min(1).max(4096).optional() })
 
 export type FilesContext = { storage: FileStorage; scanner: FileScanner; mediaUrl?: string }
@@ -91,21 +93,18 @@ export async function uploadFile(
   if (input.content.length === 0) throw invalidFile('Tệp rỗng.')
   if (input.content.length > MAX_FILE_SIZE) throw invalidFile('Tệp vượt quá 20 MB.')
   const mimeType = await detectMimeType(input.content, input.purpose)
-  const image = input.purpose === 'DOCUMENT' ? null : await tryShrink(context, request.log, input.content)
+  const image = input.purpose !== 'DOCUMENT' && SHRINK_TYPES.includes(mimeType) ? await tryShrink(context, request.log, input.content) : null
   const content = image?.main ?? input.content
   const originalName = cleanFileName(input.originalName)
 
   // Khóa ngẫu nhiên, không chứa tên gốc hay thông tin người tải lên.
   const storageKey = `files/${randomUUID()}`
   const small = image?.small ?? []
-  await Promise.all([
-    context.storage.put(storageKey, content, image ? 'image/webp' : mimeType),
-    ...small.map((item) => context.storage.put(smallKey(storageKey, item.width), item.content, 'image/webp')),
-  ])
+  await putImage(context, storageKey, content, image ? 'image/webp' : mimeType, small)
   const file = await db.storedFile.create({
     data: {
       storageKey,
-      originalName: image ? `${originalName.replace(/\.[^.]+$/, '')}.webp` : originalName,
+      originalName: image ? webpName(originalName) : originalName,
       mimeType: image ? 'image/webp' : mimeType,
       size: content.length,
       width: image?.width ?? null,
@@ -126,6 +125,13 @@ export async function uploadFile(
 }
 
 const smallKey = (storageKey: string, width: number) => `${storageKey}-${width}`
+const webpName = (name: string) => `${name.replace(/\.[^.]+$/, '')}.webp`
+
+const putImage = (context: FilesContext, storageKey: string, main: Buffer, mimeType: string, small: { width: number; content: Buffer }[]) =>
+  Promise.all([
+    context.storage.put(storageKey, main, mimeType),
+    ...small.map((item) => context.storage.put(smallKey(storageKey, item.width), item.content, 'image/webp')),
+  ])
 
 /** Dịch vụ ảnh chưa bật hoặc không trả lời thì vẫn nhận ảnh và lưu nguyên bản (còn cả EXIF). Ảnh hỏng thì 422. */
 async function tryShrink(context: FilesContext, log: FastifyBaseLogger, content: Buffer) {
@@ -225,7 +231,53 @@ export async function rescanPendingFiles(
     if (status === 'PENDING') break
     scanned += 1
   }
+  await shrinkOriginals(context, log)
   return { scanned }
+}
+
+/** Ảnh dịch vụ không đọc được hoặc không còn trong kho: bỏ qua tới khi API khởi động lại, để không chặn các ảnh sau. */
+const unshrinkable = new Set<string>()
+
+/**
+ * Thu nhỏ và bỏ EXIF, GPS cho ảnh còn lưu nguyên bản vì lúc tải lên dịch vụ ảnh không trả lời.
+ * Dịch vụ vẫn chưa sẵn sàng thì dừng lượt này. Chạy cùng tác vụ `file-scan`.
+ */
+export async function shrinkOriginals(context: FilesContext, log: FastifyBaseLogger, { batchSize = 5 } = {}) {
+  if (!context.mediaUrl) return { shrunk: 0 }
+  const files = await db.storedFile.findMany({
+    where: {
+      scanStatus: 'CLEAN', width: null, purpose: { not: 'DOCUMENT' }, mimeType: { in: SHRINK_TYPES }, id: { notIn: [...unshrinkable] },
+    },
+    orderBy: { createdAt: 'desc' },
+    take: batchSize,
+    select: { id: true, storageKey: true, originalName: true },
+  })
+
+  let shrunk = 0
+  for (const file of files) {
+    let image: Awaited<ReturnType<typeof shrinkImage>>
+    try {
+      image = await shrinkImage(context.mediaUrl, await readAll(await context.storage.get(file.storageKey)))
+    } catch (error) {
+      // 504 là riêng ảnh này xử lý quá lâu, thử lại cũng vậy.
+      if (error instanceof MediaUnavailableError && error.status !== 504) break
+      unshrinkable.add(file.id)
+      log.warn({ err: error, fileId: file.id }, 'Không thu nhỏ lại được ảnh, giữ nguyên bản')
+      continue
+    }
+    const storageKey = `files/${randomUUID()}`
+    await putImage(context, storageKey, image.main, 'image/webp', image.small)
+    await db.storedFile.update({
+      where: { id: file.id },
+      data: {
+        storageKey, originalName: webpName(file.originalName), mimeType: 'image/webp', size: image.main.length,
+        width: image.width, height: image.height, smallWidths: image.small.map((item) => item.width),
+      },
+    })
+    await context.storage.delete(file.storageKey)
+    shrunk += 1
+  }
+  return { shrunk }
 }
 
 /**
@@ -241,13 +293,13 @@ export async function sendStoredFile(
   const { w } = imageQuerySchema.parse(reply.request.query)
   const file = await db.storedFile.findFirst({
     where: { ...where, scanStatus: 'CLEAN' },
-    select: { id: true, storageKey: true, smallWidths: true, mimeType: true, originalName: true },
+    select: { id: true, storageKey: true, smallWidths: true, mimeType: true, originalName: true, size: true },
   })
   if (!file) throw notFound()
 
   const width = w && file.smallWidths.find((small) => small >= w)
-  // Nội dung của một mã tệp không bao giờ đổi. Quyền xem đã kiểm ở trên nên 304 không lộ gì thêm.
-  const etag = cacheControl.includes('no-store') ? undefined : `"${file.id}-${width ?? 'main'}"`
+  // Nội dung chỉ đổi một lần, khi ảnh nguyên bản được thu nhỏ lại, nên mã có kèm cỡ tệp. Quyền xem đã kiểm ở trên nên 304 không lộ gì thêm.
+  const etag = cacheControl.includes('no-store') ? undefined : `"${file.id}-${width ?? file.size}"`
   if (etag && reply.request.headers['if-none-match']?.includes(etag)) {
     return reply.code(304).header('ETag', etag).header('Cache-Control', cacheControl).send()
   }

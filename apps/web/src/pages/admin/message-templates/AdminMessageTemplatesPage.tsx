@@ -10,13 +10,17 @@ import { MessageEditor } from './MessageEditor'
 import { MessagePreview } from './MessagePreview'
 import { type Draft, GROUP_LABEL, type MessageItem } from './types'
 
+const without = <T,>(record: Record<string, T>, key: string) => Object.fromEntries(Object.entries(record).filter(([name]) => name !== key))
+
 /** Mẫu lời nhắn (NTF-06): một mẫu dùng cho cả email và tin Zalo. */
 export function AdminMessageTemplatesPage() {
   const list = useApi<{ items: MessageItem[] }>('/admin/message-templates')
   const [params, setParams] = useSearchParams()
   // Đổi qua lại giữa các mẫu không mất phần đang sửa.
   const [drafts, setDrafts] = useState<Record<string, Draft>>({})
-  const items = list.data?.items ?? []
+  // Lời vừa lưu, dùng ngay không chờ tải lại danh sách.
+  const [saved, setSaved] = useState<Record<string, Partial<MessageItem>>>({})
+  const items = (list.data?.items ?? []).map((entry) => ({ ...entry, ...saved[entry.key] }))
   const item = items.find((entry) => entry.key === params.get('key')) ?? items[0]
 
   const changed = (entry: MessageItem) => {
@@ -66,9 +70,15 @@ export function AdminMessageTemplatesPage() {
               draft={draft}
               dirty={changed(item)}
               onChange={(next) => setDrafts((current) => ({ ...current, [item.key]: next }))}
+              onSaved={(next) => {
+                setSaved((current) => ({ ...current, [item.key]: { ...next, isDefault: false } }))
+                setDrafts((current) => without(current, item.key))
+              }}
               onDiscard={(reload) => {
-                setDrafts((current) => Object.fromEntries(Object.entries(current).filter(([key]) => key !== item.key)))
-                if (reload) list.reload()
+                setDrafts((current) => without(current, item.key))
+                if (!reload) return
+                setSaved((current) => without(current, item.key))
+                list.reload()
               }}
             />
             <MessagePreview key={`preview-${item.key}`} item={item} subject={draft.subject} body={draft.body} dirty={changed(item)} />

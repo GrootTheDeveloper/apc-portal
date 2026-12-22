@@ -1,6 +1,6 @@
-import { formatDate, formatDayMonth, formatTime, vnParts } from '../../lib/format'
+import { formatDate, formatDayMonth, formatTime, vnParts, weekdayName } from '../../lib/format'
 import { daysUntil } from '../../lib/vnTime'
-import { capitalize, weekday, weekdayDate } from '../../lib/when'
+import { capitalize, weekdayDate } from '../../lib/when'
 import type { EventListItem } from './types'
 
 // Chữ của các trang sự kiện công khai: loại, ngày giờ, số bạn có mặt.
@@ -19,7 +19,7 @@ type Timed = Pick<EventListItem, 'startAt' | 'endAt'>
 /** "Thứ Sáu, 19:00 đến 21:00", "Hôm nay, 18:30 đến 20:30"; buổi đã qua ghi đủ ngày; kéo qua ngày khác thì kèm ngày kết thúc. */
 export function eventTime({ startAt, endAt }: Timed, now = new Date()) {
   const days = daysUntil(startAt, now)
-  const day = days < 0 ? formatDate(startAt) : days === 0 ? 'Hôm nay' : days === 1 ? 'Ngày mai' : capitalize(weekday(startAt))
+  const day = days < 0 ? formatDate(startAt) : days === 0 ? 'Hôm nay' : days === 1 ? 'Ngày mai' : weekdayName(startAt)
   const end = formatDate(startAt) === formatDate(endAt) ? formatTime(endAt) : `${formatTime(endAt)} ${weekdayDate(endAt)}`
   return `${day}, ${formatTime(startAt)} đến ${end}`
 }

@@ -48,6 +48,10 @@ export const AUDIT_ACTIONS = {
   APPLICATION_CONVERT_USER: 'application.convert_user',
   RECRUITMENT_EXPORT: 'recruitment.export',
   APPLICATION_WITHDRAW: 'application.withdraw',
+  APPLICATION_IMPORT: 'application.import',
+  APPLICATION_IMPORT_CLEANUP: 'application.import_cleanup', // đã xóa biểu mẫu và tệp ở ngoài
+  RECRUITMENT_INVITE: 'recruitment.invite',
+  RECRUITMENT_INVITE_CANCEL: 'recruitment.invite_cancel',
   APPLICATION_REPLY: 'application.reply', // Bạn được nhận trả lời lời mời
   INTERVIEW_SCHEDULE: 'interview.schedule',
   INTERVIEW_ASSESS: 'interview.assess',
@@ -98,6 +102,9 @@ export const AUDIT_ACTIONS = {
   PROJECT_PUBLISH: 'project.publish',
   PROJECT_UNPUBLISH: 'project.unpublish',
   PROJECT_ARCHIVE: 'project.archive',
+  PROJECT_REORDER: 'project.reorder',
+  PROJECT_UPDATE_MEMBERS: 'project.update_members', // Thêm người, đổi phần việc, ghi đã rời nhóm
+  PROJECT_UPDATE_OPERATIONS: 'project.update_operations', // Kho mã, nơi chạy, người giữ máy chủ
   // Bảng tin
   FEED_POST_CREATE: 'feed_post.create',
   FEED_POST_UPDATE: 'feed_post.update',

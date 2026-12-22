@@ -10,7 +10,7 @@ Nhận một ảnh tải lên, trả các bản WebP nhỏ hơn đã xoay đúng
 | `POST /v1/images`, thân là byte ảnh JPEG, PNG, WebP hoặc GIF | `{"width":1600,"height":1200,"variants":[{"width":480,"height":360,"data":"<WebP base64>"}, …]}` |
 
 - Các bản rộng 480, 960, 1600, xếp tăng dần, không bao giờ rộng hơn ảnh gốc. Bản cuối là ảnh chính, `width`/`height` là cỡ của nó. Ảnh gốc rộng 1122 thì có 480, 960, 1122.
-- Ảnh động (GIF, WebP) chỉ giữ khung đầu tiên.
+- Ảnh động (GIF, WebP) chỉ giữ khung đầu tiên. API không gửi GIF sang đây mà lưu nguyên bản.
 - Ảnh Display P3 của điện thoại được đổi về sRGB trước khi bỏ hồ sơ màu, để màu không bị nhạt đi.
 
 | Lỗi | Khi nào |
@@ -21,7 +21,7 @@ Nhận một ảnh tải lên, trả các bản WebP nhỏ hơn đã xoay đúng
 | 503 `busy` | Chờ quá 10 giây chưa tới lượt |
 | 504 `timeout` | Xử lý quá 20 giây |
 
-Tối đa hai ảnh một lúc. Ảnh giải mã ra hơn 60 MB (khoảng 20 triệu điểm) chạy một mình. API nhận 422 thì báo người dùng, mọi lỗi khác thì lưu ảnh nguyên bản và ghi cảnh báo (`apps/api/src/modules/files/media.ts`).
+Tối đa hai ảnh một lúc. Ảnh giải mã ra hơn 60 MB (khoảng 20 triệu điểm) chạy một mình. API nhận 422 thì báo người dùng, mọi lỗi khác thì lưu ảnh nguyên bản, ghi cảnh báo và gửi lại sau (`apps/api/src/modules/files/media.ts`).
 
 ## Chạy và kiểm
 

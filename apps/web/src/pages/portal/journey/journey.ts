@@ -17,7 +17,11 @@ export type JourneyItem = {
   appealed: boolean
   certificateId: string | null
 }
-export type JourneyData = { joinedAt: string | null; items: JourneyItem[] }
+/** giấy khen của một học kỳ */
+export type JourneyPraise = { certificateId: string; year: number; term: number; issuedAt: string }
+export type JourneyData = { joinedAt: string | null; items: JourneyItem[]; praises: JourneyPraise[] }
+/** Một tờ trong tab Giấy: của một buổi hoặc giấy khen. */
+export type JourneyPaper = { id: string; title: string; date: string; year: number }
 
 export const STATE_CHIP: Record<JourneyItem['state'], { label: string; tone: string }> = {
   HELD: { label: 'Đã giữ chỗ', tone: 'bg-apc-gold-pale text-[#6B4700]' },
@@ -79,9 +83,12 @@ export function monthBars(items: readonly JourneyItem[]) {
     .filter(({ month, done, held }) => (month !== 7 && month !== 8) || done + held > 0)
 }
 
-/** Giấy xếp theo năm học, mới nhất trước. `waiting` là buổi sắp tới gần nhất đã giữ chỗ, đặt ở năm của nó. */
-export function certificateGroups(items: readonly JourneyItem[]) {
-  const papers = items.filter((item) => item.certificateId !== null)
+/** Giấy xếp theo năm học, giấy khen đứng đầu năm, rồi mới nhất trước. `waiting` là buổi sắp tới gần nhất đã giữ chỗ, đặt ở năm của nó. */
+export function certificateGroups(items: readonly JourneyItem[], praises: readonly JourneyPraise[] = []) {
+  const papers: JourneyPaper[] = [
+    ...praises.map(({ certificateId, year, term, issuedAt }) => ({ id: certificateId, title: `Giấy khen học kỳ ${term}`, date: issuedAt, year })),
+    ...items.flatMap(({ certificateId, title, startAt, year }) => (certificateId ? [{ id: certificateId, title, date: startAt, year }] : [])),
+  ]
   const waiting = items.filter((item) => item.state === 'HELD').at(-1) ?? null
   const years = [...new Set([...papers.map((item) => item.year), ...(waiting ? [waiting.year] : [])])].sort((a, b) => b - a)
   return {

@@ -69,7 +69,11 @@ export function PermissionTable({ holders, memberCount }: { holders: readonly Ro
                           ))}
                         </span>
                       )}
-                      {!column.role && <Icon name="diversity_3" className="my-1.5 block text-[28px]" />}
+                      {!column.role && (
+                        <span className="my-1 flex h-8 items-center justify-center">
+                          <Icon name="diversity_3" className="text-[28px]" />
+                        </span>
+                      )}
                       <span className="block text-[14px]">{column.role ? people.length > 0 && `${people.length} bạn` : `cả ${memberCount} bạn`}</span>
                     </span>
                   </th>

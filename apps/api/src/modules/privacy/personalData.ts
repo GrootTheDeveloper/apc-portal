@@ -91,7 +91,12 @@ const certificateSelect = {
 } satisfies Prisma.CertificateSelect
 
 function addCertificate(add: Add, certificate: Prisma.CertificateGetPayload<{ select: typeof certificateSelect }>) {
-  add('Giấy xác nhận', certificate.code, filled({ 'Loại': certificate.kind, 'Buổi': certificate.registration?.event.title, 'Tên trên giấy': certificate.recipientName, 'Vai': certificate.roleLabel, 'Cấp lúc': certificate.issuedAt, 'Thu hồi lúc': certificate.revokedAt }))
+  add('Giấy xác nhận', certificate.registration?.event.title ?? (certificate.kind === 'PRAISE' ? 'Giấy khen' : 'Thời gian và vai trò'), {
+    'Mã kiểm tra': certificate.code,
+    'Loại': certificate.kind,
+    'Tên in trên giấy': certificate.recipientName,
+    ...filled({ 'Vai trò': certificate.roleLabel, 'Ngày cấp': certificate.issuedAt, 'Thu hồi lúc': certificate.revokedAt }),
+  })
 }
 
 const registrationSelect = {
@@ -209,7 +214,7 @@ async function addConsents(add: Add, subjects: ConsentSubject[]) {
       'Phiên bản chính sách': item.policyVersion,
       'Đồng ý lúc': item.grantedAt,
       'Thu hồi lúc': item.revokedAt,
-      ...filled({ 'Hỏi qua': item.evidence }),
+      ...filled({ 'Cách xin đồng ý': item.evidence }),
     })
   }
 }

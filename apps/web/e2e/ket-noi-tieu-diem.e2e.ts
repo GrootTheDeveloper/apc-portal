@@ -49,8 +49,8 @@ test('sang trang khác thì tiêu điểm tới tiêu đề trang mới', async 
 
 test('đơn ứng tuyển: bỏ trống thì con trỏ tới ô sai đầu tiên, lỡ bấm Lùi thì được hỏi và giữ nguyên chữ', async ({ page }) => {
   await openRound(page)
-  await page.goto('/recruitment')
-  await page.goto('/recruitment/dot-thu/apply')
+  await page.goto('/recruitment/dot-thu')
+  await page.locator('main a[href="/recruitment/dot-thu/apply"]').first().click()
 
   const name = page.getByLabel('Họ và tên')
   await page.getByRole('button', { name: /Tiếp tục/ }).click()
@@ -63,4 +63,65 @@ test('đơn ứng tuyển: bỏ trống thì con trỏ tới ô sai đầu tiên
   const dialog = page.getByRole('alertdialog', { name: 'Bạn chưa lưu phần này' })
   await dialog.getByRole('button', { name: 'Viết tiếp' }).click()
   await expect(name).toHaveValue('Nguyễn Văn Thử')
+
+  await page.goBack()
+  await dialog.getByRole('button', { name: 'Viết tiếp' }).click()
+  await expect(page).toHaveURL(/\/dot-thu\/apply$/)
+  await expect(name).toHaveValue('Nguyễn Văn Thử')
+})
+
+test('đơn ứng tuyển: chưa chọn ban thì ô ban đọc được lỗi; máy chủ báo sai ở phần 1 thì mở lại phần 1, đúng ô', async ({ page }) => {
+  await openRound(page)
+  await page.route('**/api/public/recruitment-rounds/dot-thu/applications', (route) =>
+    route.fulfill({ status: 422, json: { error: 'validation', message: 'Dữ liệu không hợp lệ.', issues: [{ path: ['studentId'], message: 'MSSV này chưa đúng.' }] } }),
+  )
+  await page.goto('/recruitment/dot-thu/apply')
+  await page.getByLabel('Họ và tên').fill('Nguyễn Văn Thử')
+  await page.getByLabel('Email sinh viên UMT').fill('thu.2401010999@st.umt.edu.vn')
+  await page.getByLabel('Mã số sinh viên').fill('2401010999')
+  await page.locator('select[name="cohort"]').selectOption({ index: 1 })
+  await page.locator('select[name="major"]').selectOption({ index: 1 })
+  await page.getByLabel('Số Zalo').fill('0900000199')
+  await page.getByRole('button', { name: 'Tiếp tục' }).click()
+  const department = page.getByRole('radio', { name: /Kỹ thuật/ })
+  await expect(department).toBeFocused()
+  await expect(department).toHaveAccessibleDescription(/ban/)
+
+  await department.check()
+  await page.getByRole('button', { name: 'Tiếp tục' }).click()
+  await page.getByRole('checkbox').check()
+  await page.getByRole('button', { name: 'Gửi đơn' }).click()
+  await expect(page.getByLabel('Mã số sinh viên')).toBeFocused()
+  await expect(page.getByLabel('Mã số sinh viên')).toHaveAccessibleDescription(/MSSV này chưa đúng/)
+})
+
+test('trang chờ dữ liệu: tiêu đề hiện ra sau thì tiêu điểm vẫn tới đó', async ({ page }) => {
+  await openRound(page)
+  await page.goto('/recruitment/dot-thu')
+  let release = () => {}
+  const held = new Promise<void>((resolve) => (release = resolve))
+  await page.route('**/api/public/recruitment-rounds/dot-thu', async (route) => {
+    await held
+    await route.fallback()
+  })
+  await page.locator('main a[href="/recruitment/dot-thu/apply"]').first().click()
+  await expect(page).toHaveURL(/\/apply$/)
+  await expect(page.locator('main h1')).toHaveCount(0)
+  release()
+  await expect(page.locator('main h1')).toBeFocused()
+})
+
+test('đang mở trang khác mà mạng chậm thì có vạch báo', async ({ page }) => {
+  await page.goto('/')
+  let release = () => {}
+  const held = new Promise<void>((resolve) => (release = resolve))
+  await page.route('**/NewsListPage*', async (route) => {
+    await held
+    await route.continue()
+  })
+  await page.getByRole('navigation').getByRole('link', { name: 'Tin tức' }).first().click()
+  await expect(page.getByRole('status').filter({ hasText: 'Đang mở trang' })).toBeAttached()
+  release()
+  await expect(page.locator('main h1')).toBeFocused()
+  await expect(page.locator('.route-progress')).toHaveCount(0)
 })

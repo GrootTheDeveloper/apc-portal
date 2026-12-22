@@ -22,7 +22,7 @@ const memberFilterSchema = z.object({
   q: z.string().trim().max(100).optional(),
   departmentId: z.string().trim().optional(),
   role: z.enum(['MEMBER', 'DEPARTMENT_MANAGER', 'BOARD', 'TECH_ADMIN']).optional(),
-  status: z.enum(['ACTIVE', 'PAUSED', 'LEFT']).optional(),
+  status: z.enum(['ACTIVE', 'PAUSED', 'LEFT', 'ALUMNI']).optional(),
   /** chỉ những bạn cần hỏi thăm */
   followUp: z.boolean().optional(),
 })
@@ -184,6 +184,7 @@ export async function getMemberDetail(actor: Actor, id: string, now = new Date()
       mentor: { select: { id: true, fullName: true } },
       avatarUrl: true,
       phoneNumber: true,
+      showZalo: true,
       skills: true,
       interestAreas: true,
       memberStatus: true,
@@ -286,7 +287,8 @@ export async function getMemberDetail(actor: Actor, id: string, now = new Date()
       className: target.className,
       mentor: target.mentor,
       avatarUrl: target.avatarUrl,
-      phoneNumber: target.phoneNumber,
+      // Bạn ấy tắt chia sẻ số thì chỉ Ban Chủ nhiệm thấy.
+      phoneNumber: hasRole(user, 'BOARD') || target.showZalo ? target.phoneNumber : null,
       skills: target.skills,
       interestAreas: target.interestAreas,
       accountStatus: target.status,

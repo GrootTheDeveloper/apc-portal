@@ -1,4 +1,5 @@
 import { Icon } from '../../../components/Icon'
+import { useSiteText } from '../../../hooks/useSite'
 import { safeHttpUrl } from '../../../lib/content'
 import type { AboutData } from '../types'
 
@@ -6,6 +7,7 @@ import type { AboutData } from '../types'
 const shortUrl = (url: string) => url.replace(/^https?:\/\/(www\.)?/i, '').replace(/\/$/, '')
 
 export function ContactSection({ data }: { data: Partial<AboutData> }) {
+  const t = useSiteText('about')
   const { contactEmail, office } = data
   const fanpage = safeHttpUrl(data.fanpage)
   const rows = [
@@ -27,7 +29,7 @@ export function ContactSection({ data }: { data: Partial<AboutData> }) {
       <div className="mx-auto w-full max-w-container-max">
         <div className="max-w-[560px]">
           <h2 data-rv className="font-display text-[31px] font-extrabold leading-[1.05] tracking-[-0.02em] [text-wrap:balance] lg:text-[44px]">
-            Ghé chơi <span className="text-apc-red">hoặc nhắn cho tụi mình</span>
+            {t('contact.title')} <span className="text-apc-red">{t('contact.mark')}</span>
           </h2>
           <ul className="mt-[18px] grid gap-2.5">
             {rows.map((row) => {

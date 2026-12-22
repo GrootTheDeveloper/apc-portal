@@ -17,7 +17,8 @@ const person = (roles: RoleGrant[]): Me => ({
 
 const member = person([])
 const manager = person([{ role: 'DEPARTMENT_MANAGER', departmentId: 'dept-a' }])
-const board = person([{ role: 'BOARD', departmentId: null }])
+const press: Me = { ...manager, canPublishWeb: true }
+const board: Me = { ...person([{ role: 'BOARD', departmentId: null }]), canPublishWeb: true }
 const tech = person([{ role: 'TECH_ADMIN', departmentId: null }])
 const groups = (user: Me | null, menu: readonly MenuGroup[] = ADMIN_MENU) => visibleMenu(menu, user).map((g) => g.label)
 const tabs = (user: Me | null) => Object.fromEntries(visibleMenu(ADMIN_MENU, user).map((g) => [g.label, g.items.map((item) => item.label)]))
@@ -63,6 +64,10 @@ describe('admin menu by role (Sitemap mục 10)', () => {
     // Không có mục trên menu nhưng vẫn mở được thư của ban mình qua link.
     const email = menuPages(ADMIN_MENU).find(({ page }) => page.to === '/admin/email-deliveries')!.page
     expect(hasAnyRole(manager, email.roles)).toBe(true)
+  })
+
+  it('shows the website pages to a manager who may edit the website', () => {
+    expect(tabs(press).Website).toEqual(['Website', 'Bài viết', 'Dự án', 'Thiết lập'])
   })
 
   it('shows TECH_ADMIN only technical pages', () => {

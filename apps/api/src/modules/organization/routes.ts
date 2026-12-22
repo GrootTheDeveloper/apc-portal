@@ -8,6 +8,7 @@ import {
   getAdminProfile,
   getPublicHome,
   listAdminDepartments,
+  previewFeaturedContent,
   reorderAdminDepartments,
   updateAdminDepartment,
   updateAdminFeaturedContent,
@@ -41,4 +42,5 @@ export const organizationRoutes: FastifyPluginAsync = async (app) => {
   // Nội dung nổi bật ở trang chủ: ai sửa được website thì chọn được.
   app.get('/admin/organization/featured-content', { preHandler: requireWebEditor }, () => getAdminFeaturedContent())
   app.put('/admin/organization/featured-content', { preHandler: requireWebEditor }, (request) => updateAdminFeaturedContent(request, request.body))
+  app.post('/admin/organization/featured-content/preview', { preHandler: requireWebEditor }, (request) => previewFeaturedContent(request.body))
 }

@@ -1,13 +1,14 @@
 import { createHash } from 'node:crypto'
 
-import { parse } from 'csv-parse/sync'
 import { stringify } from 'csv-stringify/sync'
 import type { FastifyRequest } from 'fastify'
 import { z } from 'zod'
 
 import type { Prisma } from '../../db/generated/client.js'
 import { db } from '../../db/client.js'
+import { readCsv } from '../../lib/csv.js'
 import { slugify } from '../../lib/ids.js'
+import { vnDay } from '../../lib/vnTime.js'
 import { createAccount, newTemporaryPassword } from '../accounts/service.js'
 import { AUDIT_ACTIONS, audit, AuditCategory, AuditResult } from '../audit/service.js'
 import { currentUser } from '../auth/rbac.js'
@@ -61,14 +62,10 @@ export async function memberCsvTemplate() {
   return Buffer.from(`﻿${stringify([Object.values(COLUMNS), example], { record_delimiter: 'windows' })}`, 'utf8')
 }
 
-/** Đọc nội dung tệp CSV hoặc bảng dán từ Excel. Dấu ngăn cột (tab, chấm phẩy, phẩy) đoán theo dòng đầu; cột xếp thứ tự nào cũng được. */
+/** Đọc nội dung tệp CSV hoặc bảng dán từ Excel; cột xếp thứ tự nào cũng được. */
 function readTable(text: string): RawRow[] {
-  const firstLine = text.trimStart().split(/\r?\n/, 1)[0] ?? ''
-  const delimiter = ['\t', ';', ','].reduce((best, mark) => (firstLine.split(mark).length > firstLine.split(best).length ? mark : best))
-  let records: string[][]
-  try {
-    records = parse(text, { bom: true, delimiter, skip_empty_lines: true, skip_records_with_empty_values: true, relax_column_count: true, relax_quotes: true, trim: delimiter !== '\t' })
-  } catch {
+  const records = readCsv(text)
+  if (!records) {
     throw textError('Tụi mình chưa đọc được bảng này. Bạn thử lưu lại tệp ở dạng CSV UTF-8, hoặc dán thẳng từ Excel nhé.')
   }
   const [head = [], ...body] = records
@@ -82,7 +79,7 @@ function readTable(text: string): RawRow[] {
 }
 
 /** So tên ban không phân biệt hoa thường, dấu và chữ "Ban" đứng đầu. */
-const departmentKey = (name: string) => slugify(name).replace(/^ban-/, '')
+export const departmentKey = (name: string) => slugify(name).replace(/^ban-/, '')
 
 type RowError = { row: number; column: Column; message: string }
 
@@ -196,13 +193,16 @@ export async function exportMembers(request: FastifyRequest, input: unknown, con
   const users = await db.user.findMany({
     where: ids ? { AND: [where, { id: { in: ids } }] } : where,
     orderBy: [{ createdAt: 'asc' }, { id: 'asc' }],
-    select: { fullName: true, studentId: true, className: true, cohort: true, faculty: true, major: true, phoneNumber: true, email: true, department: { select: { name: true } } },
+    take: 5000,
+    select: { fullName: true, studentId: true, className: true, cohort: true, faculty: true, major: true, phoneNumber: true, email: true, contactEmail: true, memberStatus: true, department: { select: { name: true } } },
   })
   const columns = format === 'school' ? (['fullName', 'studentId', 'className', 'email'] as const) : COLUMN_KEYS
   const rows = users.map((user) => {
-    const values = { ...user, department: user.department?.name }
+    // Người đã rời hoặc ra trường: email đăng nhập không đưa ra ngoài, chỉ còn email liên hệ.
+    const gone = user.memberStatus === 'LEFT' || user.memberStatus === 'ALUMNI'
+    const values = { ...user, email: gone ? user.contactEmail : user.email, department: user.department?.name }
     return Object.fromEntries(columns.map((column) => [COLUMNS[column], values[column] ?? '']))
   })
   const name = format === 'school' ? 'danh-sach-gui-truong' : 'danh-sach-thanh-vien'
-  return createExport(request, { kind: 'member', filename: `${name}-${new Date().toISOString().slice(0, 10)}.csv`, rows }, context)
+  return createExport(request, { kind: 'member', filename: `${name}-${vnDay(new Date())}.csv`, rows }, context)
 }

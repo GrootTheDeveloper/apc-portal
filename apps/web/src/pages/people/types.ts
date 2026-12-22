@@ -37,7 +37,7 @@ export const numberWord = (value: number) => NUMBERS[value] ?? String(value)
 /** "Ban Chuyên môn" → "Chuyên môn" */
 export const plainDepartment = (name: string) => name.replace(/^ban\s+/i, '')
 
-/** Tên gọi một chữ: "Lê Đăng Nghĩa" → "Nghĩa" */
+/** Tên gọi một chữ: "Trương Hữu Nghĩa" → "Nghĩa" */
 export const givenName = (fullName: string) => fullName.trim().split(/\s+/).at(-1) ?? fullName
 
 /**

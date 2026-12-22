@@ -6,10 +6,10 @@ import { daysUntil } from './vnTime'
 
 export type ConsentPurpose = 'PUBLIC_NAME' | 'PUBLIC_PHOTO' | 'PUBLIC_PROFILE'
 
-export const PURPOSE_LABEL: Record<ConsentPurpose, { title: string; text: string }> = {
-  PUBLIC_NAME: { title: 'Tên', text: 'Hiện họ tên và vai trò trên trang công khai.' },
-  PUBLIC_PHOTO: { title: 'Ảnh', text: 'Hiện ảnh đại diện trên trang công khai.' },
-  PUBLIC_PROFILE: { title: 'Thông tin hồ sơ', text: 'Hiện khóa, ngành, câu giới thiệu, kỹ năng và dự án.' },
+export const PURPOSE_LABEL: Record<ConsentPurpose, { title: string }> = {
+  PUBLIC_NAME: { title: 'Tên' },
+  PUBLIC_PHOTO: { title: 'Ảnh' },
+  PUBLIC_PROFILE: { title: 'Thông tin hồ sơ' },
 }
 
 /** Thành viên tự gửi được mọi loại trừ STOP_CONTACT, loại này Ban Chủ nhiệm ghi giúp người ngoài CLB. */

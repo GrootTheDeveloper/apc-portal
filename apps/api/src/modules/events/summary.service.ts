@@ -2,7 +2,7 @@ import type { FastifyRequest } from 'fastify'
 import { z } from 'zod'
 
 import { db } from '../../db/client.js'
-import type { Prisma } from '../../db/generated/client.js'
+import type { EventStatus, Prisma } from '../../db/generated/client.js'
 import { conflict, notFound } from '../../lib/errors.js'
 import { buildUniqueSlug, slugify } from '../../lib/ids.js'
 import { formatVnDateTime } from '../../lib/vnTime.js'
@@ -16,17 +16,27 @@ import { httpUrl, optionalText } from './service.js'
 const MAX_COMMENTS = 200
 const PRESENT = { status: 'REGISTERED', attendanceStatus: 'PRESENT' } as const satisfies Prisma.EventRegistrationWhereInput
 
-/** Số bạn có mặt mà trước buổi này chưa từng có mặt ở buổi nào. Nhận ra người cũ theo tài khoản, email hoặc MSSV. */
-async function countFirstTimers(eventId: string, startAt: Date) {
+type Held = { status: EventStatus; startAt: Date; postponedAt: Date | null; cancelledAt: Date | null }
+
+/** Buổi đã diễn ra thì mới có gì để tổng kết: bản nháp, đang hoãn, chưa tới giờ thì chưa; đã hủy thì không. */
+function heldState({ status, startAt, postponedAt, cancelledAt }: Held) {
+  if (status === 'CANCELLED' || (status === 'ARCHIVED' && cancelledAt)) return 'CANCELLED'
+  return status === 'DRAFT' || postponedAt || startAt > new Date() ? 'UPCOMING' : 'HELD'
+}
+
+/** Số bạn có mặt, bao nhiêu là thành viên, bao nhiêu chưa từng có mặt ở buổi nào trước đó. Nhận ra người cũ theo tài khoản, email hoặc MSSV. */
+async function countPresent(eventId: string, startAt: Date) {
   const rows = await db.eventRegistration.findMany({
     where: { eventId, ...PRESENT },
     select: { userId: true, guestEmail: true, guestStudentId: true, user: { select: { email: true, studentId: true } } },
   })
-  if (rows.length === 0) return 0
+  if (rows.length === 0) return { present: 0, presentMembers: 0, firstTimers: 0 }
   // Khóa kèm tiền tố để email và MSSV không lẫn nhau.
   const keysOf = (userId: string | null, email: string | null | undefined, studentId: string | null | undefined) =>
     [userId && `u:${userId}`, email && `e:${email.toLowerCase()}`, studentId && `s:${studentId}`].filter((key): key is string => !!key)
   const people = rows.map((row) => ({ userId: row.userId, email: row.user?.email ?? row.guestEmail, studentId: row.user?.studentId ?? row.guestStudentId }))
+  const emails = people.flatMap((person) => person.email ?? [])
+  const studentIds = people.flatMap((person) => person.studentId ?? [])
   const earlier = await db.eventRegistration.findMany({
     where: {
       ...PRESENT,
@@ -34,14 +44,20 @@ async function countFirstTimers(eventId: string, startAt: Date) {
       event: { startAt: { lt: startAt } },
       OR: [
         { userId: { in: people.flatMap((person) => person.userId ?? []) } },
-        { guestEmail: { in: people.flatMap((person) => person.email ?? []), mode: 'insensitive' } },
-        { guestStudentId: { in: people.flatMap((person) => person.studentId ?? []) } },
+        { guestEmail: { in: emails, mode: 'insensitive' } },
+        { guestStudentId: { in: studentIds } },
+        // Lần trước đi bằng tài khoản, lần này giữ chỗ như khách.
+        { user: { OR: [{ email: { in: emails, mode: 'insensitive' } }, { studentId: { in: studentIds } }] } },
       ],
     },
-    select: { userId: true, guestEmail: true, guestStudentId: true },
+    select: { userId: true, guestEmail: true, guestStudentId: true, user: { select: { email: true, studentId: true } } },
   })
-  const seen = new Set(earlier.flatMap((row) => keysOf(row.userId, row.guestEmail, row.guestStudentId)))
-  return people.filter((person) => !keysOf(person.userId, person.email, person.studentId).some((key) => seen.has(key))).length
+  const seen = new Set(earlier.flatMap((row) => keysOf(row.userId, row.user?.email ?? row.guestEmail, row.user?.studentId ?? row.guestStudentId)))
+  return {
+    present: people.length,
+    presentMembers: people.filter((person) => person.userId).length,
+    firstTimers: people.filter((person) => !keysOf(person.userId, person.email, person.studentId).some((key) => seen.has(key))).length,
+  }
 }
 
 const findRecap = (client: Prisma.TransactionClient, eventId: string) =>
@@ -61,6 +77,8 @@ export async function getEventSummary(request: FastifyRequest, id: string) {
       audience: true,
       startAt: true,
       endAt: true,
+      postponedAt: true,
+      cancelledAt: true,
       location: true,
       onlineUrl: true,
       clubRole: true,
@@ -76,11 +94,9 @@ export async function getEventSummary(request: FastifyRequest, id: string) {
   if (!event) throw notFound('Không tìm thấy sự kiện.')
 
   const certificates = { registration: { eventId: id }, revokedAt: null } satisfies Prisma.CertificateWhereInput
-  const [registered, present, presentMembers, firstTimers, ratings, comments, memberCertificates, guestCertificates, recap] = await Promise.all([
+  const [registered, counts, ratings, comments, memberCertificates, guestCertificates, recap] = await Promise.all([
     db.eventRegistration.count({ where: { eventId: id, status: 'REGISTERED' } }),
-    db.eventRegistration.count({ where: { eventId: id, ...PRESENT } }),
-    db.eventRegistration.count({ where: { eventId: id, ...PRESENT, userId: { not: null } } }),
-    countFirstTimers(id, event.startAt),
+    countPresent(id, event.startAt),
     db.surveyResponse.groupBy({ by: ['rating'], where: { eventId: id }, _count: { _all: true } }),
     // Mã của câu trả lời là ngẫu nhiên, nên xếp theo mã thì không lộ thứ tự gửi.
     db.surveyResponse.findMany({ where: { eventId: id, comment: { not: null } }, orderBy: { id: 'asc' }, take: MAX_COMMENTS, select: { comment: true } }),
@@ -89,17 +105,16 @@ export async function getEventSummary(request: FastifyRequest, id: string) {
     findRecap(db, id),
   ])
 
-  const { onlineUrl, department, organizers, status, ...rest } = event
+  const { onlineUrl, department, organizers, status, postponedAt: _postponedAt, cancelledAt: _cancelledAt, ...rest } = event
   return {
     ...rest,
+    state: heldState(event),
     isOnline: onlineUrl !== null,
     departmentName: department?.name ?? null,
     organizers: organizers.map((row) => ({ fullName: row.user.fullName, label: row.label })),
     editable: isEditableStatus(status),
     registered,
-    present,
-    presentMembers,
-    firstTimers,
+    ...counts,
     /** số câu trả lời của từng mức, từ 5 xuống 1 */
     ratings: [5, 4, 3, 2, 1].map((rating) => ratings.find((row) => row.rating === rating)?._count._all ?? 0),
     comments: comments.flatMap((row) => row.comment ?? []),
@@ -116,6 +131,8 @@ export async function getEventSummary(request: FastifyRequest, id: string) {
 
 const wrapUpSchema = z.object({
   handoverNote: optionalText(2000),
+  /** các bản lời dặn trang đang mở đã biết: bản đang lưu không nằm trong đó tức là người khác vừa viết */
+  knownNotes: z.array(z.string().trim().max(2000)).max(20).optional(),
   albumUrl: httpUrl('Link ảnh cần bắt đầu bằng http:// hoặc https://.'),
   dossierUrl: httpUrl('Link hồ sơ cần bắt đầu bằng http:// hoặc https://.'),
   clubRole: z.enum(['HOST', 'CO_HOST', 'SUPPORT']).optional(),
@@ -123,9 +140,10 @@ const wrapUpSchema = z.object({
 
 /** Lời dặn, link ảnh, link hồ sơ, vai trò của CLB: sửa được cả khi buổi đã xong. */
 export async function saveWrapUp(id: string, rawBody: unknown) {
-  const { clubRole, handoverNote, albumUrl, dossierUrl } = wrapUpSchema.parse(rawBody)
+  const { clubRole, handoverNote, knownNotes, albumUrl, dossierUrl } = wrapUpSchema.parse(rawBody)
   return db.$transaction(async (tx) => {
-    const { updatedAt } = await lockEditableEvent(tx, id)
+    const { updatedAt, handoverNote: current } = await lockEditableEvent(tx, id)
+    if (handoverNote !== undefined && knownNotes && !knownNotes.includes(current ?? '')) throw conflict('Có người vừa sửa lời dặn này. Bạn tải lại trang để đọc trước khi viết tiếp nhé.')
     return tx.event.update({
       where: { id },
       data: {
@@ -146,7 +164,7 @@ export async function openRecap(request: FastifyRequest, id: string) {
   const user = currentUser(request)
   return db.$transaction(async (tx) => {
     const event = await lockEditableEvent(tx, id)
-    if (event.startAt > new Date()) throw conflict('Buổi này chưa diễn ra nên chưa có gì để tổng kết.')
+    if (heldState(event) !== 'HELD') throw conflict('Buổi này chưa diễn ra nên chưa có gì để tổng kết.')
     const existing = await findRecap(tx, id)
     if (existing) {
       if (!canAccessDepartment(user, existing.departmentId)) throw conflict('Tin tổng kết của buổi này đang do người khác viết rồi.')

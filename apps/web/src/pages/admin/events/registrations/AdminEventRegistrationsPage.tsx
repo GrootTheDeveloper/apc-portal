@@ -86,12 +86,17 @@ export function AdminEventRegistrationsPage() {
       {label} {count}
     </button>
   )
-  const greeting = (item: EventRegistrationItem) =>
-    info ? `Chào ${givenName(item.fullName ?? 'bạn')}, tụi mình là APC đây. Hẹn gặp bạn ở ${info.title}, ${weekdayDate(info.startAt)} lúc ${formatTime(info.startAt)}${info.location ? ` tại ${info.location}` : ''} nhé.` : ''
+  function greeting(item: EventRegistrationItem) {
+    if (!info) return ''
+    const hello = `Chào ${givenName(item.fullName ?? 'bạn')}, tụi mình là APC đây.`
+    // Buổi đã xong, đang hoãn hay đã hủy thì không hẹn gặp nữa.
+    if (!open || cancelled) return `${hello} Tụi mình nhắn bạn về buổi ${info.title} nhé.`
+    return `${hello} Hẹn gặp bạn ở ${info.title}, ${weekdayDate(info.startAt)} lúc ${formatTime(info.startAt)}${info.location ? ` tại ${info.location}` : ''} nhé.`
+  }
 
   return (
     <main>
-      <EventTabHead id={id} onChanged={reload} />
+      <EventTabHead id={id} event={info} reload={reload} />
       <AsyncState loading={event.loading || list.loading} error={list.error ?? event.error} empty={false} refreshing={list.refreshing} onRetry={reload}>
         {info && data && (
           <>
@@ -124,7 +129,7 @@ export function AdminEventRegistrationsPage() {
                     label="Việc khác với danh sách giữ chỗ"
                     items={[
                       ...(editable && info.capacity !== null ? [{ label: 'Tăng số chỗ', icon: 'add_circle', onClick: () => setDialog('capacity') }] : []),
-                      { label: 'Chép tin cho nhóm', icon: 'content_copy', onClick: () => setDialog('message') },
+                      ...(open ? [{ label: 'Chép tin cho nhóm', icon: 'content_copy', onClick: () => setDialog('message') }] : []),
                       { label: 'Chép email để dán vào Bcc', icon: 'mail', onClick: () => setDialog('emails') },
                     ]}
                   />
@@ -244,6 +249,7 @@ export function AdminEventRegistrationsPage() {
                 event={info}
                 registered={registered}
                 onClose={() => setDialog(null)}
+                onReload={reload}
                 onDone={(capacity) => {
                   setDialog(null)
                   reload()

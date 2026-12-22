@@ -46,7 +46,7 @@ test('thêm cựu thành viên, nhắn được; bật Không liên hệ thì s�
   await page.getByRole('alertdialog').getByRole('button', { name: 'Không liên hệ' }).click()
   await expect(person.getByText('đã nhờ CLB đừng liên hệ')).toBeVisible()
   await expect(person.getByRole('link', { name: /Nhắn Zalo|Gửi email/ })).toHaveCount(0)
-  await expect(person.getByText('0900000611')).toHaveCount(0)
+  await expect(person.getByText('0900 000 611')).toHaveCount(0)
   await person.getByRole('button', { name: 'Đóng' }).last().click()
 
   await page.getByRole('searchbox', { name: 'Tên, khóa hoặc chỗ làm' }).fill(`khanh chi ${tag}`)
@@ -69,7 +69,7 @@ test('gộp hai hồ sơ trùng số: chọn tên muốn giữ, gộp, rồi tá
   await find.getByRole('button', { name: 'So sánh để gộp' }).click()
 
   const compare = box(page, 'Hai hồ sơ này có thể là cùng một người')
-  await expect(compare.getByText(/chung số Zalo 0900000612 và tên cũng gần giống nhau/)).toBeVisible()
+  await expect(compare.getByText(/chung số Zalo 0900 000 612 và tên cũng gần giống nhau/)).toBeVisible()
   await expect(compare.getByRole('radio', { name: `Họ tên: ${long}` })).toBeChecked()
   await compare.getByRole('radio', { name: `Họ tên: ${short}` }).check()
   await compare.getByRole('button', { name: 'Gộp thành một' }).click()

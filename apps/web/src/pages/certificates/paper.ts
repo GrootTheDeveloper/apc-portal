@@ -1,14 +1,16 @@
+import { yearLabel } from '../../lib/clubYear'
 import { formatDate, vnParts } from '../../lib/format'
 
 /** Một giai đoạn giữ cùng một vai; `to` null là tới nay. */
 export type TenurePeriod = { from: string; to: string | null; role: string; events: number }
 export type PaperEvent = { eventTitle: string; startAt: string; location: string }
+export type PaperPraise = { year: number; term: number; reason: string }
 
 /** GET /portal/certificates/:id, POST /public/event-registrations/certificate */
 export type PaperData = {
   id: string
   code: string
-  kind: 'ATTENDANCE' | 'CONTEST' | 'TENURE'
+  kind: 'ATTENDANCE' | 'CONTEST' | 'TENURE' | 'PRAISE'
   recipientName: string
   studentId: string | null
   className: string | null
@@ -17,6 +19,7 @@ export type PaperData = {
   issuedAt: string
   event: PaperEvent | null
   tenure: { joinedAt: string; leftAt: string | null; periods: TenurePeriod[] } | null
+  praise: PaperPraise | null
   qrSvg: string
 }
 
@@ -31,6 +34,7 @@ export type VerifyResult =
       issuedAt: string
       event: PaperEvent | null
       tenure: { joinedAt: string; leftAt: string | null; periods: Pick<TenurePeriod, 'from' | 'role'>[] } | null
+      praise: Omit<PaperPraise, 'reason'> | null
     }
 
 /** "10/2025", tháng theo giờ Việt Nam */
@@ -66,5 +70,9 @@ export function roleStory(periods: readonly Pick<TenurePeriod, 'from' | 'role'>[
     .join(', ')
 }
 
+/** "học kỳ 1, năm học 2026-2027" */
+export const praisePeriod = ({ year, term }: Omit<PaperPraise, 'reason'>) => `học kỳ ${term}, năm học ${yearLabel(year)}`
+
 /** Tên tờ giấy, cũng là tên tệp khi lưu thành PDF. */
-export const paperTitle = ({ event }: Pick<PaperData, 'event'>) => (event ? `Giấy xác nhận, ${event.eventTitle}` : 'Giấy xác nhận thời gian và vai trò')
+export const paperTitle = ({ event, praise }: Pick<PaperData, 'event' | 'praise'>) =>
+  event ? `Giấy xác nhận, ${event.eventTitle}` : praise ? `Giấy khen ${praisePeriod(praise)}` : 'Giấy xác nhận thời gian và vai trò'

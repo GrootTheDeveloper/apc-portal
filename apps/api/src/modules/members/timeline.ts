@@ -34,7 +34,7 @@ export async function memberTimeline(person: Person, now: Date): Promise<Timelin
     db.clubYearMember.findMany({ where: { userId: person.id }, select: { year: true, department: { select: { name: true } } } }),
     db.clubYearOfficer.findMany({ where: { userId: person.id }, select: { year: true, position: true } }),
     db.eventRegistration.findMany({
-      where: { userId: null, guestEmail: { equals: person.email, mode: 'insensitive' }, status: 'REGISTERED', attendanceStatus: 'PRESENT', event: { startAt: { lt: start } } },
+      where: { userId: null, guestEmail: person.email.toLowerCase(), status: 'REGISTERED', attendanceStatus: 'PRESENT', event: { startAt: { lt: start } } },
       orderBy: { event: { startAt: 'asc' } },
       select: { event: { select: { title: true, startAt: true } } },
     }),

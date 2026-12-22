@@ -22,7 +22,7 @@ server {
 
   include snippets/apc-headers.conf;
   # Font Google là nguồn ngoài duy nhất của web; data: cho mã QR 2 lớp, blob: cho ảnh xem trước khi tải lên.
-  add_header Content-Security-Policy "default-src 'self'; script-src 'self'; style-src 'self' https://fonts.googleapis.com; font-src 'self' https://fonts.gstatic.com; img-src 'self' data: blob:; connect-src 'self'; object-src 'none'; base-uri 'self'; form-action 'self'; frame-ancestors 'none'; upgrade-insecure-requests" always;
+  add_header Content-Security-Policy "default-src 'self'; script-src 'self'; style-src 'self' https://fonts.googleapis.com; font-src 'self' https://fonts.gstatic.com; img-src 'self' data: blob:; connect-src 'self'; object-src 'none'; base-uri 'self'; form-action 'self'; frame-ancestors 'self'; upgrade-insecure-requests" always;
 
   # Bảo trì (PAGE-SYS-02): có file này thì mọi đường dẫn trả 503. Không cần reload Nginx.
   if (-f __BASE__/maintenance.on) { return 503; }

@@ -49,6 +49,9 @@ it('giấy theo năm, ô chờ là buổi sắp tới gần nhất; năm hiện 
   ]
   const { total, groups } = certificateGroups(items)
   expect(total).toBe(2)
+  const praised = certificateGroups(items, [{ certificateId: 'k', year: 2025, term: 2, issuedAt: '2026-06-01T00:00:00Z' }])
+  expect(praised.total).toBe(3)
+  expect(praised.groups[1]!.papers.map(({ id, title }) => [id, title])).toEqual([['k', 'Giấy khen học kỳ 2'], ['b', 'Buổi']])
   expect(groups.map(({ year, papers, waiting }) => [year, papers.length, waiting?.title ?? null])).toEqual([[2026, 1, 'Gần nhất'], [2025, 1, null]])
   expect(journeyYears([item('2025-12-06T11:00:00Z', 'PRESENT', { year: 2025 })], 2025, new Date('2026-12-22T00:00:00Z'))).toEqual([2026, 2025])
 })

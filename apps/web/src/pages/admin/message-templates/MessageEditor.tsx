@@ -16,11 +16,12 @@ type EditorProps = {
   draft: Draft
   dirty: boolean
   onChange: (draft: Draft) => void
+  onSaved: (saved: Pick<MessageItem, 'subject' | 'body' | 'updatedAt'>) => void
   /** bỏ phần đang sửa; `reload` khi lời trên máy chủ đã đổi */
   onDiscard: (reload?: boolean) => void
 }
 
-export function MessageEditor({ item, draft, dirty, onChange, onDiscard }: EditorProps) {
+export function MessageEditor({ item, draft, dirty, onChange, onSaved, onDiscard }: EditorProps) {
   const errors = useFormErrors()
   const toast = useToast()
   const [pending, setPending] = useState(false)
@@ -55,10 +56,10 @@ export function MessageEditor({ item, draft, dirty, onChange, onDiscard }: Edito
     if (!dirty) return toast('Bạn chưa đổi gì nên tụi mình giữ nguyên.')
     setPending(true)
     try {
-      await api(`/admin/message-templates/${item.key}`, { method: 'PUT', body: draft })
+      const saved = await api<Pick<MessageItem, 'subject' | 'body' | 'updatedAt'>>(`/admin/message-templates/${item.key}`, { method: 'PUT', body: draft })
       errors.reset()
       toast('Đã lưu lời mới.')
-      onDiscard(true)
+      onSaved(saved)
     } catch (caught) {
       errors.fail(caught)
     } finally {
@@ -113,6 +114,7 @@ export function MessageEditor({ item, draft, dirty, onChange, onDiscard }: Edito
               name="subject"
               className={inputClass}
               value={draft.subject}
+              readOnly={pending}
               maxLength={200}
               aria-invalid={!!errors.fields.subject}
               onFocus={() => (lastField.current = 'subject')}
@@ -128,6 +130,7 @@ export function MessageEditor({ item, draft, dirty, onChange, onDiscard }: Edito
             ref={bodyRef}
             name="body"
             value={draft.body}
+            readOnly={pending}
             maxLength={4000}
             aria-invalid={!!errors.fields.body}
             onFocus={() => (lastField.current = 'body')}
@@ -140,7 +143,7 @@ export function MessageEditor({ item, draft, dirty, onChange, onDiscard }: Edito
           <p className="mb-2 font-extrabold">Chèn mục tự điền</p>
           <div className="flex flex-wrap gap-2">
             {Object.keys(item.samples).map((name) => (
-              <button key={name} type="button" className="token-chip" onClick={() => insert(name)}>
+              <button key={name} type="button" className="token-chip" disabled={pending} onClick={() => insert(name)}>
                 <Icon name="add" className="text-[18px]" />
                 {name}
               </button>

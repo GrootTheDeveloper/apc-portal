@@ -3,11 +3,11 @@ import type { ApplicationStatus, Prisma } from '../../db/generated/client.js'
 import { calendarUrl } from '../../lib/calendar.js'
 import { formatCode } from '../../lib/ids.js'
 import { givenName, shortName } from '../../lib/names.js'
-import { formatVnDateTime, formatVnDay } from '../../lib/vnTime.js'
+import { formatVnDateTime, formatVnDay, formatVnTime, vnDay } from '../../lib/vnTime.js'
 import { getClubContact } from '../about/service.js'
 import { ROLE_LABEL } from '../accounts/privileged.js'
 import { type EmailAction, emailLayout, escapeHtml, type RenderedEmail, WEB_BASE_URL } from './layout.js'
-import { compose, MESSAGE_KEYS, messageOf, tryCompose, tryFill, vnMoment } from './messages.js'
+import { compose, MESSAGE_KEYS, messageOf, PROFILE_CODE_NOTE, SEAT_CODE_NOTE, tryCompose, tryFill, vnMoment } from './messages.js'
 
 export type { RenderedEmail } from './layout.js'
 
@@ -25,8 +25,7 @@ const EVENTS_URL = `${WEB_BASE_URL}/events`
 const PORTAL_EVENT_URL_BASE = `${WEB_BASE_URL}/portal/events`
 /**
  * Tham chiếu đăng ký của khách đọc theo refId của email; mã đăng ký chỉ lấy ở đây,
- * không truyền qua hàng đợi (FLOW-26, OPS-11). Email tạm của E3 chỉ dành cho khách;
- * thành viên (E5) nối mẫu riêng bên dưới. O2 thay bằng khung email chung sau khi merge.
+ * không truyền qua hàng đợi (FLOW-26, OPS-11). Lượt của thành viên trả null, có mẫu riêng bên dưới.
  */
 async function guestRegistrationEmailData(refId: string) {
   const registration = await db.eventRegistration.findUnique({
@@ -39,7 +38,6 @@ async function guestRegistrationEmailData(refId: string) {
       },
     },
   })
-  // Email tạm của E3 chỉ dành cho khách; dòng thành viên (E5) guestFullName rỗng → trả null.
   if (!registration || registration.guestFullName === null) return null
   return { ...registration, guestFullName: registration.guestFullName }
 }
@@ -65,13 +63,21 @@ async function memberRegistrationEmailData(refId: string) {
 
 type EventInfo = { title: string; startAt: Date; endAt: Date; location: string | null; onlineUrl: string | null }
 
+function eventPlace({ location, onlineUrl }: Pick<EventInfo, 'location' | 'onlineUrl'>) {
+  const url = safeHttpUrl(onlineUrl)
+  return location?.trim() || (url ? `${url} (trực tuyến)` : 'tụi mình sẽ báo bạn sau')
+}
+
+/** "18:00 đến 20:00 thứ Sáu 08/01"; buổi qua ngày khác thì ghi đủ cả hai ngày. */
+const eventTime = (startAt: Date, endAt: Date) =>
+  vnDay(startAt) === vnDay(endAt) ? `${formatVnTime(startAt)} đến ${vnMoment(endAt)}` : `${vnMoment(startAt)} đến ${vnMoment(endAt)}`
+
 function registrationValues(fullName: string, event: EventInfo) {
-  const onlineUrl = safeHttpUrl(event.onlineUrl)
   return {
     'Tên': givenName(fullName),
     'Tên buổi': event.title,
-    'Thời gian': `${formatVnDateTime(event.startAt)} đến ${formatVnDateTime(event.endAt)}`,
-    'Địa điểm': event.location ?? (onlineUrl ? `${onlineUrl} (trực tuyến)` : 'Trực tuyến'),
+    'Thời gian': eventTime(event.startAt, event.endAt),
+    'Địa điểm': eventPlace(event),
   }
 }
 
@@ -112,7 +118,6 @@ async function fanpageLink(): Promise<EmailAction[]> {
   return contact ? [{ label: 'Nhắn fanpage', url: contact.fanpage, kind: 'link' }] : []
 }
 
-
 /** Trạng thái của đơn sau khi báo từng kết quả. */
 export const DECISION_STATUS = { ACCEPT: 'ACCEPTED', WAITLIST: 'WAITLISTED', REJECT: 'REJECTED' } as const
 
@@ -152,13 +157,17 @@ const interviewInviteSelect = {
   status: true,
   inviteText: true,
   assessments: { select: { interviewer: { select: { fullName: true } } }, orderBy: { interviewer: { fullName: 'asc' } } },
-  application: { select: { applicantName: true, profileCode: true, replyDueAt: true, desiredDepartment: { select: { name: true } } } },
+  application: { select: {
+    applicantName: true, profileCode: true, status: true, replyDueAt: true, desiredDepartment: { select: { name: true } },
+    recruitmentRound: { select: { replyDueAt: true } },
+  } },
 } satisfies Prisma.InterviewSelect
 
 const interviewUrl = ({ mode, onlineUrl }: { mode: string; onlineUrl: string | null }) => (mode === 'ONLINE' ? safeHttpUrl(onlineUrl) : null)
 
 function interviewValues(interview: Prisma.InterviewGetPayload<{ select: typeof interviewInviteSelect }>) {
   const { application } = interview
+  const replyDueAt = application.replyDueAt ?? application.recruitmentRound.replyDueAt
   const onlineUrl = interviewUrl(interview)
   return {
     'Tên': givenName(application.applicantName),
@@ -166,13 +175,14 @@ function interviewValues(interview: Prisma.InterviewGetPayload<{ select: typeof 
     'Địa điểm hoặc link': interview.mode === 'ONLINE' ? onlineUrl && `online: ${onlineUrl}` : interview.location,
     'Người phỏng vấn': joinNames(interview.assessments.map((row) => row.interviewer.fullName)),
     'Ban': departmentLabel(application.desiredDepartment?.name),
-    'Hạn trả lời': application.replyDueAt && formatVnDay(application.replyDueAt),
+    'Hạn trả lời': replyDueAt && formatVnDay(replyDueAt),
   }
 }
 
 async function interviewInvite(interviewId: string, render: typeof compose | typeof tryCompose) {
   const interview = await db.interview.findUnique({ where: { id: interviewId }, select: interviewInviteSelect })
-  if (!interview || interview.status !== 'SCHEDULED') return null
+  // Đơn đã rút, đã có kết quả hoặc giờ hẹn đã qua thì lời mời không còn đúng.
+  if (!interview || interview.status !== 'SCHEDULED' || interview.application.status !== 'INTERVIEW' || interview.startAt < new Date()) return null
   const place = interviewUrl(interview) ?? interview.location
   return render('APPLICATION_INTERVIEW', interviewValues(interview), {
     body: interview.inviteText,
@@ -249,7 +259,7 @@ export const EMAIL_TEMPLATES = {
     if (!data) return null
     const { guestFullName, registrationCode, event } = data
     return compose('REGISTRATION_CONFIRMED', registrationValues(guestFullName, event), {
-      lines: [['Mã giữ chỗ của bạn: ', { bold: formatCode(registrationCode) }], 'Bạn dùng mã này cùng email để xem lại hoặc hủy giữ chỗ nhé.'],
+      lines: [['Mã giữ chỗ của bạn: ', { bold: formatCode(registrationCode) }], SEAT_CODE_NOTE],
       button: { url: LOOKUP_URL },
     })
   },
@@ -287,7 +297,7 @@ export const EMAIL_TEMPLATES = {
     })
   },
 
-  /** [E5 tạm trước khi O2 merge] Xác nhận hủy đăng ký sự kiện của thành viên (AC-09); refId là id EventRegistration. */
+  /** Xác nhận hủy đăng ký sự kiện của thành viên (AC-09); refId là id EventRegistration. */
   EVENT_REGISTRATION_CANCELLED_MEMBER: async (refId) => {
     const data = await memberRegistrationEmailData(refId)
     if (!data) return null
@@ -330,23 +340,23 @@ export const EMAIL_TEMPLATES = {
     const key = MESSAGE_KEYS.find((item) => item === refId)
     if (!key || messageOf(key).channel !== 'EMAIL') return null
     const { samples, note, button } = messageOf(key)
-    return compose(key, samples, { lines: note ? [note] : [], ...(button ? { button: { url: WEB_BASE_URL } } : {}) })
+    return compose(key, samples, { lines: note?.split('\n') ?? [], ...(button ? { button: { url: WEB_BASE_URL } } : {}) })
   },
 
   /**
-   * [E4 tạm trước khi O2 merge] Email báo hủy sự kiện cho người còn đăng ký (NTF-01, EVT-09);
+   * Email báo hủy sự kiện cho người còn đăng ký (NTF-01, EVT-09);
    * refId là id sự kiện. Mỗi người nhận một dòng NotificationDelivery riêng, cùng refId.
    */
   EVENT_CANCELLED: async (eventId) => {
     const event = await db.event.findUnique({
       where: { id: eventId },
-      select: { title: true, startAt: true, location: true, onlineUrl: true, cancelReason: true },
+      select: { title: true, status: true, startAt: true, location: true, onlineUrl: true, cancelReason: true },
     })
-    if (!event) return null
-    // Giờ Việt Nam (BR-14): dùng nguồn định dạng chung formatVnDateTime (lib/vnTime), như các mẫu của E3.
-    const when = formatVnDateTime(event.startAt)
-    const onlineUrl = safeHttpUrl(event.onlineUrl)
-    const place = event.location ?? (onlineUrl ? `${onlineUrl} (trực tuyến)` : 'sẽ được thông báo sau')
+    // Buổi đã được lấy lại thì không còn gì để báo hủy.
+    if (!event || event.status === 'DRAFT') return null
+    const when = vnMoment(event.startAt)
+    // Không in link họp: buổi có thể vẫn diễn ra trong nội bộ.
+    const place = event.location?.trim() || (event.onlineUrl ? 'Trực tuyến' : 'tụi mình sẽ báo bạn sau')
     const reason = event.cancelReason ?? ''
     // Buổi chỉ rút khỏi web khách thì không có lý do hủy: khi đó gửi câu chung bên dưới.
     const custom = await tryCompose(
@@ -389,7 +399,7 @@ export const EMAIL_TEMPLATES = {
       'APPLICATION_SUBMITTED',
       { 'Tên': givenName(app.applicantName), 'Đợt tuyển': app.recruitmentRound.title },
       {
-        lines: [codeLine(app.profileCode), 'Bạn lưu lại mã này để xem đơn cùng email của mình nhé.'],
+        lines: [codeLine(app.profileCode), PROFILE_CODE_NOTE],
         button: { url: LOOKUP_URL },
       },
     )

@@ -11,10 +11,11 @@ import { AUDIT_ACTIONS } from '../audit/service.js'
 import { fieldError } from '../auth/password-policy.js'
 import { currentUser } from '../auth/rbac.js'
 import { recordConsent } from '../consent/service.js'
-import { memberFields } from '../members/fields.js'
+import { cleanPhone, memberFields } from '../members/fields.js'
 import { plain } from '../portal/directory.js'
 import { splittable } from './merge.js'
 import {
+  accountWithEmail,
   assemble,
   canInvite,
   findByEmails,
@@ -93,10 +94,12 @@ async function loadGuests() {
   const emails = [...new Set(regular.flatMap(({ guestEmail }) => guestEmail?.toLowerCase() ?? []))]
   const [added, known] = await Promise.all([findContacts({ groups: { has: 'GUEST' } }), findByEmails(emails)])
   const owned = new Set(known.flatMap(({ contact, user }) => [contact?.email, ...(contact?.otherEmails ?? []), user?.email, user?.contactEmail].flatMap((email) => email?.toLowerCase() ?? [])))
-  const people = await assemble([...added, ...emails.filter((email) => !owned.has(email)).map((email) => ({ ref: email, contact: null, user: null, email }))])
+  // Dòng liên hệ tạo từ lúc mới tới một buổi (ghi nhớ hai người khác nhau, không liên hệ) thì chưa thuộc nhóm nào.
+  const ungrouped = known.filter(({ contact, user }) => !user && contact!.groups.length === 0)
+  const people = await assemble([...added, ...ungrouped, ...emails.filter((email) => !owned.has(email)).map((email) => ({ ref: email, contact: null, user: null, email }))])
   const all = people.flatMap((person) => person.emails)
   const members = await db.user.findMany({
-    where: { OR: [{ email: { in: all, mode: 'insensitive' } }, { contactEmail: { in: all, mode: 'insensitive' } }] },
+    where: accountWithEmail(all),
     select: { email: true, contactEmail: true },
   })
   const joined = new Set(members.flatMap(({ email, contactEmail }) => [email.toLowerCase(), contactEmail?.toLowerCase()]))
@@ -135,7 +138,7 @@ function toRow(person: Person) {
   const help = person.helped[0]
   return {
     id: person.ref,
-    groups: contact?.groups ?? (person.visits.length >= REGULAR_VISITS ? ['GUEST' as const] : []),
+    groups: contact?.groups.length || user ? (contact?.groups ?? []) : person.visits.length >= REGULAR_VISITS ? ['GUEST' as const] : [],
     fullName: nameOf(person),
     avatarUrl: user?.avatarUrl ?? null,
     ...reach(person),
@@ -166,7 +169,9 @@ function matches(person: Person, q: string) {
   const { contact, user } = person
   const { phoneNumber, email } = reach(person, { both: true })
   const text = [nameOf(person), placeOf(person), contact?.currentJob, contact?.pastRole, contact?.cohort ?? user?.cohort, contact?.major ?? user?.major, phoneNumber, email]
-  return plain(text.filter(Boolean).join(' ')).includes(plain(q))
+  // "0900 000 306" hay "+84 900 000 306" cũng ra đúng số đang lưu liền.
+  const digits = /^[\d\s+.()-]{4,}$/.test(q) ? cleanPhone(q) : ''
+  return plain(text.filter(Boolean).join(' ')).includes(plain(q)) || (!!digits && !!phoneNumber?.includes(digits))
 }
 
 const inYear = (person: Person, year: number) =>
@@ -274,7 +279,7 @@ async function checkEmail(tx: Tx, email: string | null | undefined, ownId?: stri
   if (!email) return
   const owner = (await findByEmails([email], tx)).find(({ contact }) => contact!.id !== ownId)
   if (owner) throw conflict(`Email này đang thuộc về ${owner.user?.fullName ?? owner.contact!.fullName}. Nếu là cùng một người, bạn dùng Gộp với người khác nhé.`, { field: 'email' })
-  const member = await tx.user.findFirst({ where: { OR: [{ email }, { contactEmail: email }] }, select: { fullName: true } })
+  const member = await tx.user.findFirst({ where: accountWithEmail([email]), select: { fullName: true } })
   if (member) throw conflict(`Email này là của ${member.fullName}, bạn ấy đã có tài khoản rồi.`, { field: 'email' })
 }
 
@@ -332,10 +337,12 @@ export async function inviteContact(request: FastifyRequest, ref: string, now = 
     const person = await lockPerson(tx, ref)
     const { status } = guestStatus(person)
     if (status === 'STOPPED') throw conflict('Bạn ấy đã nhờ CLB đừng liên hệ, tụi mình tôn trọng điều đó nhé.')
+    const joined = !!person.user || person.applications.some((row) => row.convertedUserId) || (await tx.user.count({ where: accountWithEmail(person.emails) })) > 0
+    if (joined) throw conflict('Bạn ấy đã có tài khoản trong CLB rồi.')
     if (status === 'APPLYING') throw conflict('Bạn ấy đang nộp đơn rồi, không cần mời nữa.')
     if (!person.keepsContact) throw conflict('Bạn ấy chưa đồng ý cho CLB giữ liên hệ nên tụi mình chưa mời được.')
     if (status === 'INVITED' && person.contact.invitedRoundId === round.id) return { invitedAt: person.contact.invitedAt }
-    if (!canInvite(person) && status !== 'INVITED') throw conflict('Bạn ấy đã có tài khoản trong CLB rồi.')
+    if (!canInvite(person) && status !== 'INVITED') throw conflict('Bạn ấy đã nộp đơn trong đợt này và có kết quả rồi, nên tụi mình để dành lời mời cho đợt sau nhé.')
     await tx.contact.update({ where: { id: person.contact.id }, data: { invitedAt: now, invitedRoundId: round.id } })
     await log(request, tx, AUDIT_ACTIONS.CONTACT_INVITE, person.contact.id, { roundId: round.id })
     return { invitedAt: now }

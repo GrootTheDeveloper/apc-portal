@@ -137,7 +137,7 @@ async function createStoredAvatar(uploadedById: string) {
 async function grantProjectConsent(
   userId: string,
   projectId: string,
-  purpose: 'PUBLIC_NAME' | 'PUBLIC_PHOTO',
+  purpose: 'PUBLIC_NAME' | 'PUBLIC_PHOTO' | 'PUBLIC_PROFILE',
 ) {
   const consent = await db.consentRecord.create({
     data: {
@@ -392,7 +392,7 @@ describe('GET /public/news/:slug', () => {
     const shown = (await app.inject({ method: 'GET', url: `/public/news/${post.slug}` })).json()
     expect(shown.departmentName).toBe(department.name)
     expect(shown.readMinutes).toBe(3)
-    expect(shown.event).toEqual({ slug: event.slug, title: event.title, startAt: event.startAt.toISOString() })
+    expect(shown.event).toEqual({ slug: event.slug, title: event.title, eventType: event.eventType, startAt: event.startAt.toISOString() })
     expect(shown).not.toHaveProperty('eventId')
 
     await db.event.update({ where: { id: event.id }, data: { audience: 'CLUB' } })
@@ -453,12 +453,10 @@ describe('GET /public/projects', () => {
       expect(item).toHaveProperty('id')
       expect(item).toHaveProperty('title')
       expect(item).toHaveProperty('slug')
-      expect(item).toHaveProperty('description')
+      expect(item).toMatchObject({ summary: expect.any(String), stage: expect.any(String), memberCount: expect.any(Number), faces: expect.any(Array) })
       expect(item).toHaveProperty('publishedAt')
       // Trường nội bộ KHÔNG được có mặt
-      expect(item).not.toHaveProperty('createdById')
-      expect(item).not.toHaveProperty('departmentId')
-      expect(item).not.toHaveProperty('status')
+      for (const field of ['createdById', 'departmentId', 'status', 'draft', 'internal']) expect(item).not.toHaveProperty(field)
     }
 
     // Dự án DRAFT không được xuất hiện
@@ -524,9 +522,7 @@ describe('GET /public/projects/:slug', () => {
     expect(body.title).toBe(project.title)
     expect(body).toHaveProperty('technologies')
     // Không lộ trường nội bộ
-    expect(body).not.toHaveProperty('createdById')
-    expect(body).not.toHaveProperty('departmentId')
-    expect(body).not.toHaveProperty('status')
+    for (const field of ['createdById', 'departmentId', 'status', 'draft', 'internal']) expect(body).not.toHaveProperty(field)
   })
 
   it('trả về 404 với dự án DRAFT', async () => {
@@ -553,7 +549,7 @@ describe('GET /public/projects/:slug', () => {
 // ─── GET /public/projects/:slug — members (consent PUBLIC_NAME) ─────────────
 
 describe('GET /public/projects/:slug — members', () => {
-  it('chỉ trả thành viên có consent PUBLIC_NAME, kèm hasPhoto, không lộ id tệp ảnh', async () => {
+  it('chỉ trả thành viên có consent PUBLIC_NAME kèm phần việc; người còn lại chỉ nằm trong tổng số; người đã rời thì không tính', async () => {
     const project = await createProject({ suffix: 'mem-filter', createdById: authorId, status: 'PUBLISHED' })
     const memberA = await createMemberUser('mem-a')
     const memberB = await createMemberUser('mem-b')
@@ -561,13 +557,43 @@ describe('GET /public/projects/:slug — members', () => {
     await addProjectMember(project.id, memberB.id)
     await grantProjectConsent(memberA.id, project.id, 'PUBLIC_NAME')
     await grantProjectConsent(memberA.id, project.id, 'PUBLIC_PHOTO')
+    const file = await createStoredAvatar(memberA.id)
+    await db.user.update({ where: { id: memberA.id }, data: { avatarUrl: `/api/portal/files/${file.id}` } })
+    await db.projectMember.update({ where: { projectId_userId: { projectId: project.id, userId: memberA.id } }, data: { part: 'Giao diện web' } })
+    const left = await createMemberUser('mem-left')
+    await db.projectMember.create({ data: { projectId: project.id, userId: left.id, leftAt: new Date() } })
+    await grantProjectConsent(left.id, project.id, 'PUBLIC_NAME')
 
     const response = await app.inject({ method: 'GET', url: `/public/projects/${project.slug}` })
     expect(response.statusCode).toBe(200)
-    const members = response.json().members as { userId: string; name: string; hasPhoto: boolean }[]
-    expect(members).toHaveLength(1)
-    expect(members[0]).toEqual({ userId: memberA.id, name: memberA.fullName, hasPhoto: true })
-    expect(members[0]).not.toHaveProperty('avatarFileId')
+    expect(response.json().memberCount).toBe(2)
+    // Chỉ đồng ý trong dự án này nên chưa có trang riêng ở Gương mặt.
+    expect(response.json().members).toEqual([
+      { userId: memberA.id, name: memberA.fullName, part: null, departmentCode: null, avatarUrl: `/api/public/projects/${project.slug}/members/${memberA.id}/avatar`, shareCode: null },
+    ])
+    expect(response.body).not.toContain(file.id)
+    expect(response.body).not.toContain(memberB.fullName)
+
+    // Phần việc chỉ hiện khi đồng ý cả thông tin hồ sơ.
+    await grantProjectConsent(memberA.id, project.id, 'PUBLIC_PROFILE')
+    const full = await app.inject({ method: 'GET', url: `/public/projects/${project.slug}` })
+    expect(full.json().members[0].part).toBe('Giao diện web')
+  })
+
+  it('ảnh chỉ trả đường dẫn khi có ảnh và đồng ý PUBLIC_PHOTO, ở cả thẻ và trang dự án', async () => {
+    const project = await createProject({ suffix: 'mem-photo', createdById: authorId, status: 'PUBLISHED' })
+    const member = await createMemberUser('mem-photo')
+    await addProjectMember(project.id, member.id)
+    await db.user.update({ where: { id: member.id }, data: { avatarUrl: '/api/portal/files/tep-rieng' } })
+    await grantProjectConsent(member.id, project.id, 'PUBLIC_NAME')
+    const detail = async () => (await app.inject({ method: 'GET', url: `/public/projects/${project.slug}` })).json()
+    expect((await detail()).members[0].avatarUrl).toBeNull()
+
+    await grantProjectConsent(member.id, project.id, 'PUBLIC_PHOTO')
+    const url = `/api/public/projects/${project.slug}/members/${member.id}/avatar`
+    expect((await detail()).members[0].avatarUrl).toBe(url)
+    const list = (await app.inject({ method: 'GET', url: '/public/projects?pageSize=100' })).json().items as { slug: string; faces: string[]; memberCount: number }[]
+    expect(list.find((item) => item.slug === project.slug)).toMatchObject({ faces: [url], memberCount: 1 })
   })
 
   it('thành viên được cấp consent PUBLIC_NAME sau đó thì hiện ở lần tải tiếp theo', async () => {
@@ -591,6 +617,91 @@ describe('GET /public/projects/:slug — members', () => {
   })
 })
 
+describe('nội dung mới của trang dự án', () => {
+  it('trả câu trên thẻ, tình trạng, phần giới thiệu; không trả bản đang sửa và phần trong nhà', async () => {
+    const project = await createProject({ suffix: 'full', createdById: authorId, status: 'PUBLISHED' })
+    await db.project.update({
+      where: { id: project.id },
+      data: {
+        summary: 'Một câu', stage: 'COMING_SOON', stageNote: 'Mở cửa tháng sau', problem: 'Chuyện cần giải quyết',
+        features: [{ title: 'Tính năng', text: 'Mô tả' }],
+        draft: { title: 'ban-nhap-bi-mat' }, internal: { repository: 'https://kho-noi-bo.test' },
+      },
+    })
+    const detail = await app.inject({ method: 'GET', url: `/public/projects/${project.slug}` })
+    expect(detail.json()).toMatchObject({
+      summary: 'Một câu', stage: 'COMING_SOON', stageNote: 'Mở cửa tháng sau', problem: 'Chuyện cần giải quyết', features: [{ title: 'Tính năng', text: 'Mô tả' }], memberCount: 0,
+    })
+    const list = await app.inject({ method: 'GET', url: '/public/projects?pageSize=100' })
+    expect(list.json().items.find((item: { id: string }) => item.id === project.id)).toMatchObject({ summary: 'Một câu', stage: 'COMING_SOON', memberCount: 0, faces: [] })
+    for (const { body } of [detail, list]) {
+      expect(body).not.toContain('ban-nhap-bi-mat')
+      expect(body).not.toContain('kho-noi-bo')
+    }
+  })
+
+  it('theo thứ tự quản trị xếp trước, rồi mới tới ngày đăng', async () => {
+    const early = await createProject({ suffix: 'order-1', createdById: authorId, status: 'PUBLISHED' })
+    const late = await createProject({ suffix: 'order-2', createdById: authorId, status: 'PUBLISHED' })
+    await db.project.update({ where: { id: early.id }, data: { order: -10 } })
+    await db.project.update({ where: { id: late.id }, data: { order: -9 } })
+    const ids = (await app.inject({ method: 'GET', url: '/public/projects?pageSize=100' })).json().items.map((item: { id: string }) => item.id)
+    expect(ids.indexOf(early.id)).toBeLessThan(ids.indexOf(late.id))
+    await db.project.updateMany({ where: { id: { in: [early.id, late.id] } }, data: { order: 0 } })
+  })
+
+  it('rút đồng ý thì mất tên, ảnh và gương mặt trên thẻ ngay; người đã rời nhóm, rời CLB hay ngừng tài khoản thì không hiện', async () => {
+    const project = await createProject({ suffix: 'withdraw', createdById: authorId, status: 'PUBLISHED' })
+    const member = await createMemberUser('withdraw')
+    await addProjectMember(project.id, member.id)
+    const file = await createStoredAvatar(member.id)
+    await db.user.update({ where: { id: member.id }, data: { avatarUrl: `/api/portal/files/${file.id}` } })
+    const general = { subjectType: 'USER' as const, subjectId: member.id, policyVersion: PRIVACY_POLICY_VERSION }
+    const name = await db.consentRecord.create({ data: { ...general, purpose: 'PUBLIC_NAME' } })
+    const photo = await db.consentRecord.create({ data: { ...general, purpose: 'PUBLIC_PHOTO' } })
+    createdConsentIds.push(name.id, photo.id)
+
+    const avatar = `/public/projects/${project.slug}/members/${member.id}/avatar`
+    const read = async () => {
+      const detail = (await app.inject({ method: 'GET', url: `/public/projects/${project.slug}` })).json()
+      const card = (await app.inject({ method: 'GET', url: '/public/projects?pageSize=100' })).json().items.find((item: { id: string }) => item.id === project.id)
+      return { count: detail.memberCount, names: detail.members.map((row: { name: string }) => row.name), faces: card.faces, avatar: (await app.inject({ method: 'GET', url: avatar })).statusCode, page: detail.members[0]?.shareCode }
+    }
+    expect(await read()).toEqual({ count: 1, names: [member.fullName], faces: [`/api${avatar}`], avatar: 200, page: expect.any(String) })
+
+    // Chỉ rút tên: ảnh cũng phải mất, không để lại ảnh không tên.
+    await db.consentRecord.update({ where: { id: name.id }, data: { revokedAt: new Date() } })
+    expect(await read()).toEqual({ count: 1, names: [], faces: [], avatar: 404, page: undefined })
+    await db.consentRecord.update({ where: { id: name.id }, data: { revokedAt: null } })
+
+    const gone = { count: 0, names: [], faces: [], avatar: 404, page: undefined }
+    await db.projectMember.updateMany({ where: { projectId: project.id }, data: { leftAt: new Date() } })
+    expect(await read()).toEqual(gone)
+    await db.projectMember.updateMany({ where: { projectId: project.id }, data: { leftAt: null } })
+    await db.user.update({ where: { id: member.id }, data: { memberStatus: 'LEFT' } })
+    expect(await read()).toEqual(gone)
+    await db.user.update({ where: { id: member.id }, data: { memberStatus: 'ACTIVE', status: 'INACTIVE' } })
+    expect(await read()).toEqual(gone)
+  })
+})
+
+describe('tham số lạ', () => {
+  it('ký tự NUL, số trang lớn, tham số thừa không làm hỏng máy chủ', async () => {
+    // Địa chỉ riêng: test giới hạn 60 lượt tìm ở trên đã dùng hết lượt của địa chỉ mặc định.
+    const status = async (url: string) => (await app.inject({ method: 'GET', url, remoteAddress: '10.9.0.1' })).statusCode
+    expect(await status('/public/search?q=%00')).toBe(200)
+    expect(await status('/public/news?category=%00')).toBe(200)
+    expect(await status('/public/news/%00')).toBe(404)
+    expect(await status('/public/projects/%00')).toBe(404)
+    expect(await status('/public/projects/%00/members/x/avatar')).toBe(404)
+    expect(await status('/public/projects?status=DRAFT&scope=INTERNAL')).toBe(200)
+    expect(await status('/public/projects?page=999999999')).toBe(200)
+    expect(await status('/public/news?pageSize=1000')).toBe(422)
+    const draft = await createProject({ suffix: 'param-draft', createdById: authorId, status: 'DRAFT' })
+    expect((await app.inject({ method: 'GET', url: '/public/projects?status=DRAFT&pageSize=100' })).body).not.toContain(draft.id)
+  })
+})
+
 // ─── GET /public/projects/:slug/members/:userId/avatar ──────────────────────
 
 describe('GET /public/projects/:slug/members/:userId/avatar', () => {
@@ -598,6 +709,7 @@ describe('GET /public/projects/:slug/members/:userId/avatar', () => {
     const project = await createProject({ suffix: 'av-ok', createdById: authorId, status: 'PUBLISHED' })
     const member = await createMemberUser('av-ok')
     await addProjectMember(project.id, member.id)
+    await grantProjectConsent(member.id, project.id, 'PUBLIC_NAME')
     await grantProjectConsent(member.id, project.id, 'PUBLIC_PHOTO')
     const file = await createStoredAvatar(member.id)
     await db.user.update({ where: { id: member.id }, data: { avatarUrl: `/api/portal/files/${file.id}` } })
@@ -642,6 +754,7 @@ describe('GET /public/projects/:slug/members/:userId/avatar', () => {
     const project = await createProject({ suffix: 'av-revoke', createdById: authorId, status: 'PUBLISHED' })
     const member = await createMemberUser('av-revoke')
     await addProjectMember(project.id, member.id)
+    await grantProjectConsent(member.id, project.id, 'PUBLIC_NAME')
     const consent = await grantProjectConsent(member.id, project.id, 'PUBLIC_PHOTO')
     const file = await createStoredAvatar(member.id)
     await db.user.update({ where: { id: member.id }, data: { avatarUrl: `/api/portal/files/${file.id}` } })

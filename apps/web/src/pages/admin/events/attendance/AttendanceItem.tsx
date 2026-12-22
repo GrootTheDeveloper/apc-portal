@@ -31,8 +31,8 @@ type ItemProps = {
 /** Một bạn trong danh sách điểm danh. Máy tính có ba nút; điện thoại một nút lớn, việc ít dùng nằm trong ba chấm. */
 export function AttendanceItem({ row, disabled, waiting, note, selected, onSelect, onChange, onRetry }: ItemProps) {
   const { fullName, attendanceStatus: status, checkedInAt } = row
-  /** bấm lại nút đang chọn để gỡ */
-  const press = (choice: AttendanceStatus) => onChange({ to: status === choice ? 'NOT_MARKED' : choice })
+  /** Bấm lại nút đang chọn để gỡ. Lỡ chạm đúp thì chỉ tính lần đầu, không thì vừa ghi xong đã gỡ. */
+  const press = (choice: AttendanceStatus, clicks = 1) => clicks < 2 && onChange({ to: status === choice ? 'NOT_MARKED' : choice })
   const time = checkedInAt && formatTime(checkedInAt)
 
   return (
@@ -88,7 +88,7 @@ export function AttendanceItem({ row, disabled, waiting, note, selected, onSelec
         {CHOICES.map((choice) => {
           const active = status === choice
           return (
-            <button key={choice} type="button" disabled={disabled} aria-pressed={active} onClick={() => press(choice)} className={`${KEY} min-h-[42px] rounded-[9px] px-3.5 text-[15px] ${TONES[active ? choice : 'NOT_MARKED']}`}>
+            <button key={choice} type="button" disabled={disabled} aria-pressed={active} onClick={(event) => press(choice, event.detail)} className={`${KEY} min-h-11 rounded-[9px] px-3.5 text-[15px] ${TONES[active ? choice : 'NOT_MARKED']}`}>
               {active && choice === 'PRESENT' && <Icon name="check" className="text-[20px]" />}
               {ATTENDANCE_LABELS[choice]}
             </button>
@@ -96,14 +96,14 @@ export function AttendanceItem({ row, disabled, waiting, note, selected, onSelec
         })}
       </div>
 
-      <div className="flex shrink-0 items-center md:hidden">
+      <div className="flex shrink-0 items-center md:hidden [&_.btn-square]:!w-11">
         {!waiting && (
           <button
             type="button"
             disabled={disabled}
             aria-pressed={status !== 'NOT_MARKED'}
             aria-label={`${status === 'NOT_MARKED' ? 'Có mặt' : ATTENDANCE_LABELS[status]}${status === 'PRESENT' && time ? ` lúc ${time}` : ''}: ${fullName}`}
-            onClick={() => press(status === 'NOT_MARKED' ? 'PRESENT' : status)}
+            onClick={(event) => press(status === 'NOT_MARKED' ? 'PRESENT' : status, event.detail)}
             className={`${KEY} min-h-12 min-w-[104px] rounded-[11px] px-2 text-[15.5px] ${TONES[status]}`}
           >
             {status === 'PRESENT' && <Icon name="check" className="text-[20px]" />}

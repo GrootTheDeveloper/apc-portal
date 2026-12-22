@@ -49,6 +49,41 @@ test('vé sự kiện trên điện thoại: gõ sai có một hộp báo, gõ m
   await expect(page.getByLabel('Mã', { exact: true })).toHaveValue('')
 })
 
+test('trọn luồng khách: từ danh sách tới vé, hủy ở Xem lại đơn vé, giữ lại thì có mã mới và mã cũ hết dùng', async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 })
+  const email = `giu-lai.${tag}@example.com`
+  const main = page.getByRole('main')
+  const take = async () => {
+    await page.goto('/events')
+    await main.locator('a[href="/events/event-upcoming"]').first().click()
+    await main.getByRole('link', { name: 'Giữ chỗ cho mình' }).click()
+    await page.getByLabel('Họ và tên').fill('Khách Giữ Lại')
+    await page.getByLabel('Email').fill(email)
+    await page.getByRole('button', { name: 'Đã đi làm' }).click()
+    await page.getByRole('checkbox', { name: 'Mình đồng ý' }).check()
+    await main.getByRole('button', { name: 'Giữ chỗ', exact: true }).click()
+    await expect(page.getByRole('heading', { name: 'Bạn đã giữ được chỗ rồi!' })).toBeVisible()
+    return (await main.getByText('Mã giữ chỗ', { exact: true }).locator('xpath=following-sibling::p').textContent())!
+  }
+
+  const first = await take()
+  await page.goto('/lookup')
+  await look(page, first, email)
+  await page.getByRole('button', { name: 'Hủy giữ chỗ' }).click()
+  await page.getByRole('alertdialog').getByRole('button', { name: 'Hủy giữ chỗ' }).click()
+  await expect(page.getByRole('heading', { name: 'Chỗ của bạn đã được hủy' })).toBeVisible()
+  await page.getByRole('link', { name: 'Xem buổi khác' }).click()
+  await expect(page).toHaveURL(/\/events$/)
+
+  const second = await take()
+  expect(second).not.toBe(first)
+  await page.goto('/lookup')
+  await look(page, first, email)
+  await expect(main.getByRole('alert')).toContainText('chưa tìm thấy đơn hay vé nào khớp')
+  await look(page, second, email)
+  await expect(page.getByRole('heading', { name: 'Chỗ của bạn vẫn được giữ' })).toBeVisible()
+})
+
 test('lời mời vào CLB: nhận lời thì sang màn chào mừng, API báo 409 thì nói rõ và cho tải lại', async ({ page }) => {
   // Trạng thái đậu cần Ban Chủ nhiệm báo, nên giả phản hồi của API để thử riêng phần giao diện.
   const offer = {

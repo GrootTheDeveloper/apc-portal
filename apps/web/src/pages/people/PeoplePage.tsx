@@ -146,7 +146,7 @@ function Departments({ departments, open }: { departments: StyledDepartment[]; /
           <div key={department.code} role="group" aria-label={`Ban ${plainDepartment(department.name)}`} className="contents">
             <div
               data-rv
-              className={`relative col-span-full flex min-h-[104px] flex-col rounded-[20px] py-3.5 pl-4 pr-[120px] max-lg:mt-4 max-lg:first:mt-0 lg:col-span-1 lg:min-h-[262px] lg:justify-end lg:px-4 lg:py-[18px] ${department.look.tile} ${breaks.has(index) ? 'lg:col-start-1' : ''}`}
+              className={`relative col-span-full flex min-h-[104px] flex-col rounded-[20px] py-3.5 pl-4 pr-[120px] lg:col-span-1 lg:min-h-[262px] lg:justify-end lg:px-4 lg:py-[18px] ${department.look.tile} ${index > 0 ? 'max-lg:mt-2.5' : ''} ${breaks.has(index) ? 'lg:col-start-1' : ''}`}
             >
               <img
                 alt=""

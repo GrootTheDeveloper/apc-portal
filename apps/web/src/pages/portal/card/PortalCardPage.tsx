@@ -117,7 +117,7 @@ export function PortalCardPage() {
               <div className="mt-4 grid gap-1 text-[15.5px] max-sm:mt-1 max-sm:text-center">
                 <p>
                   Bạn lo đường dẫn bị lộ hay thẻ bị in nhầm?{' '}
-                  <button type="button" className="min-h-8 font-extrabold text-apc-blue underline" onClick={() => setConfirming(true)}>
+                  <button type="button" className="tap min-h-8 font-extrabold text-apc-blue underline" onClick={() => setConfirming(true)}>
                     Đổi mã chia sẻ
                   </button>
                 </p>
@@ -160,19 +160,19 @@ function CardBack({ card }: { card: MyCard }) {
   const toast = useToast()
   return (
     <article aria-label="Mặt sau thẻ thành viên" className={`${FACE} flex flex-col items-center justify-between gap-2 bg-apc-blue p-[22px] text-center`}>
-      <p className="self-start font-code text-[14.5px] font-bold text-apc-gold-soft">{'// quét để gặp mình'}</p>
+      <p className="self-start font-code text-[14.5px] font-bold text-apc-gold-pale">{'// quét để gặp mình'}</p>
       <div className="w-[226px] rounded-[22px] bg-paper p-[18px] sm:w-[286px] sm:max-w-full">
         <img alt="Mã QR tới trang Gương mặt của bạn" className="block aspect-square w-full [image-rendering:pixelated]" src={`data:image/svg+xml;utf8,${encodeURIComponent(card.qrSvg)}`} />
       </div>
       <div>
         <p className="font-display text-[23px] font-bold leading-[1.12]">Gương mặt APC của {shortName(card.fullName)}</p>
-        <p className="mt-1 text-[15px] text-apc-blue-pale">{card.web.name ? 'Trang chỉ hiển thị những thông tin bạn cho phép' : 'Trang đang ẩn, bạn bật lên ở mục Quyền riêng tư'}</p>
+        <p className="mt-1 text-[15px]">{card.web.name ? 'Trang chỉ hiển thị những thông tin bạn cho phép' : 'Trang đang ẩn, bạn bật lên ở mục Quyền riêng tư'}</p>
       </div>
-      <div className="flex w-full items-center gap-2 rounded-xl bg-paper/15 p-1.5 pl-3.5">
+      <div className="flex w-full items-center gap-2 rounded-xl bg-ink/25 p-1.5 pl-3.5">
         <span className="min-w-0 flex-1 overflow-hidden whitespace-nowrap text-left font-code text-[14px] font-bold">{shortUrl(card.shareUrl)}</span>
         <button
           type="button"
-          className="inline-flex min-h-10 shrink-0 items-center gap-1.5 rounded-[9px] bg-paper px-3 text-[15px] font-extrabold text-ink hover:bg-apc-blue-pale focus-visible:outline-paper"
+          className="inline-flex min-h-11 shrink-0 items-center gap-1.5 rounded-[9px] bg-paper px-3 text-[15px] font-extrabold text-ink hover:bg-apc-blue-pale focus-visible:outline-paper"
           onClick={() => void copyText(card.shareUrl).then((copied) => toast(copied ? 'Đã sao chép link trang của bạn' : `Trình duyệt chưa cho chép, link của bạn là ${shortUrl(card.shareUrl)}`))}
         >
           <Icon name="content_copy" className="text-[19px]" />

@@ -24,7 +24,7 @@ export function Breadcrumb({ items }: { items: BreadcrumbItem[] }) {
                   {item.label}
                 </span>
               ) : (
-                <Link to={item.to} className="underline decoration-2 underline-offset-4 opacity-90 hover:opacity-100">
+                <Link to={item.to} className="tap underline decoration-2 underline-offset-4 opacity-90 hover:opacity-100">
                   {item.label}
                 </Link>
               )}

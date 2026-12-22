@@ -99,7 +99,7 @@ function EventBlock({ event }: { event: SeatEvent }) {
   return (
     <div className="bg-soft px-4 py-3">
       <div className="flex items-center gap-3">
-        <Link to={to} className="min-w-0 flex-1 leading-snug text-ink no-underline hover:text-ink">
+        <Link to={to} className="tap min-w-0 flex-1 leading-snug text-ink no-underline hover:text-ink">
           <b className="font-extrabold hover:underline">{event.title}</b>
           <span className="block text-[14.5px] text-muted">{eventLine(event)}</span>
         </Link>

@@ -3,23 +3,27 @@ import { useNavigate } from 'react-router-dom'
 
 import { Button } from '../../../components/Button'
 import { Icon } from '../../../components/Icon'
-import { useAuth } from '../../../hooks/useAuth'
-import { useUnsaved } from '../../../hooks/useUnsaved'
+import { type LeaveText, useUnsaved } from '../../../hooks/useUnsaved'
 
 const smallButton =
   'inline-flex min-h-12 items-center justify-center gap-2 rounded-xl px-3 font-extrabold shadow-[inset_0_0_0_2px_#9FB0C6] hover:bg-soft'
+
+const ASK: LeaveText = {
+  title: 'Bạn đã cất mã dự phòng chưa?',
+  text: 'Rời trang này là không xem lại được các mã này nữa. Xác minh 2 bước thì vẫn đang bật.',
+  leave: 'Rời trang',
+  stay: 'Ở lại lưu mã',
+}
 
 /**
  * Bộ mã dự phòng, chỉ hiện một lần (FLOW-27, SEC-12). Mã chỉ nằm trong bộ nhớ của trang, không lưu vào trình duyệt; chưa đánh
  * dấu đã cất mà rời trang thì được hỏi lại.
  */
-export function RecoveryCodes({ codes }: { codes: string[] }) {
+export function RecoveryCodes({ codes, returnTo }: { codes: string[]; returnTo: string }) {
   const navigate = useNavigate()
-  const { refresh } = useAuth()
   const [saved, setSaved] = useState(false)
-  const [leaving, setLeaving] = useState(false)
   const [notice, setNotice] = useState('')
-  useUnsaved(!saved)
+  useUnsaved(!saved, undefined, ASK)
 
   // Hiện chữ hoa cho dễ chép tay; API nhận cả hoa lẫn thường.
   const list = codes.map((code) => code.toUpperCase())
@@ -42,12 +46,6 @@ export function RecoveryCodes({ codes }: { codes: string[] }) {
     link.click()
     URL.revokeObjectURL(url)
     setNotice('Đã tải tệp ma-du-phong-apc.txt về máy.')
-  }
-
-  async function finish() {
-    setLeaving(true)
-    await refresh()
-    navigate('/portal', { replace: true })
   }
 
   return (
@@ -84,8 +82,8 @@ export function RecoveryCodes({ codes }: { codes: string[] }) {
       <Button
         type="button"
         className="w-full disabled:bg-[#DDE4EE] disabled:text-muted disabled:!opacity-100 disabled:shadow-none"
-        disabled={!saved || leaving}
-        onClick={() => void finish()}
+        disabled={!saved}
+        onClick={() => navigate(returnTo, { replace: true })}
       >
         Hoàn tất, vào Portal
       </Button>

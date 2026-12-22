@@ -1,11 +1,12 @@
 import { Link } from 'react-router-dom'
 
-import { UMTOJ_URL } from './Navbar'
+import { useSite } from '../hooks/useSite'
 
-const linkClass = 'inline-flex min-h-10 items-center gap-1 text-[16px] transition-colors hover:text-apc-gold-soft lg:min-h-[33px]'
+const linkClass = 'inline-flex min-h-11 min-w-11 items-center gap-1 text-[16px] transition-colors hover:text-apc-gold-soft lg:min-h-[33px]'
 
 /** Chân trang công khai (Sitemap mục 5.1). Fanpage và email lấy từ thông tin CLB do Ban Chủ nhiệm nhập. */
 export function SiteFooter({ email, fanpage }: { email: string; fanpage: string | undefined }) {
+  const { place, umtojUrl } = useSite().site.settings
   const columns: { heading: string; links: { label: string; to?: string; href?: string }[] }[] = [
     {
       heading: 'Khám phá',
@@ -22,7 +23,7 @@ export function SiteFooter({ email, fanpage }: { email: string; fanpage: string 
       links: [
         { label: 'Gia nhập APC', to: '/recruitment' },
         { label: 'Xem lại đơn, vé', to: '/lookup' },
-        { label: 'UMTOJ', href: UMTOJ_URL },
+        ...(umtojUrl ? [{ label: 'UMTOJ', href: umtojUrl }] : []),
       ],
     },
     {
@@ -40,9 +41,9 @@ export function SiteFooter({ email, fanpage }: { email: string; fanpage: string 
               <span aria-hidden className="opacity-60">
                 {'// '}
               </span>
-              hẹn gặp ở tòa nhà Sáng tạo, UMT
+              hẹn gặp ở {place.charAt(0).toLowerCase() + place.slice(1)}
             </p>
-            <p className="mt-2 font-display text-[clamp(21px,2vw,24px)] font-bold leading-tight">
+            <p className="mt-2 font-display text-balance text-[clamp(21px,2vw,24px)] font-bold leading-tight">
               Bạn có ý tưởng? <span className="text-apc-gold lg:block">Cùng code với tụi mình.</span>
             </p>
             <a className="mt-3 inline-block max-lg:hidden border-b-[3px] border-apc-red font-display text-[21px] font-bold hover:text-apc-gold-soft" href={`mailto:${email}`}>
@@ -64,7 +65,7 @@ export function SiteFooter({ email, fanpage }: { email: string; fanpage: string 
                       ) : (
                         <a className={linkClass} href={link.href} {...(link.href?.startsWith('http') ? { target: '_blank', rel: 'noopener noreferrer' } : {})}>
                           {link.label}
-                          {link.href === UMTOJ_URL && <span aria-hidden>↗</span>}
+                          {link.label === 'UMTOJ' && <span aria-hidden>↗</span>}
                         </a>
                       )}
                     </li>

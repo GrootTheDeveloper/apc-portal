@@ -27,7 +27,7 @@ const CARDS: { role: ManagedRole; label: string; icon: string; tone: string; not
     label: 'Trưởng ban',
     icon: 'diversity_3',
     tone: 'bg-apc-blue-pale text-apc-blue',
-    note: 'Các Trưởng ban quản lý thành viên, bài viết, sự kiện và tài liệu trong ban mình.',
+    note: 'Các Trưởng ban quản lý thành viên, bài viết, sự kiện và tài liệu trong ban mình. Riêng Trưởng ban Truyền thông có thêm quyền chỉnh sửa website.',
   },
   {
     role: 'TECH_ADMIN',
@@ -57,7 +57,7 @@ function HolderChip({ holder }: { holder: RoleHolder }) {
   return (
     <Link
       to={`/admin/access-control/${holder.userId}`}
-      className={`inline-flex min-h-10 max-w-full items-center gap-2 rounded-full py-1 pl-1.5 pr-3.5 font-bold hover:bg-apc-blue-pale ${holder.warning ? 'bg-apc-red-pale text-apc-red-deep' : 'bg-soft'}`}
+      className={`inline-flex min-h-11 max-w-full items-center gap-2 rounded-full py-1 pl-1.5 pr-3.5 font-bold hover:bg-apc-blue-pale ${holder.warning ? 'bg-apc-red-pale text-apc-red-deep' : 'bg-soft'}`}
     >
       <PersonAvatar name={holder.fullName} src={holder.avatarUrl} size={30} />
       <span className="min-w-0">

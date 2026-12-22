@@ -1,5 +1,5 @@
 import type { EventListItem } from '../../events/types'
-import type { NewsItem, ProjectItem } from '../../../lib/content'
+import type { HomeProject, NewsItem } from '../../../lib/content'
 
 export type OfficialLink = {
   label: string
@@ -17,6 +17,8 @@ export type OrganizationProfile = {
   foundedYear: number | null
   office: { name: string; address: string } | null
   privacyContacts: { userId: string; label: string }[]
+  /** lần sửa đang xem, gửi lại khi lưu để không đè lên bản của người khác */
+  updatedAt: string
 }
 
 export type DepartmentPerson = { id: string; fullName: string; avatarUrl: string | null }
@@ -78,5 +80,5 @@ export type HomeEvent = EventListItem & { capacity: number | null; registeredCou
 export type HomeData = {
   news: NewsItem[]
   events: HomeEvent[]
-  projects: ProjectItem[]
+  projects: HomeProject[]
 }

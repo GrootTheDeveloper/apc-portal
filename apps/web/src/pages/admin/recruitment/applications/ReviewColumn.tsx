@@ -3,8 +3,8 @@ import { Link } from 'react-router-dom'
 
 import { Icon } from '../../../../components/Icon'
 import { PersonAvatar } from '../../../../components/PersonAvatar'
-import type { ApplicationListItem } from '../../../recruitment/types'
-import { applicationSummary, cardNote, cohortLabel, columnLinkClass, columnOf } from '../board'
+import type { ApplicationListItem, RecruitmentInvite } from '../../../recruitment/types'
+import { applicationSummary, capitalize, cardNote, cohortLabel, columnLinkClass, columnOf, departmentLabel } from '../board'
 
 /** Mỗi cột hiện chừng này thẻ, còn lại bấm mới mở. */
 const FIRST_CARDS = 4
@@ -69,7 +69,40 @@ export function ApplicationCard({ roundId, item, siblings, viewerId, selected, o
           )
         )}
       </div>
-      {note && <p className={`mt-1 text-[14.5px] font-bold leading-snug ${NOTE_TONES[note.tone]}`}>{note.text}</p>}
+      {note && (
+        <CardFoot tone={note.tone} invited={item.source === 'INVITE'}>
+          {note.text}
+        </CardFoot>
+      )}
+    </li>
+  )
+}
+
+function CardFoot({ tone, invited, children }: { tone: keyof typeof NOTE_TONES; invited: boolean; children: string }) {
+  return (
+    <p className={`mt-1 flex items-start justify-between gap-2 text-[14.5px] font-bold leading-snug ${NOTE_TONES[tone]}`}>
+      {children}
+      {invited && <span className="admin-badge admin-badge-blue">Được mời</span>}
+    </p>
+  )
+}
+
+/** Thẻ của một bạn được mời mà chưa điền đơn: bấm để đổi link hoặc bỏ lời mời. */
+export function InviteCard({ invite, onOpen }: { invite: RecruitmentInvite; onOpen: () => void }) {
+  return (
+    <li className="relative rounded-[10px] bg-paper p-2.5 shadow-[inset_0_0_0_1px_#d5dde8] hover:bg-apc-blue-pale">
+      <div className="flex items-center gap-2.5">
+        <PersonAvatar name={invite.fullName} size={34} />
+        <div className="min-w-0 flex-1 leading-snug">
+          <button type="button" onClick={onOpen} className="block text-left font-extrabold outline-none [overflow-wrap:anywhere] after:absolute after:inset-0 after:rounded-[10px] focus-visible:after:shadow-[inset_0_0_0_3px_#1568C9]">
+            {invite.fullName}
+          </button>
+          <p className="text-[14.5px] text-muted">{capitalize(departmentLabel(invite.department))}</p>
+        </div>
+      </div>
+      <CardFoot tone="todo" invited>
+        Chưa điền đơn
+      </CardFoot>
     </li>
   )
 }

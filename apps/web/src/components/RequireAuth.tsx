@@ -33,8 +33,10 @@ export function RequireAuth({ roles, gate, compact = false, children }: RequireA
   }
   const result = guardRedirect(user, { roles, gate })
   // Chưa đăng nhập hoặc phiên hết hạn/bị thu hồi → đăng nhập rồi quay lại đúng trang.
-  if (result.action === 'login') return <Navigate to={loginUrl(`${location.pathname}${location.search}`)} replace />
-  if (result.action === 'redirect') return <Navigate to={result.to} replace />
+  const here = `${location.pathname}${location.search}`
+  if (result.action === 'login') return <Navigate to={loginUrl(here)} replace />
+  // Còn bước phải qua trước: nhớ trang đang định vào. Đang ở một bước rồi (`gate`) thì chuyền tiếp trang đã nhớ.
+  if (result.action === 'redirect') return <Navigate to={result.to} state={gate ? location.state : { returnTo: here }} replace />
   if (result.action === 'forbidden') return <Forbidden compact={compact} roles={roles} />
   return <>{children}</>
 }

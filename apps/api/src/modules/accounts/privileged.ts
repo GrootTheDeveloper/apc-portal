@@ -29,6 +29,13 @@ export const effectiveRoleWindow = (now: Date) => ({
 /** Điều kiện "vai trò đang có hiệu lực": ACTIVE và trong khoảng hiệu lực. */
 export const activeRoleWhere = (now: Date) => ({ status: 'ACTIVE' as const, ...effectiveRoleWindow(now) })
 
+/** Vai đòi xác minh 2 bước: BOARD, TECH_ADMIN đang hiệu lực hoặc chờ bật, còn trong hạn (RP-13). */
+export const privilegedRoleWhere = (now: Date) => ({
+  role: { in: [...PRIVILEGED] },
+  status: { in: ['ACTIVE' as const, 'PENDING' as const] },
+  ...effectiveRoleWindow(now),
+})
+
 /**
  * Khóa advisory dùng chung cho MỌI thao tác làm thay đổi số người giữ vai trò đặc quyền (khóa, ngừng hoạt động,
  * cấp, thu hồi, thực hiện quyết định, bootstrap). Giữ đến hết transaction, nên các thao tác xếp hàng: ba BOARD

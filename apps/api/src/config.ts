@@ -47,7 +47,7 @@ const environmentSchema = z.object({
   S3_ENDPOINT: z.url().default(LOCAL_ONLY.S3_ENDPOINT),
   S3_ACCESS_KEY: z.string().default(LOCAL_ONLY.S3_ACCESS_KEY),
   S3_SECRET_KEY: z.string().default(LOCAL_ONLY.S3_SECRET_KEY),
-  S3_BUCKET: z.string().default('apc-portal'),
+  S3_BUCKET: z.string().trim().default('apc-portal'),
   S3_REGION: z.string().default('auto'),
   // Quét mã độc tệp tải lên (SEC-15): `clamav` gửi tới clamd, `skip` coi mọi tệp là sạch (chỉ local/CI).
   FILE_SCAN_MODE: z.enum(['clamav', 'skip']).default('skip'),
@@ -87,6 +87,7 @@ const environmentSchema = z.object({
       ctx.addIssue({ code: 'custom', path: [key], message: `Production bắt buộc đặt ${key}, không dùng giá trị mẫu.` })
     }
   }
+  if (!env.S3_BUCKET) ctx.addIssue({ code: 'custom', path: ['S3_BUCKET'], message: 'Production bắt buộc đặt S3_BUCKET.' })
 })
 
 export type AppConfig = z.infer<typeof environmentSchema>

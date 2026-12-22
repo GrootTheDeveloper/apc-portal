@@ -4,6 +4,7 @@ import { averageText, certificateText, type EventSummary, reportText } from './s
 
 const summary: EventSummary = {
   title: 'Workshop Git',
+  state: 'HELD',
   audience: 'PUBLIC',
   startAt: '2026-12-25T12:00:00Z',
   endAt: '2026-12-25T14:00:00Z',

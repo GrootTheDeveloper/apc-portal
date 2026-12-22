@@ -6,6 +6,7 @@ import type { FastifyInstance, FastifyReply, FastifyRequest } from 'fastify'
 import type { AppConfig } from '../../config.js'
 import { db } from '../../db/client.js'
 import { forbidden } from '../../lib/errors.js'
+import { privilegedRoleWhere } from '../accounts/privileged.js'
 import { AUDIT_ACTIONS, audit, AuditCategory, AuditResult } from '../audit/service.js'
 import { loadAuthUser } from './service.js'
 
@@ -36,17 +37,13 @@ export async function createSession(userId: string, meta: { ipAddress: string; u
     where: { id: userId },
     select: {
       totpEnabledAt: true,
-      roles: {
-        where: { role: { in: ['BOARD', 'TECH_ADMIN'] } },
-        select: { status: true },
-      },
+      roles: { where: privilegedRoleWhere(new Date()), select: { id: true }, take: 1 },
     },
   })
 
   // B3: đã bật 2FA, hoặc có BOARD/TECH_ADMIN đang hiệu lực/chờ (kể cả ACTIVE mà chưa bật 2FA, vd sau khi B6 đặt lại)
   // thì phiên mới chưa qua 2 lớp; chỉ nhập đúng mã 6 số / mã khôi phục / xác nhận thiết lập mới bật lên.
-  const hasPrivileged = user?.roles.some((r) => r.status === 'ACTIVE' || r.status === 'PENDING')
-  const twoFactorVerified = !(user?.totpEnabledAt || hasPrivileged)
+  const twoFactorVerified = !(user?.totpEnabledAt || user?.roles.length)
 
   await db.session.create({
     data: {

@@ -1,4 +1,4 @@
-import { type ReactNode, useState } from 'react'
+import { type ReactNode, useRef, useState } from 'react'
 import { Link } from 'react-router-dom'
 
 import { AsyncState } from '../../../../components/AsyncState'
@@ -81,9 +81,13 @@ export function FollowUps({ canRecord, self, q, departmentId, state, resetAction
     onChanged()
   }
 
+  const sending = useRef(false)
   async function messaged(item: OpenFollowUp) {
-    if (!recordable(item)) return
+    // Bấm hai lần liền thì chỉ ghi một lần.
+    if (!recordable(item) || sending.current) return
+    sending.current = true
     await markMessaged(item.id, item.updatedAt, toast)
+    sending.current = false
     changed()
   }
 

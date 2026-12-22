@@ -107,7 +107,7 @@ function DocumentRow({ document }: { document: DocumentItem }) {
       <FileTile kind={kind} />
       <div className="min-w-0 flex-1">
         <p className="flex flex-wrap items-center gap-x-2.5 max-sm:flex-col-reverse max-sm:items-start">
-          <Link to={`/portal/documents/${document.id}`} className="font-extrabold [overflow-wrap:anywhere] hover:text-apc-blue">
+          <Link to={`/portal/documents/${document.id}`} className="tap font-extrabold [overflow-wrap:anywhere] hover:text-apc-blue">
             {document.title}
           </Link>
           {isNew(date) && <span className="rounded-[6px] bg-apc-gold px-2 text-[13px] font-extrabold text-ink">Mới</span>}

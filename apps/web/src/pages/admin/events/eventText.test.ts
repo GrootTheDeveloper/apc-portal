@@ -1,6 +1,6 @@
 import { expect, it } from 'vitest'
 
-import { cancelText, changeText, changeTitle, departmentText, inviteText, momentLabel, placeText, rangeText, restoreDaysLeft, sublineText } from './eventText'
+import { cancelText, canDecide, changeNews, changeText, changeTitle, departmentText, inviteText, momentLabel, placeText, rangeText, restoreDaysLeft, sublineText } from './eventText'
 
 const now = new Date('2026-12-22T03:00:00Z')
 const event = {
@@ -46,14 +46,38 @@ it('nhãn thời điểm', () => {
 
 it('tin soạn sẵn', () => {
   expect(inviteText(event, 'https://apc.test/e', true)).toBe('Thứ Sáu 25/12 lúc 19:00, tụi mình có Workshop Git tại Phòng 502 nha cả nhà. Mọi người giữ chỗ tại đây: https://apc.test/e')
-  const moved = { ...event, previousStartAt: '2026-12-25T11:30:00Z' }
-  expect(changeText(moved)).toBe('Workshop Git đổi sang 19:00 thứ Sáu 25/12, diễn ra tại Phòng 502 nhé.')
-  expect(changeTitle(moved)).toBe('Đã đổi sang 19:00')
-  expect(changeTitle({ ...event, previousStartAt: '2026-12-24T11:30:00Z' })).toBe('Đã đổi sang thứ Sáu 25/12')
-  expect(changeText(event)).toBe('Workshop Git thứ Sáu 25/12 lúc 19:00 chuyển sang Phòng 502 nhé.')
   expect(changeText({ ...event, postponedAt: '2026-12-21T00:00:00Z' })).toContain('xin tạm hoãn')
   expect(cancelText('Workshop Git', event.startAt, 'Người đứng lớp bận đột xuất.')).toBe('Workshop Git thứ Sáu 25/12 xin phép hủy vì người đứng lớp bận đột xuất. Hẹn gặp mọi người ở buổi khác nhé.')
   expect(cancelText('Workshop Git', event.startAt, 'Hồ Gia Long ốm')).toContain('vì Hồ Gia Long ốm')
+})
+
+it('tin báo nói đúng việc vừa đổi, đủ giờ và chỗ hiện tại', () => {
+  const none = { startAt: false, endAt: false, place: false }
+  const all = (extra: object) => {
+    const changed = { ...event, previousStartAt: '2026-12-25T11:30:00Z', ...extra }
+    return [changeTitle(changed), changeText(changed), changeNews(changed)]
+  }
+  expect(all({ lastChange: { startAt: true, endAt: true, place: false } })).toEqual(['Đã đổi sang 19:00', 'Workshop Git đổi sang 19:00 thứ Sáu 25/12, vẫn diễn ra ở Phòng 502 nhé.', 'giờ mới'])
+  expect(all({ previousStartAt: '2026-12-24T11:30:00Z', lastChange: { startAt: true, endAt: true, place: true } })).toEqual(['Đã đổi sang thứ Sáu 25/12', 'Workshop Git đổi sang 19:00 thứ Sáu 25/12 và chuyển sang Phòng 502 nhé.', 'giờ và chỗ mới'])
+  // Chỉ đổi giờ kết thúc
+  expect(all({ previousStartAt: null, lastChange: { ...none, endAt: true } })).toEqual(['Đã đổi giờ kết thúc', 'Workshop Git đổi giờ kết thúc sang 21:00, vẫn bắt đầu lúc 19:00 thứ Sáu 25/12 ở Phòng 502 nhé.', 'giờ kết thúc mới'])
+  expect(all({ lastChange: { ...none, endAt: true, place: true } })).toEqual(['Đã đổi giờ kết thúc và địa điểm', 'Workshop Git đổi giờ kết thúc sang 21:00 và chuyển sang Phòng 502, vẫn bắt đầu lúc 19:00 thứ Sáu 25/12 nhé.', 'giờ kết thúc và chỗ mới'])
+  // Từng đổi giờ, lần này chỉ đổi phòng
+  expect(all({ lastChange: { ...none, place: true } })).toEqual(['Đã đổi địa điểm', 'Workshop Git thứ Sáu 25/12 lúc 19:00 chuyển sang Phòng 502 nhé.', 'chỗ mới'])
+  expect(all({ lastChange: none })).toEqual(['Buổi vẫn diễn ra như lịch cũ', 'Workshop Git vẫn diễn ra như lịch cũ, lúc 19:00 thứ Sáu 25/12 ở Phòng 502 nhé.', 'là buổi này vẫn diễn ra như lịch cũ'])
+  // Buổi cũ chưa ghi lần đổi gần nhất
+  expect(all({ lastChange: null })[0]).toBe('Đã đổi sang 19:00')
+  expect(all({ previousStartAt: null, lastChange: null })[0]).toBe('Đã đổi địa điểm')
+  expect(all({ location: null, onlineUrl: 'https://a.test', lastChange: { ...none, place: true } })[1]).toBe('Workshop Git thứ Sáu 25/12 lúc 19:00 chuyển sang online nhé.')
+  expect(all({ qualifierStartAt: '2026-12-10T01:00:00Z', lastChange: { ...none, startAt: true } })[1]).toContain('Chung kết Workshop Git đổi sang')
+  expect(changeNews({ ...event, status: 'CANCELLED' })).toBe('là buổi này đã hủy')
+})
+
+it('trưởng ban chỉ tự quyết buổi trong ban', () => {
+  const user = (role: 'BOARD' | 'DEPARTMENT_MANAGER') => ({ roles: [{ role, departmentId: null }] }) as Parameters<typeof canDecide>[0]
+  expect(canDecide(user('DEPARTMENT_MANAGER'), { audience: 'PUBLIC' })).toBe(false)
+  expect(canDecide(user('DEPARTMENT_MANAGER'), { audience: 'DEPARTMENT' })).toBe(true)
+  expect(canDecide(user('BOARD'), { audience: 'CLUB' })).toBe(true)
 })
 
 it('khôi phục được trong 30 ngày kể từ lúc hủy', () => {

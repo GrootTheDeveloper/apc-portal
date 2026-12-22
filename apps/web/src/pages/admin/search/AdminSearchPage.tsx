@@ -205,6 +205,7 @@ export function AdminSearchPage() {
 
   return (
     <main>
+      <h1 className="sr-only">Tìm toàn CLB</h1>
       <div role="search" className="mb-3.5 rounded-2xl bg-ink px-4 pb-4 pt-4 sm:px-[22px] sm:pb-[18px] sm:pt-5">
         <div className="flex h-[58px] items-center gap-3 rounded-xl bg-paper pl-[18px] pr-2.5 focus-within:outline focus-within:outline-[3px] focus-within:outline-offset-2 focus-within:outline-apc-gold sm:h-[66px]">
           <Icon name="search" className="text-[32px] text-apc-blue" />
@@ -216,7 +217,7 @@ export function AdminSearchPage() {
             enterKeyHint="search"
             autoComplete="off"
             maxLength={100}
-            className="min-w-0 flex-1 bg-transparent font-display text-[22px] font-extrabold !outline-none placeholder:font-bold placeholder:text-muted sm:text-[30px]"
+            className="min-h-11 min-w-0 flex-1 bg-transparent font-display text-[22px] font-extrabold !outline-none placeholder:font-bold placeholder:text-muted sm:text-[30px]"
             value={text}
             onChange={(event) => setText(event.target.value)}
             onKeyDown={(event) => event.key === 'Enter' && !event.nativeEvent.isComposing && text !== state.q && update({ q: text, group: null })}

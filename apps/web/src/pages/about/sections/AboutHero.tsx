@@ -1,11 +1,14 @@
 import type { CSSProperties } from 'react'
 
+import { useSiteText } from '../../../hooks/useSite'
+import { uploadedImage } from '../../../lib/image'
 import type { AboutData } from '../types'
 
 const delay = (ms: number) => ({ '--d': `${ms}ms` }) as CSSProperties
 
 /** Đầu trang hiện ngay, ba con số điền vào sau khi tải xong nên không đẩy bố cục; tải lỗi thì bỏ cả ba. */
 export function AboutHero({ data, failed }: { data: Partial<AboutData> | undefined; failed: boolean }) {
+  const t = useSiteText('about')
   const stats = failed ? [] : [
     { label: 'thành viên', value: data?.memberCount },
     { label: 'ban', value: data?.departments?.length },
@@ -31,9 +34,9 @@ export function AboutHero({ data, failed }: { data: Partial<AboutData> | undefin
               giới thiệu
             </p>
             <h1 className="mt-1.5 font-display text-[clamp(43px,6vw,76px)] font-extrabold leading-[1.02] tracking-[-0.025em] lg:mt-2">
-              Tụi mình
+              {t('hero.title')}
               <br />
-              <span className="mt-[0.09em] inline-block whitespace-nowrap rounded-[0.12em] bg-apc-red px-[0.15em] pb-[0.05em]">là APC.</span>
+              <span className="mt-[0.09em] inline-block whitespace-nowrap rounded-[0.12em] bg-apc-red px-[0.15em] pb-[0.05em]">{t('hero.mark')}</span>
             </h1>
             <p className="mt-3.5 min-h-[72px] max-w-[520px] text-[16.5px] leading-normal text-[#D3DEEC] lg:mt-[18px] lg:min-h-[86px] lg:text-[19px]">{data?.description}</p>
             <dl className="mt-[18px] flex gap-[26px] lg:mt-10 lg:gap-11">
@@ -49,9 +52,9 @@ export function AboutHero({ data, failed }: { data: Partial<AboutData> | undefin
       </section>
       <figure className="relative z-[1] mx-4 -mt-[116px] h-[226px] md:mx-8 md:h-[340px] lg:absolute lg:-bottom-[60px] lg:right-[max(48px,calc((100vw-1520px)/2+48px))] lg:m-0 lg:aspect-[520/392] lg:h-auto lg:w-[min(520px,41vw)]">
         <img
-          alt="Tranh 3D: linh vật Lửa cầm micro kể chuyện trên sân khấu, Nắng và Sóng đứng dưới lắng nghe"
+          alt={t('hero.alt')}
           fetchPriority="high"
-          src="/assets/home/photos/techtalk.jpg"
+          {...uploadedImage(t('hero.image'), '(min-width: 1024px) 520px, 100vw')}
           width={1200}
           height={800}
           className="h-full w-full -rotate-[1.5deg] rounded-[20px] object-cover lg:rotate-2"

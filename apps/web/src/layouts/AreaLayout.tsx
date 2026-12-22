@@ -128,10 +128,10 @@ function RecordTabs({ record, tabs, params, pathname }: { record: MenuItem; tabs
   })
 }
 
-type PhoneMenuProps = { dialog: RefObject<HTMLDialogElement | null>; title: string; sections: MenuGroup[]; current: MenuGroup | undefined; root: string; profile: MyProfile | undefined; open: boolean; onClose: () => void }
+type PhoneMenuProps = { dialog: RefObject<HTMLDialogElement | null>; title: string; sections: MenuGroup[]; current: MenuGroup | undefined; profile: MyProfile | undefined; open: boolean; onClose: () => void }
 
 /** Menu trên điện thoại: phủ kín màn, mục đang mở xổ sẵn các trang con. Là <dialog> nên Esc đóng được và Tab không ra ngoài. */
-function PhoneMenu({ dialog, title, sections, current, root, profile, open, onClose }: PhoneMenuProps) {
+function PhoneMenu({ dialog, title, sections, current, profile, open, onClose }: PhoneMenuProps) {
   const { user } = useAuth()
   // Chỉ hỏi khi mở menu, để các trang khác không gọi thêm.
   const today = useApi<{ tasks: { kind: string; count: number }[] }>(open ? '/admin/today' : null).data
@@ -185,7 +185,7 @@ function PhoneMenu({ dialog, title, sections, current, root, profile, open, onCl
                   <li key={item.to}>
                     <NavLink
                       to={item.to}
-                      end={item.to === root}
+                      end={section.items.some((other) => other !== item && isUnder(other.to, item.to))}
                       onClick={close}
                       className={({ isActive }) => `flex min-h-11 items-center rounded-[9px] pl-12 pr-3 text-[16px] ${isActive ? 'bg-apc-gold-soft font-extrabold text-ink' : 'font-bold'}`}
                     >
@@ -246,13 +246,20 @@ export function AreaLayout({ title, root, menu }: AreaLayoutProps) {
     .sort((a, b) => b.to.length - a.to.length)[0]
   const current = sections.find((section) => (openItem ? section.items.includes(openItem) : section.label === hit?.group.label))
   const groupTabs = current?.items.map((item) => (
-    <NavLink key={item.to} to={item.to} end={item.to === root}>
+    <NavLink key={item.to} to={item.to} end={current.items.some((other) => other !== item && isUnder(other.to, item.to))}>
       {item.icon && <Icon name={item.icon} className="text-[19px]" />}
       {item.label}
     </NavLink>
   ))
 
   useEffect(revealActiveTab, [pathname])
+
+  if (hit?.page.view === 'full')
+    return (
+      <div className="admin-area !p-0">
+        <Outlet />
+      </div>
+    )
 
   return (
     <div className="admin-area flex min-h-screen bg-paper">
@@ -279,7 +286,7 @@ export function AreaLayout({ title, root, menu }: AreaLayoutProps) {
           </Link>
         ))}
       </nav>
-      <PhoneMenu dialog={drawer} title={title} sections={sections} current={current} root={root} profile={profile} open={open} onClose={() => setOpen(false)} />
+      <PhoneMenu dialog={drawer} title={title} sections={sections} current={current} profile={profile} open={open} onClose={() => setOpen(false)} />
 
       <div className="min-w-0 flex-1">
         <header className="sticky top-0 z-20 bg-paper">

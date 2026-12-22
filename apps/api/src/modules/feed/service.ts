@@ -18,6 +18,8 @@ import { authorSelect, toAuthor, VISIBLE_COMMENT, visibleWhere } from './visibil
 export const MAX_PINNED = 3
 /** Số bình luận gốc mới nhất hiện sẵn dưới mỗi bài. */
 const PREVIEW = 2
+/** Số trả lời mới nhất hiện sẵn dưới mỗi bình luận gốc; đọc thêm thì gọi GET comments. */
+const PREVIEW_REPLIES = 3
 
 const feedQuery = pageQuery.extend({
   postId: z.string().min(1).max(64).optional(),
@@ -96,8 +98,8 @@ const postSelect = (userId: string) =>
     comments: {
       where: { parentId: null },
       orderBy: [{ createdAt: 'desc' }, { id: 'desc' }],
-      take: 10, // Dư ra để bình luận đã ẩn không chiếm chỗ của bình luận hiện sẵn.
-      select: { ...commentSelect(userId), replies: { select: commentSelect(userId), orderBy: [{ createdAt: 'asc' }, { id: 'asc' }] } },
+      take: PREVIEW * 3, // Dư ra để bình luận đã ẩn không chiếm chỗ của bình luận hiện sẵn.
+      select: { ...commentSelect(userId), replies: { select: commentSelect(userId), orderBy: [{ createdAt: 'desc' }, { id: 'desc' }], take: PREVIEW_REPLIES * 3 } },
     },
   }) satisfies Prisma.FeedPostSelect
 type PostRow = Prisma.FeedPostGetPayload<{ select: ReturnType<typeof postSelect> }>
@@ -141,7 +143,7 @@ function toComment(user: AuthUser, row: CommentRow, post: { departmentId: string
   }
 }
 
-/** Vài bình luận gốc mới nhất kèm trả lời; xen giữa là bình luận đã ẩn mà người này hiện lại được. */
+/** Vài bình luận gốc mới nhất kèm vài trả lời mới nhất; xen giữa là bình luận đã ẩn mà người này hiện lại được. */
 function previewComments(user: AuthUser, post: PostRow) {
   const shown: CommentRow[][] = []
   let active = 0
@@ -152,7 +154,8 @@ function previewComments(user: AuthUser, post: PostRow) {
     }
     if (active === PREVIEW) break
     active += 1
-    shown.push([root, ...replies.filter((reply) => reply.status === 'ACTIVE' || canRestoreComment(user, reply, post))])
+    const seen = replies.filter((reply) => reply.status === 'ACTIVE' || canRestoreComment(user, reply, post))
+    shown.push([root, ...seen.slice(0, PREVIEW_REPLIES).reverse()])
   }
   return shown.reverse().flat()
 }

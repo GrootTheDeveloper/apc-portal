@@ -226,7 +226,8 @@ export function PostBody({ title, onTitle, initial, onContent, errors }: PostBod
                   track(event.target, index)
                 }}
                 onSelect={(event) => track(event.currentTarget, index)}
-                onPaste={(event) => takeImage(event, event.clipboardData.files)}
+                // Chép từ Word, Excel thì bộ nhớ tạm có cả chữ lẫn ảnh chụp đoạn đó: dán chữ.
+                onPaste={(event) => !event.clipboardData.types.includes('text/plain') && takeImage(event, event.clipboardData.files)}
                 onDrop={(event) => takeImage(event, event.dataTransfer.files)}
                 onKeyDown={(event) => {
                   const mark = { b: '**', i: '*' }[event.key.toLowerCase()]

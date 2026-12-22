@@ -15,7 +15,8 @@ const PLAN = 2071
 const NEXT = 2072
 const CLOSED = 2061
 const EMPTY = 2089
-const YEARS = [PLAN, NEXT, CLOSED, EMPTY]
+const PUBLIC = 2051
+const YEARS = [PLAN, NEXT, CLOSED, EMPTY, PUBLIC, PUBLIC + 1]
 
 type UserKey = 'manager' | 'board' | 'member' | 'tech'
 const users = {} as Record<UserKey, AuthUser>
@@ -131,6 +132,50 @@ describe('quyền', () => {
   })
 })
 
+describe('trang Các năm cho khách', () => {
+  type PublicYear = { year: number; tag: string | null; highlights: { title: string; text: string | null }[]; facts: string[]; board: { title: string; fullName: string | null; avatarUrl: string | null }[] }
+  const publicYear = async (year: number) => {
+    const response = await call(null, 'GET', '/public/years')
+    expect(response.statusCode).toBe(200)
+    return { body: response.body, item: (response.json() as { items: PublicYear[] }).items.find((item) => item.year === year) }
+  }
+
+  it('tên Ban Chủ nhiệm chỉ hiện khi còn đồng ý, năm mới lên kế hoạch thì không hiện, không lộ số liệu nội bộ', async () => {
+    await db.clubYear.createMany({
+      data: [
+        { startYear: PUBLIC, status: 'CLOSED', tag: 'Thử', headline: 'Năm thử.', highlights: [{ title: '17 bạn đầu tiên' }, { title: 'Hội xuân', text: 'Vui' }, 'hỏng'], manualStats: { members: '17', visits: 'hơn 500' }, note: 'ghi chú nội bộ' },
+        { startYear: PUBLIC + 1, status: 'PLANNED', headline: 'Chưa tới' },
+      ],
+    })
+    await db.clubYearOfficer.createMany({
+      data: [
+        { year: PUBLIC, position: 'VICE_STANDING', fullName: 'Người chưa có tài khoản' },
+        { year: PUBLIC, position: 'CHAIR', userId: users.member.id, fullName: 'Bạn member' },
+      ],
+    })
+
+    const before = await publicYear(PUBLIC)
+    expect(before.item).toMatchObject({ tag: 'Thử', facts: ['17 bạn'], board: [], highlights: [{ title: '17 bạn đầu tiên', text: null }, { title: 'Hội xuân', text: 'Vui' }] })
+    for (const secret of ['Bạn member', 'Người chưa có tài khoản', 'ghi chú nội bộ', 'hơn 500', users.member.id]) expect(before.body).not.toContain(secret)
+    expect((await publicYear(PUBLIC + 1)).item).toBeUndefined()
+
+    const consent = await db.consentRecord.create({ data: { subjectType: 'USER', subjectId: users.member.id, purpose: 'PUBLIC_NAME', policyVersion: 'test' } })
+    const granted = await publicYear(PUBLIC)
+    expect(granted.item?.board).toEqual([
+      { title: 'Chủ nhiệm', fullName: 'Bạn member', avatarUrl: null },
+      { title: 'Phó Chủ nhiệm thường trực', fullName: null, avatarUrl: null },
+    ])
+    expect(granted.body).not.toContain('Người chưa có tài khoản')
+
+    await db.user.update({ where: { id: users.member.id }, data: { memberStatus: 'LEFT' } })
+    expect((await publicYear(PUBLIC)).body).not.toContain('Bạn member')
+    await db.user.update({ where: { id: users.member.id }, data: { memberStatus: 'ACTIVE' } })
+    await db.consentRecord.update({ where: { id: consent.id }, data: { revokedAt: new Date() } })
+    expect((await publicYear(PUBLIC)).body).not.toContain('Bạn member')
+    await db.consentRecord.delete({ where: { id: consent.id } })
+  })
+})
+
 describe('năm chưa có dữ liệu', () => {
   it('vẫn mở được cả kế hoạch lẫn trang của năm, và không tạo dòng nào chỉ vì xem', async () => {
     expect(await plan(EMPTY)).toMatchObject({ year: EMPTY, locked: false, canEdit: true, programs: [], outside: [], document: null })
@@ -163,13 +208,17 @@ describe('GET /public/years', () => {
     })
     await db.consentRecord.create({ data: { subjectType: 'USER', subjectId: named, purpose: 'PUBLIC_NAME', policyVersion: 'test' } })
 
-    const read = async () => ((await call(null, 'GET', '/public/years')).json() as { items: { year: number; board: unknown[]; counts: { members: unknown } }[] }).items
+    const read = async () => ((await call(null, 'GET', '/public/years')).json() as { items: { year: number; board: unknown[] }[] }).items
     const items = await read()
     expect(items.some((item) => item.year === NEXT)).toBe(false)
     const year = items.find((item) => item.year === CLOSED)!
-    expect(Object.keys(year).sort()).toEqual(['board', 'counts', 'headline', 'highlights', 'running', 'tag', 'year'])
-    expect(year).toMatchObject({ running: false, tag: 'Năm thử', highlights: [{ title: '17 bạn đầu tiên' }], counts: { members: 17 } })
-    expect(year.board).toEqual([{ title: 'Phó Chủ nhiệm thường trực', fullName: 'Bạn board', avatarUrl: null }])
+    expect(Object.keys(year).sort()).toEqual(['board', 'facts', 'headline', 'highlights', 'running', 'tag', 'year'])
+    expect(year).toMatchObject({ running: false, tag: 'Năm thử', highlights: [{ title: '17 bạn đầu tiên', text: null }], facts: ['17 bạn'] })
+    expect(year.board).toEqual([
+      { title: 'Chủ nhiệm', fullName: null, avatarUrl: null },
+      { title: 'Phó Chủ nhiệm thường trực', fullName: 'Bạn board', avatarUrl: null },
+      { title: 'Phó Chủ nhiệm chuyên môn', fullName: null, avatarUrl: null },
+    ])
 
     await db.consentRecord.updateMany({ where: { subjectId: named }, data: { revokedAt: new Date() } })
     expect((await read()).find((item) => item.year === CLOSED)!.board).toEqual([])

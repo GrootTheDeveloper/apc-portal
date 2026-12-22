@@ -17,7 +17,9 @@ import type { AdminEvent } from '../types'
 
 // Các hộp mở từ nút ba chấm của tab Giữ chỗ.
 
-export function CapacityDialog({ event, registered, onClose, onDone }: { event: AdminEvent; registered: number; onClose: () => void; onDone: (capacity: number) => void }) {
+type CapacityProps = { event: AdminEvent; registered: number; onClose: () => void; onDone: (capacity: number) => void; onReload: () => void }
+
+export function CapacityDialog({ event, registered, onClose, onDone, onReload }: CapacityProps) {
   const errors = useFormErrors()
   const [value, setValue] = useState(String(event.capacity ?? ''))
   const [pending, setPending] = useState(false)
@@ -32,7 +34,7 @@ export function CapacityDialog({ event, registered, onClose, onDone }: { event: 
     errors.reset()
     setPending(true)
     try {
-      await api(`/admin/events/${event.id}`, { method: 'PATCH', body: { capacity } })
+      await api(`/admin/events/${event.id}`, { method: 'PATCH', body: { capacity, updatedAt: event.updatedAt } })
       onDone(capacity)
     } catch (caught) {
       errors.fail(caught)
@@ -45,9 +47,21 @@ export function CapacityDialog({ event, registered, onClose, onDone }: { event: 
       <form {...errors.form} noValidate onSubmit={submit}>
         <div className="grid gap-3 px-1 pb-4 sm:px-2">
           {errors.message && (
-            <p role="alert" className="admin-note admin-note-red mb-0">
+            <div role="alert" className="admin-note admin-note-red mb-0 flex flex-wrap items-center gap-2">
               {errors.message}
-            </p>
+              {errors.stale && (
+                <Button
+                  type="button"
+                  variant="outline"
+                  onClick={() => {
+                    errors.reset()
+                    onReload()
+                  }}
+                >
+                  Tải lại
+                </Button>
+              )}
+            </div>
           )}
           <label className={labelClass}>
             Số chỗ
@@ -58,7 +72,7 @@ export function CapacityDialog({ event, registered, onClose, onDone }: { event: 
         </div>
         <div className="admin-actions">
           <ModalCloseButton disabled={pending}>Quay lại</ModalCloseButton>
-          <Button type="submit" disabled={pending}>
+          <Button type="submit" disabled={pending || errors.stale}>
             {pending ? 'Đang lưu…' : 'Lưu'}
           </Button>
         </div>

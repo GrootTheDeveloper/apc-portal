@@ -6,6 +6,8 @@ import { useEffect } from 'react'
 export interface SeoProps {
   /** Tiêu đề trang, tự thêm "— CLB APC" phía sau */
   title: string
+  /** `title` đã là tên đầy đủ, không nối thêm tên CLB */
+  fullTitle?: boolean
   /** Mô tả ngắn cho description và og:description */
   description?: string | null
   /** Đường dẫn trang, vd. `/news/abc` (tự ghép origin cho canonical và og:url) */
@@ -55,9 +57,9 @@ export function PageTitle({ title }: { title: string }) {
  *   <Seo title={item.metaTitle || item.title} description={item.metaDescription || item.summary}
  *        path={`/news/${slug}`} imageUrl={item.thumbnailUrl} />
  */
-export function Seo({ title, description, path, imageUrl, robots }: SeoProps) {
+export function Seo({ title, fullTitle: whole = false, description, path, imageUrl, robots }: SeoProps) {
   useEffect(() => {
-    const fullTitle = `${title} — ${SITE_NAME}`
+    const fullTitle = whole ? title : `${title} — ${SITE_NAME}`
     const url = new URL(path, window.location.origin).href
     const desc = description ?? ''
     const hide = show({ title: fullTitle, description: desc })
@@ -76,7 +78,7 @@ export function Seo({ title, description, path, imageUrl, robots }: SeoProps) {
       hide()
       for (const el of added) el.remove()
     }
-  }, [title, description, path, imageUrl, robots])
+  }, [title, whole, description, path, imageUrl, robots])
 
   return null
 }

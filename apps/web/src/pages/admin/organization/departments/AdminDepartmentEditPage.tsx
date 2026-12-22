@@ -103,7 +103,7 @@ function DepartmentForm({ initial }: { initial?: AdminDepartment }) {
                 </span>
               ))}
               {leaders.length === 0 && <span className="text-muted">Chưa có trưởng ban</span>}
-              <Link to={`/admin/access-control?grant=DEPARTMENT_MANAGER&at=${initial.id}`} className="ml-auto inline-flex min-h-8 items-center font-bold text-apc-blue hover:underline">
+              <Link to={`/admin/access-control?grant=DEPARTMENT_MANAGER&at=${initial.id}`} className="tap ml-auto inline-flex min-h-8 items-center font-bold text-apc-blue hover:underline">
                 {leaders.length > 0 ? 'Đổi trưởng ban' : 'Chọn trưởng ban'}
               </Link>
             </div>

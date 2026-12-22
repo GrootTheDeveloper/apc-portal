@@ -44,7 +44,7 @@ export function AdminYearsPage() {
   const { data, loading, error, reload } = useApi<{ current: number; items: YearRow[] }>('/admin/years')
   const due = !!data && rolloverDue(data.current)
   return (
-    <main>
+    <main className="[&_.admin-panel]:overflow-hidden [&_.admin-panel]:rounded-xl">
       <h1 className="sr-only">Các năm học</h1>
       {(adminPageReady('/admin/years/import') || adminPageReady('/admin/years/rollover')) && (
         <ListHead
@@ -88,7 +88,7 @@ export function AdminYearsPage() {
                   return (
                     <tr key={row.year} className={running ? 'bg-apc-blue-pale' : ''}>
                       <td>
-                        <Link to={`/admin/years/${row.year}`} className="font-display text-[20px] leading-tight underline">
+                        <Link to={`/admin/years/${row.year}`} className="tap font-display text-[20px] leading-tight underline">
                           {yearLabel(row.year)}
                         </Link>
                         {running ? (
@@ -107,7 +107,7 @@ export function AdminYearsPage() {
                           <ul className="grid gap-1.5">
                             {row.officers.map((officer) => (
                               <li key={officer.id} className="flex items-center gap-2 font-bold">
-                                <PersonAvatar name={officer.fullName} src={officer.avatarUrl} size={30} />
+                                <PersonAvatar name={officer.fullName} src={officer.avatarUrl} size={30} {...(running && { className: '!bg-paper' })} />
                                 {officer.fullName}
                               </li>
                             ))}
@@ -126,7 +126,7 @@ export function AdminYearsPage() {
           </div>
         </AdminPanel>
         {data && (
-          <section className="admin-panel mt-4 px-5 py-3">
+          <section className="mt-4 rounded-[14px] border border-[#d5dde8] px-5 pb-4 pt-3.5">
             <h2 className="font-display text-[20px] font-bold">Việc cần làm trước khi hết nhiệm kỳ</h2>
             <p className="text-muted">
               Nhiệm kỳ này kéo dài đến 31/10/{data.current + 1} và tụi mình sẽ nhắc bạn từ 01/10.

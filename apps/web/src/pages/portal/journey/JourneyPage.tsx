@@ -33,7 +33,7 @@ export function JourneyPage() {
         <SubTabs label="Hành trình" tabs={TABS} />
       </div>
       <AsyncState loading={loading} error={error} empty={!data} onRetry={reload}>
-        {data && (papers ? <CertificatesTab items={data.items} /> : <Attended key={year} data={data} year={year} />)}
+        {data && (papers ? <CertificatesTab items={data.items} praises={data.praises} /> : <Attended key={year} data={data} year={year} />)}
       </AsyncState>
     </main>
   )
@@ -117,7 +117,7 @@ function EventRow({ item }: { item: JourneyItem }) {
     <li className="flex items-center gap-3 border-b border-[#D5DDE8] py-3">
       <DateBox date={item.startAt} className="bg-soft" />
       <div className="min-w-0 flex-1 leading-snug">
-        <Link to={`/portal/events/${item.eventId}`} className="font-extrabold text-ink [overflow-wrap:anywhere] hover:underline">
+        <Link to={`/portal/events/${item.eventId}`} className="tap font-extrabold text-ink [overflow-wrap:anywhere] hover:underline">
           {item.title}
         </Link>
         <p className="text-[15px] text-muted">{placeOf(item)}</p>

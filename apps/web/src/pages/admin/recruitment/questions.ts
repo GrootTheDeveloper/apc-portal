@@ -1,6 +1,6 @@
 import { isChoice, MAX_PER_DEPARTMENT, type Question, type QuestionType } from '../../../lib/questions'
 
-export type RoundStep = 'questions' | 'opened' | null
+export type RoundStep = 'questions' | 'opened' | 'waiting' | null
 
 /** Link mở hộp RoundDialog: mở đợt mới, hoặc sửa đợt có sẵn. `current`: giữ năm học, đợt, tab đang xem ở phía sau. */
 export function roundDialogLink(id = 'new', step: RoundStep = null, current?: URLSearchParams) {
@@ -50,6 +50,17 @@ export const questionsPayload = (questions: readonly Question[]): Question[] =>
 /** Những câu của bộ khác mà bộ đang soạn chưa có, khớp theo id và theo chữ. */
 export function withMissing<T extends { id: string; label: string; hidden?: boolean }>(current: readonly T[], from: readonly T[]): T[] {
   return from.filter((question) => !question.hidden && !current.some((item) => item.id === question.id || item.label.trim() === question.label.trim()))
+}
+
+/** Những câu của đợt khác chép sang được: chưa có ở đây, và ban của câu riêng thì đang tuyển, còn chỗ. */
+export function copyableQuestions(current: readonly Question[], from: readonly Question[], departments: readonly { id: string }[]): Question[] {
+  const room = new Map(departments.map(({ id }) => [id, MAX_PER_DEPARTMENT - countFor(current, id)]))
+  return withMissing(current, from).filter(({ departmentId }) => {
+    if (!departmentId) return true
+    const left = room.get(departmentId) ?? 0
+    room.set(departmentId, left - 1)
+    return left > 0
+  })
 }
 
 /** Số câu riêng đang hiện của một ban. */

@@ -59,19 +59,20 @@ export function hasSuccessor(row: PrivilegedRow, all: readonly PrivilegedRow[], 
 }
 
 /** Vai trò đặc quyền quá hạn mà chưa ai nhận thì không tắt. Xếp hàng với mọi thao tác giao, gỡ vai. */
-async function mayExpire(tx: Prisma.TransactionClient, row: { id: string; role: string }, now: Date) {
-  if (row.role === 'DEPARTMENT_MANAGER') return true
+async function mayExpire(tx: Prisma.TransactionClient, row: { id: string; role: string; status: string }, now: Date) {
+  // Vai còn chờ bật 2 bước chưa từng có quyền nên không cần người nhận thay.
+  if (row.role === 'DEPARTMENT_MANAGER' || row.status === 'PENDING') return true
   await lockPrivilegedRoles(tx)
   const all = await privilegedRows(tx)
   const current = all.find((item) => item.id === row.id)
   return !!current && hasSuccessor(current, all, now)
 }
 
-/** ACTIVE quá hạn → EXPIRED. Cập nhật có điều kiện nên hai lượt chạy song song không audit trùng. */
+/** ACTIVE hoặc PENDING quá hạn → EXPIRED. Cập nhật có điều kiện nên hai lượt chạy song song không audit trùng. */
 async function expireOverdueRoles(now: Date, only?: string[]) {
   const overdue = await db.userRole.findMany({
-    where: { status: 'ACTIVE', expiresAt: { lte: now }, ...(only ? { id: { in: only } } : {}) },
-    select: { id: true, userId: true, role: true, expiresAt: true },
+    where: { status: { in: ['ACTIVE', 'PENDING'] }, expiresAt: { lte: now }, ...(only ? { id: { in: only } } : {}) },
+    select: { id: true, userId: true, role: true, status: true, expiresAt: true, updatedAt: true },
     orderBy: [{ expiresAt: 'asc' }, { id: 'asc' }],
   })
   let expired = 0
@@ -79,8 +80,9 @@ async function expireOverdueRoles(now: Date, only?: string[]) {
     await db.$transaction(async (tx) => {
       if (!(await mayExpire(tx, row, now))) return
       const { count } = await tx.userRole.updateMany({
-        where: { id: row.id, status: 'ACTIVE', expiresAt: { lte: now } },
-        data: { status: 'EXPIRED' },
+        where: { id: row.id, status: row.status, expiresAt: { lte: now } },
+        // Giữ `updatedAt` cũ cho dòng chưa từng có quyền, để `hasSuccessor` không đếm nhầm là đã có người được thay.
+        data: { status: 'EXPIRED', ...(row.status === 'PENDING' ? { updatedAt: row.updatedAt } : {}) },
       })
       if (count === 0) return
       expired++

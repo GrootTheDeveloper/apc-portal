@@ -3,8 +3,10 @@ import { useNavigate } from 'react-router-dom'
 
 import { Icon } from '../components/Icon'
 
-/** Ô tìm trên trang công khai (menu điện thoại, trang không tìm thấy): Enter là sang /search. */
-export function SiteSearch({ onSearch }: { onSearch?: () => void }) {
+type SiteSearchProps = { onSearch?: () => void; defaultValue?: string; autoFocus?: boolean }
+
+/** Ô tìm trên trang công khai (menu điện thoại, trang không tìm thấy, trang tìm kiếm): Enter là sang /search. */
+export function SiteSearch({ onSearch, defaultValue, autoFocus = false }: SiteSearchProps) {
   const navigate = useNavigate()
   function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault()
@@ -19,6 +21,8 @@ export function SiteSearch({ onSearch }: { onSearch?: () => void }) {
         <span className="sr-only">Tìm sự kiện, tin tức, thành viên</span>
         <input
           name="q"
+          defaultValue={defaultValue}
+          autoFocus={autoFocus}
           type="search"
           maxLength={100}
           enterKeyHint="search"

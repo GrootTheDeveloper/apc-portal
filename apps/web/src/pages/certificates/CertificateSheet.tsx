@@ -1,12 +1,12 @@
 import type { CSSProperties } from 'react'
 
 import { formatCode, formatDate } from '../../lib/format'
-import { eventWhen, monthYear, type PaperData, periodRange, studentLine } from './paper'
+import { eventWhen, monthYear, type PaperData, periodRange, praisePeriod, studentLine } from './paper'
 import './paper.css'
 
-/** Tờ giấy xác nhận khổ A4 ngang: tham gia một buổi, hoặc thời gian và vai trò ở CLB. */
+/** Tờ giấy xác nhận khổ A4 ngang: tham gia một buổi, thời gian và vai trò ở CLB, hoặc giấy khen của học kỳ. */
 export function CertificateSheet({ paper }: { paper: PaperData }) {
-  const { event, tenure } = paper
+  const { event, tenure, praise } = paper
   const line = studentLine(paper)
   return (
     <div className="paper-frame print-sheet landscape">
@@ -28,9 +28,9 @@ export function CertificateSheet({ paper }: { paper: PaperData }) {
               Giấy do CLB cấp, không phải văn bản của nhà trường
             </p>
           </div>
-          <h1>{tenure ? 'Xác nhận thời gian và vai trò' : 'Xác nhận tham gia'}</h1>
-          {event && <p className="paper-to">Trao cho</p>}
-          <h2>{paper.recipientName}</h2>
+          <h2 className="paper-title">{praise ? 'Giấy khen' : tenure ? 'Xác nhận thời gian và vai trò' : 'Xác nhận tham gia'}</h2>
+          {!tenure && <p className="paper-to">Trao cho</p>}
+          <p className="paper-name">{paper.recipientName}</p>
           {line && <p className="paper-id">{line}</p>}
           {event && (
             <>
@@ -43,6 +43,16 @@ export function CertificateSheet({ paper }: { paper: PaperData }) {
                   Vai trò: <b>{paper.roleLabel}</b>
                 </p>
               )}
+            </>
+          )}
+          {praise && (
+            <>
+              <p className="paper-text">
+                đã đóng góp tích cực cho CLB trong <b>{praisePeriod(praise)}</b>.
+              </p>
+              <p className="paper-role [overflow-wrap:anywhere] max-w-[60%]">
+                Thành tích: <b>{praise.reason}</b>
+              </p>
             </>
           )}
           {tenure && (
@@ -66,7 +76,7 @@ export function CertificateSheet({ paper }: { paper: PaperData }) {
             </>
           )}
         </div>
-        {event && <img className="paper-friends" src="/assets/mascot/nhom_chung.webp" alt="" />}
+        {!tenure && <img className="paper-friends" src="/assets/mascot/nhom_chung.webp" alt="" />}
         <div className="paper-foot">
           <img src={`data:image/svg+xml;utf8,${encodeURIComponent(paper.qrSvg)}`} alt="Mã QR để kiểm tra giấy" />
           <p className="paper-check">

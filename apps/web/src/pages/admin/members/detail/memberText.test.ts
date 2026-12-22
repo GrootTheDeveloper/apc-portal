@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 
 import type { TimelineItem } from '../members.types'
-import { spacedPhone, timelineText } from './memberText'
+import { timelineText } from './memberText'
 
 const year: Extract<TimelineItem, { kind: 'YEAR' }> = { kind: 'YEAR', year: 2026, department: 'Chuyên môn', title: null, joinedAt: null, attendance: null, led: 0, projects: [] }
 
@@ -26,9 +26,4 @@ describe('timelineText', () => {
     expect(timelineText({ kind: 'JOINED', at: '2025-10-09T00:00:00Z', submittedAt: null, interviewedAt: null }).text).toBe('')
     expect(timelineText({ kind: 'GUEST', at: '2025-09-20T05:00:00Z', events: ['Ngày hội CLB', 'Workshop Git'], count: 4 }).text).toBe('Đã đến Ngày hội CLB, Workshop Git và 2 buổi khác.')
   })
-})
-
-it('spacedPhone chỉ ngắt số di động đủ mười chữ số', () => {
-  expect(spacedPhone('0900000201')).toBe('0900 000 201')
-  expect(spacedPhone('+84 900')).toBe('+84 900')
 })

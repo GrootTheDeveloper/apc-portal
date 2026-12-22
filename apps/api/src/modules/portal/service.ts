@@ -95,7 +95,7 @@ export async function getProfile(userId: string) {
       },
     }),
     getRoles({ id: userId }),
-    memberProjects(userId),
+    memberProjects(userId, true),
     hasActiveConsent({ subjectType: 'USER', subjectId: userId, purpose: 'PUBLIC_NAME' }),
     db.storedFile.findMany({
       where: {
@@ -253,16 +253,20 @@ export async function getRoles(user: { id: string }) {
 }
 
 export async function getActivity(userId: string, query: PageQuery = { page: 1, pageSize: 20 }) {
-  const where = { userId }
+  // Buổi hủy rồi lấy lại đang là bản nháp: với thành viên coi như chưa có.
+  const where: Prisma.EventRegistrationWhereInput = { userId, event: { status: { not: 'DRAFT' } } }
   const [registrations, total] = await Promise.all([
     db.eventRegistration.findMany({
       where,
       include: {
+        user: { select: { departmentId: true } },
         event: {
           select: {
             id: true,
             title: true,
             slug: true,
+            audience: true,
+            departmentId: true,
             startAt: true,
             endAt: true,
             location: true,
@@ -272,12 +276,14 @@ export async function getActivity(userId: string, query: PageQuery = { page: 1, 
           },
         },
       },
-      orderBy: { registeredAt: 'desc' },
+      orderBy: [{ registeredAt: 'desc' }, { id: 'desc' }],
       ...pageArgs(query),
     }),
     db.eventRegistration.count({ where }),
   ])
 
+  // Buổi đã thu về nội bộ một ban khác thì chỉ còn tên và ngày.
+  const inScope = (r: (typeof registrations)[number]) => r.event.audience !== 'DEPARTMENT' || (r.event.departmentId !== null && r.event.departmentId === r.user?.departmentId)
   const items = registrations.map((r) => ({
     id: r.id,
     registrationCode: r.registrationCode,
@@ -291,9 +297,9 @@ export async function getActivity(userId: string, query: PageQuery = { page: 1, 
       slug: r.event.slug,
       startAt: r.event.startAt.toISOString(),
       endAt: r.event.endAt.toISOString(),
-      location: r.event.location,
+      location: inScope(r) ? r.event.location : null,
       isOnline: r.event.onlineUrl !== null,
-      onlineUrl: openMeetingUrl(r.event, r.status === 'REGISTERED'),
+      onlineUrl: openMeetingUrl(r.event, r.status === 'REGISTERED' && inScope(r)),
     },
   }))
 

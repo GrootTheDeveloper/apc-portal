@@ -1,4 +1,4 @@
-import { type FormEvent, type ReactNode, useState } from 'react'
+import { type FormEvent, type ReactNode, useRef, useState } from 'react'
 import { Link, useNavigate, useParams } from 'react-router-dom'
 
 import { AdminModal, ModalCloseButton } from '../../../../components/AdminModal'
@@ -32,10 +32,12 @@ export function AdminEventSummaryPage() {
       <AsyncState loading={loading} skeleton="record" error={error} empty={false} onRetry={reload}>
         {data &&
           id &&
-          (new Date(data.startAt) > new Date() ? (
+          (data.state === 'HELD' ? (
+            <SummaryContent key={id} id={id} summary={data} reload={reload} />
+          ) : data.state === 'UPCOMING' ? (
             <MascotState kind="empty" title="Buổi này chưa diễn ra" text="Khi buổi xong và bạn chốt điểm danh, số người tham dự, cảm nhận và góp ý sẽ có ở đây." />
           ) : (
-            <SummaryContent key={id} id={id} summary={data} reload={reload} />
+            <MascotState kind="empty" title="Buổi này đã hủy" text="Buổi không diễn ra nên không có gì để tổng kết." />
           ))}
       </AsyncState>
     </main>
@@ -142,7 +144,14 @@ const Tile = ({ className, value, children }: { className: string; value: ReactN
 
 function HandoverNote({ id, note: initial, editable }: { id: string; note: string; editable: boolean }) {
   const [note, setNote] = useState(initial)
-  const save = useAutoSave(note, (handoverNote) => api(`/admin/events/${id}/wrap-up`, { method: 'PATCH', body: { handoverNote } }))
+  // Các bản trang này biết: bản lưu chắc chắn đứng đầu, sau đó là những lần gửi chưa rõ đã tới nơi chưa. Bản đang lưu
+  // nằm ngoài số này thì người khác vừa viết, API từ chối (409) thay vì ghi đè.
+  const known = useRef([initial])
+  const save = useAutoSave(note, async (handoverNote) => {
+    known.current = [known.current[0]!, ...known.current.slice(1).slice(-8), handoverNote]
+    await api(`/admin/events/${id}/wrap-up`, { method: 'PATCH', body: { handoverNote, knownNotes: known.current } })
+    known.current = [handoverNote]
+  })
   return (
     <section className="rounded-[14px] bg-apc-gold-pale px-[18px] pb-4 pt-3.5">
       <div className="flex min-h-7 flex-wrap items-baseline justify-between gap-x-2.5">
@@ -322,7 +331,9 @@ function LinksDialog({ id, summary, onClose, onDone }: { id: string; summary: Ev
     errors.reset()
     setPending(true)
     try {
-      await api(`/admin/events/${id}/wrap-up`, { method: 'PATCH', body: { albumUrl: links.albumUrl.trim() || null, dossierUrl: links.dossierUrl.trim() || null } })
+      const next = { albumUrl: links.albumUrl.trim() || null, dossierUrl: links.dossierUrl.trim() || null }
+      // Chỉ gửi link vừa đổi, để không ghi đè link người khác mới dán.
+      await api(`/admin/events/${id}/wrap-up`, { method: 'PATCH', body: { ...(next.albumUrl !== summary.albumUrl && { albumUrl: next.albumUrl }), ...(next.dossierUrl !== summary.dossierUrl && { dossierUrl: next.dossierUrl }) } })
       onDone()
     } catch (caught) {
       errors.fail(caught)

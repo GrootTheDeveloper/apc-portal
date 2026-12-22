@@ -8,7 +8,7 @@ export const LEVELS: readonly { value: Level; label: string }[] = [
   { value: 'LOW', label: 'Ít tham gia' },
 ]
 
-export type Review = { level: Level; praise: string | null; praised: boolean; updatedAt: string }
+export type Review = { level: Level; praise: string | null; praised: boolean; updatedAt: string; /** đã có giấy khen đúng lý do đang ghi */ certified: boolean }
 export type Person = {
   id: string
   fullName: string
@@ -31,6 +31,7 @@ export type Reviews = {
   finalizedAt: string | null
   canEdit: boolean
   canFinalize: boolean
+  canCertify: boolean
   items: Person[]
 }
 

@@ -166,6 +166,8 @@ function Program({ event, who }: { event: EventDetail; who: string | null }) {
   )
 }
 
+const TAUGHT = ['Workshop', 'Training', 'Tech Talk']
+
 function Host({ event }: { event: EventDetail }) {
   const name = event.speaker ?? (event.departmentName && departmentText(event.departmentName))
   if (!name) return null
@@ -173,7 +175,7 @@ function Host({ event }: { event: EventDetail }) {
   return (
     <section className="mt-9 lg:mt-11">
       <h2 className={`${heading} mb-4 lg:mb-6`}>
-        Ai <span className="text-apc-red">đứng lớp</span>
+        Ai <span className="text-apc-red">{event.speaker || TAUGHT.includes(event.eventType) ? 'đứng lớp' : 'tổ chức'}</span>
       </h2>
       <div className="flex items-stretch gap-3.5 overflow-hidden rounded-[20px] bg-ink text-paper lg:gap-[22px]">
         <span aria-hidden className="flex w-[112px] shrink-0 items-end justify-center bg-apc-gold lg:w-[200px]">

@@ -95,11 +95,24 @@ export const toBody = (values: ApplyValues, questions: readonly Question[], cons
 /** Đơn đang điền dở. `key` chống gửi lặp đi cùng đơn, nên tải lại trang giữa lúc gửi cũng không ra hai đơn. */
 export type Draft = { key: string; part: 1 | 2; values: ApplyValues }
 
+/** Mã mời nằm sau dấu # của link, nên không đi theo địa chỉ trang tới máy chủ. */
+export const inviteTokenOf = (hash: string) => /^#([\w-]{22})$/.exec(hash)?.[1]
+
+export type Invite = { fullName: string; phoneNumber: string; department: { id: string; name: string } | null }
+
+/** Đơn điền sẵn phần người mời đã biết. Ban không còn trong đợt thì để bạn ấy tự chọn. */
+export const valuesFromInvite = ({ fullName, phoneNumber, department }: Invite, round: Pick<RecruitmentRound, 'departments'>): ApplyValues => ({
+  ...EMPTY,
+  applicantName: fullName,
+  phoneNumber,
+  department: department && round.departments.some(({ id }) => id === department.id) ? department.id : '',
+})
+
 const draftKey = (slug: string) => `apc-don-${slug}`
 
 /** Giữ trong sessionStorage: tải lại trang hay điện thoại tự tắt tab để mở Zalo vẫn còn chữ, đóng tab thì hết. */
-export function loadDraft(round: Pick<RecruitmentRound, 'slug' | 'departments' | 'allowUndecided'>): Draft {
-  const blank: Draft = { key: crypto.randomUUID(), part: 1, values: EMPTY }
+export function loadDraft(round: Pick<RecruitmentRound, 'slug' | 'departments' | 'allowUndecided'>, start = EMPTY): Draft {
+  const blank: Draft = { key: crypto.randomUUID(), part: 1, values: start }
   try {
     const saved = JSON.parse(sessionStorage.getItem(draftKey(round.slug)) ?? 'null') as Draft | null
     if (!saved) return blank

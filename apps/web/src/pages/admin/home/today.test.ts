@@ -45,6 +45,7 @@ describe('dòng việc', () => {
     expect(line({ ...request, count: 3 }).action?.to).toBe('/admin/data-requests')
     const post = { kind: 'POSTS', dueAt: null, first: { id: 'p1', title: 'Một ngày của ban' } } as const
     expect(line({ ...post, count: 1, names: ['Trịnh Mai Chi'] }, department)).toMatchObject({ title: '1 bài chờ bạn đọc lại', note: 'Mai Chi đã viết bài “Một ngày của ban”.', action: { to: '/admin/content/posts/p1' } })
+    expect(line({ ...post, count: 1, names: ['Trịnh Mai Chi'] }, { ...department, canPublish: true })).toMatchObject({ note: 'Mai Chi đã viết bài “Một ngày của ban”, khi bạn đăng thì bài sẽ được đưa lên web.', action: { label: 'Đọc và đăng' } })
     expect(line({ ...post, count: 2, names: ['Trịnh Mai Chi', 'Đào Khánh Vân'] })).toMatchObject({ note: 'Mai Chi và Khánh Vân viết', action: { to: '/admin/content/posts?view=review' } })
     const draft = { kind: 'EVENT_DRAFTS', dueAt: null, first: { id: 'e2', title: 'Hội xuân', startAt: '2027-01-20T01:00:00Z', requested: true } } as const
     expect(line({ ...draft, count: 1 })).toMatchObject({ note: 'Hội xuân đang chờ bạn duyệt', action: { to: '/admin/events/e2' } })

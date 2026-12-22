@@ -5,10 +5,14 @@ import { Button } from '../../../components/Button'
 import { Icon } from '../../../components/Icon'
 import { PasswordField } from '../../../components/PasswordField'
 import { useAuth } from '../../../hooks/useAuth'
-import { useFormErrors } from '../../../hooks/useFormErrors'
-import { api } from '../../../lib/api'
-import { authLinkClass, authTitleClass } from '../authClass'
-import { AuthScreen, FormAlert } from '../AuthScreen'
+import { useLogout } from '../../../layouts/useLogout'
+import { api, ApiError } from '../../../lib/api'
+import { type Me, RECOVERY_CODES_PATH } from '../../../lib/auth'
+import { authLinkClass, authTitleClass, logoutClass } from '../authClass'
+import { AuthScreen } from '../AuthScreen'
+import { Continue } from '../Continue'
+import { useAuthErrors } from '../useAuthErrors'
+import { useReturnTo } from '../useReturnTo'
 import { ClockHint, CodeHelp, CodeInput } from './CodeInput'
 import { RecoveryCodes } from './RecoveryCodes'
 
@@ -25,8 +29,10 @@ const PREPARE = [
  * Bốn bước nằm trong một trang vì khóa và mã dự phòng chỉ được giữ trong bộ nhớ; tải lại trang thì làm lại từ đầu.
  */
 export function SetupTwoFactorPage() {
-  const { user, logout } = useAuth()
-  const errors = useFormErrors()
+  const { user, refresh, setMe } = useAuth()
+  const { logout } = useLogout()
+  const returnTo = useReturnTo()
+  const errors = useAuthErrors()
   const [step, setStep] = useState<1 | 2 | 3 | 4>(1)
   const [password, setPassword] = useState('')
   const [setup, setSetup] = useState<Setup | null>(null)
@@ -34,6 +40,8 @@ export function SetupTwoFactorPage() {
   const [recoveryCodes, setRecoveryCodes] = useState<string[]>([])
   const [sending, setSending] = useState(false)
   const [copied, setCopied] = useState('')
+  /** máy chủ báo đã bật rồi */
+  const [already, setAlready] = useState(false)
   const title = useRef<HTMLHeadingElement>(null)
 
   // Sang bước mới thì về đầu trang và báo tên bước cho trình đọc màn hình; bước 3 con trỏ đã nằm sẵn ở ô mã.
@@ -43,8 +51,9 @@ export function SetupTwoFactorPage() {
     if (step !== 3) title.current?.focus({ preventScroll: true })
   }, [step])
 
-  // Đã bật rồi (mở lại link này, bật xong ở tab khác) hoặc vai không cần: route guard biết phải đi đâu.
-  if (step === 1 && user?.twoFactor !== 'setup') return <Navigate to="/portal" replace />
+  // Đã bật rồi (mở lại link này, bật xong ở tab khác) hoặc vai không cần nữa.
+  if (step !== 4 && user?.twoFactor !== 'setup')
+    return already ? <Navigate to={RECOVERY_CODES_PATH} state={{ returnTo, missed: true }} replace /> : <Continue returnTo={returnTo} />
 
   async function send(action: () => Promise<void>) {
     if (sending) return
@@ -55,6 +64,12 @@ export function SetupTwoFactorPage() {
     } catch (caught) {
       setCode('')
       errors.fail(caught)
+      if (caught instanceof ApiError && caught.status === 409) {
+        // Lần xác nhận trước đã xong mà câu trả lời bị mất trên đường, nên người dùng chưa thấy bộ mã dự phòng nào.
+        setAlready(true)
+        await refresh()
+        setStep(1)
+      }
     } finally {
       setSending(false)
     }
@@ -74,8 +89,9 @@ export function SetupTwoFactorPage() {
     event.preventDefault()
     if (code.length !== 6) return errors.reject({ code: ['Bạn nhập đủ 6 số nhé.'] })
     void send(async () => {
-      const result = await api<{ recoveryCodes: string[] }>('/auth/two-factor/confirm', { body: { code } })
+      const result = await api<{ recoveryCodes: string[]; me: Me }>('/auth/two-factor/confirm', { body: { code } })
       setRecoveryCodes(result.recoveryCodes)
+      setMe(result.me)
       setStep(4)
     })
   }
@@ -89,7 +105,6 @@ export function SetupTwoFactorPage() {
     }
   }
 
-  const alert = errors.message && Object.keys(errors.fields).length === 0 && <FormAlert message={errors.message} />
   const board = user?.privilegedRole !== 'TECH_ADMIN'
 
   return (
@@ -126,13 +141,13 @@ export function SetupTwoFactorPage() {
               onChange={setPassword}
               errors={errors.fields.password}
             />
-            {alert}
+            {errors.alert}
             <Button type="submit" className="w-full" disabled={sending}>
               {sending ? 'Đang kiểm tra…' : 'Đã cài xong, tiếp tục'}
             </Button>
           </form>
           <p className="mt-3 text-center">
-            <button type="button" onClick={() => void logout()} className="min-h-11 px-3 text-[15px] text-muted underline underline-offset-2 hover:text-ink">
+            <button type="button" onClick={logout} className={logoutClass}>
               Đăng xuất
             </button>
           </p>
@@ -178,7 +193,7 @@ export function SetupTwoFactorPage() {
           <form className="flex flex-col gap-5" onSubmit={confirm} {...errors.form} noValidate aria-busy={sending}>
             <CodeInput value={code} onChange={setCode} errors={errors.fields.code} />
             <CodeHelp />
-            {alert}
+            {errors.alert}
             <Button type="submit" className="w-full" disabled={sending}>
               {sending ? 'Đang kiểm tra…' : 'Xác nhận'}
             </Button>
@@ -197,7 +212,7 @@ export function SetupTwoFactorPage() {
           <h1 ref={title} tabIndex={-1} className={`${authTitleClass} text-[30px]`}>
             Lưu mã dự phòng
           </h1>
-          <RecoveryCodes codes={recoveryCodes} />
+          <RecoveryCodes codes={recoveryCodes} returnTo={returnTo} />
         </>
       )}
     </AuthScreen>

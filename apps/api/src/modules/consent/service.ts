@@ -46,6 +46,20 @@ export function recordConsent(tx: Prisma.TransactionClient, key: ConsentKey, ask
   })
 }
 
+/** Lời đồng ý xử lý đơn mà bạn ấy đã tự đánh dấu ở biểu mẫu ngoài: giữ ngày gốc, và ghi rõ không phải bản chính sách của web. */
+export function recordImportedConsents(tx: Prisma.TransactionClient, applications: readonly { id: string; submittedAt: Date }[]) {
+  return tx.consentRecord.createMany({
+    data: applications.map(({ id, submittedAt }) => ({
+      subjectType: 'APPLICATION' as const,
+      subjectId: id,
+      purpose: 'RECRUITMENT_PROCESSING' as const,
+      policyVersion: 'bieu-mau-ngoai',
+      grantedAt: submittedAt,
+      evidence: 'Đồng ý trong biểu mẫu Microsoft Forms, nhập từ tệp',
+    })),
+  })
+}
+
 /** Thu hồi đồng ý đúng đối tượng: ghi revokedAt cho các dòng còn hiệu lực, không xóa dòng. Trả số dòng đã thu hồi. */
 export async function revokeConsent(tx: Prisma.TransactionClient, key: ConsentKey) {
   const { count } = await tx.consentRecord.updateMany({

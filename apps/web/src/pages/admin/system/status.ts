@@ -151,7 +151,9 @@ const JOBS: Record<string, { label: string; icon: string }> = {
   'round-close': { label: 'Đóng đợt tuyển hết hạn', icon: 'event_busy' },
   'event-end': { label: 'Khép buổi đã qua', icon: 'event_available' },
   'role-expiry': { label: 'Rà vai hết hạn', icon: 'manage_accounts' },
+  'member-status': { label: 'Chuyển tạm nghỉ, ra trường đã hẹn', icon: 'event_repeat' },
   'export-cleanup': { label: 'Xóa tệp tải về quá hạn', icon: 'auto_delete' },
+  retention: { label: 'Dọn dữ liệu quá hạn', icon: 'auto_delete' },
   'retention-dry-run': { label: 'Đếm dữ liệu quá hạn', icon: 'manage_search' },
   'file-scan': { label: 'Quét lại tệp đang chờ', icon: 'shield' },
 }

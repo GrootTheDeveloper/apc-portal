@@ -17,6 +17,7 @@ import { useApi } from '../../../../hooks/useApi'
 import type { Page } from '../../../../lib/api'
 import { parseSchoolYear } from '../../../../lib/clubYear'
 import { shortName } from '../../accounts/accountTypes'
+import { phoneText } from '../../../portal/members/types'
 import { PeopleTabs } from '../PeopleTabs'
 import { alumniLine, type Badge, type ContactRow, type GroupKey, GROUPS, guestBadge, type OpenRound, partnerHelp, partnerLine, reachBadge, shortDay, visitText } from './contactText'
 import { InviteButton, ReachButton } from './ReachButton'
@@ -124,7 +125,7 @@ function GuestTable({ items, round, onInvited }: { items: readonly ContactRow[];
               <b className="block">{person.visits} buổi</b>
               {person.lastVisitAt && <span className="text-muted">gần nhất {shortDay(person.lastVisitAt)}</span>}
             </td>
-            <td className="whitespace-nowrap font-bold max-lg:hidden">{person.phoneNumber ?? <span className="font-normal text-muted">{person.doNotContact ? 'Đã cất đi' : 'Chưa có'}</span>}</td>
+            <td className="whitespace-nowrap font-bold max-lg:hidden">{person.phoneNumber ? phoneText(person.phoneNumber) : <span className="font-normal text-muted">{person.doNotContact ? 'Đã cất đi' : 'Chưa có'}</span>}</td>
             <td className="max-sm:hidden">
               <StateBadge badge={guestBadge(person)} />
             </td>

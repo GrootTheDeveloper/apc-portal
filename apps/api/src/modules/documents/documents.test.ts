@@ -274,6 +274,8 @@ describe('Cất, lấy lại, chỗ gắn và cựu thành viên', () => {
     expect(archived.statusCode).toBe(200)
     const saved = archived.json<Saved>()
     expect(saved.archivedBy?.fullName).toBe('Documents managerA')
+    const rename = { title: 'Đổi tên khi đang cất', category: 'Quy trình', departmentId: departmentOf('managerA'), scope: 'DEPARTMENT', updatedAt: saved.updatedAt }
+    expect((await call('PATCH', `/admin/documents/${created.id}`, 'managerA', rename)).statusCode).toBe(409)
     expect(new Date(saved.restoreUntil!).getTime() - new Date(saved.archivedAt!).getTime()).toBe(30 * 86_400_000)
 
     const old = await db.document.update({ where: { id: created.id }, data: { archivedAt: new Date(Date.now() - 31 * 86_400_000) } })
@@ -285,6 +287,20 @@ describe('Cất, lấy lại, chỗ gắn và cựu thành viên', () => {
     const restored = await call('POST', `/admin/documents/${created.id}/restore`, 'managerA', { updatedAt: fresh.updatedAt.toISOString() })
     expect(restored.statusCode).toBe(200)
     expect(restored.json<Saved>()).toMatchObject({ archivedAt: null, archivedBy: null, restoreUntil: null })
+  })
+
+  it('gửi thừa trường thì bỏ qua, bấm hai lần chỉ thêm một bản', async () => {
+    const created = (await create('managerA', 'thua-truong', { status: 'ARCHIVED', createdById: users.board.id, linkUrl: 'javascript:alert(1)' })).json<Saved>()
+    expect(await db.document.findUniqueOrThrow({ where: { id: created.id } })).toMatchObject({ status: 'ACTIVE', createdById: users.managerA.id, linkUrl: null })
+    const file = await makeFile(users.managerA.id, 'thua-truong-2')
+    const send = () => call('POST', `/admin/documents/${created.id}/versions`, 'managerA', { storedFileId: file.id, updatedAt: created.updatedAt })
+    const codes = (await Promise.all([send(), send()])).map((res) => res.statusCode)
+    expect(codes.sort()).toEqual([200, 409])
+    expect(await db.documentVersion.count({ where: { documentId: created.id } })).toBe(2)
+    // Tệp của người khác tải lên thì không gắn được.
+    const theirs = await makeFile(users.managerB.id, 'tep-ban-khac')
+    const { updatedAt } = await db.document.findUniqueOrThrow({ where: { id: created.id } })
+    expect((await call('POST', `/admin/documents/${created.id}/versions`, 'managerA', { storedFileId: theirs.id, updatedAt })).statusCode).toBe(422)
   })
 
   it('lưu lời ghi của bản mới và giữ nguyên quyền xem khi chỉ đổi tên', async () => {

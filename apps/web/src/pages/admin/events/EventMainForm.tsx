@@ -1,5 +1,6 @@
-import { type FormEvent, type ReactNode, useState } from 'react'
+import { type FormEvent, type ReactNode, useRef, useState } from 'react'
 
+import { ModalCloseButton } from '../../../components/AdminModal'
 import { Button } from '../../../components/Button'
 import { type ButtonVariant, pillClass } from '../../../components/buttonClass'
 import { FieldError } from '../../../components/FieldError'
@@ -8,10 +9,9 @@ import { Icon } from '../../../components/Icon'
 import { useFormErrors } from '../../../hooks/useFormErrors'
 import { useUnsaved } from '../../../hooks/useUnsaved'
 import { EVENT_TYPES } from '../../events/types'
-import { type EventFormValues, eventTimes, isContest, paperDeadline, validateEventForm } from './eventForm'
+import { changeTimes, type EventFormValues, eventTimes, isContest, OPTION_FIELDS, optionGroupOf, paperDeadline, showsEndDate, validateEventForm } from './eventForm'
 import { EventOptionsDialog } from './EventOptionsDialog'
-import { departmentText } from './eventText'
-import { DepartmentField, Optional } from './fields'
+import { DepartmentField, FormAlert, Optional } from './fields'
 import { AUDIENCE_LABELS, type EventAudience } from './types'
 import { useEventDepartments } from './useEventDepartments'
 
@@ -28,8 +28,10 @@ type Props = {
   initial: EventFormValues
   /** các nút ở chân hộp, nút đầu tiên cũng là việc của phím Enter */
   actions: (values: EventFormValues) => readonly EventFormAction[]
-  /** đứng trước các nút: nút thôi */
-  leave?: ReactNode
+  /** có nút Quay lại, khi hộp chứa form không phải trang riêng */
+  leave?: boolean
+  /** 409, người khác vừa lưu: đọc lại dữ liệu mới */
+  onReload?: () => Promise<void>
   /** quản lý ban sửa buổi thì không đổi được đối tượng */
   lockAudience?: boolean
   registeredCount?: number
@@ -38,11 +40,14 @@ type Props = {
 type TextKey = 'title' | 'date' | 'from' | 'to' | 'endDate' | 'location' | 'onlineUrl' | 'capacity' | 'description' | 'qualifierDate' | 'qualifierFrom' | 'qualifierTo'
 
 /** Bảy ô chính của một buổi, dùng cho cả tạo và sửa; phần còn lại nằm trong hộp Thêm tùy chọn. */
-export function EventForm({ initial, actions, leave, lockAudience = false, registeredCount = 0 }: Props) {
+export function EventForm({ initial, actions, leave = false, onReload, lockAudience = false, registeredCount = 0 }: Props) {
   const departments = useEventDepartments()
   const [values, setValues] = useState(initial)
   const [pending, setPending] = useState<string | null>(null)
+  const busy = useRef(false)
   const [showOptions, setShowOptions] = useState(false)
+  /** đã đụng vào ô Ngày kết thúc thì giữ ô đó, kể cả lúc đang gõ dở nên giá trị còn trống */
+  const [endDateTouched, setEndDateTouched] = useState(false)
   useUnsaved(pending === null && JSON.stringify(values) !== JSON.stringify(initial))
 
   const problems = validateEventForm(values, { requireDepartment: !departments.isBoard, registeredCount })
@@ -57,15 +62,17 @@ export function EventForm({ initial, actions, leave, lockAudience = false, regis
   }
 
   async function run(action: EventFormAction) {
-    if (pending) return
+    if (busy.current) return
     if (Object.keys(problems).length > 0) return errors.showAll()
     errors.reset()
+    busy.current = true
     setPending(action.key)
     try {
       await action.run(values)
     } catch (caught) {
       errors.fail(caught)
     } finally {
+      busy.current = false
       setPending(null)
     }
   }
@@ -78,9 +85,29 @@ export function EventForm({ initial, actions, leave, lockAudience = false, regis
     className: inputClass,
     'aria-invalid': !!errors.fields[name],
   })
+  /** Đổi lúc bắt đầu thì giờ có mặt và hạn nhận dời theo. */
+  const timeField = (key: 'date' | 'from' | 'to' | 'endDate', name: string) => ({
+    ...field(key, name),
+    onChange: (event: { target: { value: string } }) => {
+      const { value } = event.target
+      if (key === 'endDate') setEndDateTouched(true)
+      setValues((current) => changeTimes(initial, current, { [key]: value }))
+      // Ngày, giờ bắt đầu và giờ kết thúc cùng quyết định một khoảng: sửa một ô thì lỗi API ở ô kia cũng hết đúng.
+      errors.edited('startAt', 'endAt')
+    },
+  })
+
+  // Lỗi của ô không nằm trên form này thì hiện ở dòng Thêm tùy chọn.
+  const shown = [...(contest ? ['registrationClosesAt'] : []), ...(askDepartment ? ['departmentId'] : [])]
+  const detailed = new Set(Object.keys(errors.paths).map((path) => path.split('.')[0]))
+  const optionErrors = Object.fromEntries(
+    [...Object.entries(errors.fields).filter(([name]) => !detailed.has(name)), ...Object.entries(errors.paths)].filter(([name]) => optionGroupOf(name) && !shown.includes(name)),
+  )
+  const optionMessages = [...new Set(Object.values(optionErrors).flat())]
 
   const list = actions(values)
   const { startAt } = eventTimes(values)
+  const owner = departments.ownerText(values)
   const hasPartner = values.partnerName.trim() !== ''
   const deadline = paperDeadline({ audience: values.audience, startAt, hasPartner })
   const note = deadline?.overdue ? (
@@ -92,6 +119,14 @@ export function EventForm({ initial, actions, leave, lockAudience = false, regis
     'Thể lệ PDF đính kèm ở tab Thông tin'
   ) : (
     deadline && `Trường cần hồ sơ trước ${deadline.day}.`
+  )
+  const endDate = (showsEndDate(values) || endDateTouched) && (
+    <label className={`${labelClass} max-sm:col-span-2`}>
+      <span>
+        Ngày kết thúc <Optional>nếu khác ngày</Optional>
+      </span>
+      <input type="date" min={values.date} {...timeField('endDate', 'endAt')} />
+    </label>
   )
   const formats = <Formats value={values.format} onChange={(format) => set('format', format, 'onlineUrl', 'location')} />
 
@@ -107,11 +142,7 @@ export function EventForm({ initial, actions, leave, lockAudience = false, regis
         }}
       >
         <div className="grid gap-4 px-1 pb-4 sm:px-2">
-          {errors.message && (
-            <p role="alert" className="admin-note admin-note-red mb-0">
-              {errors.message}
-            </p>
-          )}
+          <FormAlert errors={errors} onReload={onReload && (() => void onReload().catch(errors.fail))} />
 
           <fieldset disabled={lockAudience}>
             <legend className="mb-1.5 font-extrabold">Buổi này dành cho ai</legend>
@@ -172,37 +203,30 @@ export function EventForm({ initial, actions, leave, lockAudience = false, regis
               />
               <TimeRow
                 label="Chung kết"
-                date={<input type="date" aria-label="Ngày chung kết" {...field('date', 'startAt')} />}
-                from={<input type="time" aria-label="Chung kết từ" {...field('from', 'startAt')} />}
-                to={<input type="time" aria-label="Chung kết đến" {...field('to', 'endAt')} />}
+                date={<input type="date" aria-label="Ngày chung kết" {...timeField('date', 'startAt')} />}
+                from={<input type="time" aria-label="Chung kết từ" {...timeField('from', 'startAt')} />}
+                to={<input type="time" aria-label="Chung kết đến" {...timeField('to', 'endAt')} />}
                 errors={[...(errors.fields.startAt ?? []), ...(errors.fields.endAt ?? [])]}
               />
+              {endDate}
             </div>
           ) : (
             <div className="grid grid-cols-2 items-start gap-x-2.5 gap-y-4 sm:grid-cols-[minmax(0,1.4fr)_minmax(0,1fr)_minmax(0,1fr)]">
               <label className={`${labelClass} max-sm:col-span-2`}>
                 Ngày
-                <input type="date" required {...field('date', 'startAt')} />
+                <input type="date" required {...timeField('date', 'startAt')} />
                 <FieldError messages={errors.fields.startAt} />
               </label>
               <label className={labelClass}>
                 Từ
-                <input type="time" required {...field('from', 'startAt')} />
+                <input type="time" required {...timeField('from', 'startAt')} />
               </label>
               <label className={labelClass}>
                 Đến
-                <input type="time" required {...field('to', 'endAt')} />
+                <input type="time" required {...timeField('to', 'endAt')} />
                 <FieldError messages={errors.fields.endAt} />
               </label>
-              {/* Chỉ hackathon, hoặc buổi đã lưu qua đêm, mới kéo sang ngày khác. */}
-              {(values.eventType === 'Hackathon' || initial.endDate) && (
-                <label className={`${labelClass} max-sm:col-span-2`}>
-                  <span>
-                    Ngày kết thúc <Optional>nếu khác ngày</Optional>
-                  </span>
-                  <input type="date" min={values.date} {...field('endDate', 'endAt')} />
-                </label>
-              )}
+              {endDate}
             </div>
           )}
 
@@ -255,20 +279,29 @@ export function EventForm({ initial, actions, leave, lockAudience = false, regis
             <FieldError messages={errors.fields.description} />
           </label>
 
-          <button type="button" aria-haspopup="dialog" className="flex min-h-12 w-full items-center gap-2.5 rounded-[10px] bg-soft px-3.5 py-2 text-left hover:bg-apc-blue-pale" onClick={() => setShowOptions(true)}>
-            <Icon name="tune" className="text-[20px] text-apc-blue" />
+          <button
+            type="button"
+            aria-haspopup="dialog"
+            aria-invalid={optionMessages.length > 0}
+            className={`flex min-h-12 w-full items-center gap-2.5 rounded-[10px] px-3.5 py-2 text-left ${optionMessages.length > 0 ? 'bg-apc-red-pale shadow-[inset_0_0_0_2px_#C23B22]' : 'bg-soft hover:bg-apc-blue-pale'}`}
+            onClick={() => setShowOptions(true)}
+          >
+            <Icon name="tune" className={`text-[20px] ${optionMessages.length > 0 ? 'text-apc-red-deep' : 'text-apc-blue'}`} />
             <b className="shrink-0">Thêm tùy chọn</b>
-            <span className="min-w-0 flex-1 text-[14.5px] text-muted sm:truncate">
-              {departmentText(departments.nameOf(values.departmentId))} phụ trách, {values.contactPoint ? `liên hệ ${values.contactPoint}` : 'chưa có người liên hệ'},{' '}
-              {values.coverImageUrl ? 'đã có ảnh bìa' : 'chưa có ảnh bìa'}
-            </span>
+            {optionMessages.length > 0 ? (
+              <span className="min-w-0 flex-1 text-[14.5px] font-bold text-apc-red-deep">{optionMessages.join(' ')}</span>
+            ) : (
+              <span className="min-w-0 flex-1 text-[14.5px] text-muted sm:truncate">
+                {[owner && `${owner} phụ trách`, values.contactPoint ? `liên hệ ${values.contactPoint}` : 'chưa có người liên hệ', values.coverImageUrl ? 'đã có ảnh bìa' : 'chưa có ảnh bìa'].filter(Boolean).join(', ')}
+              </span>
+            )}
             <Icon name="expand_more" className="text-[22px]" />
           </button>
         </div>
 
         <div className="admin-actions items-center">
           {note && <p className={`mr-auto flex min-w-0 flex-1 basis-[220px] items-center gap-2 text-[14.5px] max-sm:basis-full ${deadline?.overdue ? 'font-bold text-apc-red-deep' : 'text-muted'}`}>{note}</p>}
-          {leave}
+          {leave && <ModalCloseButton disabled={pending !== null}>Quay lại</ModalCloseButton>}
           {list.map((action, index) => (
             <Button key={action.key} type={index === 0 ? 'submit' : 'button'} variant={action.variant} disabled={pending !== null} onClick={index === 0 ? undefined : () => void run(action)}>
               {action.icon && <Icon name={action.icon} className="text-[20px]" />}
@@ -283,10 +316,11 @@ export function EventForm({ initial, actions, leave, lockAudience = false, regis
         <EventOptionsDialog
           values={values}
           departments={departments}
+          errors={optionErrors}
           onClose={() => setShowOptions(false)}
           onSave={(next) => {
             setValues(next)
-            errors.edited('departmentId', 'arriveAt', 'registrationClosesAt')
+            errors.edited(...OPTION_FIELDS)
             setShowOptions(false)
           }}
         />

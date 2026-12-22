@@ -37,7 +37,7 @@ export function PortalAnnouncementsListPage() {
 
   return (
     <main>
-      <Seo title="Thông báo nội bộ — APC Portal" robots="noindex, nofollow" path="/portal/announcements" />
+      <Seo title="Thông báo nội bộ" robots="noindex, nofollow" path="/portal/announcements" />
       <h1 className="portal-title">Thông báo nội bộ</h1>
       <AdminPanel>
         <AsyncState
@@ -67,7 +67,7 @@ export function PortalAnnouncementsListPage() {
                     <td>
                       <span className="admin-badge">{item.category}</span>
                     </td>
-                    <td className="whitespace-nowrap">{item.publishedAt ? formatDate(item.publishedAt) : '—'}</td>
+                    <td className="whitespace-nowrap">{item.publishedAt ? formatDate(item.publishedAt) : ''}</td>
                   </tr>
                 ))}
               </tbody>

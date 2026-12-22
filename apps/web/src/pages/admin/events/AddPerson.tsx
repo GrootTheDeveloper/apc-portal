@@ -41,6 +41,8 @@ export function PeopleResults({ eventId, q, mode, disabled = false, onAdded, onN
   const [pending, setPending] = useState<string | null>(null)
   const [failure, setFailure] = useState<string | null>(null)
   const people = data?.items ?? []
+  /** Đã giữ chỗ mà chưa ghi có mặt thì bấm được: máy này chưa kịp thấy bạn ấy, hoặc buổi khỏi giữ chỗ đã chốt. */
+  const canAdd = ({ listed, userId, attendanceStatus }: FoundPerson) => !listed || (mode !== 'seat' && userId !== null && attendanceStatus !== 'PRESENT')
 
   async function add(person: FoundPerson) {
     if (onPick) return onPick(person)
@@ -67,7 +69,7 @@ export function PeopleResults({ eventId, q, mode, disabled = false, onAdded, onN
                 <b className="block">{person.fullName}</b>
                 <span className="text-[14.5px] text-muted">{person.userId ? (person.department ? departmentText(person.department) : 'Thành viên') : 'Khách'}</span>
               </p>
-              {person.listed ? (
+              {!canAdd(person) ? (
                 <span className="admin-badge">{mode === 'seat' ? 'Đã giữ chỗ' : ATTENDANCE_LABELS[person.attendanceStatus ?? 'NOT_MARKED']}</span>
               ) : (
                 <Button type="button" variant="blue" disabled={disabled || pending !== null} onClick={() => void add(person)}>

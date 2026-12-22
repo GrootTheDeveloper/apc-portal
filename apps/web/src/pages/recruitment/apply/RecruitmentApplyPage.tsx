@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { useMemo, useState } from 'react'
 import { Link, useLocation, useParams } from 'react-router-dom'
 
 import { AsyncState } from '../../../components/AsyncState'
@@ -17,6 +17,7 @@ import { roundPhase } from '../roundPhase'
 import type { RecruitmentRound } from '../types'
 import { ApplyDone, type ApplyReceipt } from './ApplyDone'
 import { ApplyForm } from './ApplyForm'
+import { type Invite, inviteTokenOf } from './applyData'
 import { ApplyFrame } from './ApplyFrame'
 
 /** Nộp đơn vào CLB (FLOW-04). Nộp xong thì biên nhận nằm trong `state` của trang, không nằm trên URL. */
@@ -66,9 +67,27 @@ export function RecruitmentApplyPage() {
 function RoundScreen({ round }: { round: RecruitmentRound }) {
   // Xét một lần lúc mở trang: đợt hết giờ khi đang điền thì chữ vẫn còn, máy chủ báo lý do lúc gửi.
   const [phase] = useState(() => roundPhase(round))
-  if (phase === 'open') return <ApplyForm round={round} />
+  if (phase === 'open') return <OpenRound round={round} />
   if (phase === 'upcoming') return <RemindScreen opensAt={round.opensAt} />
   return <ClosedScreen closesAt={round.closesAt} />
+}
+
+/** Mở từ link mời thì hỏi máy chủ phần điền sẵn trước, rồi mới hiện đơn. */
+function OpenRound({ round }: { round: RecruitmentRound }) {
+  const { hash } = useLocation()
+  const token = inviteTokenOf(hash)
+  const options = useMemo(() => ({ method: 'POST' as const, body: { token } }), [token])
+  const { data, error, loading, reload } = useApi<Invite>(token ? '/public/recruitment-invites/lookup' : null, options)
+  if (!token) return <ApplyForm key="thuong" round={round} />
+  if (data) return <ApplyForm key={token} round={round} invite={{ ...data, token }} />
+  if (error?.status === 404) return <ApplyForm key={token} round={round} deadInvite={error.message} />
+  return (
+    <ApplyFrame>
+      <AsyncState loading={loading} skeleton="record" error={error} empty={false} onRetry={reload}>
+        {null}
+      </AsyncState>
+    </ApplyFrame>
+  )
 }
 
 function ClosedScreen({ closesAt }: { closesAt: string }) {

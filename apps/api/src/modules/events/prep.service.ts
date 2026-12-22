@@ -6,7 +6,7 @@ import type { Prisma, TaskAuto } from '../../db/generated/client.js'
 import { conflict, notFound } from '../../lib/errors.js'
 import { vnDay } from '../../lib/vnTime.js'
 import { AUDIT_ACTIONS, audit, type AuditActionName, AuditCategory, AuditResult } from '../audit/service.js'
-import { type AuthUser, canAccessDepartment, currentUser, departmentScope, hasRole } from '../auth/rbac.js'
+import { type AuthUser, canAccessDepartment, currentUser, departmentScope } from '../auth/rbac.js'
 import { sendStoredFile } from '../files/service.js'
 import type { FileStorage } from '../files/storage.js'
 import { notify } from '../notices/notify.js'
@@ -29,7 +29,7 @@ export async function lockEditableEvent(tx: Prisma.TransactionClient, id: string
   await tx.$queryRaw`SELECT id FROM events WHERE id = ${id} FOR UPDATE`
   const event = await tx.event.findUnique({
     where: { id },
-    select: { title: true, status: true, startAt: true, endAt: true, partner: true, departmentId: true, updatedAt: true },
+    select: { title: true, status: true, startAt: true, endAt: true, postponedAt: true, cancelledAt: true, partner: true, departmentId: true, handoverNote: true, updatedAt: true },
   })
   if (!event) throw notFound('Không tìm thấy sự kiện.')
   if (!isEditableStatus(event.status)) throw conflict(`Buổi này đã ${event.status === 'CANCELLED' ? 'hủy' : 'lưu trữ'} nên phần này không sửa được nữa.`)
@@ -45,15 +45,12 @@ async function assertInClub(tx: Prisma.TransactionClient, id: string, field: str
 
 // ─── Đọc ────────────────────────────────────────────────────────────────────
 
-/** Buổi khác mà người gọi được xem số liệu và lời dặn: buổi ban mình quản lý, và buổi không phải nội bộ của ban khác. */
-const readableBy = (user: AuthUser): Prisma.EventWhereInput => (hasRole(user, 'BOARD') ? {} : { OR: [departmentScope(user), { audience: { not: 'DEPARTMENT' } }] })
-
-/** Buổi gần nhất giống buổi này: cùng chuỗi, rồi trùng tên, rồi cùng loại. */
+/** Buổi gần nhất giống buổi này: cùng chuỗi, rồi trùng tên, rồi cùng loại. Số người và lời dặn chỉ lấy từ buổi người gọi quản lý được. */
 async function findPrevious(user: AuthUser, event: { id: string; title: string; seriesName: string | null; eventType: string; startAt: Date }) {
   const rows = await db.event.findMany({
     where: {
       AND: [
-        readableBy(user),
+        departmentScope(user),
         { OR: [{ title: event.title }, { eventType: event.eventType }, ...(event.seriesName ? [{ seriesName: event.seriesName }] : [])] },
       ],
       id: { not: event.id },
@@ -78,7 +75,7 @@ async function findPrevious(user: AuthUser, event: { id: string; title: string; 
 /** Lời dặn mới nhất của buổi cùng kiểu, hiện khi chép việc từ mẫu. */
 const findAdvice = (user: AuthUser, event: { id: string; startAt: Date }, contest: boolean) =>
   db.event.findFirst({
-    where: { AND: [readableBy(user)], id: { not: event.id }, startAt: { lt: event.startAt }, handoverNote: { not: null }, eventType: contest ? CONTEST_TYPE : { not: CONTEST_TYPE } },
+    where: { ...departmentScope(user), id: { not: event.id }, startAt: { lt: event.startAt }, handoverNote: { not: null }, eventType: contest ? CONTEST_TYPE : { not: CONTEST_TYPE } },
     orderBy: [{ startAt: 'desc' }, { id: 'desc' }],
     select: { title: true, handoverNote: true },
   })
@@ -137,9 +134,11 @@ export async function getPrep(request: FastifyRequest, id: string) {
     SUBMIT_REPORT: report?.statusDate ?? null,
   }
   const now = new Date()
+  const editable = isEditableStatus(event.status)
   const tasks = event.tasks.map(({ assignee, auto, ...task }) => {
     const doneAt = auto ? autoDoneAt[auto] : task.doneAt
-    const late = !doneAt && task.dueAt !== null && task.dueAt < now
+    // Buổi đã hủy hay lưu trữ thì không còn việc nào trễ để nhắc.
+    const late = editable && !doneAt && task.dueAt !== null && task.dueAt < now
     // Số Zalo chỉ để nhắc việc trễ, và chỉ của người trong ban mình quản lý hoặc người đã cho xem.
     const phone = late && assignee && (assignee.showZalo || canAccessDepartment(user, assignee.departmentId)) ? assignee.phoneNumber : null
     return { ...task, auto, doneAt, late, assignee: assignee && { id: assignee.id, fullName: assignee.fullName, avatarUrl: assignee.avatarUrl, phone } }
@@ -155,7 +154,7 @@ export async function getPrep(request: FastifyRequest, id: string) {
     endAt: event.endAt,
     hasPartner: event.partner !== null,
     clubRole: event.clubRole,
-    editable: isEditableStatus(event.status),
+    editable,
     tasks,
     organizers: event.organizers.map(({ user: person, ...row }) => ({ ...row, ...person })),
     papers: event.papers.map(({ storedFile, ...paper }) => ({ ...paper, fileName: storedFile?.scanStatus === 'CLEAN' ? storedFile.originalName : null })),
@@ -204,13 +203,14 @@ export async function createEventTask(request: FastifyRequest, eventId: string, 
   const user = currentUser(request)
   const input = taskFields.parse(rawBody)
   const assigneeId = input.assigneeId ?? null
+  const data = { eventId, title: input.title, phase: input.phase, dueAt: input.dueAt ?? null, assigneeId, createdById: user.id }
   return db.$transaction(async (tx) => {
     await lockEditableEvent(tx, eventId)
+    // Bấm hai lần, hay gửi lại sau khi rớt mạng: việc y hệt còn đang mở thì dùng luôn.
+    const same = await tx.departmentTask.findFirst({ where: { ...data, auto: null, doneAt: null, archivedAt: null }, select: { id: true } })
+    if (same) return same
     if (assigneeId) await assertInClub(tx, assigneeId, 'assigneeId')
-    const { id } = await tx.departmentTask.create({
-      data: { eventId, title: input.title, phase: input.phase, dueAt: input.dueAt ?? null, assigneeId, createdById: user.id },
-      select: { id: true },
-    })
+    const { id } = await tx.departmentTask.create({ data, select: { id: true } })
     await notify(tx, { type: 'TASK_ASSIGNED', refId: id, userIds: [assigneeId], actorId: user.id })
     await auditTask(request, tx, AUDIT_ACTIONS.DEPARTMENT_TASK_CREATE, id, { eventId })
     return { id }

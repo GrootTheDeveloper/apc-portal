@@ -20,6 +20,8 @@ export function shiftYears(value: Date, years: number) {
   return moved
 }
 
+const graduated = { action: 'GRADUATE', appliedAt: { not: null } } satisfies Prisma.MemberStatusChangeWhereInput
+
 /** Điều kiện hết hạn của từng nhóm trong bảng lưu giữ (PRD §10.5), bỏ qua dòng đã ẩn danh và người đã cho giữ liên hệ. */
 async function expiredWhere(now: Date, client: Prisma.TransactionClient) {
   const yearAgo = shiftYears(now, -1)
@@ -34,6 +36,14 @@ async function expiredWhere(now: Date, client: Prisma.TransactionClient) {
     acceptedApplications: { status: 'ACCEPTED', ...applications },
     guestRegistrations: { id, event: { endAt: { lte: yearAgo } }, ...guestNotErased },
     inactiveAccounts: { id, status: 'INACTIVE', deactivatedAt: { lte: yearAgo }, OR: [{ contactEmail: { not: null } }, { phoneNumber: { not: null } }] },
+    // Cựu thành viên còn tài khoản: tính từ ngày ra trường, cùng mốc với `clearExpiredContacts` (members).
+    alumni: {
+      id,
+      memberStatus: 'ALUMNI',
+      status: { not: 'INACTIVE' },
+      statusChanges: { some: { ...graduated, effectiveAt: { lte: yearAgo } } },
+      OR: [{ contactEmail: { not: null } }, { phoneNumber: { not: null } }],
+    },
     // Người được mời mà không nộp đơn: hết hạn lời mời là hết lý do giữ tên và số.
     unusedInvites: { applicationId: null, expiresAt: { lte: now }, phoneNumber: { not: '' } },
   } satisfies {
@@ -41,6 +51,7 @@ async function expiredWhere(now: Date, client: Prisma.TransactionClient) {
     acceptedApplications: Prisma.MembershipApplicationWhereInput
     guestRegistrations: Prisma.EventRegistrationWhereInput
     inactiveAccounts: Prisma.UserWhereInput
+    alumni: Prisma.UserWhereInput
     unusedInvites: Prisma.RecruitmentInviteWhereInput
   }
 }
@@ -65,14 +76,17 @@ export async function findExpired(now: Date, client: Prisma.TransactionClient = 
 
 /**
  * Những nhóm sẽ hết hạn trong 30 ngày tới hoặc đã hết hạn mà còn đó, gần nhất trước. Gộp theo đợt và theo buổi, chỉ nêu tên
- * người đã rời CLB vì Ban Chủ nhiệm cần biết hỏi ai.
+ * người đã rời CLB hoặc ra trường vì Ban Chủ nhiệm cần biết hỏi ai.
  */
 export async function listExpiring(now = new Date(), client: Prisma.TransactionClient = db) {
   const where = await expiredWhere(new Date(now.getTime() + SOON_DAYS * DAY), client)
   const [applications, guests, former] = await Promise.all([
     client.membershipApplication.groupBy({ by: ['recruitmentRoundId'], where: { OR: [where.unsuccessfulApplications, where.acceptedApplications] }, _count: true }),
     client.eventRegistration.groupBy({ by: ['eventId'], where: where.guestRegistrations, _count: true }),
-    client.user.findMany({ where: where.inactiveAccounts, select: { id: true, fullName: true, deactivatedAt: true } }),
+    client.user.findMany({
+      where: { OR: [where.inactiveAccounts, where.alumni] },
+      select: { id: true, fullName: true, status: true, deactivatedAt: true, statusChanges: { where: graduated, orderBy: { effectiveAt: 'asc' }, take: 1, select: { effectiveAt: true } } },
+    }),
   ])
   const [rounds, events] = await Promise.all([
     client.recruitmentRound.findMany({ where: { id: { in: applications.map((row) => row.recruitmentRoundId) } }, select: { id: true, title: true, closesAt: true } }),
@@ -81,7 +95,13 @@ export async function listExpiring(now = new Date(), client: Prisma.TransactionC
   return [
     ...rounds.map(({ id, title, closesAt }) => ({ kind: 'APPLICATIONS' as const, id, title, count: applications.find((row) => row.recruitmentRoundId === id)!._count, expiresAt: shiftYears(closesAt, 1) })),
     ...events.map(({ id, title, endAt }) => ({ kind: 'GUESTS' as const, id, title, count: guests.find((row) => row.eventId === id)!._count, expiresAt: shiftYears(endAt, 1) })),
-    ...former.map(({ id, fullName, deactivatedAt }) => ({ kind: 'FORMER_MEMBER' as const, id, title: fullName, count: 1, expiresAt: shiftYears(deactivatedAt!, 1) })),
+    ...former.map(({ id, fullName, status, deactivatedAt, statusChanges }) => ({
+      kind: 'FORMER_MEMBER' as const,
+      id,
+      title: fullName,
+      count: 1,
+      expiresAt: shiftYears(status === 'INACTIVE' ? deactivatedAt! : statusChanges[0]!.effectiveAt, 1),
+    })),
   ].sort((a, b) => a.expiresAt.getTime() - b.expiresAt.getTime() || a.id.localeCompare(b.id))
 }
 

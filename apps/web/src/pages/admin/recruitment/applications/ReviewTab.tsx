@@ -9,21 +9,27 @@ import { FilterSelect } from '../../../../components/FilterSelect'
 import { Icon } from '../../../../components/Icon'
 import { SearchField } from '../../../../components/SearchField'
 import { SelectBar } from '../../../../components/SelectBar'
+import { useApi } from '../../../../hooks/useApi'
 import { useAuth } from '../../../../hooks/useAuth'
 import { useSelection } from '../../../../hooks/useSelection'
 import { useToast } from '../../../../hooks/useToast'
 import { api, ApiError } from '../../../../lib/api'
 import { hasRole } from '../../../../lib/auth'
+import type { RecruitmentInvite } from '../../../recruitment/types'
 import { applicationSummary, columnLinkClass, columnOf, type ColumnKey, COLUMNS, dayLabel, departmentLabel, matches } from '../board'
 import { DecisionDialog } from '../DecisionDialog'
+import { ImportDialog } from '../import/ImportDialog'
+import { InviteDialog } from '../InviteDialog'
+import { invitableDepartments, isAccepting } from '../inviteText'
+import { OldRoundDialog } from '../OldRoundDialog'
 import { roundDialogLink } from '../questions'
 import { RecruitmentHead } from '../RecruitmentHead'
 import { recruitmentPath, type RecruitmentTabProps } from '../recruitmentPath'
 import { ScheduleDialog } from '../ScheduleDialog'
-import { ApplicationCard, Column } from './ReviewColumn'
+import { ApplicationCard, Column, InviteCard } from './ReviewColumn'
 import { RoundStrip } from './RoundStrip'
 
-type Dialog = 'schedule' | 'reject' | 'decide' | 'withdrawn'
+type Dialog = 'schedule' | 'reject' | 'decide' | 'withdrawn' | 'import' | 'invite' | 'old'
 
 /** Tab Xét đơn: đơn của đợt chia bốn cột theo bước đang ở. */
 export function ReviewTab({ round, list, reload }: RecruitmentTabProps) {
@@ -32,19 +38,23 @@ export function ReviewTab({ round, list, reload }: RecruitmentTabProps) {
   const [params, setParams] = useSearchParams()
   const [query, setQuery] = useState('')
   const [picked, setPicked] = useState<ColumnKey | null>(null)
-  const [dialog, setDialog] = useState<Dialog | null>(null)
+  const [dialog, setDialog] = useState<Dialog | null>(round.importedStats ? 'old' : null)
+  const [openInvite, setOpenInvite] = useState<RecruitmentInvite>()
   const [exportError, setExportError] = useState<string | null>(null)
   const isBoard = hasRole(user, 'BOARD')
+  const invites = useApi<{ items: RecruitmentInvite[] }>(round.status === 'OPEN' ? `/admin/recruitment/${round.id}/invites` : null)
   const departmentId = list.wholeRound ? (params.get('dept') ?? '') : ''
   const filtered = query !== '' || departmentId !== ''
 
   const found = list.items.filter((item) => (!departmentId || item.desiredDepartmentId === departmentId) && matches(item, query))
-  const columns = COLUMNS.map((column) => ({ ...column, items: found.filter((item) => columnOf(item) === column.key) }))
+  // Bạn được mời mà chưa điền đơn đứng đầu cột Phỏng vấn.
+  const invited = (invites.data?.items ?? []).filter((item) => (!departmentId || item.department?.id === departmentId) && matches({ applicantName: item.fullName, studentId: '' }, query))
+  const columns = COLUMNS.map((column) => ({ ...column, items: found.filter((item) => columnOf(item) === column.key), invited: column.key === 'interview' ? invited : [] }))
   const onBoard = columns.flatMap(({ items }) => items)
-  const accepted = list.items.filter((item) => columnOf(item) === 'accepted').length
+  const accepted = list.total === 0 && round.importedStats ? round.importedStats.accepted : list.items.filter((item) => columnOf(item) === 'accepted').length
   const withdrawn = list.items.filter((item) => item.status === 'WITHDRAWN')
   // Điện thoại chỉ hiện một cột.
-  const current = columns.find(({ key }) => key === picked) ?? columns.find(({ items }) => items.length > 0) ?? columns[0]!
+  const current = columns.find(({ key }) => key === picked) ?? columns.find((column) => column.items.length + column.invited.length > 0) ?? columns[0]!
 
   // Chốt kết quả là việc của Ban Chủ nhiệm, nên người khác không cần đánh dấu ở cột Phỏng vấn.
   const canSelect = (key: ColumnKey) => key === 'new' || key === 'reviewing' || (key === 'interview' && isBoard)
@@ -57,6 +67,14 @@ export function ReviewTab({ round, list, reload }: RecruitmentTabProps) {
   function done(failed: string[]) {
     selection.set(failed)
     reload()
+  }
+  function reloadAll() {
+    invites.reload()
+    reload()
+  }
+  function invite(item?: RecruitmentInvite) {
+    setOpenInvite(item)
+    setDialog('invite')
   }
 
   async function download() {
@@ -75,29 +93,46 @@ export function ReviewTab({ round, list, reload }: RecruitmentTabProps) {
     }
   }
 
+  const accepting = isAccepting(round)
+  const canInvite = accepting && invitableDepartments(round, user, list.wholeRound).length > 0
   const actions: ActionItem[] = [
+    ...(isBoard && round.importedStats ? [{ label: 'Xem số liệu đợt cũ', icon: 'bar_chart', onClick: () => setDialog('old') }] : []),
+    ...(isBoard && round.status !== 'ARCHIVED' ? [{ label: 'Nhập đơn từ tệp', icon: 'upload_file', onClick: () => setDialog('import') }] : []),
     { label: 'Tải danh sách', icon: 'download', onClick: () => void download() },
     ...(withdrawn.length > 0 ? [{ label: `Đơn đã rút (${withdrawn.length})`, icon: 'undo', onClick: () => setDialog('withdrawn') }] : []),
     ...(isBoard ? [{ label: 'Sửa câu hỏi', icon: 'quiz', to: `/admin/recruitment/${round.id}/questions` }] : []),
+    ...(isBoard && accepting ? [{ label: 'Nhắn các bạn đang chờ', icon: 'hourglass_top', to: roundDialogLink(round.id, 'waiting', params) }] : []),
     ...(isBoard && round.status !== 'OPEN' ? [{ label: 'Mở đợt tuyển mới', icon: 'add', to: roundDialogLink('new', null, params) }] : []),
   ]
-  const menu = <ActionMenu compact label="Việc khác với đợt tuyển" items={actions} />
+  const menu = (items: ActionItem[]) => <ActionMenu compact label="Việc khác với đợt tuyển" items={items} />
   const moveProps = { roundId: round.id, applications: chosen, onDone: done, onClose: () => setDialog(null), onReload: reload }
 
   return (
     <>
-      <RecruitmentHead extra={menu} />
+      <RecruitmentHead
+        extra={
+          <>
+            {menu(actions)}
+            {canInvite && (
+              <Button variant="outline" onClick={() => invite()}>
+                <Icon name="person_add" className="text-[20px]" />
+                Mời phỏng vấn
+              </Button>
+            )}
+          </>
+        }
+      />
       <div className="mb-3 flex items-center gap-2 md:hidden">
         <div className="min-w-0 flex-1 [&_label]:w-full [&_select]:flex-1">
           <FilterSelect label="Bước của đơn" value={current.key} onChange={(key) => setPicked(key as ColumnKey)}>
-            {columns.map(({ key, label, items }) => (
-              <option key={key} value={key}>
-                {label} {items.length}
+            {columns.map((column) => (
+              <option key={column.key} value={column.key}>
+                {column.label} {column.items.length + column.invited.length}
               </option>
             ))}
           </FilterSelect>
         </div>
-        {menu}
+        {menu(canInvite ? [{ label: 'Mời phỏng vấn', icon: 'person_add', onClick: () => invite() }, ...actions] : actions)}
       </div>
       <RoundStrip round={round} accepted={accepted} wholeRound={list.wholeRound} canEdit={isBoard} />
       <div className="list-head-row mb-3 max-md:!hidden">
@@ -135,13 +170,13 @@ export function ReviewTab({ round, list, reload }: RecruitmentTabProps) {
 
       <AsyncState
         loading={false}
-        empty={onBoard.length === 0 && (filtered || list.total === 0)}
+        empty={onBoard.length + invited.length === 0 && (filtered || list.total === 0)}
         filtered={filtered}
         emptyText={query ? `Không thấy đơn nào khớp “${query}”` : departmentId ? 'Ban này chưa có đơn nào' : 'Đợt này chưa có đơn nào'}
-        emptyNote={filtered ? 'Bạn thử tên khác hoặc xem mọi ban nhé.' : round.status === 'OPEN' ? 'Bạn chép link nộp đơn rồi gửi cho các bạn sinh viên nhé.' : undefined}
+        emptyNote={filtered ? 'Bạn thử tên khác hoặc xem mọi ban nhé.' : round.importedStats ? 'Đợt này nhập tay theo báo cáo năm, web chỉ giữ số liệu.' : round.status === 'OPEN' ? 'Bạn chép link nộp đơn rồi gửi cho các bạn sinh viên nhé.' : undefined}
       >
         <div className="grid items-start gap-3 md:grid-cols-2 lg:grid-cols-4">
-          {columns.map(({ key, label, edge, items }) => (
+          {columns.map(({ key, label, edge, items, invited: waiting }) => (
             <Column
               key={key}
               label={label}
@@ -155,17 +190,20 @@ export function ReviewTab({ round, list, reload }: RecruitmentTabProps) {
                 )
               }
             >
-              {items.map((item) => (
-                <ApplicationCard
-                  key={item.id}
-                  roundId={round.id}
-                  item={item}
-                  siblings={items.map(({ id }) => id)}
-                  viewerId={user?.id}
-                  selected={selection.has(item.id)}
-                  onToggle={canSelect(key) ? () => selection.toggle(item.id) : undefined}
-                />
-              ))}
+              {[
+                ...waiting.map((item) => <InviteCard key={item.id} invite={item} onOpen={() => invite(item)} />),
+                ...items.map((item) => (
+                  <ApplicationCard
+                    key={item.id}
+                    roundId={round.id}
+                    item={item}
+                    siblings={items.map(({ id }) => id)}
+                    viewerId={user?.id}
+                    selected={selection.has(item.id)}
+                    onToggle={canSelect(key) ? () => selection.toggle(item.id) : undefined}
+                  />
+                )),
+              ]}
             </Column>
           ))}
         </div>
@@ -199,6 +237,18 @@ export function ReviewTab({ round, list, reload }: RecruitmentTabProps) {
         </SelectBar>
       )}
 
+      {dialog === 'import' && (
+        <ImportDialog
+          roundId={round.id}
+          onImported={() => {
+            setPicked('new')
+            reload()
+          }}
+          onClose={() => setDialog(null)}
+        />
+      )}
+      {dialog === 'invite' && <InviteDialog round={round} wholeRound={list.wholeRound} invite={openInvite} onChanged={reloadAll} onClose={() => setDialog(null)} />}
+      {dialog === 'old' && round.importedStats && <OldRoundDialog round={round} stats={round.importedStats} hasApplications={list.total > 0} onClose={() => setDialog(null)} />}
       {dialog === 'schedule' && <ScheduleDialog {...moveProps} />}
       {(dialog === 'reject' || dialog === 'decide') && (
         <DecisionDialog

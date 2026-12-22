@@ -1,6 +1,7 @@
 import type { ApplicationStatus } from '../../../recruitment/types'
 import { formatDayMonth, formatTime, vnParts } from '../../../../lib/format'
 import { givenName } from '../../accounts/accountTypes'
+import { phoneText } from '../../../portal/members/types'
 
 export type ContactGroup = 'ALUMNI' | 'GUEST' | 'PARTNER'
 export type PartnerKind = 'SPEAKER' | 'SCHOOL' | 'OUTSIDE'
@@ -54,7 +55,7 @@ export type ContactDetail = ContactRow & {
   recent: RecentItem[]
   openRound: OpenRound
   /** lần gộp gần nhất còn tách lại được */
-  merged: { fullName: string; until: string } | null
+  merged: { id: string; fullName: string; until: string } | null
   certificateCode: string | null
 }
 
@@ -234,8 +235,8 @@ const LIST = new Intl.ListFormat('vi')
 
 /** Câu nói vì sao hai hồ sơ có vẻ là một người; không giống ở đâu thì null. */
 export function sameText({ a, same }: Pick<Comparison, 'a' | 'same'>): string | null {
-  const shared = [same.phone && `số Zalo${a.phoneNumber ? ` ${a.phoneNumber}` : ''}`, same.studentId && `MSSV${a.studentId ? ` ${a.studentId}` : ''}`].filter((item): item is string => !!item)
+  const shared = [same.phone && `số Zalo${a.phoneNumber ? ` ${phoneText(a.phoneNumber)}` : ''}`, same.studentId && `MSSV${a.studentId ? ` ${a.studentId}` : ''}`].filter((item): item is string => !!item)
   if (shared.length === 0) return same.name ? 'Hai hồ sơ này có tên gần giống nhau.' : null
-  return `Hai hồ sơ này có chung ${LIST.format(shared)}${same.name ? ' và tên cũng gần giống nhau' : ''}.`
+  return `Hai hồ sơ này có chung ${same.name ? `${shared.join(', ')} và tên cũng gần giống nhau` : LIST.format(shared)}.`
 }
 

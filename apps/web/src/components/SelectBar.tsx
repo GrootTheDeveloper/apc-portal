@@ -8,7 +8,7 @@ export function SelectBar({ label, onClear, children }: { label: string; onClear
     <section aria-label="Việc với các dòng đang chọn" className="select-bar">
       <p role="status">{label}</p>
       {children}
-      <Button type="button" variant="text" onClick={onClear}>
+      <Button type="button" variant="outline" onClick={onClear}>
         Bỏ chọn
       </Button>
     </section>

@@ -133,7 +133,7 @@ export function ContactForm({ group = 'PARTNER', person, onSaved, onBack, onRelo
         </div>
       )}
       <div className="grid gap-3.5 px-2 pb-4">
-        {hasAccount ? <p className="admin-note !mb-0">Bạn ấy có tài khoản, nên tên, số Zalo và email được sửa ở hồ sơ của bạn ấy.</p> : text('fullName', 'Họ tên hoặc tên đơn vị')}
+        {hasAccount ? <p className="admin-note !mb-0">Bạn ấy có tài khoản, nên tên, khóa, số Zalo và email được sửa ở hồ sơ của bạn ấy.</p> : text('fullName', 'Họ tên hoặc tên đơn vị')}
         <Pills label="Nhóm" name="groups" labels={GROUP_LABEL} chosen={values.groups} onToggle={(value) => set('groups', toggle(values.groups, value))} messages={errors.fields.groups} disabled={pending} />
         {partner && (
           <Pills label="Loại đối tác" name="partnerKind" labels={PARTNER_LABEL} chosen={values.partnerKind ? [values.partnerKind] : []} onToggle={(value) => set('partnerKind', value)} messages={errors.fields.partnerKind} disabled={pending} />
@@ -151,7 +151,7 @@ export function ContactForm({ group = 'PARTNER', person, onSaved, onBack, onRelo
         {alumni && (
           <>
             <div className="grid gap-3.5 sm:grid-cols-2">
-              {text('cohort', 'Khóa')}
+              {!hasAccount && text('cohort', 'Khóa')}
               {text('currentJob', 'Việc hiện tại')}
             </div>
             {text('pastRole', 'Từng làm gì ở APC')}

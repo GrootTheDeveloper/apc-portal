@@ -19,16 +19,17 @@ import { useToast } from '../../../../hooks/useToast'
 import { useUnsaved } from '../../../../hooks/useUnsaved'
 import { api, type Page } from '../../../../lib/api'
 import { hasRole } from '../../../../lib/auth'
-import { formatDate, formatDateTime, formatDayMonth, formatTime } from '../../../../lib/format'
+import { formatCode, formatDate, formatDateTime, formatDayMonth, formatTime } from '../../../../lib/format'
 import { uploadedImage } from '../../../../lib/image'
 import { capitalize } from '../../../../lib/when'
 import { departmentLabel, shortName } from '../../../portal/feed/text'
+import { phoneText } from '../../../portal/members/types'
 import { givenName } from '../../accounts/accountTypes'
 import { AccountAction } from '../../accounts/shared'
 import { actorLabel, type AuditLogItem, RESULT_LABEL, vnDay, vnDayRange } from '../../audit-logs/types'
 import { MemberEditForm } from '../MemberEditForm'
 import { ATTENDANCE_STATUS_LABEL, type AttendanceStatus, MEMBER_STATUS_LABEL, type MemberDetail, memberNotes, type MemberStatus } from '../members.types'
-import { reasonText, spacedPhone, STATUS_ACTION_LABEL, timelineText } from './memberText'
+import { reasonText, STATUS_ACTION_LABEL, timelineText } from './memberText'
 import { ExpelDialog, ExtendDialog, GraduateDialog, LeaveDialog, PauseDialog } from './StatusDialogs'
 
 const MEMBER_STATUS_BADGE: Record<MemberStatus, string> = { ACTIVE: 'member-active', PAUSED: '', LEFT: '', ALUMNI: '' }
@@ -71,7 +72,8 @@ function MemberLogs({ id }: { id: string }) {
   )
 }
 
-function EventTable({ title, items }: { title: string; items: Registration[] }) {
+/** `linked`: trưởng ban không mở được buổi của ban khác nên chỉ Ban Chủ nhiệm có link. */
+function EventTable({ title, items, linked }: { title: string; items: Registration[]; linked: boolean }) {
   const [now] = useState(() => Date.now())
   if (items.length === 0) return null
   return (
@@ -91,7 +93,7 @@ function EventTable({ title, items }: { title: string; items: Registration[] }) 
             {items.map((item) => (
               <tr key={item.id}>
                 <td>
-                  <Link to={`/admin/events/${item.event.id}`}>{item.event.title}</Link>
+                  {linked ? <Link to={`/admin/events/${item.event.id}`}>{item.event.title}</Link> : <b>{item.event.title}</b>}
                 </td>
                 <td className="whitespace-nowrap">{formatDateTime(item.event.startAt)}</td>
                 <td>{item.event.location || 'Trực tuyến'}</td>
@@ -116,8 +118,10 @@ function Certificates({ items }: { items: MemberDetail['certificates'] }) {
       <ul className="member-rows">
         {items.map((item) => (
           <li key={item.id}>
-            <b className="block [overflow-wrap:anywhere]">{item.eventTitle ?? CERTIFICATE_LABEL[item.kind]}</b>
-            <span className="text-[15px] text-muted">{[item.eventTitle && CERTIFICATE_LABEL[item.kind], item.roleLabel, formatDate(item.issuedAt), `Mã ${item.code}`].filter(Boolean).join(' · ')}</span>
+            <Link to={`/certificates/${item.code}`} className="block font-extrabold text-apc-blue hover:underline [overflow-wrap:anywhere]">
+              {item.eventTitle ?? CERTIFICATE_LABEL[item.kind]}
+            </Link>
+            <span className="text-[15px] text-muted">{[item.eventTitle && CERTIFICATE_LABEL[item.kind], item.roleLabel, formatDate(item.issuedAt), `Mã ${formatCode(item.code)}`].filter(Boolean).join(' · ')}</span>
           </li>
         ))}
       </ul>
@@ -241,11 +245,12 @@ function Row({ label, children }: { label: string; children: ReactNode }) {
 /** Đổi tình trạng đã hẹn ngày: tới ngày web tự chuyển, trước đó bỏ được. */
 function Scheduled({ detail, canManage, onCancel }: { detail: MemberDetail; canManage: boolean; onCancel: (change: MemberDetail['status']['scheduled'][number]) => void }) {
   return detail.status.scheduled.map((change) => (
-    <div key={change.id} className={`admin-note flex flex-wrap items-center justify-between gap-2 !px-4 ${change.overdue ? 'admin-note-red' : ''}`}>
+    <div key={change.id} className={`admin-note flex flex-wrap items-center justify-between gap-2 !mb-4 !rounded-xl !px-4 ${change.overdue ? 'admin-note-red' : ''}`}>
       <p className="min-w-0 flex-1 basis-60">
-        {STATUS_ACTION_LABEL[change.action]} từ ngày {formatDate(change.effectiveAt)}
+        Lịch hẹn: {STATUS_ACTION_LABEL[change.action]} từ ngày {formatDate(change.effectiveAt)}
         {change.returnAt && `, dự kiến quay lại ngày ${formatDate(change.returnAt)}`}.
-        {change.overdue && ' Đã quá ngày mà web chưa chuyển được, thường là vì người nhận việc không còn nhận được nữa. Bạn mở Thao tác và làm lại giúp nhé.'}
+        {change.overdue && ' Đã quá ngày mà web chưa chuyển được, thường là vì người nhận việc không còn nhận được nữa.'}
+        {change.overdue && canManage && ' Bạn mở Thao tác và làm lại giúp nhé.'}
       </p>
       {canManage && (
         <Button variant="outline" onClick={() => onCancel(change)}>
@@ -367,7 +372,7 @@ function MemberRecord({ detail, onReload }: { detail: MemberDetail; onReload: ()
               <h2>Liên hệ</h2>
               {profile.doNotContact && <p className="admin-note admin-note-gold">Bạn ấy không muốn CLB liên hệ nữa.</p>}
               <dl className="member-rows">
-                <Row label="Số Zalo">{profile.phoneNumber && spacedPhone(profile.phoneNumber)}</Row>
+                <Row label="Số Zalo">{profile.phoneNumber && phoneText(profile.phoneNumber)}</Row>
                 <Row label="Email">{profile.contactEmail ?? profile.email}</Row>
                 <Row label="Khoa, ngành">{[profile.faculty, profile.major].filter(Boolean).join(', ')}</Row>
                 {inClub && (
@@ -376,7 +381,7 @@ function MemberRecord({ detail, onReload }: { detail: MemberDetail; onReload: ()
                     {canManage && (
                       <>
                         {profile.mentor && ', '}
-                        <button type="button" className="font-extrabold text-apc-blue underline underline-offset-[3px]" onClick={() => setDialog('edit')}>
+                        <button type="button" className="tap font-extrabold text-apc-blue underline underline-offset-[3px]" onClick={() => setDialog('edit')}>
                           {profile.mentor ? 'Thay đổi' : 'Chọn người kèm'}
                         </button>
                       </>
@@ -396,8 +401,8 @@ function MemberRecord({ detail, onReload }: { detail: MemberDetail; onReload: ()
       {tab === 'events' && (
         <div className="grid gap-4">
           {registrations.length === 0 && <p className="member-card text-muted">Bạn ấy chưa giữ chỗ buổi nào.</p>}
-          <EventTable title="Buổi đã đi" items={attended} />
-          <EventTable title="Các buổi khác đã giữ chỗ" items={registrations.filter((item) => !attended.includes(item))} />
+          <EventTable title="Buổi đã đi" items={attended} linked={isBoard} />
+          <EventTable title="Các buổi khác đã giữ chỗ" items={registrations.filter((item) => !attended.includes(item))} linked={isBoard} />
         </div>
       )}
       {tab === 'certificates' && <Certificates items={certificates} />}
@@ -425,7 +430,8 @@ function MemberRecord({ detail, onReload }: { detail: MemberDetail; onReload: ()
         </AdminModal>
       )}
       <AccountAction
-        target={dialog === 'password' && profile.email !== null ? { key: 'reset-password', account: { ...profile, email: profile.email, department: organization.department } } : null}
+        // Cựu thành viên: API không trả email đăng nhập, nên lời nhắn nói "đăng nhập bằng email bạn vẫn dùng".
+        target={dialog === 'password' ? { key: 'reset-password', account: { ...profile, email: profile.email ?? 'bạn vẫn dùng', department: organization.department } } : null}
         onClose={close}
         onChanged={onReload}
       />

@@ -243,6 +243,17 @@ describe('bình luận', () => {
     expect(bodies(second)).toEqual(['chỉ một'])
   })
 
+  it('bình luận có nhiều trả lời: bảng tin chỉ kèm 3 trả lời mới nhất, số đếm vẫn đủ, GET comments trả hết', async () => {
+    const id = await newPost('board', 'Bài hỏi đáp')
+    const root = (await call('memberA', 'POST', `/portal/feed/${id}/comments`, { body: 'gốc' })).json().id as string
+    const at = Date.now()
+    await db.feedComment.createMany({ data: Array.from({ length: 12 }, (_, i) => ({ postId: id, authorId: ids.memberA, parentId: root, body: `trả lời ${i + 1}`, createdAt: new Date(at + i) })) })
+    const post = (await call('memberB', 'GET', `/portal/feed?postId=${id}`)).json().items[0]
+    expect(post.commentCount).toBe(13)
+    expect(post.latestComments.map((c: { body: string }) => c.body)).toEqual(['gốc', 'trả lời 10', 'trả lời 11', 'trả lời 12'])
+    expect((await call('memberB', 'GET', `/portal/feed/${id}/comments?pageSize=50`)).json().items).toHaveLength(13)
+  })
+
   it('từ chối: 401, quá 500 ký tự 422, bài ngoài phạm vi 404, ẩn bình luận người khác 403', async () => {
     const id = await newPost('managerA', 'Bài ban A', 'DEPARTMENT', deptA)
     expect((await call(null, 'POST', `/portal/feed/${id}/comments`, { body: 'x' })).statusCode).toBe(401)

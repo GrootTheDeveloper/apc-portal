@@ -7,6 +7,8 @@ import { Toaster } from '../components/Toaster'
 import { UnsavedGuard } from '../components/UnsavedGuard'
 import { useApi } from '../hooks/useApi'
 import { useReveal } from '../hooks/useReveal'
+import { SiteStateContext } from '../hooks/useSite'
+import { useSiteSource } from '../hooks/useSiteSource'
 import type { Page } from '../lib/api'
 import type { AboutData } from '../pages/about/types'
 import { roundPhase } from '../pages/recruitment/roundPhase'
@@ -14,6 +16,7 @@ import type { RecruitmentRound } from '../pages/recruitment/types'
 import { Navbar } from './Navbar'
 import type { SiteContext } from './siteData'
 import { SiteFooter } from './SiteFooter'
+import { SitePreviewBar } from './SitePreviewBar'
 
 /** Hai đường dẫn cùng một danh sách: danh sách ↔ trang con của nó. */
 const samePage = (a: string, b: string) => a.startsWith(`${b}/`) || b.startsWith(`${a}/`)
@@ -31,7 +34,9 @@ export function RootLayout() {
 
   const ownFrame = OWN_FRAME.test(pathname)
   const rounds = useApi<Page<RecruitmentRound>>(ownFrame ? null : '/public/recruitment-rounds')
-  const about = useApi<AboutData>(ownFrame ? null : '/public/about')
+  const loadedAbout = useApi<AboutData>(ownFrame ? null : '/public/about')
+  const { state: siteState, about: draftAbout, preview } = useSiteSource(ownFrame)
+  const about = draftAbout && loadedAbout.data ? { ...loadedAbout, data: { ...loadedAbout.data, ...draftAbout } } : loadedAbout
   const round = rounds.data && (rounds.data.items.find((item) => roundPhase(item) === 'open') ?? null)
 
   // Link như /#activities từ trang khác: trình duyệt tìm anchor trước khi React render, nên tự cuộn sau khi render.
@@ -50,7 +55,8 @@ export function RootLayout() {
     if (previous.pathname === pathname && previous.search !== search) return
     // Portal, quản trị: chi tiết mở thành modal, danh sách phía sau giữ nguyên vị trí.
     if (/^\/(admin|portal)\/./.test(pathname) && samePage(previous.pathname, pathname)) return
-    window.scrollTo({ top: 0, behavior: 'smooth' })
+    // Không ghi `behavior`: CSS đã đặt cuộn mượt và tự tắt khi máy bật giảm chuyển động.
+    window.scrollTo({ top: 0 })
   }, [pathname, search, hash, key, navigationType])
 
   if (ownFrame)
@@ -66,7 +72,9 @@ export function RootLayout() {
     )
 
   return (
-    <>
+    <SiteStateContext value={siteState}>
+      {preview && <SitePreviewBar preview={preview} />}
+      {(preview || !siteState.site.settings.indexable) && <NoIndex />}
       <div id="top" className="site-body">
         <a href="#noi-dung" className="sr-only focus:not-sr-only focus:fixed focus:left-2 focus:top-2 focus:z-[60] focus:bg-paper focus:p-3">
           Bỏ qua menu
@@ -83,6 +91,9 @@ export function RootLayout() {
       <div aria-hidden className="snap-end h-px" />
       <UnsavedGuard />
       <Toaster />
-    </>
+    </SiteStateContext>
   )
 }
+
+/** React tự đưa thẻ này lên <head>: bản nháp, hoặc CLB đang tắt "Cho Google tìm thấy". */
+const NoIndex = () => <meta name="robots" content="noindex, nofollow" />

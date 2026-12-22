@@ -65,8 +65,9 @@ describe('tin soạn sẵn', () => {
 describe('gộp hai hồ sơ', () => {
   it('nói rõ giống nhau ở đâu', () => {
     const a = { phoneNumber: '0900000058', studentId: '20260158' } as never
-    expect(sameText({ a, same: { phone: true, studentId: false, name: true } })).toBe('Hai hồ sơ này có chung số Zalo 0900000058 và tên cũng gần giống nhau.')
-    expect(sameText({ a, same: { phone: true, studentId: true, name: false } })).toBe('Hai hồ sơ này có chung số Zalo 0900000058 và MSSV 20260158.')
+    expect(sameText({ a, same: { phone: true, studentId: false, name: true } })).toBe('Hai hồ sơ này có chung số Zalo 0900 000 058 và tên cũng gần giống nhau.')
+    expect(sameText({ a, same: { phone: true, studentId: true, name: false } })).toBe('Hai hồ sơ này có chung số Zalo 0900 000 058 và MSSV 20260158.')
+    expect(sameText({ a, same: { phone: true, studentId: true, name: true } })).toBe('Hai hồ sơ này có chung số Zalo 0900 000 058, MSSV 20260158 và tên cũng gần giống nhau.')
     expect(sameText({ a, same: { phone: false, studentId: false, name: true } })).toBe('Hai hồ sơ này có tên gần giống nhau.')
     expect(sameText({ a, same: { phone: false, studentId: false, name: false } })).toBeNull()
   })

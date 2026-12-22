@@ -46,7 +46,7 @@ function Answer({ question, value }: { question: Question; value: unknown }): Re
   const link = question.type === 'link' ? safeHttpUrl(String(value)) : undefined
   if (link) {
     return (
-      <a href={link} target="_blank" rel="noreferrer" className="font-bold text-apc-blue underline underline-offset-2 [overflow-wrap:anywhere]">
+      <a href={link} target="_blank" rel="noreferrer" className="tap font-bold text-apc-blue underline underline-offset-2 [overflow-wrap:anywhere]">
         {link.replace(/^https?:\/\/(www\.)?/i, '').replace(/\/$/, '')}
         <span className="sr-only"> (mở tab mới)</span>
       </a>

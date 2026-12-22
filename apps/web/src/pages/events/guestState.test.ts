@@ -25,10 +25,14 @@ const registration = (overrides: {
   eventStatus?: 'PUBLISHED' | 'CANCELLED' | 'ENDED'
   endAt?: string
   registrationClosesAt?: string | null
+  postponedAt?: string
+  present?: boolean
 } = {}) => ({
   status: overrides.status ?? ('REGISTERED' as const),
+  attendanceStatus: overrides.present ? ('PRESENT' as const) : ('NOT_MARKED' as const),
   event: {
     status: overrides.eventStatus ?? ('PUBLISHED' as const),
+    postponedAt: overrides.postponedAt ?? null,
     endAt: overrides.endAt ?? fromNow(48),
     registrationClosesAt: overrides.registrationClosesAt ?? null,
   },
@@ -62,6 +66,7 @@ describe('guestState', () => {
     expect(seatChip(event({ capacity: null }))).toBeNull()
     expect(seatChip(event({ registrationClosesAt: fromNow(-2) }))?.label).toBe('Hết hạn giữ chỗ')
     expect(seatChip(event({ isPostponed: true }))?.label).toBe('Đang hoãn')
+    expect(seatChip(event({ allowGuestRegistration: false }))?.label).toBe('Dành cho thành viên')
   })
 })
 
@@ -74,5 +79,8 @@ describe('cancellationOpen', () => {
     expect(cancellationOpen(registration({ endAt: fromNow(-1) }))).toBe(false)
     expect(cancellationOpen(registration({ registrationClosesAt: fromNow(-1) }))).toBe(false)
     expect(cancellationOpen(registration({ registrationClosesAt: fromNow(2) }))).toBe(true)
+    expect(cancellationOpen(registration({ present: true }))).toBe(false)
+    // Đang hoãn thì giờ cũ, hạn cũ không còn nghĩa.
+    expect(cancellationOpen(registration({ endAt: fromNow(-1), registrationClosesAt: fromNow(-2), postponedAt: fromNow(-3) }))).toBe(true)
   })
 })

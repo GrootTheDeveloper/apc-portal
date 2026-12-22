@@ -94,6 +94,7 @@ export type RegistrationLookupResult = {
     /** nhóm Zalo của buổi; cùng với `onlineUrl` chỉ có khi còn giữ chỗ */
     groupUrl: string | null
     status: EventStatus
+    /** buổi đã rút khỏi web khách thì trạng thái luôn là đã hủy và không có giờ */
     startAt: string
     endAt: string
     location: string | null
@@ -109,8 +110,10 @@ export type GuestState = 'open' | 'full' | 'walk_in' | 'not_open' | 'closed' | '
 
 type GuestEvent = Pick<
   EventDetail,
-  'status' | 'startAt' | 'endAt' | 'isOnline' | 'isPostponed' | 'needsSeat' | 'capacity' | 'registeredCount' | 'allowGuestRegistration' | 'registrationOpensAt' | 'registrationClosesAt'
->
+  'status' | 'startAt' | 'endAt' | 'isOnline' | 'capacity' | 'registeredCount' | 'allowGuestRegistration' | 'registrationOpensAt' | 'registrationClosesAt'
+> &
+  // Trang chủ không trả hai trường này.
+  Partial<Pick<EventDetail, 'isPostponed' | 'needsSeat'>>
 
 /** Người xem làm được gì với buổi này lúc này (BR-08, EVT-02). Mọi trang công khai hỏi hàm này, không tự so giờ. */
 export function guestState(event: GuestEvent, now = new Date()): GuestState {
@@ -119,7 +122,7 @@ export function guestState(event: GuestEvent, now = new Date()): GuestState {
   if (event.isPostponed) return 'postponed'
   // Buổi đã qua giờ mà tác vụ event-end chưa kịp chuyển trạng thái cũng là đã qua.
   if (new Date(event.endAt) < now) return 'past'
-  if (!event.allowGuestRegistration) return 'members_only'
+  if (event.allowGuestRegistration === false) return 'members_only'
   const seats = seatState(event, now)
   // Họp online đang diễn ra mà còn nhận giữ chỗ thì vẫn mời giữ chỗ, vì link nằm trên vé.
   if (new Date(event.startAt) <= now) return event.isOnline && seats === 'open' ? 'open' : 'live'
@@ -127,7 +130,7 @@ export function guestState(event: GuestEvent, now = new Date()): GuestState {
 }
 
 function seatState(event: GuestEvent, now: Date): GuestState {
-  if (!event.needsSeat) return 'walk_in'
+  if (event.needsSeat === false) return 'walk_in'
   if (event.registrationOpensAt && now < new Date(event.registrationOpensAt)) return 'not_open'
   if (event.registrationClosesAt && now > new Date(event.registrationClosesAt)) return 'closed'
   return event.capacity !== null && event.registeredCount >= event.capacity ? 'full' : 'open'
@@ -146,16 +149,14 @@ const STATE_CHIPS: Partial<Record<GuestState, { label: string; className: string
 /** Nhãn tình trạng của buổi: "Còn 12 chỗ", "Đang hoãn"... Không giới hạn chỗ thì `null`. */
 export const seatChip = (event: GuestEvent, now = new Date()) => STATE_CHIPS[guestState(event, now)] ?? seatsLabel(event, now)
 
-/**
- * Đăng ký còn được hủy không (BR-08): sự kiện vẫn công bố, chưa qua thời điểm diễn ra và còn trong
- * thời hạn hủy — dùng để ẩn nút Hủy đăng ký ở trang tra cứu khi API đã chặn sẵn phía server.
- */
+/** Còn tự hủy chỗ được không, cùng luật với API (BR-08). Buổi đang hoãn thì ngày giờ và hạn cũ không còn nghĩa, nên lúc nào cũng hủy được. */
 export function cancellationOpen(
-  result: Pick<RegistrationLookupResult, 'status'> & {
-    event: Pick<RegistrationLookupResult['event'], 'status' | 'endAt' | 'registrationClosesAt'>
+  result: Pick<RegistrationLookupResult, 'status' | 'attendanceStatus'> & {
+    event: Pick<RegistrationLookupResult['event'], 'status' | 'postponedAt' | 'endAt' | 'registrationClosesAt'>
   },
 ): boolean {
-  if (result.status !== 'REGISTERED' || result.event.status !== 'PUBLISHED') return false
+  if (result.status !== 'REGISTERED' || result.attendanceStatus === 'PRESENT' || result.event.status !== 'PUBLISHED') return false
+  if (result.event.postponedAt) return true
   const now = Date.now()
   if (now >= new Date(result.event.endAt).getTime()) return false
   return result.event.registrationClosesAt === null || now < new Date(result.event.registrationClosesAt).getTime()

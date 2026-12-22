@@ -3,6 +3,7 @@ import type { FastifyInstance } from 'fastify'
 import type { AppConfig } from '../../config.js'
 import { db } from '../../db/client.js'
 import { notFound } from '../../lib/errors.js'
+import { getClubContact } from '../about/service.js'
 import { currentUser, requireRole, requireScope } from '../auth/rbac.js'
 import { listMessages, resetMessage, saveMessage, testMessage } from './messages.service.js'
 import {
@@ -27,10 +28,22 @@ export const emailRoutes = (config: AppConfig) => async (app: FastifyInstance) =
   )
 
   // Chỉ địa chỉ gửi, không trả tài khoản hay mật khẩu SMTP.
-  app.get('/admin/email/status', { preHandler: operators }, () => ({
-    from: /<([^>]+)>/.exec(config.SMTP_FROM)?.[1] ?? config.SMTP_FROM,
-    configured: config.SMTP_FROM !== '',
-  }))
+  app.get('/admin/email/status', { preHandler: operators }, async () => {
+    const [contact, last] = await Promise.all([
+      getClubContact(),
+      db.notificationDelivery.findFirst({
+        where: { status: { in: ['SENT', 'FAILED', 'RETRY'] }, attempts: { gt: 0 } }, orderBy: { updatedAt: 'desc' }, select: { lastError: true },
+      }),
+    ])
+    return {
+      from: /<([^>]+)>/.exec(config.SMTP_FROM)?.[1] ?? config.SMTP_FROM,
+      configured: config.SMTP_FROM !== '',
+      /** lượt gửi gần nhất không nối hoặc không đăng nhập được máy chủ thư */
+      failing: /EAUTH|ECONN|ETIMEDOUT|ESOCKET|EDNS|EAI_AGAIN/.test(last?.lastError ?? ''),
+      /** địa chỉ nhận thư trả lời; trống là về chính hộp thư gửi */
+      replyTo: contact?.contactEmail ?? null,
+    }
+  })
 
   // Lời nhắn dùng chung cho email và Zalo (NTF-06): chỉ Ban Chủ nhiệm.
   const board = requireRole('BOARD')
@@ -56,7 +69,7 @@ export const emailRoutes = (config: AppConfig) => async (app: FastifyInstance) =
         requireScope(({ id }) => db.notificationDelivery.findUnique({ where: { id }, select: { departmentId: true } })),
       ],
     },
-    (request) => getDelivery(request.params),
+    (request) => getDelivery(currentUser(request), request.params),
   )
   // TECH_ADMIN chỉ theo quyền INCIDENT: mã sự cố và lý do nằm trong body (không đặt trên URL).
   app.post('/admin/email-deliveries/search', { preHandler: requireRole('TECH_ADMIN') }, (request) =>

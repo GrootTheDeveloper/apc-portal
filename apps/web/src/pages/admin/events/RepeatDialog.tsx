@@ -29,12 +29,13 @@ export function RepeatDialog({ event, onClose, onDone }: Props) {
   const navigate = useNavigate()
   const toast = useToast()
   const errors = useFormErrors()
-  const today = toVnDatetimeInput(new Date()).slice(0, 10)
-  const startDay = toVnDatetimeInput(event.startAt).slice(0, 10)
+  const now = toVnDatetimeInput(new Date())
+  const today = now.slice(0, 10)
+  const [startDay = '', startTime] = toVnDatetimeInput(event.startAt).split('T')
   const [preset, setPreset] = useState<number | null>(0)
   const [days, setDays] = useState<readonly string[]>(() => everyWeeks(startDay, today, PRESETS[0].step, PRESETS[0].count))
   const [month, setMonth] = useState(days[0]!.slice(0, 7))
-  const [seriesName, setSeriesName] = useState(event.seriesName ?? event.title)
+  const [seriesName, setSeriesName] = useState((event.seriesName ?? event.title).slice(0, 100))
   const [pending, setPending] = useState(false)
   // Hộp tự đưa con trỏ vào ô chữ đầu tiên là Tên chuỗi, trên điện thoại sẽ cuộn mất phần chọn ngày.
   const first = useRef<HTMLButtonElement>(null)
@@ -60,7 +61,7 @@ export function RepeatDialog({ event, onClose, onDone }: Props) {
       const skippedNote = skipped.length > 0 ? `, bỏ qua ${skipped.length} ngày chuỗi này đã có buổi` : ''
       toast(created.length > 0 ? `Đã tạo ${created.length} bản nháp${skippedNote}` : 'Các ngày này chuỗi đã có buổi rồi, nên tụi mình không tạo thêm', {
         label: 'Xem các bản nháp',
-        onClick: () => navigate('/admin/events?view=draft'),
+        onClick: () => navigate(`/admin/events?${new URLSearchParams({ view: 'draft', q: event.title })}`),
       })
     } catch (caught) {
       errors.fail(caught)
@@ -112,8 +113,8 @@ export function RepeatDialog({ event, onClose, onDone }: Props) {
                 <MonthGrid
                   key={key}
                   month={key}
-                  today={today}
-                  original={startDay}
+                  // Ngày đã qua, hôm nay mà đã quá giờ, và ngày của chính buổi này thì không tạo thêm được.
+                  isClosed={(day) => `${day}T${startTime}` < now || day === startDay}
                   days={days}
                   onToggle={(day) => {
                     setPreset(null)
@@ -137,7 +138,10 @@ export function RepeatDialog({ event, onClose, onDone }: Props) {
 
           <p className="flex items-center gap-3 rounded-xl bg-[#DCE9FA] px-3.5 py-3 font-bold">
             <Icon name="info" className="text-[22px] text-apc-blue" />
-            Giờ, phòng, ảnh bìa và người phụ trách sẽ được chép từ buổi cũ. Tụi mình sẽ tạo {days.length} bản nháp và chưa đăng lên web.
+            <span>
+              Giờ, phòng, {event.qualifierStartAt && 'vòng sơ loại, '}ảnh bìa và người phụ trách sẽ được chép từ buổi cũ.
+              {days.length > 0 && ` Tụi mình sẽ tạo ${days.length} bản nháp và chưa đăng lên web.`}
+            </span>
           </p>
         </div>
 
@@ -160,9 +164,9 @@ const MonthButton = ({ label, icon, disabled = false, onClick }: { label: string
   </button>
 )
 
-type MonthGridProps = { month: string; today: string; original: string; days: readonly string[]; onToggle: (day: string) => void }
+type MonthGridProps = { month: string; isClosed: (day: string) => boolean; days: readonly string[]; onToggle: (day: string) => void }
 
-function MonthGrid({ month, today, original, days, onToggle }: MonthGridProps) {
+function MonthGrid({ month, isClosed, days, onToggle }: MonthGridProps) {
   const { year, month: number } = parseMonthKey(month)!
   const cells = calendarCells(year, number)
   const lead = cells.findIndex((cell) => cell.inMonth)
@@ -186,8 +190,7 @@ function MonthGrid({ month, today, original, days, onToggle }: MonthGridProps) {
                 type="button"
                 aria-pressed={picked}
                 aria-label={`Ngày ${day} ${monthKeyLabel(month).toLowerCase()}`}
-                // Ngày đã qua và ngày của chính buổi này thì không tạo thêm được.
-                disabled={key < today || key === original}
+                disabled={isClosed(key)}
                 style={day === 1 ? { gridColumnStart: lead + 1 } : undefined}
                 className={`mx-auto grid h-11 w-11 max-w-full place-items-center rounded-full text-[15px] font-extrabold disabled:text-[#9FB0C6] sm:h-9 ${picked ? 'bg-apc-blue text-paper' : 'hover:bg-apc-blue-pale'}`}
                 onClick={() => onToggle(key)}

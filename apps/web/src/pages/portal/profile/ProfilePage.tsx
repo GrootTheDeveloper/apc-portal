@@ -118,7 +118,7 @@ function Profile({ profile }: { profile: ProfileData }) {
 }
 
 const RowLink = ({ to, children }: { to: string; children: ReactNode }) => (
-  <Link to={to} className="inline-flex min-h-10 shrink-0 items-center px-1 font-extrabold text-apc-blue underline">
+  <Link to={to} className="inline-flex min-h-11 shrink-0 items-center px-1 font-extrabold text-apc-blue underline">
     {children}
   </Link>
 )

@@ -127,6 +127,8 @@ describe('hỏi thăm', () => {
     const quiet = await quietMember('dung-nhan')
     const contact = await db.contact.create({ data: { userId: quiet.id, fullName: quiet.fullName, groups: [], doNotContactAt: new Date() } })
     expect(await waiting(quiet.id)).toMatchObject({ phoneNumber: null, doNotContact: true })
+    expect((await record(quiet.id, { updatedAt: null, messaged: true })).statusCode).toBe(409)
+    expect(await db.memberFollowUp.count({ where: { userId: quiet.id } })).toBe(0)
     await db.contact.delete({ where: { id: contact.id } })
   })
 

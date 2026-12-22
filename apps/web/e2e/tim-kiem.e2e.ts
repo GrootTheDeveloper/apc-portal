@@ -4,7 +4,7 @@ const emptySearch = { news: [], events: [], projects: [] }
 const searchResults = {
   news: [{ id: 'news-id', title: 'Tin tìm kiếm', slug: 'd3-search-news', summary: 'Tóm tắt', thumbnailUrl: null, category: 'Chia sẻ', publishedAt: null }],
   events: [{ slug: 'd3-search-event', title: 'Sự kiện tìm kiếm', coverImageUrl: null, eventType: 'Workshop', status: 'PUBLISHED', startAt: '2099-01-01T10:00:00.000Z', endAt: '2099-01-01T12:00:00.000Z', location: 'UMT', onlineUrl: null }],
-  projects: [{ id: 'project-id', title: 'Dự án tìm kiếm', slug: 'd3-search-project', description: 'Mô tả', thumbnailUrl: null, technologies: [], projectUrl: null, sourceUrl: null, publishedAt: null }],
+  projects: [{ id: 'project-id', title: 'Dự án tìm kiếm', slug: 'd3-search-project', summary: 'Mô tả', stage: 'RUNNING', stageNote: null, thumbnailUrl: null, technologies: [], projectUrl: null, sourceUrl: null, publishedAt: null }],
 }
 
 const detailCases = [
@@ -29,32 +29,22 @@ const detailCases = [
     title: 'dự án',
     href: '/projects/d3-search-project',
     apiPath: '**/api/public/projects/d3-search-project',
-    detail: searchResults.projects[0],
+    detail: { ...searchResults.projects[0], problem: 'Mô tả', features: [], memberCount: 0, members: [] },
   },
 ]
 
-for (const { pagePath, resource } of [
-  { pagePath: '/projects', resource: 'projects' },
-]) {
-  test(`ô tìm kiếm tại ${pagePath} chuyển từ khóa sang /search`, async ({ page }) => {
-    await page.route(`**/api/public/${resource}*`, (route) =>
-      route.fulfill({
-        status: 200,
-        contentType: 'application/json',
-        body: JSON.stringify({ items: [], total: 0, page: 1, pageSize: 12 }),
-      }),
-    )
-    await page.route('**/api/public/search*', (route) =>
-      route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify(emptySearch) }),
-    )
+test('ô tìm ở trang không tìm thấy chuyển từ khóa sang /search', async ({ page }) => {
+  await page.route('**/api/public/search*', (route) =>
+    route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify(emptySearch) }),
+  )
 
-    await page.goto(pagePath)
-    await page.getByLabel('Tìm nội dung').fill('workshop')
-    await page.getByRole('button', { name: 'Tìm kiếm' }).click()
+  await page.goto('/trang-khong-co')
+  const search = page.getByRole('searchbox', { name: 'Tìm sự kiện, tin tức, thành viên' })
+  await search.fill('workshop')
+  await search.press('Enter')
 
-    await expect(page).toHaveURL(/\/search\?q=workshop$/)
-  })
-}
+  await expect(page).toHaveURL(/\/search\?q=workshop$/)
+})
 
 test.describe('Tìm kiếm công khai (D3)', () => {
   for (const scenario of detailCases) {
@@ -75,6 +65,35 @@ test.describe('Tìm kiếm công khai (D3)', () => {
     })
   }
 
+  test('kết quả chia nhóm có số đếm, kèm ban và người khớp tên không dấu; chưa gõ gì thì chưa tìm', async ({ page }) => {
+    await page.route('**/api/public/search*', (route) => route.fulfill({ json: searchResults }))
+    await page.route('**/api/public/members', (route) =>
+      route.fulfill({
+        json: {
+          memberCount: 14,
+          board: [],
+          departments: [{ code: 'chuyen-mon', name: 'Ban Chuyên môn', description: 'Hỗ trợ bạn mới và ra đề contest', memberCount: 14, items: [] }],
+          alumni: [],
+        },
+      }),
+    )
+    let calls = 0
+    page.on('request', (request) => request.url().includes('/api/public/search') && calls++)
+    await page.setViewportSize({ width: 390, height: 844 })
+    await page.goto('/search')
+    const box = page.getByRole('main').getByRole('searchbox')
+    await expect(box).toBeFocused()
+    expect(calls).toBe(0)
+
+    await box.fill('chuyen mon')
+    await page.keyboard.press('Enter')
+    await expect(page).toHaveURL(/\/search\?q=chuyen\+mon$/)
+    await expect(page.getByRole('main').getByRole('heading', { level: 2 })).toHaveText([/^Sự kiện\s*1/, /^Tin tức\s*1/, /^Dự án\s*1/, /^Ban và thành viên\s*1/])
+    await expect(page.getByRole('link', { name: /Ban Chuyên môn/ })).toHaveAttribute('href', '/people?ban=chuyen-mon')
+    await expect(page.getByText('14 bạn, hỗ trợ bạn mới và ra đề contest')).toBeVisible()
+    expect(await page.evaluate('document.documentElement.scrollWidth <= window.innerWidth')).toBe(true)
+  })
+
   test('không có kết quả hiện nút xóa từ khóa và xóa q khỏi URL', async ({ page }) => {
     await page.route('**/api/public/search*', (route) =>
       route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify(emptySearch) }),
@@ -82,11 +101,11 @@ test.describe('Tìm kiếm công khai (D3)', () => {
 
     await page.goto('/search?q=khong-co-ket-qua')
 
-    await expect(page.getByText('Không tìm thấy nội dung phù hợp')).toBeVisible()
+    await expect(page.getByRole('heading', { name: 'Không tìm thấy “khong-co-ket-qua”' })).toBeVisible()
     await page.getByRole('button', { name: 'Xóa từ khóa' }).click()
 
     await expect(page).toHaveURL(/\/search$/)
-    await expect(page.getByLabel('Từ khóa')).toHaveValue('')
+    await expect(page.getByRole('main').getByRole('searchbox')).toHaveValue('')
   })
 
   test('lỗi tải kết quả vẫn giữ từ khóa trên URL', async ({ page }) => {
@@ -102,7 +121,7 @@ test.describe('Tìm kiếm công khai (D3)', () => {
 
     await expect(page.getByRole('alert')).toContainText('Lỗi này do tụi mình')
     await expect(page).toHaveURL(/\/search\?q=tu-khoa-can-giu$/)
-    await expect(page.getByLabel('Từ khóa')).toHaveValue('tu-khoa-can-giu')
+    await expect(page.getByRole('main').getByRole('searchbox')).toHaveValue('tu-khoa-can-giu')
     await expect(page.locator('meta[name="robots"]')).toHaveAttribute('content', 'noindex, follow')
     await expect(page.locator('link[rel="canonical"]')).toHaveAttribute('href', /\/search$/)
   })

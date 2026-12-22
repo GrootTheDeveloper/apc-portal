@@ -37,7 +37,7 @@ sed -e "s/^COMPOSE_PROJECT_NAME=.*/COMPOSE_PROJECT_NAME=$project/" \
   -e "s/^MEDIA_IMAGE=.*/MEDIA_IMAGE=$project-media/" \
   -e 's/^WEB_PORT=.*/WEB_PORT=18180/' -e 's/^API_PORT=.*/API_PORT=13100/' -e 's/172\.30\.10\./172.30.99./g' \
   -e 's|^WEB_URL=.*|WEB_URL=https://portal.test|' -e 's/^POSTGRES_PASSWORD=.*/POSTGRES_PASSWORD=smoke_only/' \
-  -e 's/^S3_\(ACCESS\|SECRET\)_KEY=.*/S3_\1_KEY=smoke_only/' -e "s/^TOTP_ENCRYPTION_KEY=.*/TOTP_ENCRYPTION_KEY=$(printf 'ab%.0s' $(seq 32))/" "$root/ops/env.example" > "$work/base/.env"
+  -e 's/^S3_\(ACCESS\|SECRET\)_KEY=.*/S3_\1_KEY=smoke_only/' -e 's/^S3_BUCKET=.*/S3_BUCKET=smoke/' -e "s/^TOTP_ENCRYPTION_KEY=.*/TOTP_ENCRYPTION_KEY=$(printf 'ab%.0s' $(seq 32))/" "$root/ops/env.example" > "$work/base/.env"
 printf 'BACKUP_STATUS_VOLUME=%s\n' "$project-backup-status" >> "$work/base/.env"
 printf 'LOG_DRIVER=%s\nALLOW_SEED=true\nSEED_PASSWORD=smoke_seed_only\nSEED_TOTP_SECRET=JBSWY3DPEHPK3PXPJBSWY3DPEHPK3PXP\n' \
   "${LOG_DRIVER:-json-file}" >> "$work/base/.env"
@@ -88,7 +88,7 @@ home=$(req -i https://portal.test/news)
 has "$home" '^HTTP/2 200' "trang con trả index.html"
 check_headers() {
   for h in 'strict-transport-security: max-age=' 'content-security-policy: .*frame-ancestors' 'x-content-type-options: nosniff' \
-    'x-frame-options: deny' 'referrer-policy: ' 'x-request-id: [0-9a-f]{32}'; do has "$1" "^$h" "$2 có ${h%%:*}"; done
+    'x-frame-options: sameorigin' 'referrer-policy: ' 'x-request-id: [0-9a-f]{32}'; do has "$1" "^$h" "$2 có ${h%%:*}"; done
 }
 check_headers "$home" "web"
 health=$(req -i https://portal.test/api/health)

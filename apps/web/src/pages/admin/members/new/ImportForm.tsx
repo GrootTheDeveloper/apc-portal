@@ -2,8 +2,8 @@ import { type FormEvent, type ReactNode, useEffect, useRef, useState } from 'rea
 
 import { ModalCloseButton, ModalTitle } from '../../../../components/AdminModal'
 import { Button } from '../../../../components/Button'
-import { inputClass, labelClass } from '../../../../components/formClass'
 import { Icon } from '../../../../components/Icon'
+import { TableCard, TableDrop } from '../../../../components/TableDrop'
 import type { NewPassword } from '../../../../components/TemporaryPasswords'
 import { useUnsaved } from '../../../../hooks/useUnsaved'
 import { api, ApiError } from '../../../../lib/api'
@@ -21,7 +21,6 @@ export function ImportForm({ hidden, departments, modes, onDone }: Props) {
   const [table, setTable] = useState<Table | null>(null)
   const [error, setError] = useState('')
   const [busy, setBusy] = useState<'reading' | 'checking' | 'saving' | null>(null)
-  const [over, setOver] = useState(false)
   /** lượt kiểm mới nhất; kết quả của lượt cũ về trễ thì bỏ qua */
   const turn = useRef(0)
   const timer = useRef<ReturnType<typeof setTimeout>>(undefined)
@@ -41,19 +40,6 @@ export function ImportForm({ hidden, departments, modes, onDone }: Props) {
       if (current === turn.current) setError(messageOf(caught))
     }
     if (current === turn.current) setBusy(null)
-  }
-
-  async function readFile(file: File | undefined) {
-    if (!file) return
-    if (/\.xlsx?$/i.test(file.name)) return setError('Tụi mình chưa đọc được tệp Excel gốc. Bạn lưu lại với kiểu CSV UTF-8, hoặc chép bảng rồi dán vào ô bên dưới nhé.')
-    if (file.size > 1_000_000) return setError('Tệp này lớn quá. Bạn chia ra nhập vài lần giúp nhé.')
-    let text: string
-    try {
-      text = new TextDecoder('utf-8', { fatal: true }).decode(await file.arrayBuffer())
-    } catch {
-      return setError('Tệp này chưa ở dạng UTF-8 nên chữ có dấu bị sai. Bạn lưu lại với kiểu CSV UTF-8 giúp nhé.')
-    }
-    await read(file.name, text)
   }
 
   /** Sửa hoặc bỏ dòng xong thì chờ ngừng gõ rồi kiểm lại cả bảng. */
@@ -122,64 +108,16 @@ export function ImportForm({ hidden, departments, modes, onDone }: Props) {
           </p>
         )}
         {!table && (
-          <>
-            <label
-              className={`drop-zone relative cursor-pointer ${over ? 'drop-zone-over' : ''}`}
-              onDragOver={(event) => {
-                event.preventDefault()
-                setOver(true)
-              }}
-              onDragLeave={() => setOver(false)}
-              onDrop={(event) => {
-                event.preventDefault()
-                setOver(false)
-                void readFile(event.dataTransfer.files[0])
-              }}
-            >
-              <Icon name="table_view" className="text-[34px] text-apc-blue" />
-              <span className="font-extrabold">{busy === 'reading' ? 'Tụi mình đang đọc danh sách…' : 'Kéo tệp CSV vào đây'}</span>
-              <span className="text-[14.5px] text-muted">hoặc bấm để chọn tệp</span>
-              <input
-                type="file"
-                accept=".csv,text/csv"
-                aria-label="Chọn tệp CSV"
-                className="sr-only"
-                onChange={(event) => {
-                  const file = event.target.files?.[0]
-                  // Xóa để chọn lại đúng tệp vừa sửa vẫn nhận.
-                  event.target.value = ''
-                  void readFile(file)
-                }}
-              />
-            </label>
-            <div className={labelClass}>
-              <label htmlFor="member-paste">Hoặc dán bảng từ Excel</label>
-              <span id="member-paste-hint" className="text-[14.5px] font-normal text-muted">Bạn chép luôn dòng tên cột. Bảng cần có Họ và tên, MSSV, Lớp, Email, Ban; thêm Số Zalo, Khóa, Khoa, Ngành nếu có.</span>
-              <textarea
-                id="member-paste"
-                aria-describedby="member-paste-hint"
-                className={`${inputClass} min-h-28 resize-y`}
-                placeholder="Bạn bấm vào đây rồi dán nhé"
-                onChange={(event) => {
-                  // Có từ hai dòng là đã dán cả bảng, đọc luôn không cần bấm thêm.
-                  if (event.target.value.trim().includes('\n')) void read('Bảng dán từ Excel', event.target.value)
-                }}
-              />
-            </div>
-          </>
+          <TableDrop
+            busy={busy === 'reading'}
+            hint="Bạn chép luôn dòng tên cột. Bảng cần có Họ và tên, MSSV, Lớp, Email, Ban; thêm Số Zalo, Khóa, Khoa, Ngành nếu có."
+            onTable={(name, text) => void read(name, text)}
+            onError={setError}
+          />
         )}
         {table && (
           <>
-            <div className="flex items-center gap-3 rounded-xl bg-apc-blue-pale px-4 py-2.5">
-              <Icon name="table_view" className="text-[34px] text-apc-blue" />
-              <div className="min-w-0 flex-1 leading-snug">
-                <p className="font-extrabold [overflow-wrap:anywhere]">{table.name}</p>
-                <p className="text-[14.5px] text-muted">Đã đọc xong {total} dòng</p>
-              </div>
-              <button type="button" className="min-h-11 font-extrabold text-apc-blue underline" onClick={restart} disabled={busy === 'saving'}>
-                Đổi tệp
-              </button>
-            </div>
+            <TableCard name={table.name} note={`Đã đọc xong ${total} dòng`} disabled={busy === 'saving'} onChange={restart} />
             <div role="status" className="flex flex-wrap items-center gap-2 text-[14.5px]">
               {total > wrong && <span className="admin-badge admin-badge-blue">{total - wrong} dòng hợp lệ</span>}
               {wrong > 0 && <span className="admin-badge admin-badge-red">{wrong} dòng cần sửa</span>}

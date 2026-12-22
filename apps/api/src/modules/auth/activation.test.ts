@@ -62,6 +62,21 @@ const me = (token: string) => app.inject({ method: 'GET', url: '/auth/me', cooki
 const issueMessages = (response: { json: () => { issues?: { message: string }[] } }) =>
   (response.json().issues ?? []).map((issue) => issue.message).join(' | ')
 
+/** Gửi `send` rồi lưu `data` vào tài khoản đúng lúc yêu cầu đó đã đọc xong và đang chờ ghi. */
+async function changedMeanwhile(userId: string, data: { status?: 'LOCKED'; passwordHash?: string }, send: () => ReturnType<typeof post>) {
+  let response: Promise<Awaited<ReturnType<typeof post>>> | undefined
+  await db.$transaction(
+    async (tx) => {
+      await tx.user.update({ where: { id: userId }, data })
+      response = send().then((res) => res)
+      const waiting = async () => (await tx.$queryRaw<unknown[]>`SELECT 1 FROM pg_stat_activity WHERE pg_backend_pid() = ANY(pg_blocking_pids(pid))`).length > 0
+      while (!(await waiting())) await new Promise((resolve) => setTimeout(resolve, 20))
+    },
+    { timeout: 20_000 },
+  )
+  return (await response!).statusCode
+}
+
 beforeAll(async () => {
   tempHash = await hashPassword(TEMP)
   await app.ready()
@@ -162,6 +177,31 @@ describe('POST /auth/activate', () => {
     expect((await login(user.username, NEW)).status).toBe(200)
   })
 
+  it('never overwrites a lock or a new temporary password saved meanwhile (409)', async () => {
+    const body = { newPassword: NEW, confirmPassword: NEW }
+    const locked = await createUser('khoa-xen-giua')
+    const first = await login(locked.username, TEMP)
+    expect(await changedMeanwhile(locked.id, { status: 'LOCKED' }, () => post('/auth/activate', first.token, body))).toBe(409)
+    expect(await db.user.findUniqueOrThrow({ where: { id: locked.id } })).toMatchObject({ status: 'LOCKED', passwordHash: tempHash, mustChangePassword: true })
+
+    const reissued = await createUser('cap-lai-xen-giua')
+    const second = await login(reissued.username, TEMP)
+    const other = await hashPassword('mat-khau-tam-vua-cap-lai')
+    expect(await changedMeanwhile(reissued.id, { passwordHash: other }, () => post('/auth/activate', second.token, body))).toBe(409)
+    expect(await db.user.findUniqueOrThrow({ where: { id: reissued.id } })).toMatchObject({ status: 'PENDING_ACTIVATION', passwordHash: other })
+  })
+
+  it('pressed twice activates once, and extra fields change nothing', async () => {
+    const user = await createUser('bam-hai-lan')
+    const { token } = await login(user.username, TEMP)
+    const send = () => post('/auth/activate', token, { newPassword: NEW, confirmPassword: NEW, username: 'khac', fullName: 'Tên khác' })
+    const statuses = (await Promise.all([send(), send()])).map((res) => res.statusCode).sort()
+    expect(statuses[0]).toBe(200)
+    expect([401, 409]).toContain(statuses[1])
+    expect(await db.user.findUniqueOrThrow({ where: { id: user.id } })).toMatchObject({ username: user.username, fullName: user.fullName, status: 'ACTIVE' })
+    expect(await db.auditLog.count({ where: { targetId: user.id, action: 'auth.activate' } })).toBe(1)
+  })
+
   it('refuses an account that is already active (409), a request without Origin (403) and no session (401)', async () => {
     const active = await createUser('already', false)
     const { token } = await login(active.username, TEMP)
@@ -250,6 +290,7 @@ describe('góp ý review A4', () => {
     await db.user.update({ where: { id: user.id }, data: { temporaryPasswordExpiresAt: new Date(Date.now() - 1000) } })
     const response = await post('/auth/activate', token, { newPassword: NEW, confirmPassword: NEW })
     expect(response.statusCode).toBe(403)
+    expect(response.json().error).toBe('temporary_password_expired')
     const saved = await db.user.findUniqueOrThrow({ where: { id: user.id } })
     expect(saved.status).toBe('PENDING_ACTIVATION')
     expect(await verifyPassword(saved.passwordHash, TEMP)).toBe(true)
@@ -274,6 +315,41 @@ describe('góp ý review A4', () => {
 })
 
 describe('POST /auth/change-password', () => {
+  it('never overwrites a lock or a new temporary password saved meanwhile (409)', async () => {
+    const body = { currentPassword: TEMP, newPassword: NEW, confirmPassword: NEW }
+    const locked = await createUser('doi-khoa', false)
+    const first = await login(locked.username, TEMP)
+    expect(await changedMeanwhile(locked.id, { status: 'LOCKED' }, () => post('/auth/change-password', first.token, body))).toBe(409)
+    expect(await db.user.findUniqueOrThrow({ where: { id: locked.id } })).toMatchObject({ status: 'LOCKED', passwordHash: tempHash })
+
+    const reissued = await createUser('doi-cap-lai', false)
+    const second = await login(reissued.username, TEMP)
+    const other = await hashPassword('mat-khau-tam-vua-cap-lai')
+    expect(await changedMeanwhile(reissued.id, { passwordHash: other }, () => post('/auth/change-password', second.token, body))).toBe(409)
+    expect((await db.user.findUniqueOrThrow({ where: { id: reissued.id } })).passwordHash).toBe(other)
+  })
+
+  it('compares at most 5 current passwords when 8 arrive together, and logs each of them', async () => {
+    const user = await createUser('doi-don', false)
+    const { token } = await login(user.username, TEMP)
+    const guess = (i: number) => post('/auth/change-password', token, { currentPassword: `sai-mat-khau-${i}`, newPassword: NEW, confirmPassword: NEW })
+    const statuses = (await Promise.all(Array.from({ length: 8 }, (_, i) => guess(i)))).map((res) => res.statusCode).sort()
+    expect(statuses).toEqual([...Array(5).fill(422), ...Array(3).fill(429)])
+    expect(await db.auditLog.count({ where: { targetId: user.id, action: 'auth.password_change', result: 'FAILURE' } })).toBe(8)
+  })
+
+  it('still works for someone whose pending BOARD role ran out before two-factor was set up', async () => {
+    const user = await createUser('vai-qua-han', false)
+    const day = 24 * 3600 * 1000
+    const role = await db.userRole.create({
+      data: { userId: user.id, role: 'BOARD', status: 'PENDING', startsAt: new Date(Date.now() - 9 * day), expiresAt: new Date(Date.now() - day), reason: 'Nhiệm kỳ cũ' },
+    })
+    const { token } = await login(user.username, TEMP)
+    expect((await me(token)).json()).toMatchObject({ twoFactor: null, twoFactorVerified: true, privilegedRole: null })
+    expect((await post('/auth/change-password', token, { currentPassword: TEMP, newPassword: NEW, confirmPassword: NEW })).statusCode).toBe(204)
+    await db.userRole.delete({ where: { id: role.id } })
+  })
+
   it('signs out every other session but keeps the current one', async () => {
     const user = await createUser('change', false)
     const browserA = (await login(user.username, TEMP)).token

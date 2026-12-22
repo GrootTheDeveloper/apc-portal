@@ -48,6 +48,8 @@ export function FinalAttendance({ eventId, data, onChanged }: FinalProps) {
   const [view, setView] = useState<View>('all')
   const [all, setAll] = useState(false)
   const [editing, setEditing] = useState<string | null>(null)
+  /** sửa xong hoặc hủy sửa thì con trỏ về lại nút Sửa của dòng này */
+  const [edited, setEdited] = useState<string | null>(null)
   const [adding, setAdding] = useState(false)
 
   const { event, items } = data
@@ -55,6 +57,16 @@ export function FinalAttendance({ eventId, data, onChanged }: FinalProps) {
   const shown = all ? rows : rows.slice(0, SHOWN)
   const appeals = items.filter((row) => row.appeal).sort((a, b) => a.appeal!.at.localeCompare(b.appeal!.at))
   const present = countView('present', items)
+
+  function edit(key: string | null) {
+    setEditing(key)
+    if (key) setEdited(key)
+  }
+  function show(next: View) {
+    setView(next)
+    setAll(false)
+    setEdited(null)
+  }
 
   return (
     <div className="grid items-start gap-5 lg:grid-cols-[minmax(0,1fr)_minmax(300px,352px)]">
@@ -75,7 +87,7 @@ export function FinalAttendance({ eventId, data, onChanged }: FinalProps) {
 
         <div role="group" aria-label="Lọc theo kết quả" className="mb-3 flex gap-2 overflow-x-auto">
           {VIEWS.map(({ view: value, label }) => (
-            <button key={value} type="button" aria-pressed={view === value} onClick={() => (setView(value), setAll(false))} className={pillClass(view === value)}>
+            <button key={value} type="button" aria-pressed={view === value} onClick={() => show(value)} className={pillClass(view === value)}>
               {label} {countView(value, items)}
             </button>
           ))}
@@ -108,9 +120,10 @@ export function FinalAttendance({ eventId, data, onChanged }: FinalProps) {
                           <EditRow
                             eventId={eventId}
                             row={row}
-                            onCancel={() => setEditing(null)}
+                            onCancel={() => edit(null)}
+                            onStale={onChanged}
                             onSaved={() => {
-                              setEditing(null)
+                              edit(null)
                               onChanged()
                               toast(`Đã sửa kết quả của ${row.fullName}`)
                             }}
@@ -131,7 +144,7 @@ export function FinalAttendance({ eventId, data, onChanged }: FinalProps) {
                       <td className="text-muted max-sm:hidden">{row.checkedInAt && formatTime(row.checkedInAt)}</td>
                       {isBoard && (
                         <td className="text-right">
-                          <button type="button" onClick={() => setEditing(key)} className="inline-flex min-h-11 items-center gap-2 font-extrabold text-apc-blue hover:underline">
+                          <button type="button" autoFocus={edited === key} onClick={() => edit(key)} className="inline-flex min-h-11 items-center gap-2 font-extrabold text-apc-blue hover:underline">
                             <Icon name="edit" className="text-[20px]" />
                             Sửa
                             <span className="sr-only"> kết quả của {row.fullName}</span>
@@ -217,8 +230,10 @@ const Person = ({ row, sub }: { row: AttendanceRow; sub: string }) => (
   </div>
 )
 
+type EditRowProps = { eventId: string; row: AttendanceRow; onCancel: () => void; onSaved: () => void; /** người khác vừa sửa bạn này: tải lại, giữ lý do đang gõ */ onStale: () => void }
+
 /** Sửa một kết quả ngay tại dòng, bắt buộc lý do. */
-function EditRow({ eventId, row, onCancel, onSaved }: { eventId: string; row: AttendanceRow; onCancel: () => void; onSaved: () => void }) {
+function EditRow({ eventId, row, onCancel, onSaved, onStale }: EditRowProps) {
   const errors = useFormErrors()
   // Đang vắng mà mở ra sửa thì gần như luôn là để ghi có mặt.
   const [status, setStatus] = useState<AttendanceStatus>(row.attendanceStatus === 'EXCUSED' ? 'EXCUSED' : 'PRESENT')
@@ -234,10 +249,11 @@ function EditRow({ eventId, row, onCancel, onSaved }: { eventId: string; row: At
     errors.reset()
     setPending(true)
     try {
-      await api(`/admin/events/${eventId}/registrations/${row.id}/attendance`, { method: 'PATCH', body: { attendanceStatus: status, reason } })
+      await api(`/admin/events/${eventId}/registrations/${row.id}/attendance`, { method: 'PATCH', body: { attendanceStatus: status, from: row.attendanceStatus, reason } })
       onSaved()
     } catch (caught) {
       errors.fail(caught)
+      if (caught instanceof ApiError && caught.status === 409) onStale()
       setPending(false)
     }
   }

@@ -1,3 +1,5 @@
+import { useRef } from 'react'
+
 import { buttonClass } from '../../../../components/buttonClass'
 import { Icon } from '../../../../components/Icon'
 import { ZaloButton } from '../../../../components/ZaloButton'
@@ -26,14 +28,19 @@ export function InviteButton({ person, round, onInvited }: { person: Reachable; 
   const toast = useToast()
   const { id, fullName, phoneNumber, email } = person
   const label = 'Mời nộp đơn'
+  const sending = useRef(false)
 
   async function markInvited() {
+    // Bấm hai lần liền thì chỉ ghi một lần.
+    if (sending.current) return
+    sending.current = true
     try {
       await api(`/admin/contacts/${encodeURIComponent(id)}/invite`, { method: 'POST' })
       toast(`Đã ghi là đã mời ${fullName}`)
     } catch (caught) {
       toast(caught instanceof ApiError ? caught.message : 'Tụi mình chưa ghi được là đã mời. Bạn bấm lại giúp nhé.')
     }
+    sending.current = false
     onInvited()
   }
 

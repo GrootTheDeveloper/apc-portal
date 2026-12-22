@@ -38,7 +38,13 @@ async function post(user: UserKey | null, url: string, payload?: Record<string, 
     headers: { origin: ORIGIN, ...(user ? { 'x-test-user': user } : {}) },
   })
 }
+/** Sửa buổi thì tự kèm bản đang có trong database, như màn hình vừa mở; test tự gửi `updatedAt` thì giữ nguyên. */
 async function patchReq(user: UserKey | null, url: string, payload?: Record<string, unknown>) {
+  const eventId = /^\/admin\/events\/([^/]+)$/.exec(url)?.[1]
+  if (eventId && payload && !('updatedAt' in payload)) {
+    const event = await db.event.findUnique({ where: { id: eventId }, select: { updatedAt: true } })
+    payload = { ...payload, updatedAt: (event?.updatedAt ?? new Date()).toISOString() }
+  }
   return app.inject({
     method: 'PATCH',
     url,
@@ -584,6 +590,16 @@ describe('POST /admin/events/:id/publish', () => {
     expect(response.json().status).toBe('PUBLISHED')
   })
 
+  it('nháp vừa được sửa sau khi người duyệt mở thì 409 và vẫn là nháp; gửi đúng bản mới thì công bố được', async () => {
+    const event = await createEventFixture({ departmentId: deptA, status: 'DRAFT', audience: 'PUBLIC' })
+    const url = `/admin/events/${event.id}`
+    const { updatedAt } = (await get('board', url)).json()
+    const edited = await patchReq('manager', url, { onlineUrl: 'https://meet.example.com/moi' })
+    expect((await post('board', `${url}/publish`, { updatedAt })).statusCode).toBe(409)
+    expect((await db.event.findUniqueOrThrow({ where: { id: event.id } })).status).toBe('DRAFT')
+    expect((await post('board', `${url}/publish`, { updatedAt: edited.json().updatedAt })).statusCode).toBe(200)
+  })
+
   it('công bố khi không còn DRAFT trả 409', async () => {
     const event = await createEventFixture({ departmentId: deptA, status: 'PUBLISHED' })
     const response = await post('manager', `/admin/events/${event.id}/publish`)
@@ -760,6 +776,10 @@ describe('GET /admin/events?view=', () => {
       expect((await list('view=draft')).ids.sort()).toEqual([nextDraft, oldDraft].sort())
       expect((await list('view=done')).ids).toEqual([thisYear])
 
+      // Buổi chờ duyệt đứng đầu mục Nháp, dù ngày xa hơn hay đã qua.
+      await db.event.update({ where: { id: oldDraft }, data: { publishRequestedAt: new Date() } })
+      expect((await list('view=draft')).ids).toEqual([oldDraft, nextDraft])
+
       const nextYear = await list('view=draft&year=2027')
       expect(nextYear.ids).toEqual([nextDraft])
       expect(nextYear.viewCounts).toEqual({ upcoming: 1, draft: 1, done: 0, cancelled: 0, archived: 0 })
@@ -767,6 +787,22 @@ describe('GET /admin/events?view=', () => {
       expect((await list('view=cancelled&year=2025')).ids).toEqual([lastCancelled])
     } finally {
       vi.useRealTimers()
+    }
+  })
+
+  it('buổi gắn kế hoạch năm thì xếp theo năm của kế hoạch, dù diễn ra sang tháng 10 năm sau', async () => {
+    const dept = await db.department.create({ data: { name: `Ban kế hoạch ${tag}`, code: `evt4-kh-${tag}` } })
+    departmentIds.push(dept.id)
+    const event = await createEventFixture({ departmentId: dept.id, status: 'ENDED', startAt: new Date('2080-10-05T01:00:00Z') })
+    await db.clubYear.create({ data: { startYear: 2079 } })
+    const program = await db.yearProgram.create({ data: { year: 2079, title: 'Việc cuối năm', month: new Date('2080-10-01'), eventId: event.id } })
+    try {
+      const list = async (year: number) => ((await get('board', `/admin/events?departmentId=${dept.id}&view=done&year=${year}`)).json().items as { id: string }[]).map((item) => item.id)
+      expect(await list(2079)).toEqual([event.id])
+      expect(await list(2080)).toEqual([])
+    } finally {
+      await db.yearProgram.delete({ where: { id: program.id } })
+      await db.clubYear.delete({ where: { startYear: 2079 } })
     }
   })
 })
@@ -803,6 +839,8 @@ describe('các trường thêm của buổi', () => {
     const { updatedAt } = (await get('manager', url)).json()
     expect((await patchReq('board', url, { speaker: 'Hồ Gia Long', updatedAt })).statusCode).toBe(200)
     expect((await patchReq('manager', url, { speaker: 'Người khác', updatedAt })).statusCode).toBe(409)
+    // Không nói đang sửa bản nào thì không lưu.
+    expect((await patchReq('manager', url, { speaker: 'Người khác', updatedAt: undefined })).statusCode).toBe(422)
     expect((await db.event.findUniqueOrThrow({ where: { id: event.id } })).speaker).toBe('Hồ Gia Long')
   })
 
@@ -867,15 +905,91 @@ describe('đổi giờ hoặc địa điểm', () => {
     expect(notices.guests).toHaveLength(1)
     expect(notices.guests[0]).toMatchObject({ fullName: 'Khách test', email, notified: false })
     const guestId = notices.guests[0].id as string
-    expect((await post('managerB', `/admin/events/${event.id}/notices/${guestId}`)).statusCode).toBe(404)
-    expect((await post('manager', `/admin/events/${event.id}/notices/khong-co`)).statusCode).toBe(404)
-    expect((await post('manager', `/admin/events/${event.id}/notices/${guestId}`)).statusCode).toBe(200)
+    expect((await post('managerB', `/admin/events/${event.id}/notices/${guestId}`, { noticeAt: notices.noticeAt })).statusCode).toBe(404)
+    const { noticeAt } = notices as { noticeAt: string }
+    expect((await post('manager', `/admin/events/${event.id}/notices/khong-co`, { noticeAt })).statusCode).toBe(404)
+    expect((await post('manager', `/admin/events/${event.id}/notices/${guestId}`)).statusCode).toBe(422)
+    // Tin vừa nhắn là của lần đổi trước: không đánh dấu đã báo.
+    expect((await post('manager', `/admin/events/${event.id}/notices/${guestId}`, { noticeAt: inHours(-1).toISOString() })).statusCode).toBe(409)
+    expect((await get('manager', `/admin/events/${event.id}`)).json().pendingNotices).toBe(1)
+    expect((await post('manager', `/admin/events/${event.id}/notices/${guestId}`, { noticeAt })).statusCode).toBe(200)
     expect((await get('manager', `/admin/events/${event.id}`)).json().pendingNotices).toBe(0)
+
+    expect((await get('manager', `/admin/events/${event.id}`)).json().lastChange).toEqual({ startAt: true, endAt: true, place: false })
 
     // Đổi phòng: báo lại từ đầu, giờ cũ không đổi.
     const room = await patchReq('manager', `/admin/events/${event.id}`, { location: 'Phòng 402' })
+    expect(room.json().lastChange).toEqual({ startAt: false, endAt: false, place: true })
     expect(room.json().previousStartAt).toBe(event.startAt.toISOString())
     expect((await get('manager', `/admin/events/${event.id}`)).json().pendingNotices).toBe(1)
+  })
+
+  it('hạn nhận riêng dời theo số ngày: hoãn quá hạn rồi đặt ngày mới thì khách giữ chỗ và hủy được', async () => {
+    const event = await createEventFixture({ departmentId: deptA, audience: 'PUBLIC', startAt: inHours(24) })
+    const closesAt = inHours(-24)
+    await db.event.update({ where: { id: event.id }, data: { allowGuestRegistration: true, postponedAt: new Date(), registrationClosesAt: closesAt } })
+    const move = 20 * 24 * HOUR_MS
+    const response = await patchReq('manager', `/admin/events/${event.id}`, {
+      startAt: new Date(event.startAt.getTime() + move).toISOString(),
+      endAt: new Date(event.endAt.getTime() + move).toISOString(),
+    })
+    expect(response.json()).toMatchObject({ postponedAt: null, registrationClosesAt: new Date(closesAt.getTime() + move).toISOString() })
+
+    const email = `dat-lai-${randomUUID().slice(0, 6)}@test.local`
+    const seat = await post(null, `/public/events/${event.slug}/registrations`, { fullName: 'Khách mới', email, studentId: 'S1234', consent: true })
+    expect(seat.statusCode).toBe(201)
+    expect((await post(null, '/public/event-registrations/cancel', { email, code: seat.json().registrationCode })).statusCode).toBe(200)
+  })
+
+  it('dời sớm hơn thì hạn nhận không vượt giờ bắt đầu; dời chung kết không kéo sơ loại, trừ khi cả cuộc thi đang hoãn', async () => {
+    const event = await createEventFixture({ departmentId: deptA, startAt: inHours(96) })
+    await db.event.update({ where: { id: event.id }, data: { registrationClosesAt: inHours(72) } })
+    const sooner = inHours(48).toISOString()
+    expect((await patchReq('manager', `/admin/events/${event.id}`, { startAt: sooner })).json().registrationClosesAt).toBe(sooner)
+
+    const contest = await createEventFixture({ departmentId: deptA, startAt: inHours(240) })
+    const qualifier = { qualifierStartAt: inHours(120), qualifierEndAt: inHours(122), registrationClosesAt: inHours(120) }
+    await db.event.update({ where: { id: contest.id }, data: { eventType: 'Cuộc thi', ...qualifier } })
+    const later = (by: number) => ({ startAt: inHours(240 + by).toISOString(), endAt: inHours(242 + by).toISOString() })
+    const kept = (await patchReq('manager', `/admin/events/${contest.id}`, later(48))).json()
+    expect(kept.qualifierStartAt).toBe((await db.event.findUniqueOrThrow({ where: { id: contest.id } })).qualifierStartAt!.toISOString())
+    expect(kept.qualifierStartAt).toBe(qualifier.qualifierStartAt.toISOString())
+    expect(kept.registrationClosesAt).toBe(qualifier.registrationClosesAt.toISOString())
+
+    expect((await post('manager', `/admin/events/${contest.id}/postpone`, {})).statusCode).toBe(200)
+    const moved = (await patchReq('manager', `/admin/events/${contest.id}`, later(48 + 240))).json()
+    expect(moved.qualifierStartAt).toBe(new Date(qualifier.qualifierStartAt.getTime() + 240 * HOUR_MS).toISOString())
+    expect(moved.registrationClosesAt).toBe(moved.qualifierStartAt)
+  })
+
+  it('buổi đang hoãn: đổi phòng hoặc giữ lịch cũ là hết hoãn; chỉ sửa chữ thì vẫn hoãn', async () => {
+    for (const [body, postponed] of [
+      [{ location: 'Phòng 503' }, false],
+      [{ reopen: true }, false],
+      [{ description: 'Mô tả mới', startAt: undefined }, true],
+    ] as const) {
+      const event = await createEventFixture({ departmentId: deptA })
+      await db.event.update({ where: { id: event.id }, data: { postponedAt: new Date(), postponeReason: 'Trùng phòng' } })
+      const response = await patchReq('manager', `/admin/events/${event.id}`, { ...body, startAt: event.startAt.toISOString() })
+      expect(response.statusCode).toBe(200)
+      expect(response.json().postponedAt === null).toBe(!postponed)
+      expect(response.json().noticeAt === null).toBe(postponed)
+      expect(response.json().previousStartAt).toBeNull()
+    }
+  })
+
+  it('đổi về giờ đã qua, hoặc mở lại lịch cũ đã qua: 422 ở ô kết thúc và không đổi gì', async () => {
+    const live = await createEventFixture({ departmentId: deptA })
+    const past = await patchReq('manager', `/admin/events/${live.id}`, { startAt: inHours(-5).toISOString(), endAt: inHours(-3).toISOString() })
+    expect(past.statusCode).toBe(422)
+    expect(past.json().issues).toMatchObject([{ path: ['endAt'] }])
+    expect((await db.event.findUniqueOrThrow({ where: { id: live.id } })).startAt).toEqual(live.startAt)
+
+    const waiting = await createEventFixture({ departmentId: deptA, startAt: inHours(-10) })
+    await db.event.update({ where: { id: waiting.id }, data: { postponedAt: new Date() } })
+    expect((await patchReq('manager', `/admin/events/${waiting.id}`, { reopen: true })).statusCode).toBe(422)
+    // Chỉ đổi phòng khi ngày cũ đã qua: lưu được, vẫn chờ ngày mới.
+    expect((await patchReq('manager', `/admin/events/${waiting.id}`, { location: 'Phòng 503' })).json().postponedAt).toEqual(expect.any(String))
   })
 
   it('bản nháp hoặc chỉ sửa chữ thì không có gì phải báo; ban khác xem danh sách báo nhận 404', async () => {
@@ -887,7 +1001,7 @@ describe('đổi giờ hoặc địa điểm', () => {
       const notices = await get('manager', `/admin/events/${id}/notices`)
       expect(notices.json()).toEqual({ noticeAt: null, memberCount: 0, guests: [] })
     }
-    expect((await post('manager', `/admin/events/${live.id}/notices/x`)).statusCode).toBe(409)
+    expect((await post('manager', `/admin/events/${live.id}/notices/x`, { noticeAt: new Date().toISOString() })).statusCode).toBe(409)
     expect((await get('managerB', `/admin/events/${live.id}/notices`)).statusCode).toBe(404)
   })
 })
@@ -948,7 +1062,9 @@ describe('POST /admin/events/:id/restore', () => {
     const response = await post('manager', `/admin/events/${event.id}/restore`)
     expect(response.statusCode).toBe(200)
     expect(response.json()).toMatchObject({ status: 'DRAFT', cancelReason: null, cancelledAt: null, registeredCount: 1 })
+    // Không xếp thêm thư nào, và thư báo hủy còn chờ thì dừng.
     expect(await db.notificationDelivery.count({ where: { refId: event.id } })).toBe(mails)
+    expect(await db.notificationDelivery.count({ where: { refId: event.id, status: { in: ['PENDING', 'RETRY'] } } })).toBe(0)
     expect(await db.auditLog.count({ where: { targetId: event.id, action: 'event.restore', result: 'SUCCESS' } })).toBe(1)
     expect((await post('manager', `/admin/events/${event.id}/restore`)).statusCode).toBe(409)
   })
@@ -990,6 +1106,18 @@ describe('POST /admin/events/:id/repeat', () => {
       expect(copy.organizers).toMatchObject([{ userId: users.member.id, label: 'Đứng lớp', isLead: true }])
     }
     expect((await db.event.findUniqueOrThrow({ where: { id: event.id } })).seriesName).toBe(body.seriesName)
+  })
+
+  it('lặp cuộc thi thì sơ loại, giờ mở và hạn nhận dời theo cùng số ngày', async () => {
+    const event = await createEventFixture({ departmentId: deptA, startAt: inHours(120) })
+    const dates = { registrationOpensAt: inHours(24), registrationClosesAt: inHours(72), qualifierStartAt: inHours(72), qualifierEndAt: inHours(74) }
+    await db.event.update({ where: { id: event.id }, data: { eventType: 'Cuộc thi', ...dates } })
+    const response = await post('manager', `/admin/events/${event.id}/repeat`, { dates: [day(40)], seriesName: `Thi ${tag}` })
+    const [copy] = response.json().created as { id: string; startAt: string }[]
+    eventIds.push(copy!.id)
+    const by = new Date(copy!.startAt).getTime() - event.startAt.getTime()
+    const expected = Object.fromEntries(Object.entries(dates).map(([field, value]) => [field, new Date(value.getTime() + by)]))
+    expect(await db.event.findUniqueOrThrow({ where: { id: copy!.id } })).toMatchObject({ status: 'DRAFT', ...expected })
   })
 
   it('ngày đã qua, quá 30 ngày hoặc thiếu tên chuỗi 422; ban khác 404', async () => {

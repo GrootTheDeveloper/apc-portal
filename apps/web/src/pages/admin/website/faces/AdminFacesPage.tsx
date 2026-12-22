@@ -247,7 +247,7 @@ function MoveButtons({ id, name, first, last, onMove }: { id: string; name: stri
       aria-disabled={edge}
       aria-label={`Đưa ${name} ${step === -1 ? 'lên' : 'xuống'}`}
       onClick={() => !edge && onMove(step)}
-      className={`grid h-7 w-11 place-items-center rounded-md ${edge ? 'cursor-default opacity-30' : 'hover:bg-apc-blue-pale'}`}
+      className={`grid h-11 w-11 sm:h-7 place-items-center rounded-md ${edge ? 'cursor-default opacity-30' : 'hover:bg-apc-blue-pale'}`}
     >
       <Icon name={step === -1 ? 'keyboard_arrow_up' : 'keyboard_arrow_down'} className="text-[24px]" />
     </button>
@@ -315,7 +315,7 @@ function MemberGroup({ name, card, fixed, members, open, onOpen, onEditLabel, on
               <FacePhoto src={face.avatarUrl} sizes="48px" seed={face.fullName} />
             </span>
             <div className="min-w-0 flex-1 leading-snug">
-              <Link to={`/admin/members/${face.id}`} className="font-extrabold [overflow-wrap:anywhere] hover:underline">
+              <Link to={`/admin/members/${face.id}`} className="tap font-extrabold [overflow-wrap:anywhere] hover:underline">
                 {face.fullName}
               </Link>
               <p className="text-[14.5px] text-muted max-sm:hidden">{noteOf(face)}</p>
@@ -358,7 +358,7 @@ const noteOf = (face: AdminFace) =>
 /** Vai hiện trên thẻ: lấy từ phân quyền thì có ổ khóa, còn lại bấm để sửa. */
 function RoleBox({ face, name, compact = false, onEdit }: { face: AdminFace; name: string; compact?: boolean; onEdit: () => void }) {
   const text = face.lockedTitle ?? face.label ?? name
-  const size = compact ? 'min-h-9 gap-1.5 text-[14.5px]' : 'min-h-11 w-full justify-between gap-2 rounded-[9px] px-3'
+  const size = compact ? 'min-h-11 gap-1.5 text-[14.5px]' : 'min-h-11 w-full justify-between gap-2 rounded-[9px] px-3'
   if (face.lockedTitle) {
     return (
       <span className={`flex items-center font-bold ${size} ${compact ? '' : 'bg-soft'}`}>
@@ -426,7 +426,7 @@ function AlumniList({ alumni, onOpen, ...list }: ListProps & { alumni: AdminAlum
               <FacePhoto src={person.avatarUrl} sizes="56px" seed={person.fullName} />
             </span>
             <div className="min-w-0 flex-1 leading-snug">
-              <button type="button" aria-label={`Sửa thẻ ${person.fullName}`} onClick={() => onOpen(person)} className="text-left font-extrabold [overflow-wrap:anywhere] hover:underline">
+              <button type="button" aria-label={`Sửa thẻ ${person.fullName}`} onClick={() => onOpen(person)} className="tap text-left font-extrabold [overflow-wrap:anywhere] hover:underline">
                 {person.fullName}
               </button>
               <p className="text-[14.5px] text-muted">{[person.pastRole, cohortLabel(person.cohort), person.major].filter(Boolean).join(', ') || 'Chưa có thông tin'}</p>

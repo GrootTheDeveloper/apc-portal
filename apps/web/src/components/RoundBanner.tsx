@@ -1,24 +1,31 @@
 import { Link } from 'react-router-dom'
 
+import { useSiteText } from '../hooks/useSite'
 import { applyPath, shortDate, timeLeft } from '../layouts/siteData'
+import { CLOSES_ON, fill } from '../lib/siteText'
 import type { RecruitmentRound } from '../pages/recruitment/types'
 import { buttonClass } from './buttonClass'
 import { Icon } from './Icon'
 
 /** Dải báo đợt tuyển đang mở. `hero`: dải đỏ lớn ngay dưới ảnh đầu trang chủ; mặc định là dải mảnh dưới menu. */
 export function RoundBanner({ round, hero = false }: { round: RecruitmentRound; hero?: boolean }) {
-  const text = (
+  const t = useSiteText('home')
+  const own = t.own('banner.text')
+  const full = `${fill(own ?? t('banner.text'), CLOSES_ON, shortDate(round.closesAt)).replace(/[\s,.]+$/, '')}, `
+  const text = own ? (
+    full
+  ) : (
     <>
       <span className="md:hidden">Đang nhận đơn, </span>
-      <span className="max-md:hidden">Tụi mình đang nhận đơn vào APC tới {shortDate(round.closesAt)}, </span>
+      <span className="max-md:hidden">{full}</span>
     </>
   )
   if (!hero)
     return (
-      <p className="round-banner bg-apc-gold-pale px-4 py-1 text-center font-bold">
+      <p className="round-banner bg-apc-gold-pale px-4 py-1 text-center font-bold max-md:text-[15px]">
         {text}
         <b className="font-extrabold text-apc-red-deep">{timeLeft(round.closesAt)}</b>
-        <Link to={applyPath(round)} className="ml-3 inline-flex min-h-[34px] items-center font-extrabold underline underline-offset-4 hover:text-apc-red">
+        <Link to={applyPath(round)} className="ml-3 inline-flex tap min-h-[34px] items-center font-extrabold underline underline-offset-4 hover:text-apc-red">
           Nộp đơn
         </Link>
       </p>
@@ -29,9 +36,9 @@ export function RoundBanner({ round, hero = false }: { round: RecruitmentRound; 
         <Icon name="edit_note" className="text-[30px] text-apc-gold-soft max-md:!hidden" />
         <p className="font-extrabold md:flex-1 md:font-display md:text-[24px] md:font-bold md:leading-tight">
           {text}
-          <span className="text-apc-gold-soft">{timeLeft(round.closesAt)}</span>
+          <span className="text-apc-gold-pale">{timeLeft(round.closesAt)}</span>
         </p>
-        <Link to={applyPath(round)} className="inline-flex min-h-[34px] items-center font-extrabold underline underline-offset-4 md:hidden">
+        <Link to={applyPath(round)} className="inline-flex tap min-h-[34px] items-center font-extrabold underline underline-offset-4 md:hidden">
           Nộp đơn
         </Link>
         <Link to={applyPath(round)} className={buttonClass('light', 'mb-1 !bg-apc-gold !px-5 hover:!text-ink max-md:!hidden')}>

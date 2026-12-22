@@ -13,7 +13,7 @@ import { moveItem } from '../../../lib/moveItem'
 import { type InterviewQuestion, MAX_PER_DEPARTMENT, type Question, QUESTION_TYPES, type QuestionType, visibleQuestions } from '../../../lib/questions'
 import type { AdminRecruitmentRound } from '../../recruitment/types'
 import { QuestionEditor } from './QuestionEditor'
-import { countFor, fullDepartmentName, newOption, newQuestion, questionChanges, questionProblem, roundDialogLink, SUGGESTIONS, withMissing } from './questions'
+import { copyableQuestions, countFor, fullDepartmentName, newOption, newQuestion, questionChanges, questionProblem, roundDialogLink, SUGGESTIONS, withMissing } from './questions'
 import { useQuestionsDraft } from './useQuestionsDraft'
 
 /** Sửa câu hỏi của đơn: tự lưu bản đang soạn, "Đưa lên web" thì khách mới thấy. Đợt nháp thì quay lại hộp mở đợt. */
@@ -62,14 +62,7 @@ function Editor({ round, reload }: { round: AdminRecruitmentRound; reload: () =>
     toast('Đã xóa câu hỏi', { label: 'Hoàn tác', onClick: () => insert(question, at) })
   }
   function copyPrevious() {
-    // Câu riêng của ban không mở tuyển, hoặc của ban đã đủ câu, thì thôi.
-    const room = new Map(round.departments.map((department) => [department.id, MAX_PER_DEPARTMENT - countFor(questions, department.id)]))
-    const missing = withMissing(questions, previous!.questions).filter(({ departmentId }) => {
-      if (!departmentId) return true
-      const left = room.get(departmentId) ?? 0
-      room.set(departmentId, left - 1)
-      return left > 0
-    })
+    const missing = copyableQuestions(questions, previous!.questions, round.departments)
     setQuestions([...questions, ...missing])
     toast(missing.length > 0 ? `Đã chép ${missing.length} câu của đợt trước` : 'Các câu của đợt trước đã có đủ ở đây rồi')
   }
@@ -232,9 +225,9 @@ function InterviewSection({ questions, setQuestions, previous }: InterviewSectio
                 event.preventDefault()
                 if (question.label.trim()) addAt(index + 1)
               }}
-              className="min-h-11 min-w-0 flex-1 resize-none rounded-md bg-transparent px-1 py-2.5 font-bold leading-normal [field-sizing:content] focus-visible:outline-offset-[-2px]"
+              className="min-h-11 min-w-0 flex-1 resize-none rounded-md bg-transparent px-1 py-2.5 text-[16px] font-bold leading-normal [field-sizing:content] focus-visible:outline-offset-[-2px]"
             />
-            <button type="button" aria-label={`Xóa câu phỏng vấn ${index + 1}`} title="Xóa" className="grid h-11 w-10 shrink-0 place-items-center rounded-md text-muted hover:bg-soft hover:text-ink" onClick={() => remove(question, index)}>
+            <button type="button" aria-label={`Xóa câu phỏng vấn ${index + 1}`} title="Xóa" className="grid h-11 w-11 shrink-0 place-items-center rounded-md text-muted hover:bg-soft hover:text-ink" onClick={() => remove(question, index)}>
               <Icon name="delete" className="text-[20px]" />
             </button>
           </li>

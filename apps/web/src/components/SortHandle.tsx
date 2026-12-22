@@ -55,7 +55,7 @@ export function SortHandle({ label, onMove }: { label: string; onMove: (by: -1 |
       title="Kéo để đổi chỗ"
       onPointerDown={start}
       onKeyDown={press}
-      className="grid h-11 w-8 shrink-0 cursor-grab touch-none select-none place-items-center rounded-md text-[#7b8da6] hover:text-ink active:cursor-grabbing"
+      className="tap grid h-11 w-8 shrink-0 cursor-grab touch-none select-none place-items-center rounded-md text-[#7b8da6] hover:text-ink active:cursor-grabbing"
     >
       <Icon name="drag_indicator" />
     </button>

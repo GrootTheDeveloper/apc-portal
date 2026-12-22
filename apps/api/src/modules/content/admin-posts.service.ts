@@ -80,7 +80,7 @@ type PostAction = (typeof ACTIONS)[number]
 /** Body thay đổi trạng thái bài viết. */
 export const changeStatusBody = z.object({
   action: z.enum(ACTIONS),
-  /** Có thì phải khớp bản trong database: đăng đúng bản người duyệt đang nhìn. */
+  /** Phải khớp bản trong database, bắt buộc khi PUBLISH: đăng đúng bản người duyệt đang nhìn. */
   updatedAt: z.string().datetime().optional(),
   /** Thành viên có tên hoặc ảnh trong bài (MEM-12), chỉ dùng khi PUBLISH. */
   mentionedUserIds: z.array(z.string().max(64)).max(50).optional(),
@@ -588,6 +588,7 @@ export async function changePostStatus(request: FastifyRequest, user: AuthUser, 
   if (action === 'RETURN' && !hasRole(user, 'BOARD')) throw forbidden('Bài gửi duyệt do Ban Chủ nhiệm trả lại.')
   const wrong = wrongStep(action, post, now)
   if (wrong) throw conflict(wrong)
+  if (action === 'PUBLISH' && !updatedAt) throw fieldError('updatedAt', 'Bạn tải lại bài rồi đăng giúp tụi mình nhé.')
   if (updatedAt && post.updatedAt.toISOString() !== updatedAt) throw conflict(STALE)
 
   const values = editedValues(post)

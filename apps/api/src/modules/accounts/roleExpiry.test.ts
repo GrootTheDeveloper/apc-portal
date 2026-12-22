@@ -139,6 +139,21 @@ describe('role-expiry job', () => {
     expect(logs[0]).toMatchObject({ actorType: 'SERVICE', serviceName: 'role-expiry', actorId: null })
   })
 
+  it('vai còn chờ bật 2 bước mà quá hạn thì tắt luôn, và không bị tính là đã có người được thay', async () => {
+    const holder = await holdSeat('con-giu', 'VICE_STANDING', -2)
+    const waiting = await holdSeat('chua-bat', 'VICE_STANDING', -1, 'PENDING')
+    await runRoleExpiry(undefined, [waiting.row.id])
+    await runRoleExpiry(undefined, [waiting.row.id])
+    expect(await statusOf(waiting.row.id)).toBe('EXPIRED')
+    expect(await db.auditLog.count({ where: { targetId: waiting.row.id, action: 'role.expire' } })).toBe(1)
+
+    const before = await holdSeat('chua-bat-nua', 'VICE_STANDING', -1, 'PENDING')
+    await holdSeat('nguoi-nhan', 'VICE_STANDING', 24 * 300)
+    await runRoleExpiry(undefined, [before.row.id])
+    await runRoleExpiry(undefined, [holder.row.id])
+    expect(await statusOf(holder.row.id)).toBe('EXPIRED')
+  })
+
   it('warns once at 29 days: holder plus every active BOARD, none on the second run', async () => {
     const now = new Date()
     const { holder, row } = await createExpiring('warn30', 29, now)

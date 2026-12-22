@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 
-import { affectsRegisteredUsers, capacityValue, emptyEventForm, needsNoSeat, paperDeadline, toEventForm, toEventPayload, validateEventForm } from './eventForm'
+import { affectsRegisteredUsers, capacityValue, changeTimes, emptyEventForm, needsNoSeat, optionGroupOf, paperDeadline, showsEndDate, toEventForm, toEventPayload, validateEventForm } from './eventForm'
 import type { AdminEvent } from './types'
 
 const valid = emptyEventForm({ title: 'Workshop Git', description: 'Làm quen Git.', date: '2026-12-25', from: '19:00', to: '21:00', location: 'Phòng 502', capacity: '40' })
@@ -9,7 +9,9 @@ const event = {
   title: 'Workshop Git',
   description: 'Làm quen Git.',
   eventType: 'Workshop',
+  status: 'PUBLISHED',
   audience: 'PUBLIC',
+  allowGuestRegistration: true,
   startAt: '2026-12-25T12:00:00.000Z',
   endAt: '2026-12-25T14:00:00.000Z',
   qualifierStartAt: null,
@@ -30,22 +32,53 @@ const event = {
   registrationOpensAt: null,
   registrationClosesAt: '2026-12-25T12:00:00.000Z',
   questions: [],
-  teamSize: null,
   surveyEnabled: true,
   guestCertificate: false,
   seriesName: null,
   partner: { name: 'Quán cà phê Góc Sân', contribution: 'Mời nước', url: null, logoUrl: null },
 } as unknown as AdminEvent
+const saved = toEventForm(event)
 
 describe('đổi qua lại giữa form và API', () => {
-  it('mở ra rồi lưu lại thì dữ liệu không đổi', () => {
-    const payload = toEventPayload(toEventForm(event))
-    for (const [key, value] of Object.entries(payload)) {
-      if (key === 'allowGuestRegistration') continue
-      expect(value, key).toEqual(event[key as keyof AdminEvent])
-    }
+  it('mở ra rồi lưu lại thì không gửi gì, và mọi ô khớp với buổi đang lưu', () => {
     const overnight = { ...event, endAt: '2026-12-26T14:00:00.000Z' }
-    expect(toEventPayload(toEventForm(overnight)).endAt).toBe(overnight.endAt)
+    const members = { ...event, allowGuestRegistration: false }
+    for (const source of [event, overnight, members]) {
+      expect(toEventPayload(toEventForm(source))).toEqual({})
+      const full = toEventPayload({ ...toEventForm(source), saved: null, audience: source.audience })
+      for (const [key, value] of Object.entries(full)) if (key !== 'allowGuestRegistration') expect(value, key).toEqual(source[key as keyof AdminEvent])
+    }
+  })
+
+  it('sửa thì chỉ gửi ô đã đổi; đổi giờ thì gửi kèm mọi mốc đang hiện', () => {
+    expect(toEventPayload({ ...saved, coverImageUrl: '/api/public/files/a' })).toEqual({ coverImageUrl: '/api/public/files/a' })
+    expect(toEventPayload({ ...saved, to: '22:00' })).toEqual({
+      endAt: '2026-12-25T15:00:00.000Z',
+      arriveAt: '2026-12-25T11:45:00.000Z',
+      registrationOpensAt: null,
+      registrationClosesAt: '2026-12-25T12:00:00.000Z',
+      qualifierStartAt: null,
+      qualifierEndAt: null,
+    })
+  })
+
+  it('khách ngoài giữ chỗ: tạo mới thì bật, sửa thì giữ như đã lưu, chuyển sang mở cho sinh viên thì bật', () => {
+    expect(toEventPayload(valid).allowGuestRegistration).toBe(true)
+    const closed = toEventForm({ ...event, allowGuestRegistration: false })
+    expect(toEventPayload({ ...closed, title: 'Tên khác' })).toEqual({ title: 'Tên khác' })
+    // Đổi đi rồi đổi về thì vẫn là đối tượng cũ.
+    expect(toEventPayload({ ...closed, audience: 'CLUB' })).toEqual({ audience: 'CLUB' })
+    expect(toEventPayload({ ...toEventForm({ ...event, audience: 'CLUB', allowGuestRegistration: false }), audience: 'PUBLIC' })).toEqual({ audience: 'PUBLIC', allowGuestRegistration: true })
+    expect(toEventPayload({ ...saved, audience: 'CLUB' })).toEqual({ audience: 'CLUB', allowGuestRegistration: false })
+  })
+
+  it('ngày kết thúc còn giá trị thì còn hiện và còn gửi, dù đã đổi sang loại khác', () => {
+    const values = { ...valid, eventType: 'Workshop', endDate: '2026-12-26' }
+    expect(showsEndDate(values)).toBe(true)
+    expect(toEventPayload(values).endAt).toBe('2026-12-26T14:00:00.000Z')
+    expect(showsEndDate({ eventType: 'Cuộc thi', endDate: '2026-12-26' })).toBe(true)
+    expect(showsEndDate({ eventType: 'Hackathon', endDate: '' })).toBe(true)
+    expect(showsEndDate({ eventType: 'Workshop', endDate: '' })).toBe(false)
   })
 
   it('hạn giữ chỗ trống là tới giờ bắt đầu; buổi khỏi giữ chỗ thì không có hạn', () => {
@@ -64,9 +97,9 @@ describe('đổi qua lại giữa form và API', () => {
   })
 
   it('cuộc thi: có sơ loại, hạn nhận mặc định là giờ sơ loại; loại khác thì bỏ sơ loại', () => {
-    const contest = { ...valid, eventType: 'Cuộc thi', qualifierDate: '2026-12-10', qualifierFrom: '08:00', qualifierTo: '10:00', teamSize: 3 }
-    expect(toEventPayload(contest)).toMatchObject({ qualifierStartAt: '2026-12-10T01:00:00.000Z', registrationClosesAt: '2026-12-10T01:00:00.000Z', teamSize: 3 })
-    expect(toEventPayload({ ...contest, eventType: 'Workshop' })).toMatchObject({ qualifierStartAt: null, teamSize: null, registrationClosesAt: '2026-12-25T12:00:00.000Z' })
+    const contest = { ...valid, eventType: 'Cuộc thi', qualifierDate: '2026-12-10', qualifierFrom: '08:00', qualifierTo: '10:00' }
+    expect(toEventPayload(contest)).toMatchObject({ qualifierStartAt: '2026-12-10T01:00:00.000Z', registrationClosesAt: '2026-12-10T01:00:00.000Z' })
+    expect(toEventPayload({ ...contest, eventType: 'Workshop' })).toMatchObject({ qualifierStartAt: null, registrationClosesAt: '2026-12-25T12:00:00.000Z' })
   })
 
   it('quản lý ban sửa buổi thì không gửi đối tượng', () => {
@@ -74,10 +107,39 @@ describe('đổi qua lại giữa form và API', () => {
   })
 })
 
+describe('đổi giờ thì giờ có mặt và hạn nhận dời theo', () => {
+  const opened = { ...saved, registrationClosesAt: '2026-12-24T22:00' }
+
+  it('giờ có mặt dời cùng khoảng, hạn nhận dời theo ngày và không quá giờ bắt đầu mới', () => {
+    expect(changeTimes(opened, opened, { from: '18:00' })).toMatchObject({ from: '18:00', arriveAt: '17:45', registrationClosesAt: '2026-12-24T22:00' })
+    expect(changeTimes(opened, opened, { date: '2026-12-28' })).toMatchObject({ arriveAt: '18:45', registrationClosesAt: '2026-12-27T22:00' })
+    expect(changeTimes(opened, opened, { date: '2026-12-20' }).registrationClosesAt).toBe('2026-12-20T19:00')
+    expect(changeTimes(opened, opened, { from: '00:10' }).arriveAt).toBe('00:10')
+    expect(changeTimes(saved, saved, { date: '2026-12-28' }).registrationClosesAt).toBe('')
+  })
+
+  it('đang gõ dở giờ rồi gõ tiếp vẫn ra đúng', () => {
+    const typing = changeTimes(opened, changeTimes(opened, opened, { from: '' }), { from: '01:00' })
+    expect(changeTimes(opened, typing, { from: '18:30' })).toMatchObject({ arriveAt: '18:15', registrationClosesAt: '2026-12-24T22:00' })
+  })
+
+  it('ô người dùng đã tự sửa, và hạn của cuộc thi có sơ loại, thì đứng yên', () => {
+    const edited = { ...opened, arriveAt: '18:00', registrationClosesAt: '2026-12-23T12:00' }
+    expect(changeTimes(opened, edited, { date: '2026-12-28' })).toMatchObject({ arriveAt: '18:00', registrationClosesAt: '2026-12-23T12:00' })
+    const contest = { ...opened, eventType: 'Cuộc thi', qualifierDate: '2026-12-25' }
+    expect(changeTimes(contest, contest, { date: '2026-12-28' }).registrationClosesAt).toBe('2026-12-24T22:00')
+  })
+})
+
 describe('validateEventForm', () => {
   it('đủ ô thì không lỗi; bỏ trống thì báo đúng ô', () => {
     expect(validateEventForm(valid)).toEqual({})
     expect(Object.keys(validateEventForm(emptyEventForm())).sort()).toEqual(['description', 'endAt', 'startAt', 'title'])
+  })
+
+  it('gõ lố năm thì báo ở ô, không vỡ trang', () => {
+    expect(Object.keys(validateEventForm({ ...valid, date: '20266-12-25', registrationClosesAt: '20266-12-25T08:00' })).sort()).toEqual(['registrationClosesAt', 'startAt'])
+    expect(changeTimes(saved, saved, { date: '20266-12-25' })).toMatchObject({ arriveAt: '18:45' })
   })
 
   it('giờ kết thúc phải sau giờ bắt đầu, trừ khi kéo sang ngày khác', () => {
@@ -101,6 +163,27 @@ describe('validateEventForm', () => {
     expect(validateEventForm({ ...valid, onlineUrl: 'meet.test' })).toEqual({})
   })
 
+  it('buổi khỏi giữ chỗ thì không báo lỗi hạn nhận, vì ô đó không hiện', () => {
+    expect(validateEventForm({ ...valid, audience: 'CLUB', capacity: '', registrationClosesAt: '2027-01-01T08:00' })).toEqual({})
+  })
+
+  it('đơn vị đồng hành có logo, đóng góp hoặc link thì phải có tên', () => {
+    for (const patch of [{ partnerLogoUrl: '/api/public/files/a' }, { partnerContribution: 'Mời nước' }, { partnerUrl: 'https://quan.test' }]) {
+      expect(validateEventForm({ ...valid, ...patch })).toEqual({ 'partner.name': 'Bạn điền tên đơn vị giúp tụi mình nhé.' })
+      expect(validateEventForm({ ...valid, ...patch, partnerName: 'Quán cà phê Góc Sân' })).toEqual({})
+    }
+    expect(Object.keys(validateEventForm({ ...valid, partnerName: 'Quán', partnerUrl: 'quan.test', groupUrl: 'zalo', mapUrl: 'maps' })).sort()).toEqual(['groupUrl', 'mapUrl', 'partner.url'])
+  })
+
+  it('buổi đang công bố không dời về lúc đã qua; chưa đụng giờ thì không chặn', () => {
+    const now = new Date('2026-12-26T10:00:00Z')
+    expect(validateEventForm({ ...saved, title: 'Tên khác' }, { now })).toEqual({})
+    expect(Object.keys(validateEventForm({ ...saved, date: '2026-12-24' }, { now }))).toEqual(['startAt'])
+    expect(Object.keys(validateEventForm({ ...saved, date: '2026-12-26', from: '08:00', to: '10:00', arriveAt: '' }, { now }))).toEqual(['endAt'])
+    expect(validateEventForm({ ...saved, date: '2026-12-27' }, { now })).toEqual({})
+    expect(validateEventForm({ ...toEventForm({ ...event, status: 'DRAFT' }), date: '2026-12-24' }, { now })).toEqual({})
+  })
+
   it('số chỗ là số nguyên, không nhỏ hơn số đã giữ', () => {
     for (const capacity of ['0', '2.5', 'abc']) expect(validateEventForm({ ...valid, capacity }).capacity).toBeTruthy()
     expect(validateEventForm({ ...valid, capacity: '29' }, { registeredCount: 30 }).capacity).toContain('30')
@@ -112,13 +195,18 @@ describe('validateEventForm', () => {
     expect(validateEventForm(valid, { requireDepartment: true }).departmentId).toBeTruthy()
     expect(validateEventForm({ ...valid, audience: 'DEPARTMENT', departmentId: 'ban-1' })).toEqual({})
   })
+
+  it('lỗi của ô trong hộp Thêm tùy chọn chỉ ra đúng nhóm', () => {
+    expect(['arriveAt', 'registrationClosesAt', 'questions.0.label', 'partner.name'].map(optionGroupOf)).toEqual(['before', 'seats', 'seats', 'partner'])
+    expect(optionGroupOf('title')).toBeUndefined()
+  })
 })
 
 it('chỉ hỏi lại khi giờ, số chỗ hoặc đối tượng đổi thật', () => {
-  expect(affectsRegisteredUsers(event, { ...valid, title: 'Tên khác' })).toBe(false)
-  expect(affectsRegisteredUsers(event, { ...valid, from: '18:00' })).toBe(true)
-  expect(affectsRegisteredUsers(event, { ...valid, capacity: '' })).toBe(true)
-  expect(affectsRegisteredUsers(event, { ...valid, audience: 'CLUB' })).toBe(true)
+  expect(affectsRegisteredUsers({ ...saved, title: 'Tên khác' })).toBe(false)
+  expect(affectsRegisteredUsers({ ...saved, from: '18:00' })).toBe(true)
+  expect(affectsRegisteredUsers({ ...saved, capacity: '' })).toBe(true)
+  expect(affectsRegisteredUsers({ ...saved, audience: 'CLUB' })).toBe(true)
   expect(capacityValue(' ')).toBeNull()
 })
 

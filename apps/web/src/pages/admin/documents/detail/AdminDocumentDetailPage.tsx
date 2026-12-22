@@ -72,7 +72,7 @@ export function AdminDocumentDetailPage() {
       <Seo title={document?.title ?? 'Tài liệu'} description="Quản lý tài liệu nội bộ APC." path={`/admin/documents/${id}`} robots="noindex, nofollow" />
       <AsyncState loading={detail.loading || versions.loading} skeleton="record" error={detail.error ?? versions.error} empty={!document} emptyText="Không tìm thấy tài liệu." onRetry={reload}>
         {document && (
-          <div>
+          <div className="person-box">
             <ModalTitle>{document.title}</ModalTitle>
             <p className="text-muted">
               {audienceBadge(document).label} xem được
@@ -165,6 +165,7 @@ export function AdminDocumentDetailPage() {
           <NewVersionForm
             document={document}
             next={current.versionNumber + 1}
+            onReload={reload}
             onSaved={() => {
               setDialog(null)
               toast(`Đã đưa bản ${current.versionNumber + 1} lên`)
@@ -177,6 +178,7 @@ export function AdminDocumentDetailPage() {
         <AdminModal small title="Đổi tên hoặc quyền xem" onClose={() => setDialog(null)}>
           <EditForm
             document={document}
+            onReload={reload}
             onSaved={() => {
               setDialog(null)
               toast('Đã lưu thay đổi')
@@ -203,7 +205,29 @@ export function AdminDocumentDetailPage() {
   )
 }
 
-function NewVersionForm({ document, next, onSaved }: { document: DocumentItem; next: number; onSaved: () => void }) {
+/** Lỗi chung của form trong hộp. Người khác vừa sửa thì lấy bản mới về, chữ đang gõ giữ nguyên. */
+function FormAlert({ errors, onReload }: { errors: ReturnType<typeof useFormErrors>; onReload: () => void }) {
+  if (!errors.message) return null
+  return (
+    <div role="alert" className="admin-note admin-note-red">
+      <p>{errors.message}</p>
+      {errors.stale && (
+        <Button
+          type="button"
+          variant="outline"
+          onClick={() => {
+            onReload()
+            errors.reset()
+          }}
+        >
+          Tải lại
+        </Button>
+      )}
+    </div>
+  )
+}
+
+function NewVersionForm({ document, next, onSaved, onReload }: { document: DocumentItem; next: number; onSaved: () => void; onReload: () => void }) {
   const errors = useFormErrors()
   const [file, setFile] = useState<Uploaded | null>(null)
   const [note, setNote] = useState('')
@@ -235,14 +259,10 @@ function NewVersionForm({ document, next, onSaved }: { document: DocumentItem; n
       <p className="text-[14.5px] text-muted">
         Tệp mới sẽ lưu thành bản {next}, còn bản {next - 1} vẫn được giữ nguyên để bạn dùng lại.
       </p>
-      {errors.message && (
-        <p role="alert" className="admin-note admin-note-red">
-          {errors.message}
-        </p>
-      )}
+      <FormAlert errors={errors} onReload={onReload} />
       <div className="admin-actions">
         <ModalCloseButton disabled={pending}>Quay lại</ModalCloseButton>
-        <Button type="submit" disabled={pending}>
+        <Button type="submit" disabled={pending || errors.stale}>
           <Icon name="upload" className="text-[20px]" />
           {pending ? 'Đang đưa lên…' : 'Đưa lên'}
         </Button>
@@ -251,12 +271,15 @@ function NewVersionForm({ document, next, onSaved }: { document: DocumentItem; n
   )
 }
 
-function EditForm({ document, onSaved }: { document: DocumentItem; onSaved: () => void }) {
+function EditForm({ document, onSaved, onReload }: { document: DocumentItem; onSaved: () => void; onReload: () => void }) {
   const errors = useFormErrors()
   const { board, departments } = useDocumentDepartments()
   const initial: AudienceValue = { audience: audienceOf(document), departmentId: document.departmentId ?? '' }
-  const [title, setTitle] = useState(document.title)
-  const [audience, setAudience] = useState(initial)
+  // Ô chưa đụng tới thì theo bản mới nhất, kể cả sau khi tải lại.
+  const [typed, setTitle] = useState<string>()
+  const [chosen, setAudience] = useState<AudienceValue>()
+  const title = typed ?? document.title
+  const audience = chosen ?? initial
   const [pending, setPending] = useState(false)
   const sameAudience = audience.audience === initial.audience && (audience.audience !== 'department' || audience.departmentId === initial.departmentId)
   useUnsaved(!pending && (title !== document.title || !sameAudience))
@@ -285,14 +308,10 @@ function EditForm({ document, onSaved }: { document: DocumentItem; onSaved: () =
         <FieldError messages={errors.fields.title} />
       </label>
       <AudienceField value={audience} onChange={setAudience} board={board} departments={departments} error={errors.fields.departmentId} />
-      {errors.message && (
-        <p role="alert" className="admin-note admin-note-red">
-          {errors.message}
-        </p>
-      )}
+      <FormAlert errors={errors} onReload={onReload} />
       <div className="admin-actions">
         <ModalCloseButton disabled={pending}>Quay lại</ModalCloseButton>
-        <Button type="submit" disabled={pending}>
+        <Button type="submit" disabled={pending || errors.stale}>
           {pending ? 'Đang lưu…' : 'Lưu'}
         </Button>
       </div>

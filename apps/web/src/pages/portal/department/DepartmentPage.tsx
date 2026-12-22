@@ -111,7 +111,7 @@ function Intro({ department, count, meeting }: { department: Department; count: 
     <>
       <section className="flex items-center justify-between gap-7 rounded-[22px] bg-apc-red px-8 py-7 text-paper max-lg:flex-col max-lg:items-stretch max-lg:gap-5 max-sm:rounded-[20px] max-sm:px-[17px] max-sm:pb-[15px] max-sm:pt-3.5">
         <div className="min-w-0">
-          <p className="font-code text-[15px] font-bold text-apc-gold-soft max-sm:hidden">// {department.id === user?.departmentId ? 'ban của bạn' : 'ban của CLB'}</p>
+          <p className="font-code text-[15px] font-bold text-apc-gold-pale max-sm:hidden">// {department.id === user?.departmentId ? 'ban của bạn' : 'ban của CLB'}</p>
           <h1 className="mb-1.5 mt-0.5 font-display text-[62px] font-extrabold leading-[1.05] [overflow-wrap:anywhere] max-lg:text-[48px] max-sm:mb-0 max-sm:text-[29px]">{departmentLabel(department.name)}</h1>
           <p className="max-w-[520px] text-[19px] text-[#FFE9E2] max-sm:text-[16px]">
             Ban hiện có {count} bạn{about ? `, ${midSentence(about)}` : ''}.{' '}
@@ -138,7 +138,7 @@ function Intro({ department, count, meeting }: { department: Department; count: 
                   </a>
                   <Button
                     type="button"
-                    className="!min-h-[50px] !bg-white/[.18] hover:!bg-white/30 focus-visible:!outline-paper max-sm:hidden"
+                    className="!min-h-[50px] !bg-ink/30 hover:!bg-ink/50 focus-visible:!outline-paper max-sm:hidden"
                     onClick={async () => {
                       if (await copyText(group)) toast('Đã chép link nhóm Zalo của ban')
                       else setCopyByHand(true)
@@ -341,7 +341,7 @@ function Members({ members }: { members: DepartmentMember[] }) {
             <li key={member.id} className="flex items-center gap-3 border-t border-[#D5DDE8] py-2.5 max-sm:border-b max-sm:border-t-0">
               <PersonAvatar name={member.fullName} src={member.avatarUrl} size={46} />
               <div className="min-w-0 flex-1 [overflow-wrap:anywhere]">
-                <Link to={`/portal/members/${member.id}`} className="font-extrabold hover:text-apc-blue hover:underline">
+                <Link to={`/portal/members/${member.id}`} className="tap font-extrabold hover:text-apc-blue hover:underline">
                   {member.fullName}
                 </Link>
                 <p className="text-[14.5px] text-muted">{[member.skill, cohortLabel(member.cohort)].filter(Boolean).join(', ')}</p>

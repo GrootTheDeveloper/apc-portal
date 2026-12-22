@@ -144,8 +144,47 @@ describe('GET /admin/email-deliveries', () => {
     expect(waiting).toMatchObject({ total: 1, counts: { all: 3, failed: 1, waiting: 1 } })
   })
 
+  it('số của thành viên: trưởng ban chỉ thấy khi chính chủ đã bật, BOARD luôn thấy', async () => {
+    await db.user.update({ where: { id: users.member.id }, data: { phoneNumber: '0900000333', showZalo: false } })
+    const { id } = await db.notificationDelivery.create({
+      data: { type: 'TEST', recipient: `o3-member-${tag}@test.local`, refType: 'USER', refId: users.member.id, departmentId: deptB, status: 'FAILED' },
+    })
+    const paths = ['/admin/email-deliveries?pageSize=100', `/admin/email-deliveries/${id}`]
+    for (const path of paths) {
+      expect((await call('GET', path, 'managerB')).body).not.toContain('0900000333')
+      expect((await call('GET', path, 'board')).body).toContain('0900000333')
+    }
+    await db.user.update({ where: { id: users.member.id }, data: { showZalo: true } })
+    for (const path of paths) expect((await call('GET', path, 'managerB')).body).toContain('0900000333')
+    await db.notificationDelivery.delete({ where: { id } })
+  })
+
+  it('khách gõ email trùng email một thành viên: không ghép số của thành viên đó', async () => {
+    const email = `o3-member-${tag}@test.local`
+    await db.user.update({ where: { id: users.member.id }, data: { phoneNumber: '0900000444', showZalo: true } })
+    const startAt = new Date(Date.now() + 86_400_000)
+    const event = await db.event.create({
+      data: {
+        title: `Buổi ${tag}`, slug: `o3-${tag}`, description: 'x', status: 'PUBLISHED', audience: 'PUBLIC', eventType: 'WORKSHOP',
+        startAt, endAt: new Date(startAt.getTime() + 3_600_000), departmentId: deptB, createdById: users.board.id,
+        registrations: { create: { guestFullName: 'Khách O3', guestEmail: email, registrationCode: `O3${tag}`.toUpperCase() } },
+      },
+      select: { id: true, registrations: { select: { id: true } } },
+    })
+    const refs = [{ refType: 'EVENT', refId: event.id }, { refType: 'EVENT_REGISTRATION', refId: event.registrations[0]!.id }]
+    const rows = await Promise.all(refs.map((ref) => db.notificationDelivery.create({ data: { type: 'TEST', recipient: email, ...ref, departmentId: deptB, status: 'FAILED' } })))
+    for (const { id } of rows) {
+      const view = await call('GET', `/admin/email-deliveries/${id}`, 'board')
+      expect(view.json()).toMatchObject({ recipientName: 'Khách O3', context: `Buổi ${tag}` })
+      expect(view.body).not.toContain('0900000444')
+    }
+    await db.notificationDelivery.deleteMany({ where: { id: { in: rows.map(({ id }) => id) } } })
+    await db.eventRegistration.deleteMany({ where: { eventId: event.id } })
+    await db.event.delete({ where: { id: event.id } })
+  })
+
   it('kèm tên người nhận; số điện thoại chỉ có ở thư chưa tới', async () => {
-    await db.user.update({ where: { id: users.member.id }, data: { phoneNumber: '0900000222' } })
+    await db.user.update({ where: { id: users.member.id }, data: { phoneNumber: '0900000222', showZalo: true } })
     const extra = await Promise.all(
       (['FAILED', 'SENT'] as const).map((status) =>
         db.notificationDelivery.create({
@@ -295,6 +334,14 @@ describe('TECH_ADMIN xem metadata theo quyền INCIDENT', () => {
       orderBy: { createdAt: 'desc' },
     })
     expect(log).toMatchObject({ category: 'SECURITY', incidentId: INCIDENT, reason: REASON })
+  })
+
+  it('nhật ký ghi lại nhóm thư đã lọc', async () => {
+    expect((await call('POST', '/admin/email-deliveries/search', 'tech', { incidentId: INCIDENT, reason: REASON, group: 'failed' })).statusCode).toBe(200)
+    const log = await db.auditLog.findFirst({
+      where: { actorId: users.tech.id, action: 'system.incident_access', targetId: null }, orderBy: { createdAt: 'desc' },
+    })
+    expect(log?.metadata).toMatchObject({ group: 'failed' })
   })
 
   it('POST /:id/metadata trả metadata không có người nhận và ghi audit', async () => {

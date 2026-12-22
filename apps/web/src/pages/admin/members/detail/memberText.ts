@@ -60,6 +60,3 @@ export const LEAVE_REASONS = [
 
 /** Lý do đã chọn, viết thành chữ. */
 export const reasonText = (action: StatusAction, kind: string | null) => (action === 'PAUSE' ? PAUSE_REASONS : LEAVE_REASONS).find((reason) => reason.value === kind)?.label ?? null
-
-/** "0900000201" → "0900 000 201"; số lạ thì giữ nguyên. */
-export const spacedPhone = (phone: string) => (/^0\d{9}$/.test(phone) ? phone.replace(/(\d{4})(\d{3})(\d{3})/, '$1 $2 $3') : phone)

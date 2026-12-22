@@ -141,7 +141,7 @@ async function roleBeforeLeaving(tx: Tx, userId: string) {
 /** Đổi tình trạng ngay trong transaction đang mở. Gọi sau khi đã khóa dòng user. */
 async function apply(tx: Tx, actor: HandoverActor, userId: string, action: MemberStatusAction, plan: Plan, effectiveAt: Date, options: Options, now: Date) {
   const step = STEPS[action]
-  const { memberStatus } = await tx.user.findUniqueOrThrow({ where: { id: userId }, select: { memberStatus: true } })
+  const { memberStatus, status } = await tx.user.findUniqueOrThrow({ where: { id: userId }, select: { memberStatus: true, status: true } })
   if (!step.from.includes(memberStatus)) throw conflict(step.wrong)
 
   let handedOver: number | undefined
@@ -153,6 +153,10 @@ async function apply(tx: Tx, actor: HandoverActor, userId: string, action: Membe
       await endAccess(tx, actor, userId, REASON[action], now)
       await setContactKeeping(tx, actor, userId, plan.keepContact, now)
       await saveAlumnus(tx, userId, pastRole, plan.keepContact, effectiveAt, now)
+    } else if (status === 'INACTIVE') {
+      // Tài khoản đã ngừng từ trước thì không ngừng lần nữa; hạn giữ liên hệ tính từ lúc rời.
+      await endAccess(tx, actor, userId, REASON[action], now)
+      await tx.user.update({ where: { id: userId }, data: { deactivatedAt: now } })
     } else {
       await deactivateAccount(tx, actor, userId, { reason: REASON[action], enforcePrivilegedMinimum: options.enforcePrivilegedMinimum }, now)
     }
@@ -215,9 +219,10 @@ export async function changeMemberStatus(actor: HandoverActor, id: string, rawIn
       if (!later || dry) await apply(tx, actor, id, action, plan, effectiveAt, options, now)
       if (dry) throw new DryRun()
 
+      // Hẹn lại, hay làm luôn, thì lịch cũ của cùng việc đó không còn: để lại thì tới ngày bạn ấy bị chuyển thêm lần nữa.
+      await tx.memberStatusChange.deleteMany({ where: { userId: id, action, appliedAt: null } })
       if (later) {
-        // Hẹn lại cùng một việc thì lịch mới thay lịch cũ. Dòng user đổi theo để bản đang mở ở máy khác biết là cũ.
-        await tx.memberStatusChange.deleteMany({ where: { userId: id, action, appliedAt: null } })
+        // Dòng user đổi theo để bản đang mở ở máy khác biết là cũ.
         await tx.user.update({ where: { id }, data: { updatedAt: now } })
         await audit(
           actor,

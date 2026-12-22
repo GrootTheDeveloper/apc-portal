@@ -166,7 +166,7 @@ function DepartmentRow({ department, index, actions }: { department: AdminDepart
           {department.leaders.length === 0 && !archived && <span className="text-muted">{actions ? 'Chưa có trưởng ban' : 'Tụi mình chưa ghi lại trưởng ban năm đó'}</span>}
           <b>{department.activeMemberCount} người</b>
           {actions && department.jobDescriptionUrl && (
-            <a href={safeHttpUrl(department.jobDescriptionUrl)} target="_blank" rel="noreferrer" className="inline-flex min-h-6 items-center font-bold text-apc-blue underline">
+            <a href={safeHttpUrl(department.jobDescriptionUrl)} target="_blank" rel="noreferrer" className="tap inline-flex min-h-6 items-center font-bold text-apc-blue underline">
               Mô tả công việc
               <span className="sr-only"> của {departmentLabel(department.name)} (mở tab mới)</span>
             </a>

@@ -169,6 +169,14 @@ describe('tạm nghỉ', () => {
     expect(await db.auditLog.findMany({ where: { targetId: id, serviceName: 'member-status' } })).toHaveLength(1)
   })
 
+  it('đã hẹn mà chuyển nghỉ luôn hôm nay thì lịch cũ không còn, quay lại rồi không bị nghỉ thêm lần nữa', async () => {
+    const { id } = await person()
+    await pause(id, { effectiveOn: dayFromNow(5) })
+    expect((await pause(id)).json()).toMatchObject({ applied: true })
+    expect((await change(id, { action: 'RESUME' })).statusCode).toBe(200)
+    expect(await db.memberStatusChange.count({ where: { userId: id, appliedAt: null } })).toBe(0)
+  })
+
   it('bỏ lịch hẹn; lịch đã bỏ thì 404', async () => {
     const { id } = await person()
     await pause(id, { effectiveOn: dayFromNow(5) })
@@ -177,6 +185,9 @@ describe('tạm nghỉ', () => {
     expect((await call('POST', url, board.token)).statusCode).toBe(204)
     expect((await call('POST', url, board.token)).statusCode).toBe(404)
     expect((await detail(id)).status.scheduled).toEqual([])
+    const query = new URLSearchParams({ from: new Date(Date.now() - DAY).toISOString(), to: new Date(Date.now() + DAY).toISOString(), targetId: id })
+    const summaries: string[] = (await call('GET', `/admin/audit-logs?${query}`, board.token)).json().items.map((item: { summary: string }) => item.summary)
+    expect(summaries.filter((text) => text.includes('hẹn'))).toEqual([expect.stringMatching(/^đã bỏ lịch hẹn đổi trạng thái của Người Đi/), expect.stringMatching(/^đã hẹn ngày đổi trạng thái của Người Đi/)])
   })
 })
 
@@ -225,6 +236,39 @@ describe('rời CLB', () => {
     // Email đăng nhập không còn hiện ở quản trị.
     expect((await detail(target.id)).profile.email).toBeNull()
   }, 30_000)
+
+  it('tài khoản đã ngừng từ trước vẫn ghi rời CLB được', async () => {
+    const { id } = await person()
+    const long = new Date(Date.now() - 400 * DAY)
+    await db.user.update({ where: { id }, data: { status: 'INACTIVE', deactivatedAt: long } })
+    expect((await change(id, { action: 'LEAVE', reasonKind: 'BUSY' })).statusCode).toBe(200)
+    const after = await db.user.findUniqueOrThrow({ where: { id } })
+    expect(after).toMatchObject({ memberStatus: 'LEFT', status: 'INACTIVE' })
+    // Hạn 12 tháng giữ liên hệ tính từ lúc rời.
+    expect(after.deactivatedAt!.getTime()).toBeGreaterThan(long.getTime())
+  })
+
+  it('trưởng của ban đã lưu trữ rời được mà không cần người nhận; vai được gỡ', async () => {
+    const old = await db.department.create({ data: { name: `Ban Cũ ${tag}`, code: `cu-${tag}`, status: 'ARCHIVED' } })
+    const { id } = await person()
+    await db.userRole.create({ data: { userId: id, role: 'DEPARTMENT_MANAGER', departmentId: old.id, status: 'ACTIVE', startsAt: new Date(Date.now() - 1000), reason: 'test' } })
+    expect((await getHandover(id)).items).toEqual([])
+    expect((await change(id, { action: 'LEAVE', reasonKind: 'BUSY' })).statusCode).toBe(200)
+    expect((await db.userRole.findFirstOrThrow({ where: { userId: id } })).status).toBe('REVOKED')
+    await db.userRole.deleteMany({ where: { departmentId: old.id } })
+    await db.department.delete({ where: { id: old.id } })
+  })
+
+  it('giao ghế Chủ nhiệm cho người đã ở trong Ban Chủ nhiệm: người đó chuyển sang ghế này; không tự nhận cho mình', async () => {
+    const [target, next] = [await person({ role: 'BOARD' }), await person({ role: 'BOARD' })]
+    const role = await db.userRole.findFirstOrThrow({ where: { userId: target.id } })
+    await db.userRole.update({ where: { id: role.id }, data: { position: 'CHAIR' } })
+    const give = (actorId: string) =>
+      db.$transaction((tx) => handOver(tx, { service: 'test', user: { id: actorId, departmentId: null, roles: [] } }, target.id, { [`role:${role.id}`]: next.id }, OPTIONS, new Date()))
+    await expect(give(next.id)).rejects.toMatchObject({ statusCode: 403 })
+    await give(board.id)
+    expect(await db.userRole.findMany({ where: { userId: next.id } })).toMatchObject([{ role: 'BOARD', position: 'CHAIR', status: 'ACTIVE' }])
+  })
 
   it('người nhận đã rời, hoặc chính người đang rời, thì không nhận được (422)', async () => {
     const target = await person()
@@ -282,7 +326,7 @@ describe('ra trường', () => {
 
     expect((await call('GET', '/auth/me', target.token)).statusCode).toBe(401)
     const token = await login(target.username)
-    for (const url of ['/auth/me', '/portal/me/profile', '/portal/me/activity', '/portal/privacy/consents', '/portal/notifications']) expect((await call('GET', url, token)).statusCode, url).toBe(200)
+    for (const url of ['/auth/me', '/portal/me/profile', '/portal/me/activity', '/portal/me/journey', '/portal/privacy/consents', '/portal/notifications']) expect((await call('GET', url, token)).statusCode, url).toBe(200)
     for (const url of ['/portal/feed', '/portal/me/home', '/portal/members', '/portal/documents', '/portal/department', '/portal/events', '/admin/members/counts']) expect((await call('GET', url, token)).statusCode, url).toBe(403)
   }, 30_000)
 

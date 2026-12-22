@@ -79,7 +79,7 @@ function PostRow({ post, board, busy, onAct, onArchive }: RowProps) {
       )}
       <div className="min-w-0">
         <h2 className="font-display text-[18px] font-bold leading-[1.2] [overflow-wrap:anywhere] md:text-[20px]">
-          <Link to={archived || !editable ? `${edit}/preview` : edit} className="hover:text-apc-blue hover:underline">
+          <Link to={archived || !editable ? `${edit}/preview` : edit} className="tap hover:text-apc-blue hover:underline">
             {post.title}
           </Link>
           {post.pinned && <Mark className="bg-apc-gold text-ink">Đang ghim</Mark>}

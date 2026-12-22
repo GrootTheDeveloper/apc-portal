@@ -14,7 +14,7 @@ export function FileField({ value, onChange, error }: { value: Uploaded | null; 
     <div tabIndex={-1} aria-invalid={!!error} className="flex flex-col gap-1.5">
       {value ? (
         <div className="flex items-center gap-3 rounded-xl bg-apc-blue-pale px-3.5 py-3">
-          <FileTile kind={fileKind(value.type || 'file')} />
+          <FileTile plain="" kind={fileKind(value.type || 'file')} />
           <div className="min-w-0 flex-1">
             <p className="font-extrabold [overflow-wrap:anywhere]">{value.name}</p>
             <p className="text-[14.5px] text-muted">{fileSize(value.size)}, đã tải xong</p>

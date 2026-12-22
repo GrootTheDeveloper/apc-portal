@@ -88,6 +88,8 @@ const lastWeek = () => `from=${new Date(Date.now() - 7 * DAY).toISOString()}&to=
 /** Vai đó sửa được, hay chỉ xem được, hay chỉ làm được khi có mã sự cố. */
 const PROBES: Record<string, { act: Probe; weaker?: { level: Level; act: Probe } }> = {
   'application.read': { act: async (as, dept) => call(as, 'GET', `/admin/recruitment/${roundId}/applications/${(await application(dept)).id}`) },
+  'application.invite': { act: (as, departmentId) => call(as, 'POST', `/admin/recruitment/${roundId}/invites`, { fullName: 'Người được mời', phoneNumber: '0900000112', departmentId }) },
+  'application.import': { act: (as) => call(as, 'POST', `/admin/recruitment/${roundId}/import/validate`, { text: 'x' }) },
   'application.convert': { act: async (as, dept) => call(as, 'POST', `/admin/recruitment/${roundId}/applications/${(await application(dept)).id}/convert`, {}) },
   'member.read': { act: async (as, dept) => call(as, 'GET', `/admin/members/${(await account(dept)).id}`) },
   'member.status': {
@@ -158,6 +160,8 @@ const PROBES: Record<string, { act: Probe; weaker?: { level: Level; act: Probe }
       return call(as, 'PATCH', `/admin/content/projects/${id}/status`, { action: 'publish', updatedAt: updatedAt.toISOString() })
     },
   },
+  'project.internal': { act: async (as, dept) => call(as, 'POST', `/admin/content/projects/${(await project(dept)).id}/milestones`, { title: 'Mốc', date: new Date().toISOString() }) },
+  'project.log': { act: async (as, dept) => call(as, 'POST', `/portal/projects/${(await project(dept)).id}/logs`, { body: 'Tuần này' }) },
   'data_request.process': {
     act: async (as) => {
       const { id } = await db.dataRequest.create({ data: { requesterId: boardId, type: 'EXPORT', reason: 'Kiểm quyền', scopes: ['PROFILE'] } })

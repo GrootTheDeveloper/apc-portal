@@ -3,14 +3,18 @@ import { Link } from 'react-router-dom'
 
 import { Eyebrow } from '../../../components/Eyebrow'
 import { Icon } from '../../../components/Icon'
-import { eventIcon, eventWhen, seatsLabel } from '../../../lib/eventVisual'
+import { useSiteText } from '../../../hooks/useSite'
+import { eventIcon, eventWhen } from '../../../lib/eventVisual'
 import { vnParts } from '../../../lib/format'
 import type { HomeEvent } from '../../admin/organization/types'
+import { shortTitle, typeLabel } from '../../events/text'
+import { seatChip } from '../../events/types'
 
 const WEEKDAYS = ['CN', 'T2', 'T3', 'T4', 'T5', 'T6', 'T7']
 
 /** Ba sự kiện nổi bật hoặc sắp tới. Đang tải, lỗi hoặc chưa có sự kiện nào thì ẩn cả khối (FLOW-01, QĐ-4). */
 export function EventsSection({ items = [] }: { items?: HomeEvent[] }) {
+  const t = useSiteText('home')
   if (items.length === 0) return null
 
   return (
@@ -25,7 +29,7 @@ export function EventsSection({ items = [] }: { items?: HomeEvent[] }) {
             className="mt-2 font-display text-[clamp(36px,min(4.4vw,8vh),68px)] font-extrabold leading-[1.05] tracking-[-0.02em]"
             style={{ '--d': '60ms' } as CSSProperties}
           >
-            Sắp diễn ra <span className="text-apc-red">ở APC</span>
+            {t('events.title')} <span className="text-apc-red">{t('events.mark')}</span>
           </h2>
         </div>
 
@@ -34,7 +38,7 @@ export function EventsSection({ items = [] }: { items?: HomeEvent[] }) {
             const start = vnParts(event.startAt)
             const weekday = WEEKDAYS[new Date(Date.UTC(start.year, start.month - 1, start.day)).getUTCDay()]
             const icon = eventIcon(event.eventType)
-            const seats = seatsLabel(event)
+            const chip = seatChip(event)
             return (
               <li key={event.slug} data-rv style={{ '--d': `${120 + index * 90}ms` } as CSSProperties}>
                 <Link
@@ -53,17 +57,17 @@ export function EventsSection({ items = [] }: { items?: HomeEvent[] }) {
                     <span className="block min-w-0">
                       <span className="flex items-center gap-[7px] font-code text-[13.5px] font-bold text-muted">
                         <img alt="" loading="lazy" src={icon.src} width={icon.width} height={220} className="h-[30px] w-auto max-w-8 object-contain lg:hidden" />
-                        {event.eventType}
+                        {typeLabel(event.eventType)}
                       </span>
-                      <b className="mt-0.5 block font-display text-[21px] font-extrabold leading-[1.1] transition-colors group-hover:text-apc-red lg:text-[26px]">{event.title}</b>
+                      <b className="mt-0.5 block font-display text-[21px] font-extrabold leading-[1.1] transition-colors group-hover:text-apc-red lg:text-[26px]">{shortTitle(event)}</b>
                     </span>
                     <span className="mt-1 block lg:mt-0">
                       <b className="lg:block">{eventWhen(event)}</b>
                       <span className="lg:hidden">, </span>
-                      <span className="lg:text-muted">{event.location ?? 'Trực tuyến'}</span>
+                      <span className="lg:text-muted">{event.location ?? (event.isOnline ? 'Online' : 'Chưa có địa điểm')}</span>
                     </span>
                     <span className="block max-lg:empty:hidden">
-                      {seats && <span className={`mt-1.5 inline-block whitespace-nowrap rounded-[7px] px-2.5 py-[3px] text-[14.5px] font-extrabold lg:mt-0 ${seats.className}`}>{seats.label}</span>}
+                      {chip && <span className={`mt-1.5 inline-block whitespace-nowrap rounded-[7px] px-2.5 py-[3px] text-[14.5px] font-extrabold lg:mt-0 ${chip.className}`}>{chip.label}</span>}
                     </span>
                     <Icon name="arrow_forward" className="text-[26px] transition-[translate] duration-300 group-hover:translate-x-1.5 max-lg:!hidden" />
                   </span>

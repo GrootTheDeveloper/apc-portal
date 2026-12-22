@@ -1,28 +1,34 @@
 import { type FormEvent, useState } from 'react'
-import { Navigate, useLocation } from 'react-router-dom'
 
 import { Button } from '../../../components/Button'
+import { FanpageLink } from '../../../components/FanpageLink'
 import { FieldError } from '../../../components/FieldError'
 import { inputClass } from '../../../components/formClass'
 import { useAuth } from '../../../hooks/useAuth'
-import { useFormErrors } from '../../../hooks/useFormErrors'
+import { useFanpage } from '../../../hooks/useFanpage'
+import { useLogout } from '../../../layouts/useLogout'
 import { api } from '../../../lib/api'
-import { authLinkClass, authTitleClass } from '../authClass'
-import { AuthScreen, FormAlert } from '../AuthScreen'
+import type { Me } from '../../../lib/auth'
+import { authLinkClass, authTitleClass, logoutClass } from '../authClass'
+import { AuthScreen } from '../AuthScreen'
+import { Continue } from '../Continue'
+import { useAuthErrors } from '../useAuthErrors'
+import { useReturnTo } from '../useReturnTo'
 import { ClockHint, CodeHelp, CodeInput } from './CodeInput'
 
 /** Bước 2 khi đăng nhập (FLOW-27): mã 6 số từ ứng dụng, hoặc một mã dự phòng (sau đó phải tạo bộ mới). */
 export function TwoFactorChallengePage() {
-  const { user, refresh, logout } = useAuth()
-  // LoginPage đã lọc đường dẫn này; nằm trong state của router nên link từ ngoài không đặt được.
-  const returnTo = (useLocation().state as { returnTo?: string } | null)?.returnTo ?? '/portal'
-  const errors = useFormErrors()
+  const { user, refresh, setMe } = useAuth()
+  const { logout } = useLogout()
+  const returnTo = useReturnTo()
+  const fanpage = useFanpage()
+  const errors = useAuthErrors()
   const [useRecovery, setUseRecovery] = useState(false)
   const [code, setCode] = useState('')
   const [sending, setSending] = useState(false)
 
-  // Qua bước này rồi. Vừa dùng mã dự phòng thì route guard ở trang đích đưa sang tạo bộ mới.
-  if (user?.twoFactor !== 'verify') return <Navigate to={returnTo} replace />
+  // Qua bước này rồi; vừa dùng mã dự phòng thì còn bước tạo bộ mới.
+  if (user?.twoFactor !== 'verify') return <Continue returnTo={returnTo} />
 
   async function submit(event: FormEvent) {
     event.preventDefault()
@@ -34,11 +40,12 @@ export function TwoFactorChallengePage() {
     setSending(true)
     errors.reset()
     try {
-      await api('/auth/two-factor/verify', { body: { code: code.trim() } })
-      await refresh()
+      setMe((await api<{ me: Me }>('/auth/two-factor/verify', { body: { code: code.trim() } })).me)
     } catch (caught) {
       if (!useRecovery) setCode('')
       errors.fail(caught)
+      // Mã có thể đã được nhận ở lần gửi trước mà câu trả lời bị mất trên đường: hỏi lại xem phiên đã qua bước này chưa.
+      void refresh()
     } finally {
       setSending(false)
     }
@@ -75,7 +82,7 @@ export function TwoFactorChallengePage() {
               aria-invalid={!!errors.fields.code}
               aria-describedby="recovery-code-errors"
             />
-            <span id="recovery-code-errors" className="font-bold empty:hidden">
+            <span id="recovery-code-errors" role="alert" className="font-bold empty:hidden">
               <FieldError messages={errors.fields.code} />
             </span>
           </div>
@@ -85,7 +92,7 @@ export function TwoFactorChallengePage() {
             <CodeHelp />
           </>
         )}
-        {errors.message && Object.keys(errors.fields).length === 0 && <FormAlert message={errors.message} />}
+        {errors.alert}
         <Button type="submit" className="w-full" disabled={sending}>
           {sending ? 'Đang kiểm tra…' : 'Xác nhận'}
         </Button>
@@ -103,7 +110,12 @@ export function TwoFactorChallengePage() {
         >
           {useRecovery ? 'Quay lại nhập 6 số' : 'Không có điện thoại? Dùng mã dự phòng'}
         </button>
-        <button type="button" onClick={() => void logout()} className="min-h-11 px-3 text-[15px] text-muted underline underline-offset-2 hover:text-ink">
+        {useRecovery && (
+          <p className="my-2 text-center">
+            Bạn mất cả mã dự phòng? <FanpageLink url={fanpage} className={authLinkClass} />
+          </p>
+        )}
+        <button type="button" onClick={logout} className={logoutClass}>
           Đăng xuất
         </button>
       </div>

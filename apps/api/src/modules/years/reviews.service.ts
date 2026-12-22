@@ -4,7 +4,11 @@ import { z } from 'zod'
 import { db } from '../../db/client.js'
 import type { Prisma } from '../../db/generated/client.js'
 import { conflict, notFound } from '../../lib/errors.js'
+import { publicCode } from '../../lib/ids.js'
 import { type AuthUser, currentUser, departmentScope, hasRole } from '../auth/rbac.js'
+import type { PraiseContent } from '../certificates/service.js'
+import { currentSigner } from '../events/certificates.js'
+import { notify } from '../notices/notify.js'
 import { type Client, currentYear, lockYear, yearParam } from './clubYears.js'
 import { auditYear } from './programs.js'
 import { assertTermOpen, NO_SEMESTERS, openTerms, readPeriod, semesterSelect, type Semesters, type Term, termEventWhere, termParam, termRange } from './terms.js'
@@ -74,6 +78,12 @@ async function loadActivity(year: number, term: Term, semesters: Semesters, ids:
   }
 }
 
+const certificateSelect = { select: { id: true, content: true, revokedAt: true } } satisfies Prisma.MemberReview$certificateArgs
+type Paper = { content: Prisma.JsonValue; revokedAt: Date | null } | null
+
+/** Giấy khen còn hiệu lực và đúng lý do đang ghi. Câu soạn sẵn đổi theo số buổi thì giấy đã cấp vẫn giữ. */
+const isCertified = (paper: Paper, praise: string | null) => !!paper && !paper.revokedAt && (praise === null || (paper.content as PraiseContent).reason === praise)
+
 /** Các học kỳ chọn được, mới nhất trước. */
 async function listPeriods(current: number) {
   const rows = await db.clubYear.findMany({ where: { startYear: { lte: current } }, select: semesterSelect })
@@ -90,12 +100,12 @@ export async function listReviews(request: FastifyRequest) {
   assertTermOpen(term, semesters)
   const [people, reviews, row, periods] = await Promise.all([
     loadPeople(db, user, year, current),
-    db.memberReview.findMany({ where: { year, term, ...(hasRole(user, 'BOARD') ? {} : { user: departmentScope(user) }) }, select: { userId: true, level: true, praise: true, praised: true, updatedAt: true } }),
+    db.memberReview.findMany({ where: { year, term, ...(hasRole(user, 'BOARD') ? {} : { user: departmentScope(user) }) }, select: { userId: true, level: true, praise: true, praised: true, updatedAt: true, certificate: certificateSelect } }),
     db.clubYear.findUnique({ where: { startYear: year }, select: { lockedAt: true, reports: { where: { term }, select: { reviewsFinalizedAt: true } } } }),
     listPeriods(current),
   ])
   const activity = await loadActivity(year, term, semesters, people.map((person) => person.id))
-  const reviewOf = new Map(reviews.map(({ userId, ...review }) => [userId, review]))
+  const reviewOf = new Map(reviews.map(({ userId, certificate, ...review }) => [userId, { ...review, certified: isCertified(certificate, review.praise) }]))
   const isBoard = hasRole(user, 'BOARD')
   const finalizedAt = row?.reports[0]?.reviewsFinalizedAt ?? null
   const locked = !!row?.lockedAt
@@ -107,6 +117,7 @@ export async function listReviews(request: FastifyRequest) {
     finalizedAt,
     canEdit: !locked && (isBoard || !finalizedAt),
     canFinalize: isBoard && !locked && !finalizedAt,
+    canCertify: isBoard && !locked,
     items: people
       .map(({ joinedAt, ...person }) => {
         const { total, present, work } = activity(person.id, joinedAt)
@@ -156,7 +167,7 @@ export async function setReview(request: FastifyRequest) {
   return db.$transaction(async (tx) => {
     const finalized = await openForEdit(tx, user, year, term)
     const key = { year_term_userId: { year, term, userId } }
-    const found = await tx.memberReview.findUnique({ where: key, select: { level: true, updatedAt: true } })
+    const found = await tx.memberReview.findUnique({ where: key, select: { level: true, updatedAt: true, certificate: certificateSelect } })
     if (found ? updatedAt === null || found.updatedAt.getTime() !== new Date(updatedAt).getTime() : updatedAt !== null) {
       throw conflict('Có người vừa đổi mức của bạn này. Tụi mình đã tải bản mới, bạn xem lại nhé.')
     }
@@ -166,10 +177,17 @@ export async function setReview(request: FastifyRequest) {
     // Chọn Tích cực là đề nghị khen luôn, bỏ mức này thì thôi khen.
     const praised = input.praised ?? (input.level ? level === 'HIGH' : undefined)
     const data = { level, reviewerId: user.id, ...(praised !== undefined && { praised }), ...(input.praise !== undefined && { praise: input.praise }) }
+    const paper = found?.certificate ?? null
+    const revoking = praised === false && !!paper && !paper.revokedAt
+    if (revoking && !hasRole(user, 'BOARD')) throw conflict('Bạn này đã được cấp giấy khen. Bạn nhắn Ban Chủ nhiệm nếu cần sửa nhé.')
     const review = await tx.memberReview.upsert({ where: key, create: { year, term, userId, ...data }, update: data, select: { level: true, praise: true, praised: true, updatedAt: true } })
+    if (revoking) {
+      await tx.certificate.update({ where: { id: paper.id }, data: { revokedAt: new Date() } })
+      await auditYear(request, tx, year, { change: 'revokePraise', term, userId })
+    }
     // Trước khi chốt, chọn đi chọn lại là chuyện thường; sau khi chốt mới cần dấu vết.
     if (finalized) await auditYear(request, tx, year, { change: 'reviewAfterFinalize', term, userId })
-    return review
+    return { ...review, certified: !revoking && isCertified(paper, review.praise) }
   })
 }
 
@@ -208,5 +226,35 @@ export async function finalizeReviews(request: FastifyRequest) {
     })
     await auditYear(request, tx, year, { change: 'finalizeReviews', term })
     return { finalizedAt: reviewsFinalizedAt }
+  })
+}
+
+/** Cấp giấy khen cho mọi bạn đang được đề nghị mà chưa có giấy đúng lý do. Cấp lại thì vẫn mã cũ, để tờ đã in kiểm được. */
+export async function certifyReviews(request: FastifyRequest) {
+  const user = currentUser(request)
+  const { year, current, semesters } = await readPeriod(db, request.params)
+  const term = termParam(request.params)
+  z.strictObject({}).parse(request.body ?? {})
+  if (term === 0) throw notFound('Tụi mình chỉ đánh giá theo từng học kỳ.')
+  assertTermOpen(term, semesters)
+  const people = await loadPeople(db, user, year, current)
+  const activity = await loadActivity(year, term, semesters, people.map((person) => person.id))
+  const personOf = new Map(people.map((person) => [person.id, person]))
+  return db.$transaction(async (tx) => {
+    await openForEdit(tx, user, year, term)
+    const reviews = await tx.memberReview.findMany({ where: { year, term, praised: true, userId: { in: [...personOf.keys()] } }, select: { id: true, userId: true, praise: true, certificate: certificateSelect } })
+    const due = reviews.filter((review) => !isCertified(review.certificate, review.praise))
+    if (due.length === 0) return { count: 0 }
+    const signerName = await currentSigner(tx)
+    for (const { id: reviewId, userId, praise } of due) {
+      const { fullName: recipientName, joinedAt } = personOf.get(userId)!
+      const { work, present, total } = activity(userId, joinedAt)
+      const content: PraiseContent = { year, term, reason: praise ?? praiseSuggestion(work, present, total) }
+      const data = { recipientName, signerName, content, issuedAt: new Date(), issuedById: user.id, revokedAt: null }
+      const { id } = await tx.certificate.upsert({ where: { reviewId }, create: { ...data, code: publicCode(), kind: 'PRAISE', userId, reviewId }, update: data, select: { id: true } })
+      await notify(tx, { type: 'CERTIFICATE_READY', refId: id, userIds: [userId] })
+    }
+    await auditYear(request, tx, year, { change: 'issuePraise', term, count: due.length })
+    return { count: due.length }
   })
 }

@@ -9,7 +9,7 @@ import { buildUniqueSlug, publicCode, slugify } from '../../lib/ids.js'
 import { pageArgs, pageQuery, toPage } from '../../lib/pagination.js'
 import { isZaloPhone, plainPhone, ZALO_RULE } from '../../lib/phone.js'
 import { checkAnswers, QuestionsSchema, type Question, visibleQuestions } from '../../lib/questions.js'
-import { formatVnDateTime } from '../../lib/vnTime.js'
+import { formatVnDateTime, vnDay } from '../../lib/vnTime.js'
 import { AUDIT_ACTIONS, audit, type AuditActionName, AuditCategory, AuditResult } from '../audit/service.js'
 import { canAccessDepartment, currentUser, departmentScope, hasRole, type AuthUser } from '../auth/rbac.js'
 import { recordConsent, revokeConsent } from '../consent/service.js'
@@ -210,7 +210,8 @@ export async function listEventsUpcomingFirst<S extends Prisma.EventSelect>(
   // bộ lọc nhìn được (vd. portal E5 diễn đạt phạm vi xem bằng OR) và ÂM THẦM MỞ rộng phạm vi nhóm.
   const groups: { where: Prisma.EventWhereInput; direction: 'asc' | 'desc' }[] = [
     {
-      where: { AND: [visible, { status: 'PUBLISHED', endAt: { gte: now } }, typeFilter(query.type)] },
+      // Buổi đang hoãn chưa diễn ra, dù giờ cũ đã qua.
+      where: { AND: [visible, { status: 'PUBLISHED', OR: [{ endAt: { gte: now } }, { postponedAt: { not: null } }] }, typeFilter(query.type)] },
       direction: 'asc',
     },
     {
@@ -219,7 +220,7 @@ export async function listEventsUpcomingFirst<S extends Prisma.EventSelect>(
     },
     {
       where: {
-        AND: [visible, { OR: [{ status: 'ENDED' }, { status: 'PUBLISHED', endAt: { lt: now } }] }, typeFilter(query.type)],
+        AND: [visible, { OR: [{ status: 'ENDED' }, { status: 'PUBLISHED', postponedAt: null, endAt: { lt: now } }] }, typeFilter(query.type)],
       },
       direction: 'desc',
     },
@@ -278,7 +279,7 @@ export async function listPublicEvents(rawQuery: unknown) {
     if (query.month) return listEventsInMonth(query, query.month, publicVisible, publicListSelect)
     if (query.when === 'upcoming') {
       // Buổi hoãn, buổi hủy chưa tới ngày vẫn hiện để bạn đã giữ chỗ khỏi đi nhầm, nhưng đứng sau buổi đi được.
-      const off: Prisma.EventWhereInput = { endAt: { gte: now }, OR: [{ status: 'CANCELLED' }, { status: 'PUBLISHED', postponedAt: { not: null } }] }
+      const off: Prisma.EventWhereInput = { OR: [{ status: 'CANCELLED', endAt: { gte: now } }, { status: 'PUBLISHED', postponedAt: { not: null } }] }
       return pageOfGroups(
         query,
         [
@@ -503,6 +504,7 @@ const guestSummarySelect = {
       postponedAt: true,
       groupUrl: true,
       status: true,
+      audience: true,
       startAt: true,
       endAt: true,
       location: true,
@@ -517,15 +519,24 @@ const guestSummarySelect = {
 
 type GuestSummaryRow = Prisma.EventRegistrationGetPayload<{ select: typeof guestSummarySelect }>
 
-/** Nhóm Zalo và link họp chỉ dành cho người còn giữ chỗ ở buổi còn diễn ra. */
+/**
+ * Nhóm Zalo và link họp chỉ dành cho người còn giữ chỗ ở buổi chưa xong; đang hoãn thì chưa có buổi nào để vào họp. Buổi đã rút
+ * khỏi web khách hoặc về lại bản nháp thì với khách là đã hủy: không trả giờ, chỗ, link đang soạn cho người trong nhà.
+ */
 function toGuestSummary(registration: GuestSummaryRow) {
   const { event, certificates, ...registrationInfo } = registration
-  const { department, groupUrl, onlineUrl, ...eventInfo } = event
-  const seated = registration.status === 'REGISTERED' && event.status === 'PUBLISHED'
+  const { department, groupUrl, onlineUrl, audience, ...eventInfo } = event
+  const certificateCode = certificates[0]?.code ?? null
+  if (audience !== 'PUBLIC' || event.status === 'DRAFT') {
+    const hidden = { arriveAt: null, previousStartAt: null, postponedAt: null, startAt: null, endAt: null, location: null, registrationClosesAt: null, cancelReason: null }
+    return { ...registrationInfo, certificateCode, event: { ...eventInfo, ...hidden, status: 'CANCELLED' as const, groupUrl: null, onlineUrl: null, departmentName: null } }
+  }
+  const postponed = event.postponedAt !== null
+  const seated = registration.status === 'REGISTERED' && event.status === 'PUBLISHED' && (postponed || event.endAt > new Date())
   return {
     ...registrationInfo,
-    certificateCode: certificates[0]?.code ?? null,
-    event: { ...eventInfo, groupUrl: seated ? groupUrl : null, onlineUrl: seated ? onlineUrl : null, departmentName: department?.name ?? null },
+    certificateCode,
+    event: { ...eventInfo, groupUrl: seated ? groupUrl : null, onlineUrl: seated && !postponed ? onlineUrl : null, departmentName: department?.name ?? null },
   }
 }
 
@@ -533,6 +544,20 @@ function toGuestSummary(registration: GuestSummaryRow) {
 export async function lookupGuestRegistration({ email, code }: { email: string; code: string }) {
   const registration = await db.eventRegistration.findUnique({ where: { registrationCode: code }, select: guestSummarySelect })
   return registration?.guestEmail === email ? toGuestSummary(registration) : null
+}
+
+const cancelWindowSelect = { status: true, postponedAt: true, endAt: true, registrationClosesAt: true } satisfies Prisma.EventSelect
+
+/**
+ * Còn tự hủy chỗ được không, chung cho khách và thành viên (BR-08): buổi còn công bố, chưa xong, chưa quá hạn hủy, chưa điểm danh.
+ * Buổi đang hoãn thì ngày giờ và hạn cũ không còn nghĩa, nên lúc nào cũng trả chỗ được.
+ */
+function ensureCancellable(event: Prisma.EventGetPayload<{ select: typeof cancelWindowSelect }> | null, attendanceStatus: string, now = new Date()) {
+  if (event?.status !== 'PUBLISHED') throw conflict('Buổi này đã kết thúc hoặc đã bị hủy rồi, nên không thể hủy đăng ký nữa.')
+  if (attendanceStatus === 'PRESENT') throw conflict('Bạn đã điểm danh ở buổi này rồi, nên không hủy chỗ được nữa.')
+  if (event.postponedAt) return
+  if (event.endAt < now) throw conflict('Buổi này đã diễn ra rồi, nên không hủy chỗ được nữa.')
+  if (event.registrationClosesAt && event.registrationClosesAt < now) throw conflict('Đã hết thời hạn hủy chỗ. Nếu không đi được, bạn nhắn fanpage giúp tụi mình nhé.')
 }
 
 /**
@@ -547,36 +572,22 @@ export async function cancelGuestRegistration(rawInput: unknown) {
   return db.$transaction(async (tx) => {
     const registration = await tx.eventRegistration.findUnique({
       where: { registrationCode: input.code },
-      select: { id: true, status: true, guestEmail: true, eventId: true },
+      select: { id: true, status: true, attendanceStatus: true, guestEmail: true, eventId: true },
     })
     if (!registration || registration.guestEmail !== input.email) throw notFound(LOOKUP_NOT_FOUND)
 
     // Cùng khóa sự kiện với lúc đăng ký: hủy và đăng ký mới không giành chỗ của nhau.
     await tx.$queryRaw`SELECT id FROM events WHERE id = ${registration.eventId} FOR UPDATE`
 
-    if (registration.status === 'CANCELLED') throw conflict('Đăng ký này đã được hủy trước đó.')
-
-    // Chỉ còn hủy khi sự kiện vẫn đang công bố và chưa diễn ra; hết hạn hủy riêng thì cũng chặn (BR-08, FLOW-14).
-    const event = await tx.event.findUnique({
-      where: { id: registration.eventId },
-      select: { status: true, endAt: true, registrationClosesAt: true },
-    })
-    if (!event || event.status !== 'PUBLISHED') {
-      throw conflict('Sự kiện đã kết thúc hoặc bị hủy, không thể hủy đăng ký.')
-    }
-    if (event.endAt < new Date()) {
-      throw conflict('Sự kiện đã diễn ra, không thể hủy đăng ký.')
-    }
-    if (event.registrationClosesAt && event.registrationClosesAt < new Date()) {
-      throw conflict('Đã hết thời hạn hủy đăng ký. Vui lòng liên hệ CLB APC.')
-    }
+    if (registration.status === 'CANCELLED') throw conflict('Chỗ này đã được hủy trước đó rồi.')
+    ensureCancellable(await tx.event.findUnique({ where: { id: registration.eventId }, select: cancelWindowSelect }), registration.attendanceStatus)
 
     // updateMany kèm điều kiện status để hai lượt hủy song song chỉ một lượt thắng.
     const { count } = await tx.eventRegistration.updateMany({
-      where: { id: registration.id, status: 'REGISTERED' },
+      where: { id: registration.id, registrationCode: input.code, status: 'REGISTERED' },
       data: { status: 'CANCELLED', cancelledAt: new Date() },
     })
-    if (count === 0) throw conflict('Đăng ký này đã được hủy trước đó.')
+    if (count === 0) throw conflict('Chỗ này đã được hủy trước đó rồi.')
 
     // Đọc bản ghi vừa cập nhật để trả về cho web; email xếp hàng sau cùng, SMTP lỗi không mất lượt hủy (BR-17).
     const updated = await tx.eventRegistration.findUniqueOrThrow({
@@ -745,23 +756,14 @@ export async function cancelMemberRegistration(request: FastifyRequest, eventId:
     // Cùng khóa sự kiện với lúc đăng ký: hủy và đăng ký mới không giành chỗ của nhau.
     await tx.$queryRaw`SELECT id FROM events WHERE id = ${eventId} FOR UPDATE`
 
-    const event = await tx.event.findUnique({
-      where: { id: eventId },
-      select: { status: true, endAt: true, registrationClosesAt: true },
-    })
+    const event = await tx.event.findUnique({ where: { id: eventId }, select: cancelWindowSelect })
     if (!event) throw notFound(PORTAL_EVENT_NOT_FOUND_MESSAGE)
 
     const registration = await tx.eventRegistration.findUnique({
       where: { eventId_userId: { eventId, userId: user.id } },
     })
-    if (!registration || registration.status === 'CANCELLED') throw conflict('Bạn chưa đăng ký sự kiện này.')
-
-    // Cùng phép kiểm thời hạn hủy với khách (BR-08, FLOW-14).
-    if (event.status !== 'PUBLISHED') throw conflict('Sự kiện đã kết thúc hoặc bị hủy, không thể hủy đăng ký.')
-    if (event.endAt < new Date()) throw conflict('Sự kiện đã diễn ra, không thể hủy đăng ký.')
-    if (event.registrationClosesAt && event.registrationClosesAt < new Date()) {
-      throw conflict('Đã hết thời hạn hủy đăng ký. Vui lòng liên hệ CLB APC.')
-    }
+    if (!registration || registration.status === 'CANCELLED') throw conflict('Bạn chưa giữ chỗ ở buổi này.')
+    ensureCancellable(event, registration.attendanceStatus)
 
     // updateMany kèm điều kiện trạng thái: hai lượt hủy song song chỉ một lượt thắng.
     const cancelledAt = new Date()
@@ -769,7 +771,7 @@ export async function cancelMemberRegistration(request: FastifyRequest, eventId:
       where: { id: registration.id, status: 'REGISTERED' },
       data: { status: 'CANCELLED', cancelledAt },
     })
-    if (count === 0) throw conflict('Đăng ký này đã được hủy trước đó.')
+    if (count === 0) throw conflict('Chỗ này đã được hủy trước đó rồi.')
 
     // Email xếp hàng sau cùng: SMTP lỗi không mất lượt hủy (BR-17).
     const recipient = await tx.user.findUniqueOrThrow({ where: { id: user.id }, select: { email: true } })
@@ -945,7 +947,9 @@ export const eventCreateSchema = eventBaseSchema
 /** PATCH: kiểm từng trường; kiểm chéo thời gian làm sau khi gộp với dữ liệu hiện có trong `updateEvent`. */
 export const eventUpdateSchema = eventBaseSchema.partial().extend({
   /** bản đang mở trên màn hình; người khác đã lưu bản mới hơn thì 409 thay vì ghi đè */
-  updatedAt: isoDateTime.optional(),
+  updatedAt: isoDateTime,
+  /** buổi đang hoãn mà vẫn diễn ra theo lịch cũ */
+  reopen: z.literal(true).optional(),
 })
 
 export const cancelEventSchema = z.object({
@@ -1100,9 +1104,10 @@ export async function listAdminEvents(request: FastifyRequest, rawQuery: unknown
   const user = currentUser(request)
   const query = adminEventListQuery.parse(rawQuery)
   const now = new Date()
+  // Buổi gắn kế hoạch năm thì theo năm của kế hoạch, còn lại theo ngày diễn ra.
   const inYear = (year: number): Prisma.EventWhereInput => {
     const { from, to } = schoolYearRange(year)
-    return { startAt: { gte: from, lt: to } }
+    return { OR: [{ yearProgram: { year } }, { yearProgram: null, startAt: { gte: from, lt: to } }] }
   }
   const filter: Prisma.EventWhereInput = {
     AND: [
@@ -1131,10 +1136,11 @@ export async function listAdminEvents(request: FastifyRequest, rawQuery: unknown
   const [result, viewCounts, members] = await Promise.all([
     pageOfGroups(
       query,
-      [
-        { where: { AND: [where, { endAt: { gte: now } }] }, direction: 'asc' },
-        { where: { AND: [where, { endAt: { lt: now } }] }, direction: 'desc' },
-      ],
+      // Mục Nháp: buổi chờ Ban Chủ nhiệm duyệt đứng trước.
+      (query.view === 'draft' ? [{ publishRequestedAt: { not: null } }, { publishRequestedAt: null }] : [{}]).flatMap((group: Prisma.EventWhereInput) => [
+        { where: { AND: [where, group, { endAt: { gte: now } }] }, direction: 'asc' as const },
+        { where: { AND: [where, group, { endAt: { lt: now } }] }, direction: 'desc' as const },
+      ]),
       adminEventRowSelect,
     ),
     // Số trên các viên lọc: theo mọi bộ lọc khác, trừ chính mục đang chọn.
@@ -1168,7 +1174,19 @@ export async function getAdminEvent(id: string) {
     /** tờ trình tới đâu, để hỏi lại trước khi công bố; null là chưa nộp */
     proposalStatus: papers.find((paper) => paper.kind === 'PROPOSAL')?.status ?? null,
     pendingNotices: event.noticeAt ? await db.eventRegistration.count({ where: guestsToNotify(id, event.noticeAt) }) : 0,
+    lastChange: event.noticeAt ? await lastChange(id) : null,
   }
+}
+
+/** Lần đổi lịch gần nhất đổi những gì, để tin nhắn cho khách nói đúng việc; đọc lại từ nhật ký của chính lần đó. */
+async function lastChange(eventId: string) {
+  const row = await db.auditLog.findFirst({
+    where: { targetType: 'EVENT', targetId: eventId, action: AUDIT_ACTIONS.EVENT_RESCHEDULE, result: 'SUCCESS' },
+    orderBy: { createdAt: 'desc' },
+    select: { metadata: true },
+  })
+  const change = row?.metadata as { startAt?: string; previousStartAt?: string; endAt?: string; previousEndAt?: string; placeChanged?: boolean } | null | undefined
+  return change ? { startAt: change.startAt !== change.previousStartAt, endAt: change.endAt !== change.previousEndAt, place: change.placeChanged === true } : null
 }
 
 /** Khách giữ chỗ từ trước lần đổi giờ, hoãn, hủy gần nhất; ai giữ chỗ sau đó thì đã thấy thông tin mới. */
@@ -1234,7 +1252,7 @@ async function assertRulesFile(client: Prisma.TransactionClient | PrismaClient, 
 }
 
 /** Báo ở chuông cho thành viên đang giữ chỗ. */
-async function notifyMembers(tx: Prisma.TransactionClient, type: 'EVENT_TIME_CHANGED' | 'EVENT_CANCELLED', eventId: string, actorId: string) {
+export async function notifyMembers(tx: Prisma.TransactionClient, type: 'EVENT_TIME_CHANGED' | 'EVENT_CANCELLED', eventId: string, actorId: string) {
   const rows = await tx.eventRegistration.findMany({ where: { eventId, status: 'REGISTERED', userId: { not: null } }, select: { userId: true } })
   await notify(tx, { type, refId: eventId, userIds: rows.map((row) => row.userId), actorId })
 }
@@ -1249,7 +1267,7 @@ async function notifyMembers(tx: Prisma.TransactionClient, type: 'EVENT_TIME_CHA
  */
 export async function updateEvent(request: FastifyRequest, id: string, rawBody: unknown) {
   const user = currentUser(request)
-  const { updatedAt, ...patch } = eventUpdateSchema.parse(rawBody)
+  const { updatedAt, reopen, ...patch } = eventUpdateSchema.parse(rawBody)
 
   return db.$transaction(async (tx) => {
     // Khóa dòng sự kiện trước khi đọc (như registerGuest): đếm chỗ dưới đây phải tuần tự với
@@ -1281,6 +1299,7 @@ export async function updateEvent(request: FastifyRequest, id: string, rawBody: 
         qualifierStartAt: true,
         qualifierEndAt: true,
         rulesFileId: true,
+        postponedAt: true,
         updatedAt: true,
       },
     })
@@ -1289,7 +1308,7 @@ export async function updateEvent(request: FastifyRequest, id: string, rawBody: 
       throw conflict('Sự kiện đã hủy, đã kết thúc hoặc đã lưu trữ nên không sửa được nữa.')
     }
 
-    if (updatedAt && updatedAt.getTime() !== event.updatedAt.getTime()) {
+    if (updatedAt.getTime() !== event.updatedAt.getTime()) {
       throw conflict('Có người vừa lưu thay đổi khác cho buổi này. Bạn tải lại trang rồi sửa tiếp giúp nhé.')
     }
 
@@ -1322,15 +1341,7 @@ export async function updateEvent(request: FastifyRequest, id: string, rawBody: 
     const endAt = patch.endAt ?? event.endAt
     const shift = startAt.getTime() - event.startAt.getTime()
     const retimed = shift !== 0 || endAt.getTime() !== event.endAt.getTime()
-    if (retimed) {
-      // Các mốc đi theo giờ bắt đầu, khi người sửa không tự đặt.
-      if (patch.arriveAt === undefined && event.arriveAt) patch.arriveAt = new Date(event.arriveAt.getTime() + shift)
-      const closesAt = event.registrationClosesAt
-      if (patch.registrationClosesAt === undefined && closesAt && (closesAt.getTime() === event.startAt.getTime() || closesAt > endAt)) {
-        patch.registrationClosesAt = startAt
-        if (patch.registrationOpensAt === undefined && event.registrationOpensAt && event.registrationOpensAt >= startAt) patch.registrationOpensAt = null
-      }
-    }
+    if (retimed) moveDeadlines(event, patch, startAt, endAt)
 
     // Kiểm chéo thời gian trên dữ liệu đã gộp; sai thì ZodError tự thành 422. Schema giờ nhận chuỗi
     // ISO 8601 (không còn coerce.date), nên đưa Date của bản ghi và của patch (sau transform) về chuỗi ISO.
@@ -1339,10 +1350,19 @@ export async function updateEvent(request: FastifyRequest, id: string, rawBody: 
 
     // Buổi đã công bố mà đổi giờ hoặc chỗ thì phải báo cho người đã giữ chỗ.
     const changed = (field: 'location' | 'onlineUrl') => patch[field] !== undefined && patch[field] !== event[field]
-    const rescheduled = event.status === 'PUBLISHED' && (retimed || changed('location') || changed('onlineUrl'))
-    const notice: Prisma.EventUncheckedUpdateInput = rescheduled
-      ? { noticeAt: new Date(), ...(shift === 0 ? {} : { previousStartAt: event.startAt, postponedAt: null, postponeReason: null }) }
-      : {}
+    const placeChanged = changed('location') || changed('onlineUrl')
+    const over = endAt < new Date()
+    // Có lịch mới, chỗ mới hoặc nói rõ là giữ lịch cũ thì hết hoãn; giờ cũ đã qua mà chỉ đổi chỗ thì vẫn chờ ngày mới.
+    const resumed = event.postponedAt !== null && (shift !== 0 || reopen === true || (placeChanged && !over))
+    if (event.status === 'PUBLISHED' && over && (retimed || resumed)) {
+      throw new z.ZodError([{ code: 'custom', path: ['endAt'], message: 'Giờ này đã qua rồi. Bạn chọn ngày giờ sắp tới giúp tụi mình nhé.' }])
+    }
+    const rescheduled = event.status === 'PUBLISHED' && (retimed || placeChanged || resumed)
+    const notice: Prisma.EventUncheckedUpdateInput = {
+      ...(rescheduled && { noticeAt: new Date() }),
+      ...(rescheduled && shift !== 0 && { previousStartAt: event.startAt }),
+      ...(resumed && { postponedAt: null, postponeReason: null }),
+    }
 
     if (patch.capacity !== undefined && patch.capacity !== null) {
       const registered = await tx.eventRegistration.count({ where: { eventId: id, status: 'REGISTERED' } })
@@ -1369,12 +1389,12 @@ export async function updateEvent(request: FastifyRequest, id: string, rawBody: 
           targetId: id,
           category: AuditCategory.BUSINESS,
           result: AuditResult.SUCCESS,
-          metadata: { previousStartAt: event.startAt, previousEndAt: event.endAt, startAt: updated.startAt, endAt: updated.endAt, placeChanged: changed('location') || changed('onlineUrl') },
+          metadata: { previousStartAt: event.startAt, previousEndAt: event.endAt, startAt: updated.startAt, endAt: updated.endAt, placeChanged },
         },
         tx,
       )
     } else await auditEventEdit(tx, request, id, event, patch)
-    if (shift !== 0 && rescheduled) await notifyMembers(tx, 'EVENT_TIME_CHANGED', id, user.id)
+    if (rescheduled && (shift !== 0 || resumed)) await notifyMembers(tx, 'EVENT_TIME_CHANGED', id, user.id)
 
     // Hạ sự kiện khỏi PUBLIC (vd PUBLIC → DEPARTMENT nội bộ): trang công khai trả 404 trong khi
     // khách vẫn REGISTERED — chạy luồng email báo hủy như khi hủy sự kiện (NTF-01, EVT-09), giữ
@@ -1406,8 +1426,32 @@ export async function updateEvent(request: FastifyRequest, id: string, rawBody: 
     }
 
     // Timeout 30s như lúc hủy: luồng hạ PUBLIC cũng xếp email tuần tự cho từng người nhận.
-    return toAdminEvent(updated)
+    return { ...toAdminEvent(updated), ...(rescheduled && { lastChange: { startAt: shift !== 0, endAt: endAt.getTime() !== event.endAt.getTime(), place: placeChanged } }) }
   }, { timeout: 30_000 })
+}
+
+type Deadlines = Record<'arriveAt' | 'registrationOpensAt' | 'registrationClosesAt' | 'qualifierStartAt' | 'qualifierEndAt', Date | null>
+
+/** Các mốc đi theo giờ bắt đầu mới khi người sửa không tự đặt. Hạn nhận dời theo số ngày, giữ nguyên giờ trong ngày. */
+function moveDeadlines(event: Deadlines & { startAt: Date; postponedAt: Date | null }, patch: { [K in keyof Deadlines]?: Date | null | undefined }, startAt: Date, endAt: Date) {
+  const same = (left: Date | null, right: Date | null) => left?.getTime() === right?.getTime()
+  const later = Math.max(0, Date.parse(vnDay(startAt)) - Date.parse(vnDay(event.startAt)))
+  if (patch.arriveAt === undefined && event.arriveAt) patch.arriveAt = new Date(event.arriveAt.getTime() + startAt.getTime() - event.startAt.getTime())
+
+  // Dời chung kết không kéo sơ loại theo, trừ khi cả cuộc thi đang hoãn mà sơ loại chưa xong.
+  const wholeContest = event.postponedAt !== null && event.qualifierEndAt !== null && event.qualifierEndAt > new Date()
+  if (wholeContest && patch.qualifierStartAt === undefined && patch.qualifierEndAt === undefined) {
+    patch.qualifierStartAt = new Date(event.qualifierStartAt!.getTime() + later)
+    patch.qualifierEndAt = new Date(event.qualifierEndAt!.getTime() + later)
+  }
+
+  const closesAt = event.registrationClosesAt
+  if (patch.registrationClosesAt !== undefined || !closesAt) return
+  const moved = new Date(closesAt.getTime() + (event.qualifierStartAt && !wholeContest ? 0 : later))
+  const latest = closesAt > event.startAt ? endAt : startAt
+  if (event.qualifierStartAt && same(closesAt, event.qualifierStartAt)) patch.registrationClosesAt = patch.qualifierStartAt ?? closesAt
+  else patch.registrationClosesAt = same(closesAt, event.startAt) || moved > latest ? latest : moved
+  if (patch.registrationOpensAt === undefined && event.registrationOpensAt && event.registrationOpensAt >= patch.registrationClosesAt) patch.registrationOpensAt = null
 }
 
 type Edited = Record<'title' | 'location' | 'capacity' | 'startAt' | 'endAt', unknown>
@@ -1450,12 +1494,16 @@ export function transitionDenied(request: FastifyRequest, action: AuditActionNam
   })
 }
 
+/** `updatedAt` của bản người duyệt vừa đọc, để không đưa lên bản chưa ai xem. */
+const publishSchema = z.object({ updatedAt: isoDateTime.optional() })
+
 /**
  * Công bố sự kiện (DRAFT → PUBLISHED). Quyền theo docs/02 §8.3: sự kiện nội bộ trong ban
  * (`audience = DEPARTMENT`) quản lý ban công bố được; `CLUB` và `PUBLIC` chỉ BOARD công bố.
  */
-export async function publishEvent(request: FastifyRequest, id: string) {
+export async function publishEvent(request: FastifyRequest, id: string, rawBody: unknown) {
   const user = currentUser(request)
+  const { updatedAt } = publishSchema.parse(rawBody ?? {})
 
   return db.$transaction(async (tx) => {
     // Đọc đối tượng trong transaction để quyền và điều kiện cập nhật dựa trên một ảnh chụp nhất quán:
@@ -1471,11 +1519,12 @@ export async function publishEvent(request: FastifyRequest, id: string) {
     // updateMany kèm điều kiện trạng thái VÀ đối tượng vừa đọc: hai request công bố/đổi đối tượng chạy
     // cùng lúc chỉ một thắng, và không bao giờ công bố nhầm sau khi đối tượng đã bị đổi ở client khác.
     const result = await tx.event.updateMany({
-      where: { id, status: 'DRAFT', audience: current.audience },
+      where: { id, status: 'DRAFT', audience: current.audience, ...(updatedAt ? { updatedAt } : {}) },
       data: { status: 'PUBLISHED', publishRequestedAt: null },
     })
     if (result.count === 0) {
       const status = (await tx.event.findUnique({ where: { id }, select: { status: true } }))?.status
+      if (status === 'DRAFT') throw conflict('Buổi này vừa được sửa sau khi bạn mở. Bạn tải lại để đọc bản mới rồi công bố nhé.')
       await transitionDenied(request, AUDIT_ACTIONS.EVENT_PUBLISH, id, `Sai bước chuyển từ trạng thái ${status ?? 'không rõ'}`)
       throw conflict('Chỉ sự kiện ở trạng thái bản nháp mới công bố được.')
     }
@@ -1509,6 +1558,8 @@ export async function cancelEvent(request: FastifyRequest, id: string, rawBody: 
   // Timeout 30s thay mặc định 5s: xếp email báo hủy tuần tự cho từng người nhận (NTF-01), sự kiện
   // lớn dễ vượt 5s và rollback mất cả thao tác hủy.
   return db.$transaction(async (tx) => {
+    // Khóa trước rồi mới lấy giờ báo, để ai giữ chỗ ngay trước đó cũng nằm trong danh sách cần báo.
+    await tx.$queryRaw`SELECT id FROM events WHERE id = ${id} FOR UPDATE`
     const event = await tx.event.findUnique({ where: { id }, select: { status: true, departmentId: true } })
     if (!event) throw notFound('Không tìm thấy sự kiện.')
     if (event.status !== 'PUBLISHED') {

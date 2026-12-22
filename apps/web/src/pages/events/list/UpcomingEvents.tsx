@@ -106,7 +106,7 @@ function Contest({ event, from }: { event: EventListItem; from: string }) {
       />
       <div className="relative min-w-0 flex-1 lg:flex lg:items-center lg:gap-[34px]">
         <div className="min-w-0 flex-1">
-          <p className="font-code text-[15px] font-bold text-apc-gold-soft">
+          <p className="font-code text-[15px] font-bold text-apc-gold-pale">
             <span aria-hidden className="opacity-60">
               {'// '}
             </span>
@@ -114,8 +114,12 @@ function Contest({ event, from }: { event: EventListItem; from: string }) {
           </p>
           <h2 className="mb-1.5 mt-0.5 text-balance font-display text-[27px] font-extrabold leading-[1.05] tracking-[-0.02em] [overflow-wrap:anywhere] lg:text-[44px]">{event.title}</h2>
           <p className="font-bold max-lg:pr-[118px] lg:text-[18px]">
-            Diễn ra vào tháng {vnParts(event.startAt).month}
-            {event.qualifierStartAt && ', gồm vòng sơ loại và chung kết'}. {event.summary}
+            <span className="lg:hidden">Tháng {vnParts(event.startAt).month}. </span>
+            <span className="max-lg:hidden">
+              Diễn ra vào tháng {vnParts(event.startAt).month}
+              {event.qualifierStartAt && ', gồm vòng sơ loại và chung kết'}.{' '}
+            </span>
+            {event.summary}
           </p>
         </div>
         <Link to={`/events/${event.slug}`} state={{ from }} className={buttonClass('gold', 'max-lg:mt-3.5 lg:!min-h-14 lg:shrink-0 lg:!text-[18px]')}>

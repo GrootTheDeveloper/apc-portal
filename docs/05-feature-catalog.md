@@ -63,7 +63,7 @@ Trưởng dự án duyệt 22/12/2026. Các mục dưới đây chưa hoàn thà
 | --- | --- | --- |
 | Đăng nhập bằng email, trang Quên mật khẩu, tự đăng xuất máy khác | `AUTH-02`, `AUTH-04`, `AUTH-08`, `AUTH-10` | Đã duyệt, chưa xong |
 | Tuyển thành viên một trang ba tab: xét đơn, phỏng vấn, chốt và báo kết quả; Dự bị, nộp lại sau khi rút, ứng viên trả lời | `REC-03`, `REC-08`, `REC-13`, `REC-14`, `REC-16` đến `REC-18` | Xong |
-| Sửa kết quả đã báo, nhắc khi mở đợt, nhập đơn từ tệp, mời phỏng vấn thẳng | `REC-19` đến `REC-22` | Xong sửa kết quả đã báo và ghi tên chờ nhắc; còn nhập đơn từ tệp, mời phỏng vấn thẳng |
+| Sửa kết quả đã báo, nhắc khi mở đợt, nhập đơn từ tệp, mời phỏng vấn thẳng | `REC-19` đến `REC-22` | Xong |
 | Trang Xem lại đơn, vé | `PUB-10` | Đã duyệt, chưa xong |
 | Gương mặt APC và trang Các năm công khai | `PUB-09`, `MEM-12` | Đã duyệt, chưa xong |
 | Hồ sơ và danh bạ mới, bật tắt hiện số Zalo | `MEM-01` đến `MEM-04`, `MEM-10` | Đã duyệt, chưa xong |
@@ -77,7 +77,7 @@ Trưởng dự án duyệt 22/12/2026. Các mục dưới đây chưa hoàn thà
 | Cuộc thi lập trình cỡ nhỏ, thi cá nhân | `EVT-21` | Đã duyệt, chưa xong |
 | Trưởng ban Truyền thông tự đăng bài; quản lý website có bản nháp và bản trước | `CMS-07`, `CMS-08`, `ORG-04`, `ORG-07` | Đã duyệt, chưa xong |
 | Phần Trong nhà của dự án | `PRT-05` | Đã duyệt, chưa xong |
-| Mẫu lời nhắn cho email và tin Zalo | `NTF-06`, `NTF-07` | Đã duyệt, chưa xong |
+| Mẫu lời nhắn cho email và tin Zalo | `NTF-06`, `NTF-07` | Xong; đổi giờ sự kiện và nhắc trước ngày thi chưa có mẫu |
 | Kế hoạch năm, xem lại các năm học | `YEAR-02`, `YEAR-05` | Xong; còn nhập năm cũ và sang năm mới của `YEAR-05` |
 | Năm học, sơ kết, đánh giá, sang năm mới, bàn giao, đồ chung | `YEAR-01`, `YEAR-03` đến `YEAR-07` | Đã duyệt, chưa xong |
 | Vai trò đặc quyền quá hạn chưa có người nhận thì chưa tắt | `ADM-08`, `RP-03` | Đã duyệt, chưa xong |

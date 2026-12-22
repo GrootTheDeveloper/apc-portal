@@ -169,7 +169,12 @@ export function useAttendance(eventId: string, userId: string) {
   }, [stuck])
 
   const pending = Object.keys(queue).length
-  useUnsaved(stuck !== null && pending > 0)
+  useUnsaved(stuck !== null && pending > 0, undefined, {
+    title: `Còn ${pending} lượt chưa gửi được`,
+    text: 'Tụi mình vẫn giữ các lượt này ở máy của bạn. Khi có mạng, bạn mở lại trang này để tụi mình gửi tiếp nhé.',
+    leave: 'Rời trang',
+    stay: 'Ở lại',
+  })
 
   return {
     data,

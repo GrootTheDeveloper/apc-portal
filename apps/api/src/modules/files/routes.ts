@@ -12,6 +12,21 @@ import {
   uploadPurposeSchema,
 } from './service.js'
 
+/** Mỗi lượt tải giữ cả tệp trong bộ nhớ, nên chỉ nhận vài tệp một lúc; lượt sau chờ, chưa đọc thân request. */
+const MAX_UPLOADS = 4
+let uploading = 0
+const waiting: (() => void)[] = []
+
+async function takeUploadSlot() {
+  if (uploading < MAX_UPLOADS) uploading += 1
+  else await new Promise<void>((resolve) => waiting.push(resolve))
+  return () => {
+    const next = waiting.shift()
+    if (next) next()
+    else uploading -= 1
+  }
+}
+
 export function filesRoutes(context: FilesContext) {
   return async function registerFilesRoutes(app: FastifyInstance) {
     // Đăng ký trong plugin này để chỉ route tệp nhận multipart. Một request chỉ một tệp.
@@ -32,16 +47,17 @@ export function filesRoutes(context: FilesContext) {
         const purposeValue = field && !Array.isArray(field) && field.type === 'field' ? field.value : undefined
         const purpose = uploadPurposeSchema.parse(purposeValue)
 
-        let content: Buffer
+        const release = await takeUploadSlot()
         try {
-          content = await part.toBuffer()
+          const content = await part.toBuffer()
+          const result = await uploadFile(context, request, { purpose, originalName: part.filename, content })
+          return reply.code(201).send(result)
         } catch (error) {
           if ((error as { code?: string }).code === 'FST_REQ_FILE_TOO_LARGE') throw invalidFile('Tệp vượt quá 20 MB.')
           throw error
+        } finally {
+          release()
         }
-
-        const result = await uploadFile(context, request, { purpose, originalName: part.filename, content })
-        return reply.code(201).send(result)
       },
     )
 

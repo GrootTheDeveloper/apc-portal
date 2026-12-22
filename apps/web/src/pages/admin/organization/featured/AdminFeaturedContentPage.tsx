@@ -1,5 +1,5 @@
 import { type FormEvent, useState } from 'react'
-import { useNavigate } from 'react-router-dom'
+import { Link, useLocation, useNavigate } from 'react-router-dom'
 
 import { AsyncState } from '../../../../components/AsyncState'
 import { Button } from '../../../../components/Button'
@@ -34,10 +34,12 @@ function FeaturedContentForm({
   reload: () => void
 }) {
   const navigate = useNavigate()
+  const location = useLocation()
+  // Quay lại từ trang xem trước thì vẫn là những mục vừa đánh dấu.
+  const picked = (location.state as { picked?: Pick<FeaturedContentData['selected'], 'postIds' | 'eventIds'> } | null)?.picked ?? initial.selected
 
-  const [selectedPosts, setSelectedPosts] = useState<string[]>(initial.selected.postIds ?? [])
-  const [selectedEvents, setSelectedEvents] = useState<string[]>(initial.selected.eventIds ?? [])
-  const [selectedProjects, setSelectedProjects] = useState<string[]>(initial.selected.projectIds ?? [])
+  const [selectedPosts, setSelectedPosts] = useState<string[]>(picked.postIds)
+  const [selectedEvents, setSelectedEvents] = useState<string[]>(picked.eventIds)
 
   const [saving, setSaving] = useState(false)
   const [statusMessage, setStatusMessage] = useState<{ type: 'success' | 'error'; text: string } | null>(null)
@@ -56,16 +58,11 @@ function FeaturedContentForm({
     }
   }
 
-  function handlePreview() {
-    navigate('/', {
-      state: {
-        previewFeatured: {
-          postIds: selectedPosts,
-          eventIds: selectedEvents,
-          projectIds: selectedProjects,
-        },
-      },
-    })
+  async function handlePreview() {
+    const selection = { postIds: selectedPosts, eventIds: selectedEvents }
+    // Ghi lựa chọn vào chính trang này trước khi đi, để cả nút Quay lại quản lý lẫn nút Lùi đều thấy lại.
+    await navigate(location.pathname, { replace: true, state: { picked: selection } })
+    await navigate('/', { state: { previewFeatured: selection } })
   }
 
   async function handleSubmit(event: FormEvent<HTMLFormElement>) {
@@ -79,7 +76,6 @@ function FeaturedContentForm({
         body: {
           postIds: selectedPosts,
           eventIds: selectedEvents,
-          projectIds: selectedProjects,
         },
       })
       setStatusMessage({ type: 'success', text: 'Đã lưu cấu hình nội dung nổi bật cho trang chủ.' })
@@ -161,8 +157,8 @@ function FeaturedContentForm({
             <div>
               <h3 className="text-base font-bold">Sự kiện nổi bật trên trang chủ</h3>
               <p className="font-sans text-sm text-ink/75">
-                Chọn tối đa 3 sự kiện công khai để ghim. Nếu không chọn, trang chủ sẽ hiển thị 3 sự kiện sắp diễn ra gần
-                nhất.
+                Chọn tối đa 3 sự kiện công khai sắp diễn ra. Nếu chưa đủ 3, trang chủ thêm những sự kiện gần nhất. Sự kiện
+                đã qua hoặc tạm hoãn thì tự nhường chỗ.
               </p>
             </div>
             <span className="font-code text-sm font-bold">Đã chọn: {selectedEvents.length}/3</span>
@@ -170,7 +166,7 @@ function FeaturedContentForm({
 
           <div className="mt-2 divide-y divide-[#d5dde8]">
             {initial.candidates.events.length === 0 ? (
-              <p className="py-4 text-center font-code text-sm text-ink/60">Không có sự kiện công khai nào.</p>
+              <p className="py-4 text-center font-code text-sm text-ink/60">Chưa có sự kiện công khai nào sắp diễn ra.</p>
             ) : (
               initial.candidates.events.map((evt) => {
                 const isSelected = selectedEvents.includes(evt.id)
@@ -208,56 +204,16 @@ function FeaturedContentForm({
           </div>
         </div></AdminPanel>
 
-        {/* 3. Dự án nổi bật */}
+        {/* 3. Dự án: xếp thứ tự ở mục Dự án */}
         <AdminPanel><div className="admin-body">
-          <div className="flex flex-wrap items-center justify-between gap-2">
-            <div>
-              <h3 className="text-base font-bold">Dự án nổi bật trên trang chủ</h3>
-              <p className="font-sans text-sm text-ink/75">
-                Chọn tối đa 3 dự án công bố để ghim vào khung ảnh chính. Nếu không chọn, trang chủ sẽ hiển thị các dự án
-                mới nhất.
-              </p>
-            </div>
-            <span className="font-code text-sm font-bold">Đã chọn: {selectedProjects.length}/3</span>
-          </div>
-
-          <div className="mt-2 divide-y divide-[#d5dde8]">
-            {initial.candidates.projects.length === 0 ? (
-              <p className="py-4 text-center font-code text-sm text-ink/60">Không có dự án công bố nào.</p>
-            ) : (
-              initial.candidates.projects.map((proj) => {
-                const isSelected = selectedProjects.includes(proj.id)
-                return (
-                  <label
-                    key={proj.id}
-                    className={`flex cursor-pointer items-center justify-between py-2 transition-colors ${
-                      isSelected ? 'bg-soft' : ''
-                    }`}
-                  >
-                    <div className="flex items-center gap-3">
-                      <input
-                        checked={isSelected}
-                        className="h-5 w-5 accent-apc-blue"
-                        type="checkbox"
-                        onChange={() => toggleItem(selectedProjects, setSelectedProjects, proj.id, 3)}
-                      />
-                      <div>
-                        <span className="font-bold text-ink">{proj.title}</span>
-                        {proj.publishedAt && (
-                          <p className="font-code text-xs text-ink/60">{formatDate(proj.publishedAt)}</p>
-                        )}
-                      </div>
-                    </div>
-                    {isSelected && (
-                      <span className="admin-badge admin-badge-blue">
-                        Nổi bật
-                      </span>
-                    )}
-                  </label>
-                )
-              })
-            )}
-          </div>
+          <h3 className="text-base font-bold">Dự án trên trang chủ</h3>
+          <p className="font-sans text-sm text-ink/75">
+            Trang chủ hiện ba dự án đứng đầu danh sách. Bạn đổi thứ tự ở{' '}
+            <Link to="/admin/content/projects" className="font-bold text-apc-blue underline">
+              mục Dự án
+            </Link>{' '}
+            nhé.
+          </p>
         </div></AdminPanel>
       </div>
 
@@ -265,7 +221,7 @@ function FeaturedContentForm({
         <button
           className={buttonClass('outline')}
           type="button"
-          onClick={handlePreview}
+          onClick={() => void handlePreview()}
         >
           Xem trước trên trang chủ
         </button>

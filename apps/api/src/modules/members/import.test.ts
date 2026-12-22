@@ -198,6 +198,15 @@ describe('tải danh sách', () => {
     expect(school.text.replace('﻿', '').trim().split('\r\n')).toEqual(['Họ và tên,MSSV,Lớp,Email', `D5 d5-manager,QL-${tag},SE24A,d5-manager-${tag}@test.local`])
   })
 
+  it('người đã rời: tệp chỉ có email liên hệ, không có email đăng nhập', async () => {
+    const left = await db.user.create({
+      data: { username: `da-roi-${tag}`, email: `da-roi-${tag}@test.local`, contactEmail: `lien-he-${tag}@test.local`, fullName: 'D5 đã rời', passwordHash: 'not-used', status: 'INACTIVE', memberStatus: 'LEFT' },
+    })
+    const { text } = await download({ ids: [left.id], status: 'LEFT' })
+    expect(text).toContain(`lien-he-${tag}@test.local`)
+    expect(text).not.toContain(left.email)
+  })
+
   it('lọc sai kiểu thì 422; quản lý ban bị từ chối', async () => {
     expect((await post('/admin/members/export', 'board', { status: 'SAI' })).statusCode).toBe(422)
     expect((await post('/admin/members/export', 'manager')).statusCode).toBe(403)

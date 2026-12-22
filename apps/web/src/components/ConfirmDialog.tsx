@@ -1,4 +1,4 @@
-import { type FormEvent, type ReactNode, useEffect, useRef, useState } from 'react'
+import { type FormEvent, type ReactNode, useEffect, useId, useRef, useState } from 'react'
 
 import { ApiError } from '../lib/api'
 import { fieldErrors } from '../lib/formErrors'
@@ -49,6 +49,7 @@ type ConfirmDialogProps = {
 export function ConfirmDialog(props: ConfirmDialogProps) {
   const { open, title, description, confirmLabel, cancelLabel = 'Quay lại', danger = false, keep = false, confirmIcon, other, reason = 'required', reasonLabel = 'Lý do', defaultReason = '', incident, onConfirm, onClose, onReload } = props
   const ref = useRef<HTMLDialogElement>(null)
+  const describeId = useId()
   const [values, setValues] = useState<ConfirmValues>({ reason: defaultReason })
   const [pending, setPending] = useState(false)
   const [error, setError] = useState<{ message: string; fields: Record<string, string[]>; stale: boolean } | null>(null)
@@ -112,6 +113,7 @@ export function ConfirmDialog(props: ConfirmDialogProps) {
       ref={ref}
       role={danger || keep ? 'alertdialog' : undefined}
       aria-label={title}
+      aria-describedby={describeId}
       onClose={() => {
         if (ownCloses.current > 0) ownCloses.current -= 1
         // Đang gửi mà trình duyệt tự đóng hộp (Esc hai lần, cử chỉ Lùi): mở lại, để người dùng không tưởng là đã hủy được.
@@ -128,7 +130,7 @@ export function ConfirmDialog(props: ConfirmDialogProps) {
     >
       <form method="dialog" onSubmit={handleSubmit} noValidate className="flex flex-col gap-4 p-5">
         <h2 className={`text-balance font-display ${keep ? 'text-[29px] font-extrabold leading-[1.05]' : 'text-[24px] font-bold leading-tight'}`}>{title}</h2>
-        <div className="text-[16px] leading-normal">{description}</div>
+        <div id={describeId} className="text-[16px] leading-normal">{description}</div>
 
         {incident && (
           <label className={labelClass}>

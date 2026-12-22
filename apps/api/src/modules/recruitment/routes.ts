@@ -10,7 +10,9 @@ import {
 } from '../../lib/rateLimit.js'
 import { interviewRoutes } from './interviews.routes.js'
 import { resultRoutes } from './results.routes.js'
-import { cancelReminder, createReminder } from './reminders.service.js'
+import { commitImport, importState, markImportCleaned, validateImport } from './import.service.js'
+import { cancelInvite, createInvite, listInvites, openInvite } from './invites.service.js'
+import { cancelReminder, createReminder, listReminders, markReminded } from './reminders.service.js'
 import {
   changeApplicationStatus,
   changeRecruitmentRoundStatus,
@@ -99,6 +101,9 @@ export function recruitmentRoutes(config: AppConfig, deps?: { storage?: FileStor
     app.post('/public/recruitment-reminders', { preHandler: limitForms }, async (request, reply) => reply.code(201).send(await createReminder(request.body)))
     app.post('/public/recruitment-reminders/cancel', { preHandler: limitForms }, async (request) => cancelReminder(request.body))
 
+    // Mở link mời: mã nằm sau dấu # của link nên không vào log, web gửi lên bằng body (REC-22, OPS-11)
+    app.post('/public/recruitment-invites/lookup', { preHandler: limitPerSourceIp }, async (request) => openInvite(request.body))
+
     // Rút hồ sơ ứng tuyển (R4, FLOW-05, SEC-05)
     app.post(
       '/public/applications/withdraw',
@@ -124,6 +129,11 @@ export function recruitmentRoutes(config: AppConfig, deps?: { storage?: FileStor
       return listAdminRecruitmentRounds(user, request.query)
     },
   )
+
+  // Danh sách chờ nhắc khi mở đợt (REC-20): Chỉ BOARD
+  const board = { preHandler: requireRole('BOARD') }
+  app.get('/admin/recruitment/reminders', board, async () => listReminders())
+  app.post<{ Params: { reminderId: string } }>('/admin/recruitment/reminders/:reminderId/contacted', board, async (request) => markReminded(request.params.reminderId))
 
   // Chi tiết đợt tuyển & Xem trước: BOARD hoặc DEPARTMENT_MANAGER (theo ban có hồ sơ)
   app.get(
@@ -257,6 +267,24 @@ export function recruitmentRoutes(config: AppConfig, deps?: { storage?: FileStor
       return changeApplicationStatus(request, id, applicationId, request.body, user)
     },
   )
+
+  // Mời thẳng vào phỏng vấn (REC-22): theo quyền chuyển trạng thái trung gian
+  type RoundParams = { Params: { id: string } }
+  const inviters = { preHandler: requireRole('BOARD', 'DEPARTMENT_MANAGER') }
+  app.get<RoundParams>('/admin/recruitment/:id/invites', inviters, async (request) => listInvites(currentUser(request), request.params.id))
+  app.post<RoundParams>('/admin/recruitment/:id/invites', inviters, async (request, reply) =>
+    reply.code(201).send(await createInvite(request, currentUser(request), request.params.id, request.body)),
+  )
+  app.post<{ Params: { id: string; inviteId: string } }>('/admin/recruitment/:id/invites/:inviteId/cancel', inviters, async (request) =>
+    cancelInvite(request, currentUser(request), request.params.id, request.params.inviteId),
+  )
+
+  // Nhập đơn từ tệp CSV của biểu mẫu ngoài (REC-21): Chỉ BOARD. Tệp có câu trả lời dài nên cần hơn 1 MB mặc định.
+  const bodyLimit = 4 * 1024 * 1024
+  app.get<RoundParams>('/admin/recruitment/:id/import', board, async (request) => importState(request.params.id))
+  app.post<RoundParams>('/admin/recruitment/:id/import/validate', { ...board, bodyLimit }, async (request) => validateImport(request.params.id, request.body))
+  app.post<RoundParams>('/admin/recruitment/:id/import/commit', { ...board, bodyLimit }, async (request) => commitImport(request, request.params.id, request.body))
+  app.post<RoundParams>('/admin/recruitment/:id/import/cleanup', board, async (request) => markImportCleaned(request, request.params.id))
 
   interviewRoutes(app)
 

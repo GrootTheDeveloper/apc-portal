@@ -156,7 +156,7 @@ flowchart TB
 
 **Nhánh thay thế và lỗi**
 
-- Khi Ban Chủ nhiệm chưa chọn nội dung nổi bật cho một khối, khối hiển thị các mục mới nhất đang công khai; khi không có mục nào, hệ thống ẩn khối tương ứng mà không để khoảng trống lỗi.
+- Khi Ban Chủ nhiệm chưa chọn nội dung nổi bật cho một khối, khối hiển thị các mục mới nhất đang công khai; sự kiện nổi bật đã qua, tạm hoãn hoặc đã hủy thì sự kiện sắp tới gần nhất thay chỗ; khi không có mục nào, hệ thống ẩn khối tương ứng mà không để khoảng trống lỗi.
 - Liên kết ngoài Portal được đánh dấu và mở bằng cơ chế an toàn.
 - Đường dẫn không tồn tại hiển thị trang 404 cùng lối quay về trang chủ.
 - Khi Portal bảo trì, hệ thống hiển thị trang bảo trì và không lộ thông tin kỹ thuật.
@@ -429,7 +429,7 @@ flowchart TD
 
 1. Người dùng nhập email và mật khẩu; tài khoản cũ vẫn dùng được tên đăng nhập đã cấp.
 2. Hệ thống xác thực, kiểm tra trạng thái tài khoản và giới hạn đăng nhập.
-3. Nếu tài khoản có quyền đặc quyền, hệ thống yêu cầu TOTP hoặc mã khôi phục dùng một lần.
+3. Nếu tài khoản có quyền đặc quyền, hệ thống yêu cầu TOTP hoặc mã khôi phục dùng một lần. Chưa xong bước này thì mọi API khác trả 403, kể cả API thành viên.
 4. Hệ thống tạo cookie phiên an toàn.
 5. Hệ thống mở Bảng tin; cựu thành viên được mở trang của mình.
 
@@ -452,6 +452,7 @@ flowchart TD
 - Tài khoản bị khóa/ngừng hoạt động: không tạo phiên.
 - Phiên hết hạn: lưu URL an toàn, chuyển tới đăng nhập rồi quay lại sau khi xác thực.
 - Đổi mật khẩu thất bại: mật khẩu cũ vẫn còn hiệu lực.
+- Tài khoản bị khóa hoặc được cấp mật khẩu tạm khác trong lúc đổi mật khẩu: giữ thay đổi của Ban Chủ nhiệm, báo 409.
 
 ### FLOW-11. Khóa, mở khóa hoặc đặt lại mật khẩu
 
@@ -594,7 +595,7 @@ flowchart TD
 - Sự kiện nội bộ không đặt sức chứa: không cần giữ chỗ.
 - Link nhóm chỉ trả cho người có đăng ký còn hiệu lực. Đường dẫn trực tuyến không có ở API công khai; người được dự thấy từ 15 phút trước giờ bắt đầu.
 - Sự kiện đổi giờ: đăng ký giữ nguyên, vé hiện giờ mới bên cạnh giờ cũ.
-- Sự kiện đang hoãn: giữ đăng ký cũ, không nhận đăng ký mới.
+- Sự kiện đang hoãn: giữ đăng ký cũ, không nhận đăng ký mới; ai không đi được vẫn hủy chỗ được dù giờ cũ hoặc hạn cũ đã qua.
 - Sự kiện bị hủy: không nhận đăng ký mới; dữ liệu cũ vẫn được giữ.
 
 ### FLOW-15. Quản lý thông tin sự kiện
@@ -623,8 +624,8 @@ flowchart TD
 - Quản lý ban soạn sự kiện toàn câu lạc bộ hoặc công khai: chọn Gửi duyệt, sự kiện vẫn là Bản nháp cho tới khi `BOARD` công bố.
 - Lặp nhiều ngày: tạo mỗi ngày một Bản nháp trong cùng chuỗi; bấm lại không tạo trùng ngày.
 - Giấy tờ với trường chưa duyệt mà công bố: hệ thống hỏi lại một lần, không chặn.
-- Đổi giờ hoặc địa điểm của sự kiện đã công bố: hệ thống giữ giờ cũ để hiển thị và liệt kê khách chưa được báo.
-- Hoãn: chỉ từ Đã công bố. Sự kiện giữ trạng thái Đã công bố kèm dấu Đang hoãn, không tự chuyển Đã kết thúc và không nhận đăng ký mới; đặt giờ mới thì hết hoãn.
+- Đổi giờ hoặc địa điểm của sự kiện đã công bố: hệ thống giữ giờ cũ để hiển thị và liệt kê khách chưa được báo. Hạn nhận đăng ký dời theo số ngày nếu người sửa không tự đặt; không đổi về giờ đã qua được.
+- Hoãn: chỉ từ Đã công bố. Sự kiện giữ trạng thái Đã công bố kèm dấu Đang hoãn, không tự chuyển Đã kết thúc và không nhận đăng ký mới; đặt giờ mới, đổi địa điểm hoặc xác nhận giữ lịch cũ thì hết hoãn.
 - Hủy sự kiện: yêu cầu lý do, giữ đăng ký và hiển thị trạng thái Đã hủy.
 - Lấy lại sự kiện đã hủy trong 30 ngày: sự kiện về Bản nháp. Hệ thống không tự báo cho người đã giữ chỗ, và hộp xác nhận nói rõ điều này. Quá 30 ngày thì không còn nút Lấy lại, API trả 409, dữ liệu vẫn được giữ.
 - Lưu trữ chỉ thực hiện sau khi sự kiện kết thúc hoặc hủy.
@@ -1013,7 +1014,7 @@ flowchart TD
 
 1. Ban Chủ nhiệm mở trang cấu hình và xem dữ liệu đang công bố.
 2. Người dùng sửa tên hiển thị, mô tả, sứ mệnh, email liên hệ, các liên kết chính thức và ngày kết thúc nhiệm kỳ hiện tại.
-3. Người dùng chọn tin tức, sự kiện và dự án nổi bật.
+3. Người dùng chọn tin tức và sự kiện nổi bật; thứ tự dự án trên trang chủ do Ban Chủ nhiệm xếp ở trang Dự án.
 4. Hệ thống kiểm tra URL, dữ liệu bắt buộc và quyền công khai của nội dung được chọn.
 5. Ban Chủ nhiệm xem trước và lưu.
 6. Hệ thống xóa cache liên quan, cập nhật trang công khai và ghi audit log.
@@ -1035,7 +1036,9 @@ flowchart TD
 **Nhánh thay thế và lỗi**
 
 - Không cho lưu trữ ban còn thành viên hoạt động; hệ thống hiển thị danh sách cần chuyển hoặc cập nhật trạng thái.
-- Nội dung nổi bật đã bị ẩn/lưu trữ không thể chọn.
+- Nội dung nổi bật đã bị ẩn/lưu trữ không thể chọn; sự kiện chỉ chọn được khi còn sắp diễn ra.
+- Hai người cùng sửa thông tin APC: người lưu sau dựa trên bản cũ nhận lỗi trùng và được mời tải lại.
+- Người phụ trách dữ liệu tạm nghỉ không làm kẹt các ô khác; chỉ khi đổi người thì hệ thống mới kiểm người được chọn.
 - URL liên kết không an toàn hoặc sai định dạng bị từ chối.
 - Lỗi lưu không làm thay đổi một phần cấu hình công khai.
 - Link nhóm Zalo của ban chỉ trả cho người trong ban và người quản lý ban, không trả ra API công khai.
@@ -1318,6 +1321,7 @@ flowchart TD
 
 1. `DEPARTMENT_MANAGER` chọn mức Tích cực, Đều đặn hoặc Ít tham gia cho thành viên ban mình; `BOARD` chọn được cho mọi thành viên.
 2. `BOARD` xem số bạn chưa được chọn rồi chốt.
+3. `BOARD` cấp giấy khen cho các bạn được đề nghị; mỗi bạn nhận thông báo và mở giấy ở Hành trình. Thôi khen thì giấy được thu hồi, cấp lại vẫn giữ mã cũ.
 
 **Nhánh thay thế và lỗi**
 

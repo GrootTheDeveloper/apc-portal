@@ -329,6 +329,8 @@ Việc gán hoặc thu hồi `TECH_ADMIN` cần quyết định của `BOARD` v�
 | Xem trạng thái hiệu lực của đồng ý cho nội dung đang quản lý | - | SCOPE | ALL | - |
 | Xem trạng thái email nghiệp vụ | - | SCOPE | ALL | INCIDENT |
 | Gửi lại email nghiệp vụ thất bại | - | - | ALL | INCIDENT |
+| Xem địa chỉ hộp thư gửi, gửi thư thử tới email của chính mình | - | - | ALL | ALL |
+| Sửa lời mẫu, gửi thử mẫu và đưa về lời gốc | - | - | ALL | - |
 | Sửa cấu hình SMTP/nhà cung cấp email | - | - | - | ALL |
 | Tạo yêu cầu xuất, chỉnh sửa hoặc xóa dữ liệu của chính mình | OWN | OWN | OWN | OWN |
 | Xử lý yêu cầu dữ liệu cá nhân | - | - | ALL | - |
@@ -337,7 +339,7 @@ Việc gán hoặc thu hồi `TECH_ADMIN` cần quyết định của `BOARD` v�
 
 Trang Gương mặt có số Zalo và trạng thái đồng ý của từng người nên không thuộc quyền `WEB`.
 
-File xuất hết hạn được tác vụ nền xóa tự động theo `RP-17`, đơn ứng tuyển quá 12 tháng được ẩn danh tự động theo `RP-20`; cả hai không cần thao tác của người. `TECH_ADMIN` chỉ xem metadata giao nhận và lỗi kỹ thuật của email; nội dung nghiệp vụ và dữ liệu cá nhân người nhận chỉ hiển thị khi cần thiết để xử lý sự cố đã được ghi nhận.
+File xuất hết hạn được tác vụ nền xóa tự động theo `RP-17`, đơn ứng tuyển quá 12 tháng được ẩn danh tự động theo `RP-20`; cả hai không cần thao tác của người. `TECH_ADMIN` chỉ xem metadata giao nhận và lỗi kỹ thuật của email; nội dung nghiệp vụ và dữ liệu cá nhân người nhận chỉ hiển thị khi cần thiết để xử lý sự cố đã được ghi nhận. Ở thư chưa gửi được, `DEPARTMENT_MANAGER` chỉ thấy số điện thoại của khách, của ứng viên trong ban và của thành viên đã bật chia sẻ số Zalo.
 
 ### 8.8. Năm học, đánh giá, bàn giao và đồ chung
 
@@ -349,6 +351,7 @@ Trưởng dự án duyệt 22/12/2026 cho mọi dòng trong bảng này.
 | Sửa kế hoạch năm | - | - | ALL | - |
 | Chọn mức đánh giá học kỳ | - | SCOPE | ALL | - |
 | Chốt đánh giá học kỳ | - | - | ALL | - |
+| Cấp hoặc thu hồi giấy khen của học kỳ | - | - | ALL | - |
 | Xem sơ kết và các năm, khép hoặc mở lại năm | - | - | ALL | - |
 | Lập và lên lịch bàn giao | - | - | ALL | - |
 | Xác nhận đã nhận vai, việc hoặc đồ được bàn giao cho mình | OWN | OWN | OWN | OWN |
@@ -504,7 +507,7 @@ Khi cần ghi thay đổi trước/sau, audit log chỉ lưu tên trường và 
 
 ### AC-RBAC-06. Quyền đặc quyền và TOTP
 
-- `BOARD` hoặc `TECH_ADMIN` chưa thiết lập TOTP không gọi được API đặc quyền.
+- `BOARD` hoặc `TECH_ADMIN` chưa thiết lập TOTP, hoặc phiên chưa nhập mã, chỉ gọi được API hoàn tất bước đó, xem tài khoản của mình và đăng xuất; mọi API khác, kể cả API thành viên, trả `403`.
 - Người dùng không tự nâng quyền, tự đặt lại TOTP hoặc tự mở rộng phạm vi.
 - Khôi phục TOTP đặc quyền cần đủ hai vai trò theo `RP-14` và tạo audit log.
 - Tài khoản đặc quyền không thể bị khóa, thu hồi hoặc ngừng hoạt động nếu thao tác làm production còn ít hơn hai tài khoản đang hoạt động ở vai trò tương ứng.

@@ -58,6 +58,7 @@ const seat = (eventId: string, data: Partial<Prisma.EventRegistrationUncheckedCr
   db.eventRegistration.create({ data: { eventId, registrationCode: randomUUID(), ...data } })
 const guestSeat = (eventId: string, name: string, data: Partial<Prisma.EventRegistrationUncheckedCreateInput> = {}) =>
   seat(eventId, { guestFullName: name, guestEmail: `${randomUUID()}@test.local`, ...data })
+const finalize = (eventId: string, who: UserKey = 'manager') => call(who, 'POST', `/admin/events/${eventId}/attendance/finalize`)
 const row = (id: string) => db.eventRegistration.findUniqueOrThrow({ where: { id } })
 
 beforeAll(async () => {
@@ -118,6 +119,7 @@ describe('quyền trên các route điểm danh', () => {
       ['PATCH', 'attendance'],
       ['POST', 'attendance/finalize'],
       ['POST', `claims/${id}`],
+      ['PATCH', `registrations/${id}/attendance`],
       ['POST', 'people/search'],
       ['POST', 'registrations'],
       ['POST', 'registrations/emails'],
@@ -189,10 +191,36 @@ describe('điểm danh theo lô', () => {
       const closed = await createEvent(data)
       const guest = await guestSeat(closed, 'Khách')
       expect((await call('manager', 'PATCH', `/admin/events/${closed}/attendance`, { marks: [{ registrationId: guest.id, to: 'PRESENT' }] })).status).toBe(409)
-      expect((await call('manager', 'POST', `/admin/events/${closed}/attendance/finalize`)).status).toBe(409)
+      expect((await finalize(closed)).status).toBe(409)
       expect((await row(guest.id)).attendanceStatus).toBe('NOT_MARKED')
     }
     expect((await call('manager', 'PATCH', `/admin/events/${eventId}/attendance`, { marks: [{ registrationId: cancelled.id }] })).status).toBe(422)
+  })
+
+  it('trường gửi thừa bị bỏ; giờ bấm ở tương lai hoặc quá cũ thì lấy giờ máy chủ', async () => {
+    const eventId = await createEvent()
+    const seats = [await guestSeat(eventId, 'Một'), await guestSeat(eventId, 'Hai')]
+    const times = [HOUR, -13 * HOUR].map((shift) => new Date(Date.now() + shift).toISOString())
+    const before = Date.now()
+    const marks = seats.map(({ id }, index) => ({ registrationId: id, to: 'PRESENT', at: times[index], status: 'CANCELLED', checkedInAt: times[index], guestFullName: 'Tên khác' }))
+    expect((await call('manager', 'PATCH', `/admin/events/${eventId}/attendance`, { marks, attendanceFinalizedAt: times[0] })).status).toBe(200)
+    for (const { id, guestFullName } of seats) {
+      const saved = await row(id)
+      expect(saved).toMatchObject({ status: 'REGISTERED', attendanceStatus: 'PRESENT', guestFullName })
+      expect(saved.checkedInAt!.getTime()).toBeGreaterThanOrEqual(before)
+      expect(saved.checkedInAt!.getTime()).toBeLessThanOrEqual(Date.now())
+    }
+    expect((await db.event.findUniqueOrThrow({ where: { id: eventId } })).attendanceFinalizedAt).toBeNull()
+  })
+
+  it('hai người ghi khác nhau cho cùng một bạn cùng lúc: một lượt thắng, lượt kia được báo', async () => {
+    const eventId = await createEvent()
+    const { id } = await guestSeat(eventId, 'Khách')
+    const tap = (who: UserKey, to: string) => call(who, 'PATCH', `/admin/events/${eventId}/attendance`, { marks: [{ registrationId: id, from: 'NOT_MARKED', to }] })
+    const results = await Promise.all([tap('manager', 'PRESENT'), tap('board', 'EXCUSED')])
+    const winner = results.findIndex(({ body }) => body.rejected.length === 0)
+    expect(results[1 - winner]!.body.rejected).toEqual([{ key: id, reason: 'changed' }])
+    expect((await row(id)).attendanceStatus).toBe(['PRESENT', 'EXCUSED'][winner])
   })
 
   it('buổi khỏi giữ chỗ: hiện cả ban, hai người chạm cùng lúc chỉ ra một dòng, chốt không ghi vắng cho ai', async () => {
@@ -211,7 +239,7 @@ describe('điểm danh theo lô', () => {
 
     await call('manager', 'PATCH', `/admin/events/${eventId}/attendance`, { marks: [{ userId: users.manager.id, to: 'PRESENT' }] })
     await call('manager', 'PATCH', `/admin/events/${eventId}/attendance`, { marks: [{ userId: users.manager.id, to: 'NOT_MARKED' }] })
-    expect((await call('manager', 'POST', `/admin/events/${eventId}/attendance/finalize`)).status).toBe(200)
+    expect((await finalize(eventId)).status).toBe(200)
     expect(await db.eventRegistration.count({ where: { eventId, attendanceStatus: 'ABSENT' } })).toBe(0)
     const after = await call('manager', 'GET', `/admin/events/${eventId}/attendance`)
     expect(after.body.items.map((item: { userId: string }) => item.userId)).toEqual([users.member.id])
@@ -245,6 +273,20 @@ describe('thêm nhanh', () => {
     const again = await add('manager', eventId, { userId: users.friend.id, markPresent: true })
     expect([again.status, again.body.added, again.body.item.attendanceStatus]).toEqual([200, false, 'PRESENT'])
     expect(await db.eventRegistration.count({ where: { eventId } })).toBe(1)
+  })
+
+  it('khách cùng MSSV do hai người thêm một lúc chỉ ra một dòng; buổi nháp, đã hủy, đang hoãn trả 409', async () => {
+    const eventId = await createEvent()
+    const body = { fullName: 'Trần Văn B', studentId: `K${tag}`, consent: true, markPresent: true }
+    const results = await Promise.all([add('manager', eventId, body), add('board', eventId, { ...body, studentId: body.studentId.toUpperCase() })])
+    expect(results.map(({ status }) => status).sort()).toEqual([200, 201])
+    expect(await db.eventRegistration.count({ where: { eventId } })).toBe(1)
+
+    for (const data of [{ status: 'DRAFT' }, { status: 'CANCELLED' }, { postponedAt: new Date() }] as const) {
+      const closed = await createEvent(data)
+      expect((await add('manager', closed, body)).status).toBe(409)
+      expect(await db.eventRegistration.count({ where: { eventId: closed } })).toBe(0)
+    }
   })
 
   it('hết chỗ thì không giữ thêm được, nhưng người đã tới vẫn ghi được; bạn không còn ở CLB trả 404', async () => {
@@ -293,7 +335,7 @@ describe('chiếu mã', () => {
     const logs = await db.auditLog.findMany({ where: { targetId: { in: [eventId, guest.id] } } })
     expect(JSON.stringify(logs)).not.toContain(first.body.code)
 
-    await call('manager', 'POST', `/admin/events/${eventId}/attendance/finalize`)
+    await finalize(eventId)
     expect((await db.event.findUniqueOrThrow({ where: { id: eventId } })).checkInCode).toBeNull()
     expect((await call('manager', 'GET', `/admin/events/${eventId}/screen`)).body.open).toBe(false)
     expect((await open(eventId)).status).toBe(409)
@@ -313,12 +355,47 @@ describe('chốt và lời báo bị ghi vắng', () => {
     const eventId = await createEvent()
     const [came, missing] = [await guestSeat(eventId, 'Có tới'), await guestSeat(eventId, 'Chưa tới')]
     await call('manager', 'PATCH', `/admin/events/${eventId}/attendance`, { marks: [{ registrationId: came.id, to: 'PRESENT' }] })
-    const results = await Promise.all((['manager', 'board'] as const).map((who) => call(who, 'POST', `/admin/events/${eventId}/attendance/finalize`)))
+    const results = await Promise.all((['manager', 'board'] as const).map((who) => finalize(eventId, who)))
     expect(results.map(({ status }) => status).sort()).toEqual([200, 409])
     expect((await row(came.id)).attendanceStatus).toBe('PRESENT')
     expect((await row(missing.id)).attendanceStatus).toBe('ABSENT')
     expect((await call('board', 'PATCH', `/admin/events/${eventId}/attendance`, { marks: [{ registrationId: missing.id, to: 'PRESENT' }] })).status).toBe(409)
     expect((await row(missing.id)).attendanceStatus).toBe('ABSENT')
+  })
+
+  it('chốt cùng lúc với quét mã, thêm nhanh và điểm danh: không ai còn lơ lửng, có mặt thì có giấy', async () => {
+    const eventId = await createEvent()
+    const held = await seat(eventId, { userId: users.member.id })
+    const guest = await guestSeat(eventId, 'Khách')
+    const { code } = (await call('manager', 'POST', `/admin/events/${eventId}/check-in/open`)).body
+    const [closed, scanned, added, marked] = await Promise.all([
+      finalize(eventId),
+      call('member', 'POST', '/portal/check-in', { code }),
+      call('manager', 'POST', `/admin/events/${eventId}/registrations`, { userId: users.friend.id, markPresent: true }),
+      call('manager', 'PATCH', `/admin/events/${eventId}/attendance`, { marks: [{ registrationId: guest.id, to: 'PRESENT' }] }),
+    ])
+    expect(closed!.status).toBe(200)
+    // Lượt nào tới sau lúc chốt thì bị từ chối và không để lại gì.
+    expect([200, 404, 409]).toContain(scanned!.status)
+    expect([201, 403]).toContain(added!.status)
+    expect([200, 409]).toContain(marked!.status)
+    expect((await row(held.id)).attendanceStatus).toBe(scanned!.status === 200 ? 'PRESENT' : 'ABSENT')
+    expect((await row(guest.id)).attendanceStatus).toBe(marked!.status === 200 ? 'PRESENT' : 'ABSENT')
+    expect(await db.eventRegistration.count({ where: { eventId, userId: users.friend.id } })).toBe(added!.status === 201 ? 1 : 0)
+    const members = { eventId, userId: { not: null }, attendanceStatus: 'PRESENT' } as const
+    expect(await db.certificate.count({ where: { registration: { eventId }, revokedAt: null } })).toBe(await db.eventRegistration.count({ where: members }))
+  })
+
+  it('hai người trong Ban Chủ nhiệm sửa cùng một bạn: người sau được báo; đã chốt thì không về lại chưa điểm danh', async () => {
+    const eventId = await createEvent()
+    const { id } = await guestSeat(eventId, 'Khách')
+    await finalize(eventId)
+    const correct = (attendanceStatus: string, from: string) =>
+      call('board', 'PATCH', `/admin/events/${eventId}/registrations/${id}/attendance`, { attendanceStatus, from, reason: 'Tới trễ' })
+    expect((await correct('PRESENT', 'ABSENT')).status).toBe(200)
+    expect((await correct('EXCUSED', 'ABSENT')).status).toBe(409)
+    expect((await correct('NOT_MARKED', 'PRESENT')).status).toBe(422)
+    expect((await row(id)).attendanceStatus).toBe('PRESENT')
   })
 
   it('chỉ Ban Chủ nhiệm trả lời lời báo, mỗi lời báo một lần', async () => {
@@ -333,6 +410,8 @@ describe('chốt và lời báo bị ghi vắng', () => {
     expect(list.body.items[0].appeal).toMatchObject({ note: 'Mình ngồi cuối phòng.', witness: `Đặng friend ${tag}` })
     expect((await answer('manager', yes.id, true)).status).toBe(403)
     expect((await answer('board', none.id, true)).status).toBe(404)
+    const elsewhere = await createEvent({ attendanceFinalizedAt: new Date() })
+    expect((await call('board', 'POST', `/admin/events/${elsewhere}/claims/${yes.id}`, { accept: true })).status).toBe(404)
 
     expect((await answer('board', yes.id, true)).body).toMatchObject({ attendanceStatus: 'PRESENT', appeal: null })
     expect((await answer('board', yes.id, false)).status).toBe(409)
@@ -362,6 +441,16 @@ describe('danh sách giữ chỗ', () => {
     expect((await search('board')).body.items[2].phone).toBe('0900000180')
     expect((await search('manager', { who: 'UMT' })).body.items).toEqual([expect.objectContaining({ fullName: 'Khách UMT', className: 'KT25A' })])
     expect((await search('manager', { search: 'k1234' })).body.total).toBe(1)
+  })
+
+  it('tệp tải về không có mã vé, số điện thoại hay lý do báo bận, và chặn công thức trong tên', async () => {
+    const eventId = await createEvent()
+    const guest = await guestSeat(eventId, '=HYPERLINK("x")', { guestPhone: '0900000182', busyReason: 'EXAM', busyNote: 'Trùng lịch thi' })
+    const file = await call('manager', 'POST', `/admin/events/${eventId}/registrations/export`, { status: 'REGISTERED' })
+    const csv = (await app.inject({ url: `/portal/exports/${file.body.id}/download`, headers: { 'x-test-user': 'manager' } })).body
+    await db.exportFile.delete({ where: { id: file.body.id } })
+    expect(csv).toContain("'=HYPERLINK")
+    for (const secret of [guest.registrationCode, '0900000182', 'Trùng lịch thi']) expect(csv).not.toContain(secret)
   })
 
   it('chép email theo bộ lọc, có ghi nhật ký', async () => {

@@ -27,6 +27,8 @@ const reason = z.string().trim().min(1).max(500).optional()
 
 export const attendanceUpdateSchema = z.object({
   attendanceStatus: z.enum(ATTENDANCE_STATUSES),
+  /** kết quả người sửa đang nhìn thấy; người khác vừa đổi thì trả 409 */
+  from: z.enum(ATTENDANCE_STATUSES).optional(),
   // Chỉ bắt buộc khi sự kiện đã chốt, nên kiểm ở service.
   reason,
 })
@@ -380,7 +382,9 @@ export async function updateAttendance(request: FastifyRequest, eventId: string,
     if (finalized) {
       await assertCanCorrect(request, eventId, registration.id)
       if (!input.reason) throw invalidInput('Bạn điền lý do sửa giúp tụi mình nhé.')
+      if (input.attendanceStatus === 'NOT_MARKED') throw invalidInput('Buổi đã chốt thì bạn chọn có mặt, có phép hoặc vắng nhé.')
     }
+    if (input.from && input.from !== registration.attendanceStatus) throw conflict('Vừa có người khác sửa kết quả của bạn này. Bạn xem lại giúp tụi mình nhé.')
     const to = input.attendanceStatus
     const answersAppeal = finalized && to === 'PRESENT' && registration.appealAt !== null && registration.appealResolvedAt === null
     const updated = await tx.eventRegistration.update({

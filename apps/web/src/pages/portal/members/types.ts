@@ -1,6 +1,9 @@
 import type { Role } from '../../../lib/auth'
+import type { ProjectStage } from '../../../lib/project'
 import { daysUntil } from '../../../lib/vnTime'
 import { departmentLabel, shortName } from '../feed/text'
+
+export type { ProjectStage }
 
 export type DirectoryDepartment = {
   id: string
@@ -29,7 +32,6 @@ export type DirectoryMember = {
   zaloPhone: string | null
 }
 
-export type ProjectStage = 'BUILDING' | 'COMING_SOON' | 'RUNNING' | 'DONE'
 export type MemberProject = { id: string; title: string; slug: string; stage: ProjectStage; part: string | null }
 
 /** GET /portal/members/:id */

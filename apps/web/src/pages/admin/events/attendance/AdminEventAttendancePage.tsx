@@ -32,7 +32,8 @@ export function AdminEventAttendancePage() {
           </button>
         </div>
       )}
-      <AsyncState loading={loading} error={error} empty={false} onRetry={attendance.reload}>
+      {/* Đang có lượt chờ gửi thì trang đã báo mạng yếu rồi, không báo thêm lần nữa. */}
+      <AsyncState loading={loading} error={live && attendance.stuck ? undefined : error} empty={false} onRetry={attendance.reload}>
         {data && (live ? <LiveAttendance eventId={id} event={data.event} attendance={attendance} /> : <FinalAttendance eventId={id} data={data} onChanged={attendance.reload} />)}
       </AsyncState>
     </main>

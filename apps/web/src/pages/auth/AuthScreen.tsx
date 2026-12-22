@@ -1,6 +1,9 @@
 import type { ReactNode } from 'react'
 
+import { FanpageLink } from '../../components/FanpageLink'
 import { Icon } from '../../components/Icon'
+import { useFanpage } from '../../hooks/useFanpage'
+import { authLinkClass } from './authClass'
 
 /** Khung một cột của các màn vào cổng: điện thoại tràn màn, màn rộng là một khối trắng trên nền nhạt. */
 export function AuthScreen({ children }: { children: ReactNode }) {
@@ -18,5 +21,19 @@ export function FormAlert({ message }: { message: string }) {
       <Icon name="error" className="mt-0.5 text-[20px]" />
       {message}
     </p>
+  )
+}
+
+/** Mật khẩu tạm quá 72 giờ: chỉ CLB cấp lại được. */
+export function TemporaryPasswordExpired() {
+  const fanpage = useFanpage()
+  return (
+    <div role="alert" className="flex items-start gap-2.5 rounded-xl bg-apc-red-pale px-3.5 py-3">
+      <Icon name="schedule" className="text-[22px] text-apc-red-deep" />
+      <p>
+        <b className="block text-apc-red-deep">Mật khẩu tạm này đã quá 72 giờ nên hết hạn rồi.</b>
+        Bạn nhắn CLB để tụi mình gửi mật khẩu mới. <FanpageLink url={fanpage} className={authLinkClass} />
+      </p>
+    </div>
   )
 }

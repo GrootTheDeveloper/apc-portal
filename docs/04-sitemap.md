@@ -531,7 +531,7 @@ Trưởng ban Truyền thông tự đăng bài công khai của mình và của 
 
 `DEPARTMENT_MANAGER` tạo và chỉnh sửa hồ sơ Ẩn trong phạm vi Ban chuyên môn; chỉ `BOARD` có hành động công bố.
 
-Mốc và người làm phần nào chỉ nằm ở `PAGE-MGT-PRT-09` và `PAGE-MEM-27`, không trả ra trang công khai. Không trang nào có phần trăm tiến độ.
+Mốc và nhật ký chỉ nằm ở `PAGE-MGT-PRT-09` và `PAGE-MEM-27`, không trả ra trang công khai. Phần việc của một người hiện ở `PAGE-PUB-10` khi người đó còn đồng ý hiện tên và thông tin hồ sơ. Không trang nào có phần trăm tiến độ.
 
 ### 8.7. Tài liệu nội bộ
 
@@ -547,13 +547,13 @@ Xóa vật lý không có nút một bước. Quyết định của `BOARD` và 
 
 | Mã trang | Tên trang | Route chuẩn | Quyền | Truy vết |
 | --- | --- | --- | --- | --- |
-| `PAGE-MGT-ORG-01` | Thông tin APC | `/admin/organization/profile` | `BOARD` | `FLOW-24`, `ORG-01`, `ORG-05`, `RP-03` (ngày kết thúc nhiệm kỳ) |
+| `PAGE-MGT-ORG-01` | Thông tin APC (nằm trong Thiết lập; ngày hết nhiệm kỳ chỉ Ban Chủ nhiệm thấy) | `/admin/website/settings`; địa chỉ cũ `/admin/organization/profile` tự chuyển sang | `BOARD` | `FLOW-24`, `ORG-01`, `ORG-05`, `RP-03` (ngày kết thúc nhiệm kỳ) |
 | `PAGE-MGT-ORG-02` | Danh sách Ban chuyên môn | `/admin/organization/departments` | `BOARD` | `FLOW-24`, `ORG-02`, `ORG-03`, `ORG-06` |
 | `PAGE-MGT-ORG-03` | Tạo Ban chuyên môn | `/admin/organization/departments/new` | `BOARD` | `FLOW-24`, `ORG-02`, `ORG-06` |
 | `PAGE-MGT-ORG-04` | Chỉnh sửa Ban chuyên môn | `/admin/organization/departments/[id]` | `BOARD` | `FLOW-24`, `ORG-02`, `ORG-03`, `ORG-06` |
 | `PAGE-MGT-ORG-05` | Nội dung nổi bật trang chủ | `/admin/organization/featured-content` | `BOARD`, Trưởng ban Truyền thông | `FLOW-24`, `ORG-04`, `ORG-05` |
 | `PAGE-MGT-WEB-01` | Website: trạng thái các trang, đưa lên web, bản trước | `/admin/website` | `BOARD`, Trưởng ban Truyền thông | `FLOW-24`, `ORG-07` |
-| `PAGE-MGT-WEB-02` | Sửa một trang của website | `/admin/website/edit/home`, `/admin/website/edit/join` | `BOARD`, Trưởng ban Truyền thông | `FLOW-24`, `ORG-07` |
+| `PAGE-MGT-WEB-02` | Sửa một trang của website | `/admin/website/edit/home`, `/admin/website/edit/about`, `/admin/website/edit/join` | `BOARD`, Trưởng ban Truyền thông | `FLOW-24`, `ORG-07` |
 | `PAGE-MGT-WEB-03` | Thiết lập website | `/admin/website/settings` | `BOARD`, Trưởng ban Truyền thông | `FLOW-24`, `ORG-07` |
 | `PAGE-MGT-WEB-04` | Gương mặt trên web: thành viên và cựu thành viên | `/admin/website/faces`, `?tab=alumni` | `BOARD` | `FLOW-24`, `PUB-09`, `MEM-12` |
 
@@ -716,7 +716,7 @@ Bảng này khớp `ADMIN_MENU` trong `apps/web/src/lib/menu.ts`. Mục ghi *(s�
 | Sự kiện | Sự kiện | `SCOPE` | `ALL` | - |
 | Website | Bài viết, Dự án | `SCOPE` | `ALL` | - |
 | Website | Website, Gương mặt *(sắp có)*, Thiết lập | - | `ALL` | - |
-| Email | Mẫu lời nhắn *(sắp có)* | - | Có | - |
+| Email | Mẫu lời nhắn | - | Có | - |
 | Email | Đã gửi | Không có mục; vẫn mở được thư của ban qua link | `ALL` | Lỗi giao nhận `INCIDENT` |
 | Tài liệu | Tài liệu | `SCOPE` | `ALL` | - |
 | Tài khoản | Tài khoản, Phân quyền | - | Quản lý và quyết định nghiệp vụ | Trạng thái kỹ thuật, phần `DUAL` |
@@ -808,7 +808,7 @@ flowchart TD
 | `STATE-10` | Phiên hết hạn | Mọi route cần đăng nhập | Không thực hiện mutation; xác thực lại và quay về route an toàn |
 | `STATE-11` | Danh sách trống | Mọi trang danh sách | Phân biệt chưa có dữ liệu với không có kết quả do bộ lọc |
 | `STATE-12` | Khối dữ liệu tải lỗi một phần | Dashboard và trang tổng hợp | Các khối còn lại vẫn hoạt động; có nút thử lại tại khối lỗi |
-| `STATE-13` | Email Chờ gửi/Đang gửi/Chờ thử lại/Đã gửi/Gửi lỗi | `PAGE-MGT-NTF-*`, `PAGE-OPS-08` | Nhãn trạng thái dùng thống nhất với PRD và User Flow |
+| `STATE-13` | Email Chờ gửi/Đang gửi/Chờ thử lại/Đã gửi/Gửi lỗi | `PAGE-MGT-NTF-*`, `PAGE-OPS-08` | Trên màn gom ba trạng thái đầu thành Đang chờ; Gửi lỗi hiện là Chưa gửi được |
 | `STATE-14` | Vai trò Chờ kích hoạt/Đang hiệu lực/Hết hạn/Đã thu hồi | `PAGE-MGT-MEM-06`, `PAGE-MGT-MEM-07` | Quyền đặc quyền chưa có hiệu lực trước khi đạt TOTP |
 
 Mỗi modal có thể đóng bằng bàn phím, giữ focus hợp lý, nêu hành động chính/phụ rõ ràng và không dùng modal lồng modal.

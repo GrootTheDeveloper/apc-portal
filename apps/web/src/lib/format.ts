@@ -46,11 +46,14 @@ const WEEKDAYS = ['Chủ Nhật', 'Thứ Hai', 'Thứ Ba', 'Thứ Tư', 'Thứ N
 /** "2026-12-25T12:00:00Z" → "25/12" */
 export const formatDayMonth = (value: string | Date) => formatDate(value).slice(0, 5)
 
-/** "2026-12-25T12:00:00Z" → "Thứ Sáu 25/12" */
-export function formatWeekday(value: string | Date) {
+/** "2026-12-25T12:00:00Z" → "Thứ Sáu" */
+export function weekdayName(value: string | Date): string {
   const { year, month, day } = vnParts(value)
-  return `${WEEKDAYS[new Date(Date.UTC(year, month - 1, day)).getUTCDay()]} ${formatDayMonth(value)}`
+  return WEEKDAYS[new Date(Date.UTC(year, month - 1, day)).getUTCDay()]!
 }
+
+/** "2026-12-25T12:00:00Z" → "Thứ Sáu 25/12" */
+export const formatWeekday = (value: string | Date) => `${weekdayName(value)} ${formatDayMonth(value)}`
 
 /** Tiêu đề khi bị chặn vì thử nhiều lần: 870 giây → "Thử lại sau 15 phút nhé". */
 export function waitText(seconds: number | undefined): string {

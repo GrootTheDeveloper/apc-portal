@@ -9,14 +9,16 @@ import { getPublicProfile, listFeaturedMembers, listPublicPeople, publicAlumniPh
 type IdParams = { Params: { id: string } }
 
 const BOARD = requireRole('BOARD')
+// Cả phòng máy hay cả trường có thể đi chung một địa chỉ mạng.
+const readLimit = { config: { rateLimit: { max: 300, timeWindow: '1 minute' } } }
 // Một lượt mở trang Gương mặt tải vài chục ảnh.
 const imageLimit = { config: { rateLimit: { max: 240, timeWindow: '1 minute' } } }
 
 /** Trang Gương mặt: phần khách xem, phần Ban Chủ nhiệm xếp và mời, và câu trả lời của thành viên. */
 export function facesRoutes(context: FilesContext) {
   return async function registerFacesRoutes(app: FastifyInstance) {
-    app.get('/public/members', async () => listPublicPeople())
-    app.get('/public/members/featured', async () => listFeaturedMembers())
+    app.get('/public/members', readLimit, async () => listPublicPeople())
+    app.get('/public/members/featured', readLimit, async () => listFeaturedMembers())
     // Mã nằm trong body POST để không vào log URL; riêng ảnh phải là GET nên mã nằm trên URL (có chủ đích, như link chia sẻ).
     app.post('/public/members/by-code', { config: { rateLimit: { max: 30, timeWindow: '1 minute' } } }, async (request) =>
       getPublicProfile(request.body),

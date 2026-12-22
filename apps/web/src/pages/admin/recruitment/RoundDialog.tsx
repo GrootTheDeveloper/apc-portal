@@ -25,6 +25,7 @@ import { copyText } from '../../../lib/zalo'
 import type { AdminRecruitmentRound, RecruitmentRound } from '../../recruitment/types'
 import { fullDepartmentName, type RoundStep } from './questions'
 import { useQuestionsDraft } from './useQuestionsDraft'
+import { WaitingList } from './WaitingList'
 
 type Go = (round: string | null, step?: RoundStep) => void
 
@@ -54,7 +55,8 @@ export function RoundDialog({ onChanged }: { onChanged: () => void }) {
   }
   const draft = id === 'new' || round?.status === 'DRAFT'
   const opened = step === 'opened' && round?.status === 'OPEN'
-  const title = opened ? 'Đợt tuyển đã mở' : draft || !round ? 'Mở đợt tuyển mới' : `Sửa ${round.title.charAt(0).toLowerCase()}${round.title.slice(1)}`
+  const waiting = step === 'waiting' && !!round && round.status !== 'DRAFT'
+  const title = opened ? 'Đợt tuyển đã mở' : waiting ? 'Nhắn các bạn đang chờ' : draft || !round ? 'Mở đợt tuyển mới' : `Sửa ${round.title.charAt(0).toLowerCase()}${round.title.slice(1)}`
 
   return (
     <AdminModal narrow title={title} onClose={() => go(null)}>
@@ -64,7 +66,9 @@ export function RoundDialog({ onChanged }: { onChanged: () => void }) {
         <AsyncState loading={loading || (step === 'opened' && refreshing)} error={error} empty={false} onRetry={reload}>
           {round &&
             (opened ? (
-              <Opened round={round} />
+              <Opened round={round} onWaiting={() => go(round.id, 'waiting')} />
+            ) : waiting ? (
+              <WaitingList round={round} />
             ) : round.status === 'DRAFT' && step === 'questions' ? (
               <QuestionStep key={round.id} round={round} go={go} onChanged={changed} />
             ) : (
@@ -551,7 +555,7 @@ function QuestionStep({ round, go, onChanged }: { round: AdminRecruitmentRound; 
   )
 }
 
-function Opened({ round }: { round: AdminRecruitmentRound }) {
+function Opened({ round, onWaiting }: { round: AdminRecruitmentRound; onWaiting: () => void }) {
   const [copied, setCopied] = useState<boolean | null>(null)
   const link = window.location.origin + applyPath(round)
   const since = new Date(round.opensAt) > new Date() ? `Từ ${shortDate(round.opensAt)}` : 'Từ lúc này'
@@ -573,12 +577,16 @@ function Opened({ round }: { round: AdminRecruitmentRound }) {
         {copied && 'Đã chép link'}
       </p>
       {!!round.waitingCount && (
-        <div className="mb-3 flex items-center gap-3.5 rounded-[10px] border border-[var(--line)] px-3.5 py-2.5">
+        <div className="mb-3 flex items-center gap-x-3.5 gap-y-2 rounded-[10px] border border-[var(--line)] px-3.5 py-2.5 max-sm:flex-wrap">
           <Icon name="hourglass_top" className="text-[26px] text-apc-gold-deep" />
-          <p>
+          <p className="min-w-0 flex-1">
             <b>{round.waitingCount} bạn đang chờ đợt này</b>
             <span className="block text-[14.5px] text-muted">Các bạn ấy đã để lại số Zalo từ trước.</span>
           </p>
+          <Button type="button" variant="blue" className="max-sm:w-full" onClick={onWaiting}>
+            <Icon name="chat" className="text-[20px]" />
+            Nhắn {round.waitingCount} bạn đang chờ
+          </Button>
         </div>
       )}
       <div className="admin-actions">

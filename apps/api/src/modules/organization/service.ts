@@ -9,6 +9,7 @@ import { slugify } from '../../lib/ids.js'
 import { endOfVnDay } from '../../lib/vnTime.js'
 import { activeRoleWhere } from '../accounts/privileged.js'
 import { AUDIT_ACTIONS, AuditCategory, AuditResult, audit } from '../audit/service.js'
+import { listHomeProjects, projectOrder } from '../content/service.js'
 import { eventListSelect, hideOnlineUrl } from '../events/service.js'
 
 const httpUrl = z
@@ -64,6 +65,8 @@ export const organizationProfileSchema = z.object({
     .array(z.object({ userId: z.string().min(1).max(100), label: z.string().trim().min(1, 'Bạn điền giúp vai của người này nhé').max(100) }))
     .max(5)
     .optional(),
+  /** lần sửa mà người lưu đang nhìn thấy; lệch với bản đang có thì 409 */
+  updatedAt: z.string().datetime().optional(),
 })
 
 export const createDepartmentSchema = z.object({
@@ -116,139 +119,70 @@ const eventSelect = {
   ...eventListSelect,
   id: true,
   capacity: true,
+  registrationOpensAt: true,
+  registrationClosesAt: true,
+  allowGuestRegistration: true,
   _count: { select: { registrations: { where: { status: 'REGISTERED' } } } },
 } satisfies Prisma.EventSelect
 
-const projectSelect = {
-  id: true,
-  title: true,
-  slug: true,
-  description: true,
-  thumbnailUrl: true,
-  technologies: true,
-  projectUrl: true,
-  sourceUrl: true,
-  publishedAt: true,
-}
+/** Sự kiện đứng được ở mục "Sắp diễn ra": công khai, chưa hủy, chưa hoãn, chưa qua. */
+const upcomingPublic = (): Prisma.EventWhereInput => ({ audience: 'PUBLIC', status: 'PUBLISHED', postponedAt: null, endAt: { gte: new Date() } })
+
+const HOME_ITEMS = 3
+
+/** Xếp theo đúng thứ tự đã chọn, bỏ mục không còn đủ điều kiện. */
+const inChosenOrder = <T extends { id: string }>(ids: string[], rows: T[]) =>
+  ids.flatMap((id) => rows.find((row) => row.id === id) ?? []).slice(0, HOME_ITEMS)
 
 /**
- * GET /public/home
- * Trả về 3 khối: news, events, projects.
- * BR-11: Đọc mỗi lần tải và bỏ qua mục đã bị gỡ hoặc lưu trữ.
- * QĐ-4:
- * - Khối đã chọn mục nổi bật: trả các mục nổi bật đang công khai.
- * - Khối chưa chọn hoặc mọi mục đã chọn không còn công khai: fallback về mục mới nhất đang công khai:
- *   + news, projects: 3 mục mới nhất.
- *   + events: 3 sự kiện sắp diễn ra gần nhất (status = PUBLISHED, endAt >= now).
- * - Không có mục nào: trả rỗng [] để trang chủ ẩn khối (FLOW-01).
+ * GET /public/home: ba khối news, events, projects, đọc mới ở mỗi lần tải.
+ * - Mục đã chọn mà không còn công khai thì bỏ qua (BR-11); sự kiện đã qua, đã hoãn cũng bỏ qua.
+ * - Tin: chưa chọn hoặc không còn mục nào thì lấy ba bài mới nhất (QĐ-4).
+ * - Sự kiện: chưa đủ ba thì thêm sự kiện gần nhất cho đủ.
+ * - Dự án: ba dự án đầu theo thứ tự xếp ở trang Dự án.
+ * - Không có mục nào thì trả rỗng để trang chủ ẩn khối (FLOW-01).
+ * `selection` là lựa chọn chưa lưu, dùng để xem trước.
  */
-export async function getPublicHome() {
-  const setting = await db.siteSetting.findUnique({ where: { id: 'singleton' } })
-  const info = (setting?.info as Record<string, unknown> | null) ?? {}
-  const featured = ((info.featured as FeaturedStored) ?? {}) as FeaturedStored
+export async function getPublicHome(selection?: FeaturedStored) {
+  const chosen = selection ?? (await savedFeatured())
+  const { postIds = [], eventIds = [] } = chosen
+  const publicPost = { status: 'PUBLISHED', scope: 'PUBLIC' } as const
+  const upcoming = upcomingPublic()
 
-  // 1. News
-  let news: Array<any> = []
-  if (featured.postIds && featured.postIds.length > 0) {
-    const validPosts = await db.post.findMany({
-      where: {
-        id: { in: featured.postIds },
-        status: 'PUBLISHED',
-        scope: 'PUBLIC',
-      },
-      select: newsSelect,
-    })
-    // Giữ đúng thứ tự admin đã chọn
-    const postMap = new Map(validPosts.map((p) => [p.id, p]))
-    news = featured.postIds.map((id) => postMap.get(id)).filter((p): p is typeof validPosts[0] => !!p).slice(0, 3)
-  }
+  const [chosenPosts, chosenEvents] = await Promise.all([
+    db.post.findMany({ where: { id: { in: postIds }, ...publicPost }, select: newsSelect }),
+    db.event.findMany({ where: { AND: [upcoming, { id: { in: eventIds } }] }, select: eventSelect }),
+  ])
+  const pinnedNews = inChosenOrder(postIds, chosenPosts)
+  const pinnedEvents = inChosenOrder(eventIds, chosenEvents)
 
-  // Fallback nếu chưa chọn hoặc các mục đã chọn đều bị gỡ/lưu trữ (QĐ-4)
-  if (news.length === 0) {
-    news = await db.post.findMany({
-      where: { status: 'PUBLISHED', scope: 'PUBLIC' },
-      orderBy: [{ publishedAt: 'desc' }, { createdAt: 'desc' }],
-      take: 3,
-      select: newsSelect,
-    })
-  }
-
-  // 2. Events
-  let events: Prisma.EventGetPayload<{ select: typeof eventSelect }>[] = []
-  if (featured.eventIds && featured.eventIds.length > 0) {
-    const validEvents = await db.event.findMany({
-      where: {
-        id: { in: featured.eventIds },
-        audience: 'PUBLIC',
-        status: { in: ['PUBLISHED', 'ENDED'] },
-      },
-      select: eventSelect,
-    })
-    const eventMap = new Map(validEvents.map((e) => [e.id, e]))
-    events = featured.eventIds.map((id) => eventMap.get(id)).filter((e): e is typeof validEvents[0] => !!e).slice(0, 3)
-  }
-
-  // Fallback nếu chưa chọn hoặc các mục đã chọn không còn công khai (QĐ-4)
-  if (events.length === 0) {
-    events = await db.event.findMany({
-      where: {
-        audience: 'PUBLIC',
-        status: 'PUBLISHED',
-        endAt: { gte: new Date() },
-      },
+  const [latestNews, nextEvents, projects] = await Promise.all([
+    pinnedNews.length > 0
+      ? []
+      : db.post.findMany({ where: publicPost, orderBy: [{ publishedAt: 'desc' }, { createdAt: 'desc' }], take: HOME_ITEMS, select: newsSelect }),
+    db.event.findMany({
+      where: { AND: [upcoming, { id: { notIn: pinnedEvents.map((event) => event.id) } }] },
       orderBy: [{ startAt: 'asc' }, { id: 'asc' }],
-      take: 3,
+      take: HOME_ITEMS - pinnedEvents.length,
       select: eventSelect,
-    })
-  }
-
-  // 3. Projects
-  let projects: Array<any> = []
-  if (featured.projectIds && featured.projectIds.length > 0) {
-    const validProjects = await db.project.findMany({
-      where: {
-        id: { in: featured.projectIds },
-        status: 'PUBLISHED',
-      },
-      select: projectSelect,
-    })
-    const projectMap = new Map(validProjects.map((p) => [p.id, p]))
-    const featuredProjects = featured.projectIds
-      .map((id) => projectMap.get(id))
-      .filter((p): p is typeof validProjects[0] => !!p)
-      .slice(0, 3)
-
-    if (featuredProjects.length > 0) {
-      // Chọn chưa đủ ba thì thêm dự án mới nhất cho đủ.
-      const additionalProjects = await db.project.findMany({
-        where: {
-          status: 'PUBLISHED',
-          id: { notIn: featuredProjects.map((p) => p.id) },
-        },
-        orderBy: [{ publishedAt: 'desc' }, { createdAt: 'desc' }],
-        take: 3 - featuredProjects.length,
-        select: projectSelect,
-      })
-      projects = [...featuredProjects, ...additionalProjects]
-    }
-  }
-
-  // Fallback nếu chưa chọn hoặc các mục đã chọn đều bị gỡ/lưu trữ (QĐ-4)
-  if (projects.length === 0) {
-    projects = await db.project.findMany({
-      where: { status: 'PUBLISHED' },
-      orderBy: [{ publishedAt: 'desc' }, { createdAt: 'desc' }],
-      take: 3,
-      select: projectSelect,
-    })
-  }
+    }),
+    listHomeProjects(),
+  ])
 
   return {
-    news,
-    events: events.map(({ _count, ...event }) => ({ ...hideOnlineUrl(event), registeredCount: _count.registrations })),
+    news: [...pinnedNews, ...latestNews],
+    events: [...pinnedEvents, ...nextEvents].map(({ _count, ...event }) => ({ ...hideOnlineUrl(event), registeredCount: _count.registrations })),
     projects,
   }
 }
+
+async function savedFeatured(): Promise<FeaturedStored> {
+  const setting = await db.siteSetting.findUnique({ where: { id: 'singleton' }, select: { info: true } })
+  return (setting?.info as { featured?: FeaturedStored } | null)?.featured ?? {}
+}
+
+/** POST /admin/organization/featured-content/preview: trang chủ với lựa chọn đang đánh dấu, chưa lưu gì. */
+export const previewFeaturedContent = (rawBody: unknown) => getPublicHome(featuredContentSchema.parse(rawBody))
 
 /** Các mục thêm sau của `site_settings.info`, có thể chưa có ở dữ liệu cũ. */
 const extraProfile = (info: Record<string, unknown>) => ({
@@ -274,6 +208,7 @@ export async function getAdminProfile() {
     officialLinks: (info.officialLinks as Array<{ label: string; url: string }>) ?? [],
     ...extraProfile(info),
     termEndsAt: setting.termEndsAt ? setting.termEndsAt.toISOString() : null,
+    updatedAt: setting.updatedAt.toISOString(),
   }
 }
 
@@ -287,12 +222,18 @@ export async function updateAdminProfile(request: FastifyRequest, rawBody: unkno
   return await db.$transaction(async (tx) => {
     // Khóa dòng để không đè lên phần Thiết lập vừa đưa lên web cùng lúc.
     await tx.$queryRaw`SELECT id FROM site_settings WHERE id = 'singleton' FOR UPDATE`
-    const contactIds = [...new Set(body.privacyContacts?.map((contact) => contact.userId))]
-    if (contactIds.length > 0 && (await tx.user.count({ where: { id: { in: contactIds }, memberStatus: 'ACTIVE' } })) !== contactIds.length) {
+    const current = await tx.siteSetting.findUnique({ where: { id: 'singleton' } })
+    if (body.updatedAt && current && current.updatedAt.getTime() !== new Date(body.updatedAt).getTime()) {
+      throw conflict('Có người vừa sửa thông tin CLB. Bạn tải lại để xem bản mới nhất rồi sửa tiếp nhé.')
+    }
+    const currentInfo = (current?.info as Record<string, unknown> | null) ?? {}
+
+    // Chỉ kiểm người vừa được chọn: người đang giữ việc mà tạm nghỉ thì những ô khác vẫn lưu được.
+    const { privacyContacts: heldBy } = extraProfile(currentInfo)
+    const chosen = [...new Set(body.privacyContacts?.map((contact) => contact.userId))].filter((id) => !heldBy.some((contact) => contact.userId === id))
+    if (chosen.length > 0 && (await tx.user.count({ where: { id: { in: chosen }, memberStatus: 'ACTIVE' } })) !== chosen.length) {
       throw new z.ZodError([{ code: 'custom', path: ['privacyContacts'], message: 'Có người không còn trong CLB, bạn chọn lại giúp tụi mình nhé.', input: undefined }])
     }
-    const current = await tx.siteSetting.findUnique({ where: { id: 'singleton' } })
-    const currentInfo = (current?.info as Record<string, unknown> | null) ?? {}
 
     const updatedInfo = {
       ...currentInfo,
@@ -332,6 +273,8 @@ export async function updateAdminProfile(request: FastifyRequest, rawBody: unkno
           name: body.name,
           contactEmail: body.contactEmail,
           termEndsAt: termEndsAt?.toISOString() ?? null,
+          // Đổi người phụ trách dữ liệu cá nhân thì ghi rõ từ ai sang ai.
+          ...(body.privacyContacts && JSON.stringify(body.privacyContacts) !== JSON.stringify(heldBy) ? { privacyContacts: { before: heldBy, after: body.privacyContacts } } : {}),
         },
       },
       tx,
@@ -346,6 +289,7 @@ export async function updateAdminProfile(request: FastifyRequest, rawBody: unkno
       officialLinks: body.officialLinks,
       ...extraProfile(updatedInfo),
       termEndsAt: updated.termEndsAt ? updated.termEndsAt.toISOString() : null,
+      updatedAt: updated.updatedAt.toISOString(),
     }
   })
 }
@@ -606,8 +550,8 @@ export async function getAdminFeaturedContent() {
       },
     }),
     db.event.findMany({
-      where: { audience: 'PUBLIC', status: { in: ['PUBLISHED', 'ENDED'] } },
-      orderBy: [{ startAt: 'desc' }, { id: 'desc' }],
+      where: upcomingPublic(),
+      orderBy: [{ startAt: 'asc' }, { id: 'asc' }],
       take: 20,
       select: {
         id: true,
@@ -621,7 +565,7 @@ export async function getAdminFeaturedContent() {
     }),
     db.project.findMany({
       where: { status: 'PUBLISHED' },
-      orderBy: [{ publishedAt: 'desc' }, { createdAt: 'desc' }],
+      orderBy: [...projectOrder],
       take: 20,
       select: {
         id: true,
@@ -645,7 +589,7 @@ export async function getAdminFeaturedContent() {
       select: { id: true, title: true, slug: true, category: true, publishedAt: true },
     }),
     db.event.findMany({
-      where: { id: { in: missing(featured.eventIds, publicEvents) }, audience: 'PUBLIC', status: { in: ['PUBLISHED', 'ENDED'] } },
+      where: { AND: [upcomingPublic(), { id: { in: missing(featured.eventIds, publicEvents) } }] },
       select: { id: true, title: true, slug: true, eventType: true, status: true, startAt: true, endAt: true },
     }),
     db.project.findMany({
@@ -715,14 +659,10 @@ export async function updateAdminFeaturedContent(request: FastifyRequest, rawBod
 
   if (body.eventIds.length > 0) {
     const validCount = await db.event.count({
-      where: {
-        id: { in: body.eventIds },
-        audience: 'PUBLIC',
-        status: { in: ['PUBLISHED', 'ENDED'] },
-      },
+      where: { AND: [upcomingPublic(), { id: { in: body.eventIds } }] },
     })
     if (validCount !== body.eventIds.length) {
-      throw conflict('Chỉ có thể chọn sự kiện đang công khai.')
+      throw conflict('Chỉ có thể chọn sự kiện công khai sắp diễn ra.')
     }
   }
 

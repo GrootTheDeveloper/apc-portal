@@ -1,6 +1,6 @@
 import { useState } from 'react'
 
-import { AdminModal, ModalCloseButton } from '../../../components/AdminModal'
+import { AdminModal } from '../../../components/AdminModal'
 import { Button } from '../../../components/Button'
 import { buttonClass } from '../../../components/buttonClass'
 import { ConfirmDialog } from '../../../components/ConfirmDialog'
@@ -10,10 +10,11 @@ import { useAuth } from '../../../hooks/useAuth'
 import { useToast } from '../../../hooks/useToast'
 import { api } from '../../../lib/api'
 import { hasRole } from '../../../lib/auth'
-import { affectsRegisteredUsers, type EventFormValues, needsNoSeat, toEventForm, toEventPayload } from './eventForm'
+import { affectsRegisteredUsers, type EventFormValues, isPast, needsNoSeat, toEventForm, toEventPayload } from './eventForm'
 import { EventForm } from './EventMainForm'
 import { inviteText } from './eventText'
 import type { AdminEvent, EventAudience } from './types'
+import { useFormConfirm } from './useFormConfirm'
 
 const SEEN_BY = {
   PUBLIC: 'Buổi này sẽ hiện ở Lịch và trang chủ, ai cũng giữ chỗ được.',
@@ -32,6 +33,9 @@ export function ProposalNote({ event: { audience, proposalStatus } }: { event: {
   )
 }
 
+export const PastNote = ({ startAt }: { startAt: string }) =>
+  isPast(startAt) && <p className="mt-2 font-bold text-apc-red-deep">Giờ bắt đầu của buổi này đã qua. Bạn xem lại ngày trước khi công bố nhé.</p>
+
 export function PublishConfirm({ event, open, onClose, onDone, onReload }: { event: AdminEvent; open: boolean; onClose: () => void; onDone: (event: AdminEvent) => void; onReload: () => void }) {
   return (
     <ConfirmDialog
@@ -41,14 +45,14 @@ export function PublishConfirm({ event, open, onClose, onDone, onReload }: { eve
         <>
           <p>{SEEN_BY[event.audience]}</p>
           <ProposalNote event={event} />
-          {new Date(event.startAt) < new Date() && <p className="mt-2 font-bold text-apc-red-deep">Giờ bắt đầu của buổi này đã qua. Bạn xem lại ngày trước khi công bố nhé.</p>}
+          <PastNote startAt={event.startAt} />
           {event.registeredCount > 0 && <p className="mt-2">Có {event.registeredCount} bạn đã giữ chỗ từ trước. Tụi mình không tự báo lại, bạn nhắn mọi người giúp nhé.</p>}
         </>
       }
       confirmLabel="Công bố"
       cancelLabel="Quay lại"
       reason="none"
-      onConfirm={async () => onDone(await api<AdminEvent>(`/admin/events/${event.id}/publish`, { method: 'POST' }))}
+      onConfirm={async () => onDone(await api<AdminEvent>(`/admin/events/${event.id}/publish`, { body: { updatedAt: event.updatedAt } }))}
       onClose={onClose}
       onReload={onReload}
     />
@@ -115,31 +119,36 @@ export function PublishedDialog({ event, onClose }: { event: AdminEvent; onClose
   )
 }
 
-export function EditDialog({ event, onClose, onDone }: { event: AdminEvent; onClose: () => void; onDone: (event: AdminEvent) => void }) {
+export function EditDialog({ event: opened, onClose, onDone }: { event: AdminEvent; onClose: () => void; onDone: (event: AdminEvent) => void }) {
   const { user } = useAuth()
   const isBoard = hasRole(user, 'BOARD')
-  const [asking, setAsking] = useState<EventFormValues | null>(null)
+  /** bản đang sửa; người khác vừa lưu thì đọc lại rồi sửa tiếp trên bản mới */
+  const [event, setEvent] = useState(opened)
 
   const save = async (values: EventFormValues) => onDone(await api<AdminEvent>(`/admin/events/${event.id}`, { method: 'PATCH', body: { ...toEventPayload(values, { lockAudience: !isBoard }), updatedAt: event.updatedAt } }))
+  const { asking, ask, dialog } = useFormConfirm(save)
+  const reload = async () => setEvent(await api<AdminEvent>(`/admin/events/${event.id}`))
 
   return (
     <AdminModal narrow title="Sửa đầy đủ" onClose={onClose}>
       <EventForm
+        key={event.updatedAt}
         initial={toEventForm(event)}
         lockAudience={!isBoard}
         registeredCount={event.registeredCount}
-        leave={<ModalCloseButton>Quay lại</ModalCloseButton>}
+        leave
+        onReload={reload}
         actions={() => [
           {
             key: 'save',
             label: 'Lưu',
             variant: 'primary',
-            run: async (values) => (event.registeredCount > 0 && affectsRegisteredUsers(event, values) ? setAsking(values) : save(values)),
+            run: async (values) => (event.registeredCount > 0 && affectsRegisteredUsers(values) ? ask(values) : save(values)),
           },
         ]}
       />
       <ConfirmDialog
-        open={asking !== null}
+        {...dialog}
         title={`Báo thay đổi này cho ${event.registeredCount} bạn?`}
         description={
           event.audience === 'PUBLIC' && asking && asking.audience !== 'PUBLIC' ? (
@@ -153,9 +162,6 @@ export function EditDialog({ event, onClose, onDone }: { event: AdminEvent; onCl
           )
         }
         confirmLabel="Lưu thay đổi"
-        reason="none"
-        onConfirm={() => save(asking!)}
-        onClose={() => setAsking(null)}
       />
     </AdminModal>
   )

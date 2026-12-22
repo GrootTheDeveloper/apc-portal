@@ -7,7 +7,7 @@ import { conflict, forbidden, notFound } from '../../lib/errors.js'
 import { vnDay } from '../../lib/vnTime.js'
 import { AUDIT_ACTIONS, audit, type AuditActionName, AuditCategory, AuditResult } from '../audit/service.js'
 import { currentUser, hasRole } from '../auth/rbac.js'
-import { adminEventSelect, assertDepartmentAcceptsEvents, guestsBefore, toAdminEvent, transitionDenied, uniqueSlug } from './service.js'
+import { adminEventSelect, assertDepartmentAcceptsEvents, guestsBefore, notifyMembers, toAdminEvent, transitionDenied, uniqueSlug } from './service.js'
 
 // Các việc quanh vòng đời một buổi ngoài công bố, hủy, lưu trữ: gửi duyệt, hoãn, lấy lại, lặp lại, báo cho khách.
 
@@ -36,7 +36,10 @@ export const postponeSchema = z.object({ reason: z.string().trim().max(500).opti
 /** Hoãn buổi đang công bố: trạng thái giữ nguyên, chỗ đã giữ còn đó, đặt giờ mới thì hết hoãn. */
 export async function postponeEvent(request: FastifyRequest, id: string, rawBody: unknown) {
   const reason = postponeSchema.parse(rawBody ?? {}).reason || null
+  const user = currentUser(request)
   return db.$transaction(async (tx) => {
+    // Khóa trước rồi mới lấy giờ báo, để ai giữ chỗ ngay trước đó cũng nằm trong danh sách cần báo.
+    await tx.$queryRaw`SELECT id FROM events WHERE id = ${id} FOR UPDATE`
     const now = new Date()
     const { count } = await tx.event.updateMany({
       where: { id, status: 'PUBLISHED', postponedAt: null, endAt: { gte: now } },
@@ -49,6 +52,7 @@ export async function postponeEvent(request: FastifyRequest, id: string, rawBody
       await transitionDenied(request, AUDIT_ACTIONS.EVENT_POSTPONE, id, why)
       throw conflict(why)
     }
+    await notifyMembers(tx, 'EVENT_TIME_CHANGED', id, user.id)
     await done(request, AUDIT_ACTIONS.EVENT_POSTPONE, id, { reason, metadata: { startAt: event.startAt, registered: event._count.registrations } }, tx)
     return toAdminEvent(event)
   })
@@ -76,6 +80,11 @@ export async function restoreEvent(request: FastifyRequest, id: string) {
       await transitionDenied(request, AUDIT_ACTIONS.EVENT_RESTORE, id, why)
       throw conflict(why)
     }
+    // Thư báo hủy còn đang chờ gửi thì dừng lại, vì buổi không còn hủy nữa.
+    await tx.notificationDelivery.updateMany({
+      where: { type: 'EVENT_CANCELLED', refType: 'EVENT', refId: id, status: { in: ['PENDING', 'RETRY'] } },
+      data: { status: 'FAILED', lastError: 'Buổi đã được khôi phục nên không gửi thư báo hủy', lockedAt: null },
+    })
     const event = await tx.event.findUniqueOrThrow({ where: { id }, select: adminEventSelect })
     await done(request, AUDIT_ACTIONS.EVENT_RESTORE, id, { metadata: { registered: event._count.registrations } }, tx)
     return toAdminEvent(event)
@@ -130,7 +139,11 @@ export async function repeatEvent(request: FastifyRequest, id: string, rawBody: 
             onlineUrl: source.onlineUrl,
             startAt: new Date(source.startAt.getTime() + by),
             endAt: new Date(source.endAt.getTime() + by),
+            registrationOpensAt: shifted(source.registrationOpensAt, by),
             registrationClosesAt: shifted(source.registrationClosesAt, by),
+            qualifierStartAt: shifted(source.qualifierStartAt, by),
+            qualifierEndAt: shifted(source.qualifierEndAt, by),
+            rulesFileId: source.rulesFileId,
             capacity: source.capacity,
             allowGuestRegistration: source.allowGuestRegistration,
             summary: source.summary,
@@ -198,11 +211,16 @@ export async function getEventNotices(id: string) {
   }
 }
 
-/** Đánh dấu đã nhắn cho một khách. */
-export async function markNoticed(id: string, registrationId: string) {
+/** `noticeAt` là lần đổi mà tin vừa nhắn nói tới. */
+const noticedSchema = z.object({ noticeAt: z.iso.datetime({ offset: true }).transform((value) => new Date(value)) })
+
+/** Đánh dấu đã nhắn cho một khách. Buổi vừa đổi tiếp thì tin đã nhắn là tin cũ: 409 để người gửi đọc lại. */
+export async function markNoticed(id: string, registrationId: string, rawBody: unknown) {
+  const { noticeAt } = noticedSchema.parse(rawBody)
   const event = await db.event.findUnique({ where: { id }, select: { noticeAt: true } })
   if (!event) throw notFound('Không tìm thấy sự kiện.')
   if (!event.noticeAt) throw conflict('Buổi này chưa có thay đổi nào cần báo.')
+  if (event.noticeAt.getTime() !== noticeAt.getTime()) throw conflict('Buổi này vừa đổi thêm lần nữa. Bạn tải lại để lấy tin mới rồi nhắn giúp tụi mình nhé.')
   const { count } = await db.eventRegistration.updateMany({ where: { id: registrationId, ...guestsBefore(id, event.noticeAt) }, data: { notifiedAt: new Date() } })
   if (count === 0) throw notFound('Không tìm thấy khách này trong danh sách giữ chỗ.')
   return { id: registrationId, notified: true }

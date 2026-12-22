@@ -2,10 +2,10 @@ import { z } from 'zod'
 
 import { db } from '../../db/client.js'
 import type { Prisma } from '../../db/generated/client.js'
-import { conflict, notFound } from '../../lib/errors.js'
+import { conflict, forbidden, notFound } from '../../lib/errors.js'
 import { effectiveRoleWindow } from '../accounts/privileged.js'
 import { grantRoleInTx, SEAT_LABEL } from '../accounts/roles.js'
-import type { AuditRequestLike } from '../audit/service.js'
+import { AUDIT_ACTIONS, audit, AuditCategory, type AuditRequestLike, AuditResult } from '../audit/service.js'
 import type { AuthUser } from '../auth/rbac.js'
 import { webConsents } from '../privacy/consents.service.js'
 import { notify } from '../notices/notify.js'
@@ -26,7 +26,8 @@ const keptContacts = (userId: string) => ({ keeperId: userId, mergedIntoId: null
 export async function heldThings(client: Tx, userId: string, now: Date) {
   const [roles, assets, tasks, events, contacts] = await Promise.all([
     client.userRole.findMany({
-      where: { userId, status: { in: ['PENDING', 'ACTIVE'] }, ...effectiveRoleWindow(now) },
+      // Vai trưởng của ban đã lưu trữ thì không giao cho ai được nữa, chỉ thôi vai.
+      where: { userId, status: { in: ['PENDING', 'ACTIVE'] }, ...effectiveRoleWindow(now), NOT: { role: 'DEPARTMENT_MANAGER', department: { status: 'ARCHIVED' } } },
       orderBy: [{ startsAt: 'asc' }, { id: 'asc' }],
       select: { id: true, role: true, position: true, departmentId: true, department: { select: { name: true } } },
     }),
@@ -109,13 +110,34 @@ export async function handOver(tx: Tx, actor: HandoverActor, userId: string, to:
 
 type HeldRole = Extract<Awaited<ReturnType<typeof heldThings>>[number], { kind: 'ROLE' }>['row']
 
+const HANDOVER_REASON = 'Nhận lại từ người ra trường hoặc rời CLB'
+
 /**
- * Giao một vai: người nhận đã có sẵn vai đó thì thôi. Trưởng ban và Ban Chủ nhiệm đổi người ngay; quyền kỹ thuật tạo yêu
- * cầu chờ người thứ hai duyệt như khi giao ở Phân quyền.
+ * Giao một vai: người nhận đã có sẵn vai đó thì thôi, đã ở trong Ban Chủ nhiệm thì chuyển sang ghế được giao. Trưởng ban
+ * và Ban Chủ nhiệm đổi người ngay; quyền kỹ thuật tạo yêu cầu chờ người thứ hai duyệt như khi giao ở Phân quyền.
  */
 async function handOverRole(tx: Tx, actor: HandoverActor, row: HeldRole, receiver: string, options: { enforcePrivilegedMinimum: boolean }, now: Date) {
-  const has = await tx.userRole.count({ where: { userId: receiver, role: row.role, departmentId: row.departmentId, status: { in: ['PENDING', 'ACTIVE'] }, ...effectiveRoleWindow(now) } })
-  if (has > 0) return
+  const has = await tx.userRole.findFirst({ where: { userId: receiver, role: row.role, departmentId: row.departmentId, status: { in: ['PENDING', 'ACTIVE'] }, ...effectiveRoleWindow(now) }, select: { id: true, position: true } })
+  if (has) {
+    if (row.role !== 'BOARD' || !row.position || has.position === row.position) return
+    // RP-05: không ai tự nhận ghế cho mình.
+    if (actor.user?.id === receiver) throw forbidden('Không ai tự đổi vai của chính mình được. Bạn nhờ một bạn khác trong Ban Chủ nhiệm giúp nhé.')
+    await tx.userRole.update({ where: { id: has.id }, data: { position: row.position } })
+    await audit(
+      actor,
+      {
+        action: AUDIT_ACTIONS.ROLE_GRANT,
+        targetType: 'USER',
+        targetId: receiver,
+        category: AuditCategory.SECURITY,
+        result: AuditResult.SUCCESS,
+        reason: HANDOVER_REASON,
+        metadata: { role: row.role, position: row.position, fromPosition: has.position, userRoleId: has.id },
+      },
+      tx,
+    )
+    return
+  }
   const setting = await tx.siteSetting.findFirst({ select: { termEndsAt: true } })
   const termEndsAt = setting?.termEndsAt && setting.termEndsAt > now ? setting.termEndsAt.toISOString() : null
   if (!termEndsAt && row.role !== 'DEPARTMENT_MANAGER') throw conflict('Nhiệm kỳ hiện tại đã hết nên chưa giao vai này được. Bạn cập nhật ngày hết nhiệm kỳ ở Website, mục Thiết lập trước nhé.')
@@ -128,7 +150,7 @@ async function handOverRole(tx: Tx, actor: HandoverActor, row: HeldRole, receive
       departmentId: row.departmentId,
       position: row.position === 'DEPARTMENT_HEAD' ? null : row.position,
       expiresAt: termEndsAt,
-      reason: 'Nhận lại từ người ra trường hoặc rời CLB',
+      reason: HANDOVER_REASON,
       ...(row.role === 'TECH_ADMIN' ? {} : { replaceRoleId: row.id }),
     },
     { ...options, now },

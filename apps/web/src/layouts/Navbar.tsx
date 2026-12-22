@@ -6,10 +6,9 @@ import { Icon } from '../components/Icon'
 import { useAuth } from '../hooks/useAuth'
 import { useMediaMatch } from '../hooks/useMediaMatch'
 import { useNavScroll } from '../hooks/useNavScroll'
+import { useSite } from '../hooks/useSite'
 import { applyPath, type OpenRound, timeLeft } from './siteData'
 import { SiteSearch } from './SiteSearch'
-
-export const UMTOJ_URL = 'https://sot.umtoj.edu.vn'
 
 const NAV_LINKS = [
   { label: 'Giới thiệu', to: '/about' },
@@ -25,19 +24,24 @@ const linkBase =
   "relative flex min-h-11 items-center gap-1 whitespace-nowrap text-[16px] font-extrabold transition-colors hover:text-apc-red after:absolute after:inset-x-0 after:bottom-0.5 after:h-[3px] after:origin-left after:bg-apc-red after:transition-transform after:duration-300 after:content-[''] hover:after:scale-x-100"
 const phoneLinkClass = 'flex min-h-[54px] items-center font-display text-[25px] font-bold leading-tight hover:text-apc-red'
 
-/** Khách thấy Đăng nhập, người đã đăng nhập thấy Vào Portal. Chưa biết là ai thì chừa chỗ để menu không nhảy. */
+/**
+ * Khách thấy Đăng nhập, người đã đăng nhập thấy Vào Portal. Đang hỏi thì chừa chỗ để menu không nhảy; hỏi không được thì dẫn vào
+ * Portal, nơi có nút Thử lại, để người còn phiên không phải gõ lại mật khẩu.
+ */
 function AccountButton({ className = '', onNavigate }: { className?: string; onNavigate?: () => void }) {
   const { status, user } = useAuth()
+  const known = user !== null || status === 'error'
   return (
-    <Link to={user ? '/portal' : '/login'} onClick={onNavigate} className={buttonClass('outline', `mb-1 !min-h-[46px] !px-5 !text-[16px] ${status === 'loading' ? 'invisible' : ''} ${className}`)}>
-      <Icon name={user ? 'person' : 'login'} className="text-[20px] xl:!hidden" />
-      {user ? 'Vào Portal' : 'Đăng nhập'}
+    <Link to={known ? '/portal' : '/login'} onClick={onNavigate} className={buttonClass('outline', `mb-1 !min-h-[46px] !px-5 !text-[16px] ${status === 'loading' ? 'invisible' : ''} ${className}`)}>
+      <Icon name={known ? 'person' : 'login'} className="text-[20px] xl:!hidden" />
+      {known ? 'Vào Portal' : 'Đăng nhập'}
     </Link>
   )
 }
 
 export function Navbar({ round, fanpage }: { round: OpenRound; fanpage: string | undefined }) {
   const { scrolled, down } = useNavScroll()
+  const { logo, umtojUrl } = useSite().site.settings
   const { key } = useLocation()
   // Nhớ menu mở ở trang nào: sang trang khác bằng cách nào (kể cả nút Lùi) thì cũng tự đóng.
   const [openedAt, setOpenedAt] = useState<string | null>(null)
@@ -70,11 +74,9 @@ export function Navbar({ round, fanpage }: { round: OpenRound; fanpage: string |
       onBlur={(event) => menuOpen && event.relatedTarget && !event.currentTarget.contains(event.relatedTarget) && closeMenu()}
     >
       <div className="mx-auto flex h-[72px] w-full max-w-container-max items-center justify-between gap-6 px-4 md:px-8">
-        <Link className="flex shrink-0 items-center gap-2 font-display text-[17px] font-bold leading-[1.05] text-apc-red-deep" to="/" onClick={closeMenu}>
+        <Link className="flex min-h-11 min-w-11 shrink-0 items-center gap-2 font-display text-[17px] font-bold leading-[1.05] text-apc-red-deep" to="/" onClick={closeMenu}>
           <span aria-hidden className="mark-stack w-7 xl:w-9">
-            {['red', 'gold', 'blue'].map((color) => (
-              <img key={color} src={`/assets/home/mark/mark-${color}.png`} alt="" />
-            ))}
+            {logo ? <img src={`${logo}?w=480`} alt="" className="h-full object-contain" /> : ['red', 'gold', 'blue'].map((color) => <img key={color} src={`/assets/home/mark/mark-${color}.png`} alt="" />)}
           </span>
           <span className="max-xl:sr-only">
             Applied
@@ -88,12 +90,14 @@ export function Navbar({ round, fanpage }: { round: OpenRound; fanpage: string |
               {link.label}
             </NavLink>
           ))}
-          <a href={UMTOJ_URL} target="_blank" rel="noopener noreferrer" className={`${linkBase} after:scale-x-0`}>
-            UMTOJ
-            <span aria-hidden className="text-[14px]">
-              ↗
-            </span>
-          </a>
+          {umtojUrl && (
+            <a href={umtojUrl} target="_blank" rel="noopener noreferrer" className={`${linkBase} after:scale-x-0`}>
+              UMTOJ
+              <span aria-hidden className="text-[14px]">
+                ↗
+              </span>
+            </a>
+          )}
         </nav>
         <div className="hidden items-center gap-6 xl:flex">
           <Link to="/search" aria-label="Tìm kiếm trong APC" title="Tìm kiếm trong APC" className="grid h-[46px] w-[46px] place-items-center rounded-xl bg-soft hover:bg-apc-blue-pale">
@@ -123,10 +127,12 @@ export function Navbar({ round, fanpage }: { round: OpenRound; fanpage: string |
                 <Icon name="chevron_right" className="ml-auto text-[26px] text-[#9FB0C6]" />
               </NavLink>
             ))}
-            <a href={UMTOJ_URL} target="_blank" rel="noopener noreferrer" onClick={closeMenu} className={phoneLinkClass}>
-              UMTOJ
-              <Icon name="north_east" className="ml-2 text-[22px] text-muted" />
-            </a>
+            {umtojUrl && (
+              <a href={umtojUrl} target="_blank" rel="noopener noreferrer" onClick={closeMenu} className={phoneLinkClass}>
+                UMTOJ
+                <Icon name="north_east" className="ml-2 text-[22px] text-muted" />
+              </a>
+            )}
           </nav>
           {round && (
             <div className="relative mb-4">

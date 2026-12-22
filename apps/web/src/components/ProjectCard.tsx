@@ -2,37 +2,37 @@ import { Link } from 'react-router-dom'
 
 import type { ProjectItem } from '../lib/content'
 import { uploadedImage } from '../lib/image'
+import { projectImage, STAGES } from '../lib/project'
+import { FacePhoto } from './FacePhoto'
 
-/** Card dự án: ảnh chụp sản phẩm (chưa có thì khung nhạt ghi tên thư mục như dòng lệnh), tên, mô tả, công nghệ. */
+/** Thẻ dự án: ảnh chụp sản phẩm hoặc linh vật, nhãn tình trạng, tên, một câu và nhóm làm. Cả thẻ là một link. */
 export function ProjectCard({ item, linkState }: { item: ProjectItem; linkState?: { from: string } }) {
-  const technologies = item.technologies ?? []
-
+  const { label, chip, field, mascot } = STAGES[item.stage]
+  const image = projectImage(item.thumbnailUrl)
+  const people = item.memberCount ?? 0
   return (
-    <Link to={`/projects/${item.slug}`} state={linkState} className="group flex min-w-0 flex-col">
-      {item.thumbnailUrl ? (
-        <div className="photo aspect-[16/10] bg-soft">
-          {/* Map fileId từ D2 thành URL public để hiển thị ảnh đúng */}
-          <img alt="" className="h-full" loading="lazy" width={400} height={250} {...uploadedImage(`/api/public/files/${item.thumbnailUrl}`, '(min-width: 1024px) 400px, (min-width: 640px) 50vw, 100vw')} />
-        </div>
-      ) : (
-        <div className="flex aspect-[16/10] flex-col justify-end rounded-[20px] bg-soft p-5 font-code text-[14px] font-bold text-ink/50">
-          <span>
-            <span className="text-apc-blue">apc@umt</span>:~$ cd
+    <Link to={`/projects/${item.slug}`} state={linkState} className="news-card block min-w-0">
+      <div className={`relative h-[200px] overflow-hidden rounded-[20px] md:h-[250px] ${image ? 'bg-apc-blue-pale px-[9%] pt-7 md:pt-[52px]' : `grid place-items-center ${field}`}`}>
+        {image ? (
+          <img alt="" loading="lazy" width={400} height={250} {...uploadedImage(image, '(min-width: 1024px) 400px, (min-width: 768px) 50vw, 100vw')} className="h-full w-full rounded-t-xl object-cover object-top" />
+        ) : (
+          <img alt="" loading="lazy" src={`/assets/mascot/${mascot.file}.webp`} width={mascot.width} height={mascot.height} className="h-[180px] w-auto md:h-[225px]" />
+        )}
+        <span className={`absolute left-3.5 top-3.5 rounded-[7px] px-[9px] py-0.5 text-[14px] font-extrabold ${chip}`}>{label}</span>
+      </div>
+      <h3 className="mb-1 mt-[15px] font-display text-[28px] font-extrabold leading-[1.05] [overflow-wrap:anywhere]">{item.title}</h3>
+      <p className="line-clamp-3 text-[16.5px]">{item.summary}</p>
+      {people > 0 && (
+        <div className="mt-3 flex items-center gap-2.5 text-[15px] text-muted">
+          <span aria-hidden className="flex">
+            {Array.from({ length: Math.min(5, people) }, (_, index) => (
+              <span key={index} className="-ml-[9px] h-[38px] w-[38px] shrink-0 overflow-hidden rounded-full bg-apc-blue-pale ring-[3px] ring-paper first:ml-0">
+                <FacePhoto src={item.faces?.[index] ?? null} sizes="38px" seed={index} />
+              </span>
+            ))}
           </span>
-          <span className="truncate text-[17px] text-ink transition-colors group-hover:text-apc-red">{item.slug}/</span>
+          {people === 1 ? '1 bạn đang làm' : `${people} bạn cùng làm`}
         </div>
-      )}
-
-      <h3 className="mt-4 font-display text-[22px] font-bold leading-[1.15] transition-colors group-hover:text-apc-red">{item.title}</h3>
-      <p className="mt-2 line-clamp-2 text-[15px] leading-relaxed text-muted">{item.description}</p>
-      {technologies.length > 0 && (
-        <ul className="mt-auto flex flex-wrap gap-1.5 pt-4" aria-label="Công nghệ">
-          {technologies.map((tag) => (
-            <li key={tag} className="rounded-md bg-soft px-2 py-0.5 font-code text-[12px] font-bold">
-              {tag}
-            </li>
-          ))}
-        </ul>
       )}
     </Link>
   )

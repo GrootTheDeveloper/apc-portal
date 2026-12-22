@@ -266,6 +266,7 @@ export async function updateDocument(request: AdminActor, rawId: unknown, rawInp
     if (!current) throw notFound()
     assertManaged(user, current)
     assertFresh(input.updatedAt, current.updatedAt)
+    if (current.status !== 'ACTIVE') throw conflict('Tài liệu này đang được cất. Bạn khôi phục rồi sửa tiếp nhé.')
     assertScopeAllowed(user, input.scope, input.departmentId ?? null)
     if ((input.departmentId ?? null) !== current.departmentId) await assertActiveDepartment(input.departmentId ?? null)
     // Chỉ kiểm chỗ gắn mới: buổi người khác gắn sẵn không chặn việc đổi tên.

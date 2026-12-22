@@ -10,7 +10,7 @@ import { useApi } from '../../hooks/useApi'
 import { formatCode, formatDate } from '../../lib/format'
 import { AuthScreen } from '../auth/AuthScreen'
 import type { Credentials } from '../lookup/types'
-import { monthYear, type PaperData, paperTitle, roleStory, type VerifyResult } from './paper'
+import { monthYear, type PaperData, paperTitle, praisePeriod, roleStory, type VerifyResult } from './paper'
 import { PaperScreen } from './PaperScreen'
 
 /** Khách mở từ vé của mình: email và mã vé đi theo `state` của router, không nằm trên URL (OPS-11). */
@@ -83,7 +83,7 @@ function Row({ label, children }: { label: string; children: ReactNode }) {
 }
 
 function Valid({ paper }: { paper: Extract<VerifyResult, { valid: true }> }) {
-  const { event, tenure } = paper
+  const { event, tenure, praise } = paper
   return (
     <>
       <div className={`${banner} bg-apc-blue text-paper`}>
@@ -105,6 +105,7 @@ function Valid({ paper }: { paper: Extract<VerifyResult, { valid: true }> }) {
             {paper.roleLabel && paper.roleLabel !== 'Tham dự' && <Row label="Vai trò">{paper.roleLabel}</Row>}
           </>
         )}
+        {praise && <Row label="Giấy khen">{praisePeriod(praise).replace(/^h/, 'H')}</Row>}
         {tenure && (
           <>
             <Row label="Tại CLB">

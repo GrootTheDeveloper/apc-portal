@@ -67,7 +67,7 @@ try {
     jobs.push(startJob('retention-dry-run', 60 * 60_000, () => runDailyRetentionDryRun(), app.log))
     // Quét lại tệp PENDING do lúc upload clamd không phản hồi (D2).
     if (config.FILE_SCAN_MODE === 'clamav') {
-      const files = { storage, scanner: createScanner(config) }
+      const files = { storage, scanner: createScanner(config), mediaUrl: config.MEDIA_URL }
       jobs.push(startJob('file-scan', 60_000, () => rescanPendingFiles(files, app.log), app.log))
     }
   }

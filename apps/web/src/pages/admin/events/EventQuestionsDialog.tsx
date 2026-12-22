@@ -5,7 +5,6 @@ import { Button } from '../../../components/Button'
 import { FieldError } from '../../../components/FieldError'
 import { inputClass, labelClass } from '../../../components/formClass'
 import { Icon } from '../../../components/Icon'
-import { Switch } from '../../../components/Switch'
 import { useApi } from '../../../hooks/useApi'
 import { useFormErrors } from '../../../hooks/useFormErrors'
 import { useUnsaved } from '../../../hooks/useUnsaved'
@@ -14,13 +13,13 @@ import { formatDate, formatWeekday } from '../../../lib/format'
 import { type EventFormValues, eventTimes, isContest } from './eventForm'
 import { copyQuestions, isTick, moveQuestion, newEventQuestion, QUESTION_KINDS, questionKind, questionProblems, readyToSave } from './eventQuestions'
 import { lowerFirst } from './eventText'
-import { Optional } from './fields'
+import { LoadError, Optional } from './fields'
 import { QuestionOptions } from './QuestionOptions'
 import type { AdminEvent, AdminEventPage, EventQuestion } from './types'
 
 type Props = {
   values: EventFormValues
-  onSave: (questions: EventQuestion[], teamSize: number | null) => void
+  onSave: (questions: EventQuestion[]) => void
   onClose: () => void
 }
 
@@ -28,11 +27,10 @@ type Props = {
 export function EventQuestionsDialog({ values, onSave, onClose }: Props) {
   const contest = isContest(values)
   const [questions, setQuestions] = useState(values.questions)
-  const [teamSize, setTeamSize] = useState(values.teamSize)
   const [editing, setEditing] = useState<string | null>(null)
   const [dragged, setDragged] = useState<string | null>(null)
   const [copying, setCopying] = useState(false)
-  useUnsaved(JSON.stringify([questions, teamSize]) !== JSON.stringify([values.questions, values.teamSize]))
+  useUnsaved(JSON.stringify(questions) !== JSON.stringify(values.questions))
   const errors = useFormErrors()
 
   const { startAt } = eventTimes(values)
@@ -56,7 +54,7 @@ export function EventQuestionsDialog({ values, onSave, onClose }: Props) {
       // Lỗi hiện theo đường dẫn từng câu, nên báo dòng chung qua `questions`.
       return errors.reject(problems)
     }
-    onSave(readyToSave(questions), teamSize)
+    onSave(readyToSave(questions))
   }
 
   return (
@@ -84,27 +82,15 @@ export function EventQuestionsDialog({ values, onSave, onClose }: Props) {
             )}
 
             {contest && (
-              <section className="flex flex-wrap items-center gap-x-4 gap-y-2 rounded-xl bg-[#DCE9FA] px-4 py-3">
-                <p className="min-w-0 flex-1 basis-[260px]">
-                  <b className="block">{teamSize ? 'Theo đội' : 'Từng người đăng ký'}</b>
-                  <span className="text-[14.5px] font-bold text-apc-blue-deep">
-                    {teamSize ? 'Đơn có thêm mục tên đội, mỗi đội nộp theo số bạn dưới đây.' : 'Mỗi bạn sẽ nộp một đơn riêng. Khi bạn bật Theo đội, đơn sẽ có thêm mục số người và tên đội.'}
-                  </span>
-                </p>
-                <Switch label="Theo đội" checked={teamSize !== null} onChange={(checked) => setTeamSize(checked ? 3 : null)} />
-                {teamSize !== null && (
-                  <label className="flex basis-full items-center gap-2.5 font-bold">
-                    Mỗi đội có
-                    <input type="number" min={2} max={10} className={`${inputClass} !w-20`} value={teamSize} onChange={(event) => setTeamSize(Math.min(10, Math.max(2, Number(event.target.value) || 2)))} />
-                    bạn
-                  </label>
-                )}
-              </section>
+              <p className="rounded-xl bg-[#DCE9FA] px-4 py-3">
+                <b className="block">Từng người đăng ký</b>
+                <span className="text-[14.5px] font-bold text-apc-blue-deep">Mỗi bạn sẽ nộp một đơn riêng.</span>
+              </p>
             )}
 
             <div className="flex items-baseline justify-between gap-3">
               <h2 className="font-extrabold">Câu hỏi thêm</h2>
-              {questions.length > 1 && <span className="text-[14.5px] text-muted">Kéo để đổi thứ tự</span>}
+              {questions.length > 1 && <span className="text-[14.5px] text-muted max-lg:hidden">Kéo để đổi thứ tự</span>}
             </div>
             <ul className="grid gap-2">
               {(contest ? ['Họ tên, MSSV, khóa, khoa', 'Email sinh viên UMT và Zalo', 'Tài khoản UMTOJ'] : ['Họ tên, email và Zalo', 'Đang học ở đâu, thêm MSSV và lớp nếu là sinh viên UMT']).map((label, index) => (
@@ -127,6 +113,7 @@ export function EventQuestionsDialog({ values, onSave, onClose }: Props) {
                   <QuestionRow
                     question={question}
                     index={index}
+                    last={index === questions.length - 1}
                     open={editing === question.id}
                     errors={errors.paths}
                     onToggle={() => setEditing(editing === question.id ? null : question.id)}
@@ -167,7 +154,7 @@ export function EventQuestionsDialog({ values, onSave, onClose }: Props) {
             </section>
           </div>
 
-          <QuestionsPreview values={values} questions={questions} teamSize={contest ? teamSize : null} />
+          <QuestionsPreview values={values} questions={questions} />
         </div>
 
         <div className="admin-actions">
@@ -182,6 +169,7 @@ export function EventQuestionsDialog({ values, onSave, onClose }: Props) {
 type QuestionRowProps = {
   question: EventQuestion
   index: number
+  last: boolean
   open: boolean
   errors: Record<string, string[]>
   onToggle: () => void
@@ -192,7 +180,7 @@ type QuestionRowProps = {
   onRemove: () => void
 }
 
-function QuestionRow({ question, index, open, errors, onToggle, onDrag, onMove, onChange, onCopy, onRemove }: QuestionRowProps) {
+function QuestionRow({ question, index, last, open, errors, onToggle, onDrag, onMove, onChange, onCopy, onRemove }: QuestionRowProps) {
   const kind = questionKind(question)
   const name = question.label.trim() || 'Câu chưa có nội dung'
   const labelErrors = errors[`questions.${index}.label`]
@@ -250,6 +238,17 @@ function QuestionRow({ question, index, open, errors, onToggle, onDrag, onMove, 
             <input type="checkbox" className="h-5 w-5 accent-apc-blue" checked={!!question.required} onChange={(event) => onChange({ required: event.target.checked })} />
             Bắt buộc trả lời
           </label>
+          {/* Màn cảm ứng không kéo được. */}
+          <div className="flex flex-wrap gap-2 lg:hidden">
+            <Button type="button" variant="outline" disabled={index === 0} onClick={() => onMove(-1)}>
+              <Icon name="arrow_upward" className="text-[20px]" />
+              Đưa lên
+            </Button>
+            <Button type="button" variant="outline" disabled={last} onClick={() => onMove(1)}>
+              <Icon name="arrow_downward" className="text-[20px]" />
+              Đưa xuống
+            </Button>
+          </div>
         </div>
       )}
     </>
@@ -291,14 +290,15 @@ function CopyFrom({ onCopied }: { onCopied: (questions: EventQuestion[]) => void
         </select>
       </label>
       <p role="status" className="mt-1.5 text-[14.5px] font-bold text-apc-red-deep">
-        {note || (events.error && events.error.message)}
+        {note}
       </p>
+      {events.error && <LoadError text={events.error.message} onRetry={events.reload} />}
     </div>
   )
 }
 
 /** Đơn đăng ký như người giữ chỗ sẽ thấy, chỉ để nhìn. */
-function QuestionsPreview({ values, questions, teamSize }: { values: EventFormValues; questions: EventQuestion[]; teamSize: number | null }) {
+function QuestionsPreview({ values, questions }: { values: EventFormValues; questions: EventQuestion[] }) {
   const [wide, setWide] = useState(false)
   const contest = isContest(values)
   const { startAt } = eventTimes(values)
@@ -335,7 +335,6 @@ function QuestionsPreview({ values, questions, teamSize }: { values: EventFormVa
             <Mock label="Bạn đang học ở đâu" />
           </>
         )}
-        {teamSize !== null && <Mock label={`Tên đội, ${teamSize} bạn`} />}
         {questions.map((question) => (
           <PreviewQuestion key={question.id} question={question} />
         ))}

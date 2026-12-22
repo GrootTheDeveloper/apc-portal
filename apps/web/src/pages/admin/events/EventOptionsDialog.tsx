@@ -1,4 +1,4 @@
-import { type FormEvent, type ReactNode, useState } from 'react'
+import { type FormEvent, type ReactNode, useEffect, useState } from 'react'
 
 import { AdminModal, ModalCloseButton } from '../../../components/AdminModal'
 import { Button } from '../../../components/Button'
@@ -10,22 +10,27 @@ import { useFormErrors } from '../../../hooks/useFormErrors'
 import { useUnsaved } from '../../../hooks/useUnsaved'
 import { eventPhoto } from '../../../lib/eventVisual'
 import { uploadedImage } from '../../../lib/image'
-import { formatDayMonth, formatTime, fromVnDatetimeInput } from '../../../lib/format'
-import { type EventFormValues, eventTimes, isContest, needsNoSeat, paperDeadline, validateEventForm } from './eventForm'
+import { fieldErrors } from '../../../lib/formErrors'
+import { formatDayMonth, formatTime } from '../../../lib/format'
+import { type EventFormValues, eventTimes, isContest, isoOf, needsNoSeat, type OptionGroup, optionGroupOf, paperDeadline, validateEventForm } from './eventForm'
 import { EventQuestionsDialog } from './EventQuestionsDialog'
-import { departmentText, midSentence, sublineText } from './eventText'
-import { CheckField, DepartmentField, Optional } from './fields'
+import { midSentence, sublineText } from './eventText'
+import { CheckField, DepartmentField, FormAlert, Optional } from './fields'
 import type { EventDepartments } from './useEventDepartments'
 
-export type OptionGroup = 'cover' | 'people' | 'before' | 'seats' | 'after' | 'series' | 'partner'
+export type { OptionGroup } from './eventForm'
 
 type Props = {
   values: EventFormValues
   departments: EventDepartments
   /** nhóm mở sẵn */
   group?: OptionGroup
+  /** lỗi form chính đang báo ở các ô trong hộp này: mở đúng nhóm và đánh dấu sẵn */
+  errors?: Record<string, string[]>
   onSave: (values: EventFormValues) => void | Promise<void>
   onClose: () => void
+  /** 409, người khác vừa lưu: đọc lại dữ liệu; `values` mới về thì hộp tự điền lại */
+  onReload?: () => void
 }
 
 type TextKey =
@@ -47,8 +52,8 @@ type TextKey =
 const capitalize = (text: string) => text.charAt(0).toUpperCase() + text.slice(1)
 
 /** Giá trị hiện có của từng nhóm, hiện trên dòng đang gập. */
-function summariesOf(values: EventFormValues, departmentName: string | undefined): Record<OptionGroup, string> {
-  const closes = values.registrationClosesAt && fromVnDatetimeInput(values.registrationClosesAt)
+function summariesOf(values: EventFormValues, owner: string | undefined): Record<OptionGroup, string> {
+  const closes = isoOf(values.registrationClosesAt)
   const until = closes ? `${formatTime(closes)} ${formatDayMonth(closes)}` : isContest(values) && values.qualifierDate ? 'giờ sơ loại' : 'giờ bắt đầu'
   const before = [
     values.arriveAt && `có mặt từ ${values.arriveAt}`,
@@ -57,7 +62,7 @@ function summariesOf(values: EventFormValues, departmentName: string | undefined
   ]
   return {
     cover: values.coverImageUrl ? 'Đã có ảnh' : `Chưa có ảnh, đang dùng bìa ${values.eventType}`,
-    people: `${departmentText(departmentName)}, ${values.contactPoint ? `hỏi ${values.contactPoint}` : 'chưa có người trả lời câu hỏi'}`,
+    people: capitalize([owner, values.contactPoint ? `hỏi ${values.contactPoint}` : 'chưa có người trả lời câu hỏi'].filter(Boolean).join(', ')),
     before: capitalize(before.filter(Boolean).join(', ')),
     seats: needsNoSeat(values) ? 'Khỏi giữ chỗ' : `Mở tới ${until}, ${values.questions.length ? `${values.questions.length} câu hỏi thêm` : 'chưa có câu hỏi thêm'}`,
     after: `Hỏi cảm nhận: ${values.surveyEnabled ? 'bật' : 'tắt'}. Giấy cho khách: ${values.guestCertificate ? 'bật' : 'tắt'}`,
@@ -67,25 +72,45 @@ function summariesOf(values: EventFormValues, departmentName: string | undefined
 }
 
 /** Hộp Thêm tùy chọn: bảy nhóm gập, nhóm đang gập cho thấy giá trị hiện có; bên cạnh là thẻ xem thử. */
-export function EventOptionsDialog({ values: initial, departments, group = 'people', onSave, onClose }: Props) {
+export function EventOptionsDialog(props: Props) {
+  return (
+    <AdminModal title="Thêm tùy chọn" onClose={props.onClose}>
+      <OptionsForm key={props.values.saved?.updatedAt} {...props} />
+    </AdminModal>
+  )
+}
+
+const groupsOf = (fields: readonly string[]) => [...new Set(fields.flatMap((field) => optionGroupOf(field) ?? []))]
+
+function OptionsForm({ values: initial, departments, group = 'people', errors: given = {}, onSave, onReload }: Props) {
   const [values, setValues] = useState(initial)
-  const [open, setOpen] = useState<readonly OptionGroup[]>([group])
+  const [open, setOpen] = useState<readonly OptionGroup[]>(() => (Object.keys(given).length > 0 ? groupsOf(Object.keys(given)) : [group]))
   const [pending, setPending] = useState(false)
+  const [uploading, setUploading] = useState(false)
   const [asking, setAsking] = useState(false)
   useUnsaved(!pending && JSON.stringify(values) !== JSON.stringify(initial))
 
   // Ô ở form chính do form chính tự báo, ở đây chỉ kiểm ô của hộp này.
-  const { arriveAt, registrationClosesAt, departmentId } = validateEventForm(values, { requireDepartment: !departments.isBoard })
-  const errors = useFormErrors({ arriveAt, registrationClosesAt, departmentId } as Record<string, string>)
+  const problems = Object.fromEntries(Object.entries(validateEventForm(values, { requireDepartment: !departments.isBoard })).filter(([field]) => optionGroupOf(field)))
+  const errors = useFormErrors(problems)
   const set = <K extends keyof EventFormValues>(key: K, value: EventFormValues[K]) => setValues((current) => ({ ...current, [key]: value }))
+
+  useEffect(() => {
+    if (Object.keys(given).length > 0) errors.reject(given)
+    // Chỉ đánh dấu một lần lúc mở, sau đó người dùng sửa tới đâu thì hết đỏ tới đó.
+    // oxlint-disable-next-line react-hooks/exhaustive-deps
+  }, [])
+
+  /** Mọi lỗi của một ô, kể cả lỗi API nằm sâu bên trong: `agenda.2`. */
+  const messagesOf = (name: string) => {
+    const found = Object.entries({ ...errors.fields, ...errors.paths }).filter(([key]) => key === name || key.startsWith(`${name}.`))
+    return found.length > 0 ? [...new Set(found.flatMap(([, messages]) => messages))] : undefined
+  }
 
   async function submit(event: FormEvent) {
     event.preventDefault()
-    if (pending) return
-    const wrong: OptionGroup[] = []
-    if (departmentId) wrong.push('people')
-    if (arriveAt) wrong.push('before')
-    if (registrationClosesAt) wrong.push('seats')
+    if (pending || uploading) return
+    const wrong = groupsOf(Object.keys(problems))
     if (wrong.length > 0) {
       setOpen([...new Set([...open, ...wrong])])
       return errors.showAll()
@@ -96,6 +121,7 @@ export function EventOptionsDialog({ values: initial, departments, group = 'peop
       await onSave(values)
     } catch (caught) {
       errors.fail(caught)
+      setOpen([...new Set([...open, ...groupsOf(Object.keys(fieldErrors(caught)))])])
       setPending(false)
     }
   }
@@ -105,10 +131,10 @@ export function EventOptionsDialog({ values: initial, departments, group = 'peop
     value: values[key],
     onChange: (event: { target: { value: string } }) => set(key, event.target.value),
     className: inputClass,
-    'aria-invalid': !!errors.fields[name],
+    'aria-invalid': !!messagesOf(name),
   })
 
-  const summaries = summariesOf(values, departments.nameOf(values.departmentId))
+  const summaries = summariesOf(values, departments.ownerText(values))
   const section = (key: OptionGroup, icon: string, title: string, children: ReactNode) => {
     const isOpen = open.includes(key)
     return (
@@ -125,7 +151,8 @@ export function EventOptionsDialog({ values: initial, departments, group = 'peop
           <span className="min-w-0 flex-1 text-right text-[14.5px] text-muted sm:truncate">{!isOpen && summaries[key]}</span>
           <Icon name={isOpen ? 'expand_less' : 'expand_more'} className="text-[24px]" />
         </summary>
-        <div className="grid gap-3 px-3.5 pb-3.5 pt-0.5">{children}</div>
+        {/* Nhóm đang gập thì không dựng ô, để dán ảnh chỉ vào nhóm đang mở. */}
+        {isOpen && <div className="grid gap-3 px-3.5 pb-3.5 pt-0.5">{children}</div>}
       </details>
     )
   }
@@ -134,15 +161,11 @@ export function EventOptionsDialog({ values: initial, departments, group = 'peop
   const subline = times.startAt ? sublineText({ ...values, ...times, location: (values.format !== 'online' && values.location) || null, onlineUrl: null, isOnline: values.format !== 'onsite' }) : 'Chưa chọn ngày giờ'
 
   return (
-    <AdminModal title="Thêm tùy chọn" onClose={onClose}>
+    <>
       <form {...errors.form} noValidate onSubmit={submit}>
         <div className="grid items-start gap-5 px-1 pb-4 sm:px-2 lg:grid-cols-[minmax(0,1fr)_380px]">
           <div className="grid min-w-0 gap-2.5">
-            {errors.message && (
-              <p role="alert" className="admin-note admin-note-red mb-0">
-                {errors.message}
-              </p>
-            )}
+            <FormAlert errors={errors} onReload={onReload} />
             <div className="flex items-center gap-3 rounded-xl bg-soft px-3.5 py-3">
               <Icon name="event" className="text-[24px] text-apc-blue" />
               <p className="min-w-0 leading-snug">
@@ -160,7 +183,7 @@ export function EventOptionsDialog({ values: initial, departments, group = 'peop
               'Ảnh bìa',
               <>
                 <img {...uploadedImage(eventPhoto(values.eventType, values.coverImageUrl || null), '480px')} alt="Ảnh bìa đang dùng" width={480} height={160} className="h-40 w-full rounded-[10px] object-cover" />
-                <FileUpload purpose="CONTENT_IMAGE" label={values.coverImageUrl ? 'Chọn ảnh khác' : 'Thả ảnh bìa vào đây'} onUploaded={(id) => set('coverImageUrl', `/api/public/files/${id}`)} />
+                <FileUpload purpose="CONTENT_IMAGE" label={values.coverImageUrl ? 'Chọn ảnh khác' : 'Thả ảnh bìa vào đây'} onBusy={setUploading} onUploaded={(id) => set('coverImageUrl', `/api/public/files/${id}`)} />
                 {values.coverImageUrl && (
                   <Button type="button" variant="text" className="justify-self-start" onClick={() => set('coverImageUrl', '')}>
                     Dùng lại bìa {values.eventType}
@@ -181,7 +204,7 @@ export function EventOptionsDialog({ values: initial, departments, group = 'peop
                     value={values.departmentId}
                     required={values.audience === 'DEPARTMENT'}
                     options={departments}
-                    error={errors.fields.departmentId}
+                    error={messagesOf('departmentId')}
                     onChange={(id) => {
                       set('departmentId', id)
                       errors.edited('departmentId')
@@ -191,6 +214,7 @@ export function EventOptionsDialog({ values: initial, departments, group = 'peop
                     Người trả lời câu hỏi
                     <span className="text-[14.5px] font-normal text-muted">Tên hiện ở trang sự kiện</span>
                     <input type="text" maxLength={200} {...text('contactPoint')} />
+                    <FieldError messages={messagesOf('contactPoint')} />
                   </label>
                 </div>
                 <label className={labelClass}>
@@ -217,7 +241,7 @@ export function EventOptionsDialog({ values: initial, departments, group = 'peop
                   <label className={labelClass}>
                     Có mặt từ
                     <input type="time" {...text('arriveAt')} />
-                    <FieldError messages={errors.fields.arriveAt} />
+                    <FieldError messages={messagesOf('arriveAt')} />
                   </label>
                   <label className={labelClass}>
                     Mang theo gì
@@ -229,21 +253,21 @@ export function EventOptionsDialog({ values: initial, departments, group = 'peop
                     Buổi này có gì <Optional>mỗi dòng một ý</Optional>
                   </span>
                   <textarea rows={3} {...text('agenda')} />
-                  <FieldError messages={errors.fields.agenda} />
+                  <FieldError messages={messagesOf('agenda')} />
                 </label>
                 <label className={labelClass}>
                   <span>
                     Link nhóm Zalo <Optional>chỉ người đã giữ chỗ mới thấy</Optional>
                   </span>
                   <input type="url" placeholder="https://zalo.me/g/" {...text('groupUrl')} />
-                  <FieldError messages={errors.fields.groupUrl} />
+                  <FieldError messages={messagesOf('groupUrl')} />
                 </label>
                 <label className={labelClass}>
                   <span>
                     Link bản đồ <Optional />
                   </span>
                   <input type="url" placeholder="https://maps.app.goo.gl/" {...text('mapUrl')} />
-                  <FieldError messages={errors.fields.mapUrl} />
+                  <FieldError messages={messagesOf('mapUrl')} />
                 </label>
               </>,
             )}
@@ -268,7 +292,7 @@ export function EventOptionsDialog({ values: initial, departments, group = 'peop
                         Nhận tới <Optional>trống là tới {isContest(values) && values.qualifierDate ? 'giờ sơ loại' : 'giờ bắt đầu'}</Optional>
                       </span>
                       <input type="datetime-local" {...text('registrationClosesAt')} />
-                      <FieldError messages={errors.fields.registrationClosesAt} />
+                      <FieldError messages={messagesOf('registrationClosesAt')} />
                     </label>
                   </div>
                   <div className="flex flex-wrap items-center justify-between gap-2 rounded-[10px] bg-soft px-3.5 py-2">
@@ -279,7 +303,7 @@ export function EventOptionsDialog({ values: initial, departments, group = 'peop
                       Soạn câu hỏi
                     </Button>
                   </div>
-                  <FieldError messages={errors.fields.questions} />
+                  <FieldError messages={messagesOf('questions')} />
                 </>
               ),
             )}
@@ -304,7 +328,7 @@ export function EventOptionsDialog({ values: initial, departments, group = 'peop
               </label>,
             )}
 
-            {section('partner', 'handshake', 'Đơn vị đồng hành', <PartnerFields values={values} text={text} errors={errors.fields.partner} onLogo={(url) => set('partnerLogoUrl', url)} />)}
+            {section('partner', 'handshake', 'Đơn vị đồng hành', <PartnerFields values={values} text={text} messagesOf={messagesOf} onBusy={setUploading} onLogo={(url) => set('partnerLogoUrl', url)} />)}
           </div>
 
           <aside aria-label="Xem thử" className="min-w-0 lg:sticky lg:top-0">
@@ -316,8 +340,8 @@ export function EventOptionsDialog({ values: initial, departments, group = 'peop
 
         <div className="admin-actions">
           <ModalCloseButton disabled={pending}>Quay lại</ModalCloseButton>
-          <Button type="submit" disabled={pending}>
-            {pending ? 'Đang lưu…' : 'Lưu'}
+          <Button type="submit" disabled={pending || uploading}>
+            {pending ? 'Đang lưu…' : uploading ? 'Đang tải ảnh…' : 'Lưu'}
           </Button>
         </div>
       </form>
@@ -326,39 +350,48 @@ export function EventOptionsDialog({ values: initial, departments, group = 'peop
         <EventQuestionsDialog
           values={values}
           onClose={() => setAsking(false)}
-          onSave={(questions, teamSize) => {
-            setValues((current) => ({ ...current, questions, teamSize }))
+          onSave={(questions) => {
+            set('questions', questions)
             errors.edited('questions')
             setAsking(false)
           }}
         />
       )}
-    </AdminModal>
+    </>
   )
 }
 
 type PartnerFieldsProps = {
   values: EventFormValues
   text: (key: TextKey, name?: string) => object
-  errors?: string[] | undefined
+  messagesOf: (name: string) => string[] | undefined
+  onBusy: (busy: boolean) => void
   onLogo: (url: string) => void
 }
 
-function PartnerFields({ values, text, errors, onLogo }: PartnerFieldsProps) {
+function PartnerFields({ values, text, messagesOf, onBusy, onLogo }: PartnerFieldsProps) {
   const deadline = paperDeadline({ audience: values.audience, startAt: eventTimes(values).startAt, hasPartner: true })
   return (
     <>
       <div className="grid items-start gap-3.5 sm:grid-cols-[170px_minmax(0,1fr)]">
-        <FileUpload purpose="CONTENT_IMAGE" label={values.partnerLogoUrl ? 'Đổi logo' : 'Logo'} onUploaded={(id) => onLogo(`/api/public/files/${id}`)} />
+        <div className="grid gap-2">
+          <FileUpload purpose="CONTENT_IMAGE" label={values.partnerLogoUrl ? 'Đổi logo' : 'Logo'} onBusy={onBusy} onUploaded={(id) => onLogo(`/api/public/files/${id}`)} />
+          {values.partnerLogoUrl && (
+            <Button type="button" variant="text" onClick={() => onLogo('')}>
+              Bỏ logo
+            </Button>
+          )}
+        </div>
         <div className="grid gap-3">
           <label className={labelClass}>
             Tên đơn vị
-            <input type="text" maxLength={100} {...text('partnerName', 'partner')} />
-            <FieldError messages={errors} />
+            <input type="text" maxLength={100} {...text('partnerName', 'partner.name')} />
+            <FieldError messages={messagesOf('partner.name')} />
           </label>
           <label className={labelClass}>
             Đóng góp
-            <input type="text" maxLength={200} {...text('partnerContribution', 'partner')} />
+            <input type="text" maxLength={200} {...text('partnerContribution', 'partner.contribution')} />
+            <FieldError messages={messagesOf('partner.contribution')} />
           </label>
         </div>
       </div>
@@ -366,7 +399,8 @@ function PartnerFields({ values, text, errors, onLogo }: PartnerFieldsProps) {
         <span>
           Link <Optional />
         </span>
-        <input type="url" placeholder="Fanpage hoặc website của họ" {...text('partnerUrl', 'partner')} />
+        <input type="url" placeholder="Fanpage hoặc website của họ" {...text('partnerUrl', 'partner.url')} />
+        <FieldError messages={messagesOf('partner.url')} />
       </label>
       {values.partnerName.trim() && deadline && (
         <p className={`flex items-center gap-2.5 rounded-[10px] px-3.5 py-2.5 ${deadline.overdue ? 'bg-apc-red-pale text-apc-red-deep' : 'bg-soft'}`}>

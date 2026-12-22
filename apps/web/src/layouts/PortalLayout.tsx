@@ -38,7 +38,7 @@ export function PortalLayout() {
         </a>
         <header className={`sticky top-0 z-20 bg-paper ${focused ? 'max-lg:hidden' : ''}`}>
           <div className="mx-auto flex max-w-[1280px] items-center gap-3 px-4 py-2 lg:px-8 lg:pb-3 lg:pt-5">
-            <Link to="/portal/feed" className="shrink-0" aria-label="Về Bảng tin">
+            <Link to="/portal/feed" className="flex min-h-11 min-w-11 shrink-0 items-center" aria-label="Về Bảng tin">
               <span className="mark-stack block w-7 lg:w-8">
                 {['red', 'gold', 'blue'].map((color) => (
                   <img key={color} src={`/assets/home/mark/mark-${color}.png`} alt="" />
@@ -65,7 +65,7 @@ export function PortalLayout() {
             <div className="ml-auto flex shrink-0 items-center gap-2.5">
               <AreaSwitch current="me" className="max-lg:hidden" />
               <NoticeBell />
-              <Link to="/portal/me" aria-label="Trang của tôi" className="lg:hidden">
+              <Link to="/portal/me" aria-label="Trang của tôi" className="grid h-11 w-11 place-items-center lg:hidden">
                 <PersonAvatar key={profile?.avatarUrl} name={user?.fullName ?? '?'} src={profile?.avatarUrl} size={40} />
               </Link>
               <AccountMenu profile={profile} className="max-lg:hidden" />

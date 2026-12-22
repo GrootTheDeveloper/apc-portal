@@ -1,13 +1,16 @@
 import { type FormEvent, useState } from 'react'
-import { Link, Navigate } from 'react-router-dom'
+import { Link, useLocation } from 'react-router-dom'
 
 import { Button } from '../../../components/Button'
 import { PasswordField } from '../../../components/PasswordField'
 import { useAuth } from '../../../hooks/useAuth'
-import { useFormErrors } from '../../../hooks/useFormErrors'
 import { api } from '../../../lib/api'
+import type { Me } from '../../../lib/auth'
 import { authLinkClass, authTitleClass } from '../authClass'
-import { AuthScreen, FormAlert } from '../AuthScreen'
+import { AuthScreen } from '../AuthScreen'
+import { Continue } from '../Continue'
+import { useAuthErrors } from '../useAuthErrors'
+import { useReturnTo } from '../useReturnTo'
 import { RecoveryCodes } from './RecoveryCodes'
 
 /**
@@ -15,8 +18,11 @@ import { RecoveryCodes } from './RecoveryCodes'
  * được; lúc khác ai lỡ làm mất mã cũng tạo lại ở đây.
  */
 export function RecoveryCodesPage() {
-  const { user } = useAuth()
-  const errors = useFormErrors()
+  const { user, setMe } = useAuth()
+  const returnTo = useReturnTo()
+  /** bật xong 2 bước mà chưa kịp thấy bộ mã đầu tiên */
+  const missed = (useLocation().state as { missed?: boolean } | null)?.missed
+  const errors = useAuthErrors()
   const [codes, setCodes] = useState<string[]>([])
   const [password, setPassword] = useState('')
   const [sending, setSending] = useState(false)
@@ -25,12 +31,12 @@ export function RecoveryCodesPage() {
     return (
       <AuthScreen>
         <h1 className={`${authTitleClass} text-[30px]`}>Lưu mã dự phòng</h1>
-        <RecoveryCodes codes={codes} />
+        <RecoveryCodes codes={codes} returnTo={returnTo} />
       </AuthScreen>
     )
 
   // Chưa bật 2 bước hoặc chưa nhập mã ở phiên này: route guard biết phải đi đâu.
-  if (!user?.twoFactorEnabled || !user.twoFactorVerified) return <Navigate to="/portal" replace />
+  if (!user?.twoFactorEnabled || !user.twoFactorVerified) return <Continue returnTo={returnTo} />
 
   async function regenerate(event: FormEvent) {
     event.preventDefault()
@@ -39,7 +45,9 @@ export function RecoveryCodesPage() {
     setSending(true)
     errors.reset()
     try {
-      setCodes((await api<{ recoveryCodes: string[] }>('/auth/two-factor/recovery-codes', { body: { password } })).recoveryCodes)
+      const result = await api<{ recoveryCodes: string[]; me: Me }>('/auth/two-factor/recovery-codes', { body: { password } })
+      setCodes(result.recoveryCodes)
+      setMe(result.me)
     } catch (caught) {
       errors.fail(caught)
       setSending(false)
@@ -49,11 +57,13 @@ export function RecoveryCodesPage() {
   const required = user.twoFactor === 'regenerate'
   return (
     <AuthScreen>
-      <h1 className={`${authTitleClass} text-[30px]`}>Tạo mã dự phòng mới</h1>
+      <h1 className={`${authTitleClass} text-[30px]`}>{missed ? 'Tạo mã dự phòng' : 'Tạo mã dự phòng mới'}</h1>
       <p className="mb-5 mt-1.5">
         {required
           ? 'Bạn vừa đăng nhập bằng mã dự phòng nên bộ mã cũ không dùng được nữa. Bạn nhập mật khẩu để tụi mình tạo bộ mới nhé.'
-          : 'Có bộ mới rồi thì bộ mã cũ không dùng được nữa. Bạn nhập mật khẩu để tụi mình tạo nhé.'}
+          : missed
+            ? 'Bạn đã bật xong xác minh 2 bước rồi, chỉ còn thiếu mã dự phòng. Bạn nhập mật khẩu để tụi mình tạo bộ mã nhé.'
+            : 'Có bộ mới rồi thì bộ mã cũ không dùng được nữa. Bạn nhập mật khẩu để tụi mình tạo nhé.'}
       </p>
       <form className="flex flex-col gap-4" onSubmit={regenerate} {...errors.form} noValidate aria-busy={sending}>
         <PasswordField
@@ -64,7 +74,7 @@ export function RecoveryCodesPage() {
           onChange={setPassword}
           errors={errors.fields.password}
         />
-        {errors.message && Object.keys(errors.fields).length === 0 && <FormAlert message={errors.message} />}
+        {errors.alert}
         <Button type="submit" className="w-full" disabled={sending}>
           {sending ? 'Đang tạo…' : 'Tạo mã mới'}
         </Button>

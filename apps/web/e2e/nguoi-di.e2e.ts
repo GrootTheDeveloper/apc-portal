@@ -20,11 +20,15 @@ async function pick(page: Page, action: string) {
   await page.locator('.record-menu').getByRole('button', { name: action }).click()
 }
 
-test('tạm nghỉ, quay lại, rồi ra trường và giao lại vai trưởng ban', async ({ page }) => {
+test('tạm nghỉ, quay lại, rồi ra trường và giao lại vai trưởng ban; phiên cũ mất hiệu lực ngay', async ({ page, browser, baseURL }) => {
   await loginAsAdmin(page, 'board')
   const department = await call(page, 'POST', '/admin/organization/departments', { name: `Ban Đi ${tag}`, code: `di-${tag}`, description: 'Ban để thử giao lại việc' })
   const name = `Lê Ra Trường ${tag}`
-  const { user } = await call<{ user: { id: string } }>(page, 'POST', '/admin/accounts', { username: `ra.${tag}`, email: `ra.${tag}@example.com`, fullName: name, departmentId: department.id })
+  const { user, temporaryPassword } = await call<{ user: { id: string }; temporaryPassword: string }>(page, 'POST', '/admin/accounts', { username: `ra.${tag}`, email: `ra.${tag}@example.com`, fullName: name, departmentId: department.id })
+  const own = await (await browser.newContext({ baseURL })).newPage()
+  await own.goto('/login')
+  await call(own, 'POST', '/auth/login', { username: `ra.${tag}`, password: temporaryPassword })
+  await call(own, 'POST', '/auth/activate', { newPassword: 'con mèo thích ngủ trưa', confirmPassword: 'con mèo thích ngủ trưa' })
   await call(page, 'POST', `/admin/accounts/${user.id}/roles`, { role: 'DEPARTMENT_MANAGER', departmentId: department.id, reason: 'Để thử giao lại', expiresAt: null })
 
   await page.goto(`/admin/members/${user.id}`)
@@ -55,4 +59,6 @@ test('tạm nghỉ, quay lại, rồi ra trường và giao lại vai trưởng 
   expect(await page.evaluate(() => document.documentElement.scrollWidth - innerWidth)).toBeLessThanOrEqual(0)
   const { items } = await call<{ items: { key: string }[] }>(page, 'GET', `/admin/members/${user.id}/handover`)
   expect(items).toEqual([])
+  expect((await own.request.get('/api/auth/me')).status()).toBe(401)
+  await own.context().close()
 })

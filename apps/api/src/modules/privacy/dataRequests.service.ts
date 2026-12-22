@@ -502,10 +502,14 @@ export async function anonymizeDataRequest(request: FastifyRequest, id: string, 
         className: null,
       },
     })
+    // Kèm những hồ sơ liên hệ đã gộp vào người này: số, email cũ và bản lưu để tách lại vẫn nằm ở đó.
+    const contacts = await tx.contact.findMany({ where: { OR: [{ userId }, { mergedInto: { userId } }, { mergedInto: { mergedInto: { userId } } }] }, select: { id: true } })
+    const contactIds = contacts.map((contact) => contact.id)
     await tx.contact.updateMany({
-      where: { userId },
-      data: { email: null, otherEmails: [], phoneNumber: null, affiliation: null, currentJob: null, currentCity: null, quote: null, helpWith: [], note: null },
+      where: { id: { in: contactIds } },
+      data: { email: null, otherEmails: [], phoneNumber: null, affiliation: null, currentJob: null, currentCity: null, quote: null, helpWith: [], note: null, mergeBackup: Prisma.DbNull },
     })
+    await tx.consentRecord.updateMany({ where: { subjectType: 'CONTACT', subjectId: { in: contactIds }, revokedAt: null }, data: { revokedAt: new Date() } })
     await tx.faceCard.updateMany({ where: { userId }, data: { label: null, link: null, photoFileId: null } })
     const revokedConsents = await revokeAllConsents(tx, userId)
     // Chỉ ghi tên trường, không ghi giá trị cũ (docs/02 §11).

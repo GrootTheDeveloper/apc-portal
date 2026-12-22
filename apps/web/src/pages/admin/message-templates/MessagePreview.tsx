@@ -3,9 +3,11 @@ import { useState } from 'react'
 import { Button } from '../../../components/Button'
 import { pillClass } from '../../../components/buttonClass'
 import { Icon } from '../../../components/Icon'
+import { useApi } from '../../../hooks/useApi'
 import { useToast } from '../../../hooks/useToast'
 import { api, ApiError } from '../../../lib/api'
 import { fillTemplate } from '../../../lib/email'
+import type { MailboxStatus } from '../email-deliveries/types'
 import type { MessageItem } from './types'
 
 const CHANNELS = [
@@ -22,6 +24,7 @@ export function MessagePreview({ item, subject, body, dirty }: { item: MessageIt
   const emailAllowed = item.channel === 'EMAIL'
   const channel = emailAllowed ? picked : 'ZALO'
   const text = fillTemplate(body, item.samples).text
+  const connected = useApi<MailboxStatus>('/admin/email/status').data?.configured !== false
 
   async function sendTest() {
     setPending(true)
@@ -58,7 +61,7 @@ export function MessagePreview({ item, subject, body, dirty }: { item: MessageIt
           <div>
             {item.image && <img src={`/assets/mascot/${item.image}.webp`} alt="" width={96} height={110} className="mx-auto h-[110px] w-auto" />}
             <p className="whitespace-pre-line">{text}</p>
-            {item.note && <p className="font-extrabold">{item.note}</p>}
+            {item.note?.split('\n').map((line, index) => <p key={line} className={index === 0 ? 'font-extrabold' : undefined}>{line}</p>)}
             {item.button && <span className="message-button">{item.button}</span>}
           </div>
         </div>
@@ -68,11 +71,13 @@ export function MessagePreview({ item, subject, body, dirty }: { item: MessageIt
 
       {emailAllowed ? (
         <>
-          <Button type="button" variant="outline" className="w-full" disabled={pending || dirty} onClick={sendTest}>
+          <Button type="button" variant="outline" className="w-full" disabled={pending || dirty || !connected} onClick={sendTest}>
             <Icon name="send" className="text-[20px]" />
             {pending ? 'Đang gửi…' : 'Gửi thử cho mình'}
           </Button>
-          {dirty && <p className="text-[14px] text-muted">Bạn lưu thay đổi rồi gửi thử nhé.</p>}
+          {(dirty || !connected) && (
+            <p className="text-[14px] text-muted">{connected ? 'Bạn lưu thay đổi rồi gửi thử nhé.' : 'Kết nối hộp thư xong thì gửi thử được nhé.'}</p>
+          )}
           {error && <p role="alert" className="text-[14px] font-bold text-apc-red-deep">{error}</p>}
         </>
       ) : (

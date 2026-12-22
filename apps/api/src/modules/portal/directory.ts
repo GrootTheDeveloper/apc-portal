@@ -193,10 +193,10 @@ export async function getDirectoryMember(rawParams: unknown, now = new Date()) {
   }
 }
 
-/** Dự án đã công bố mà người này đang tham gia, kèm phần việc của họ. */
-export async function memberProjects(userId: string) {
+/** Dự án người này đang làm, kèm phần việc. Người khác chỉ thấy dự án đã lên web; hồ sơ của chính mình có cả dự án chưa lên. */
+export async function memberProjects(userId: string, own = false) {
   const rows = await db.projectMember.findMany({
-    where: { userId, leftAt: null, project: { status: 'PUBLISHED' } },
+    where: { userId, leftAt: null, project: { status: own ? { not: 'ARCHIVED' } : 'PUBLISHED' } },
     select: { part: true, project: { select: { id: true, title: true, slug: true, stage: true } } },
     orderBy: [{ project: { publishedAt: 'desc' } }, { projectId: 'asc' }],
   })

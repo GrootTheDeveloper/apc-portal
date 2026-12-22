@@ -317,7 +317,7 @@ function ResultRow({ round, app, note, isBoard, seatOpen, justCreated, invite, r
           <div className="flex items-center gap-2.5">
             <PersonAvatar name={app.applicantName} size={36} />
             <div className="min-w-0 leading-snug">
-              <Link to={path} className="!text-ink [overflow-wrap:anywhere]">
+              <Link to={path} className="tap !text-ink [overflow-wrap:anywhere]">
                 {app.applicantName}
               </Link>
               {note && <p className="text-[14.5px] text-muted max-md:hidden">{note}</p>}

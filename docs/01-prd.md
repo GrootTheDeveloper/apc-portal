@@ -159,10 +159,10 @@ Mức **Bắt buộc** là điều kiện của lần phát hành đầu (mục 
 | Mã | Yêu cầu | Mức ưu tiên |
 | --- | --- | --- |
 | PUB-01 | Hiển thị trang chủ với giới thiệu ngắn, hoạt động nổi bật, sự kiện sắp tới, tin mới và liên kết đến UMTOJ | Bắt buộc |
-| PUB-02 | Hiển thị trang giới thiệu gồm sứ mệnh, cơ cấu, ban chuyên môn và thông tin liên hệ | Bắt buộc |
+| PUB-02 | Hiển thị trang giới thiệu gồm câu giới thiệu, số thành viên đang hoạt động, các Ban chuyên môn, một năm hoạt động và thông tin liên hệ | Bắt buộc |
 | PUB-03 | Hiển thị danh sách và chi tiết tin tức, thông báo theo trạng thái đã công bố | Bắt buộc |
 | PUB-04 | Hiển thị danh sách, chi tiết và lịch sự kiện công khai | Bắt buộc |
-| PUB-05 | Hiển thị dự án và sản phẩm của APC | Bắt buộc |
+| PUB-05 | Hiển thị dự án và sản phẩm của APC theo thứ tự quản trị xếp, kèm tình trạng, chuyện dự án giải quyết và nhóm làm. Tên, ảnh và phần việc từng người chỉ hiện khi người đó còn đồng ý | Bắt buộc |
 | PUB-06 | Hiển thị thông tin đợt tuyển đang mở và biểu mẫu ứng tuyển | Bắt buộc |
 | PUB-07 | Cho phép tìm kiếm cơ bản theo tiêu đề trong tin tức, sự kiện và dự án | Bắt buộc |
 | PUB-08 | Cung cấp trang lỗi 404 và trạng thái bảo trì rõ ràng | Bắt buộc |
@@ -318,7 +318,7 @@ Mức **Bắt buộc** là điều kiện của lần phát hành đầu (mục 
 | ORG-01 | Ban Chủ nhiệm quản lý tên, mô tả, sứ mệnh, thông tin liên hệ và liên kết chính thức của APC | Bắt buộc |
 | ORG-02 | Ban Chủ nhiệm tạo, sửa, sắp xếp và lưu trữ Ban chuyên môn với tên, mô tả, đầu mối liên hệ, link mô tả công việc và link nhóm Zalo; link nhóm chỉ người trong ban thấy | Bắt buộc |
 | ORG-03 | Không được lưu trữ một Ban chuyên môn còn thành viên hoạt động; thành viên phải được chuyển ban hoặc cập nhật trạng thái trước | Bắt buộc |
-| ORG-04 | Ban Chủ nhiệm hoặc Trưởng ban Truyền thông chọn tin tức, sự kiện và dự án nổi bật trên trang chủ; khối chưa được chọn hiển thị các mục mới nhất đang công khai | Bắt buộc |
+| ORG-04 | Ban Chủ nhiệm hoặc Trưởng ban Truyền thông chọn tin tức và sự kiện nổi bật trên trang chủ; Ban Chủ nhiệm xếp thứ tự dự án, trang chủ hiện ba dự án đầu; khối chưa được chọn hiển thị các mục mới nhất đang công khai. Sự kiện đã qua, tạm hoãn hoặc đã hủy tự nhường chỗ cho sự kiện sắp tới gần nhất | Bắt buộc |
 | ORG-05 | Thay đổi thông tin liên hệ, cơ cấu và nội dung nổi bật được ghi audit log | Bắt buộc |
 | ORG-06 | Ban chuyên môn có trạng thái Đang hoạt động hoặc Lưu trữ; ban lưu trữ không nhận thành viên, sự kiện hoặc tài liệu mới | Bắt buộc |
 | ORG-07 | Ban Chủ nhiệm và Trưởng ban Truyền thông sửa các trang của website công khai trên bản nháp, xem như khách, đưa lên web và dùng lại bản trước | Nên có |
@@ -585,7 +585,7 @@ Hoãn sự kiện không phải một trạng thái: sự kiện vẫn Đã côn
 | SEC-03 | Cookie phiên đăng nhập sử dụng Secure, HttpOnly và SameSite |
 | SEC-04 | Hệ thống đáp ứng các kiểm soát áp dụng được của OWASP ASVS 5.0.0 Level 1, gồm chống CSRF, XSS, injection, upload nguy hiểm và truy cập trái phép |
 | SEC-05 | Đăng nhập và biểu mẫu công khai được giới hạn theo định danh cùng địa chỉ nguồn; đăng nhập sai 5 lần liên tiếp áp dụng thời gian chờ 15 phút, còn ứng tuyển/đăng ký sự kiện dùng ngưỡng cấu hình và bước xác minh tăng cường khi bất thường; không khóa vĩnh viễn tài khoản hoặc làm lộ bản ghi đã tồn tại: thông báo trùng dùng một câu chung, không nêu trường nào trùng và không trả dữ liệu của bản ghi đã có |
-| SEC-06 | Phiên đăng nhập hết hạn sau 8 giờ không hoạt động; đổi hoặc đặt lại mật khẩu làm mất hiệu lực các phiên cũ |
+| SEC-06 | Phiên đăng nhập hết hạn sau 8 giờ không hoạt động và sau 7 ngày kể từ lúc đăng nhập dù vẫn đang dùng; đổi hoặc đặt lại mật khẩu làm mất hiệu lực các phiên cũ |
 | SEC-07 | Secrets chỉ được cung cấp qua biến môi trường hoặc secret store, không commit vào Git |
 | SEC-08 | Thông báo lỗi đăng nhập và tra cứu hồ sơ không tiết lộ tài khoản hoặc email có tồn tại hay không |
 | SEC-09 | Các thao tác quản trị quan trọng phải được ghi audit log; payload được tối thiểu hóa và redaction, không chứa mật khẩu, token, TOTP, mã khôi phục, mã hồ sơ/đăng ký hoặc toàn bộ nội dung biểu mẫu nhạy cảm |

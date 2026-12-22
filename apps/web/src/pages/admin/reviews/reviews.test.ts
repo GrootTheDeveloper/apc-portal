@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest'
 
 import { newest, type Person, praiseText, type Review } from './reviews'
 
-const review = (updatedAt: string, praise: string | null = null): Review => ({ level: 'HIGH', praise, praised: true, updatedAt })
+const review = (updatedAt: string, praise: string | null = null): Review => ({ level: 'HIGH', praise, praised: true, updatedAt, certified: false })
 const person = (fullName: string, praise: string | null): Person => ({
   id: fullName,
   fullName,

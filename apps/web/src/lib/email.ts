@@ -19,7 +19,7 @@ export function fillTemplate(template: string, values: Record<string, string | n
 
 const REASONS: [RegExp, string][] = [
   [/SMTP_FROM/, 'Chưa kết nối hộp thư gửi'],
-  [/Bản ghi gốc không còn/, 'Nội dung gốc của thư không còn'],
+  [/Bản ghi gốc không còn/, 'Nội dung gốc không còn hoặc đã hết hiệu lực'],
   [/Không có mẫu email/, 'Loại thư này không còn được dùng'],
   [/EAUTH|\b535\b/, 'Hộp thư gửi bị từ chối đăng nhập'],
   [/ECONNREFUSED|ECONNECTION|ETIMEDOUT|ESOCKET|EDNS|EAI_AGAIN|\b421\b/, 'Chưa kết nối được máy chủ thư'],

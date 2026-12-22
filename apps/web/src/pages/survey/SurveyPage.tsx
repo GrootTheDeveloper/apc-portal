@@ -56,7 +56,7 @@ export function SurveyPage() {
         ) : token ? (
           <Scanned key={token} token={token} />
         ) : (
-          <MascotState kind="search" title="Bạn quét mã khảo sát giúp tụi mình nhé" text="Mã nằm trên màn chiếu lúc cuối buổi." action={<Leave />} />
+          <MascotState heading="h1" kind="search" title="Bạn quét mã khảo sát giúp tụi mình nhé" text="Mã nằm trên màn chiếu lúc cuối buổi." action={<Leave />} />
         )}
       </AuthScreen>
     </div>
@@ -83,7 +83,7 @@ function Scanned({ token }: { token: string }) {
   const { data, loading, error, reload } = useApi<{ title: string; answered: boolean }>('/public/surveys/lookup', options)
   const [seen] = useState(() => answeredHere(token))
   if (error && (error.status === 404 || error.status === 409 || error.status === 422)) {
-    return <MascotState kind="search" title="Khảo sát này chưa mở được" text={error.status === 422 ? 'Bạn quét lại mã trên màn chiếu giúp tụi mình nhé.' : error.message} action={<Leave />} />
+    return <MascotState heading="h1" kind="search" title="Khảo sát này chưa mở được" text={error.status === 422 ? 'Bạn quét lại mã trên màn chiếu giúp tụi mình nhé.' : error.message} action={<Leave />} />
   }
   return (
     <AsyncState loading={loading} skeleton="record" error={error} empty={!data} onRetry={reload}>

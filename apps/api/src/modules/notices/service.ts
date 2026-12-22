@@ -4,11 +4,12 @@ import { db } from '../../db/client.js'
 import { notFound } from '../../lib/errors.js'
 import { pageArgs, pageQuery, toPage } from '../../lib/pagination.js'
 import type { AuthUser } from '../auth/rbac.js'
+import type { PraiseContent } from '../certificates/service.js'
 import { memberVisibleWhere } from '../events/service.js'
 import { authorSelect, LEFT_NAME, toAuthor, VISIBLE_COMMENT, visibleWhere } from '../feed/visibility.js'
 import type { NoticeType } from './notify.js'
 
-// ponytail: chỉ xét 100 thông báo mới nhất của mỗi người, đủ cho vài tháng; cần xa hơn thì chuyển sang đọc theo trang.
+// Chỉ xét 100 thông báo mới nhất của mỗi người, đủ cho vài tháng; cần xa hơn thì chuyển sang đọc theo trang.
 const LIMIT = 100
 const EXCERPT = 140
 
@@ -37,14 +38,14 @@ async function loadTargets(user: AuthUser, rows: { type: string; refId: string }
     }),
     db.event.findMany({
       where: { id: { in: eventIds }, ...memberVisibleWhere(user) },
-      select: { id: true, title: true, status: true, startAt: true, previousStartAt: true, cancelReason: true },
+      select: { id: true, title: true, status: true, startAt: true, previousStartAt: true, postponedAt: true, cancelReason: true },
     }),
     ids('FEATURE_INVITE').length > 0
       ? db.faceCard.findFirst({ where: { userId: user.id, invitedAt: { not: null }, answeredAt: null }, select: { id: true } })
       : null,
     db.certificate.findMany({
       where: { id: { in: ids('CERTIFICATE_READY') }, userId: user.id, revokedAt: null },
-      select: { id: true, registration: { select: { event: { select: { title: true, startAt: true } } } } },
+      select: { id: true, kind: true, content: true, registration: { select: { event: { select: { title: true, startAt: true } } } } },
     }),
     db.dataRequest.findMany({
       where: { id: { in: ids('DATA_REQUEST_DONE') }, requesterId: user.id, status: { in: ['COMPLETED', 'REJECTED'] } },
@@ -68,10 +69,13 @@ async function loadTargets(user: AuthUser, rows: { type: string; refId: string }
     const event = { eventId: row.id, title: row.title }
     // Đổi giờ rồi hủy thì chỉ còn thông báo hủy.
     if (row.status === 'CANCELLED') put('EVENT_CANCELLED', row.id, { ...event, reason: row.cancelReason })
-    else put('EVENT_TIME_CHANGED', row.id, { ...event, startAt: row.startAt, previousStartAt: row.previousStartAt })
+    else put('EVENT_TIME_CHANGED', row.id, { ...event, startAt: row.startAt, previousStartAt: row.previousStartAt, postponed: row.postponedAt !== null })
   }
   if (invite) put('FEATURE_INVITE', user.id, {})
-  for (const row of certificates) put('CERTIFICATE_READY', row.id, { certificateId: row.id, title: row.registration?.event.title ?? null, startAt: row.registration?.event.startAt ?? null })
+  for (const row of certificates) {
+    const { year, term } = (row.content ?? {}) as Partial<PraiseContent>
+    put('CERTIFICATE_READY', row.id, { certificateId: row.id, title: row.registration?.event.title ?? null, startAt: row.registration?.event.startAt ?? null, praise: row.kind === 'PRAISE' ? { year, term } : null })
+  }
   for (const row of requests) {
     put('DATA_REQUEST_DONE', row.id, { requestId: row.id, requestType: row.type, status: row.status, note: row.status === 'REJECTED' ? row.rejectReason : row.result })
   }

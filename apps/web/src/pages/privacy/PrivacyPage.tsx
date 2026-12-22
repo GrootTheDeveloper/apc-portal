@@ -69,7 +69,7 @@ export function PrivacyPage() {
               </span>
               quyền riêng tư
             </p>
-            <h1 className="mt-1.5 font-display text-[clamp(35px,6vw,76px)] font-extrabold leading-[1.02] tracking-[-0.025em] lg:mt-2">
+            <h1 className="mt-1.5 font-display text-[clamp(32px,10vw,43px)] font-extrabold leading-[1.02] tracking-[-0.025em] md:text-[clamp(46px,6vw,76px)] lg:mt-2">
               Dữ liệu của bạn,
               <br />
               <span className="mt-[0.09em] inline-block whitespace-nowrap rounded-[0.12em] bg-apc-red px-[0.15em] pb-[0.05em]">đọc trong một phút.</span>
@@ -160,7 +160,7 @@ export function PrivacyPage() {
                 ))}
               </ul>
             )}
-            <p>{contacts.length > 0 ? 'Bạn nhắn một trong hai cách dưới đây, tụi mình sẽ chuyển tới đúng người.' : 'Bạn nhắn Ban Chủ nhiệm APC qua một trong hai cách dưới đây nhé.'}</p>
+            <p>{contacts.length > 0 ? 'Bạn nhắn một trong hai cách dưới đây, tụi mình sẽ chuyển tới đúng người và phản hồi bạn trong 2 ngày làm việc.' : 'Bạn nhắn Ban Chủ nhiệm APC qua một trong hai cách dưới đây nhé. Tụi mình sẽ phản hồi bạn trong 2 ngày làm việc.'}</p>
             <p className="flex flex-wrap gap-x-6">
               <FanpageLink url={about?.fanpage} className="inline-flex min-h-11 items-center font-extrabold text-apc-blue underline" />
               {about?.contactEmail && (

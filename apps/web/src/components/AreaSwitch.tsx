@@ -20,7 +20,7 @@ export function AreaSwitch({ current, className = '' }: { current: 'me' | 'admin
           key={area.key}
           to={area.to}
           aria-current={area.key === current ? 'true' : undefined}
-          className={`inline-flex min-h-[38px] items-center gap-1.5 whitespace-nowrap rounded-[7px] px-3 text-[15px] font-extrabold ${
+          className={`inline-flex min-h-11 lg:min-h-[38px] items-center gap-1.5 whitespace-nowrap rounded-[7px] px-3 text-[15px] font-extrabold ${
             area.key === current ? 'bg-ink text-paper' : 'text-ink hover:text-apc-blue'
           }`}
         >

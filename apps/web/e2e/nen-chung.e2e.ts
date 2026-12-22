@@ -285,13 +285,34 @@ test('hai người cùng soạn: người lưu sau được báo và tải lại
   await expect(summary).toHaveValue('Người kia viết')
 })
 
-test('danh sách bài: ghim, cất rồi khôi phục', async () => {
+test('mất mạng ngay sau khi máy chủ lưu xong: viết tiếp là lưu tiếp, không báo nhầm có người khác sửa', async () => {
+  const post = await call<{ id: string }>(board, 'POST', '/admin/content/posts', { title: `Bài rớt mạng ${tag}`, category: 'Tin CLB', scope: 'PUBLIC' })
+  await board.goto(`/admin/content/posts/${post.id}`)
+  const summary = board.getByLabel('Câu mở đầu')
+  let dropped = false
+  await board.route(`**/api/admin/content/posts/${post.id}`, async (route) => {
+    if (dropped || route.request().method() !== 'PATCH') return route.fallback()
+    dropped = true
+    await route.fetch()
+    await route.abort()
+  })
+  await summary.fill('Câu bị rớt')
+  await expect(board.getByRole('alert')).toContainText('Mất mạng')
+  await summary.fill('Câu viết tiếp')
+  await expect(board.getByText(/Đã lưu \d\d:\d\d/)).toBeVisible()
+  expect((await call<{ summary: string }>(board, 'GET', `/admin/content/posts/${post.id}`)).summary).toBe('Câu viết tiếp')
+  await board.unroute(`**/api/admin/content/posts/${post.id}`)
+})
+
+test('danh sách bài (KB-06-01): đăng thì khách thấy ở trang Tin tức, ghim, cất thì khách hết thấy, rồi khôi phục', async () => {
   const title = `Bài cất ${tag}`
   const post = await call<{ id: string; updatedAt: string }>(board, 'POST', '/admin/content/posts', { title, summary: 'Tóm tắt', content: 'Nội dung', category: 'Chia sẻ', scope: 'PUBLIC' })
   await call(board, 'PATCH', `/admin/content/posts/${post.id}/status`, { action: 'PUBLISH', updatedAt: post.updatedAt })
   await board.goto(`/admin/content/posts?q=${encodeURIComponent(title)}`)
   const row = board.getByRole('listitem').filter({ hasText: title })
   const more = row.getByRole('button', { name: `Việc khác với ${title}` })
+  await member.goto('/news')
+  await expect(member.getByRole('link', { name: title }).first()).toBeVisible()
   await more.click()
   await board.getByRole('button', { name: 'Ghim đầu trang tin' }).click()
   await expect(row.getByText('Đang ghim')).toBeVisible()
@@ -301,23 +322,13 @@ test('danh sách bài: ghim, cất rồi khôi phục', async () => {
   await expect(row).toHaveCount(0)
   await board.getByRole('button', { name: 'Đã cất 1' }).click()
   await expect(row.getByText('Còn 30 ngày')).toBeVisible()
+  await member.goto('/news')
+  await expect(member.getByRole('main').getByRole('heading', { level: 1 })).toBeVisible()
+  await expect(member.getByText(title)).toHaveCount(0)
   await row.getByRole('button', { name: 'Khôi phục' }).click()
   await expect(row).toHaveCount(0)
   await board.getByRole('button', { name: 'Nháp 1' }).click()
   await expect(row.getByRole('link', { name: 'Viết tiếp' })).toBeVisible()
-})
-
-test('dự án: gõ công nghệ có dấu phẩy là được thêm', async () => {
-  await board.goto('/admin/content/projects/new')
-  const modal = board.getByRole('dialog', { name: 'Thêm dự án' })
-  await modal.getByLabel('tiêu đề').fill(`Dự án ${tag}`)
-  await modal.getByLabel('mô tả').fill('Mô tả dự án')
-  await modal.getByLabel('thêm công nghệ').pressSequentially('React, TypeScript')
-  await modal.getByRole('button', { name: 'Tạo dự án' }).click()
-  await expect(modal).toHaveCount(0)
-  const { items } = await call<{ items: { id: string; title: string }[] }>(board, 'GET', '/admin/content/projects?pageSize=20')
-  const project = await call<{ technologies: string[] }>(board, 'GET', `/admin/content/projects/${items.find((item) => item.title === `Dự án ${tag}`)!.id}`)
-  expect(project.technologies).toEqual(['React', 'TypeScript'])
 })
 
 test('đợt tuyển: mở đợt hai bước, sửa câu hỏi rồi quay lại hộp, đóng sớm và mở lại', async ({ page }) => {
@@ -584,7 +595,11 @@ test('đổi ban nhiều bạn: mất mạng thì bấm lại chỉ chạy tiế
 })
 
 test('danh sách thành viên lọc theo vai trò, giữ trên URL', async () => {
+  // Từ khóa của lượt tìm trước đi theo lịch sử của tab: ghé trang khác để bắt đầu từ danh sách đầy đủ.
+  await board.goto('/admin')
   await board.goto('/admin/members')
+  // Danh sách nhớ từ khóa của lần tìm trước.
+  await board.getByLabel('Tên hoặc MSSV').fill('')
   await board.getByLabel('Vai trò').selectOption({ label: 'Ban Chủ nhiệm' })
   await expect(board).toHaveURL(/role=BOARD/)
   await expect(board.locator('.admin-table').getByRole('link', { name: 'User board', exact: true })).toBeVisible()
@@ -600,36 +615,6 @@ test('đổi bộ lọc mà lỗi thì hiện màn lỗi kèm Thử lại, khôn
   await member.unrouteAll()
   await member.getByRole('button', { name: 'Thử lại' }).click()
   await expect(member.getByRole('alert')).toHaveCount(0)
-})
-
-test('Thông tin APC: xem trước không mất phần đang sửa, liên kết thiếu tên thì báo đúng ô', async () => {
-  await board.goto('/admin/organization/profile')
-  const description = board.getByLabel('Mô tả')
-  const original = await description.inputValue()
-  await description.fill(`${original} (đang sửa ${tag})`)
-  await board.getByRole('button', { name: 'Xem trước trang Về APC' }).click()
-  await expect(board.getByText(`(đang sửa ${tag})`, { exact: false }).first()).toBeVisible()
-  await board.getByRole('link', { name: '← Quay lại chỉnh sửa' }).click()
-  await expect(description).toHaveValue(`${original} (đang sửa ${tag})`)
-  await board.getByRole('button', { name: 'Xem trước trang Về APC' }).click()
-  await expect(board).toHaveURL(/\/about$/)
-  await board.goBack()
-  await expect(description).toHaveValue(`${original} (đang sửa ${tag})`)
-
-  // Sang tab khác khi chưa lưu thì hỏi.
-  await board.getByRole('navigation', { name: 'Website' }).getByRole('link', { name: 'Bài viết' }).click()
-  await leaveDialog(board).getByRole('button', { name: 'Viết tiếp' }).click()
-
-  await board.getByRole('button', { name: '+ Thêm liên kết' }).click()
-  const count = await board.getByLabel(/^Tên liên kết/).count()
-  await board.getByLabel(`Đường dẫn của liên kết ${count}`).fill('https://example.com')
-  await board.getByRole('button', { name: 'Lưu thay đổi' }).click()
-  await expect(board.getByLabel(`Tên liên kết ${count}`, { exact: true })).toBeFocused()
-  await expect(board.getByText('Tên liên kết không được để trống')).toBeVisible()
-
-  await board.getByRole('navigation', { name: 'Website' }).getByRole('link', { name: 'Bài viết' }).click()
-  await leaveDialog(board).getByRole('button', { name: 'Bỏ đi' }).click()
-  await expect(board).toHaveURL(/\/content\/posts$/)
 })
 
 test('khách giữ chỗ: lỗi đúng ô, chính sách mở tab mới, giữ xong ra vé ngay, thành viên thì một chạm', async ({ page }) => {

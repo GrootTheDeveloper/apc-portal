@@ -164,7 +164,7 @@ function MemberCard({ member, search }: { member: DirectoryMember; search: strin
       <PersonAvatar name={member.fullName} src={member.avatarUrl} size={92} className="max-sm:!h-[52px] max-sm:!w-[52px] max-sm:!text-[22px]" />
       <div className="min-w-0 flex-1 sm:mt-2.5 sm:w-full">
         <h2 className="text-[16.5px] font-extrabold leading-tight [overflow-wrap:anywhere] sm:font-display sm:text-[20px] sm:font-bold">
-          <Link to={`/portal/members/${member.id}`} state={{ search }} className="hover:text-apc-blue hover:underline">
+          <Link to={`/portal/members/${member.id}`} state={{ search }} className="tap hover:text-apc-blue hover:underline">
             {member.fullName}
           </Link>
         </h2>

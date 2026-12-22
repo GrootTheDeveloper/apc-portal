@@ -14,6 +14,29 @@ test.describe('Trang lỗi (C6)', () => {
     await expect(page.locator('main').getByRole('button', { name: 'Đăng nhập' })).toBeVisible()
   })
 
+  test('tệp mã cũ không còn vì vừa có bản mới: tự tải lại một lần rồi vào được', async ({ page }) => {
+    await page.goto('/')
+    // Chỉ hỏng tới lúc trang được tải lại.
+    await page.route('**/NewsListPage*', (route) => route.abort())
+    page.on('request', (request) => {
+      if (request.isNavigationRequest()) void page.unroute('**/NewsListPage*')
+    })
+    await page.getByRole('navigation').getByRole('link', { name: 'Tin tức' }).first().click()
+    await expect(page).toHaveURL(/\/news$/)
+    await expect(page.locator('main h1')).toHaveText(/Tin/)
+  })
+
+  test('mất mạng lúc sang trang chưa tải: báo rớt mạng, có mạng lại thì tự mở tiếp', async ({ page, context }) => {
+    await page.goto('/')
+    await expect(page.locator('main h1')).toBeVisible()
+    await context.setOffline(true)
+    await page.getByRole('navigation').getByRole('link', { name: 'Tin tức' }).first().click()
+    await expect(page.getByRole('heading', { name: 'Rớt mạng rồi' })).toBeVisible()
+    await context.setOffline(false)
+    await expect(page.locator('main h1')).toHaveText(/Tin/)
+    await expect(page).toHaveURL(/\/news$/)
+  })
+
   test('API lỗi 500 thì hiện 8 ký tự đầu của mã tham chiếu để người dùng báo lại', async ({ page }) => {
     // Lỗi 500 thật từ API: chuyển lượt gọi danh sách tin sang route chỉ có ở bản phát triển.
     // StrictMode (bản dev) gọi API hai lần, mỗi lần một mã, nên gom lại hết.

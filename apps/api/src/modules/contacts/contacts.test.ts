@@ -8,6 +8,7 @@ import { loadConfig } from '../../config.js'
 import { db } from '../../db/client.js'
 import type { Prisma } from '../../db/generated/client.js'
 import { hashPassword } from '../../lib/password.js'
+import { summarize } from '../audit/describe.js'
 import { SESSION_COOKIE } from '../auth/session.js'
 import { passTwoFactor } from '../../../test/twoFactor.js'
 import { SPLIT_DAYS } from './merge.js'
@@ -159,6 +160,19 @@ describe('danh sách', () => {
     expect(counts.all).toBeGreaterThanOrEqual(1)
   })
 
+  it('mới tới một buổi mà đã có dòng liên hệ thì tới buổi thứ hai vẫn thành khách quen; tìm được bằng số có dấu cách', async () => {
+    const [first] = await guest(mail('som'), 1, { guestFullName: `Sớm ${tag}`, guestPhone: '0900000061' })
+    const other = await contact()
+    expect((await post('/admin/contacts/not-same', { a: first!.id, b: other.id })).statusCode).toBe(200)
+    expect((await search({ group: 'guests', q: `som ${tag}` })).total).toBe(0)
+    await db.eventRegistration.create({ data: { eventId: eventIds[1]!, registrationCode: randomUUID(), attendanceStatus: 'PRESENT', guestFullName: `Sớm ${tag}`, guestEmail: mail('som') } })
+    expect((await search({ group: 'guests', q: `som ${tag}` })).items).toEqual([expect.objectContaining({ visits: 2, groups: ['GUEST'] })])
+    for (const q of ['0900 000 061', '+84 900 000 061']) {
+      expect((await search({ group: 'guests', q })).items.map((item: any) => item.fullName), q).toContain(`Sớm ${tag}`)
+      expect((await post('/admin/people/search', { except: other.id, q })).json().items.map((item: any) => item.fullName), q).toContain(`Sớm ${tag}`)
+    }
+  })
+
   it('tìm không dấu, lọc theo loại đối tác, phân trang; số đếm không đổi theo bộ lọc', async () => {
     await contact({ fullName: `Diễn giả Ánh ${tag}`, groups: ['PARTNER'], partnerKind: 'SPEAKER' })
     await contact({ fullName: `Phòng Công tác ${tag}`, groups: ['PARTNER'], partnerKind: 'SCHOOL' })
@@ -218,6 +232,12 @@ describe('thêm và sửa', () => {
 })
 
 describe('không liên hệ và mời nộp đơn', () => {
+  it('nhật ký nói rõ là ghi Không liên hệ hay cho liên hệ lại', () => {
+    const line = (stop: boolean) => summarize({ action: 'contact.stop', targetType: 'CONTACT', targetId: 'c1', result: 'SUCCESS', metadata: { stop } }, new Map([['CONTACT:c1', 'Mai Chi']]))
+    expect(line(true)).toBe('đã ghi Mai Chi là Không liên hệ')
+    expect(line(false)).toBe('đã cho liên hệ lại với Mai Chi')
+  })
+
   it('bật thì số, email biến mất ở mọi nơi và mọi lời mời bị từ chối; gỡ thì phải có lý do', async () => {
     const row = await contact({ fullName: `Thôi nhé ${tag}`, email: mail('thoi'), phoneNumber: '0900000003', groups: ['GUEST', 'PARTNER'], partnerKind: 'SPEAKER' })
     await keep('CONTACT', row.id)
@@ -267,6 +287,19 @@ describe('không liên hệ và mời nộp đơn', () => {
     expect(await open(row.id)).toMatchObject({ status: 'APPLYING', application: { roundId } })
     expect((await post(`/admin/contacts/${row.id}/invite`)).statusCode).toBe(409)
     await expect(inviteContact({} as FastifyRequest, row.id, new Date(0))).rejects.toMatchObject({ statusCode: 409 })
+  })
+
+  it('đã có kết quả ở đợt đang mở, hoặc đã có tài khoản, thì không mời (409)', async () => {
+    const rejected = await contact({ email: mail('truot'), groups: ['GUEST'] })
+    await keep('CONTACT', rejected.id)
+    await apply(mail('truot'), { status: 'REJECTED' })
+    expect(await open(rejected.id)).toMatchObject({ status: 'APPLIED_BEFORE', canInvite: false })
+    expect((await post(`/admin/contacts/${rejected.id}/invite`)).statusCode).toBe(409)
+
+    const joined = await contact({ email: mail('da-co-tk'), groups: ['GUEST'] })
+    await keep('CONTACT', joined.id)
+    await createUser('co-tk', undefined, { contactEmail: mail('Da-Co-Tk') })
+    expect((await post(`/admin/contacts/${joined.id}/invite`)).statusCode).toBe(409)
   })
 })
 
@@ -349,6 +382,27 @@ describe('gộp hai hồ sơ', () => {
     expect((await merge(user.id, user.id)).statusCode).toBe(409)
   })
 
+  it('hồ sơ khách và tài khoản lập sau đó chung email: gộp được, tách lại thì email về hồ sơ khách', async () => {
+    const row = await contact({ email: mail('chung-email'), groups: ['GUEST'], note: 'Khách quen cũ' })
+    const user = await createUser('chung-email')
+    const { id } = (await merge(row.id, user.id)).json()
+    expect(await db.contact.findUniqueOrThrow({ where: { id } })).toMatchObject({ userId: user.id, email: null, note: 'Khách quen cũ' })
+    expect((await open(row.id)).userId).toBe(user.id)
+    expect((await post(`/admin/contacts/${id}/split`)).statusCode).toBe(200)
+    expect(await db.contact.findUniqueOrThrow({ where: { id: row.id } })).toMatchObject({ email: mail('chung-email'), mergedIntoId: null })
+  })
+
+  it('gộp dây chuyền: bấm tách một lần gộp đã được tách thì 409, không tách nhầm lần trước', async () => {
+    const [a, b, c] = [await contact(), await contact(), await contact()]
+    await merge(a.id, b.id)
+    await merge(a.id, c.id)
+    const { merged } = await open(a.id)
+    expect(merged.id).toBe(c.id)
+    expect((await post(`/admin/contacts/${a.id}/split`, { mergedId: c.id })).statusCode).toBe(200)
+    expect((await post(`/admin/contacts/${a.id}/split`, { mergedId: c.id })).statusCode).toBe(409)
+    expect((await db.contact.findUniqueOrThrow({ where: { id: b.id } })).mergedIntoId).toBe(a.id)
+  })
+
   it('có người vừa sửa sau lúc xem trước thì 409 và không gộp gì', async () => {
     const [a, b] = [await contact(), await contact()]
     await db.contact.update({ where: { id: b.id }, data: { note: 'Mới' } })
@@ -361,6 +415,11 @@ describe('gộp hai hồ sơ', () => {
     const [a, b] = [await contact(), await contact()]
     const codes = (await Promise.all([merge(a.id, b.id), merge(b.id, a.id)])).map((response) => response.statusCode).sort()
     expect(codes).toEqual([200, 409])
+
+    // Hai khách chưa có dòng liên hệ cũng vậy.
+    const [[x], [y]] = [await guest(mail('cap-x'), 1), await guest(mail('cap-y'), 1)]
+    const both = (await Promise.all([merge(x!.id, y!.id), merge(y!.id, x!.id)])).map((response) => response.statusCode).sort()
+    expect(both).toEqual([200, 409])
   })
 
   it(`quá ${SPLIT_DAYS} ngày thì không tách lại được (409)`, async () => {

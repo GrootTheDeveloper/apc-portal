@@ -4,16 +4,14 @@ import { Link, useLocation } from 'react-router-dom'
 import { Icon } from '../components/Icon'
 import { isUnder } from '../lib/menu'
 import { MarkAllRead, NoticeList } from './NoticeList'
-import { useNotices } from './notices'
+import { BELL_ROWS, useNotices } from './notices'
 
-/** Số dòng trong khung xổ xuống; còn nữa thì sang trang Thông báo. */
-const SHOWN = 8
 /** Khung thò sang phải chuông bấy nhiêu px. */
 const OVERHANG = 126
 
 /** Chuông kèm số chưa đọc. Máy tính mở khung ngay dưới chuông, điện thoại sang trang Thông báo. */
 export function NoticeBell() {
-  const { items, unread, error, reload } = useNotices()
+  const { items, total, unread, error, reload } = useNotices()
   const { pathname } = useLocation()
   const button = useRef<HTMLButtonElement>(null)
   const panel = useRef<HTMLDivElement>(null)
@@ -63,7 +61,7 @@ export function NoticeBell() {
             <p className="font-display text-[27px] font-extrabold leading-none">Thông báo</p>
             <MarkAllRead />
           </div>
-          {open && items && items.length > 0 && <NoticeList items={items.slice(0, SHOWN)} onOpen={close} />}
+          {open && items && items.length > 0 && <NoticeList items={items.slice(0, BELL_ROWS)} onOpen={close} />}
           {!items && (
             <p className="px-3.5 py-4 text-muted">
               {error ? error.message : 'Đang tải…'}{' '}
@@ -75,7 +73,7 @@ export function NoticeBell() {
             </p>
           )}
           {items?.length === 0 && <p className="px-3.5 py-4 text-muted">Chưa có thông báo nào. Có người trả lời bạn hay buổi đổi giờ, tụi mình sẽ báo ở đây.</p>}
-          {items && items.length > SHOWN && (
+          {total > BELL_ROWS && (
             <Link to="/portal/notifications" onClick={close} className="flex min-h-11 items-center justify-center font-extrabold text-apc-blue">
               Xem tất cả thông báo
             </Link>

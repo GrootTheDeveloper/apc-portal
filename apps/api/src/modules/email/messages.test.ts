@@ -8,7 +8,7 @@ import { loadConfig } from '../../config.js'
 import { db } from '../../db/client.js'
 import { publicCode } from '../../lib/ids.js'
 import type { AuthUser } from '../auth/rbac.js'
-import { fill, MissingDataError, vnMoment } from './messages.js'
+import { fill, MESSAGES, MissingDataError, vnMoment } from './messages.js'
 import { enqueueEmail, type Mailer, type OutgoingEmail, processEmailQueue } from './service.js'
 import { EMAIL_TEMPLATES, EMAIL_TYPES } from './templates.js'
 
@@ -170,6 +170,23 @@ describe('thư hẹn phỏng vấn', () => {
     expect(email?.zalo).not.toContain('/recruitment/')
   })
 
+  it('mọi mục tự điền của mẫu đều có dữ liệu, hạn trả lời lấy theo đợt', async () => {
+    await db.recruitmentRound.update({ where: { id: roundId }, data: { replyDueAt: new Date(Date.now() + 5 * 86_400_000) } })
+    const { interview } = await makeInterview('Lê Ngọc Hân', [users.manager.id])
+    const inviteText = Object.keys(MESSAGES.APPLICATION_INTERVIEW.samples).map((name) => `${name}: {${name}}`).join('\n')
+    await db.interview.update({ where: { id: interview.id }, data: { inviteText } })
+    expect((await EMAIL_TEMPLATES.APPLICATION_INTERVIEW(interview.id))?.zalo).toMatch(/^Hạn trả lời: (thứ|chủ)/m)
+  })
+
+  it('ứng viên đã rút đơn hoặc giờ hẹn đã qua thì không mời nữa', async () => {
+    const { application, interview } = await makeInterview('Lê Ngọc Hân', [users.manager.id])
+    await db.membershipApplication.update({ where: { id: application.id }, data: { status: 'WITHDRAWN' } })
+    expect(await EMAIL_TEMPLATES.APPLICATION_INTERVIEW(interview.id)).toBeNull()
+    await db.membershipApplication.update({ where: { id: application.id }, data: { status: 'INTERVIEW' } })
+    await db.interview.update({ where: { id: interview.id }, data: { startAt: new Date(Date.now() - 60_000) } })
+    expect(await EMAIL_TEMPLATES.APPLICATION_INTERVIEW(interview.id)).toBeNull()
+  })
+
   it('thiếu người phỏng vấn thì không gửi, ghi rõ mục thiếu', async () => {
     const { application, interview } = await makeInterview('Trần Đức Huy', [])
     const { id } = await enqueueEmail(db, { type: 'APPLICATION_INTERVIEW', to: application.applicantEmail, refType: 'INTERVIEW', refId: interview.id })
@@ -185,11 +202,64 @@ describe('thư hẹn phỏng vấn', () => {
   })
 })
 
+describe('thư thật dùng đúng lời đang lưu', () => {
+  const REJECTED_URL = '/admin/message-templates/APPLICATION_REJECTED'
+  // Mẫu có sẵn trong database thì cất đi rồi trả lại.
+  let kept: Awaited<ReturnType<typeof db.messageTemplate.findUnique>> = null
+  beforeAll(async () => {
+    kept = await db.messageTemplate.findUnique({ where: { key: 'APPLICATION_REJECTED' } })
+    if (kept) await db.messageTemplate.delete({ where: { key: 'APPLICATION_REJECTED' } })
+  })
+  afterAll(async () => {
+    await db.messageTemplate.deleteMany({ where: { key: 'APPLICATION_REJECTED' } })
+    if (kept) await db.messageTemplate.create({ data: kept })
+  })
+
+  it('sửa mẫu Không nhận thì thư đổi theo, đưa về mẫu gốc thì thư về lời gốc', async () => {
+    const { application } = await makeInterview('Lê Ngọc Hân', [])
+    await db.membershipApplication.update({ where: { id: application.id }, data: { status: 'REJECTED' } })
+    const result = () => EMAIL_TEMPLATES.APPLICATION_RESULT(application.id)
+    expect((await result())?.text).toContain('Lần này tụi mình chưa thể nhận bạn')
+    const saved = await call('PUT', REJECTED_URL, 'board', { updatedAt: null, subject: '[APC] Tin cho {Tên}', body: 'Chào {Tên}, hẹn bạn đợt sau.', key: 'X', updatedById: 'x' })
+    expect(saved.statusCode).toBe(200)
+    expect(await result()).toMatchObject({ subject: '[APC] Tin cho Hân', zalo: 'Chào Hân, hẹn bạn đợt sau.' })
+    await call('DELETE', REJECTED_URL, 'board', { updatedAt: saved.json().updatedAt })
+    expect((await result())?.text).toContain('Lần này tụi mình chưa thể nhận bạn')
+  })
+
+  it.each([['ACCEPTED', 'ở Ban Mẫu thư'], ['WAITLISTED', 'danh sách dự bị']] as const)('kết quả %s điền đủ dữ liệu của đợt', async (status, expected) => {
+    const { application } = await makeInterview('Lê Ngọc Hân', [])
+    const day = new Date(Date.now() + 5 * 86_400_000)
+    await db.recruitmentRound.update({ where: { id: roundId }, data: { firstMeetingAt: day, replyDueAt: day } })
+    await db.membershipApplication.update({ where: { id: application.id }, data: { status } })
+    expect((await EMAIL_TEMPLATES.APPLICATION_RESULT(application.id))?.text).toContain(expected)
+  })
+
+  it('hủy buổi có lý do hay không đều có thư, chưa có chỗ thì không ghi là trực tuyến', async () => {
+    const startAt = new Date(Date.now() + 86_400_000)
+    const event = await db.event.create({
+      data: {
+        title: `Buổi ${tag}`, slug: `mt-ev-${tag}`, description: 'x', status: 'CANCELLED', audience: 'PUBLIC', eventType: 'WORKSHOP', location: '',
+        startAt, endAt: new Date(startAt.getTime() + 60_000), createdById: users.board.id, cancelReason: 'diễn giả bận',
+        registrations: { create: { guestFullName: 'Lê Ngọc Hân', guestEmail: `khach-${tag}@test.local`, registrationCode: publicCode(12) } },
+      },
+      include: { registrations: true },
+    })
+    expect((await EMAIL_TEMPLATES.EVENT_CANCELLED(event.id))?.text).toContain('Lý do: diễn giả bận')
+    await db.event.update({ where: { id: event.id }, data: { cancelReason: null } })
+    expect((await EMAIL_TEMPLATES.EVENT_CANCELLED(event.id))?.text).not.toContain('Lý do')
+    const seat = await EMAIL_TEMPLATES.EVENT_REGISTRATION_CONFIRMED(event.registrations[0]!.id)
+    expect(seat?.text).toContain('Địa điểm: tụi mình sẽ báo bạn sau')
+    await db.eventRegistration.deleteMany({ where: { eventId: event.id } })
+    await db.event.delete({ where: { id: event.id } })
+  })
+})
+
 describe('GET /admin/email/status', () => {
   it('trả địa chỉ gửi và đã nối hay chưa, không trả mật khẩu', async () => {
     const response = await call('GET', '/admin/email/status', 'board')
     expect(response.statusCode).toBe(200)
-    expect(Object.keys(response.json()).sort()).toEqual(['configured', 'from'])
+    expect(Object.keys(response.json()).sort()).toEqual(['configured', 'failing', 'from', 'replyTo'])
     expect((await call('GET', '/admin/email/status', 'manager')).statusCode).toBe(403)
   })
 })

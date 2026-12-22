@@ -181,6 +181,7 @@ describe('T5: Quản lý thành viên (FLOW-13, RP-08, QĐ-3, QĐ-8)', () => {
       expect(inside).not.toContain(left.id)
       expect(inside).not.toContain(alumni.id)
       expect(ids(await search(tokens.board, { q: tag, status: 'LEFT' }))).toEqual([left.id])
+      expect(ids(await search(tokens.board, { q: tag, status: 'ALUMNI' }))).toEqual([alumni.id])
     })
   })
 
@@ -271,6 +272,15 @@ describe('T5: Quản lý thành viên (FLOW-13, RP-08, QĐ-3, QĐ-8)', () => {
     it('manager.a mở thành viên Ban A nhận 200', async () => {
       const res = await call('GET', `/admin/members/${memberAUser.id}`, tokens.managerA)
       expect(res.statusCode).toBe(200)
+    })
+
+    it('trưởng ban chỉ thấy số khi bạn ấy bật chia sẻ; Ban Chủ nhiệm luôn thấy', async () => {
+      const phone = async (token: string) => (await call('GET', `/admin/members/${memberAUser.id}`, token)).json().profile.phoneNumber
+      await db.user.update({ where: { id: memberAUser.id }, data: { phoneNumber: '0900000151', showZalo: false } })
+      expect(await phone(tokens.managerA)).toBeNull()
+      expect(await phone(tokens.board)).toBe('0900000151')
+      await db.user.update({ where: { id: memberAUser.id }, data: { showZalo: true } })
+      expect(await phone(tokens.managerA)).toBe('0900000151')
     })
 
     it('manager.a mở thành viên Ban B nhận 404 (bảo mật phạm vi ban, docs/02 §12)', async () => {

@@ -5,6 +5,7 @@ import { db } from '../../db/client.js'
 import { Prisma } from '../../db/generated/client.js'
 import { conflict, notFound } from '../../lib/errors.js'
 import { AUDIT_ACTIONS } from '../audit/service.js'
+import { cleanPhone } from '../members/fields.js'
 import { plain } from '../portal/directory.js'
 import {
   type ContactRow,
@@ -61,8 +62,10 @@ function sameSigns(a: Person, b: Person) {
   }
 }
 
+/** Hồ sơ khách và tài khoản lập sau đó có thể chung email mà vẫn là hai hồ sơ, nên email chỉ tính khi một bên chưa có hồ sơ nào. */
+const onlyEmail = ({ contact, user }: Person) => !contact && !user
 const samePerson = (a: Person, b: Person) =>
-  a.ref === b.ref || (!!a.contact && a.contact.id === b.contact?.id) || (!!a.user && a.user.id === b.user?.id) || a.emails.some((email) => b.emails.includes(email))
+  a.ref === b.ref || (!!a.contact && a.contact.id === b.contact?.id) || (!!a.user && a.user.id === b.user?.id) || ((onlyEmail(a) || onlyEmail(b)) && a.emails.some((email) => b.emails.includes(email)))
 
 const saidDifferent = (a: Person, b: Person) => !!(b.contact && a.contact?.notSameIds.includes(b.contact.id)) || !!(a.contact && b.contact?.notSameIds.includes(a.contact.id))
 
@@ -70,8 +73,7 @@ const saidDifferent = (a: Person, b: Person) => !!(b.contact && a.contact?.notSa
 export async function searchPeople(rawInput: unknown) {
   const { q, except } = peopleSchema.parse(rawInput)
   const self = await loadPerson(except)
-  const digits = digitsOf(q) ?? ''
-  const phone = q ? (/^[\d\s+.]{6,}$/.test(q) ? digits : null) : phoneOf(self)
+  const phone = q ? (/^[\d\s+.()-]{6,}$/.test(q) ? cleanPhone(q) : null) : phoneOf(self)
   const email = q.includes('@') ? q : null
   const name = q ? (phone || email ? null : q) : nameOf(self).split(/\s+/).slice(-2).join(' ')
   const studentId = q ? null : studentIdOf(self)
@@ -117,7 +119,7 @@ function sideOf(person: Person) {
 }
 
 const ONE_PERSON = 'Hai hồ sơ này đã là của cùng một người rồi.'
-const TWO_ACCOUNTS = 'Hai bạn này đều có tài khoản riêng nên tụi mình chưa gộp được. Bạn khóa tài khoản thừa trước nhé.'
+const TWO_ACCOUNTS = 'Hai bạn này đều có tài khoản riêng nên tụi mình không gộp được. Nếu có một tài khoản thừa, bạn khóa tài khoản đó là đủ nhé.'
 const blockOf = (a: Person, b: Person) => (samePerson(a, b) ? ONE_PERSON : a.user && b.user ? TWO_ACCOUNTS : null)
 
 /** Xem trước khi gộp: hai bên có gì, giống nhau ở đâu, có gộp được không. */
@@ -143,7 +145,10 @@ async function lockPair(tx: Prisma.TransactionClient, refA: string, refB: string
   const [a, b] = await loadPair(refA, refB, tx)
   const blocked = blockOf(a, b)
   if (blocked) throw conflict(blocked)
-  const ids = [(await ensureContact(tx, a)).id, (await ensureContact(tx, b)).id] as const
+  // Dòng còn thiếu cũng tạo theo một thứ tự, vì hai lượt tạo cùng email phải chờ nhau.
+  const made = new Map<Person, string>()
+  for (const person of [a, b].sort((x, y) => (x.emails[0] ?? '').localeCompare(y.emails[0] ?? ''))) made.set(person, (await ensureContact(tx, person)).id)
+  const ids = [made.get(a)!, made.get(b)!] as const
   await tx.$queryRaw`SELECT id FROM contacts WHERE id IN (${ids[0]}, ${ids[1]}) ORDER BY id FOR UPDATE`
   const locked = await loadPair(ids[0], ids[1], tx)
   if (locked[0].contact!.id !== ids[0] || locked[1].contact!.id !== ids[1]) throw conflict('Một trong hai hồ sơ vừa được gộp với người khác. Bạn tải lại để xem nhé.')
@@ -239,15 +244,20 @@ const splitUntil = (mergedAt: Date) => new Date(mergedAt.getTime() + SPLIT_DAYS 
 export async function splittable(contactId: string, now: Date) {
   const merged = await lastMerged(db, contactId)
   if (!merged?.mergedAt || splitUntil(merged.mergedAt) <= now) return null
-  return { fullName: merged.fullName, until: splitUntil(merged.mergedAt) }
+  return { id: merged.id, fullName: merged.fullName, until: splitUntil(merged.mergedAt) }
 }
+
+/** `mergedId`: lần gộp đang thấy trên màn, để hai người cùng bấm thì lượt sau không tách nhầm lần gộp trước đó. */
+const splitSchema = z.object({ mergedId: refSchema.optional() })
 
 /** Tách lần gộp gần nhất. Ô nào được sửa sau khi gộp thì giữ bản đã sửa. */
 export async function splitContact(request: FastifyRequest, ref: string, now = new Date()) {
+  const { mergedId } = splitSchema.parse(request.body ?? {})
   return db.$transaction(async (tx) => {
     const { contact } = await lockPerson(tx, ref)
     const source = await lastMerged(tx, contact.id)
     if (!source?.mergedAt || !source.mergeBackup) throw notFound('Hồ sơ này chưa gộp với ai nên không có gì để tách.')
+    if (mergedId && mergedId !== source.id) throw conflict('Lần gộp này vừa được tách rồi. Bạn tải lại để xem nhé.')
     if (splitUntil(source.mergedAt) <= now) throw conflict(`Đã quá ${SPLIT_DAYS} ngày kể từ lúc gộp nên tụi mình không tách lại được nữa.`)
     const { before, after, sourceEmail } = source.mergeBackup as unknown as Backup
     const untouched = (field: keyof MergedFields) => JSON.stringify(contact[field]) === JSON.stringify(after[field])

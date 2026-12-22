@@ -39,6 +39,8 @@ export type RecruitmentRound = {
   /** chỉ API quản trị trả */
   replyDueAt?: string | null
   _count?: { applications: number }
+  /** số của đợt cũ nhập tay theo báo cáo năm; chỉ Ban Chủ nhiệm nhận được */
+  importedStats?: { applications: number; accepted: number; retentionText?: string } | null
   createdAt: string
   updatedAt: string
 }
@@ -152,6 +154,12 @@ export type ApplicationListItem = ApplicationCore & {
 
 /** Mọi đơn của đợt trong phạm vi người xem. `wholeRound`: thấy cả đợt, không chỉ ban mình. */
 export type ApplicationList = Page<ApplicationListItem> & { wholeRound: boolean }
+
+/** Lời mời phỏng vấn thẳng mà bạn ấy chưa điền đơn. */
+export type RecruitmentInvite = Person & { phoneNumber: string; department: DepartmentRef | null; createdBy: Person; createdAt: string }
+
+/** Một bạn ghi tên chờ đợt tuyển. `contactedAt` có giờ là đã nhắn trong hôm nay. */
+export type RecruitmentReminder = Person & { phoneNumber: string; source: string; contactedAt: string | null }
 
 export type ApplicationStatusHistoryItem = {
   id: string

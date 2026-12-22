@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 
 import { answerText, isAnswered, type Question, visibleQuestions } from '../../../lib/questions'
-import { newQuestion, questionChanges, questionProblem, questionsPayload, withType } from './questions'
+import { copyableQuestions, newQuestion, questionChanges, questionProblem, questionsPayload, withType } from './questions'
 
 const q = (id: string, more: Partial<Question> = {}): Question => ({ id, type: 'short_text', label: `Câu ${id}`, ...more })
 
@@ -25,6 +25,12 @@ describe('câu hỏi của đơn', () => {
     const own = ['1', '2', '3'].map((id) => q(id, { departmentId: 'ban' }))
     expect(questionProblem(own.slice(0, 2))).toBeUndefined()
     expect(questionProblem(own)).toContain('tối đa 2')
+  })
+
+  it('chép câu của đợt khác: bỏ câu đã có, câu ẩn, câu của ban không tuyển hoặc đã đủ câu', () => {
+    const current = [q('1'), q('2', { departmentId: 'a' })]
+    const from = [q('1'), q('x', { label: ' Câu 1 ' }), q('3'), q('4', { hidden: true }), q('5', { departmentId: 'a' }), q('6', { departmentId: 'a' }), q('7', { departmentId: 'b' })]
+    expect(copyableQuestions(current, from, [{ id: 'a' }]).map(({ id }) => id)).toEqual(['3', '5'])
   })
 
   it('đổi sang câu chữ thì không gửi lựa chọn, đổi lại vẫn còn', () => {

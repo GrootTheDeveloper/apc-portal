@@ -5,28 +5,31 @@ import { db } from '../../db/client.js'
 import { type Prisma, ProjectType } from '../../db/generated/client.js'
 import { notFound } from '../../lib/errors.js'
 import { pageArgs, pageQuery, toPage } from '../../lib/pagination.js'
-import { consentedSubjects, hasActiveConsent } from '../consent/service.js'
 import { eventListSelect, hideOnlineUrl, publicVisible } from '../events/service.js'
+import { ensureShareCode } from '../faces/people.js'
 import { sendStoredFile, type FilesContext } from '../files/service.js'
+import { type ProjectPerson, projectPeople } from './project-people.js'
 
 // ─── SCHEMA VALIDATION ───────────────────────────────────────────────────────
+
+/** Postgres không lưu được ký tự NUL, để lọt vào truy vấn là lỗi 500. */
+const withoutNul = (value: string) => value.replaceAll('\0', '')
 
 /** Query params cho danh sách bài viết (tin tức), mở rộng từ pageQuery chung. */
 export const newsListQuery = pageQuery.extend({
   // Lọc theo chuyên mục (tùy chọn)
-  category: z.string().trim().min(1).optional(),
+  category: z.string().max(100).transform(withoutNul).optional(),
   // Ghi đè pageSize mặc định thành 12 theo yêu cầu nghiệp vụ
   pageSize: z.coerce.number().int().min(1).max(100).default(12),
 })
 
-/** Query params cho danh sách dự án. Lọc theo loại (`?type=`) thêm ở C4 cùng migration trường `type`. */
+/** Query params cho danh sách dự án. */
 export const projectListQuery = pageQuery.extend({
   pageSize: z.coerce.number().int().min(1).max(100).default(12),
-  // Lọc theo loại dự án / sản phẩm (C4)
   type: z.nativeEnum(ProjectType).optional(),
 })
 
-export const publicSearchQuery = z.object({ q: z.string().trim().max(100).default('') })
+export const publicSearchQuery = z.object({ q: z.string().trim().max(100).default('').transform(withoutNul) })
 
 /** Mới công bố trước; cùng thời điểm thì theo id để phân trang không lặp/sót mục. */
 const newestFirst = [{ publishedAt: { sort: 'desc', nulls: 'last' } }, { id: 'desc' }] as const
@@ -87,111 +90,117 @@ export async function listPublicNews(rawQuery: unknown) {
 
 /** Chi tiết tin tức công khai theo slug; không có hoặc chưa công khai thì 404. */
 export async function getPublicNewsBySlug(slug: string) {
-  const post = await db.post.findFirst({ where: { slug, ...publicPost }, select: newsDetailSelect })
+  const post = await db.post.findFirst({ where: { slug: withoutNul(slug), ...publicPost }, select: newsDetailSelect })
   if (!post) throw notFound('Không tìm thấy bài viết.')
   const { eventId, ...row } = post
   // Buổi có thể đã chuyển sang nội bộ hoặc cất đi sau khi bài đăng.
   const event = eventId
-    ? await db.event.findFirst({ where: { id: eventId, ...publicVisible }, select: { slug: true, title: true, startAt: true } })
+    ? await db.event.findFirst({ where: { id: eventId, ...publicVisible }, select: { slug: true, title: true, eventType: true, startAt: true } })
     : null
   return { ...toNewsItem(row), content: row.content, event }
 }
 
 // ─── PROJECTS ─────────────────────────────────────────────────────────────────
 
-/** Chỉ select các trường cần hiển thị — KHÔNG lấy createdById, departmentId. */
-const projectSelect = {
+/** Trường của thẻ dự án. KHÔNG lấy `internal`, `draft`, createdById, departmentId. */
+const projectCardSelect = {
   id: true,
   title: true,
   slug: true,
   type: true,
+  summary: true,
   description: true,
+  stage: true,
+  stageNote: true,
   thumbnailUrl: true,
   technologies: true,
   projectUrl: true,
   sourceUrl: true,
   publishedAt: true,
-} as const
+} satisfies Prisma.ProjectSelect
 
-/** Danh sách dự án đã công bố, mới nhất trước. Lọc `?type=` nếu có (C4). */
+/** Ban Chủ nhiệm xếp thứ tự ở trang quản trị, chưa xếp thì dự án mới đứng trước; trang chủ lấy ba dự án đầu. */
+export const projectOrder = [{ order: 'asc' }, ...newestFirst] as const
+
+/** Dự án cũ chưa có câu cho thẻ thì dùng mô tả. */
+const toProjectCard = <T extends { summary: string; description: string }>({ description, ...project }: T) => ({ ...project, summary: project.summary || description })
+
+/** Ba dự án của trang chủ. */
+export async function listHomeProjects() {
+  const rows = await db.project.findMany({ where: { status: 'PUBLISHED' }, orderBy: [...projectOrder], take: 3, select: projectCardSelect })
+  return rows.map(toProjectCard)
+}
+
+const featureList = z.array(z.object({ title: z.string(), text: z.string() })).catch([])
+const memberPhotoUrl = (slug: string, userId: string) => `/api/public/projects/${slug}/members/${userId}/avatar`
+/** Ảnh chỉ hiện cùng tên. */
+const hasPublicPhoto = (person: ProjectPerson) => person.showsName && person.showsPhoto && person.avatarUrl !== null
+
+/** Số khuôn mặt hiện trên một thẻ. */
+const FACES_SHOWN = 5
+
+/** Danh sách dự án đã công bố theo thứ tự đã xếp, kèm số người đang làm và ảnh của người đồng ý. Lọc `?type=` nếu có (C4). */
 export async function listPublishedProjects(rawQuery: unknown) {
   const query = projectListQuery.parse(rawQuery)
   const where = { status: 'PUBLISHED' as const, ...(query.type ? { type: query.type } : {}) }
 
-  const [items, total] = await db.$transaction([
-    db.project.findMany({ where, orderBy: [...newestFirst], select: projectSelect, ...pageArgs(query) }),
+  const [rows, total] = await db.$transaction([
+    db.project.findMany({ where, orderBy: [...projectOrder], select: projectCardSelect, ...pageArgs(query) }),
     db.project.count({ where }),
   ])
+  const people = await projectPeople(rows.map((row) => row.id))
+  const items = rows.map((row) => {
+    const team = people.filter((person) => person.projectId === row.id)
+    const faces = team.filter(hasPublicPhoto).slice(0, FACES_SHOWN)
+    return { ...toProjectCard(row), memberCount: team.length, faces: faces.map((person) => memberPhotoUrl(row.slug, person.userId)) }
+  })
   return toPage(items, total, query)
 }
 
 /**
  * Chi tiết dự án đã công bố theo slug; không có hoặc chưa công bố thì 404.
- * Thành viên chỉ hiện khi còn đồng ý công khai tên; không trả id tệp ảnh đại diện.
+ * Thành viên chỉ hiện khi còn đồng ý công khai tên; `memberCount` là số người đang làm, tính cả người không hiện tên.
  */
 export async function getPublishedProjectBySlug(slug: string) {
-  const project = await db.project.findFirst({ where: { slug, status: 'PUBLISHED' }, select: projectSelect })
-  if (!project) throw notFound('Không tìm thấy dự án.')
+  const project = await db.project.findFirst({ where: { slug: withoutNul(slug), status: 'PUBLISHED' }, select: { ...projectCardSelect, problem: true, features: true } })
+  if (!project) throw notFound('Tụi mình không tìm thấy dự án này.')
 
-  const memberships = await db.projectMember.findMany({
-    where: { projectId: project.id },
-    orderBy: [{ createdAt: 'asc' }, { userId: 'asc' }],
-    select: { userId: true, user: { select: { fullName: true } } },
-  })
-  // Hỏi đồng ý mỗi lần tải, không lưu đệm: thu hồi là mất tên/ảnh ngay (BR-20).
-  const userIds = memberships.map((row) => row.userId)
-  const target = { targetType: 'PROJECT', targetId: project.id }
-  const [named, pictured] = await Promise.all([
-    consentedSubjects('PUBLIC_NAME', userIds, target),
-    consentedSubjects('PUBLIC_PHOTO', userIds, target),
-  ])
-  const members = memberships
-    .filter((row) => named.has(row.userId))
-    .map((row) => ({ userId: row.userId, name: row.user.fullName, hasPhoto: pictured.has(row.userId) }))
-
-  return { ...project, members }
+  const people = await projectPeople([project.id])
+  const members = await Promise.all(
+    people
+      .filter((person) => person.showsName)
+      .map(async (person) => ({
+        userId: person.userId,
+        name: person.fullName,
+        part: person.showsPart ? person.part : null,
+        departmentCode: person.departmentCode,
+        avatarUrl: hasPublicPhoto(person) ? memberPhotoUrl(project.slug, person.userId) : null,
+        shareCode: person.hasPage ? (person.shareCode ?? (await ensureShareCode(person.userId))) : null,
+      })),
+  )
+  return {
+    ...toProjectCard(project),
+    // Dự án cũ chỉ có mô tả: đoạn đó đã làm câu trên thẻ thì không nhắc lại.
+    problem: project.problem ?? (project.summary ? project.description : null),
+    features: featureList.parse(project.features),
+    memberCount: people.length,
+    members,
+  }
 }
 
 /**
- * Ảnh đại diện thành viên trên trang dự án công khai.
- * 404 khi thiếu bất kỳ điều kiện nào: dự án chưa công bố, không thuộc dự án,
- * chưa đồng ý công khai ảnh (check real-time), hoặc chưa đặt ảnh đại diện.
+ * Ảnh đại diện thành viên trên trang dự án công khai. 404 khi dự án chưa công bố, người đó không còn trong nhóm, hoặc
+ * thiếu đồng ý tên hay ảnh.
  */
-export async function projectMemberAvatar(
-  context: FilesContext,
-  reply: FastifyReply,
-  slug: string,
-  userId: string,
-) {
-  const project = await db.project.findFirst({
-    where: { slug, status: 'PUBLISHED' },
-    select: { id: true },
-  })
-  if (!project) throw notFound('Không tìm thấy dự án.')
-
-  const membership = await db.projectMember.findUnique({
-    where: { projectId_userId: { projectId: project.id, userId } },
-    select: { userId: true },
-  })
-  if (!membership) throw notFound('Thành viên không thuộc dự án.')
-
-  const photo = { subjectType: 'USER', subjectId: userId, purpose: 'PUBLIC_PHOTO', targetType: 'PROJECT', targetId: project.id } as const
-  if (!(await hasActiveConsent(photo))) {
-    throw notFound('Thành viên chưa đồng ý công khai ảnh.')
-  }
-
-  const user = await db.user.findUnique({ where: { id: userId }, select: { avatarUrl: true } })
-  if (!user?.avatarUrl) throw notFound('Thành viên chưa đặt ảnh đại diện.')
+export async function projectMemberAvatar(context: FilesContext, reply: FastifyReply, slug: string, userId: string) {
+  const project = await db.project.findFirst({ where: { slug: withoutNul(slug), status: 'PUBLISHED' }, select: { id: true } })
+  const member = project && (await projectPeople([project.id])).find((person) => person.userId === userId)
+  if (!member || !hasPublicPhoto(member)) throw notFound('Không tìm thấy ảnh.')
 
   // Hồ sơ lưu đường dẫn `/api/portal/files/<id>` (modules/portal/service.ts); id tệp là đoạn cuối.
-  const avatarFileId = user.avatarUrl.split('/').pop() ?? ''
-  // AVATAR luôn INTERNAL; không cache — consent có thể bị thu hồi bất kỳ lúc nào
-  return sendStoredFile(
-    context,
-    reply,
-    { id: avatarFileId, purpose: 'AVATAR', visibility: 'INTERNAL', scanStatus: 'CLEAN' },
-    'private, no-store',
-  )
+  const id = member.avatarUrl!.split('/').pop() ?? ''
+  // Không lưu đệm: đồng ý có thể bị thu hồi bất kỳ lúc nào.
+  return sendStoredFile(context, reply, { id, purpose: 'AVATAR', visibility: 'INTERNAL', scanStatus: 'CLEAN' }, 'private, no-store')
 }
 
 /** Prisma translates `contains` to SQL LIKE; quote LIKE metacharacters as literals. */
@@ -218,11 +227,11 @@ export async function searchPublicContent(rawQuery: unknown) {
     }),
     db.project.findMany({
       where: { status: 'PUBLISHED', ...titleFilter },
-      orderBy: [...newestFirst],
+      orderBy: [...projectOrder],
       take: 10,
-      select: projectSelect,
+      select: projectCardSelect,
     }),
   ])
 
-  return { news, events: events.map(hideOnlineUrl), projects }
+  return { news, events: events.map(hideOnlineUrl), projects: projects.map(toProjectCard) }
 }

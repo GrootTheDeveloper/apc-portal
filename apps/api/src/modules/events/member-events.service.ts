@@ -226,7 +226,7 @@ const SHOWN = 5
  */
 async function findPeople(event: { id: string; audience: string; departmentId: string | null }, viewerId: string, from: 'seats' | 'present' | 'audience') {
   const person = { id: true, fullName: true, avatarUrl: true } satisfies Prisma.UserSelect
-  // ponytail: chỉ xét 60 người đầu, đủ để tìm 5 người đồng ý trong một CLB vài chục người
+  // Chỉ xét 60 người đầu, đủ để tìm 5 người đồng ý trong một CLB vài chục người
   const take = 60
   let users: Prisma.UserGetPayload<{ select: typeof person }>[]
   let audienceCount: number | null = null

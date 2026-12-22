@@ -1,8 +1,9 @@
-// Ảnh minh hoạ theo loại sự kiện và nhãn trạng thái — dùng chung cho trang chủ, EventCard và trang chi tiết.
+// Ảnh minh hoạ theo loại sự kiện — dùng chung cho trang chủ, EventCard và trang chi tiết.
 // Tách khỏi EventCard.tsx để file đó chỉ export component (react-refresh/only-export-components).
 
-import { formatDate, formatDateTime, formatTime, vnParts } from './format'
+import { formatDate, formatDateTime, formatTime } from './format'
 import { daysUntil } from './vnTime'
+import { timeAndDay } from './when'
 
 export type EventCardStatus = 'PUBLISHED' | 'CANCELLED' | 'ENDED' | 'ARCHIVED'
 
@@ -13,15 +14,6 @@ const TYPE_PHOTOS: Record<string, string> = {
   'Tech Talk': '/assets/home/photos/techtalk.jpg',
   'Cuộc thi': '/assets/home/photos/award.jpg',
   Hackathon: '/assets/home/photos/hackathon.jpg',
-}
-
-// Class màu để literal (không nội suy) để Tailwind JIT nhận diện được.
-export const EVENT_STATUS_STYLES: Record<EventCardStatus, { label: string; chipClass: string }> = {
-  PUBLISHED: { label: 'Sắp diễn ra', chipClass: 'bg-apc-blue text-paper' },
-  CANCELLED: { label: 'Đã hủy', chipClass: 'bg-apc-red text-paper' },
-  ENDED: { label: 'Đã kết thúc', chipClass: 'bg-ink text-paper' },
-  // Lưu trữ chỉ gặp ở dữ liệu tra cứu — trang công khai đã gỡ sự kiện này
-  ARCHIVED: { label: 'Đã lưu trữ', chipClass: 'bg-muted text-paper' },
 }
 
 // Đồ vật 3D theo loại, đứng cạnh tên sự kiện trong danh sách. Ảnh cao 220px, nền trong; `tone` là nền của ô chứa nó ở quản trị.
@@ -51,11 +43,11 @@ export function seatsLabel({ capacity, registeredCount, status, endAt }: Seats, 
   return { label: `Còn ${left} chỗ`, className: left <= 5 ? 'bg-apc-red-pale text-apc-red-deep' : 'bg-apc-gold-pale text-[#6B4700]' }
 }
 
-export const partOfDay = (hour: number) => (hour < 11 ? 'sáng' : hour < 13 ? 'trưa' : hour < 18 ? 'chiều' : 'tối')
+export { partOfDay } from './when'
 
 /** "18:30 tối nay", "19:00 – 21:00", hoặc cả ngày giờ hai đầu khi sự kiện kéo qua ngày khác. Theo giờ Việt Nam. */
 export function eventWhen({ startAt, endAt }: { startAt: string; endAt: string }, now = new Date()): string {
-  if (daysUntil(startAt, now) === 0 && new Date(startAt) > now) return `${formatTime(startAt)} ${partOfDay(vnParts(startAt).hour)} nay`
+  if (daysUntil(startAt, now) === 0 && new Date(startAt) > now) return timeAndDay(startAt, now)
   if (new Date(startAt) <= now && now < new Date(endAt)) return 'Đang diễn ra'
   return formatDate(startAt) === formatDate(endAt) ? `${formatTime(startAt)} – ${formatTime(endAt)}` : `${formatDateTime(startAt)} – ${formatDateTime(endAt)}`
 }

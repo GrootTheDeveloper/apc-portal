@@ -17,16 +17,22 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     statusRef.current = status
   }, [status])
 
+  // Đếm số lần đổi người dùng: /auth/me trả lời trễ, sau khi vừa đăng nhập hay vừa nhập mã xong, thì bỏ qua.
+  const changes = useRef(0)
   const setMe = useCallback((me: Me | null) => {
+    changes.current += 1
     setUser(me)
     setStatus(me ? 'authenticated' : 'guest')
   }, [])
 
   const refresh = useCallback(async () => {
     setStatus((current) => (current === 'error' ? 'loading' : current))
+    const started = changes.current
     try {
-      setMe(await api<Me>('/auth/me'))
+      const me = await api<Me>('/auth/me')
+      if (changes.current === started) setMe(me)
     } catch (caught) {
+      if (changes.current !== started) return
       // Chỉ 401 mới là hết phiên. Lỗi mạng, 502/503 lúc máy chủ khởi động lại… thì giữ nguyên người dùng, lần sau hỏi lại.
       // Chưa biết là ai thì báo lỗi chứ không coi là khách, để người đang đăng nhập không bị đẩy ra trang đăng nhập.
       if (endsSession(caught)) return setMe(null)

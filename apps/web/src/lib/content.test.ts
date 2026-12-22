@@ -9,7 +9,7 @@ describe('content helpers & constants', () => {
 
   it('gives each category its own logo color, unknown ones a neutral style', () => {
     expect(newsCategoryStyle('Tin CLB').label).toBe('text-apc-blue')
-    expect(newsCategoryStyle('Chuyên môn').label).toBe('text-apc-gold-deep')
+    expect(newsCategoryStyle('Chuyên môn').label).toBe('text-[#8A5B00]')
     expect(newsCategoryStyle('Chia sẻ').label).toBe('text-apc-red')
     expect(newsCategoryStyle('Khác')).toMatchObject({ label: 'text-muted', chip: 'bg-soft text-muted' })
   })

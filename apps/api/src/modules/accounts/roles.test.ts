@@ -244,6 +244,19 @@ describe('privileged roles and term end (RP-03, QĐ-6)', () => {
     })
   })
 
+  it('refuses a decision whose sender is no longer in BOARD (409)', async () => {
+    const until = new Date(Date.now() + 90 * DAY)
+    await isolated(until, async (tx) => {
+      const board = await userIn(tx, 'gone-board', 'BOARD')
+      const executor = await userIn(tx, 'gone-tech', 'TECH_ADMIN')
+      const target = await userIn(tx, 'gone-target')
+      const decided = await grantRoleInTx(tx, actor(board.id, 'BOARD'), target.id, { role: 'TECH_ADMIN', expiresAt: until.toISOString(), reason: 'Thêm người vận hành' }, OPTIONS)
+      await tx.userRole.updateMany({ where: { userId: board.id }, data: { status: 'REVOKED' } })
+      await expect(executeDecisionInTx(tx, actor(executor.id, 'TECH_ADMIN'), decided.id, OPTIONS)).rejects.toMatchObject({ statusCode: 409 })
+      expect(await tx.userRole.count({ where: { userId: target.id } })).toBe(0)
+    })
+  })
+
   it('revoking TECH_ADMIN is a decision too; BOARD can cancel a pending decision', async () => {
     const until = new Date(Date.now() + 90 * DAY)
     await isolated(until, async (tx) => {

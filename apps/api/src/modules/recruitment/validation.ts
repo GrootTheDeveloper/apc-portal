@@ -67,21 +67,27 @@ const phoneNumber = z.string().max(30, ZALO_RULE).transform(plainPhone).refine(i
 
 const EMAIL_RULE = 'Email trường có đuôi @st.umt.edu.vn, bạn xem lại giúp tụi mình nhé.'
 
+const applicantEmail = z
+  .string()
+  .trim()
+  .toLowerCase()
+  .max(254, 'Email tối đa 254 ký tự.')
+  .pipe(z.email(EMAIL_RULE).regex(/@(st\.)?umt\.edu\.vn$/, EMAIL_RULE))
+const studentId = z
+  .string()
+  .trim()
+  .min(4, 'Mã số sinh viên có ít nhất 4 ký tự.')
+  .max(20, 'Mã số sinh viên tối đa 20 ký tự.')
+  .regex(/^[a-z0-9-]+$/i, 'Mã số sinh viên chỉ gồm chữ cái, chữ số và gạch ngang.')
+  .toUpperCase()
+
+/** Mã sau dấu # của link mời: 128 bit, viết bằng base64url. */
+export const InviteTokenSchema = z.string().regex(/^[\w-]{22}$/)
+
 export const SubmitApplicationSchema = z.object({
   applicantName: fullName,
-  applicantEmail: z
-    .string()
-    .trim()
-    .toLowerCase()
-    .max(254, 'Email tối đa 254 ký tự.')
-    .pipe(z.email(EMAIL_RULE).regex(/@(st\.)?umt\.edu\.vn$/, EMAIL_RULE)),
-  studentId: z
-    .string()
-    .trim()
-    .min(4, 'Mã số sinh viên có ít nhất 4 ký tự.')
-    .max(20, 'Mã số sinh viên tối đa 20 ký tự.')
-    .regex(/^[a-z0-9-]+$/i, 'Mã số sinh viên chỉ gồm chữ cái, chữ số và gạch ngang.')
-    .toUpperCase(),
+  applicantEmail,
+  studentId,
   cohort: z.string().regex(/^Khóa \d{1,2}$/, 'Bạn chọn khóa của mình nhé.'),
   major: z.string().trim().min(2, 'Bạn chọn ngành đang học nhé.').max(100, 'Tên ngành tối đa 100 ký tự.'),
   phoneNumber,
@@ -89,6 +95,39 @@ export const SubmitApplicationSchema = z.object({
   desiredDepartmentId: z.string('Bạn chọn một ban, hoặc chọn Mình chưa rõ nhé.').min(1, 'Bạn chọn một ban, hoặc chọn Mình chưa rõ nhé.').nullable(),
   answers: z.record(z.string(), z.unknown()).optional().default({}),
   consent: z.literal(true, 'Bạn đánh dấu ô đồng ý để tụi mình được đọc đơn của bạn nhé.'),
+  /** mở từ link mời; mã không còn hiệu lực thì đơn vẫn nhận như đơn thường */
+  inviteToken: z.string().max(200).optional(),
+})
+
+/** Mời thẳng một bạn vào phỏng vấn (REC-22). `departmentId` null là chưa rõ ban. */
+export const InviteSchema = z.object({
+  fullName,
+  phoneNumber,
+  departmentId: z.string('Bạn chọn ban giúp tụi mình nhé.').min(1, 'Bạn chọn ban giúp tụi mình nhé.').nullable(),
+})
+
+// ─── NHẬP ĐƠN TỪ TỆP (REC-21) ─────────────────────────────────────────────────
+
+/** Phần phải đúng thì đơn trong tệp mới nhập được. */
+export const ImportRowSchema = z.object({ applicantName: fullName, applicantEmail, studentId })
+
+/** Các ô của đơn ghép được với cột trong tệp. */
+export const IMPORT_FIELDS = ['applicantName', 'applicantEmail', 'studentId', 'major', 'cohort', 'phoneNumber', 'department', 'submittedAt', 'consent'] as const
+export type ImportField = (typeof IMPORT_FIELDS)[number]
+/** `extra`: thành câu hỏi thêm của đơn; `skip`: không nhập cột này */
+const importColumns = z.array(z.enum([...IMPORT_FIELDS, 'extra', 'skip'])).max(100, 'Tệp có nhiều cột quá, bạn bớt giúp nhé.')
+export type ImportColumn = z.infer<typeof importColumns>[number]
+
+const text = z.string().max(1_000_000, 'Tệp này dài quá, bạn chia ra nhập vài lần giúp nhé.')
+const dateOrder = z.enum(['DMY', 'MDY']).optional()
+/** Chưa gửi `columns` là mới đọc tên cột để ghép. */
+export const ValidateImportSchema = z.object({ text, columns: importColumns.optional(), dateOrder })
+export const CommitImportSchema = z.object({
+  text,
+  columns: importColumns,
+  dateOrder: dateOrder.unwrap(),
+  /** số đơn người nhập đã thấy ở bước xem trước */
+  expected: z.number().int().min(1),
 })
 
 /** Ghi tên chờ nhắc khi mở đợt (REC-20). */

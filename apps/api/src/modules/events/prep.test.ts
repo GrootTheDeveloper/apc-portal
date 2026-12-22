@@ -129,7 +129,69 @@ describe('quyền của mọi route chuẩn bị và tổng kết', () => {
   })
 })
 
+describe('buổi nào còn sửa được', () => {
+  const writes = (taskId: string): [Method, string, Record<string, unknown>?][] => [
+    ['POST', 'tasks', { title: 'Việc mới', phase: 'BEFORE' }],
+    ['POST', 'tasks/from-template', { template: 'WORKSHOP', keys: ['photo'] }],
+    ['PATCH', `tasks/${taskId}`, { archived: true }],
+    ['PUT', `organizers/${users.board.id}`, { isLead: false, label: 'Chụp ảnh' }],
+    ['DELETE', `organizers/${users.member.id}`],
+    ['PUT', 'papers/PLAN', { status: 'SUBMITTED', date: today() }],
+    ['PATCH', 'wrap-up', { clubRole: 'SUPPORT' }],
+  ]
+  /** Buổi có sẵn một việc đã quá hạn và một người trong ban tổ chức. */
+  const prepared = async (data: Partial<Prisma.EventUncheckedCreateInput>) => {
+    const event = await makeEvent(data)
+    await db.eventOrganizer.create({ data: { eventId: event.id, userId: users.member.id, label: 'Điểm danh' } })
+    const task = await db.departmentTask.create({ data: { eventId: event.id, title: 'Việc', phase: 'BEFORE', dueAt: from(-DAY), createdById: users.manager.id } })
+    return { event, task }
+  }
+
+  it.each(['CANCELLED', 'ARCHIVED'] as const)('%s: mọi lệnh ghi trả 409 và không đổi gì', async (status) => {
+    const { event, task } = await prepared({ status })
+    for (const [method, path, body] of writes(task.id)) expect((await call('manager', method, `${event.id}/${path}`, body)).statusCode, path).toBe(409)
+    expect((await call('manager', 'GET', `${event.id}/prep`)).json()).toMatchObject({
+      editable: false, clubRole: 'HOST', papers: [], tasks: [{ id: task.id, late: false }], organizers: [{ id: users.member.id }],
+    })
+  })
+
+  it.each([['bản nháp', { status: 'DRAFT' }], ['đang hoãn', { postponedAt: new Date() }]] as const)('%s vẫn chuẩn bị được', async (_name, data) => {
+    const { event, task } = await prepared(data)
+    for (const [method, path, body] of writes(task.id)) expect([200, 201], path).toContain((await call('manager', method, `${event.id}/${path}`, body)).statusCode)
+    expect((await call('manager', 'GET', `${event.id}/prep`)).json()).toMatchObject({ editable: true, clubRole: 'SUPPORT', organizers: [{ id: users.board.id }] })
+  })
+
+  it('trường gửi thừa bị bỏ: không đổi được buổi, người tạo, dấu tự đánh, trạng thái', async () => {
+    const event = await makeEvent()
+    const other = await makeEvent({ departmentId: deptB })
+    const extra = { eventId: other.id, departmentId: deptB, createdById: users.board.id, status: 'ARCHIVED', title: 'Đổi tên', attendanceFinalizedAt: new Date().toISOString() }
+    const { id } = (await call('manager', 'POST', `${event.id}/tasks`, { ...extra, title: 'Việc', phase: 'BEFORE', auto: 'FINALIZE', doneAt: new Date().toISOString() })).json() as { id: string }
+    await call('manager', 'PATCH', `${event.id}/tasks/${id}`, { ...extra, title: 'Việc', auto: 'FINALIZE' })
+    expect(await db.departmentTask.findUniqueOrThrow({ where: { id } })).toMatchObject({ eventId: event.id, departmentId: null, createdById: users.manager.id, auto: null, doneAt: null })
+    await call('manager', 'PUT', `${event.id}/organizers/${users.member.id}`, { ...extra, isLead: false, label: 'Chụp ảnh', userId: users.board.id })
+    await call('manager', 'PATCH', `${event.id}/wrap-up`, { ...extra, clubRole: 'CO_HOST' })
+    expect(await db.event.findUniqueOrThrow({ where: { id: event.id }, include: { organizers: true } })).toMatchObject({
+      title: event.title, status: 'PUBLISHED', departmentId: deptA, attendanceFinalizedAt: null, clubRole: 'CO_HOST', organizers: [{ userId: users.member.id }],
+    })
+    expect(await db.departmentTask.count({ where: { eventId: other.id } })).toBe(0)
+  })
+})
+
 describe('việc của buổi', () => {
+  it('bấm Thêm việc hai lần cùng lúc chỉ ra một việc, một thông báo; việc cũ xong rồi thì thêm lại được', async () => {
+    const event = await makeEvent()
+    const body = { title: 'Mượn loa', phase: 'BEFORE', assigneeId: users.member.id, dueAt: from(DAY).toISOString() }
+    const add = () => call('manager', 'POST', `${event.id}/tasks`, body)
+    const [first, second] = await Promise.all([add(), add()])
+    expect([first!.statusCode, second!.statusCode]).toEqual([201, 201])
+    expect(first!.json()).toEqual(second!.json())
+    const { id } = first!.json() as { id: string }
+    expect(await db.departmentTask.count({ where: { eventId: event.id } })).toBe(1)
+    expect(await db.memberNotice.count({ where: { userId: users.member.id, type: 'TASK_ASSIGNED', refId: id } })).toBe(1)
+    await call('manager', 'PATCH', `${event.id}/tasks/${id}`, { done: true })
+    expect((await add()).json().id).not.toBe(id)
+  })
+
   it('thêm, giao, đánh dấu xong, bỏ rồi lấy lại; người được giao nhận thông báo', async () => {
     const event = await makeEvent()
     const created = await call('manager', 'POST', `${event.id}/tasks`, { title: ' Mượn loa ', phase: 'BEFORE', dueAt: from(-DAY).toISOString(), assigneeId: users.member.id })
@@ -230,7 +292,13 @@ describe('ban tổ chức', () => {
     expect((await call('manager', 'DELETE', `${event.id}/organizers/${users.member.id}`)).statusCode).toBe(404)
     // Có tên trong ban tổ chức không mở thêm quyền.
     await put(users.managerB.id, { isLead: true })
+    await put(users.member.id, { isLead: false, label: 'Chụp ảnh' })
     expect((await call('managerB', 'GET', `${event.id}/prep`)).statusCode).toBe(404)
+    expect((await call('member', 'GET', `${event.id}/prep`)).statusCode).toBe(403)
+    // Người trong ban tổ chức của buổi này không gỡ được qua đường dẫn của buổi khác.
+    const other = await makeEvent()
+    expect((await call('manager', 'DELETE', `${other.id}/organizers/${users.member.id}`)).statusCode).toBe(404)
+    expect(await db.eventOrganizer.count({ where: { eventId: event.id, userId: users.member.id } })).toBe(1)
   })
 })
 
@@ -259,6 +327,23 @@ describe('giấy tờ với trường', () => {
     expect(await db.auditLog.count({ where: { action: 'event.paper', targetId: event.id } })).toBe(2)
   })
 
+  it('đính bản mới thì chỉ còn tải được bản mới; giấy của buổi khác không tải được qua buổi này', async () => {
+    const event = await makeEvent()
+    const put = (storedFileId: string | null) => call('manager', 'PUT', `${event.id}/papers/PLAN`, { status: 'SUBMITTED', date: today(), storedFileId })
+    const download = (id = event.id) => call('manager', 'GET', `${id}/papers/PLAN/file`)
+    const first = await storeFile(users.manager.id, { originalName: 'ban-1.pdf' })
+    const second = await storeFile(users.manager.id, { originalName: 'ban-2.pdf' })
+    await put(first.id)
+    expect((await put(second.id)).statusCode).toBe(200)
+    const { headers } = await download()
+    expect(headers['content-disposition']).toContain('ban-2.pdf')
+    expect(JSON.stringify(headers)).not.toContain(second.storageKey)
+    expect(await db.eventPaper.count({ where: { storedFileId: first.id } })).toBe(0)
+    expect((await download((await makeEvent()).id)).statusCode).toBe(404)
+    await put(null)
+    expect((await download()).statusCode).toBe(404)
+  })
+
   it('không nhận tệp của người khác, tệp chưa quét, tệp đã gắn chỗ khác, ngày chưa tới, loại giấy lạ', async () => {
     const event = await makeEvent()
     const put = (body: Record<string, unknown>, kind = 'PLAN') => call('manager', 'PUT', `${event.id}/papers/${kind}`, { status: 'SUBMITTED', date: today(), ...body })
@@ -275,7 +360,7 @@ describe('giấy tờ với trường', () => {
 })
 
 describe('lần trước', () => {
-  it('ưu tiên cùng chuỗi, không lộ buổi nội bộ của ban khác', async () => {
+  it('ưu tiên cùng chuỗi, không lộ buổi của ban khác', async () => {
     const eventType = `Loại ${tag}`
     const past = { eventType, status: 'ENDED' as const, attendanceFinalizedAt: new Date(), handoverNote: 'Mượn thêm ổ điện.' }
     const series = await makeEvent({ ...past, startAt: from(-60 * DAY), seriesName: `Chuỗi ${tag}`, eventType: 'Training' })
@@ -284,13 +369,17 @@ describe('lần trước', () => {
     await seat(sameType.id, { userId: users.member.id })
     const secret = await makeEvent({ ...past, startAt: from(-5 * DAY), title: 'Buổi kín của ban B', audience: 'DEPARTMENT', departmentId: deptB })
     await seat(secret.id, { userId: users.member.id })
+    const open = await makeEvent({ ...past, startAt: from(-4 * DAY), title: 'Buổi công khai của ban B', handoverNote: 'Lời dặn của ban B.', departmentId: deptB })
+    await seat(open.id, { userId: users.member.id })
     await makeEvent({ ...past, startAt: from(-2 * DAY), title: 'Buổi cũ không có danh sách người tới' })
 
     const inSeries = await makeEvent({ seriesName: `Chuỗi ${tag}` })
     expect((await call('manager', 'GET', `${inSeries.id}/prep`)).json().previous).toEqual({ title: series.title, presentCount: 1, handoverNote: 'Mượn thêm ổ điện.' })
     const single = await makeEvent({ eventType })
-    expect((await call('manager', 'GET', `${single.id}/prep`)).json().previous.title).toBe('Buổi cùng loại')
-    expect((await call('board', 'GET', `${single.id}/prep`)).json().previous.title).toBe('Buổi kín của ban B')
+    const mine = await call('manager', 'GET', `${single.id}/prep`)
+    expect(mine.json().previous.title).toBe('Buổi cùng loại')
+    expect(mine.body).not.toContain('của ban B')
+    expect((await call('board', 'GET', `${single.id}/prep`)).json().previous.title).toBe('Buổi công khai của ban B')
   })
 })
 
@@ -318,6 +407,39 @@ describe('tổng kết', () => {
     // Chỉ bạn vắng lần trước là lần đầu tới; email viết hoa vẫn nhận ra người cũ.
     expect(summary).toMatchObject({ registered: 4, present: 3, presentMembers: 1, firstTimers: 1, ratings: [1, 1, 0, 0, 0], comments: ['Vui lắm.'], certificates: { members: 1, guests: 0 }, recap: null })
     expect(response.body).not.toContain('@example.com')
+  })
+
+  it('nhận ra thành viên cũ dù lần này giữ chỗ như khách', async () => {
+    const earlier = await makeEvent({ startAt: from(-30 * DAY), status: 'ENDED' })
+    await seat(earlier.id, { userId: users.managerB.id })
+    const event = await makeEvent({ startAt: from(-DAY), status: 'ENDED' })
+    await seat(event.id, { guestFullName: 'Người managerB', guestEmail: `prep-managerB-${tag}@test.local` })
+    expect((await call('manager', 'GET', `${event.id}/summary`)).json()).toMatchObject({ present: 1, presentMembers: 0, firstTimers: 0 })
+  })
+
+  it('bản nháp quá ngày, đang hoãn, đã hủy thì không có tổng kết và không mở được tin (409)', async () => {
+    const past = { startAt: from(-DAY) }
+    for (const [data, state] of [
+      [{ status: 'DRAFT' }, 'UPCOMING'],
+      [{ postponedAt: new Date() }, 'UPCOMING'],
+      [{ status: 'CANCELLED', cancelledAt: new Date() }, 'CANCELLED'],
+      [{ status: 'ARCHIVED', cancelledAt: new Date() }, 'CANCELLED'],
+    ] as [Partial<Prisma.EventUncheckedCreateInput>, string][]) {
+      const event = await makeEvent({ ...past, ...data })
+      expect((await call('manager', 'GET', `${event.id}/summary`)).json().state).toBe(state)
+      expect((await call('manager', 'POST', `${event.id}/recap`)).statusCode).toBe(409)
+      expect(await db.post.count({ where: { eventId: event.id } })).toBe(0)
+    }
+    expect((await call('manager', 'GET', `${(await makeEvent(past)).id}/summary`)).json().state).toBe('HELD')
+  })
+
+  it('lời dặn người khác vừa viết thì không bị ghi đè (409); gửi lại bản đã tới nơi thì được', async () => {
+    const event = await makeEvent({ startAt: from(-DAY), status: 'ENDED' })
+    const save = (user: UserKey, handoverNote: string, knownNotes: string[]) => call(user, 'PATCH', `${event.id}/wrap-up`, { handoverNote, knownNotes })
+    expect((await save('manager', 'Mượn loa.', ['', 'Mượn loa.'])).statusCode).toBe(200)
+    expect((await save('manager', 'Mượn loa sớm.', ['', 'Mượn loa.', 'Mượn loa sớm.'])).statusCode).toBe(200)
+    expect((await save('board', 'Tới sớm.', ['', 'Tới sớm.'])).statusCode).toBe(409)
+    expect((await db.event.findUniqueOrThrow({ where: { id: event.id } })).handoverNote).toBe('Mượn loa sớm.')
   })
 
   it('lời dặn và link lưu được sau khi buổi đã xong, không đổi dấu phiên bản; link lạ và buổi đã hủy thì từ chối', async () => {
@@ -353,6 +475,7 @@ describe('tổng kết', () => {
     await seat(event.id, { guestFullName: 'Bạn vắng', guestEmail: `ban-vang-${tag}@example.com`, attendanceStatus: 'ABSENT' })
     const created = await call('manager', 'POST', `${event.id}/summary/export`)
     expect(created.statusCode).toBe(200)
+    expect(await db.auditLog.count({ where: { action: 'event.export', targetId: created.json().id, actorId: users.manager.id } })).toBe(1)
     const file = await app.inject({ method: 'GET', url: `/portal/exports/${created.json().id}/download`, headers: { 'x-test-user': 'manager' } })
     const [header, ...lines] = file.body.replace('﻿', '').trim().split('\r\n')
     expect(header).toBe('Họ và tên,MSSV,Lớp,Trường,Giờ vào')

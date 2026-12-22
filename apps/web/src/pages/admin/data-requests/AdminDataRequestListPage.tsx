@@ -26,7 +26,7 @@ const TABS = [
 ] as const
 
 const TYPE_BADGE: Record<DataRequestType, string> = { EXPORT: 'admin-badge-blue', CORRECTION: 'admin-badge-gold', DELETION: 'admin-badge-red', PHOTO_REMOVAL: 'admin-badge-red', STOP_CONTACT: '' }
-const EXPIRING_LABEL: Record<Expiring['kind'], string> = { APPLICATIONS: 'Đơn tuyển', GUESTS: 'Khách giữ chỗ', FORMER_MEMBER: 'Thành viên đã rời CLB' }
+const EXPIRING_LABEL: Record<Expiring['kind'], string> = { APPLICATIONS: 'Đơn tuyển', GUESTS: 'Khách giữ chỗ', FORMER_MEMBER: 'Liên lạc của thành viên cũ' }
 
 /** PAGE-MGT-DATA-01: yêu cầu về dữ liệu cá nhân và các nhóm dữ liệu sắp tới hạn xóa (chỉ BOARD). */
 export function AdminDataRequestListPage() {
@@ -164,10 +164,10 @@ function ExpiringTable() {
       error={error}
       empty={data?.length === 0}
       emptyText="Trong 30 ngày tới không có dữ liệu nào tới hạn xóa"
-      emptyNote="Tụi mình giữ đơn tuyển, thông tin khách và liên lạc của bạn đã rời CLB trong 12 tháng."
+      emptyNote="Tụi mình giữ đơn tuyển, thông tin khách và liên lạc của bạn đã ra trường hoặc rời CLB trong 12 tháng."
       onRetry={reload}
     >
-      <Frame note="Đơn tuyển tới hạn sẽ tự được xóa tên và cách liên lạc trong đêm. Thông tin của khách và của bạn đã rời CLB thì web chỉ nhắc, bạn hỏi lại bạn ấy trước khi xóa nhé.">
+      <Frame note="Tới hạn, web tự xóa tên và cách liên lạc trong đơn tuyển, cùng số Zalo và email liên hệ của bạn đã ra trường hoặc rời CLB, trừ khi bạn ấy cho tụi mình giữ. Thông tin của khách thì web chỉ nhắc.">
         <table className="admin-table [&_td]:align-middle">
           <thead>
             <tr>

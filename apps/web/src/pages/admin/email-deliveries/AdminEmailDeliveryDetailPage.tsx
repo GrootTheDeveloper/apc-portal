@@ -16,7 +16,7 @@ import { StatusBadge } from './StatusBadge'
 import { type DeliveryItem, INCIDENT_NOTE, typeLabel, VIEWER_ROLES } from './types'
 
 /**
- * Chi tiết một lượt gửi email (O3). Chỉ BOARD và TECH_ADMIN (kèm mã sự cố) gửi lại được, và chỉ khi email đang Gửi lỗi.
+ * Chi tiết một lượt gửi email (O3). Chỉ BOARD và TECH_ADMIN (kèm mã sự cố) gửi lại được, và chỉ khi thư chưa gửi được.
  * TECH_ADMIN mở từ danh sách thì mang theo mã sự cố qua `location.state`; mở thẳng link thì phải nhập lại.
  */
 export function AdminEmailDeliveryDetailPage() {
@@ -90,7 +90,7 @@ export function AdminEmailDeliveryDetailPage() {
                 <ConfirmDialog
                   open={retrying}
                   title="Gửi lại email"
-                  description={`Email "${typeLabel(item.type)}" đã gửi lỗi ${item.attempts} lần sẽ quay về trạng thái Chờ gửi, số lần thử được đặt lại và hệ thống sẽ thử gửi lại ngay. Thao tác được ghi nhật ký.`}
+                  description={`Email "${typeLabel(item.type)}" đã thử ${item.attempts} lần mà chưa gửi được. Tụi mình sẽ gửi lại ngay và ghi việc này vào nhật ký.`}
                   confirmLabel="Gửi lại"
                   reason={hasRole(user, 'BOARD') ? 'optional' : 'required'}
                   incident={hasRole(user, 'BOARD') ? 'optional' : 'required'}

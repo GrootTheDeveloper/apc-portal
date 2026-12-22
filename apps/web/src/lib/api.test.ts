@@ -21,7 +21,12 @@ it('stops waiting when the server never answers, and warns that a write may have
   await expect(api('/public/news')).rejects.toMatchObject({ status: 0, code: 'timeout', message: expect.stringContaining('thử lại') })
   await expect(api('/portal/feed', { body: {} })).rejects.toMatchObject({ code: 'timeout', message: expect.stringContaining('chưa chắc') })
   await expect(api('/portal/files', { body: new FormData() })).rejects.toMatchObject({ code: 'timeout' })
-  expect(waited).toEqual([30_000, 30_000, 300_000])
+  // Tra cứu là POST nhưng không ghi gì; đơn có khóa chống trùng thì cứ gửi lại, không bảo tải lại trang.
+  await expect(api('/public/lookup', { body: {} })).rejects.toMatchObject({ message: expect.not.stringContaining('chưa chắc') })
+  await expect(api('/public/recruitment-rounds/k1/applications', { body: {}, headers: { 'Idempotency-Key': 'k' } })).rejects.toMatchObject({
+    message: expect.stringMatching(/^(?!.*tải lại trang).*gửi lại.*không bị trùng/),
+  })
+  expect(waited).toEqual([30_000, 30_000, 300_000, 30_000, 30_000])
   vi.restoreAllMocks()
   vi.unstubAllGlobals()
 })

@@ -5,6 +5,7 @@ import { Eyebrow } from '../../../components/Eyebrow'
 import { FacePhoto } from '../../../components/FacePhoto'
 import { Icon } from '../../../components/Icon'
 import { useApi } from '../../../hooks/useApi'
+import { useSiteText } from '../../../hooks/useSite'
 
 type Face = {
   fullName: string
@@ -41,6 +42,7 @@ function FaceCard({ face, index }: { face: Face; index: number }) {
 
 /** Gương mặt APC: chỉ người đã đồng ý hiện tên. Chưa có ai (hoặc đang tải, lỗi) thì ẩn hẳn mục. */
 export function FacesSection() {
+  const t = useSiteText('home')
   const items = useApi<{ items: Face[] }>('/public/members/featured').data?.items ?? []
   if (items.length === 0) return null
 
@@ -51,7 +53,7 @@ export function FacesSection() {
           <div>
             <Eyebrow className="text-apc-blue">gương mặt apc</Eyebrow>
             <h2 className="mt-2 font-display text-[clamp(36px,min(4.4vw,8vh),68px)] font-extrabold leading-[0.98] tracking-[-0.02em]">
-              Những người <span className="text-apc-red max-lg:block">làm nên APC.</span>
+              {t('faces.title')} <span className="text-apc-red max-lg:block">{t('faces.mark')}</span>
             </h2>
           </div>
           <Link

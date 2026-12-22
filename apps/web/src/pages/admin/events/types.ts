@@ -71,11 +71,11 @@ export type AdminEvent = {
   previousStartAt: string | null
   /** lần đổi giờ, đổi chỗ, hoãn hoặc hủy gần nhất */
   noticeAt: string | null
+  /** lần đổi lịch gần nhất đổi những gì; null là chưa đổi lần nào */
+  lastChange: { startAt: boolean; endAt: boolean; place: boolean } | null
   /** cuộc thi: vòng sơ loại; `startAt`, `endAt` là chung kết */
   qualifierStartAt: string | null
   qualifierEndAt: string | null
-  /** null là thi từng người */
-  teamSize: number | null
   rulesFile: { id: string; originalName: string } | null
   /** Chốt điểm danh (E6): set thì chỉ BOARD sửa được kết quả, kèm lý do — web khóa ô theo hai trường này */
   attendanceFinalizedAt: string | null

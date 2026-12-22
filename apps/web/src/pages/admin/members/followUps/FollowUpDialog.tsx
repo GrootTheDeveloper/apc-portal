@@ -43,7 +43,7 @@ export function FollowUpDialog({ item, canRecord, onClose, onChanged }: Props) {
 
   /** Tin mở ở Zalo ngay, việc ghi "đã nhắn" chạy theo sau. */
   async function messaged() {
-    if (!canRecord) return
+    if (!canRecord || pending) return
     setPending(true)
     const updatedAt = await markMessaged(item.id, version, toast)
     if (updatedAt) setVersion(updatedAt)
@@ -97,7 +97,7 @@ export function FollowUpDialog({ item, canRecord, onClose, onChanged }: Props) {
                   <ZaloButton phone={item.phoneNumber} text={text} onSent={() => void messaged()} />
                 ) : (
                   <>
-                    <Button type="button" variant="blue" onClick={async () => (await copyText(text)) && toast('Đã chép tin')}>
+                    <Button type="button" variant="blue" onClick={async () => toast((await copyText(text)) ? 'Đã chép tin' : 'Trình duyệt chưa cho chép, bạn bôi đen rồi chép tay giúp nhé.')}>
                       <Icon name="content_copy" className="text-[20px]" />
                       Chép tin
                     </Button>

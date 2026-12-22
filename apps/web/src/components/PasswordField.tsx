@@ -24,12 +24,11 @@ export function PasswordField({ label, name, value, onChange, autoComplete, erro
   const [shown, setShown] = useState(shownAtFirst)
   const errorId = `${name}-errors`
   return (
-    <div className="flex flex-col gap-1.5">
-      <div className="flex items-center justify-between gap-3">
+    <div className="relative flex flex-col gap-1.5">
+      <div className={`flex items-center ${action ? 'min-h-11' : ''}`}>
         <label htmlFor={name} className="font-extrabold">
           {label}
         </label>
-        {action}
       </div>
       <div className="relative">
         <input
@@ -57,15 +56,19 @@ export function PasswordField({ label, name, value, onChange, autoComplete, erro
           {shown ? 'Ẩn' : 'Hiện'}
         </button>
       </div>
+      {/* Đứng sau ô trong mã để phím Tab từ ô trước vào thẳng ô mật khẩu. */}
+      {action && <div className="absolute right-0 top-0 flex min-h-11 items-center">{action}</div>}
       {errors.length > 0 && (
-        <ul id={errorId} className="flex flex-col gap-1 text-[15px] font-bold text-apc-red">
-          {errors.map((message) => (
-            <li key={message} className="flex items-start gap-1.5">
-              <Icon name="error" className="mt-0.5 text-[18px]" />
-              {message}
-            </li>
-          ))}
-        </ul>
+        <div role="alert">
+          <ul id={errorId} className="flex flex-col gap-1 text-[15px] font-bold text-apc-red">
+            {errors.map((message) => (
+              <li key={message} className="flex items-start gap-1.5">
+                <Icon name="error" className="mt-0.5 text-[18px]" />
+                {message}
+              </li>
+            ))}
+          </ul>
+        </div>
       )}
     </div>
   )

@@ -153,8 +153,8 @@ describe('GET /admin/audit-logs', () => {
     expect(say('member.change_status', 'USER', 'a', { stage: 'scheduled' })).toBe('đã hẹn ngày đổi trạng thái của An')
     expect(say('member.change_status', 'USER', 'a', { stage: 'cancelled' })).toBe('đã bỏ lịch hẹn đổi trạng thái của An')
     expect(say('follow_up.update', 'USER', 'a', { step: 'marked' })).toBe('đã đánh dấu cần hỏi thăm An')
-    expect(say('contact.stop', 'CONTACT', 'c', { stop: true })).toBe('đã ghi Chi nhờ đừng liên hệ')
-    expect(say('contact.stop', 'CONTACT', 'c', { stop: false })).toBe('đã ghi Chi liên hệ lại được')
+    expect(say('contact.stop', 'CONTACT', 'c', { stop: true })).toBe('đã ghi Chi là Không liên hệ')
+    expect(say('contact.stop', 'CONTACT', 'c', { stop: false })).toBe('đã cho liên hệ lại với Chi')
     expect(say('website.publish', 'SITE_PAGE', 'home', {})).toBe('đã đưa bản mới của trang chủ lên web')
   })
 

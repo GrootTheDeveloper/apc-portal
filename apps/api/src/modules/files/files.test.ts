@@ -10,7 +10,7 @@ import { type AppConfig, loadConfig } from '../../config.js'
 import { db } from '../../db/client.js'
 import type { AuthUser } from '../auth/rbac.js'
 import { clamdScan, createScanner } from './scan.js'
-import { contentDisposition, rescanPendingFiles } from './service.js'
+import { contentDisposition, rescanPendingFiles, shrinkOriginals } from './service.js'
 import { createMemoryStorage } from './storage.js'
 
 // Test tích hợp với Postgres thật, kho tệp trong bộ nhớ (CI không có S3). clamd giả dựng bằng node:net.
@@ -282,6 +282,15 @@ describe('GET /public/files/:id và /portal/files/:id', () => {
     expect(codes[300]).toBe(429)
   }, 30_000)
 
+  it('ảnh thành viên trên trang dự án công khai cũng giới hạn lượt theo địa chỉ', async () => {
+    const codes: number[] = []
+    for (let index = 0; index < 301; index += 1) {
+      const url = '/public/projects/khong-co/members/khong-co/avatar'
+      codes.push((await main.app.inject({ method: 'GET', url, remoteAddress: '203.0.113.78' })).statusCode)
+    }
+    expect([codes[0], codes[299], codes[300]]).toEqual([404, 404, 429])
+  }, 30_000)
+
   it('ảnh đại diện (kể cả BOARD tải lên) luôn INTERNAL: public 404, portal 200 khi đã đăng nhập', async () => {
     const response = await upload(main, 'board', 'AVATAR', { name: 'me.jpg', type: 'image/jpeg', content: jpeg() })
     const { id } = response.json()
@@ -413,6 +422,14 @@ describe('Thu nhỏ ảnh', () => {
     }
   })
 
+  it('mã tệp lạ: 404 hoặc 422, không bao giờ 500; bấm hai lần ra hai tệp riêng', async () => {
+    const get = async (id: string) => (await main.app.inject({ method: 'GET', url: `/public/files/${id}` })).statusCode
+    expect([await get('khong-co'), await get('%00'), await get('a%20b')]).toEqual([404, 422, 422])
+    const send = () => upload(main, 'member', 'AVATAR', { name: 'me.jpg', type: 'image/jpeg', content: jpeg() })
+    const [first, second] = await Promise.all([send(), send()])
+    expect(first.json().id).not.toBe(second.json().id)
+  })
+
   it('ảnh hỏng: 422 có câu dễ hiểu, không lưu gì', async () => {
     const media = await fakeMedia(422, { error: 'invalid_image' })
     const testApp = await createTestApp({ MEDIA_URL: media.url })
@@ -458,6 +475,78 @@ describe('Thu nhỏ ảnh', () => {
     } finally {
       await testApp.app.close()
       await media.close()
+    }
+  })
+
+  it('thể lệ PDF và ảnh GIF không đi qua dịch vụ ảnh, lưu đúng từng byte', async () => {
+    const media = await fakeMedia(422, { error: 'invalid_image' })
+    const testApp = await createTestApp({ MEDIA_URL: media.url })
+    const files = [
+      { purpose: 'EVENT_RULES', name: 'the-le.pdf', type: 'application/pdf', content: Buffer.concat([Buffer.from('%PDF-1.7\n'), Buffer.alloc(64, 0x20)]) },
+      { purpose: 'FEED_IMAGE', name: 'dong.gif', type: 'image/gif', content: Buffer.concat([Buffer.from('GIF89a'), Buffer.alloc(64)]) },
+    ]
+    try {
+      for (const { purpose, ...file } of files) {
+        const response = await upload(testApp, 'manager', purpose, file)
+        expect(response.statusCode).toBe(201)
+        const stored = await db.storedFile.findUniqueOrThrow({ where: { id: response.json().id } })
+        expect(stored).toMatchObject({ mimeType: file.type, originalName: file.name, width: null })
+        expect(testApp.objects.get(stored.storageKey)?.equals(file.content)).toBe(true)
+      }
+      expect(media.received).toHaveLength(0)
+      expect((await upload(testApp, 'manager', 'EVENT_RULES', { name: 'a.jpg', type: 'image/jpeg', content: jpeg() })).statusCode).toBe(422)
+    } finally {
+      await testApp.app.close()
+      await media.close()
+    }
+  })
+
+  it('ảnh lưu nguyên bản lúc dịch vụ nghỉ được thu nhỏ lại, xóa bản gốc; ảnh không đọc được thì để yên', async () => {
+    const testApp = await createTestApp()
+    const media = await fakeMedia(200, threeSizes)
+    const broken = await fakeMedia(422, { error: 'invalid_image' })
+    const scanner = createScanner(testApp.config)
+    const context = { storage: testApp.storage, scanner }
+    const send = async (name: string) =>
+      (await upload(testApp, 'manager', 'CONTENT_IMAGE', { name, type: 'image/jpeg', content: jpeg() })).json().id as string
+    const stored = (id: string) => db.storedFile.findUniqueOrThrow({ where: { id } })
+    try {
+      const id = await send('goc.jpg')
+      const before = await stored(id)
+      await shrinkOriginals({ ...context, mediaUrl: `http://127.0.0.1:${await closedPort()}` }, silentLog, { batchSize: 1 })
+      expect(await stored(id)).toMatchObject({ storageKey: before.storageKey, mimeType: 'image/jpeg' })
+
+      await shrinkOriginals({ ...context, mediaUrl: media.url }, silentLog, { batchSize: 1 })
+      expect(await stored(id)).toMatchObject({ mimeType: 'image/webp', originalName: 'goc.webp', smallWidths: [480, 960] })
+      expect(testApp.objects.has(before.storageKey)).toBe(false)
+      expect((await testApp.app.inject({ method: 'GET', url: `/public/files/${id}?w=480` })).body).toBe('ban-480')
+
+      const bad = await send('hong.jpg')
+      await shrinkOriginals({ ...context, mediaUrl: broken.url }, silentLog, { batchSize: 1 })
+      expect(await stored(bad)).toMatchObject({ mimeType: 'image/jpeg', width: null })
+      // Lượt sau không gửi lại ảnh này.
+      await shrinkOriginals({ ...context, mediaUrl: broken.url }, silentLog, { batchSize: 1 })
+      expect(broken.received).toHaveLength(1)
+    } finally {
+      await testApp.app.close()
+      await media.close()
+      await broken.close()
+    }
+  })
+
+  it('nhiều lượt tải cùng lúc đều xong; tệp quá lớn không giữ mất chỗ', async () => {
+    const testApp = await createTestApp()
+    try {
+      const big = await Promise.all(
+        Array.from({ length: 5 }, () => upload(testApp, 'member', 'AVATAR', { name: 'to.jpg', type: 'image/jpeg', content: jpeg(20 * 1024 * 1024 + 1) })),
+      )
+      expect(big.map((response) => response.statusCode)).toEqual(Array(5).fill(422))
+      const small = await Promise.all(
+        Array.from({ length: 9 }, () => upload(testApp, 'member', 'AVATAR', { name: 'nho.jpg', type: 'image/jpeg', content: jpeg() })),
+      )
+      expect(small.map((response) => response.statusCode)).toEqual(Array(9).fill(201))
+    } finally {
+      await testApp.app.close()
     }
   })
 

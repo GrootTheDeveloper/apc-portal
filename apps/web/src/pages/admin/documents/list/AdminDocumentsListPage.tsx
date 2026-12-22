@@ -190,7 +190,7 @@ function DocumentRow({ document }: { document: DocumentItem }) {
   )
   return (
     <li className={`${ROW} hover:border-apc-blue`}>
-      <FileTile kind={fileKind(version?.mimeType)} />
+      <FileTile plain="bg-soft" kind={fileKind(version?.mimeType)} />
       <div className="min-w-0 flex-1">
         {/* Bấm đâu trên dòng cũng mở, trừ nút tải. */}
         <Link to={`/admin/documents/${document.id}`} className="font-extrabold underline decoration-[#b9c6d8] underline-offset-4 [overflow-wrap:anywhere] after:absolute after:inset-0">

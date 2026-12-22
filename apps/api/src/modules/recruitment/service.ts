@@ -20,6 +20,7 @@ import { interviewMessages } from '../email/templates.js'
 import { createAccount } from '../accounts/service.js'
 import { LOOKUP_NOT_FOUND, lookupInput } from '../lookup/input.js'
 import { createExport, type ExportsContext } from '../exports/service.js'
+import { lockInvite } from './invites.service.js'
 import { checkQuestionDepartments, DEFAULT_ROUND, findPreviousRound, lockRound, questionsToPublish, validateQuestionsUpdate } from './questions.service.js'
 import { applicationScope, sealAssessments, seesWholeRound } from './scope.js'
 import {
@@ -160,6 +161,10 @@ const roundListSelect = {
   clubYear: true,
   createdAt: true,
   updatedAt: true,
+  // Tab Báo kết quả đọc ba mốc này từ danh sách; thiếu thì không nhắn được cho bạn đã được nhận.
+  resultsBy: true,
+  replyDueAt: true,
+  firstMeetingAt: true,
   departments: roundDepartments,
 } satisfies Prisma.RecruitmentRoundSelect
 const roundSelect = {
@@ -173,9 +178,6 @@ const roundSelect = {
   interviewFrom: true,
   interviewTo: true,
   interviewMode: true,
-  resultsBy: true,
-  replyDueAt: true,
-  firstMeetingAt: true,
 } satisfies Prisma.RecruitmentRoundSelect
 /** Câu hỏi đang soạn, số nhập tay của cả đợt: chỉ Ban Chủ nhiệm đọc (docs/02 §8). */
 const boardRoundSelect = { ...roundSelect, questionsDraft: true, targetCount: true, importedStats: true } satisfies Prisma.RecruitmentRoundSelect
@@ -200,7 +202,7 @@ export async function listAdminRecruitmentRounds(user: AuthUser, rawQuery: unkno
       where,
       ...pageArgs(query),
       orderBy: [{ createdAt: 'desc' }, { id: 'desc' }],
-      select: { ...roundListSelect, ...(seesWholeRound(scope) ? { targetCount: true } : {}), _count: { select: { applications: { where: scope } } } },
+      select: { ...roundListSelect, ...(seesWholeRound(scope) ? { targetCount: true } : {}), ...(hasRole(user, 'BOARD') ? { importedStats: true } : {}), _count: { select: { applications: { where: scope } } } },
     }),
   ])
 
@@ -397,6 +399,14 @@ export async function updateRecruitmentRound(request: FastifyRequest, id: string
       },
       select: boardRoundSelect,
     })
+
+    // Hạn dời thì link mời chưa dùng cũng theo hạn mới; lời mời đã bỏ thì hết hạn từ lúc bỏ nên không sống lại.
+    if (moved('closesAt')) {
+      await tx.recruitmentInvite.updateMany({
+        where: { recruitmentRoundId: id, applicationId: null, OR: [{ expiresAt: round.closesAt }, { expiresAt: { gt: now } }] },
+        data: { expiresAt: updated.closesAt },
+      })
+    }
 
     await audit(
       request,
@@ -622,6 +632,10 @@ export async function submitApplication(
       if (!inRound) issues.unshift({ code: 'custom', path: ['desiredDepartmentId'], message: 'Bạn chọn một ban đang tuyển trong đợt này nhé.' })
       if (issues.length > 0) throw new ZodError(issues.map((issue) => ({ ...issue, input: undefined })))
 
+      const invite = await lockInvite(tx, round.id, input.inviteToken)
+      // Người mời chỉ quyết được cho ban mình mời: bạn ấy chọn ban khác thì đơn xét từ đầu như mọi đơn.
+      const invited = invite !== null && (invite.departmentId === null || invite.departmentId === desiredDepartmentId)
+
       const data = {
         profileCode: publicCode(12),
         idempotencyKey: idempotencyKey ?? null,
@@ -633,7 +647,8 @@ export async function submitApplication(
         cohort: input.cohort,
         desiredDepartmentId,
         answers: answers as Prisma.InputJsonValue,
-        status: 'NEW' as const,
+        status: invited ? ('INTERVIEW' as const) : ('NEW' as const),
+        source: invite ? ('INVITE' as const) : ('WEB' as const),
       }
 
       // Mỗi đợt một đơn cho một email và một MSSV (REC-05, BR-05). Đơn đã rút thì được nộp lại, dùng lại chính dòng đó.
@@ -649,6 +664,21 @@ export async function submitApplication(
       const { id, ...application } = withdrawn
         ? await tx.membershipApplication.findUniqueOrThrow({ where: { id: withdrawn.id }, select: { id: true, ...receiptSelect } })
         : await tx.membershipApplication.create({ data: { ...data, recruitmentRoundId: round.id }, select: { id: true, ...receiptSelect } })
+
+      if (invite) {
+        // Đơn nộp lại sau khi rút có thể còn gắn lời mời lần trước.
+        await tx.recruitmentInvite.updateMany({ where: { applicationId: id }, data: { applicationId: null, expiresAt: now } })
+        await tx.recruitmentInvite.update({ where: { id: invite.id }, data: { applicationId: id } })
+      }
+      if (invited) {
+        const step = { applicationId: id, reason: 'Được mời phỏng vấn thẳng', changedById: invite.createdById }
+        await tx.applicationStatusHistory.createMany({
+          data: [
+            { ...step, fromStatus: 'NEW', toStatus: 'REVIEWING', changedAt: new Date(now.getTime() + 1) },
+            { ...step, fromStatus: 'REVIEWING', toStatus: 'INTERVIEW', changedAt: new Date(now.getTime() + 2) },
+          ],
+        })
+      }
 
       await recordConsent(tx, { subjectType: 'APPLICATION', subjectId: id, purpose: 'RECRUITMENT_PROCESSING' })
       await enqueueEmail(tx, {
@@ -685,7 +715,6 @@ async function reopenWithdrawn(tx: Prisma.TransactionClient, id: string, data: P
     data: {
       ...data,
       submittedAt: now,
-      source: 'WEB',
       faculty: null,
       skills: null,
       experience: null,

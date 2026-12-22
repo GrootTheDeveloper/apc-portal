@@ -148,6 +148,7 @@ function ErrorState({ error, onRetry }: { error: ApiError; onRetry?: (() => void
   const retry = (label: string, variant: 'blue' | 'outline' | 'text') =>
     onRetry && (
       <Button type="button" variant={variant} onClick={onRetry}>
+        {variant === 'outline' && <Icon name="refresh" className="text-[20px]" />}
         {label}
       </Button>
     )

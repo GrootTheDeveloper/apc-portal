@@ -51,6 +51,13 @@ export function CodeInput({ value, onChange, label, look = 'small', split = fals
         autoFocus={autoFocus}
         value={value}
         onChange={(event) => onChange(event.target.value.replace(/\D/g, '').slice(0, 6))}
+        // Dán đủ một mã thì thay hẳn mã cũ, không nối vào sau.
+        onPaste={(event) => event.clipboardData.getData('text').replace(/\D/g, '').length >= 6 && event.currentTarget.select()}
+        // Con trỏ luôn ở cuối, khớp với ô đang sáng viền.
+        onSelect={({ currentTarget: input }) => {
+          const end = input.value.length
+          if (input.selectionStart === input.selectionEnd && input.selectionEnd !== end) input.setSelectionRange(end, end)
+        }}
         className="absolute inset-0 h-full w-full cursor-text rounded-xl bg-transparent text-[16px] text-transparent caret-transparent opacity-0"
       />
     </span>

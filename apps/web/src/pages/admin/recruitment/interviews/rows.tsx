@@ -70,7 +70,7 @@ export function UpcomingRow({ roundId, interview, showPlace, onSent, onFail, onR
       <div className="min-w-0 flex-1">
         <div className="flex items-start justify-between gap-2">
           <h3 className="min-w-0 pt-0.5 [overflow-wrap:anywhere]">
-            <Link to={openPath(roundId, interview)} className="font-extrabold hover:text-apc-blue hover:underline">
+            <Link to={openPath(roundId, interview)} className="tap font-extrabold hover:text-apc-blue hover:underline">
               {application.applicantName}
             </Link>{' '}
             <span className="font-normal text-muted">{capitalize(departmentLabel(application.desiredDepartment))}</span>

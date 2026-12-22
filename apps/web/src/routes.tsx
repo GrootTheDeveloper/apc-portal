@@ -4,6 +4,7 @@ import { RequireAuth } from './components/RequireAuth'
 import { PageTitle } from './components/Seo'
 import { RouteErrorBoundary } from './components/RouteErrorBoundary'
 import { RouteFocus } from './components/RouteFocus'
+import { RouteProgress } from './components/RouteProgress'
 import { AdminLayout } from './layouts/AdminLayout'
 import { AdminListShell } from './layouts/AdminListShell'
 import { PortalLayout } from './layouts/PortalLayout'
@@ -76,6 +77,7 @@ export const appRoutes: RouteObject[] = [
       <>
         <RootLayout />
         <RouteFocus />
+        <RouteProgress />
       </>
     ),
     // Lần mở đầu tiên chờ tải mã của trang thì để trống, như lúc chưa tải xong web.
@@ -85,6 +87,7 @@ export const appRoutes: RouteObject[] = [
     children: [
       { index: true, element: <HomePage /> },
       { path: 'about', lazy: () => import('./pages/about/AboutPage').then((m) => ({ Component: m.AboutPage })) },
+      { path: 'about/years', lazy: () => import('./pages/about/years/YearsPage').then((m) => ({ Component: m.YearsPage })) },
       { path: 'news', lazy: () => import('./pages/news/list/NewsListPage').then((m) => ({ Component: m.NewsListPage })) },
       { path: 'news/:slug', lazy: () => import('./pages/news/detail/NewsDetailPage').then((m) => ({ Component: m.NewsDetailPage })) },
       // Hai địa chỉ tra cứu cũ đã nằm trong email gửi trước đây. Route tĩnh khai báo trước route động (Sitemap §15.1).
@@ -182,6 +185,7 @@ export const appRoutes: RouteObject[] = [
         ),
         children: [
           ...modalRoutes(ADMIN_MENU.flatMap((group) => group.items), '/admin'),
+          { path: 'organization/profile', element: <Navigate to="/admin/website/settings" replace /> },
           // Xem thử các khối dùng chung, chỉ có ở bản phát triển.
           ...(import.meta.env.DEV ? [{ path: 'ui', lazy: () => import('./pages/admin/ui/BlocksPage').then((m) => ({ Component: m.BlocksPage })) }] : []),
           { path: '*', element: <NotFound compact home="/admin" /> },
@@ -201,8 +205,10 @@ export function isAppPath(pathname: string): boolean {
 
 /** Tải sẵn mã của trang sắp mở (rê chuột vào link), để bấm là có ngay. */
 export function preloadPage(pathname: string) {
+  // Trình duyệt nhớ cả lần tải hỏng, nên đang mất mạng thì đừng tải trước.
+  if (!navigator.onLine) return
   for (const { route } of matchRoutes(appRoutes, pathname) ?? []) {
-    // Tải hỏng thì thôi: lúc bấm thật router tải lại và tự báo lỗi.
+    // Tải hỏng thì thôi: lúc bấm thật, RouteErrorBoundary lo tải lại trang.
     if (typeof route.lazy === 'function') route.lazy().catch(() => {})
   }
 }

@@ -39,6 +39,10 @@ const PHRASES: Record<AuditActionName, string> = {
   'application.withdraw': 'đã rút đơn của {name}|một bạn',
   'application.correct_result': 'đã sửa kết quả đã báo của {name}|một bạn',
   'application.offer_reply': 'đã ghi hộ trả lời lời mời của {name}|một bạn',
+  'application.import': 'đã nhập đơn từ tệp vào đợt {name}|tuyển',
+  'application.import_cleanup': 'đã xóa biểu mẫu và tệp ở ngoài của đợt {name}|tuyển',
+  'recruitment.invite': 'đã mời {name}|một bạn| vào phỏng vấn',
+  'recruitment.invite_cancel': 'đã bỏ lời mời phỏng vấn của {name}|một bạn',
   'interview.schedule': 'đã cập nhật lịch phỏng vấn của {name}|một bạn',
   'interview.assess': 'đã ghi phiếu phỏng vấn của {name}|một bạn',
   'application.reply': 'đã ghi trả lời lời mời của {name}|một bạn',
@@ -55,7 +59,7 @@ const PHRASES: Record<AuditActionName, string> = {
   'contact.create': 'đã thêm liên hệ {name}|mới',
   'contact.update': 'đã sửa liên hệ của {name}|một người',
   'contact.invite': 'đã mời {name}|một người| nộp đơn',
-  'contact.stop': 'đã ghi {name}|một người| nhờ đừng liên hệ',
+  'contact.stop': 'đã ghi {name}|một người| là Không liên hệ',
   'contact.merge': 'đã gộp một hồ sơ trùng vào {name}|liên hệ khác',
   'contact.split': 'đã tách lại hồ sơ đã gộp vào {name}|liên hệ khác',
   'contact.not_same': 'đã ghi {name}|một người| và một hồ sơ gần giống là hai người',
@@ -85,6 +89,9 @@ const PHRASES: Record<AuditActionName, string> = {
   'project.publish': 'đã đưa dự án {name}|| lên web',
   'project.unpublish': 'đã gỡ dự án {name}|| khỏi web',
   'project.archive': 'đã cất dự án {name}|',
+  'project.reorder': 'đã đổi thứ tự dự án trên web',
+  'project.update_members': 'đã sửa người làm dự án {name}|',
+  'project.update_operations': 'đã sửa kho mã và nơi chạy của dự án {name}|',
   'feed_post.create': 'đã đăng một tin trên Bảng tin',
   'feed_post.update': 'đã sửa một tin trên Bảng tin',
   'feed_post.hide': 'đã ẩn một tin trên Bảng tin',
@@ -242,6 +249,8 @@ export async function resolveNames(rows: LogRow[], board: boolean): Promise<Name
     load('RecruitmentRound', true, async (ids) => titles(await db.recruitmentRound.findMany({ ...byId(ids), select: titleOf }))),
     load('APPLICATION', true, async (ids) =>
       (await db.membershipApplication.findMany({ ...byId(ids), select: { id: true, applicantName: true } })).map((item) => [item.id, item.applicantName])),
+    load('RECRUITMENT_INVITE', true, async (ids) =>
+      (await db.recruitmentInvite.findMany({ ...byId(ids), select: { id: true, fullName: true } })).map((item) => [item.id, item.fullName])),
     load('CONTACT', true, async (ids) =>
       (await db.contact.findMany({ ...byId(ids), select: { id: true, fullName: true, user: { select: { fullName: true } } } })).map((item) => [item.id, item.user?.fullName ?? item.fullName])),
     load('EVENT_REGISTRATION', true, async (ids) =>
@@ -250,6 +259,7 @@ export async function resolveNames(rows: LogRow[], board: boolean): Promise<Name
   ])
   for (const id of wanted.get('CLUB_YEAR') ?? []) if (/^\d{4}$/.test(id)) names.set(keyOf('CLUB_YEAR', id), `${id}-${Number(id) + 1}`)
   for (const [key, page] of Object.entries(SITE_PAGES)) names.set(keyOf('SITE_PAGE', key), page.title.replace(/^Trang /, ''))
+  names.set(keyOf('SITE_PAGE', 'settings'), 'Thiết lập')
   return names
 }
 
@@ -292,8 +302,8 @@ export function summarize(row: LogRow, names: Names): string {
   } else if (row.action === 'system.restore' && meta.result === 'failure') phrase = 'đã ghi một lần thử khôi phục không thành công'
   else if (row.action === 'member.change_status' && meta.stage) phrase = phrase.replace('đã đổi', meta.stage === 'cancelled' ? 'đã bỏ lịch hẹn đổi' : 'đã hẹn ngày đổi')
   else if (row.action === 'follow_up.update' && meta.step === 'marked') phrase = phrase.replace('đã ghi lượt hỏi thăm', 'đã đánh dấu cần hỏi thăm')
-  else if (row.action === 'contact.stop' && meta.stop === false) phrase = phrase.replace('nhờ đừng liên hệ', 'liên hệ lại được')
   else if (row.action === 'event.checkin' && meta.finalized === true) phrase = phrase.replace('đã điểm danh ở', 'đã chốt điểm danh')
+  else if (row.action === 'contact.stop' && meta.stop === false) phrase = `đã cho liên hệ lại với ${targetName ?? 'một người'}`
   else if (row.action === 'post.update' && meta.draft === true) phrase = phrase.replace('đã sửa bài', 'đã sửa bản nháp')
 
   return row.result === 'FAILURE' && row.action !== 'auth.denied' ? `${phrase.replace(/^đã /, 'thử ')} nhưng không được` : phrase

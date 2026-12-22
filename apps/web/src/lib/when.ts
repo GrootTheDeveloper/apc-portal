@@ -1,15 +1,10 @@
-import { formatDayMonth, formatTime, vnParts } from './format'
+import { formatDayMonth, formatTime, vnParts, weekdayName } from './format'
 import { daysUntil } from './vnTime'
 
 // Ngày giờ viết như lời nói, theo lịch Việt Nam: "18:30 tối nay", "tối mai", "thứ Hai 28/12".
 
-const WEEKDAYS = ['chủ nhật', 'thứ Hai', 'thứ Ba', 'thứ Tư', 'thứ Năm', 'thứ Sáu', 'thứ Bảy'] as const
-
-/** "thứ Sáu" */
-export function weekday(value: string | Date): string {
-  const { year, month, day } = vnParts(value)
-  return WEEKDAYS[new Date(Date.UTC(year, month - 1, day)).getUTCDay()]!
-}
+/** "thứ Sáu", "chủ nhật": viết giữa câu, giống lib/vnTime của API. Đứng đầu thì dùng `weekdayName`. */
+export const weekday = (value: string | Date) => weekdayName(value).replace('Chủ Nhật', 'chủ nhật').replace('Thứ', 'thứ')
 
 /** "28/12" */
 export function dayMonth(value: string | Date): string {
@@ -23,7 +18,7 @@ export const weekdayDate = (value: string | Date) => `${weekday(value)} ${dayMon
 /** "thứ Sáu 08/01", ngày tháng đủ hai chữ số như trong thư và trên giấy hẹn */
 export const formatDay = (value: string | Date) => `${weekday(value)} ${formatDayMonth(value)}`
 
-const partOfDay = (hour: number) => (hour < 11 ? 'sáng' : hour < 13 ? 'trưa' : hour < 18 ? 'chiều' : 'tối')
+export const partOfDay = (hour: number) => (hour < 11 ? 'sáng' : hour < 13 ? 'trưa' : hour < 18 ? 'chiều' : 'tối')
 
 /** "tối nay", "sáng mai", xa hơn thì "thứ Sáu 25/12". */
 export function dayLabel(value: string | Date, now: Date = new Date()): string {

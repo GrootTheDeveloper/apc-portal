@@ -1,5 +1,5 @@
 import { ConfirmDialog } from '../../../../components/ConfirmDialog'
-import { api } from '../../../../lib/api'
+import { api, ApiError } from '../../../../lib/api'
 import { countView } from '../attendanceState'
 import type { AttendanceData, AttendanceRow } from '../types'
 
@@ -7,6 +7,8 @@ type FinalizeProps = {
   eventId: string
   event: AttendanceData['event']
   rows: AttendanceRow[]
+  /** số lượt bấm còn đang gửi */
+  pending: number
   onClose: () => void
   /** thôi chốt, xem lại các bạn chưa tới */
   onReview: () => void
@@ -15,7 +17,7 @@ type FinalizeProps = {
 }
 
 /** Hỏi lại trước khi chốt: bao nhiêu bạn có mặt, có phép, và ai sẽ bị ghi vắng. */
-export function FinalizeDialog({ eventId, event, rows, onClose, onReview, onDone, onReload }: FinalizeProps) {
+export function FinalizeDialog({ eventId, event, rows, pending, onClose, onReview, onDone, onReload }: FinalizeProps) {
   const present = rows.filter((row) => row.attendanceStatus === 'PRESENT')
   const members = present.filter((row) => row.kind === 'MEMBER').length
   const absent = event.noSeat ? countView('absent', rows) : countView('waiting', rows)
@@ -53,6 +55,8 @@ export function FinalizeDialog({ eventId, event, rows, onClose, onReview, onDone
         </>
       }
       onConfirm={async () => {
+        // Chốt trước khi lượt vừa bấm tới nơi thì bạn ấy bị ghi vắng.
+        if (pending > 0) throw new ApiError(0, 'pending', `Còn ${pending} lượt điểm danh đang gửi. Bạn chờ vài giây rồi bấm lại nhé.`)
         await api(`/admin/events/${eventId}/attendance/finalize`, { method: 'POST' })
         onDone()
       }}

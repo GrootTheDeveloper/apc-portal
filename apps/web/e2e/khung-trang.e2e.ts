@@ -41,7 +41,8 @@ test('chân trang chỉ còn một link xem lại đơn và vé, dẫn tới tra
 
 test('thành viên: menu dưới tên trên máy tính, trang Tôi trên điện thoại', async ({ page }) => {
   await loginAsUser(page, 'member.a')
-  await page.waitForURL(/\/portal/)
+  // /portal còn chuyển tiếp sang Bảng tin; mở menu trước lúc đó thì tiêu điểm về tiêu đề trang mới và menu tự đóng.
+  await page.waitForURL(/\/portal\/feed$/)
   // Người không có vai quản trị thì không thấy nút chuyển khu.
   await expect(page.getByRole('group', { name: 'Chuyển khu' })).toHaveCount(0)
   const account = page.locator('.account-menu')
@@ -173,8 +174,8 @@ test('đổi ảnh đại diện xong thì ảnh trên thanh đầu đổi theo,
 
 test('đăng xuất: còn phần chưa lưu thì hỏi trước, máy chủ lỗi thì ở lại và báo', async ({ page }) => {
   await loginAsAdmin(page, 'board')
-  await page.goto('/admin/organization/profile')
-  const mission = page.getByLabel('Sứ mệnh')
+  await page.goto('/admin/content/posts/new')
+  const mission = page.getByLabel('Tiêu đề').first()
   await mission.fill('Đang gõ dở')
   const account = page.locator('.account-menu')
   const logout = async () => {

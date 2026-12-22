@@ -582,7 +582,7 @@ describe('POST /portal/events/:id/registrations/cancel', () => {
     const event = await createEventFixture({ suffix: 'cancel-none', audience: 'CLUB' })
     const first = await postCancel('memberA', event.id)
     expect(first.statusCode).toBe(409)
-    expect(first.json().message).toContain('chưa đăng ký')
+    expect(first.json().message).toContain('chưa giữ chỗ')
 
     expect((await postRegister('memberA', event.id)).statusCode).toBe(201)
     expect((await postCancel('memberA', event.id)).statusCode).toBe(200)

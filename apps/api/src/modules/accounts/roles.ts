@@ -6,7 +6,7 @@ import { conflict, forbidden, notFound } from '../../lib/errors.js'
 import { AUDIT_ACTIONS, audit, AuditCategory, type AuditRequestLike, AuditResult } from '../audit/service.js'
 import { fieldError } from '../auth/password-policy.js'
 import { type AuthUser, hasRole } from '../auth/rbac.js'
-import { assertPrivilegedMinimum, effectiveRoleWindow, lockPrivilegedRoles, ROLE_LABEL } from './privileged.js'
+import { activeRoleWhere, assertPrivilegedMinimum, effectiveRoleWindow, lockPrivilegedRoles, ROLE_LABEL } from './privileged.js'
 import { listExpiringRoles } from './roleExpiry.js'
 import { listActiveDepartments, reasonSchema, revokeAllSessions } from './service.js'
 
@@ -400,6 +400,9 @@ export async function executeDecisionInTx(tx: Tx, actor: Actor, decisionId: stri
     await recordDenied(actor, decision.userId, message, { rule: 'DUAL', decisionId })
     throw forbidden(message)
   }
+  // Người gửi đã bị gỡ khỏi Ban Chủ nhiệm hoặc bị khóa thì yêu cầu của họ không còn giá trị.
+  const decidedByBoard = await tx.userRole.count({ where: { userId: decision.decidedById, role: 'BOARD', user: { status: 'ACTIVE' }, ...activeRoleWhere(now) } })
+  if (decidedByBoard === 0) throw conflict('Người gửi yêu cầu không còn trong Ban Chủ nhiệm. Bạn nhờ Ban Chủ nhiệm rút lại rồi gửi yêu cầu mới nhé.')
   const claimed = await tx.roleDecision.updateMany({
     where: { id: decision.id, status: 'PENDING' },
     data: { status: 'EXECUTED', executedById: actorId(actor), executedAt: now },
