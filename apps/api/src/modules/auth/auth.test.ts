@@ -6,13 +6,14 @@ import { buildApp } from '../../app.js'
 import { loadConfig } from '../../config.js'
 import { db } from '../../db/client.js'
 import { hashPassword } from '../../lib/password.js'
-import { hashToken, SESSION_COOKIE, SESSION_IDLE_MS } from './session.js'
+import { hashToken, SESSION_COOKIE, SESSION_IDLE_MS, SESSION_MAX_MS } from './session.js'
 
 // Test tích hợp với Postgres thật: tự tạo tài khoản bằng db + hashPassword, không chờ dữ liệu mẫu D1.
 const config = loadConfig({ NODE_ENV: 'test' })
 const app = buildApp(config)
 const ORIGIN = config.WEB_URL
 const PASSWORD = 'mat-khau-test-du-15-ky-tu'
+const GENERIC = 'Email hoặc mật khẩu chưa khớp, bạn kiểm tra lại nhé. Nếu dùng mật khẩu tạm, bạn chép rồi dán nguyên từ tin nhắn Zalo.'
 const tag = randomUUID().slice(0, 8)
 const createdUserIds: string[] = []
 let passwordHash: string
@@ -65,6 +66,7 @@ beforeAll(async () => {
 })
 
 afterAll(async () => {
+  await db.auditLog.deleteMany({ where: { targetId: { in: createdUserIds } } })
   await db.userRole.deleteMany({ where: { userId: { in: createdUserIds } } })
   await db.session.deleteMany({ where: { userId: { in: createdUserIds } } })
   await db.user.deleteMany({ where: { id: { in: createdUserIds } } })
@@ -105,7 +107,7 @@ describe('POST /auth/login', () => {
     const unknownUser = await login(`khong-ton-tai-${tag}`, PASSWORD)
 
     expect(wrongPassword.statusCode).toBe(401)
-    expect(wrongPassword.json()).toEqual({ error: 'unauthenticated', message: 'Sai tên đăng nhập hoặc mật khẩu.' })
+    expect(wrongPassword.json()).toEqual({ error: 'unauthenticated', message: GENERIC })
     expect(unknownUser.body).toBe(wrongPassword.body)
     expect(sessionToken(wrongPassword)).toBeUndefined()
   })
@@ -118,7 +120,7 @@ describe('POST /auth/login', () => {
     // Đúng mật khẩu vẫn bị chặn trong thời gian chờ, và trả lời y hệt sai mật khẩu (SEC-08).
     const blocked = await login(user.username, PASSWORD)
     expect(blocked.statusCode).toBe(401)
-    expect(blocked.json()).toEqual({ error: 'unauthenticated', message: 'Sai tên đăng nhập hoặc mật khẩu.' })
+    expect(blocked.json()).toEqual({ error: 'unauthenticated', message: GENERIC })
     expect(sessionToken(blocked)).toBeUndefined()
 
     const locked = await db.user.findUniqueOrThrow({ where: { id: user.id } })
@@ -135,7 +137,7 @@ describe('POST /auth/login', () => {
       const user = await createUser(status.toLowerCase(), { status })
       const response = await login(user.username, PASSWORD)
       expect(response.statusCode).toBe(401)
-      expect(response.json().message).toBe('Sai tên đăng nhập hoặc mật khẩu.')
+      expect(response.json().message).toBe(GENERIC)
     }
   })
 
@@ -143,7 +145,43 @@ describe('POST /auth/login', () => {
     const user = await createUser('expired', { status: 'PENDING_ACTIVATION', temporaryExpired: true })
     const response = await login(user.username, PASSWORD)
     expect(response.statusCode).toBe(401)
-    expect(response.json().message).toContain('Liên hệ Ban Chủ nhiệm')
+    expect(response.json().error).toBe('temporary_password_expired')
+    expect(sessionToken(response)).toBeUndefined()
+    // Chỉ người có đúng mật khẩu tạm mới biết nó đã hết hạn.
+    expect((await login(user.username, 'mat-khau-sai-hoan-toan')).json()).toEqual({ error: 'unauthenticated', message: GENERIC })
+  })
+
+  it('signs in with the email in any letter case, and answers an unknown email like a wrong password', async () => {
+    const user = await createUser('email')
+    const response = await login(`  ${user.email.toUpperCase()} `, PASSWORD)
+    expect(response.statusCode).toBe(200)
+    expect(response.json()).toMatchObject({ id: user.id, email: user.email, departmentName: null, avatarUrl: null, privilegedRole: null })
+
+    const wrong = await login(user.email, 'mat-khau-sai-hoan-toan')
+    const unknown = await login(`khong-co-${tag}@test.local`, PASSWORD)
+    expect(wrong.statusCode).toBe(401)
+    expect(unknown.statusCode).toBe(401)
+    expect(unknown.body).toBe(wrong.body)
+  })
+
+  it('records successful and failed logins and logouts, without what was typed', async () => {
+    const user = await createUser('audit')
+    const typed = `go-nham-mat-khau-${tag}@test.local`
+    const ip = nextIp()
+    await login(typed, PASSWORD, { ip })
+    await login(user.email, 'mat-khau-sai-hoan-toan')
+    const token = sessionToken(await login(user.email, PASSWORD)) ?? ''
+    await app.inject({ method: 'POST', url: '/auth/logout', cookies: { [SESSION_COOKIE]: token }, headers: { origin: ORIGIN } })
+
+    const logs = await db.auditLog.findMany({ where: { targetId: user.id }, orderBy: { createdAt: 'asc' } })
+    expect(logs.map((log) => [log.action, log.result, log.actorId])).toEqual([
+      ['auth.login', 'FAILURE', null],
+      ['auth.login', 'SUCCESS', user.id],
+      ['auth.logout', 'SUCCESS', user.id],
+    ])
+    const unknown = await db.auditLog.findFirstOrThrow({ where: { action: 'auth.login', targetId: null, ipAddress: ip }, orderBy: { createdAt: 'desc' } })
+    expect(unknown).toMatchObject({ result: 'FAILURE', category: 'SECURITY' })
+    expect(JSON.stringify([...logs, unknown])).not.toContain(typed)
   })
 
   it('rejects requests without the web Origin (CSRF) and invalid bodies', async () => {
@@ -253,6 +291,16 @@ describe('GET /auth/me', () => {
     const response = await me(token)
     expect(response.statusCode).toBe(401)
     expect(response.json().error).toBe('unauthenticated')
+  })
+
+  it('ends a session after 7 days even when it is still in use', async () => {
+    const user = await createUser('absolute')
+    const token = sessionToken(await login(user.username, PASSWORD))
+    const age = (ms: number) => db.session.updateMany({ where: { userId: user.id }, data: { createdAt: new Date(Date.now() - ms) } })
+    await age(SESSION_MAX_MS - 60_000)
+    expect((await me(token)).statusCode).toBe(200)
+    await age(SESSION_MAX_MS + 60_000)
+    expect((await me(token)).statusCode).toBe(401)
   })
 
   it('rejects an existing session as soon as the account is locked, and revokes it', async () => {

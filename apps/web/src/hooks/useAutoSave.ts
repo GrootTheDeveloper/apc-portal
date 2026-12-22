@@ -1,0 +1,78 @@
+import { useEffect, useRef, useState } from 'react'
+
+import { ApiError } from '../lib/api'
+import { useUnsaved } from './useUnsaved'
+
+export type AutoSave = {
+  /** lần lưu gần nhất kể từ khi mở trang */
+  savedAt: Date | null
+  saving: boolean
+  /** còn thay đổi chưa lưu */
+  dirty: boolean
+  error: ApiError | null
+  /** lưu ngay phần còn lại, không lưu được thì ném lỗi; gọi trước khi đưa ra ngoài */
+  flush: () => Promise<void>
+}
+
+/**
+ * Tự lưu nháp của trang soạn: ngừng sửa 1 giây thì lưu, mỗi lúc chỉ một lần gửi, đang gửi mà sửa tiếp thì lưu thêm lần nữa.
+ * Người khác vừa sửa (409) thì dừng hẳn, chờ tải lại trang. Rời trang khi chưa kịp lưu thì hộp hỏi có nút Lưu nháp.
+ *   const save = useAutoSave(form, async (value) => {
+ *     const saved = await api<Post>(`/admin/content/posts/${id}`, { method: 'PATCH', body: { ...value, updatedAt: updatedAt.current } })
+ *     updatedAt.current = saved.updatedAt
+ *   }, form.title !== '')
+ * `value` lúc mở trang coi như đã lưu. `ready` là false khi chưa đủ ô bắt buộc để lưu.
+ */
+export function useAutoSave<T>(value: T, save: (value: T) => Promise<unknown>, ready = true): AutoSave {
+  const key = JSON.stringify(value)
+  const [saved, setSaved] = useState<{ key: string; at: Date | null }>({ key, at: null })
+  const [saving, setSaving] = useState(false)
+  const [error, setError] = useState<ApiError | null>(null)
+  const latest = useRef({ value, key, save })
+  useEffect(() => {
+    latest.current = { value, key, save }
+  })
+  const savedKey = useRef(key)
+  const running = useRef<Promise<void> | null>(null)
+
+  async function run() {
+    setSaving(true)
+    setError(null)
+    try {
+      while (latest.current.key !== savedKey.current) {
+        const current = latest.current
+        await current.save(current.value)
+        savedKey.current = current.key
+        setSaved({ key: current.key, at: new Date() })
+      }
+    } catch (caught) {
+      const failure = caught instanceof ApiError ? caught : new ApiError(0, 'unknown', 'Tụi mình chưa lưu được. Bạn thử lại giúp nhé.')
+      setError(failure)
+      throw failure
+    } finally {
+      setSaving(false)
+    }
+  }
+  function flush() {
+    running.current ??= run().finally(() => {
+      running.current = null
+    })
+    return running.current
+  }
+
+  const dirty = key !== saved.key
+  const stale = error?.status === 409
+  const flushRef = useRef(flush)
+  useEffect(() => {
+    flushRef.current = flush
+  })
+  useEffect(() => {
+    if (!dirty || !ready || stale) return
+    // Lỗi đã nằm ở `error`; sửa tiếp hoặc bấm Thử lại thì lưu lại.
+    const timer = setTimeout(() => void flushRef.current().catch(() => {}), 1000)
+    return () => clearTimeout(timer)
+  }, [dirty, key, ready, stale])
+
+  useUnsaved(dirty, ready && !stale ? flush : undefined)
+  return { savedAt: saved.at, saving, dirty, error, flush }
+}

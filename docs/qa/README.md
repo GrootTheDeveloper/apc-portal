@@ -6,7 +6,7 @@
 - Chạy ứng dụng: pnpm dev
 
 ## 2. Bảng tài khoản mẫu
-Dữ liệu mẫu tạo bởi seed (D1). Đăng nhập bằng **tên đăng nhập**, không dùng email. Mật khẩu chung của mọi tài khoản là giá trị `SEED_PASSWORD` trong file `.env` ở gốc repo.
+Dữ liệu mẫu tạo bởi seed (D1). Đăng nhập bằng **email** dạng `<tên đăng nhập>@example.com`, ví dụ `member.a@example.com`; gõ tên đăng nhập trong bảng cũng được. Mật khẩu chung của mọi tài khoản là giá trị `SEED_PASSWORD` trong file `.env` ở gốc repo.
 
 | Tên đăng nhập | Vai trò | Trạng thái | Ban | Ghi chú |
 | --- | --- | --- | --- | --- |

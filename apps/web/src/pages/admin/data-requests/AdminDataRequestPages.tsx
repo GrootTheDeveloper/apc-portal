@@ -11,9 +11,9 @@ import { inputClass, labelClass } from '../../../components/formClass'
 import { Seo } from '../../../components/Seo'
 import { useApi } from '../../../hooks/useApi'
 import { useAuth } from '../../../hooks/useAuth'
+import { useUnsaved } from '../../../hooks/useUnsaved'
 import { api } from '../../../lib/api'
 import type { AdminDataRequest } from '../../../lib/dataRequests'
-import { useDirtyFormWarning } from '../content/projectTypes'
 
 /** PAGE-MGT-DATA-01 — yêu cầu dữ liệu của mọi thành viên (chỉ BOARD). */
 export function AdminDataRequestListPage() {
@@ -47,35 +47,36 @@ function Detail({ request, path, onChanged }: { request: AdminDataRequest; path:
   const { user } = useAuth()
   const [action, setAction] = useState<Action | null>(null)
   const [result, setResult] = useState('')
-  useDirtyFormWarning(result !== '')
+  useUnsaved(result !== '')
   const { requester, type, status, updatedAt } = request
-  const own = requester.id === user?.id
+  const name = requester?.fullName ?? 'Người ngoài CLB'
+  const own = !!requester && requester.id === user?.id
 
   const dialogs: Record<Action, { title: string; description: string; confirmLabel: string; danger?: boolean }> = {
     start: {
       title: 'Nhận xử lý yêu cầu?',
-      description: `Yêu cầu của ${requester.fullName} chuyển sang Đang xử lý. Xác minh đúng người gửi trước khi thực hiện.`,
+      description: `Yêu cầu của ${name} chuyển sang Đang xử lý. Xác minh đúng người gửi trước khi thực hiện.`,
       confirmLabel: 'Nhận xử lý',
     },
     complete: {
       title: 'Hoàn thành yêu cầu?',
-      description: `${requester.fullName} sẽ thấy kết quả bạn vừa ghi. Không chuyển lại trạng thái được.`,
+      description: `${name} sẽ thấy kết quả bạn vừa ghi. Không chuyển lại trạng thái được.`,
       confirmLabel: 'Hoàn thành',
     },
     export: {
       title: 'Tạo file xuất?',
-      description: `Tạo file dữ liệu cá nhân của ${requester.fullName} theo phạm vi đã yêu cầu. Chỉ người này tải được, trong 24 giờ. Yêu cầu chuyển sang Hoàn thành.`,
+      description: `Tạo file dữ liệu cá nhân của ${name} theo phạm vi đã yêu cầu. Chỉ người này tải được, trong 24 giờ. Yêu cầu chuyển sang Hoàn thành.`,
       confirmLabel: 'Tạo file',
     },
     anonymize: {
       title: 'Ẩn danh hồ sơ?',
-      description: `Xóa vĩnh viễn ảnh đại diện, email liên hệ, số điện thoại, kỹ năng, lĩnh vực quan tâm của ${requester.fullName} và thu hồi mọi đồng ý công khai. Họ tên, MSSV, lịch sử hoạt động giữ lại. Không hoàn tác được.`,
+      description: `Xóa vĩnh viễn ảnh đại diện, email liên hệ, số điện thoại, kỹ năng, lĩnh vực quan tâm của ${name} và thu hồi mọi đồng ý công khai. Họ tên, MSSV, lịch sử hoạt động giữ lại. Không hoàn tác được.`,
       confirmLabel: 'Ẩn danh hồ sơ',
       danger: true,
     },
     reject: {
       title: 'Từ chối yêu cầu?',
-      description: `${requester.fullName} sẽ thấy lý do từ chối. Không chuyển lại trạng thái được.`,
+      description: `${name} sẽ thấy lý do từ chối. Không chuyển lại trạng thái được.`,
       confirmLabel: 'Từ chối',
       danger: true,
     },
@@ -134,10 +135,10 @@ function Detail({ request, path, onChanged }: { request: AdminDataRequest; path:
         </>}
         filters={<>
         <DataRequestBadge status={status} admin />
-        <h1 className="admin-title"><Link className="hover:underline" to={`/admin/members/${requester.id}`}>
-          {requester.fullName}
+        <h1 className="admin-title">{requester ? <Link className="hover:underline" to={`/admin/members/${requester.id}`}>
+          {name}
           {requester.studentId && ` · ${requester.studentId}`}
-        </Link></h1>
+        </Link> : name}</h1>
         {request.handledBy && <span className="text-muted">Người xử lý: {request.handledBy.fullName}</span>}
         </>}
       >

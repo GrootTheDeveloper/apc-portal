@@ -2,7 +2,8 @@ import type { FastifyInstance } from 'fastify'
 
 import { pageQuery } from '../../lib/pagination.js'
 import { currentUser, requireAuth } from '../auth/rbac.js'
-import { getDirectoryMember, listDirectoryMembers, listPopularSkills } from './directory.js'
+import { getDirectoryFilters, getDirectoryMember, listDirectoryMembers } from './directory.js'
+import { getHome, saveOnboarding } from './home.js'
 import { getActivity, getProfile, getRoles, updateProfile, updateProfileSchema } from './service.js'
 
 export async function portalRoutes(app: FastifyInstance) {
@@ -16,6 +17,10 @@ export async function portalRoutes(app: FastifyInstance) {
     const input = updateProfileSchema.parse(request.body)
     return updateProfile(user.id, input)
   })
+
+  /** Các thẻ quanh Bảng tin: việc của mình, sự kiện sắp tới, thành viên mới, bước đầu cho người mới. */
+  app.get('/portal/me/home', { preHandler: requireAuth }, (request) => getHome(currentUser(request)))
+  app.post('/portal/me/onboarding', { preHandler: requireAuth }, (request) => saveOnboarding(currentUser(request), request.body))
 
   app.get('/portal/me/roles', { preHandler: requireAuth }, async (request) => {
     const user = currentUser(request)
@@ -33,7 +38,7 @@ export async function portalRoutes(app: FastifyInstance) {
   })
 
   // Khai báo trước /portal/members/:id để "skills" không bị hiểu là mã thành viên
-  app.get('/portal/members/skills', { preHandler: requireAuth }, async () => listPopularSkills())
+  app.get('/portal/members/skills', { preHandler: requireAuth }, async () => getDirectoryFilters())
 
   app.get('/portal/members/:id', { preHandler: requireAuth }, async (request) => {
     return getDirectoryMember(request.params)

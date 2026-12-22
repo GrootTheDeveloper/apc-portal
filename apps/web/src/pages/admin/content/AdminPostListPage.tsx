@@ -79,7 +79,7 @@ export function AdminPostListPage() {
   if (scope) query.set('scope', scope)
   if (category) query.set('category', category)
   if (departmentId) query.set('departmentId', departmentId)
-  const posts = useApi<Page<AdminPostRow>>(`/admin/content/posts?${query}`)
+  const posts = useApi<Page<AdminPostRow>>(`/admin/content/posts?${query}`, undefined, { keepPrevious: true })
 
   function update(changes: Record<string, string>) {
     const next = new URLSearchParams(searchParams)
@@ -146,6 +146,7 @@ export function AdminPostListPage() {
         <AsyncState
           loading={posts.loading}
           error={posts.error}
+          refreshing={posts.refreshing}
           empty={items.length === 0}
           emptyText={filtered ? 'Không có bài viết khớp bộ lọc.' : 'Chưa có bài viết nào.'}
           onRetry={posts.reload}

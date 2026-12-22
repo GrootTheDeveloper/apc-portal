@@ -47,7 +47,7 @@ export function AuditLogsListPage() {
     [incidentMode, access, filters],
   )
   const path = incidentMode ? (access ? '/admin/audit-logs/search' : null) : `/admin/audit-logs?${new URLSearchParams(filters)}`
-  const logs = useApi<Page<AuditLogItem>>(path, options)
+  const logs = useApi<Page<AuditLogItem>>(path, options, { keepPrevious: true })
   const items = logs.data?.items ?? []
   const issues = fieldErrors(logs.error)
   const incidentError = incidentMode ? (issues.incidentId ?? issues.reason)?.[0] : undefined
@@ -143,6 +143,7 @@ export function AuditLogsListPage() {
           <AsyncState
               loading={logs.loading}
               error={logs.error}
+              refreshing={logs.refreshing}
               empty={items.length === 0}
               emptyText={filtered ? 'Không có dòng nhật ký nào khớp bộ lọc.' : `Chưa có dòng nhật ký nào trong ${DEFAULT_DAYS} ngày qua.`}
               emptyAction={filtered ? <Button type="button" variant="outline" onClick={clear}>Xóa bộ lọc</Button> : undefined}

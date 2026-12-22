@@ -1,6 +1,7 @@
 import { useState } from 'react'
 
 import { accentOf, idLine, MARK_PIECES, nameFontSize, posterName, schoolYear, SILHOUETTE } from './posterData'
+import { uploadedImage } from '../lib/image'
 
 type Props = {
   fullName: string
@@ -67,7 +68,10 @@ export function MemberPoster({ fullName, department, cohort, studentId, avatarUr
           {avatarUrl && !photoFailed ? (
             <img
               alt={`Ảnh chân dung ${fullName}`}
-              src={avatarUrl}
+              {...uploadedImage(avatarUrl, '(min-width: 640px) 260px, 234px')}
+              width={300}
+              height={380}
+              loading="lazy"
               style={{ borderRadius: `${u(28)} ${u(28)} 0 0` }}
               className="h-full w-full object-cover"
               onError={() => setPhotoFailed(true)}

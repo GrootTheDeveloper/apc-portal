@@ -4,6 +4,7 @@ import { z } from 'zod'
 
 import { db } from '../../db/client.js'
 import { AppError, conflict, forbidden, notFound } from '../../lib/errors.js'
+import { formatVnDateTime } from '../../lib/vnTime.js'
 import { AUDIT_ACTIONS, audit, AuditCategory, AuditResult } from '../audit/service.js'
 import { currentUser, hasRole } from '../auth/rbac.js'
 
@@ -128,7 +129,7 @@ export async function updateAttendance(
 }
 
 /**
- * Chốt điểm danh (FLOW-16 bước 4): đóng băng kết quả của cả sự kiện. Chốt hai lần trả 409; sau khi
+ * Chốt điểm danh (FLOW-16 bước 4), chỉ từ giờ bắt đầu trở đi: đóng băng kết quả của cả sự kiện. Chốt hai lần trả 409; sau khi
  * chốt, sửa từng người chỉ BOARD làm được kèm lý do (xem `updateAttendance`). Kết quả thành viên có
  * tài khoản hiển thị luôn ở `/portal/me/activity` (EVT-08) vì điểm danh lưu trên dòng đăng ký gắn userId.
  */
@@ -139,9 +140,11 @@ export async function finalizeAttendance(request: FastifyRequest, eventId: strin
   return db.$transaction(async (tx) => {
     const event = await tx.event.findUnique({
       where: { id: eventId },
-      select: { id: true, attendanceFinalizedAt: true },
+      select: { id: true, startAt: true, attendanceFinalizedAt: true },
     })
     if (!event) throw notFound('Không tìm thấy sự kiện.')
+    // Chốt nhầm trước buổi là trưởng ban hết quyền sửa. Điểm danh từng người thì không chặn: có người tới sớm.
+    if (event.startAt > new Date()) throw conflict(`Sự kiện bắt đầu lúc ${formatVnDateTime(event.startAt)}, chưa chốt điểm danh được.`)
     if (event.attendanceFinalizedAt) throw conflict('Sự kiện này đã chốt điểm danh trước đó.')
 
     // updateMany kèm điều kiện chưa chốt: hai request chốt song song chỉ một thắng (BR-16 tinh thần).

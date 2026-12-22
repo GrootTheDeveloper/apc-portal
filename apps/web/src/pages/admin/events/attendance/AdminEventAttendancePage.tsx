@@ -1,7 +1,6 @@
-import { useMemo, useState } from 'react'
+import { useEffect, useMemo, useRef, useState } from 'react'
 import { useParams, useSearchParams } from 'react-router-dom'
 
-import { EventStrip } from '../../../../components/RecordStrips'
 import { AdminPanel } from '../../../../components/AdminPanel'
 import { AsyncState } from '../../../../components/AsyncState'
 import { Button } from '../../../../components/Button'
@@ -19,6 +18,7 @@ import {
   attendanceSummary,
   canEditAttendance,
 } from '../attendanceState'
+import { EventTabHead } from '../EventHeader'
 import type { AdminEvent, AttendanceStatus, EventRegistrationItem, RegistrationSearchResult } from '../types'
 
 type RowError = { message: string; status: AttendanceStatus }
@@ -50,10 +50,19 @@ export function AdminEventAttendancePage() {
   const [finalizeOpen, setFinalizeOpen] = useState(false)
 
   // 404 (sai id, ngoài phạm vi ban) — AsyncState tự hiện màn "không tìm thấy".
-  const { data: event, loading: loadingEvent, error: eventError, reload: reloadEvent } = useApi<AdminEvent>(
+  const { data: event, loading: loadingEvent, refreshing: refreshingEvent, error: eventError, reload: reloadEvent } = useApi<AdminEvent>(
     id ? `/admin/events/${id}` : null,
   )
   const finalized = Boolean(event?.attendanceFinalizedAt)
+  // Chưa tới giờ bắt đầu thì chưa chốt được (API trả 409); tới giờ thì nút tự mở khóa. Điểm danh người tới sớm thì được.
+  const [now, setNow] = useState(() => Date.now())
+  const startsIn = event ? Date.parse(event.startAt) - now : 0
+  const started = startsIn <= 0
+  useEffect(() => {
+    if (startsIn <= 0) return
+    const timer = setTimeout(() => setNow(Date.now()), Math.min(startsIn, 3_600_000))
+    return () => clearTimeout(timer)
+  }, [startsIn])
   const editable = canEditAttendance(isBoard, finalized)
 
   // Điểm danh chỉ áp dụng cho đăng ký còn hiệu lực; các lượt đã hủy không liệt kê.
@@ -61,16 +70,22 @@ export function AdminEventAttendancePage() {
     () => ({ method: 'POST' as const, body: { page, pageSize: 20, status: 'REGISTERED' as const } }),
     [page],
   )
-  const { data, loading, error, reload } = useApi<RegistrationSearchResult>(
+  const { data, loading, refreshing, error, reload } = useApi<RegistrationSearchResult>(
     id ? `/admin/events/${id}/registrations/search` : null,
     listOptions,
+    { keepPrevious: true },
   )
 
   const items = useMemo(
     () => (data?.items ?? []).map((item) => ({ ...item, attendanceStatus: overrides[item.id] ?? item.attendanceStatus })),
     [data, overrides],
   )
-  const summary = attendanceSummary(items)
+  // Trang đang xem lúc API trả lời, để biết người dùng đã sang trang khác trong lúc lưu.
+  const latestPage = useRef(page)
+  useEffect(() => {
+    latestPage.current = page
+  }, [page])
+  const summary = attendanceSummary(data?.attendanceCounts, data?.items ?? [], overrides)
 
   /**
    * Lưu một hàng NGAY khi bấm: đặt override trước để giao diện phản hồi tức thì, PATCH chạy nền.
@@ -91,7 +106,9 @@ export function AdminEventAttendancePage() {
         method: 'PATCH',
         body: { attendanceStatus: status, ...(reason ? { reason } : {}) },
       })
-      // Server đã xác nhận: override trùng trạng thái thật, giữ nguyên để danh sách không nhấp nháy.
+      // Server đã xác nhận: override trùng trạng thái thật, giữ nguyên để danh sách không nhấp nháy. Đã sang trang khác thì
+      // lấy lại số của cả buổi, vì trang đó có thể được tải trước khi lượt này lưu xong.
+      if (latestPage.current !== page) reload()
     } catch (err) {
       if (!finalized) setOverrides((current) => {
         const next = { ...current }
@@ -128,7 +145,7 @@ export function AdminEventAttendancePage() {
   return (
     <div>
       <main>
-        <EventStrip id={id} />
+        <EventTabHead id={id} onChanged={reloadEvent} />
         {notice && (
           <div role="status" className="mb-2 rounded-md bg-apc-blue-pale px-3 py-2 font-bold text-apc-blue-deep">{notice}</div>
         )}
@@ -144,6 +161,10 @@ export function AdminEventAttendancePage() {
           </section>
         )}
 
+        {event && !started && (
+          <p className="admin-note admin-note-gold">Sự kiện bắt đầu lúc {formatDateTime(event.startAt)}. Bạn nào tới sớm cứ điểm danh, tới giờ đó mới chốt được.</p>
+        )}
+
         <h1 className="sr-only">Điểm danh</h1>
         <AdminPanel
           filters={
@@ -157,7 +178,7 @@ export function AdminEventAttendancePage() {
           }
           actions={
             !finalized && (
-              <Button onClick={() => setFinalizeOpen(true)} disabled={loading || loadingEvent}>
+              <Button onClick={() => setFinalizeOpen(true)} disabled={loading || loadingEvent || refreshingEvent || !started}>
                 Chốt điểm danh
               </Button>
             )
@@ -166,6 +187,7 @@ export function AdminEventAttendancePage() {
           <AsyncState
             loading={loading || loadingEvent}
             error={error ?? eventError}
+            refreshing={refreshing}
             empty={registrations.length === 0}
             emptyText="Chưa có đăng ký nào còn hiệu lực để điểm danh."
             onRetry={() => {

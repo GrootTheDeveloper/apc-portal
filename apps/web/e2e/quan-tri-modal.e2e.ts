@@ -5,7 +5,7 @@ import { loginAsAdmin } from './helpers.js'
 test('quản trị: không có header và footer trang web; chi tiết mở modal, giữ bộ lọc và danh sách phía sau', async ({ page }) => {
   await loginAsAdmin(page, 'board')
   await page.goto('/admin/accounts?status=ACTIVE')
-  await expect(page.locator('nav.site-nav, .site-footer')).toHaveCount(0)
+  await expect(page.locator('.site-nav, footer')).toHaveCount(0)
 
   await page.getByRole('link', { name: 'User member.a' }).click()
   const modal = page.getByRole('dialog', { name: 'Chi tiết tài khoản' })
@@ -20,17 +20,18 @@ test('quản trị: không có header và footer trang web; chi tiết mở moda
   await page.getByRole('button', { name: '+ Tạo tài khoản' }).click()
   const form = page.getByRole('dialog', { name: 'Tạo tài khoản' })
   await form.getByLabel('họ tên').fill('Nhập dở')
-  page.once('dialog', (dialog) => dialog.dismiss())
+  const leave = page.getByRole('alertdialog', { name: 'Bạn chưa lưu phần này' })
   await page.keyboard.press('Escape')
+  await leave.getByRole('button', { name: 'Viết tiếp' }).click()
   await expect(form.getByLabel('họ tên')).toHaveValue('Nhập dở')
-  page.once('dialog', (dialog) => dialog.accept())
   await form.getByRole('button', { name: 'Đóng' }).click()
+  await leave.getByRole('button', { name: 'Bỏ đi' }).click()
   await expect(form).toHaveCount(0)
 })
 
 test('mở thẳng link chi tiết thì danh sách vẫn nằm phía sau, bấm Lùi đóng modal', async ({ page }) => {
   await loginAsAdmin(page, 'board')
-  await page.goto('/admin/accounts')
+  await page.goto('/admin/accounts?q=member.b')
   const link = page.getByRole('link', { name: 'User member.b' })
   const href = await link.getAttribute('href')
   await page.goto(href!)
@@ -45,7 +46,7 @@ test('mở thẳng link chi tiết thì danh sách vẫn nằm phía sau, bấm 
 
 test('hồ sơ thành viên: tab trên hàng đầu, nút Thao tác mở modal ngay trên hồ sơ', async ({ page }) => {
   await loginAsAdmin(page, 'board')
-  await page.goto('/admin/members')
+  await page.goto('/admin/members?q=member.a')
   await page.getByRole('link', { name: 'User member.a', exact: true }).click()
   await expect(page.getByRole('heading', { name: /User member\.a/ })).toBeVisible()
 
@@ -59,7 +60,7 @@ test('hồ sơ thành viên: tab trên hàng đầu, nút Thao tác mở modal n
   await page.keyboard.press('Escape')
   await expect(page.getByRole('link', { name: 'Vai trò và phạm vi' })).toBeHidden()
   await menu.click()
-  await page.locator('#record-actions').getByRole('link', { name: 'Tài khoản đăng nhập' }).click()
+  await page.locator('.record-menu').getByRole('link', { name: 'Tài khoản đăng nhập' }).click()
   const modal = page.getByRole('dialog', { name: 'Tài khoản' })
   await expect(modal).toBeVisible()
   // Đóng modal thì về đúng tab đang xem.

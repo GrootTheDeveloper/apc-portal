@@ -1,5 +1,5 @@
 export type RoleName = 'MEMBER' | 'DEPARTMENT_MANAGER' | 'BOARD' | 'TECH_ADMIN'
-export type MemberStatus = 'ACTIVE' | 'PAUSED' | 'LEFT'
+export type MemberStatus = 'ACTIVE' | 'PAUSED' | 'LEFT' | 'ALUMNI'
 export type AccountStatus = 'PENDING_ACTIVATION' | 'ACTIVE' | 'LOCKED' | 'INACTIVE'
 export type AttendanceStatus = 'NOT_MARKED' | 'PRESENT' | 'EXCUSED' | 'ABSENT'
 
@@ -14,6 +14,7 @@ export const MEMBER_STATUS_LABEL: Record<MemberStatus, string> = {
   ACTIVE: 'Đang hoạt động',
   PAUSED: 'Tạm ngưng',
   LEFT: 'Ngừng tham gia',
+  ALUMNI: 'Cựu thành viên',
 }
 
 export const ACCOUNT_STATUS_LABEL: Record<AccountStatus, string> = {
@@ -39,6 +40,8 @@ export type MemberListItem = {
   memberStatus: MemberStatus
   accountStatus: AccountStatus
   createdAt: string
+  /** gửi lại khi sửa, để API báo 409 nếu người khác vừa sửa */
+  updatedAt: string
   department: { id: string; name: string; code: string } | null
   roles: { role: RoleName; departmentId: string | null }[]
 }

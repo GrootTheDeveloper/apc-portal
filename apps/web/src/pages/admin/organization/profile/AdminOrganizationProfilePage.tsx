@@ -1,13 +1,17 @@
 import { type FormEvent, useState } from 'react'
-import { useNavigate } from 'react-router-dom'
+import { useLocation, useNavigate } from 'react-router-dom'
 
 import { AsyncState } from '../../../../components/AsyncState'
 import { Button } from '../../../../components/Button'
 import { buttonClass } from '../../../../components/buttonClass'
+import { FieldError } from '../../../../components/FieldError'
 import { inputClass, labelClass } from '../../../../components/formClass'
 import { AdminPanel } from '../../../../components/AdminPanel'
 import { useApi } from '../../../../hooks/useApi'
-import { api, ApiError } from '../../../../lib/api'
+import { useFormErrors } from '../../../../hooks/useFormErrors'
+import { useUnsaved } from '../../../../hooks/useUnsaved'
+import { api } from '../../../../lib/api'
+import { fromVnDatetimeInput, toVnDatetimeInput } from '../../../../lib/format'
 import type { OfficialLink, OrganizationProfile } from '../types'
 
 export function AdminOrganizationProfilePage() {
@@ -26,89 +30,86 @@ export function AdminOrganizationProfilePage() {
   )
 }
 
+type ProfileValues = Omit<OrganizationProfile, 'termEndsAt'> & { termEndsAtDate: string }
+
+const toValues = ({ termEndsAt, ...profile }: OrganizationProfile): ProfileValues => ({
+  ...profile,
+  officialLinks: profile.officialLinks ?? [],
+  termEndsAtDate: toVnDatetimeInput(termEndsAt).slice(0, 10),
+})
+
 function ProfileForm({ initial }: { initial: OrganizationProfile }) {
   const navigate = useNavigate()
+  const location = useLocation()
+  // Quay lại từ trang xem trước thì gõ tiếp đúng bản đang dở.
+  const draft = (location.state as { draft?: ProfileValues } | null)?.draft
 
-  const [name, setName] = useState(initial.name)
-  const [description, setDescription] = useState(initial.description)
-  const [mission, setMission] = useState(initial.mission)
-  const [contactEmail, setContactEmail] = useState(initial.contactEmail)
-  const [fanpage, setFanpage] = useState(initial.fanpage)
-  const [officialLinks, setOfficialLinks] = useState<OfficialLink[]>(initial.officialLinks ?? [])
-  const [termEndsAtDate, setTermEndsAtDate] = useState(
-    initial.termEndsAt ? initial.termEndsAt.slice(0, 10) : '',
-  )
+  const [saved, setSaved] = useState(() => toValues(initial))
+  const [values, setValues] = useState(draft ?? saved)
+  const { name, description, mission, contactEmail, fanpage, officialLinks, termEndsAtDate } = values
+  const set = (patch: Partial<ProfileValues>) => setValues((current) => ({ ...current, ...patch }))
 
   const [saving, setSaving] = useState(false)
-  const [statusMessage, setStatusMessage] = useState<{ type: 'success' | 'error'; text: string } | null>(null)
+  const [previewing, setPreviewing] = useState(false)
+  const [done, setDone] = useState(false)
+  const errors = useFormErrors()
+  useUnsaved(!saving && !previewing && JSON.stringify(values) !== JSON.stringify(saved))
 
-  function handleAddLink() {
-    setOfficialLinks((links) => [...links, { label: '', url: '' }])
-  }
-
-  function handleUpdateLink(index: number, key: keyof OfficialLink, value: string) {
-    setOfficialLinks((links) => {
-      const updated = [...links]
-      const current = updated[index]
-      if (current) {
-        updated[index] = { ...current, [key]: value }
-      }
-      return updated
-    })
+  function handleUpdateLink(index: number, patch: Partial<OfficialLink>) {
+    set({ officialLinks: officialLinks.map((link, i) => (i === index ? { ...link, ...patch } : link)) })
   }
 
   function handleRemoveLink(index: number) {
-    setOfficialLinks((links) => links.filter((_, i) => i !== index))
+    set({ officialLinks: officialLinks.filter((_, i) => i !== index) })
+    errors.edited('officialLinks')
   }
 
-  function handlePreview() {
-    const previewData = {
-      name,
-      description,
-      mission,
-      contactEmail,
-      fanpage,
-      officialLinks: officialLinks.filter((l) => l.label && l.url),
-    }
-    navigate('/about', { state: { preview: previewData } })
+  async function handlePreview() {
+    setPreviewing(true)
+    // Ghi bản đang gõ vào chính trang này trước khi đi, để cả nút Quay lại chỉnh sửa lẫn nút Lùi đều thấy lại.
+    await navigate(location.pathname, { replace: true, state: { draft: values } })
+    const { termEndsAtDate: _term, ...preview } = values
+    await navigate('/about', { state: { draft: values, preview: { ...preview, officialLinks: officialLinks.filter((l) => l.label && l.url) } } })
+    // Bấm Lùi thật nhanh thì trang này chưa kịp gỡ: trả lại để vẫn hỏi khi rời trang.
+    setPreviewing(false)
   }
 
   async function handleSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault()
+    // Dòng liên kết bỏ trống cả hai ô thì bỏ; điền một nửa thì API báo thiếu ngay ở ô đó.
+    const sending = { ...values, officialLinks: officialLinks.filter((l) => l.label.trim() || l.url.trim()) }
+    setValues(sending)
     setSaving(true)
-    setStatusMessage(null)
+    setDone(false)
 
     try {
-      const termEndsAt = termEndsAtDate ? new Date(`${termEndsAtDate}T00:00:00.000Z`).toISOString() : null
+      const { termEndsAtDate: term, ...profile } = sending
       await api('/admin/organization/profile', {
         method: 'PUT',
-        body: {
-          name,
-          description,
-          mission,
-          contactEmail,
-          fanpage,
-          officialLinks: officialLinks.filter((l) => l.label.trim() && l.url.trim()),
-          termEndsAt,
-        },
+        body: { ...profile, termEndsAt: term ? fromVnDatetimeInput(`${term}T23:59`) : null },
       })
-      setStatusMessage({ type: 'success', text: 'Cập nhật thông tin APC thành công.' })
-    } catch (err) {
-      const message = err instanceof ApiError ? err.message : 'Không thể lưu thông tin. Vui lòng kiểm tra lại.'
-      setStatusMessage({ type: 'error', text: message })
+      setSaved(sending)
+      setDone(true)
+      errors.reset()
+      if (draft) await navigate(location.pathname, { replace: true, state: null })
+    } catch (caught) {
+      errors.fail(caught, 'Không thể lưu thông tin. Vui lòng kiểm tra lại.')
     } finally {
       setSaving(false)
     }
   }
 
   return (
-    <AdminPanel><form onSubmit={handleSubmit}>
-      {statusMessage && (
-        <div
-          className={`admin-note ${statusMessage.type === 'success' ? '' : 'admin-note-red'}`}
-        >
-          {statusMessage.text}
-        </div>
+    <AdminPanel><form {...errors.form} onSubmit={handleSubmit} noValidate>
+      {errors.message && (
+        <p role="alert" className="admin-note admin-note-red">
+          {errors.message}
+        </p>
+      )}
+      {done && !errors.message && (
+        <p role="status" className="admin-note">
+          Cập nhật thông tin APC thành công.
+        </p>
       )}
 
       <div className="admin-body admin-form">
@@ -119,9 +120,12 @@ function ProfileForm({ initial }: { initial: OrganizationProfile }) {
           <input
             className={inputClass}
             required
+            name="name"
+            aria-invalid={!!errors.fields.name}
             value={name}
-            onChange={(e) => setName(e.target.value)}
+            onChange={(e) => set({ name: e.target.value })}
           />
+          <FieldError messages={errors.fields.name} />
         </label>
 
         <label className={labelClass}>
@@ -132,9 +136,12 @@ function ProfileForm({ initial }: { initial: OrganizationProfile }) {
             className={`${inputClass} min-h-[100px]`}
             required
             rows={3}
+            name="description"
+            aria-invalid={!!errors.fields.description}
             value={description}
-            onChange={(e) => setDescription(e.target.value)}
+            onChange={(e) => set({ description: e.target.value })}
           />
+          <FieldError messages={errors.fields.description} />
         </label>
 
         <label className={labelClass}>
@@ -145,9 +152,12 @@ function ProfileForm({ initial }: { initial: OrganizationProfile }) {
             className={`${inputClass} min-h-[100px]`}
             required
             rows={3}
+            name="mission"
+            aria-invalid={!!errors.fields.mission}
             value={mission}
-            onChange={(e) => setMission(e.target.value)}
+            onChange={(e) => set({ mission: e.target.value })}
           />
+          <FieldError messages={errors.fields.mission} />
         </label>
 
         <div className="admin-wide admin-form">
@@ -159,9 +169,12 @@ function ProfileForm({ initial }: { initial: OrganizationProfile }) {
               className={inputClass}
               required
               type="email"
+              name="contactEmail"
+              aria-invalid={!!errors.fields.contactEmail}
               value={contactEmail}
-              onChange={(e) => setContactEmail(e.target.value)}
+              onChange={(e) => set({ contactEmail: e.target.value })}
             />
+            <FieldError messages={errors.fields.contactEmail} />
           </label>
 
           <label className={labelClass}>
@@ -173,9 +186,12 @@ function ProfileForm({ initial }: { initial: OrganizationProfile }) {
               placeholder="https://facebook.com/..."
               required
               type="url"
+              name="fanpage"
+              aria-invalid={!!errors.fields.fanpage}
               value={fanpage}
-              onChange={(e) => setFanpage(e.target.value)}
+              onChange={(e) => set({ fanpage: e.target.value })}
             />
+            <FieldError messages={errors.fields.fanpage} />
           </label>
         </div>
 
@@ -187,7 +203,7 @@ function ProfileForm({ initial }: { initial: OrganizationProfile }) {
                 Các liên kết như UMTOJ, website trường (chỉ nhận URL http/https).
               </p>
             </div>
-            <Button type="button" variant="outline" onClick={handleAddLink}>
+            <Button type="button" variant="outline" onClick={() => set({ officialLinks: [...officialLinks, { label: '', url: '' }] })}>
               + Thêm liên kết
             </Button>
           </div>
@@ -200,19 +216,33 @@ function ProfileForm({ initial }: { initial: OrganizationProfile }) {
             <div className="space-y-3">
               {officialLinks.map((link, idx) => (
                 <div key={idx} className="flex flex-wrap items-center gap-3">
-                  <input
-                    className={`${inputClass} flex-1 min-w-[160px]`}
-                    placeholder="Tên liên kết (vd: UMT Online Judge)"
-                    value={link.label}
-                    onChange={(e) => handleUpdateLink(idx, 'label', e.target.value)}
-                  />
-                  <input
-                    className={`${inputClass} flex-[2] min-w-[240px]`}
-                    placeholder="https://..."
-                    type="url"
-                    value={link.url}
-                    onChange={(e) => handleUpdateLink(idx, 'url', e.target.value)}
-                  />
+                  <div className="min-w-[160px] flex-1">
+                    <input
+                      className={inputClass}
+                      name={`officialLinks.${idx}.label`}
+                      aria-label={`Tên liên kết ${idx + 1}`}
+                      aria-invalid={!!errors.paths[`officialLinks.${idx}.label`]}
+                      aria-describedby={`link-${idx}-label-error`}
+                      placeholder="Tên liên kết (vd: UMT Online Judge)"
+                      value={link.label}
+                      onChange={(e) => handleUpdateLink(idx, { label: e.target.value })}
+                    />
+                    <FieldError id={`link-${idx}-label-error`} messages={errors.paths[`officialLinks.${idx}.label`]} />
+                  </div>
+                  <div className="min-w-[240px] flex-[2]">
+                    <input
+                      className={inputClass}
+                      name={`officialLinks.${idx}.url`}
+                      aria-label={`Đường dẫn của liên kết ${idx + 1}`}
+                      aria-invalid={!!errors.paths[`officialLinks.${idx}.url`]}
+                      aria-describedby={`link-${idx}-url-error`}
+                      placeholder="https://..."
+                      type="url"
+                      value={link.url}
+                      onChange={(e) => handleUpdateLink(idx, { url: e.target.value })}
+                    />
+                    <FieldError id={`link-${idx}-url-error`} messages={errors.paths[`officialLinks.${idx}.url`]} />
+                  </div>
                   <button
                     className="btn btn-outline text-apc-red"
                     type="button"
@@ -236,7 +266,7 @@ function ProfileForm({ initial }: { initial: OrganizationProfile }) {
               className={`${inputClass} max-w-xs`}
               type="date"
               value={termEndsAtDate}
-              onChange={(e) => setTermEndsAtDate(e.target.value)}
+              onChange={(e) => set({ termEndsAtDate: e.target.value })}
             />
           </label>
         </div>
@@ -246,7 +276,7 @@ function ProfileForm({ initial }: { initial: OrganizationProfile }) {
         <button
           className={buttonClass('outline')}
           type="button"
-          onClick={handlePreview}
+          onClick={() => void handlePreview()}
         >
           Xem trước trang Về APC
         </button>

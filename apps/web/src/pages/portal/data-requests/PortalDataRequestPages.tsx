@@ -10,10 +10,10 @@ import { DataRequestList } from '../../../components/DataRequestList'
 import { inputClass, labelClass } from '../../../components/formClass'
 import { Seo } from '../../../components/Seo'
 import { useApi } from '../../../hooks/useApi'
+import { useUnsaved } from '../../../hooks/useUnsaved'
 import { api, ApiError } from '../../../lib/api'
 import { type DataRequest, type DataRequestType, type DataScope, SCOPE_LABEL, TYPE_LABEL } from '../../../lib/dataRequests'
 import { fieldErrors } from '../../../lib/formErrors'
-import { useDirtyFormWarning } from '../../admin/content/projectTypes'
 
 /** PAGE-MEM-13 — yêu cầu dữ liệu đã gửi. */
 export function PortalDataRequestListPage() {
@@ -49,7 +49,7 @@ export function PortalDataRequestNewPage() {
   const [reason, setReason] = useState('')
   const [pending, setPending] = useState(false)
   const [error, setError] = useState<unknown>(null)
-  useDirtyFormWarning(!pending && (reason !== '' || type !== 'EXPORT' || scopes.join() !== 'PROFILE'))
+  useUnsaved(!pending && (reason !== '' || type !== 'EXPORT' || scopes.join() !== 'PROFILE'))
   const fields = fieldErrors(error)
 
   async function handleSubmit(event: FormEvent) {

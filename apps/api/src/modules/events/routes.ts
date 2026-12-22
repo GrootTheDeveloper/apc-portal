@@ -9,7 +9,12 @@ import {
 } from '../../lib/rateLimit.js'
 import { requireAuth, requireRole, requireScope, currentUser } from '../auth/rbac.js'
 import type { FileStorage } from '../files/storage.js'
+import { registerAttendanceRoutes } from './attendance.routes.js'
 import { finalizeAttendance, updateAttendance } from './attendance.service.js'
+import { registerContestRoutes } from './contest.routes.js'
+import { getEventNotices, markNoticed, postponeEvent, repeatEvent, requestPublish, restoreEvent } from './lifecycle.service.js'
+import { registerPrepRoutes } from './prep.routes.js'
+import { answerSurvey } from './survey.service.js'
 import {
   archiveEvent,
   cancelEvent,
@@ -151,7 +156,7 @@ export function eventsRoutes(config: AppConfig, deps: { storage: FileStorage }) 
       db.event.findUnique({ where: { id }, select: { departmentId: true } })
     const adminPreHandler = [requireRole('DEPARTMENT_MANAGER', 'BOARD'), requireScope(loadEventScope)]
 
-    /** Danh sách sự kiện cho trang quản trị. Query: page, pageSize, status, audience, departmentId. */
+    /** Danh sách sự kiện cho trang quản trị. Query: page, pageSize, view, status, q, type, year, audience, departmentId. */
     app.get('/admin/events', { preHandler: requireRole('DEPARTMENT_MANAGER', 'BOARD') }, async (request) =>
       listAdminEvents(request, request.query),
     )
@@ -190,6 +195,51 @@ export function eventsRoutes(config: AppConfig, deps: { storage: FileStorage }) 
     app.post('/admin/events/:id/archive', { preHandler: adminPreHandler }, async (request) => {
       const { id } = request.params as { id: string }
       return archiveEvent(request, id)
+    })
+
+    /** Quản lý ban gửi Ban Chủ nhiệm duyệt bản nháp; không đổi trạng thái. */
+    app.post('/admin/events/:id/request-publish', { preHandler: adminPreHandler }, async (request) => {
+      const { id } = request.params as { id: string }
+      return requestPublish(id)
+    })
+
+    /** Hoãn buổi đang công bố, giữ nguyên chỗ đã giữ. */
+    app.post('/admin/events/:id/postpone', { preHandler: adminPreHandler }, async (request) => {
+      const { id } = request.params as { id: string }
+      return postponeEvent(request, id, request.body)
+    })
+
+    /** Lấy lại buổi đã hủy trong 30 ngày (CANCELLED → DRAFT). */
+    app.post('/admin/events/:id/restore', { preHandler: adminPreHandler }, async (request) => {
+      const { id } = request.params as { id: string }
+      return restoreEvent(request, id)
+    })
+
+    /** Lặp lại buổi này vào nhiều ngày, mỗi ngày một bản nháp. */
+    app.post('/admin/events/:id/repeat', { preHandler: adminPreHandler }, async (request, reply) => {
+      const { id } = request.params as { id: string }
+      return reply.code(201).send(await repeatEvent(request, id, request.body))
+    })
+
+    /** Ai cần báo sau khi đổi giờ, hoãn, hủy; và đánh dấu đã báo từng khách. */
+    app.get('/admin/events/:id/notices', { preHandler: adminPreHandler }, async (request) => {
+      const { id } = request.params as { id: string }
+      return getEventNotices(id)
+    })
+    app.post('/admin/events/:id/notices/:registrationId', { preHandler: adminPreHandler }, async (request) => {
+      const { id, registrationId } = request.params as { id: string; registrationId: string }
+      return markNoticed(id, registrationId)
+    })
+
+    registerAttendanceRoutes(app, adminPreHandler)
+    registerPrepRoutes(app, adminPreHandler)
+    registerContestRoutes(app, adminPreHandler)
+
+    /** Chấm cảm nhận sau buổi, mỗi người một lần. */
+    app.post('/portal/events/:id/survey', { preHandler: requireAuth }, async (request, reply) => {
+      const { id } = request.params as { id: string }
+      reply.code(201)
+      return answerSurvey(request, id, request.body)
     })
 
     // ─── QUẢN TRỊ: ĐĂNG KÝ & ĐIỂM DANH (E6, FLOW-16) ────────────────────────

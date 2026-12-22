@@ -2,13 +2,13 @@ import type { FastifyRequest } from 'fastify'
 import { z } from 'zod'
 
 import { db } from '../../db/client.js'
-import { ContentScope, ContentStatus, PostAudience, Role } from '../../db/generated/client.js'
-import { conflict, forbidden, notFound } from '../../lib/errors.js'
+import { ContentScope, ContentStatus, PostAudience, type Prisma, Role } from '../../db/generated/client.js'
+import { AppError, conflict, forbidden, notFound } from '../../lib/errors.js'
 import { buildUniqueSlug, slugify } from '../../lib/ids.js'
 import { pageArgs, pageQuery } from '../../lib/pagination.js'
 import { AUDIT_ACTIONS, audit, AuditCategory, AuditResult } from '../audit/service.js'
 import { type AuthUser, assertInScope, canAccessDepartment, departmentScope, hasRole } from '../auth/rbac.js'
-import { hasActiveConsent } from '../consent/service.js'
+import { consentedSubjects } from '../consent/service.js'
 
 // ─── SCHEMA VALIDATION ───────────────────────────────────────────────────────
 
@@ -63,6 +63,8 @@ export const changeStatusBody = z.object({
    */
   mentionedUserIds: z.array(z.string()).optional(),
 })
+
+const STALE_POST = 'Bài viết đã được chỉnh sửa bởi người khác. Vui lòng tải lại trang.'
 
 // ─── HELPERS ─────────────────────────────────────────────────────────────────
 
@@ -170,15 +172,15 @@ const adminPostDetailSelect = {
 export async function listAdminPosts(user: AuthUser, rawQuery: unknown) {
   const query = adminPostListQuery.parse(rawQuery)
 
-  // Lọc phạm vi ban: BOARD thấy tất cả, DEPARTMENT_MANAGER chỉ thấy ban mình
-  const scopeFilter = departmentScope(user)
-
-  const where = {
-    ...scopeFilter,
-    ...(query.status ? { status: query.status } : {}),
-    ...(query.category ? { category: query.category } : {}),
-    ...(query.departmentId ? { departmentId: query.departmentId } : {}),
-    ...(query.scope ? { scope: query.scope } : {}),
+  // Gộp bằng AND: `?departmentId=` nằm trong phạm vi được xem, không đè lên phạm vi (spread sẽ lộ bài ban khác).
+  const where: Prisma.PostWhereInput = {
+    AND: [
+      departmentScope(user),
+      ...(query.status ? [{ status: query.status }] : []),
+      ...(query.category ? [{ category: query.category }] : []),
+      ...(query.departmentId ? [{ departmentId: query.departmentId }] : []),
+      ...(query.scope ? [{ scope: query.scope }] : []),
+    ],
   }
 
   const [items, total] = await db.$transaction([
@@ -252,6 +254,7 @@ export async function updateAdminPost(user: AuthUser, id: string, rawBody: unkno
   const post = await db.post.findUnique({
     where: { id },
     select: {
+      title: true,
       departmentId: true,
       status: true,
       updatedAt: true,
@@ -273,7 +276,7 @@ export async function updateAdminPost(user: AuthUser, id: string, rawBody: unkno
 
   // OCC: so sánh updatedAt client gửi với DB
   if (post.updatedAt.toISOString() !== clientUpdatedAt) {
-    throw conflict('Bài viết đã được chỉnh sửa bởi người khác. Vui lòng tải lại trang.')
+    throw conflict(STALE_POST)
   }
 
   // Audience (C5) — chỉ chuẩn hóa khi client gửi trường audience hoặc scope chuyển PUBLIC↔INTERNAL.
@@ -300,19 +303,21 @@ export async function updateAdminPost(user: AuthUser, id: string, rawBody: unkno
     )
   }
 
-  // Nếu title thay đổi, tạo slug mới
-  let titleUpdate: { title: string; slug: string } | undefined
-  if (fields.title) {
+  // Slug chỉ đổi khi tiêu đề đổi: form gửi lại đúng tiêu đề cũ thì link đã chia sẻ vẫn dùng được.
+  let slugUpdate: { slug: string } | undefined
+  if (fields.title && slugify(fields.title) !== slugify(post.title)) {
     const newSlug = await buildUniqueSlug(slugify(fields.title), (candidate) =>
       db.post.findUnique({ where: { slug: candidate }, select: { id: true } }).then(Boolean),
     )
-    titleUpdate = { title: fields.title, slug: newSlug }
+    slugUpdate = { slug: newSlug }
   }
 
-  const updated = await db.post.update({
-    where: { id },
+  // Phiên bản nằm ngay trong `where`: hai người lưu cùng lúc thì chỉ một lượt ghi được.
+  const [updated] = await db.post.updateManyAndReturn({
+    where: { id, updatedAt: post.updatedAt },
     data: {
-      ...titleUpdate,
+      ...slugUpdate,
+      ...(fields.title !== undefined && { title: fields.title }),
       ...(fields.summary !== undefined && { summary: fields.summary }),
       ...(fields.content !== undefined && { content: fields.content }),
       ...(fields.category !== undefined && { category: fields.category }),
@@ -326,6 +331,7 @@ export async function updateAdminPost(user: AuthUser, id: string, rawBody: unkno
     select: adminPostDetailSelect,
   })
 
+  if (!updated) throw conflict(STALE_POST)
   return updated
 }
 
@@ -341,7 +347,7 @@ export async function updateAdminPost(user: AuthUser, id: string, rawBody: unkno
  *
  * Consent (khi PUBLISH, mentionedUserIds có giá trị):
  *   Mỗi userId được nhắc đến phải có consent PUBLIC_NAME đang hiệu lực.
- *   Nếu thiếu: ném lỗi 400 kèm mảng missingConsentUserIds.
+ *   Nếu thiếu: 422 kèm mảng missingConsentUserIds.
  */
 export async function changePostStatus(
   request: FastifyRequest,
@@ -353,7 +359,7 @@ export async function changePostStatus(
 
   const post = await db.post.findUnique({
     where: { id },
-    select: { departmentId: true, status: true, scope: true, audience: true, audienceDepartmentId: true },
+    select: { departmentId: true, status: true, scope: true, audience: true, audienceDepartmentId: true, updatedAt: true },
   })
   if (!post) throw notFound('Không tìm thấy bài viết.')
 
@@ -395,20 +401,12 @@ export async function changePostStatus(
 
   // ── Kiểm tra consent trước khi PUBLISH (CMS-12) ───────────────────────────
   if (body.action === 'PUBLISH' && body.mentionedUserIds && body.mentionedUserIds.length > 0) {
-    const missingConsentUserIds: string[] = []
-    for (const userId of body.mentionedUserIds) {
-      const consented = await hasActiveConsent({
-        subjectType: 'USER',
-        subjectId: userId,
-        purpose: 'PUBLIC_NAME',
-      })
-      if (!consented) missingConsentUserIds.push(userId)
-    }
+    const consented = await consentedSubjects('PUBLIC_NAME', body.mentionedUserIds)
+    const missingConsentUserIds = body.mentionedUserIds.filter((userId) => !consented.has(userId))
     if (missingConsentUserIds.length > 0) {
-      // Ném lỗi có statusCode 400 để handler xử lý và trả kèm mảng ids
-      throw Object.assign(new Error('Một số thành viên chưa đồng ý công bố tên.'), {
-        statusCode: 400,
-        code: 'missing_consent',
+      const message = 'Một số thành viên chưa đồng ý công bố tên.'
+      throw new AppError(422, 'validation', message, {
+        issues: [{ code: 'custom', path: ['mentionedUserIds'], message }],
         missingConsentUserIds,
       })
     }
@@ -445,7 +443,9 @@ export async function changePostStatus(
 
   // ── Thực hiện update và ghi audit trong cùng một transaction ──────────────
   await db.$transaction(async (tx) => {
-    await tx.post.update({ where: { id }, data: updateData })
+    // Quyền và bước chuyển xét trên bản vừa đọc; bản đó đã đổi thì không ghi.
+    const { count } = await tx.post.updateMany({ where: { id, status: post.status, updatedAt: post.updatedAt }, data: updateData })
+    if (count === 0) throw conflict(STALE_POST)
     await audit(
       request,
       {

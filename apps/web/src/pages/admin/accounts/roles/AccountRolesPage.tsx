@@ -67,6 +67,8 @@ function GrantForm({ data, accountId, onDone }: { data: AccountRoles; accountId:
             ? 'Đã gán vai trò ở trạng thái Chờ kích hoạt: người nhận phải thiết lập xác thực hai bước.'
             : 'Đã gán vai trò.',
       )
+      setDepartmentId('')
+      setExpiresOn('')
       setReason('')
     } catch (caught) {
       const message = caught instanceof ApiError && caught.status !== 422 ? caught.message : 'Kiểm tra lại các ô được đánh dấu.'

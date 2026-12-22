@@ -17,12 +17,14 @@ export type PortalEventListItem = {
   startAt: string
   endAt: string
   location: string | null
-  onlineUrl: string | null
+  /** diễn ra trực tuyến; link họp chỉ có ở trang chi tiết, khi mình đã có chỗ */
+  isOnline: boolean
   /** Đăng ký hiện có của chính người xem (tối đa một dòng nhờ ràng buộc duy nhất sự kiện + tài khoản). */
   myRegistrationStatus: 'REGISTERED' | 'CANCELLED' | null
 }
 
 export type PortalEventDetail = Omit<PortalEventListItem, 'myRegistrationStatus'> & {
+  onlineUrl: string | null
   description: string
   contactPoint: string | null
   registrationOpensAt: string | null

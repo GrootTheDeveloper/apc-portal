@@ -4,11 +4,15 @@ import { AdminPanel } from '../../../components/AdminPanel'
 import { AsyncState } from '../../../components/AsyncState'
 import { Button } from '../../../components/Button'
 import { buttonClass } from '../../../components/buttonClass'
+import { FieldError } from '../../../components/FieldError'
 import { inputClass, labelClass } from '../../../components/formClass'
 import { useApi } from '../../../hooks/useApi'
-import { api, ApiError } from '../../../lib/api'
+import { useFormErrors } from '../../../hooks/useFormErrors'
+import { api } from '../../../lib/api'
 import type { QuestionType, RecruitmentQuestion } from '../../recruitment/types'
 import { fromVnDatetimeInput } from '../../../lib/format'
+import { QuestionOptions } from './QuestionOptions'
+import { newQuestion, questionsPayload } from './questions'
 
 type AboutData = {
   departments: { id: string; name: string }[]
@@ -37,7 +41,7 @@ export function AdminRecruitmentNewPage() {
   const [questions, setQuestions] = useState<RecruitmentQuestion[]>([])
 
   const [submitting, setSubmitting] = useState(false)
-  const [errorMessage, setErrorMessage] = useState<string | null>(null)
+  const errors = useFormErrors()
 
   // Tự động sinh slug từ tiêu đề
   function handleTitleChange(val: string) {
@@ -51,6 +55,7 @@ export function AdminRecruitmentNewPage() {
       .trim()
       .replace(/\s+/g, '-')
     setSlug(autoSlug)
+    errors.edited('slug')
   }
 
   function toggleDept(id: string) {
@@ -61,49 +66,21 @@ export function AdminRecruitmentNewPage() {
 
   // Thêm câu hỏi
   function addQuestion(type: QuestionType) {
-    const qId = crypto.randomUUID()
-    const newQ: RecruitmentQuestion = {
-      id: qId,
-      type,
-      label: '',
-      required: false,
-      options: type === 'single_choice' || type === 'multiple_choice'
-        ? [{ id: `opt_${crypto.randomUUID()}_1`, label: 'Lựa chọn 1' }]
-        : [],
-    }
-    setQuestions([...questions, newQ])
+    setQuestions([...questions, newQuestion(type)])
   }
 
   function removeQuestion(index: number) {
     setQuestions(questions.filter((_, i) => i !== index))
+    // Các câu sau đổi số thứ tự nên lỗi cũ không còn đúng chỗ.
+    errors.edited('questions')
   }
 
   function updateQuestion(index: number, patch: Partial<RecruitmentQuestion>) {
     setQuestions(questions.map((q, i) => (i === index ? { ...q, ...patch } : q)))
   }
 
-  function addOption(qIndex: number) {
-    const q = questions[qIndex]
-    if (!q) return
-    const newOpts = [...(q.options || []), { id: crypto.randomUUID(), label: `Lựa chọn ${(q.options?.length || 0) + 1}` }]
-    updateQuestion(qIndex, { options: newOpts })
-  }
-
-  function removeOption(qIndex: number, optId: string) {
-    const q = questions[qIndex]
-    const newOpts = (q.options ?? []).filter((o) => o.id !== optId)
-    updateQuestion(qIndex, { options: newOpts })
-  }
-
-  function updateOptionLabel(qIndex: number, optId: string, label: string) {
-    const q = questions[qIndex]
-    const newOpts = (q.options ?? []).map((o) => (o.id === optId ? { ...o, label } : o))
-    updateQuestion(qIndex, { options: newOpts })
-  }
-
   async function handleSubmit(e: FormEvent) {
     e.preventDefault()
-    setErrorMessage(null)
     setSubmitting(true)
 
     try {
@@ -116,7 +93,7 @@ export function AdminRecruitmentNewPage() {
         opensAt: fromVnDatetimeInput(opensAt),
         closesAt: fromVnDatetimeInput(closesAt),
         departmentIds: selectedDeptIds,
-        questions,
+        questions: questionsPayload(questions),
       }
 
       const res = await api<{ id: string }>('/admin/recruitment', {
@@ -124,12 +101,8 @@ export function AdminRecruitmentNewPage() {
         body: payload,
       })
       navigate(`/admin/recruitment/${res.id}`)
-    } catch (err: unknown) {
-      if (err instanceof ApiError) {
-        setErrorMessage(err.message)
-      } else {
-        setErrorMessage('Đã có lỗi xảy ra. Vui lòng thử lại.')
-      }
+    } catch (caught) {
+      errors.fail(caught, 'Đã có lỗi xảy ra. Vui lòng thử lại.')
     } finally {
       setSubmitting(false)
     }
@@ -139,13 +112,13 @@ export function AdminRecruitmentNewPage() {
     <main>
       <h1 className="sr-only">Tạo đợt tuyển thành viên mới</h1>
 
-      {errorMessage && (
+      {errors.message && (
         <p role="alert" className="admin-note admin-note-red">
-          {errorMessage}
+          {errors.message}
         </p>
       )}
 
-      <form onSubmit={handleSubmit}>
+      <form {...errors.form} onSubmit={handleSubmit} noValidate>
         <AdminPanel>
           <h2 className="admin-h2">Thông tin chung</h2>
           <div className="admin-body admin-form">
@@ -154,75 +127,96 @@ export function AdminRecruitmentNewPage() {
               <input
                 type="text"
                 required
+                name="title"
+                aria-invalid={!!errors.fields.title}
                 value={title}
                 onChange={(e) => handleTitleChange(e.target.value)}
                 placeholder="VD: Tuyển thành viên Gen 5 - Khơi nguồn sáng tạo"
                 className={inputClass}
               />
+              <FieldError messages={errors.fields.title} />
             </label>
             <label className={labelClass}>
               Slug đường dẫn *
               <input
                 type="text"
                 required
+                name="slug"
+                aria-invalid={!!errors.fields.slug}
                 value={slug}
                 onChange={(e) => setSlug(e.target.value)}
                 placeholder="VD: tuyen-thanh-vien-gen-5"
                 className={inputClass}
               />
+              <FieldError messages={errors.fields.slug} />
             </label>
             <label className={labelClass}>
               Thời gian mở nhận đơn *
               <input
                 type="datetime-local"
                 required
+                name="opensAt"
+                aria-invalid={!!errors.fields.opensAt}
                 value={opensAt}
                 onChange={(e) => setOpensAt(e.target.value)}
                 className={inputClass}
               />
+              <FieldError messages={errors.fields.opensAt} />
             </label>
             <label className={labelClass}>
               Thời gian đóng nhận đơn *
               <input
                 type="datetime-local"
                 required
+                name="closesAt"
+                aria-invalid={!!errors.fields.closesAt}
                 value={closesAt}
                 onChange={(e) => setClosesAt(e.target.value)}
                 className={inputClass}
               />
+              <FieldError messages={errors.fields.closesAt} />
             </label>
             <label className={`${labelClass} admin-wide`}>
               Mô tả ngắn *
               <textarea
                 rows={3}
                 required
+                name="description"
+                aria-invalid={!!errors.fields.description}
                 value={description}
                 onChange={(e) => setDescription(e.target.value)}
                 placeholder="Giới thiệu mục tiêu của đợt tuyển..."
                 className={inputClass}
               />
+              <FieldError messages={errors.fields.description} />
             </label>
             <label className={labelClass}>
               Đối tượng tuyển chọn *
               <textarea
                 rows={3}
                 required
+                name="audience"
+                aria-invalid={!!errors.fields.audience}
                 value={audience}
                 onChange={(e) => setAudience(e.target.value)}
                 placeholder="VD: Sinh viên trường UMT khóa 2024 - 2026..."
                 className={inputClass}
               />
+              <FieldError messages={errors.fields.audience} />
             </label>
             <label className={labelClass}>
               Yêu cầu & Điều kiện *
               <textarea
                 rows={3}
                 required
+                name="requirements"
+                aria-invalid={!!errors.fields.requirements}
                 value={requirements}
                 onChange={(e) => setRequirements(e.target.value)}
                 placeholder="VD: Đam mê lập trình, cam kết tham gia sinh hoạt..."
                 className={inputClass}
               />
+              <FieldError messages={errors.fields.requirements} />
             </label>
           </div>
         </AdminPanel>
@@ -241,6 +235,8 @@ export function AdminRecruitmentNewPage() {
                 <label key={dept.id} className="flex cursor-pointer items-center gap-2">
                   <input
                     type="checkbox"
+                    name="departmentIds"
+                    aria-invalid={!!errors.fields.departmentIds}
                     checked={selectedDeptIds.includes(dept.id)}
                     onChange={() => toggleDept(dept.id)}
                     className="h-4 w-4 accent-ink"
@@ -248,6 +244,7 @@ export function AdminRecruitmentNewPage() {
                   {dept.name}
                 </label>
               ))}
+              <FieldError messages={errors.fields.departmentIds} />
             </div>
           </AsyncState>
         </AdminPanel>
@@ -271,10 +268,21 @@ export function AdminRecruitmentNewPage() {
             </>
           }
         >
+          {errors.paths.questions && (
+            <p className="admin-body">
+              <FieldError messages={errors.paths.questions} />
+            </p>
+          )}
           {questions.length === 0 ? (
             <p className="admin-body text-muted">Chưa có câu hỏi bổ sung nào. Hãy bấm các nút trên để thêm câu hỏi nếu cần.</p>
           ) : (
-            <ol className="divide-y divide-[#d5dde8]">
+            <ol
+              className="divide-y divide-[#d5dde8]"
+              // Enter khi đang soạn câu hỏi không được lưu cả đợt tuyển còn dở.
+              onKeyDown={(e) => {
+                if (e.key === 'Enter' && e.target instanceof HTMLInputElement) e.preventDefault()
+              }}
+            >
               {questions.map((q, qIndex) => (
                 <li key={q.id} className="px-3 py-3">
                   <div className="flex flex-wrap items-end gap-x-3 gap-y-2">
@@ -283,11 +291,14 @@ export function AdminRecruitmentNewPage() {
                       <input
                         type="text"
                         required
+                        name={`questions.${qIndex}.label`}
+                        aria-invalid={!!errors.paths[`questions.${qIndex}.label`]}
                         value={q.label}
                         onChange={(e) => updateQuestion(qIndex, { label: e.target.value })}
                         placeholder="Nhập nội dung câu hỏi..."
                         className={inputClass}
                       />
+                      <FieldError messages={errors.paths[`questions.${qIndex}.label`]} />
                     </label>
                     <label className="flex min-h-[38px] cursor-pointer items-center gap-2">
                       <input
@@ -303,40 +314,16 @@ export function AdminRecruitmentNewPage() {
                     </Button>
                   </div>
 
-                  {/* Các lựa chọn cho trắc nghiệm */}
-                  {(q.type === 'single_choice' || q.type === 'multiple_choice') && (
-                    <div className="mt-2 flex flex-wrap items-center gap-2">
-                      {(q.options ?? []).map((opt, optIndex) => (
-                        <span key={opt.id} className="flex w-[240px] max-w-full items-center">
-                          <input
-                            type="text"
-                            required
-                            aria-label={`Câu ${qIndex + 1}, lựa chọn ${optIndex + 1}`}
-                            value={opt.label}
-                            onChange={(e) => updateOptionLabel(qIndex, opt.id, e.target.value)}
-                            className={inputClass}
-                          />
-                          {(q.options?.length ?? 0) > 1 && (
-                            <button
-                              type="button"
-                              aria-label={`Xóa lựa chọn ${optIndex + 1}`}
-                              onClick={() => removeOption(qIndex, opt.id)}
-                              className="h-9 w-9 shrink-0 text-muted hover:text-apc-red"
-                            >
-                              ✕
-                            </button>
-                          )}
-                        </span>
-                      ))}
-                      <button
-                        type="button"
-                        onClick={() => addOption(qIndex)}
-                        className="min-h-9 font-bold text-apc-blue hover:underline"
-                      >
-                        + Thêm lựa chọn
-                      </button>
-                    </div>
-                  )}
+                  <QuestionOptions
+                    question={q}
+                    index={qIndex}
+                    errors={errors.paths}
+                    onChange={(options) => {
+                      updateQuestion(qIndex, { options })
+                      // Thêm, xóa lựa chọn thì các lựa chọn sau đổi số thứ tự.
+                      if (options.length !== q.options?.length) errors.edited(`questions.${qIndex}.options`)
+                    }}
+                  />
                 </li>
               ))}
             </ol>

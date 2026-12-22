@@ -1,62 +1,137 @@
 import { Link, useSearchParams } from 'react-router-dom'
 
-import { AdminPanel } from '../../../components/AdminPanel'
 import { AsyncState } from '../../../components/AsyncState'
-import { Pagination } from '../../../components/Pagination'
+import { Button } from '../../../components/Button'
+import { pillClass } from '../../../components/buttonClass'
+import { Icon } from '../../../components/Icon'
+import { SearchField } from '../../../components/SearchField'
 import { Seo } from '../../../components/Seo'
 import { useApi } from '../../../hooks/useApi'
+import { useAuth } from '../../../hooks/useAuth'
 import type { Page } from '../../../lib/api'
-import { formatDateTime } from '../../../lib/format'
-import type { DocumentItem } from '../../admin/documents/types'
+import { safeHttpUrl } from '../../../lib/content'
+import { DOCUMENT_CATEGORIES, documentAuthor, documentDate, fileKind, fileSize, filterDocuments, groupByCategory, isNew, shortDate } from '../../../lib/documents'
+import { FileTile } from '../../admin/documents/FileTile'
+import { type DocumentItem, downloadUrl } from '../../admin/documents/types'
+
+const MINE = 'ban-minh'
+const SQUARE = 'grid h-11 w-11 shrink-0 place-items-center rounded-[9px] bg-soft text-ink hover:bg-apc-blue-pale'
+const ORDER: readonly string[] = DOCUMENT_CATEGORIES.map((category) => category.name)
 
 export function PortalDocumentsListPage() {
+  const { user } = useAuth()
   const [params, setParams] = useSearchParams()
-  const page = Number(params.get('page') || 1)
-  const { data, loading, error, reload } = useApi<Page<DocumentItem>>(`/portal/documents?page=${page}&pageSize=20`)
-  const documents = data?.items ?? []
-  function changePage(nextPage: number) {
+  const q = params.get('q') ?? ''
+  const chip = params.get('muc') ?? ''
+  const { data, loading, error, reload } = useApi<Page<DocumentItem>>('/portal/documents?pageSize=100')
+
+  function update(changes: Record<string, string>, replace = false) {
     const next = new URLSearchParams(params)
-    next.set('page', String(nextPage))
-    setParams(next)
+    for (const [key, value] of Object.entries(changes)) {
+      if (value) next.set(key, value)
+      else next.delete(key)
+    }
+    setParams(next, { replace })
   }
+
+  const all = data?.items ?? []
+  const mine = (document: DocumentItem) => document.scope === 'DEPARTMENT' && document.departmentId === user?.departmentId
+  const shown = filterDocuments(all, { q }).filter((document) => !chip || (chip === MINE ? mine(document) : document.category === chip))
+  const groups = groupByCategory(shown, ORDER)
+  const chips = [{ value: '', label: 'Tất cả' }, ...(user?.departmentId ? [{ value: MINE, label: 'Của ban mình' }] : []), ...ORDER.map((name) => ({ value: name, label: name }))]
+
   return (
-    <main>
-      <Seo title="Tài liệu của bạn" description="Thư viện tài liệu nội bộ APC dành cho thành viên." path="/portal/documents" robots="noindex, nofollow" />
-      <h1 className="portal-title">Tài liệu của bạn</h1>
-      <AdminPanel>
-        <AsyncState loading={loading} error={error} empty={documents.length === 0} emptyText="Hiện chưa có tài liệu nào được cấp cho bạn." onRetry={reload}>
-          <div className="admin-scroll">
-            <table className="admin-table">
-              <thead>
-                <tr>
-                  <th>Tài liệu</th>
-                  <th>Danh mục</th>
-                  <th>Phạm vi</th>
-                  <th>Cập nhật</th>
-                </tr>
-              </thead>
-              <tbody>
-                {documents.map((document) => (
-                  <tr key={document.id}>
-                    <td>
-                      <Link to={`/portal/documents/${document.id}`}>{document.title}</Link>
-                      {document.description && <div className="line-clamp-2 text-[14px] text-muted">{document.description}</div>}
-                    </td>
-                    <td>{document.category}</td>
-                    <td>{document.scope === 'CLUB' ? 'Toàn câu lạc bộ' : document.department?.name}</td>
-                    <td className="whitespace-nowrap">{formatDateTime(document.updatedAt)}</td>
-                  </tr>
+    <main className="max-w-[1100px]">
+      <Seo title="Tài liệu" description="Thư viện tài liệu nội bộ APC dành cho thành viên." path="/portal/documents" robots="noindex, nofollow" />
+      <div className="mb-3 flex flex-wrap items-end justify-between gap-3">
+        <div>
+          <h1 className="font-display text-[28px] font-bold leading-tight lg:text-[36px]">Tài liệu</h1>
+          {data && <p className="text-muted max-lg:hidden">Hiện có {data.total} tài liệu của CLB và ban của bạn.</p>}
+        </div>
+        <div className="flex w-full lg:w-[430px] [&>.search-field]:flex-1">
+          <SearchField label='Tìm tài liệu, ví dụ "slide Git"' value={q} onSearch={(value) => update({ q: value }, true)} />
+        </div>
+      </div>
+      <div role="group" aria-label="Lọc theo mục" className="mb-4 flex gap-2 overflow-x-auto pb-1 sm:flex-wrap">
+        {chips.map(({ value, label }) => (
+          <button key={label} type="button" aria-pressed={chip === value} className={pillClass(chip === value)} onClick={() => update({ muc: value })}>
+            {label}
+          </button>
+        ))}
+      </div>
+      <AsyncState
+        loading={loading}
+        error={error}
+        empty={groups.length === 0}
+        filtered={!!(q || chip)}
+        emptyText={q ? `Không thấy tài liệu nào tên “${q}”` : chip ? 'Mục này chưa có tài liệu' : 'Chưa có tài liệu nào dành cho bạn'}
+        emptyNote={q || chip ? undefined : 'Khi Ban Chủ nhiệm hoặc trưởng ban tải lên, tài liệu sẽ hiện ở đây.'}
+        emptyAction={
+          (q || chip) && (
+            <Button variant="blue" onClick={() => setParams(new URLSearchParams())}>
+              Xem tất cả tài liệu
+            </Button>
+          )
+        }
+        onRetry={reload}
+      >
+        <div className="flex flex-col gap-5">
+          {groups.map((group) => (
+            <section key={group.category}>
+              <h2 className="flex items-center gap-2 border-b border-[#d5dde8] pb-2 font-display text-[21px] font-bold">
+                <Icon name={group.icon} className="text-[22px] text-apc-blue" />
+                {group.category}
+                <span className="text-[15px] text-muted">{group.items.length}</span>
+              </h2>
+              <ul>
+                {group.items.map((document) => (
+                  <DocumentRow key={document.id} document={document} />
                 ))}
-              </tbody>
-            </table>
-          </div>
-          {data && data.total > data.pageSize && (
-            <div className="admin-body">
-              <Pagination currentPage={page} totalPages={Math.ceil(data.total / data.pageSize)} onPageChange={changePage} />
-            </div>
-          )}
-        </AsyncState>
-      </AdminPanel>
+              </ul>
+            </section>
+          ))}
+          {data && data.total > all.length && <p className="text-muted">Đang hiện {all.length} tài liệu mới nhất.</p>}
+        </div>
+      </AsyncState>
     </main>
+  )
+}
+
+function DocumentRow({ document }: { document: DocumentItem }) {
+  const version = document.currentVersion
+  const link = version ? null : safeHttpUrl(document.linkUrl)
+  const kind = fileKind(version?.mimeType)
+  const date = documentDate(document)
+  return (
+    <li className="flex items-center gap-3 border-b border-[#d5dde8] py-2.5">
+      <FileTile kind={kind} />
+      <div className="min-w-0 flex-1">
+        <p className="flex flex-wrap items-center gap-x-2.5 max-sm:flex-col-reverse max-sm:items-start">
+          <Link to={`/portal/documents/${document.id}`} className="font-extrabold [overflow-wrap:anywhere] hover:text-apc-blue">
+            {document.title}
+          </Link>
+          {isNew(date) && <span className="rounded-[6px] bg-apc-gold px-2 text-[13px] font-extrabold text-ink">Mới</span>}
+        </p>
+        <p className="text-[14.5px] text-muted">{version ? `${kind.label}, ${fileSize(version.size)}` : link ? `Liên kết tới ${new URL(link).hostname}` : 'Liên kết'}</p>
+        <p className="text-[14.5px] text-muted">
+          {documentAuthor(document)} đã đưa lên ngày {shortDate(date)}
+        </p>
+        {version && version.scanStatus !== 'CLEAN' && <p className="text-[14.5px] font-bold text-[#6b4700]">Tệp đang được quét, bạn đợi một chút nhé.</p>}
+      </div>
+      {link ? (
+        <a className={SQUARE} href={link} target="_blank" rel="noopener noreferrer" aria-label={`Mở liên kết ${document.title}`} title="Mở liên kết">
+          <Icon name="open_in_new" className="text-[22px]" />
+        </a>
+      ) : (
+        <Link className={SQUARE} to={`/portal/documents/${document.id}`} aria-label={`Mở ${document.title}`} title="Mở">
+          <Icon name="open_in_new" className="text-[22px]" />
+        </Link>
+      )}
+      {version?.scanStatus === 'CLEAN' && (
+        <a className={SQUARE} href={downloadUrl(document.id, version.id)} aria-label={`Tải ${document.title}`} title="Tải xuống">
+          <Icon name="download" className="text-[22px]" />
+        </a>
+      )}
+    </li>
   )
 }

@@ -4,6 +4,7 @@ import { AsyncState } from '../../../components/AsyncState'
 import { Breadcrumb } from '../../../components/Breadcrumb'
 import { buttonClass } from '../../../components/buttonClass'
 import { PageHero } from '../../../components/PageHero'
+import { Seo } from '../../../components/Seo'
 import { useApi } from '../../../hooks/useApi'
 import { formatDateTime } from '../../../lib/format'
 import { NotFound } from '../../NotFound'
@@ -21,7 +22,12 @@ export function RecruitmentDetailPage() {
 
   return (
     <AsyncState loading={loading} error={error} empty={false} onRetry={reload}>
-      {round && <RecruitmentDetailContent round={round} />}
+      {round && (
+        <>
+          <Seo title={round.title} description={round.description} path={`/recruitment/${round.slug}`} />
+          <RecruitmentDetailContent round={round} />
+        </>
+      )}
     </AsyncState>
   )
 }

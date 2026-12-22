@@ -1,4 +1,5 @@
 // Dữ liệu và hàm thuần cho tấm thẻ poster (MemberPoster.tsx vẽ bằng DOM, exportCard.ts vẽ bằng Canvas): dùng chung để hai bản khớp nhau.
+import { schoolYearOf, yearLabel } from '../lib/clubYear'
 
 export const MARK_PIECES = ['/assets/home/mark/mark-red.png', '/assets/home/mark/mark-gold.png', '/assets/home/mark/mark-blue.png']
 
@@ -14,12 +15,8 @@ export const SILHOUETTE = [
 /** Tên gọi trên thẻ: hai từ cuối của họ tên, chữ hoa ("Nguyễn Minh Anh" → "MINH ANH"). */
 export const posterName = (fullName: string) => fullName.trim().split(/\s+/).slice(-2).join(' ').toUpperCase()
 
-/** Năm học theo ngày hiện tại: từ tháng 9 sang năm mới ("2026–2027"). */
-export function schoolYear(now = new Date()) {
-  const month = now.getMonth() + 1
-  const start = month >= 9 ? now.getFullYear() : now.getFullYear() - 1
-  return `${start}–${start + 1}`
-}
+/** Năm học hiện tại ("2026-2027"). */
+export const schoolYear = (now = new Date()) => yearLabel(schoolYearOf(now))
 
 /** Cỡ chữ tên (px trên thẻ rộng 400): 40, co lại khi tên dài hơn 11 ký tự để vừa khung. */
 export const nameFontSize = (name: string) => Math.min(40, (40 * 11) / Math.max(name.length, 1))

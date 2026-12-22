@@ -7,27 +7,17 @@ import { Button } from '../../../components/Button'
 import { inputClass, labelClass } from '../../../components/formClass'
 import { PageHero } from '../../../components/PageHero'
 import { Seo } from '../../../components/Seo'
-import { api, ApiError } from '../../../lib/api'
+import { api } from '../../../lib/api'
 import { formatDate, formatDateTime } from '../../../lib/format'
 import { useApi } from '../../../hooks/useApi'
+import { useFormErrors } from '../../../hooks/useFormErrors'
 import { NotFound } from '../../NotFound'
 import { guestRegistrationState, type EventDetail, type GuestRegistrationResult } from '../types'
 
 type SubmitState =
   | { phase: 'idle' }
   | { phase: 'submitting' }
-  | { phase: 'error'; message: string; fields: Record<string, string> }
   | { phase: 'done'; code: string; email: string }
-
-/** Lỗi 422 đánh dấu đúng trường, giữ nguyên dữ liệu đã nhập (ERR-422). */
-function fieldErrors(error: ApiError): Record<string, string> {
-  const fields: Record<string, string> = {}
-  for (const issue of error.issues ?? []) {
-    const field = (issue as { path?: unknown[] }).path?.[0]
-    if (typeof field === 'string' && !fields[field]) fields[field] = (issue as { message?: string }).message ?? ''
-  }
-  return fields
-}
 
 const delay = (ms: number) => ({ '--d': `${ms}ms` }) as CSSProperties
 
@@ -41,6 +31,7 @@ export function EventRegisterPage() {
   const [studentId, setStudentId] = useState('')
   const [consent, setConsent] = useState(false)
   const [submit, setSubmit] = useState<SubmitState>({ phase: 'idle' })
+  const errors = useFormErrors()
 
   if (event.error?.status === 404) return <NotFound />
   if (event.loading || event.error || !event.data || !slug) {
@@ -56,7 +47,6 @@ export function EventRegisterPage() {
   const data = event.data
   const registration = guestRegistrationState(data)
   const submitting = submit.phase === 'submitting'
-  const fields = submit.phase === 'error' ? submit.fields : {}
 
   async function handleSubmit(formEvent: FormEvent<HTMLFormElement>) {
     formEvent.preventDefault()
@@ -68,21 +58,13 @@ export function EventRegisterPage() {
       // STATE-02: mã đăng ký chỉ hiện một lần; tải lại không tạo đăng ký thứ hai (QĐ-1 chặn trùng).
       setSubmit({ phase: 'done', code: result.registrationCode, email: email.trim() })
     } catch (error) {
-      if (!(error instanceof ApiError)) {
-        setSubmit({ phase: 'error', message: 'Đã có lỗi xảy ra. Vui lòng thử lại.', fields: {} })
-        return
-      }
-      const fieldsFromApi = error.status === 422 ? fieldErrors(error) : {}
-      setSubmit({
-        phase: 'error',
-        message: Object.keys(fieldsFromApi).length > 0 ? 'Thông tin chưa hợp lệ, vui lòng kiểm tra lại.' : error.message,
-        fields: fieldsFromApi,
-      })
+      setSubmit({ phase: 'idle' })
+      errors.fail(error)
     }
   }
 
   const errorText = (field: string) =>
-    fields[field] ? <span className="font-code text-[14px] font-bold text-apc-red">{fields[field]}</span> : null
+    errors.fields[field] ? <span className="font-code text-[14px] font-bold text-apc-red">{errors.fields[field].join(' ')}</span> : null
 
   return (
     <main>
@@ -168,6 +150,7 @@ export function EventRegisterPage() {
               <form
                 data-rv
                 className="flex max-w-[64ch] flex-col gap-6"
+                {...errors.form}
                 onSubmit={handleSubmit}
                 noValidate
                 aria-busy={submitting}
@@ -184,7 +167,7 @@ export function EventRegisterPage() {
                     value={fullName}
                     onChange={(formEvent) => setFullName(formEvent.target.value)}
                     disabled={submitting}
-                    aria-invalid={Boolean(fields.fullName)}
+                    aria-invalid={Boolean(errors.fields.fullName)}
                   />
                   {errorText('fullName')}
                 </label>
@@ -200,7 +183,7 @@ export function EventRegisterPage() {
                     value={email}
                     onChange={(formEvent) => setEmail(formEvent.target.value)}
                     disabled={submitting}
-                    aria-invalid={Boolean(fields.email)}
+                    aria-invalid={Boolean(errors.fields.email)}
                   />
                   {errorText('email')}
                 </label>
@@ -215,7 +198,7 @@ export function EventRegisterPage() {
                     value={studentId}
                     onChange={(formEvent) => setStudentId(formEvent.target.value)}
                     disabled={submitting}
-                    aria-invalid={Boolean(fields.studentId)}
+                    aria-invalid={Boolean(errors.fields.studentId)}
                   />
                   {errorText('studentId')}
                 </label>
@@ -227,12 +210,12 @@ export function EventRegisterPage() {
                     checked={consent}
                     onChange={(formEvent) => setConsent(formEvent.target.checked)}
                     disabled={submitting}
-                    aria-invalid={Boolean(fields.consent)}
+                    aria-invalid={Boolean(errors.fields.consent)}
                     className="mt-1 size-5 shrink-0 accent-apc-red"
                   />
                   <span>
                     Tôi đồng ý cho CLB APC xử lý dữ liệu cá nhân nêu trên nhằm phục vụ quản lý đăng ký sự kiện, theo{' '}
-                    <Link to="/privacy" className="text-apc-blue underline decoration-2 underline-offset-4">
+                    <Link to="/privacy" target="_blank" className="text-apc-blue underline decoration-2 underline-offset-4">
                       chính sách quyền riêng tư
                     </Link>
                     .
@@ -240,9 +223,9 @@ export function EventRegisterPage() {
                 </label>
                 {errorText('consent')}
 
-                {submit.phase === 'error' && Object.keys(fields).length === 0 && (
+                {errors.message && (
                   <p role="alert" className="rounded-xl bg-apc-red-pale px-4 py-3 text-[16px] font-bold text-apc-red">
-                    {submit.message}
+                    {errors.message}
                   </p>
                 )}
 

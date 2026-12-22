@@ -2,9 +2,12 @@ import type { FastifyRequest } from 'fastify'
 import { z } from 'zod'
 
 import { db } from '../../db/client.js'
+import type { Prisma } from '../../db/generated/client.js'
 import { conflict, notFound } from '../../lib/errors.js'
 import { slugify } from '../../lib/ids.js'
+import { endOfVnDay } from '../../lib/vnTime.js'
 import { AUDIT_ACTIONS, AuditCategory, AuditResult, audit } from '../audit/service.js'
+import { eventListSelect, hideOnlineUrl } from '../events/service.js'
 
 const httpUrl = z
   .string()
@@ -36,6 +39,19 @@ export const organizationProfileSchema = z.object({
     .max(20)
     .default([]),
   termEndsAt: z.string().datetime().nullable().optional(),
+  // Ba mục dưới không gửi thì giữ giá trị đang lưu.
+  foundedYear: z.number().int().min(2000, 'Năm bắt đầu chưa đúng').max(2100, 'Năm bắt đầu chưa đúng').nullable().optional(),
+  office: z
+    .object({
+      name: z.string().trim().min(1, 'Bạn điền giúp tên chỗ này nhé').max(200),
+      address: z.string().trim().max(300),
+    })
+    .nullable()
+    .optional(),
+  privacyContacts: z
+    .array(z.object({ userId: z.string().min(1).max(100), label: z.string().trim().min(1, 'Bạn điền giúp vai của người này nhé').max(100) }))
+    .max(5)
+    .optional(),
 })
 
 export const createDepartmentSchema = z.object({
@@ -49,6 +65,7 @@ export const updateDepartmentSchema = z.object({
   name: z.string().trim().min(1, 'Tên ban không được để trống').max(200).optional(),
   description: z.string().trim().max(5000).optional().nullable(),
   contactPoint: z.string().trim().max(500).optional().nullable(),
+  fitFor: z.string().trim().max(300).optional().nullable(),
   status: z.enum(['ACTIVE', 'ARCHIVED']).optional(),
   order: z.number().int().optional(),
 })
@@ -80,20 +97,11 @@ const newsSelect = {
 }
 
 const eventSelect = {
+  ...eventListSelect,
   id: true,
-  title: true,
-  slug: true,
-  description: true,
-  coverImageUrl: true,
-  eventType: true,
-  status: true,
-  audience: true,
-  contactPoint: true,
-  startAt: true,
-  endAt: true,
-  location: true,
-  onlineUrl: true,
-}
+  capacity: true,
+  _count: { select: { registrations: { where: { status: 'REGISTERED' } } } },
+} satisfies Prisma.EventSelect
 
 const projectSelect = {
   id: true,
@@ -150,7 +158,7 @@ export async function getPublicHome() {
   }
 
   // 2. Events
-  let events: Array<any> = []
+  let events: Prisma.EventGetPayload<{ select: typeof eventSelect }>[] = []
   if (featured.eventIds && featured.eventIds.length > 0) {
     const validEvents = await db.event.findMany({
       where: {
@@ -195,15 +203,14 @@ export async function getPublicHome() {
       .slice(0, 3)
 
     if (featuredProjects.length > 0) {
-      // Bổ sung các dự án mới nhất khác để khối projects có thêm danh sách 'others' (tổng tối đa 8)
-      const featuredIdSet = new Set(featuredProjects.map((p) => p.id))
+      // Chọn chưa đủ ba thì thêm dự án mới nhất cho đủ.
       const additionalProjects = await db.project.findMany({
         where: {
           status: 'PUBLISHED',
-          id: { notIn: Array.from(featuredIdSet) },
+          id: { notIn: featuredProjects.map((p) => p.id) },
         },
         orderBy: [{ publishedAt: 'desc' }, { createdAt: 'desc' }],
-        take: 5,
+        take: 3 - featuredProjects.length,
         select: projectSelect,
       })
       projects = [...featuredProjects, ...additionalProjects]
@@ -215,13 +222,24 @@ export async function getPublicHome() {
     projects = await db.project.findMany({
       where: { status: 'PUBLISHED' },
       orderBy: [{ publishedAt: 'desc' }, { createdAt: 'desc' }],
-      take: 8,
+      take: 3,
       select: projectSelect,
     })
   }
 
-  return { news, events, projects }
+  return {
+    news,
+    events: events.map(({ _count, ...event }) => ({ ...hideOnlineUrl(event), registeredCount: _count.registrations })),
+    projects,
+  }
 }
+
+/** Các mục thêm sau của `site_settings.info`, có thể chưa có ở dữ liệu cũ. */
+const extraProfile = (info: Record<string, unknown>) => ({
+  foundedYear: (info.foundedYear as number | undefined) ?? null,
+  office: (info.office as { name: string; address: string } | undefined) ?? null,
+  privacyContacts: (info.privacyContacts as { userId: string; label: string }[] | undefined) ?? [],
+})
 
 /**
  * GET /admin/organization/profile (chỉ BOARD)
@@ -238,6 +256,7 @@ export async function getAdminProfile() {
     contactEmail: (info.contactEmail as string) ?? '',
     fanpage: (info.fanpage as string) ?? '',
     officialLinks: (info.officialLinks as Array<{ label: string; url: string }>) ?? [],
+    ...extraProfile(info),
     termEndsAt: setting.termEndsAt ? setting.termEndsAt.toISOString() : null,
   }
 }
@@ -250,6 +269,10 @@ export async function updateAdminProfile(request: FastifyRequest, rawBody: unkno
   const body = organizationProfileSchema.parse(rawBody)
 
   return await db.$transaction(async (tx) => {
+    const contactIds = [...new Set(body.privacyContacts?.map((contact) => contact.userId))]
+    if (contactIds.length > 0 && (await tx.user.count({ where: { id: { in: contactIds }, memberStatus: 'ACTIVE' } })) !== contactIds.length) {
+      throw new z.ZodError([{ code: 'custom', path: ['privacyContacts'], message: 'Có người không còn trong CLB, bạn chọn lại giúp tụi mình nhé.', input: undefined }])
+    }
     const current = await tx.siteSetting.findUnique({ where: { id: 'singleton' } })
     const currentInfo = (current?.info as Record<string, unknown> | null) ?? {}
 
@@ -261,12 +284,15 @@ export async function updateAdminProfile(request: FastifyRequest, rawBody: unkno
       contactEmail: body.contactEmail,
       fanpage: body.fanpage,
       officialLinks: body.officialLinks,
+      ...(body.foundedYear !== undefined ? { foundedYear: body.foundedYear } : {}),
+      ...(body.office !== undefined ? { office: body.office } : {}),
+      ...(body.privacyContacts !== undefined ? { privacyContacts: body.privacyContacts } : {}),
     }
 
     const termEndsAt =
       body.termEndsAt !== undefined
         ? body.termEndsAt
-          ? new Date(body.termEndsAt)
+          ? endOfVnDay(body.termEndsAt) // người dùng chọn ngày, nhiệm kỳ hết khi hết ngày đó
           : null
         : (current?.termEndsAt ?? null)
 
@@ -300,6 +326,7 @@ export async function updateAdminProfile(request: FastifyRequest, rawBody: unkno
       contactEmail: body.contactEmail,
       fanpage: body.fanpage,
       officialLinks: body.officialLinks,
+      ...extraProfile(updatedInfo),
       termEndsAt: updated.termEndsAt ? updated.termEndsAt.toISOString() : null,
     }
   })
@@ -326,6 +353,7 @@ export async function listAdminDepartments() {
     code: d.code,
     description: d.description ?? '',
     contactPoint: d.contactPoint ?? '',
+    fitFor: d.fitFor ?? '',
     status: d.status,
     order: d.order,
     activeMemberCount: d._count.users,
@@ -393,6 +421,7 @@ export async function createAdminDepartment(request: FastifyRequest, rawBody: un
     code: department.code,
     description: department.description ?? '',
     contactPoint: department.contactPoint ?? '',
+    fitFor: department.fitFor ?? '',
     status: department.status,
     order: department.order,
   }
@@ -424,6 +453,7 @@ export async function getAdminDepartment(id: string) {
     code: department.code,
     description: department.description ?? '',
     contactPoint: department.contactPoint ?? '',
+    fitFor: department.fitFor ?? '',
     status: department.status,
     order: department.order,
     activeMembers: department.users,
@@ -471,6 +501,7 @@ export async function updateAdminDepartment(request: FastifyRequest, id: string,
         ...(body.name !== undefined ? { name: body.name } : {}),
         ...(body.description !== undefined ? { description: body.description } : {}),
         ...(body.contactPoint !== undefined ? { contactPoint: body.contactPoint } : {}),
+        ...(body.fitFor !== undefined ? { fitFor: body.fitFor } : {}),
         ...(body.status !== undefined ? { status: body.status } : {}),
         ...(body.order !== undefined ? { order: body.order } : {}),
       },
@@ -497,6 +528,7 @@ export async function updateAdminDepartment(request: FastifyRequest, id: string,
     code: updated.code,
     description: updated.description ?? '',
     contactPoint: updated.contactPoint ?? '',
+    fitFor: updated.fitFor ?? '',
     status: updated.status,
     order: updated.order,
   }

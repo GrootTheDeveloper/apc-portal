@@ -24,10 +24,20 @@ export const ATTENDANCE_OPTIONS: AttendanceStatus[] = ['NOT_MARKED', 'PRESENT', 
 
 export type AttendanceSummary = Record<AttendanceStatus, number>
 
-/** Đếm nhanh từng kết quả để hiện tiến độ trên đầu trang; mảng rỗng trả bộ đếm 0. */
-export function attendanceSummary(items: { attendanceStatus: AttendanceStatus }[]): AttendanceSummary {
-  const summary: AttendanceSummary = { NOT_MARKED: 0, PRESENT: 0, EXCUSED: 0, ABSENT: 0 }
-  for (const item of items) summary[item.attendanceStatus] += 1
+/**
+ * Tiến độ của cả buổi: số API đếm (`attendanceCounts`) cộng những lượt vừa bấm (`overrides`) mà dữ liệu đang hiện chưa có.
+ * `items` là các dòng đúng như API trả về.
+ */
+export function attendanceSummary(
+  counts: AttendanceSummary | undefined,
+  items: { id: string; attendanceStatus: AttendanceStatus }[],
+  overrides: Record<string, AttendanceStatus>,
+): AttendanceSummary {
+  const summary = { NOT_MARKED: 0, PRESENT: 0, EXCUSED: 0, ABSENT: 0, ...counts }
+  for (const { id, attendanceStatus } of items) {
+    summary[attendanceStatus] -= 1
+    summary[overrides[id] ?? attendanceStatus] += 1
+  }
   return summary
 }
 

@@ -14,7 +14,8 @@ export type EventListItem = {
   startAt: string
   endAt: string
   location: string | null
-  onlineUrl: string | null
+  /** diễn ra trực tuyến; link họp chỉ trả cho người đã giữ chỗ */
+  isOnline: boolean
 }
 
 export type EventDetail = EventListItem & {
@@ -30,7 +31,7 @@ export type EventDetail = EventListItem & {
 }
 
 // eventType lưu tự do trong database, nên danh sách lọc là hằng số giao diện (như NEWS_CATEGORIES).
-export const EVENT_TYPES = ['Workshop', 'Training', 'Tech Talk', 'Cuộc thi', 'Hackathon'] as const
+export const EVENT_TYPES = ['Workshop', 'Training', 'Tech Talk', 'Cuộc thi', 'Hackathon', 'Giao lưu'] as const
 
 // ─── ĐĂNG KÝ CỦA KHÁCH (E3) ────────────────────────────────────────────────
 

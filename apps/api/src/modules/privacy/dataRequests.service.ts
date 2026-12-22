@@ -8,6 +8,7 @@ import { pageArgs, pageQuery, toPage } from '../../lib/pagination.js'
 import { AUDIT_ACTIONS, audit, type AuditActionName, AuditCategory, AuditResult } from '../audit/service.js'
 import { currentUser } from '../auth/rbac.js'
 import { revokeAllPublicConsents } from '../consent/service.js'
+import { notify } from '../notices/notify.js'
 import { createExport, type ExportsContext } from '../exports/service.js'
 import { personalDataRows } from './personalData.js'
 
@@ -43,7 +44,7 @@ const myListQuery = pageQuery.extend({ status: z.enum(STATUSES).optional() })
 const adminListQuery = myListQuery.extend({ type: z.enum(TYPES).optional() })
 
 /** Trường tùy chọn của hồ sơ bị xóa khi ẩn danh; họ tên, MSSV, lịch sử hoạt động giữ lại (RP-12, PRD §10.5). */
-const OPTIONAL_PROFILE_FIELDS = ['avatarUrl', 'coverUrl', 'contactEmail', 'phoneNumber', 'skills', 'interestAreas'] as const
+const OPTIONAL_PROFILE_FIELDS = ['avatarUrl', 'coverUrl', 'contactEmail', 'phoneNumber', 'skills', 'interestAreas', 'tagline', 'bio', 'linkUrl', 'className'] as const
 
 const baseSelect = {
   id: true,
@@ -185,6 +186,10 @@ async function transition(
     data,
   })
   if (count === 0) throw conflict(STALE)
+  if (data.status === 'COMPLETED' || data.status === 'REJECTED') {
+    const { requesterId } = await tx.dataRequest.findUniqueOrThrow({ where: { id }, select: { requesterId: true } })
+    await notify(tx, { type: 'DATA_REQUEST_DONE', refId: id, userIds: [requesterId] })
+  }
 }
 
 export async function processDataRequest(request: FastifyRequest, id: string, rawInput: unknown) {
@@ -229,6 +234,7 @@ export async function exportDataRequest(request: FastifyRequest, context: Export
   const input = executeSchema.parse(rawInput)
   const current = await loadForProcessing(request, id)
   assertExecutable(current, 'EXPORT')
+  if (!current.requesterId) throw conflict('Yêu cầu này của người ngoài CLB, không có tài khoản để thực hiện.')
   if (current.updatedAt.getTime() !== new Date(input.updatedAt).getTime()) throw conflict(STALE)
 
   const file = await createExport(
@@ -270,6 +276,7 @@ export async function anonymizeDataRequest(request: FastifyRequest, id: string, 
   const input = executeSchema.parse(rawInput)
   const current = await loadForProcessing(request, id)
   assertExecutable(current, 'DELETION')
+  if (!current.requesterId) throw conflict('Yêu cầu này của người ngoài CLB, không có tài khoản để thực hiện.')
   const userId = current.requesterId
 
   await db.$transaction(async (tx) => {
@@ -282,11 +289,23 @@ export async function anonymizeDataRequest(request: FastifyRequest, id: string, 
     await tx.$queryRaw`SELECT id FROM users WHERE id = ${userId} FOR UPDATE`
     const profile = await tx.user.findUniqueOrThrow({
       where: { id: userId },
-      select: { avatarUrl: true, coverUrl: true, contactEmail: true, phoneNumber: true, skills: true, interestAreas: true },
+      select: Object.fromEntries(OPTIONAL_PROFILE_FIELDS.map((field) => [field, true])) as Record<(typeof OPTIONAL_PROFILE_FIELDS)[number], true>,
     })
     await tx.user.update({
       where: { id: userId },
-      data: { avatarUrl: null, coverUrl: null, contactEmail: null, phoneNumber: null, skills: Prisma.DbNull, interestAreas: Prisma.DbNull },
+      data: {
+        avatarUrl: null,
+        coverUrl: null,
+        contactEmail: null,
+        phoneNumber: null,
+        showZalo: false,
+        skills: Prisma.DbNull,
+        interestAreas: Prisma.DbNull,
+        tagline: null,
+        bio: null,
+        linkUrl: null,
+        className: null,
+      },
     })
     const revokedConsents = await revokeAllPublicConsents(tx, userId)
     // Chỉ ghi tên trường, không ghi giá trị cũ (docs/02 §11).

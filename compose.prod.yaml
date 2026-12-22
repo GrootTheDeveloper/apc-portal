@@ -42,16 +42,30 @@ services:
       FILE_SCAN_MODE: clamav
       CLAMAV_HOST: clamav
       CLAMAV_PORT: 3310
+      MEDIA_URL: http://media:8080
       # Nginx trên VPS gọi qua cổng 127.0.0.1 nên container thấy địa chỉ gateway của mạng edge.
       TRUST_PROXY: ${EDGE_GATEWAY:?}
     ports: ["127.0.0.1:${API_PORT:?}:3000"]
-    networks: [edge, data, scan]
+    networks: [edge, data, scan, media]
     depends_on:
       postgres: { condition: service_healthy }
     cpus: 1
     mem_limit: 512m
     pids_limit: 200
     stop_grace_period: 30s
+
+  # Thu nhỏ ảnh tải lên, bỏ EXIF và GPS (apps/media). Không ra Internet, không mở cổng; hỏng thì API lưu ảnh nguyên bản.
+  # .env trên VPS có từ trước dịch vụ này nên tên image có sẵn giá trị mặc định.
+  media:
+    <<: *hardening
+    image: ${MEDIA_IMAGE:-ghcr.io/grootthedeveloper/apc-portal-media}:${IMAGE_TAG:?}
+    read_only: true
+    cap_drop: [ALL]
+    networks: [media]
+    # Số đo ở apps/media/README.md: nghỉ dưới 3 MB, cao nhất khoảng 370 MB.
+    cpus: 1
+    mem_limit: 512m
+    pids_limit: 64
 
   postgres:
     <<: *hardening
@@ -94,6 +108,8 @@ networks:
   data:
     internal: true
   scan:
+  media:
+    internal: true
 
 volumes:
   postgres_data:

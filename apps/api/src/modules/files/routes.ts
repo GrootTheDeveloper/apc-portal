@@ -46,7 +46,8 @@ export function filesRoutes(context: FilesContext) {
     )
 
     // Tệp công khai (ảnh bài viết, dự án, sự kiện): chỉ PUBLIC + CLEAN.
-    app.get('/public/files/:id', async (request, reply) => {
+    // 300 lượt/phút mỗi IP: rộng hơn các route khác vì một trang có hơn chục ảnh và cả lớp có thể chung một mạng.
+    app.get('/public/files/:id', { config: { rateLimit: { max: 300, timeWindow: '1 minute' } } }, async (request, reply) => {
       const { id } = fileParamsSchema.parse(request.params)
       return sendStoredFile(context, reply, { id, visibility: 'PUBLIC' }, 'public, max-age=86400')
     })

@@ -22,11 +22,14 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   }, [])
 
   const refresh = useCallback(async () => {
+    setStatus((current) => (current === 'error' ? 'loading' : current))
     try {
       setMe(await api<Me>('/auth/me'))
     } catch (error) {
       // Chỉ 401 mới là hết phiên. Lỗi mạng, 502/503 lúc máy chủ khởi động lại… thì giữ nguyên người dùng, lần sau hỏi lại.
+      // Chưa biết là ai thì báo lỗi chứ không coi là khách, để người đang đăng nhập không bị đẩy ra trang đăng nhập.
       if (endsSession(error)) setMe(null)
+      else setStatus((current) => (current === 'loading' ? 'error' : current))
     }
   }, [setMe])
 
@@ -35,20 +38,18 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     onUnauthorized(() => {
       if (statusRef.current === 'authenticated') setMe(null)
     })
-    api<Me>('/auth/me').then(
-      (me) => setMe(me),
-      () => setMe(null),
-    )
+    // oxlint-disable-next-line react/set-state-in-effect -- hỏi máy chủ một lần khi mở web
+    void refresh()
 
-    const onVisible = () => {
-      if (document.visibilityState === 'visible' && statusRef.current === 'authenticated') void refresh()
+    const askAgain = () => {
+      if (document.visibilityState === 'visible' && ['authenticated', 'error'].includes(statusRef.current)) void refresh()
     }
-    document.addEventListener('visibilitychange', onVisible)
-    window.addEventListener('focus', onVisible)
+    document.addEventListener('visibilitychange', askAgain)
+    window.addEventListener('online', askAgain)
     return () => {
       onUnauthorized(null)
-      document.removeEventListener('visibilitychange', onVisible)
-      window.removeEventListener('focus', onVisible)
+      document.removeEventListener('visibilitychange', askAgain)
+      window.removeEventListener('online', askAgain)
     }
   }, [refresh, setMe])
 

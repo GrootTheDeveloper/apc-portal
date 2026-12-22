@@ -105,25 +105,10 @@ export function adminPostsRoutes() {
           ),
         ],
       },
-      async (request, reply) => {
+      async (request) => {
         const user = currentUser(request)
         const { id } = request.params as { id: string }
-
-        try {
-          const result = await changePostStatus(request, user, id, request.body)
-          return reply.send(result)
-        } catch (err: unknown) {
-          // Xử lý lỗi missing_consent: trả 400 kèm mảng missingConsentUserIds
-          const e = err as Record<string, unknown>
-          if (e?.code === 'missing_consent' && Array.isArray(e?.missingConsentUserIds)) {
-            return reply.code(400).send({
-              error: 'missing_consent',
-              message: String(e.message),
-              missingConsentUserIds: e.missingConsentUserIds,
-            })
-          }
-          throw err
-        }
+        return changePostStatus(request, user, id, request.body)
       },
     )
   }

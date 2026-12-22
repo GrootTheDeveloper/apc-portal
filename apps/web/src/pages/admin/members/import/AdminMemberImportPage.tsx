@@ -82,7 +82,7 @@ export function AdminMemberImportPage() {
 
         <form className="space-y-5 bg-soft p-6 md:p-8" onSubmit={validateFile}>
           <label className="flex flex-col gap-2 font-code text-sm font-bold" htmlFor="member-csv">Chọn file CSV</label>
-          <input id="member-csv" className="block w-full text-sm" type="file" accept=".csv,text/csv" onChange={(event) => {
+          <input id="member-csv" className="block w-full text-sm" type="file" accept=".csv,text/csv" aria-invalid={!!error} aria-describedby={error ? 'member-csv-error' : undefined} onChange={(event) => {
             setFile(event.target.files?.[0] ?? null)
             setValidation(null)
             setCompleted(null)
@@ -93,7 +93,7 @@ export function AdminMemberImportPage() {
           </div>
         </form>
 
-        {error && <p role="alert" className="bg-apc-red p-4 font-bold text-paper">{error}</p>}
+        {error && <p id="member-csv-error" role="alert" className="bg-apc-red p-4 font-bold text-paper">{error}</p>}
         {validation && (
           <section className="space-y-4 bg-ink p-6 text-paper md:p-8" aria-live="polite">
             <h2 className="font-display text-2xl font-bold">Kết quả kiểm tra</h2>

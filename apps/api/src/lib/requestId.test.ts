@@ -80,4 +80,13 @@ describe('correlation ID (x-request-id, C6)', () => {
     expect(lines.join('')).toContain('[REDACTED]')
     expect(lines.join('')).not.toContain('SECRET')
   })
+
+  it('log giữ đường dẫn nhưng bỏ query, vì từ khóa tìm có thể là họ tên hay MSSV (OPS-11)', async () => {
+    const lines: string[] = []
+    const logged = buildApp(loadConfig({ NODE_ENV: 'test' }), { logStream: { write: (line) => void lines.push(line) } })
+    await logged.inject({ method: 'GET', url: '/admin/members?q=2201000123' })
+    await logged.close()
+    expect(lines.join('')).toContain('/admin/members')
+    expect(lines.join('')).not.toContain('2201000123')
+  })
 })

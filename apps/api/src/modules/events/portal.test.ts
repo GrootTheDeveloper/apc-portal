@@ -246,6 +246,22 @@ describe('GET /portal/events/:id', () => {
     }
   })
 
+  it('link họp chỉ hiện khi đã giữ chỗ; buổi trong ban khỏi giữ chỗ thì hiện luôn', async () => {
+    const onlineUrl = `https://hop.test/${tag}`
+    const open = await createEventFixture({ suffix: 'online-open', capacity: 5 })
+    const inside = await createEventFixture({ suffix: 'online-ban', audience: 'DEPARTMENT', departmentId: deptA })
+    await db.event.updateMany({ where: { id: { in: [open.id, inside.id] } }, data: { onlineUrl } })
+    const detail = async (id: string) => (await get('memberA', `/portal/events/${id}`)).json()
+
+    expect(await detail(open.id)).toMatchObject({ onlineUrl: null, isOnline: true })
+    expect((await get('memberA', '/portal/events?pageSize=100')).body).not.toContain(onlineUrl)
+    const registration = await createMemberRegistration(open.id, users.memberA.id)
+    expect((await detail(open.id)).onlineUrl).toBe(onlineUrl)
+    await db.eventRegistration.update({ where: { id: registration.id }, data: { status: 'CANCELLED' } })
+    expect((await detail(open.id)).onlineUrl).toBeNull()
+    expect((await detail(inside.id)).onlineUrl).toBe(onlineUrl)
+  })
+
   it('attendees chỉ gồm người khác đã đăng ký VÀ đồng ý công khai tên; người chưa đồng ý không lộ tên', async () => {
     const event = await createEventFixture({ suffix: 'attendees' })
     await createMemberRegistration(event.id, users.memberA.id)
@@ -314,7 +330,6 @@ describe('POST /portal/events/:id/registrations', () => {
     expect(delivery).toMatchObject({
       type: 'EVENT_REGISTRATION_CONFIRMED_MEMBER',
       recipient: `evt5-member-a-${tag}@test.local`,
-      status: 'PENDING',
     })
   })
 
@@ -475,7 +490,8 @@ describe('POST /portal/events/:id/registrations/cancel', () => {
     const delivery = await db.notificationDelivery.findFirst({
       where: { refType: 'EVENT_REGISTRATION', refId: registration.id, type: 'EVENT_REGISTRATION_CANCELLED_MEMBER' },
     })
-    expect(delivery).toMatchObject({ recipient: `evt5-member-a-${tag}@test.local`, status: 'PENDING' })
+    // Không so trạng thái gửi: test hàng đợi chạy song song có thể đã nhận thư này.
+    expect(delivery).toMatchObject({ recipient: `evt5-member-a-${tag}@test.local` })
 
     // Chỗ được trả lại: memberB đăng ký được ngay
     expect((await postRegister('memberB', event.id)).statusCode).toBe(201)

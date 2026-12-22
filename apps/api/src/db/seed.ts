@@ -4,6 +4,7 @@ import { loadConfig } from '../config.js'
 import { db } from './client.js'
 import { hashPassword } from '../lib/password.js'
 import { encryptTotpSecret, generateRecoveryCodes, hashRecoveryCode } from '../lib/totpCrypto.js'
+import { endOfVnDay } from '../lib/vnTime.js'
 import type {
   AccountStatus,
   ApplicationStatus,
@@ -68,7 +69,7 @@ async function main() {
           'APC – Applied Programming Club – là câu lạc bộ học thuật trực thuộc Khoa Công Nghệ, Trường Đại học Quản lý và Công nghệ TP.HCM (UMT). Thành lập năm 2022, APC quy tụ sinh viên đam mê công nghệ cùng học, cùng làm và cùng trưởng thành qua các dự án thực tế.',
         mission:
           'Xây dựng cộng đồng sinh viên công nghệ nơi mỗi thành viên được rèn luyện kỹ năng lập trình, phát triển tư duy giải quyết vấn đề và chuyển hóa ý tưởng thành sản phẩm có giá trị thực tiễn.',
-        contactEmail: 'apc@umt.edu.vn',
+        contactEmail: 'apc.sot@umt.edu.vn',
         fanpage: 'https://www.facebook.com/apc.umt',
         officialLinks: [
           { label: 'UMT Online Judge', url: 'https://sot.umtoj.edu.vn' },
@@ -76,7 +77,7 @@ async function main() {
           { label: 'Facebook APC', url: 'https://www.facebook.com/apc.umt' },
         ],
       },
-      termEndsAt: new Date('2027-06-01T00:00:00Z'),
+      termEndsAt: endOfVnDay('2027-06-01'),
     },
   })
 

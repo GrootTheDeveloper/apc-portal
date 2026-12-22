@@ -1,6 +1,7 @@
 import { Link } from 'react-router-dom'
 
 import type { ProjectItem } from '../lib/content'
+import { uploadedImage } from '../lib/image'
 
 /** Card dự án: ảnh chụp sản phẩm (chưa có thì khung nhạt ghi tên thư mục như dòng lệnh), tên, mô tả, công nghệ. */
 export function ProjectCard({ item, linkState }: { item: ProjectItem; linkState?: { from: string } }) {
@@ -11,7 +12,7 @@ export function ProjectCard({ item, linkState }: { item: ProjectItem; linkState?
       {item.thumbnailUrl ? (
         <div className="photo aspect-[16/10] bg-soft">
           {/* Map fileId từ D2 thành URL public để hiển thị ảnh đúng */}
-          <img alt="" className="h-full" loading="lazy" src={`/api/public/files/${item.thumbnailUrl}`} />
+          <img alt="" className="h-full" loading="lazy" width={400} height={250} {...uploadedImage(`/api/public/files/${item.thumbnailUrl}`, '(min-width: 1024px) 400px, (min-width: 640px) 50vw, 100vw')} />
         </div>
       ) : (
         <div className="flex aspect-[16/10] flex-col justify-end rounded-[20px] bg-soft p-5 font-code text-[14px] font-bold text-ink/50">

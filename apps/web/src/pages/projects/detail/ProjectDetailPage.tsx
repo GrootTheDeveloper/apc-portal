@@ -8,6 +8,7 @@ import { PageHero } from '../../../components/PageHero.js'
 import { Seo } from '../../../components/Seo.js'
 import { useApi } from '../../../hooks/useApi.js'
 import { safeHttpUrl } from '../../../lib/content.js'
+import { uploadedImage } from '../../../lib/image'
 import { NotFound } from '../../NotFound.js'
 import { PROJECT_TYPE_LABEL, type ProjectDetail, type ProjectMember } from '../types.js'
 
@@ -21,7 +22,9 @@ function ProjectMemberRow({ slug, member }: { slug: string; member: ProjectMembe
     <li className="flex items-center gap-4 rounded-2xl bg-soft px-4 py-3">
       {member.hasPhoto && !avatarFailed ? (
         <img
-          src={`/api/public/projects/${slug}/members/${member.userId}/avatar`}
+          {...uploadedImage(`/api/public/projects/${slug}/members/${member.userId}/avatar`, '56px')}
+          width={56}
+          height={56}
           alt=""
           loading="lazy"
           className="h-14 w-14 shrink-0 rounded-full bg-soft object-cover"
@@ -106,7 +109,7 @@ export function ProjectDetailPage() {
                 {item.thumbnailUrl ? (
                   <div data-rv className="photo aspect-[16/9] bg-soft">
                     {/* Map fileId từ D2 thành URL public để hiển thị ảnh đúng */}
-                    <img alt={`Ảnh chụp ${item.title}`} className="h-full" src={`/api/public/files/${item.thumbnailUrl}`} />
+                    <img alt={`Ảnh chụp ${item.title}`} className="h-full" width={1200} height={675} {...uploadedImage(`/api/public/files/${item.thumbnailUrl}`, '(min-width: 1280px) 1200px, 100vw')} />
                   </div>
                 ) : (
                   <div data-rv className="rounded-[20px] bg-ink p-6 font-code text-[16px] font-bold text-paper/70 md:p-10">

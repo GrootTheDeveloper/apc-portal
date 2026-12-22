@@ -42,16 +42,11 @@ export const updateMemberSchema = z
 
 export type UpdateMemberInput = z.infer<typeof updateMemberSchema>
 
-/**
- * Danh sách thành viên (FLOW-13, MEM-06, MEM-07).
- * BOARD: xem toàn bộ thành viên.
- * DEPARTMENT_MANAGER: chỉ xem thành viên thuộc ban của mình.
- */
-export async function listMembers(actor: Actor, rawQuery: unknown, now = new Date()) {
-  const query = listMembersQuerySchema.parse(rawQuery ?? {})
-  const user = actor.user
-  if (!user) throw notFound()
+const memberFilterSchema = listMembersQuerySchema.omit({ page: true, pageSize: true })
 
+/** Bộ lọc dùng chung cho danh sách và xuất CSV: cùng bộ lọc trên màn hình phải cho cùng những người đó. */
+export function membersWhere(user: AuthUser, rawFilter: unknown, now = new Date()): Prisma.UserWhereInput {
+  const query = memberFilterSchema.parse(rawFilter ?? {})
   const scope = departmentScope(user)
   const where: Prisma.UserWhereInput = {}
 
@@ -99,6 +94,20 @@ export async function listMembers(actor: Actor, rawQuery: unknown, now = new Dat
     }
   }
 
+  return where
+}
+
+/**
+ * Danh sách thành viên (FLOW-13, MEM-06, MEM-07).
+ * BOARD: xem toàn bộ thành viên.
+ * DEPARTMENT_MANAGER: chỉ xem thành viên thuộc ban của mình.
+ */
+export async function listMembers(actor: Actor, rawQuery: unknown, now = new Date()) {
+  const query = listMembersQuerySchema.parse(rawQuery ?? {})
+  const user = actor.user
+  if (!user) throw notFound()
+
+  const where = membersWhere(user, rawQuery, now)
   const { skip, take } = pageArgs(query)
 
   const [total, items] = await Promise.all([
@@ -107,7 +116,7 @@ export async function listMembers(actor: Actor, rawQuery: unknown, now = new Dat
       where,
       skip,
       take,
-      orderBy: { createdAt: 'desc' },
+      orderBy: [{ createdAt: 'desc' }, { id: 'asc' }],
       select: {
         id: true,
         fullName: true,
@@ -117,6 +126,7 @@ export async function listMembers(actor: Actor, rawQuery: unknown, now = new Dat
         memberStatus: true,
         status: true,
         createdAt: true,
+        updatedAt: true,
         department: { select: { id: true, name: true, code: true } },
         roles: {
           where: {
@@ -148,6 +158,7 @@ export async function listMembers(actor: Actor, rawQuery: unknown, now = new Dat
       memberStatus: item.memberStatus,
       accountStatus: item.status,
       createdAt: item.createdAt,
+      updatedAt: item.updatedAt,
       department: item.department,
       roles,
     }
@@ -313,7 +324,7 @@ export async function updateMember(
           where: { studentId: body.studentId, id: { not: id } },
           select: { id: true },
         })
-        if (dupStudentId) throw conflict('Mã số sinh viên đã tồn tại.')
+        if (dupStudentId) throw conflict('Mã số sinh viên đã tồn tại.', { field: 'studentId' })
       }
     }
 
@@ -323,7 +334,7 @@ export async function updateMember(
         where: { email: body.email, id: { not: id } },
         select: { id: true },
       })
-      if (dupEmail) throw conflict('Email tài khoản đã tồn tại.')
+      if (dupEmail) throw conflict('Email tài khoản đã tồn tại.', { field: 'email' })
     }
 
     // 3. Đổi ban (RP-08)
@@ -381,6 +392,7 @@ export async function updateMember(
         ACTIVE: ['PAUSED', 'LEFT'],
         PAUSED: ['ACTIVE', 'LEFT'],
         LEFT: [],
+        ALUMNI: [],
       }
 
       if (!allowedTransitions[currentStatus]?.includes(nextStatus)) {

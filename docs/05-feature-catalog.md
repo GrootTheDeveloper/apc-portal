@@ -2,7 +2,7 @@
 
 | Thuộc tính | Giá trị |
 | --- | --- |
-| Phiên bản | 1.6 |
+| Phiên bản | 1.7 |
 | Trạng thái | Cập nhật theo tiến độ merge (Q5) |
 | Ngày cập nhật | 22/12/2026 |
 | Phạm vi | Chia giai đoạn triển khai từ trang chủ đến Portal MVP |
@@ -41,8 +41,8 @@ Hero trang chủ hiển thị dải 4 chỉ số CLB dạng placeholder (số m�
 | Đăng nhập, đăng xuất, đổi mật khẩu; Ban Chủ nhiệm cấp lại mật khẩu tạm thời (A2, A4, A5) | Hoàn thành |
 | Hồ sơ thành viên dạng trang cá nhân: ảnh bìa, giới thiệu, hoạt động, quyền riêng tư (T3) | Hoàn thành |
 | [Bảng tin](./09-feed.md) có ảnh, thích, bình luận, trả lời một cấp | Hoàn thành |
-| Hành trình của tôi; Ban của tôi (việc của ban, trưởng ban, thành viên) | Hoàn thành |
-| Thẻ thành viên có QR, hồ sơ công khai `/m/:code`, hàng thành viên ở trang chủ (chỉ người đã đồng ý) | Hoàn thành |
+| Hành trình của tôi; Ban của tôi (bài của ban, họp sắp tới, thành viên) | Hoàn thành |
+| Thẻ thành viên có QR, hồ sơ công khai theo mã chia sẻ, hàng thành viên ở trang chủ (chỉ người đã đồng ý) | Hoàn thành |
 | Quản lý thành viên, ban chuyên môn và nhiệm kỳ (T5, O6) | Hoàn thành |
 | Quản lý đợt tuyển, hồ sơ ứng viên và chuyển ứng viên thành thành viên (R2, R5, R6) | Hoàn thành |
 | Quản lý sự kiện, đăng ký, điểm danh và xuất danh sách (E4, E5, E6) | Hoàn thành |
@@ -54,6 +54,35 @@ Hero trang chủ hiển thị dải 4 chỉ số CLB dạng placeholder (số m�
 | Phân quyền `MEMBER`, `DEPARTMENT_MANAGER`, `BOARD`, `TECH_ADMIN` | Hoàn thành |
 | Ghi audit log và theo dõi email gửi đi (B1, O3) | Hoàn thành |
 | Xác thực hai lớp cho tài khoản đặc quyền, khôi phục bằng hai người (B3, B6) và trang xem nhật ký (B4) | Hoàn thành |
+
+### 3.1. Mở rộng cho cả năm hoạt động
+
+Trưởng dự án duyệt 22/12/2026. Các mục dưới đây chưa hoàn thành; mục nào merge xong thì đổi trạng thái tại đây.
+
+| Chức năng | Yêu cầu | Trạng thái |
+| --- | --- | --- |
+| Đăng nhập bằng email, trang Quên mật khẩu, tự đăng xuất máy khác | `AUTH-02`, `AUTH-04`, `AUTH-08`, `AUTH-10` | Đã duyệt, chưa xong |
+| Tuyển thành viên một trang ba tab: xét đơn, phỏng vấn, chốt và báo kết quả; Dự bị, nộp lại sau khi rút, ứng viên trả lời | `REC-03`, `REC-08`, `REC-13`, `REC-14`, `REC-16` đến `REC-18` | Đã duyệt, chưa xong |
+| Sửa kết quả đã báo, nhắc khi mở đợt, nhập đơn từ tệp, mời phỏng vấn thẳng | `REC-19` đến `REC-22` | Đã duyệt, chưa xong |
+| Trang Xem lại đơn, vé | `PUB-10` | Đã duyệt, chưa xong |
+| Gương mặt APC và trang Các năm công khai | `PUB-09`, `MEM-12` | Đã duyệt, chưa xong |
+| Hồ sơ và danh bạ mới, bật tắt hiện số Zalo | `MEM-01` đến `MEM-04`, `MEM-10` | Đã duyệt, chưa xong |
+| Cựu thành viên, tạm nghỉ, ra trường, rời CLB; hỏi thăm; khách quen và đối tác | `MEM-11`, `MEM-13` đến `MEM-16` | Đã duyệt, chưa xong |
+| Giấy xác nhận thời gian và vai trò; cần ngày vào câu lạc bộ và lịch sử vai trò theo năm | `MEM-17`, `YEAR-05` | Đã duyệt, chưa xong |
+| Báo bận trước buổi và rút lại | `EVT-22` | Đã duyệt, chưa xong |
+| Trang Hệ thống: phần nào đang chạy, phần nào hỏng, cần làm gì | `OPS-06`, `OPS-09`, `PAGE-OPS-01` | Đã duyệt, chưa xong |
+| Đổi giờ, hoãn, lấy lại sự kiện; phần Chuẩn bị | `EVT-15`, `EVT-20`, `BR-23` | Đã duyệt, chưa xong |
+| Điểm danh bằng mã, báo ghi vắng sai, khảo sát, giấy xác nhận | `EVT-07`, `EVT-16` đến `EVT-19` | Đã duyệt, chưa xong |
+| Cuộc thi lập trình cỡ nhỏ, thi cá nhân | `EVT-21` | Đã duyệt, chưa xong |
+| Trưởng ban Truyền thông tự đăng bài; quản lý website có bản nháp và bản trước | `CMS-07`, `CMS-08`, `ORG-04`, `ORG-07` | Đã duyệt, chưa xong |
+| Phần Trong nhà của dự án | `PRT-05` | Đã duyệt, chưa xong |
+| Mẫu lời nhắn cho email và tin Zalo | `NTF-06`, `NTF-07` | Đã duyệt, chưa xong |
+| Kế hoạch năm, xem lại các năm học | `YEAR-02`, `YEAR-05` | Xong; còn nhập năm cũ và sang năm mới của `YEAR-05` |
+| Năm học, sơ kết, đánh giá, sang năm mới, bàn giao, đồ chung | `YEAR-01`, `YEAR-03` đến `YEAR-07` | Đã duyệt, chưa xong |
+| Vai trò đặc quyền quá hạn chưa có người nhận thì chưa tắt | `ADM-08`, `RP-03` | Đã duyệt, chưa xong |
+| Tự ẩn danh đơn quá 12 tháng mỗi đêm | `DATA-05`, `RP-20` | Đã duyệt, chưa xong |
+
+Các điểm chưa được duyệt nằm ở [Roles and Permissions](./02-roles-permissions.md) mục 16.
 
 ## 4. P3 - Lên máy chủ và phát hành
 
@@ -68,13 +97,14 @@ Hero trang chủ hiển thị dải 4 chỉ số CLB dạng placeholder (số m�
 
 ## 5. Sau lần phát hành đầu (đến 28/02/2027)
 
-Các hạng mục dời phạm vi theo [PRD](./01-prd.md) mục 13.1: thực thi retention và trang Retention, ẩn danh/xóa dữ liệu ngoài hồ sơ thành viên, khu vận hành `/admin/system/*`, bước xác minh tăng cường cho biểu mẫu công khai.
+Các hạng mục dời phạm vi theo [PRD](./01-prd.md) mục 13.1: thực thi retention cho các nhóm ngoài đơn ứng tuyển và trang Retention, ẩn danh/xóa dữ liệu ngoài hồ sơ thành viên, các trang con `/admin/system/*` của khu vận hành (trang Hệ thống `/admin/system` có từ đầu), bước xác minh tăng cường cho biểu mẫu công khai.
 
 ## 6. Chưa cam kết
 
 - Tích hợp tài khoản UMT hoặc đăng nhập một lần.
 - Ứng dụng di động riêng.
-- Quản lý task, deadline, source code hoặc thay thế UMTOJ.
+- Quản lý công việc ngoài phạm vi `BR-15`, quản lý source code hoặc thay thế UMTOJ.
+- Quản lý thu chi của câu lạc bộ.
 - Tích hợp tên đối tác khi APC chưa cung cấp dữ liệu được phép công bố.
 
 ## 7. Quy tắc đưa chức năng vào triển khai

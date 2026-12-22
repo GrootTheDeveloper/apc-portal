@@ -76,6 +76,7 @@ afterAll(async () => {
   await db.consentRecord.deleteMany({ where: { subjectId: { in: userIds } } })
   await db.auditLog.deleteMany({ where: { actorId: { in: userIds } } })
   await db.storedFile.deleteMany({ where: { id: { in: fileIds } } })
+  await db.userRole.deleteMany({ where: { userId: { in: userIds } } })
   await db.user.deleteMany({ where: { id: { in: userIds } } })
   await db.department.delete({ where: { id: departmentId } })
   await app.close()
@@ -155,41 +156,65 @@ describe('POST /public/members/by-code', () => {
 })
 
 describe('ảnh và gương mặt APC', () => {
-  it('featured chỉ có người đồng ý tên và ảnh, đã có ảnh và mã; ảnh tải được', async () => {
-    const code = codeOf((await openCard('me')).shareUrl)
-    const inList = async () =>
-      (await call(null, 'GET', '/public/members/featured')).json<{ items: { shareCode: string; avatarUrl: string }[] }>().items.some(
-        (item) => item.shareCode === code,
-      )
+  type Face = { fullName: string; title: string | null; isBoard: boolean; cohort: string | null; quote: string | null; shareCode: string; avatarUrl: string | null }
+  const featured = async () => (await call(null, 'GET', '/public/members/featured')).json<{ items: Face[] }>().items
+  // Đứng đầu danh sách để không bị người của bộ test khác đẩy ra ngoài.
+  const makeChair = (userId: string) =>
+    db.userRole.create({
+      data: { userId, role: 'BOARD', position: 'CHAIR', status: 'ACTIVE', startsAt: new Date(0), expiresAt: new Date(Date.now() + 86_400_000), reason: 'test' },
+    })
 
-    // Mới đồng ý tên: chưa vào danh sách, ảnh 404.
-    expect(await inList()).toBe(false)
+  it('chỉ cần đồng ý tên là có mặt; ảnh và hồ sơ theo đồng ý riêng; rút tên là mất ngay', async () => {
+    const id = users.me.id
+    const code = codeOf((await openCard('me')).shareUrl)
+    const mine = async () => (await featured()).find((face) => face.shareCode === code)
+    await db.$transaction((tx) => revokeConsent(tx, { subjectType: 'USER', subjectId: id, purpose: 'PUBLIC_PROFILE' }))
+    await db.user.update({ where: { id }, data: { tagline: 'Câu nói thử' } })
+    await makeChair(id)
+
+    expect(await mine()).toMatchObject({ title: 'Chủ nhiệm', isBoard: true, cohort: null, quote: null, avatarUrl: null })
     expect((await call(null, 'GET', `/public/members/${code}/avatar`)).statusCode).toBe(404)
 
     const storageKey = `files/${randomUUID()}`
     await storage.put(storageKey, Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]), 'image/png')
     const file = await db.storedFile.create({
-      data: { storageKey, originalName: 'a.png', mimeType: 'image/png', size: 8, purpose: 'AVATAR', visibility: 'INTERNAL', scanStatus: 'CLEAN', uploadedById: users.me.id },
+      data: { storageKey, originalName: 'a.png', mimeType: 'image/png', size: 8, purpose: 'AVATAR', visibility: 'INTERNAL', scanStatus: 'CLEAN', uploadedById: id },
     })
     fileIds.push(file.id)
-    await db.user.update({ where: { id: users.me.id }, data: { avatarUrl: `/api/portal/files/${file.id}` } })
-    await consent(users.me.id, 'PUBLIC_PHOTO')
+    await db.user.update({ where: { id }, data: { avatarUrl: `/api/portal/files/${file.id}` } })
+    // Đã có ảnh nhưng chưa đồng ý ảnh.
+    expect((await mine())?.avatarUrl).toBeNull()
+    await consent(id, 'PUBLIC_PHOTO')
+    await consent(id, 'PUBLIC_PROFILE')
 
-    expect(await inList()).toBe(true)
-    // Featured trả ban; niên khóa chỉ khi đồng ý PUBLIC_PROFILE; không bao giờ có MSSV.
-    const mine = async () =>
-      (await call(null, 'GET', '/public/members/featured')).json<{ items: Record<string, unknown>[] }>().items.find(
-        (item) => item.shareCode === code,
-      )!
-    await db.$transaction((tx) => revokeConsent(tx, { subjectType: 'USER', subjectId: users.me.id, purpose: 'PUBLIC_PROFILE' }))
-    expect(await mine()).toMatchObject({ department: `Ban thẻ ${tag}`, cohort: null })
-    await consent(users.me.id, 'PUBLIC_PROFILE')
     const shown = await mine()
-    expect(shown.cohort).toBe('K2026')
+    expect(shown).toMatchObject({ cohort: 'K2026', quote: 'Câu nói thử', avatarUrl: `/api/public/members/${code}/avatar` })
     expect(JSON.stringify(shown)).not.toContain('MSSV')
     const avatar = await call(null, 'GET', `/public/members/${code}/avatar`)
     expect(avatar.statusCode).toBe(200)
     expect(avatar.headers['content-type']).toContain('image/png')
     expect((await lookup(code)).json().avatarUrl).toBe(`/api/public/members/${code}/avatar`)
+
+    await db.$transaction((tx) => revokeConsent(tx, { subjectType: 'USER', subjectId: id, purpose: 'PUBLIC_NAME' }))
+    expect(await mine()).toBeUndefined()
+    await consent(id, 'PUBLIC_NAME')
+  })
+
+  it('tối đa 5 người, Ban Chủ nhiệm đứng trước, vai trên thẻ thay chức danh, người chưa mở thẻ cũng có mã', async () => {
+    const user = await db.user.create({
+      data: { username: `the-f-${tag}`, email: `the-f-${tag}@test.local`, passwordHash: 'h', fullName: `Mới lên ${tag}`, status: 'ACTIVE', departmentId },
+    })
+    userIds.push(user.id)
+    await consent(user.id, 'PUBLIC_NAME')
+    await makeChair(user.id)
+    await db.faceCard.create({ data: { userId: user.id, order: -1, label: 'Giữ lửa' } })
+
+    const items = await featured()
+    expect(items.length).toBeLessThanOrEqual(5)
+    const board = items.map((face) => face.isBoard)
+    expect(board.lastIndexOf(true)).toBe(board.filter(Boolean).length - 1)
+    const face = items.find((item) => item.fullName === `Mới lên ${tag}`)
+    expect(face).toMatchObject({ title: 'Giữ lửa', avatarUrl: null })
+    expect(face?.shareCode).toMatch(/^[\w-]{10}$/)
   })
 })

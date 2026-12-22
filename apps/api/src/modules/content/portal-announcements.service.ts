@@ -75,7 +75,7 @@ export async function listAnnouncements(user: AuthUser, rawQuery: unknown) {
   const [items, total] = await db.$transaction([
     db.post.findMany({
       where,
-      orderBy: { publishedAt: 'desc' },
+      orderBy: [{ publishedAt: 'desc' }, { id: 'desc' }],
       select: announcementListSelect,
       ...pageArgs(query),
     }),

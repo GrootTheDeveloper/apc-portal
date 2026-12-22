@@ -9,7 +9,10 @@ export type AccountStatus = 'PENDING_ACTIVATION' | 'ACTIVE' | 'LOCKED' | 'INACTI
 export type Me = {
   id: string
   username: string
+  email?: string
   fullName: string
+  avatarUrl?: string | null
+  departmentName?: string | null
   status: AccountStatus
   departmentId: string | null
   roles: RoleGrant[]
@@ -17,6 +20,8 @@ export type Me = {
   twoFactorEnabled?: boolean
   twoFactorVerified?: boolean
   hasPrivilegedRole?: boolean
+  /** vai đòi xác minh 2 bước, kể cả khi `roles` chưa có vì phiên chưa nhập mã; chỉ để gọi tên vai */
+  privilegedRole?: 'BOARD' | 'TECH_ADMIN' | null
   /**
    * Bước 2 lớp còn thiếu: `setup` → /account/setup-two-factor, `verify` → /account/two-factor,
    * `regenerate` (vừa dùng mã khôi phục) → /account/recovery-codes.
@@ -33,6 +38,14 @@ export function hasRole(user: Me | null, role: Role): boolean {
 
 export function hasAnyRole(user: Me | null, roles: readonly Role[]): boolean {
   return roles.some((role) => hasRole(user, role))
+}
+
+/** Chức danh cao nhất để hiện cạnh tên. `managedDepartment`: tên ban đang làm trưởng, dạng "Ban Truyền thông". */
+export function roleTitle(user: Me | null, managedDepartment?: string | null): string {
+  if (hasRole(user, 'BOARD')) return 'Ban Chủ nhiệm'
+  if (hasRole(user, 'DEPARTMENT_MANAGER')) return managedDepartment ? `Trưởng ban ${managedDepartment.replace(/^Ban /, '')}` : 'Trưởng ban'
+  if (hasRole(user, 'TECH_ADMIN')) return 'Phụ trách kỹ thuật'
+  return 'Thành viên'
 }
 
 // Các "cửa" trong chuỗi kiểm tra của route guard (Sitemap mục 6.2, 11.1).

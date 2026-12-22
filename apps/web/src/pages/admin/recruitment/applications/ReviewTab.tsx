@@ -1,0 +1,221 @@
+import { useState } from 'react'
+import { Link, useSearchParams } from 'react-router-dom'
+
+import { type ActionItem, ActionMenu } from '../../../../components/ActionMenu'
+import { AdminModal } from '../../../../components/AdminModal'
+import { AsyncState } from '../../../../components/AsyncState'
+import { Button } from '../../../../components/Button'
+import { FilterSelect } from '../../../../components/FilterSelect'
+import { Icon } from '../../../../components/Icon'
+import { SearchField } from '../../../../components/SearchField'
+import { SelectBar } from '../../../../components/SelectBar'
+import { useAuth } from '../../../../hooks/useAuth'
+import { useSelection } from '../../../../hooks/useSelection'
+import { useToast } from '../../../../hooks/useToast'
+import { api, ApiError } from '../../../../lib/api'
+import { hasRole } from '../../../../lib/auth'
+import { applicationSummary, columnLinkClass, columnOf, type ColumnKey, COLUMNS, dayLabel, departmentLabel, matches } from '../board'
+import { DecisionDialog } from '../DecisionDialog'
+import { RecruitmentHead } from '../RecruitmentHead'
+import { recruitmentPath, type RecruitmentTabProps } from '../recruitmentPath'
+import { ScheduleDialog } from '../ScheduleDialog'
+import { ApplicationCard, Column } from './ReviewColumn'
+import { RoundStrip } from './RoundStrip'
+
+type Dialog = 'schedule' | 'reject' | 'decide' | 'withdrawn'
+
+/** Tab Xét đơn: đơn của đợt chia bốn cột theo bước đang ở. */
+export function ReviewTab({ round, list, reload }: RecruitmentTabProps) {
+  const { user } = useAuth()
+  const toast = useToast()
+  const [params, setParams] = useSearchParams()
+  const [query, setQuery] = useState('')
+  const [picked, setPicked] = useState<ColumnKey | null>(null)
+  const [dialog, setDialog] = useState<Dialog | null>(null)
+  const [exportError, setExportError] = useState<string | null>(null)
+  const isBoard = hasRole(user, 'BOARD')
+  const departmentId = list.wholeRound ? (params.get('dept') ?? '') : ''
+  const filtered = query !== '' || departmentId !== ''
+
+  const found = list.items.filter((item) => (!departmentId || item.desiredDepartmentId === departmentId) && matches(item, query))
+  const columns = COLUMNS.map((column) => ({ ...column, items: found.filter((item) => columnOf(item) === column.key) }))
+  const onBoard = columns.flatMap(({ items }) => items)
+  const accepted = list.items.filter((item) => columnOf(item) === 'accepted').length
+  const withdrawn = list.items.filter((item) => item.status === 'WITHDRAWN')
+  // Điện thoại chỉ hiện một cột.
+  const current = columns.find(({ key }) => key === picked) ?? columns.find(({ items }) => items.length > 0) ?? columns[0]!
+
+  // Chốt kết quả là việc của Ban Chủ nhiệm, nên người khác không cần đánh dấu ở cột Phỏng vấn.
+  const canSelect = (key: ColumnKey) => key === 'new' || key === 'reviewing' || (key === 'interview' && isBoard)
+  const selection = useSelection(columns.flatMap(({ key, items }) => (canSelect(key) ? items.map(({ id }) => id) : [])))
+  const chosen = onBoard.filter(({ id }) => selection.has(id))
+  const interviews = chosen.filter((item) => columnOf(item) === 'interview')
+  const mixed = interviews.length > 0 && interviews.length < chosen.length
+  const allMet = interviews.length > 0 && interviews.every(({ interview }) => interview?.status === 'SCHEDULED' && new Date(interview.startAt) < new Date())
+
+  function done(failed: string[]) {
+    selection.set(failed)
+    reload()
+  }
+
+  async function download() {
+    setExportError(null)
+    try {
+      const file = await api<{ id: string; filename: string }>(`/admin/recruitment/${round.id}/applications/export`, {
+        body: { ...(departmentId ? { departmentId } : {}), ...(query ? { search: query } : {}) },
+      })
+      const link = document.createElement('a')
+      link.href = `/api/portal/exports/${encodeURIComponent(file.id)}/download`
+      link.download = file.filename
+      link.click()
+      toast('Đã tải danh sách')
+    } catch (error) {
+      setExportError(error instanceof ApiError ? error.message : 'Tụi mình chưa tải được danh sách. Bạn thử lại giúp nhé.')
+    }
+  }
+
+  const actions: ActionItem[] = [
+    { label: 'Tải danh sách', icon: 'download', onClick: () => void download() },
+    ...(withdrawn.length > 0 ? [{ label: `Đơn đã rút (${withdrawn.length})`, icon: 'undo', onClick: () => setDialog('withdrawn') }] : []),
+    ...(isBoard && round.status !== 'OPEN' ? [{ label: 'Mở đợt tuyển mới', icon: 'add', to: '/admin/recruitment/new' }] : []),
+  ]
+  const menu = <ActionMenu compact label="Việc khác với đợt tuyển" items={actions} />
+  const moveProps = { roundId: round.id, applications: chosen, onDone: done, onClose: () => setDialog(null), onReload: reload }
+
+  return (
+    <>
+      <RecruitmentHead extra={menu} />
+      <div className="mb-3 flex items-center gap-2 md:hidden">
+        <div className="min-w-0 flex-1 [&_label]:w-full [&_select]:flex-1">
+          <FilterSelect label="Bước của đơn" value={current.key} onChange={(key) => setPicked(key as ColumnKey)}>
+            {columns.map(({ key, label, items }) => (
+              <option key={key} value={key}>
+                {label} {items.length}
+              </option>
+            ))}
+          </FilterSelect>
+        </div>
+        {menu}
+      </div>
+      <RoundStrip round={round} accepted={accepted} wholeRound={list.wholeRound} canEdit={isBoard} />
+      <div className="list-head-row mb-3 max-md:!hidden">
+        <SearchField label="Tìm theo tên, MSSV" value={query} onSearch={setQuery} />
+        {list.wholeRound && round.departments.length > 1 && (
+          <FilterSelect
+            label="Ban"
+            value={departmentId}
+            onChange={(id) => {
+              const next = new URLSearchParams(params)
+              if (id) next.set('dept', id)
+              else next.delete('dept')
+              setParams(next, { replace: true })
+            }}
+          >
+            <option value="">Ban: Mọi ban</option>
+            {round.departments.map((department) => (
+              <option key={department.id} value={department.id}>
+                Ban: {departmentLabel(department)}
+              </option>
+            ))}
+          </FilterSelect>
+        )}
+      </div>
+      {exportError && (
+        <p role="alert" className="admin-note admin-note-red">
+          {exportError}
+        </p>
+      )}
+      {list.total > list.items.length && (
+        <p className="admin-note admin-note-gold">
+          Đợt này có {list.total} đơn, bảng đang hiện {list.items.length} đơn mới nhất. Bạn tải danh sách để xem đủ nhé.
+        </p>
+      )}
+
+      <AsyncState
+        loading={false}
+        empty={onBoard.length === 0 && (filtered || list.total === 0)}
+        filtered={filtered}
+        emptyText={query ? `Không thấy đơn nào khớp “${query}”` : departmentId ? 'Ban này chưa có đơn nào' : 'Đợt này chưa có đơn nào'}
+        emptyNote={filtered ? 'Bạn thử tên khác hoặc xem mọi ban nhé.' : round.status === 'OPEN' ? 'Bạn chép link nộp đơn rồi gửi cho các bạn sinh viên nhé.' : undefined}
+      >
+        <div className="grid items-start gap-3 md:grid-cols-2 lg:grid-cols-4">
+          {columns.map(({ key, label, edge, items }) => (
+            <Column
+              key={key}
+              label={label}
+              className={`${edge} ${key === current.key ? '' : 'max-md:hidden'}`}
+              footer={
+                key === 'accepted' &&
+                items.length > 0 && (
+                  <Link to={recruitmentPath(params, 'results')} className={columnLinkClass}>
+                    Mở Báo kết quả
+                  </Link>
+                )
+              }
+            >
+              {items.map((item) => (
+                <ApplicationCard
+                  key={item.id}
+                  roundId={round.id}
+                  item={item}
+                  siblings={items.map(({ id }) => id)}
+                  viewerId={user?.id}
+                  selected={selection.has(item.id)}
+                  onToggle={canSelect(key) ? () => selection.toggle(item.id) : undefined}
+                />
+              ))}
+            </Column>
+          ))}
+        </div>
+      </AsyncState>
+
+      {chosen.length > 0 && (
+        <SelectBar
+          label={mixed ? 'Bạn chọn các đơn ở cùng một bước để làm tiếp nhé' : `Đang chọn ${chosen.length} bạn${allMet ? ' đã phỏng vấn' : ''}`}
+          onClear={selection.clear}
+        >
+          {interviews.length === 0 ? (
+            <>
+              <Button onClick={() => setDialog('schedule')}>
+                <Icon name="event" className="text-[20px]" />
+                Hẹn phỏng vấn
+              </Button>
+              {isBoard && (
+                <Button variant="danger" onClick={() => setDialog('reject')}>
+                  Không nhận
+                </Button>
+              )}
+            </>
+          ) : (
+            !mixed && (
+              <Button onClick={() => setDialog('decide')}>
+                <Icon name="how_to_reg" className="text-[20px]" />
+                Chốt kết quả
+              </Button>
+            )
+          )}
+        </SelectBar>
+      )}
+
+      {dialog === 'schedule' && <ScheduleDialog {...moveProps} />}
+      {dialog === 'reject' && <DecisionDialog {...moveProps} decision="REJECT" />}
+      {dialog === 'decide' && <DecisionDialog {...moveProps} />}
+      {dialog === 'withdrawn' && (
+        <AdminModal narrow title="Đơn đã rút" onClose={() => setDialog(null)}>
+          <ul className="divide-y divide-[#d5dde8] px-1">
+            {withdrawn.map((item) => (
+              <li key={item.id} className="flex flex-wrap items-baseline justify-between gap-x-4 py-2.5">
+                <Link to={`/admin/recruitment/${round.id}/applications/${item.id}`} className="font-bold text-apc-blue hover:underline">
+                  {item.applicantName}
+                </Link>
+                <span className="text-muted">
+                  {applicationSummary(item)}, nộp {dayLabel(item.submittedAt)}
+                </span>
+              </li>
+            ))}
+          </ul>
+        </AdminModal>
+      )}
+    </>
+  )
+}

@@ -131,6 +131,40 @@ describe('GET /admin/email-deliveries', () => {
     expect(paged.json().items).toHaveLength(1)
   })
 
+  it('thư chưa tới đứng đầu, kể cả khi sang trang; đếm theo nhóm không đổi theo viên đang chọn', async () => {
+    const first = (await call('GET', '/admin/email-deliveries?pageSize=2', 'managerA')).json()
+    expect(first.items[0].id).toBe(ids.a_failed)
+    expect(first.counts).toEqual({ all: 3, failed: 1, waiting: 1 })
+    const second = (await call('GET', '/admin/email-deliveries?page=2&pageSize=2', 'managerA')).json()
+    const seen = [...first.items, ...second.items].map((item: { id: string }) => item.id)
+    expect([...seen].sort()).toEqual([ids.a_failed, ids.a_sent, ids.a_retry].sort())
+
+    const waiting = (await call('GET', '/admin/email-deliveries?group=waiting', 'managerA')).json()
+    expect(waiting.items.map((item: { id: string }) => item.id)).toEqual([ids.a_retry])
+    expect(waiting).toMatchObject({ total: 1, counts: { all: 3, failed: 1, waiting: 1 } })
+  })
+
+  it('kèm tên người nhận; số điện thoại chỉ có ở thư chưa tới', async () => {
+    await db.user.update({ where: { id: users.member.id }, data: { phoneNumber: '0900000222' } })
+    const extra = await Promise.all(
+      (['FAILED', 'SENT'] as const).map((status) =>
+        db.notificationDelivery.create({
+          data: { type: 'TEST', recipient: `o3-member-${tag}@test.local`, refType: 'USER', refId: users.member.id, departmentId: deptB, status },
+        }),
+      ),
+    )
+    const items = (await call('GET', '/admin/email-deliveries?pageSize=100', 'managerB')).json().items as Record<string, unknown>[]
+    const [failed, sent] = extra.map((delivery) => items.find((item) => item.id === delivery.id))
+    expect(failed).toMatchObject({ recipientName: 'O3 member', phoneNumber: '0900000222' })
+    expect(sent).toMatchObject({ recipientName: 'O3 member' })
+    expect(sent).not.toHaveProperty('phoneNumber')
+
+    const incident = await call('POST', '/admin/email-deliveries/search', 'tech', { incidentId: INCIDENT, reason: REASON, pageSize: 100 })
+    expect(incident.body).not.toContain('0900000222')
+    expect(incident.body).not.toContain('recipientName')
+    await db.notificationDelivery.deleteMany({ where: { id: { in: extra.map((delivery) => delivery.id) } } })
+  })
+
   it('bộ lọc sai trả 422', async () => {
     expect((await call('GET', '/admin/email-deliveries?status=KHAC', 'managerA')).statusCode).toBe(422)
   })
@@ -226,7 +260,8 @@ describe('POST /admin/email-deliveries/:id/retry', () => {
   it('TECH_ADMIN gửi lại được khi kèm mã sự cố, audit SECURITY ghi incidentId', async () => {
     const response = await call('POST', `/admin/email-deliveries/${ids.a_failed}/retry`, 'tech', { incidentId: INCIDENT, reason: REASON })
     expect(response.statusCode).toBe(200)
-    expect(await row(ids.a_failed)).toMatchObject({ status: 'PENDING', attempts: 0 })
+    expect(response.json()).toMatchObject({ status: 'PENDING' })
+    expect(LEFT_FAILED).toContain((await row(ids.a_failed)).status)
     expect(await auditOf('email.resend', ids.a_failed)).toMatchObject({
       actorId: users.tech.id, category: 'SECURITY', incidentId: INCIDENT, reason: REASON,
     })

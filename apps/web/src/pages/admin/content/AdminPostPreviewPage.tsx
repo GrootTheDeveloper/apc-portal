@@ -6,6 +6,7 @@ import { PageHero } from '../../../components/PageHero'
 import { Seo } from '../../../components/Seo'
 import { useApi } from '../../../hooks/useApi'
 import { formatDate } from '../../../lib/format'
+import { uploadedImage } from '../../../lib/image'
 import { type AdminPostDetail, STATUS_LABEL, fileSrc, statusBadgeClass } from './postTypes'
 
 /**
@@ -75,7 +76,7 @@ export function AdminPostPreviewPage() {
               <div className="mx-auto w-full max-w-[760px]">
                 {thumbnail && (
                   <div data-rv className="photo mb-10 aspect-[16/9] bg-soft">
-                    <img alt="" className="h-full" src={thumbnail} />
+                    <img alt="" className="h-full" width={760} height={428} {...uploadedImage(thumbnail, '(min-width: 800px) 760px, 100vw')} />
                   </div>
                 )}
                 {/* Tách đoạn theo dòng trống, giữ xuống dòng trong đoạn; văn bản thuần nên không render HTML */}

@@ -150,6 +150,9 @@ describe('T5: Quản lý thành viên (FLOW-13, RP-08, QĐ-3, QĐ-8)', () => {
       const ids = data.items.map((i: any) => i.id)
       expect(ids).toContain(memberAUser.id)
       expect(ids).toContain(memberBUser.id)
+      // Đổi ban nhiều người ngay từ danh sách cần `updatedAt` của từng dòng (STATE-09).
+      const row = data.items.find((i: any) => i.id === memberAUser.id)
+      expect(row.updatedAt).toBe((await db.user.findUniqueOrThrow({ where: { id: memberAUser.id } })).updatedAt.toISOString())
     })
 
     it('manager.a chỉ thấy thành viên Ban A, không thấy thành viên Ban B', async () => {
@@ -270,6 +273,7 @@ describe('T5: Quản lý thành viên (FLOW-13, RP-08, QĐ-3, QĐ-8)', () => {
         reason: 'Đổi trùng MSSV',
       })
       expect(res.statusCode).toBe(409)
+      expect(res.json()).toMatchObject({ field: 'studentId', message: 'Mã số sinh viên đã tồn tại.' })
     })
 
     it('đổi ban: không chuyển vào ban ARCHIVED (409)', async () => {

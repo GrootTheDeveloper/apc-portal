@@ -7,6 +7,7 @@ import { forbidden, notFound } from '../../lib/errors.js'
 import { activeRoleWhere } from '../accounts/privileged.js'
 import { AUDIT_ACTIONS, audit, AuditCategory, AuditResult } from '../audit/service.js'
 import { type AuthUser, canAccessDepartment, currentUser, hasRole } from '../auth/rbac.js'
+import { newMemberSince, normalizeStringList } from '../portal/directory.js'
 
 const querySchema = z.object({ departmentId: z.string().trim().min(1).max(64).optional() })
 const createSchema = z.object({
@@ -34,6 +35,9 @@ async function viewableDepartments(user: AuthUser) {
   })
 }
 
+const IN_CLUB: Prisma.UserWhereInput = { memberStatus: 'ACTIVE', status: { not: 'INACTIVE' } }
+const memberSelect = { id: true, fullName: true, avatarUrl: true, cohort: true, skills: true, joinedAt: true } satisfies Prisma.UserSelect
+
 const isManager = (user: AuthUser, departmentId: string) => canAccessDepartment(user, departmentId)
 
 export async function getDepartmentView(request: FastifyRequest, rawQuery: unknown) {
@@ -46,30 +50,21 @@ export async function getDepartmentView(request: FastifyRequest, rawQuery: unkno
   if (!departments.some((d) => d.id === wantedId)) throw notFound(NOT_FOUND)
 
   const now = new Date()
-  const memberWhere: Prisma.UserWhereInput = { departmentId: wantedId, memberStatus: 'ACTIVE', status: { not: 'INACTIVE' } }
-  // Xem được sự kiện nội bộ ban khi thuộc ban đó hoặc quản lý ban đó; PUBLIC/CLUB thì ai cũng thấy.
-  const seesInternal = user.departmentId === wantedId || canAccessDepartment(user, wantedId)
-  const eventWhere: Prisma.EventWhereInput = {
-    departmentId: wantedId,
-    status: { in: ['PUBLISHED', 'CANCELLED', 'ENDED'] },
-    ...(seesInternal ? {} : { audience: { in: ['PUBLIC', 'CLUB'] } }),
-  }
-  const eventSelect = { id: true, title: true, status: true, startAt: true, endAt: true, location: true } satisfies Prisma.EventSelect
-
-  const [department, leaders, memberTotal, members, tasks, upcoming, past] = await Promise.all([
-    db.department.findUniqueOrThrow({ where: { id: wantedId }, select: { id: true, name: true, code: true, description: true } }),
-    db.userRole.findMany({
-      where: { role: 'DEPARTMENT_MANAGER', departmentId: wantedId, ...activeRoleWhere(now) },
-      select: { expiresAt: true, user: { select: { id: true, fullName: true, avatarUrl: true } } },
-      orderBy: { startsAt: 'asc' },
+  const [department, leaders, members, tasks, nextMeeting] = await Promise.all([
+    db.department.findUniqueOrThrow({
+      where: { id: wantedId },
+      // Người xem tới được đây đều trong ban hoặc quản ban, nên thấy link nhóm Zalo.
+      select: { id: true, name: true, code: true, description: true, jobDescriptionUrl: true, zaloGroupUrl: true },
     }),
-    db.user.count({ where: memberWhere }),
+    db.userRole.findMany({
+      where: { role: 'DEPARTMENT_MANAGER', departmentId: wantedId, user: IN_CLUB, ...activeRoleWhere(now) },
+      select: { user: { select: memberSelect } },
+      orderBy: [{ startsAt: 'asc' }, { id: 'asc' }],
+    }),
     db.user.findMany({
-      // Trưởng ban đã có khối riêng.
-      where: { ...memberWhere, NOT: { roles: { some: { role: 'DEPARTMENT_MANAGER', departmentId: wantedId, ...activeRoleWhere(now) } } } },
-      select: { id: true, fullName: true, avatarUrl: true, skills: true },
+      where: { ...IN_CLUB, departmentId: wantedId },
+      select: memberSelect,
       orderBy: [{ fullName: 'asc' }, { id: 'asc' }],
-      take: 3,
     }),
     db.departmentTask.findMany({
       where: { departmentId: wantedId, archivedAt: null },
@@ -78,28 +73,29 @@ export async function getDepartmentView(request: FastifyRequest, rawQuery: unkno
       orderBy: [{ doneAt: { sort: 'asc', nulls: 'first' } }, { dueAt: { sort: 'asc', nulls: 'last' } }, { createdAt: 'asc' }],
       take: TASK_LIMIT,
     }),
-    db.event.findMany({ where: { ...eventWhere, endAt: { gte: now } }, select: eventSelect, orderBy: { startAt: 'asc' }, take: 5 }),
-    db.event.findMany({ where: { ...eventWhere, endAt: { lt: now } }, select: eventSelect, orderBy: { startAt: 'desc' }, take: 5 }),
+    db.event.findFirst({
+      where: { departmentId: wantedId, audience: 'DEPARTMENT', status: 'PUBLISHED', endAt: { gte: now } },
+      select: { id: true, title: true, summary: true, startAt: true, endAt: true, location: true },
+      orderBy: [{ startAt: 'asc' }, { id: 'asc' }],
+    }),
   ])
 
+  // Trưởng ban đứng đầu, kể cả khi đang sinh hoạt ở ban khác.
+  const leaderIds = new Set(leaders.map(({ user: leader }) => leader.id))
+  const people = [...new Map(leaders.map(({ user: leader }) => [leader.id, leader])).values(), ...members.filter((member) => !leaderIds.has(member.id))]
   return {
     department,
     departments,
-    leaders: leaders.map((l) => ({ ...l.user, expiresAt: l.expiresAt })),
-    members: {
-      total: memberTotal,
-      items: members.map((m) => ({ id: m.id, fullName: m.fullName, avatarUrl: m.avatarUrl, skill: firstSkill(m.skills) })),
-    },
+    members: people.map(({ skills, joinedAt, ...member }) => ({
+      ...member,
+      skill: normalizeStringList(skills)[0] ?? null,
+      isLeader: leaderIds.has(member.id),
+      newSince: newMemberSince(joinedAt, now),
+    })),
     tasks,
-    events: [...upcoming, ...past].slice(0, 5),
+    nextMeeting,
     canManage: isManager(user, wantedId),
   }
-}
-
-function firstSkill(value: unknown): string | null {
-  const list = Array.isArray(value) ? value : typeof value === 'string' ? value.split(',') : []
-  const first = list.find((x): x is string => typeof x === 'string' && x.trim() !== '')
-  return first?.trim() ?? null
 }
 
 /** Ban ngoài tầm xem là 404; trong tầm xem mà không quản lý là 403. */
@@ -111,7 +107,8 @@ async function assertCanManage(user: AuthUser, departmentId: string) {
 
 async function loadTask(user: AuthUser, id: string) {
   const task = await db.departmentTask.findUnique({ where: { id } })
-  if (!task || task.archivedAt) throw notFound('Không tìm thấy việc của ban.')
+  // Việc của một buổi không có departmentId, xử lý ở phần sự kiện.
+  if (!task || task.archivedAt || !task.departmentId) throw notFound('Không tìm thấy việc của ban.')
   await assertCanManage(user, task.departmentId)
   return task
 }
@@ -132,10 +129,12 @@ export async function createTask(request: FastifyRequest, rawInput: unknown) {
   })
 }
 
+/** Người được giao tự đánh dấu việc của mình, kể cả việc của sự kiện; còn lại thì cần quyền quản lý ban. */
 export async function setTaskDone(request: FastifyRequest, id: string, rawInput: unknown) {
   const user = currentUser(request)
   const { done } = doneSchema.parse(rawInput)
-  const existing = await loadTask(user, id)
+  const mine = await db.departmentTask.findFirst({ where: { id, assigneeId: user.id, archivedAt: null, auto: null } })
+  const existing = mine ?? (await loadTask(user, id))
   return db.$transaction(async (tx) => {
     const task = await tx.departmentTask.update({ where: { id }, data: { doneAt: done ? new Date() : null }, select: taskSelect })
     await audit(request, { action: AUDIT_ACTIONS.DEPARTMENT_TASK_DONE, targetType: 'DEPARTMENT_TASK', targetId: id, category: AuditCategory.BUSINESS, result: AuditResult.SUCCESS, metadata: { departmentId: existing.departmentId, done } }, tx)

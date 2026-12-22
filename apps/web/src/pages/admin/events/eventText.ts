@@ -1,0 +1,98 @@
+// Chữ dùng chung của các màn quản trị sự kiện: ngày giờ, địa điểm, nhãn thời điểm và các tin soạn sẵn.
+import { formatDayMonth, formatTime, formatWeekday } from '../../../lib/format'
+import { daysUntil } from '../../../lib/vnTime'
+import { type AdminEvent, type AdminEventRow, CONTEST_TYPE } from './types'
+
+type Timed = { startAt: string }
+
+/** "Thứ Sáu 25/12, 19:00"; hôm nay thì "Hôm nay 18:30". */
+export const whenText = ({ startAt }: Timed, now = new Date()) =>
+  daysUntil(startAt, now) === 0 ? `Hôm nay ${formatTime(startAt)}` : `${formatWeekday(startAt)}, ${formatTime(startAt)}`
+
+/** "Thứ Sáu 25/12, 19:00 đến 21:00"; kết thúc ngày khác thì kèm ngày. */
+export function rangeText({ startAt, endAt }: { startAt: string; endAt: string }) {
+  const end = formatWeekday(startAt) === formatWeekday(endAt) ? formatTime(endAt) : `${formatTime(endAt)} ${formatWeekday(endAt)}`
+  return `${formatWeekday(startAt)}, ${formatTime(startAt)} đến ${end}`
+}
+
+type Placed = { location: string | null; onlineUrl?: string | null; isOnline?: boolean }
+export function placeText({ location, onlineUrl, isOnline = !!onlineUrl }: Placed) {
+  if (location) return isOnline ? `${location} và online` : location
+  return isOnline ? 'Online' : 'chưa có địa điểm'
+}
+
+/** Một dòng dưới tên buổi. Cuộc thi thì kể hai vòng. */
+export function sublineText(event: Placed & Timed & Pick<AdminEventRow, 'eventType' | 'qualifierStartAt'>, now = new Date()) {
+  if (event.eventType !== CONTEST_TYPE || !event.qualifierStartAt) return `${whenText(event, now)}, ${placeText(event)}`
+  return `Sơ loại ${formatDayMonth(event.qualifierStartAt)}, chung kết ${lowerFirst(formatWeekday(event.startAt))}, ${event.location ? `tại ${event.location}` : placeText(event)}`
+}
+
+type Moment = Pick<AdminEventRow, 'status' | 'startAt' | 'endAt' | 'postponedAt' | 'publishRequestedAt' | 'eventType' | 'registrationOpensAt' | 'registrationClosesAt'>
+export type Tone = 'red' | 'gold' | 'blue' | 'plain'
+
+/** Nhãn thời điểm: "Hôm nay", "Còn 3 ngày", "Đang hoãn"... */
+export function momentLabel(event: Moment, now = new Date()): { text: string; tone: Tone } {
+  if (event.status === 'DRAFT') return event.publishRequestedAt ? { text: 'Chờ duyệt', tone: 'gold' } : { text: 'Bản nháp', tone: 'gold' }
+  if (event.status === 'CANCELLED') return { text: 'Đã hủy', tone: 'red' }
+  if (event.status === 'ARCHIVED') return { text: 'Đã lưu trữ', tone: 'plain' }
+  if (event.postponedAt) return { text: 'Đang hoãn', tone: 'gold' }
+  if (event.status === 'ENDED' || new Date(event.endAt) < now) return { text: 'Đã xong', tone: 'plain' }
+  if (new Date(event.startAt) <= now) return { text: 'Đang diễn ra', tone: 'red' }
+  const days = daysUntil(event.startAt, now)
+  if (event.eventType === CONTEST_TYPE && days > 3 && isTaking(event, now)) return { text: 'Đang nhận đăng ký', tone: 'blue' }
+  if (days === 0) return { text: 'Hôm nay', tone: 'red' }
+  if (days === 1) return { text: 'Ngày mai', tone: 'gold' }
+  return { text: `Còn ${days} ngày`, tone: days <= 3 ? 'gold' : 'blue' }
+}
+
+const isTaking = (event: Moment, now: Date) =>
+  (!event.registrationOpensAt || new Date(event.registrationOpensAt) <= now) && (!event.registrationClosesAt || new Date(event.registrationClosesAt) >= now)
+
+/** Tên ban lưu có khi kèm chữ "Ban", có khi không; không có ban là buổi của cả CLB. */
+export const departmentText = (name: string | undefined) => (name ? `Ban ${name.replace(/^Ban /, '')}` : 'Cả CLB')
+
+export const lowerFirst = (text: string) => text.charAt(0).toLowerCase() + text.slice(1)
+
+/** Hạ chữ đầu của lý do khi nối vào giữa câu, trừ tên riêng và chữ viết tắt. */
+export const midSentence = (text: string) => (/^\p{Lu}\p{Ll}*\s+[\p{Ll}\d]/u.test(text) ? lowerFirst(text) : text)
+
+const placeClause = (event: Placed) => (event.location ? ` tại ${event.location}` : event.onlineUrl || event.isOnline ? ' online' : '')
+
+/** Tin mời gửi nhóm Zalo khi buổi vừa công bố. */
+export const inviteText = (event: Pick<AdminEvent, 'title' | 'startAt' | 'location' | 'onlineUrl'>, link: string, needsSeat: boolean) =>
+  `${formatWeekday(event.startAt)} lúc ${formatTime(event.startAt)}, tụi mình có ${event.title}${placeClause(event)} nha cả nhà. ${needsSeat ? 'Mọi người giữ chỗ tại đây' : 'Mọi người xem thêm tại đây'}: ${link}`
+
+type Changed = Pick<AdminEvent, 'title' | 'status' | 'startAt' | 'location' | 'onlineUrl' | 'postponedAt' | 'previousStartAt' | 'cancelReason'>
+
+/** Tin báo thay đổi mới nhất của buổi: hủy, hoãn, đổi giờ hoặc đổi chỗ. */
+export function changeText(event: Changed) {
+  const day = lowerFirst(formatWeekday(event.startAt))
+  if (event.status === 'CANCELLED') return cancelText(event.title, event.startAt, event.cancelReason ?? '')
+  if (event.postponedAt) return postponeText(event.title, event.startAt)
+  if (event.previousStartAt) return `${event.title} đổi sang ${formatTime(event.startAt)} ${day}, diễn ra${placeClause(event) || ' như cũ'} nhé.`
+  return `${event.title} ${day} lúc ${formatTime(event.startAt)} chuyển sang${placeClause(event).replace(/^ tại/, '') || ' chỗ mới'} nhé.`
+}
+
+export const postponeText = (title: string, startAt: string) =>
+  `${title} ${lowerFirst(formatWeekday(startAt))} xin tạm hoãn nhé. Chỗ của bạn vẫn được giữ nguyên, khi có ngày mới tụi mình sẽ báo ngay.`
+
+export const cancelText = (title: string, startAt: string, reason: string) =>
+  `${title} ${lowerFirst(formatWeekday(startAt))} xin phép hủy${reason.trim() ? ` vì ${midSentence(reason.trim().replace(/\.$/, ''))}` : ''}. Hẹn gặp mọi người ở buổi khác nhé.`
+
+/** Tiêu đề hộp báo cho người đã giữ chỗ. */
+export function changeTitle(event: Changed) {
+  if (event.status === 'CANCELLED') return 'Buổi đã hủy'
+  if (event.postponedAt) return 'Buổi đang tạm hoãn'
+  if (!event.previousStartAt) return 'Đã đổi địa điểm'
+  const sameDay = formatWeekday(event.previousStartAt) === formatWeekday(event.startAt)
+  return `Đã đổi sang ${sameDay ? formatTime(event.startAt) : lowerFirst(formatWeekday(event.startAt))}`
+}
+
+const RESTORE_MS = 30 * 86_400_000
+
+/** Số ngày còn khôi phục được buổi đã hủy; hết hạn, hoặc không rõ ngày hủy, thì null. API kiểm lại. */
+export function restoreDaysLeft(event: Pick<AdminEvent, 'status' | 'cancelledAt'>, now = new Date()) {
+  if (event.status !== 'CANCELLED' || !event.cancelledAt) return null
+  const until = new Date(new Date(event.cancelledAt).getTime() + RESTORE_MS)
+  return until > now ? daysUntil(until, now) : null
+}

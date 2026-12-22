@@ -299,6 +299,23 @@ describe('GET /public/events/:slug', () => {
     expect(body).not.toHaveProperty('attendanceFinalizedAt')
   })
 
+  it('link họp chỉ tới người đã giữ chỗ: chi tiết, danh sách, trang chủ, tìm kiếm chỉ có isOnline', async () => {
+    const link = `https://hop.test/${tag}`
+    const event = await createEvent({ suffix: 'online', onlineUrl: link, startInDays: 0.1 })
+    for (const url of [`/public/events/${event.slug}`, '/public/events?upcoming=1&pageSize=100', `/public/events?month=${vnMonthKey()}&pageSize=100`, '/public/events?pageSize=100', '/public/home', `/public/search?q=${encodeURIComponent(event.title)}`]) {
+      const response = await app.inject({ method: 'GET', url })
+      expect(response.statusCode, url).toBe(200)
+      expect(response.body, url).not.toContain(link)
+      expect(response.body, url).not.toContain('"onlineUrl"')
+    }
+    expect((await app.inject({ method: 'GET', url: `/public/events/${event.slug}` })).json().isOnline).toBe(true)
+
+    const payload = guestPayload('online')
+    const { registrationCode: code } = (await postRegister(event.slug, payload)).json()
+    expect((await postLookup({ email: payload.email, code })).json().event.onlineUrl).toBe(link)
+    expect((await postCancel({ email: payload.email, code })).json().event.onlineUrl).toBeNull()
+  })
+
   it('sự kiện CANCELLED trả kèm cancelReason', async () => {
     const event = await createEvent({ suffix: 'detail-cancelled', status: 'CANCELLED', cancelReason: 'Trùng lịch kiểm tra.' })
     const response = await app.inject({ method: 'GET', url: `/public/events/${event.slug}` })
@@ -372,7 +389,7 @@ describe('POST /public/events/:slug/registrations', () => {
 
     // Email xác nhận xếp hàng đợi trong cùng transaction; SMTP lỗi thì thử lại, đăng ký vẫn giữ (BR-17)
     const delivery = await db.notificationDelivery.findFirst({ where: { refType: 'EVENT_REGISTRATION', refId: registration.id } })
-    expect(delivery).toMatchObject({ type: 'EVENT_REGISTRATION_CONFIRMED', recipient: payload.email, status: 'PENDING' })
+    expect(delivery).toMatchObject({ type: 'EVENT_REGISTRATION_CONFIRMED', recipient: payload.email })
   })
 
   it('đăng ký trùng email nhận 409 với câu chung, phản hồi không có mã hay dữ liệu của đăng ký đã có (QĐ-1)', async () => {
@@ -630,7 +647,8 @@ describe('POST /public/event-registrations/cancel', () => {
     const delivery = await db.notificationDelivery.findFirst({
       where: { refType: 'EVENT_REGISTRATION', refId: row.id, type: 'EVENT_REGISTRATION_CANCELLED' },
     })
-    expect(delivery).toMatchObject({ recipient: payload.email, status: 'PENDING' })
+    // Không so trạng thái gửi: test hàng đợi chạy song song có thể đã nhận thư này.
+    expect(delivery).toMatchObject({ recipient: payload.email })
   })
 
   it('hủy đăng ký của sự kiện đã kết thúc (ENDED) bị từ chối dù registrationClosesAt để trống (BR-08)', async () => {
@@ -784,12 +802,14 @@ describe('endPastEvents', () => {
     const future = await createEvent({ suffix: 'job-future', startInDays: 3 })
     const cancelled = await createEvent({ suffix: 'job-cancelled', status: 'CANCELLED', startInDays: -3 })
     const draft = await createEvent({ suffix: 'job-draft', status: 'DRAFT', startInDays: -3 })
+    const postponed = await createEvent({ suffix: 'job-postponed', startInDays: -2 })
+    await db.event.update({ where: { id: postponed.id }, data: { postponedAt: new Date() } })
 
     const result = await endPastEvents(silentLog)
     expect(result.ended).toBeGreaterThanOrEqual(1)
 
     const statuses = await db.event.findMany({
-      where: { id: { in: [past.id, future.id, cancelled.id, draft.id] } },
+      where: { id: { in: [past.id, future.id, cancelled.id, draft.id, postponed.id] } },
       select: { id: true, status: true },
     })
     const statusOf = (id: string) => statuses.find((event) => event.id === id)?.status
@@ -797,6 +817,7 @@ describe('endPastEvents', () => {
     expect(statusOf(future.id)).toBe('PUBLISHED')
     expect(statusOf(cancelled.id)).toBe('CANCELLED')
     expect(statusOf(draft.id)).toBe('DRAFT')
+    expect(statusOf(postponed.id)).toBe('PUBLISHED')
 
     // Nhật ký gộp bằng định danh dịch vụ, không dùng tài khoản cá nhân
     const auditLog = await db.auditLog.findFirst({

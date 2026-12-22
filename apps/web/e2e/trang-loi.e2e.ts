@@ -11,10 +11,10 @@ test.describe('Trang lỗi (C6)', () => {
 
     await page.unroute('**/LoginPage*')
     await page.getByRole('button', { name: 'Tải lại trang' }).click()
-    await expect(page.getByRole('button', { name: 'Đăng nhập →' })).toBeVisible()
+    await expect(page.locator('main').getByRole('button', { name: 'Đăng nhập' })).toBeVisible()
   })
 
-  test('API lỗi 500 thì hiện đúng mã tham chiếu của phản hồi, không lặp lại', async ({ page }) => {
+  test('API lỗi 500 thì hiện 8 ký tự đầu của mã tham chiếu để người dùng báo lại', async ({ page }) => {
     // Lỗi 500 thật từ API: chuyển lượt gọi danh sách tin sang route chỉ có ở bản phát triển.
     // StrictMode (bản dev) gọi API hai lần, mỗi lần một mã, nên gom lại hết.
     const sent: (string | undefined)[] = []
@@ -26,10 +26,9 @@ test.describe('Trang lỗi (C6)', () => {
     await page.goto('/news')
 
     const alert = page.getByRole('alert')
-    await expect(alert).toContainText('Mã tham chiếu: ')
-    const shown = (await alert.innerText()).match(/[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}/g) ?? []
-    expect(shown).toHaveLength(1)
-    expect(sent).toContain(shown[0])
+    await expect(alert).toContainText('Lỗi này do tụi mình')
+    const shown = /kèm mã ([0-9a-f]{8}) /.exec(await alert.innerText())?.[1]
+    expect(sent.map((id) => id?.slice(0, 8))).toContain(shown)
     await expect(alert.getByRole('button', { name: 'Thử lại' })).toBeVisible()
   })
 })

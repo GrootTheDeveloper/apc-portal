@@ -29,7 +29,10 @@ function DepartmentsTable({
   initialDepartments: AdminDepartment[]
   reload: () => void
 }) {
-  const [departments, setDepartments] = useState<AdminDepartment[]>(initialDepartments)
+  // Chỉ giữ thứ tự đang xếp; nội dung từng ban luôn lấy từ dữ liệu mới nhất.
+  const [order, setOrder] = useState<string[]>([])
+  const rank = (id: string) => (order.includes(id) ? order.indexOf(id) : order.length)
+  const departments = [...initialDepartments].sort((a, b) => rank(a.id) - rank(b.id))
   const [savingOrder, setSavingOrder] = useState(false)
   const [orderMessage, setOrderMessage] = useState<string | null>(null)
   const [hasOrderChanges, setHasOrderChanges] = useState(false)
@@ -46,7 +49,7 @@ function DepartmentsTable({
     updated[index] = target
     updated[targetIndex] = temp
 
-    setDepartments(updated)
+    setOrder(updated.map((department) => department.id))
     setHasOrderChanges(true)
     setOrderMessage(null)
   }

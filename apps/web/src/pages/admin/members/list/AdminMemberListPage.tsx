@@ -1,311 +1,300 @@
 import { useState } from 'react'
 import { Link, useSearchParams } from 'react-router-dom'
 
+import { ActionMenu } from '../../../../components/ActionMenu'
+import { AdminModal } from '../../../../components/AdminModal'
+import { AdminPanel } from '../../../../components/AdminPanel'
 import { AsyncState } from '../../../../components/AsyncState'
 import { Button } from '../../../../components/Button'
 import { buttonClass } from '../../../../components/buttonClass'
+import { ConfirmDialog } from '../../../../components/ConfirmDialog'
+import { CopyMessage } from '../../../../components/CopyMessage'
+import { FilterSelect } from '../../../../components/FilterSelect'
 import { inputClass, labelClass } from '../../../../components/formClass'
-import { AdminPanel } from '../../../../components/AdminPanel'
+import { Icon } from '../../../../components/Icon'
+import { ListHead } from '../../../../components/ListHead'
 import { Pagination } from '../../../../components/Pagination'
+import { PersonAvatar } from '../../../../components/PersonAvatar'
+import { SearchField } from '../../../../components/SearchField'
+import { SelectBar } from '../../../../components/SelectBar'
 import { useApi } from '../../../../hooks/useApi'
 import { useAuth } from '../../../../hooks/useAuth'
+import { useSelection } from '../../../../hooks/useSelection'
+import { useToast } from '../../../../hooks/useToast'
 import { api, ApiError, type Page } from '../../../../lib/api'
 import { hasRole } from '../../../../lib/auth'
-import { formatDate } from '../../../../lib/format'
-import {
-  ACCOUNT_STATUS_LABEL,
-  MEMBER_STATUS_LABEL,
-  type MemberListItem,
-  type MemberStatus,
-  ROLE_LABEL,
-  type RoleName,
-} from '../members.types'
+import { MEMBER_STATUS_LABEL, type MemberListItem, type MemberStatus, ROLE_LABEL } from '../members.types'
 
 const PAGE_SIZE = 20
+
+/** Chỉ ghi khi có điều cần để ý; đang hoạt động bình thường thì để trống. */
+function MemberNote({ member }: { member: MemberListItem }) {
+  if (member.memberStatus !== 'ACTIVE') return <span className="admin-badge">{MEMBER_STATUS_LABEL[member.memberStatus]}</span>
+  if (member.accountStatus === 'PENDING_ACTIVATION') return <span className="admin-badge admin-badge-gold">Chưa đăng nhập lần nào</span>
+  if (member.accountStatus === 'LOCKED') return <span className="admin-badge admin-badge-red">Tài khoản bị khóa</span>
+  return null
+}
 
 export function AdminMemberListPage() {
   const { user } = useAuth()
   const isBoard = hasRole(user, 'BOARD')
+  const toast = useToast()
   const [searchParams, setSearchParams] = useSearchParams()
 
   const page = Math.max(1, Number.parseInt(searchParams.get('page') ?? '1', 10) || 1)
   const q = searchParams.get('q') ?? ''
   const departmentId = searchParams.get('departmentId') ?? ''
-  const role = (searchParams.get('role') ?? '') as RoleName | ''
-  const status = (searchParams.get('status') ?? '') as MemberStatus | ''
+  const status = searchParams.get('status') ?? ''
 
-  const [searchDraft, setSearchDraft] = useState(q)
+  const departments = useApi<{ id: string; name: string }[]>(isBoard ? '/admin/accounts/departments' : null)
+
+  // Dùng cho cả danh sách lẫn tệp tải về: thấy ai trên màn thì tải đúng những người đó.
+  const filters = Object.fromEntries(Object.entries({ q, departmentId, status }).filter(([, value]) => value))
+  const query = new URLSearchParams({ ...filters, page: String(page), pageSize: String(PAGE_SIZE) })
+  const members = useApi<Page<MemberListItem>>(`/admin/members?${query}`, undefined, { keepPrevious: true })
+  const items = members.data?.items ?? []
+
+  const selection = useSelection(items.map((member) => member.id))
+  const chosen = items.filter((member) => selection.has(member.id))
+  const [dialog, setDialog] = useState<'move' | 'message' | null>(null)
+  const [newDepartment, setNewDepartment] = useState('')
   const [exporting, setExporting] = useState(false)
   const [exportError, setExportError] = useState('')
 
-  // Tải danh sách ban cho dropdown lọc
-  const departmentsApi = useApi<{ id: string; name: string }[]>(isBoard ? '/admin/accounts/departments' : null)
-
-  const queryParams = new URLSearchParams()
-  queryParams.set('page', String(page))
-  queryParams.set('pageSize', String(PAGE_SIZE))
-  if (q) queryParams.set('q', q)
-  if (departmentId) queryParams.set('departmentId', departmentId)
-  if (role) queryParams.set('role', role)
-  if (status) queryParams.set('status', status)
-
-  const membersApi = useApi<Page<MemberListItem>>(`/admin/members?${queryParams.toString()}`)
-
-  function updateQuery(updates: Record<string, string | null>) {
+  function update(changes: Record<string, string>, replace = false) {
     const next = new URLSearchParams(searchParams)
-    for (const [key, val] of Object.entries(updates)) {
-      if (val === null || val === '') {
-        next.delete(key)
-      } else {
-        next.set(key, val)
+    for (const [key, value] of Object.entries(changes)) {
+      if (value) next.set(key, value)
+      else next.delete(key)
+    }
+    if (!('page' in changes)) next.delete('page')
+    setSearchParams(next, { replace })
+  }
+
+  async function exportCsv() {
+    if (exporting) return
+    setExporting(true)
+    setExportError('')
+    try {
+      const result = await api<{ id: string }>('/admin/members/export', { body: filters })
+      window.location.assign(`/api/portal/exports/${encodeURIComponent(result.id)}/download`)
+    } catch (error) {
+      setExportError(error instanceof ApiError ? error.message : 'Tụi mình chưa tạo được tệp. Bạn thử lại giúp nhé.')
+    } finally {
+      setExporting(false)
+    }
+  }
+
+  /** Đổi lần lượt từng bạn; bạn nào chưa đổi được thì vẫn giữ dấu, bấm lại chỉ chạy tiếp những bạn đó. */
+  async function moveDepartment(reason: string) {
+    const failed: { member: MemberListItem; message: string }[] = []
+    for (const member of chosen) {
+      try {
+        await api(`/admin/members/${member.id}`, { method: 'PATCH', body: { departmentId: newDepartment, reason, updatedAt: member.updatedAt } })
+      } catch (error) {
+        failed.push({ member, message: error instanceof ApiError ? error.message : 'Chưa đổi được.' })
       }
     }
-    // Đổi bộ lọc thì reset về trang 1
-    if (!('page' in updates)) {
-      next.delete('page')
+    members.reload()
+    selection.set(failed.map(({ member }) => member.id))
+    const done = chosen.length - failed.length
+    if (failed.length === 0) {
+      toast(`Đã đổi ban cho ${done} bạn`)
+      return
     }
-    setSearchParams(next)
+    throw new ApiError(0, 'partial', `Đã đổi ban cho ${done} trên ${chosen.length} bạn. ${failed.map(({ member, message }) => `${member.fullName}: ${message}`).join(' ')}`)
   }
 
-  function handleSearchSubmit(e: React.FormEvent) {
-    e.preventDefault()
-    updateQuery({ q: searchDraft.trim() || null })
-  }
+  const departmentName = departments.data?.find((department) => department.id === departmentId)?.name
+  const names = new Intl.ListFormat('vi').format(chosen.map((member) => member.fullName))
 
   return (
     <main>
       <h1 className="sr-only">Danh sách thành viên</h1>
-      {exportError && <p role="alert" className="admin-note admin-note-red">{exportError}</p>}
-      <AdminPanel filters={
-        <form onSubmit={handleSearchSubmit} role="search" className="flex flex-wrap items-end gap-2">
-          <div>
-            <label className={labelClass}>Tìm kiếm</label>
-            <div className="flex gap-2">
-              <input
-                type="text"
-                className={inputClass}
-                placeholder="Họ tên, MSSV, email..."
-                value={searchDraft}
-                onChange={(e) => setSearchDraft(e.target.value)}
-              />
-              <Button type="submit" variant="outline">
-                Tìm
-              </Button>
-            </div>
-          </div>
-
-          {/* Ban chuyên môn: BOARD được chọn mọi ban, Quản lý ban bị giới hạn ban của mình */}
-          {isBoard ? (
-            <div>
-              <label className={labelClass}>Ban chuyên môn</label>
-              <select
-                className={inputClass}
-                value={departmentId}
-                onChange={(e) => updateQuery({ departmentId: e.target.value || null })}
-              >
-                <option value="">Tất cả các ban</option>
-                {departmentsApi.data?.map((dept) => (
-                  <option key={dept.id} value={dept.id}>
-                    {dept.name}
+      <ListHead
+        tabs={
+          <div className="flex flex-wrap items-center gap-2 max-sm:contents">
+            <SearchField label="Tên hoặc MSSV" value={q} onSearch={(value) => update({ q: value }, true)} />
+            {/* Quản lý ban chỉ thấy ban mình nên không có gì để chọn. */}
+            {isBoard && (
+              <FilterSelect label="Ban" value={departmentId} onChange={(value) => update({ departmentId: value })}>
+                <option value="">Mọi ban</option>
+                {departments.data?.map((department) => (
+                  <option key={department.id} value={department.id}>
+                    {department.name}
                   </option>
                 ))}
-              </select>
-            </div>
-          ) : (
-            <div>
-              <label className={labelClass}>Phạm vi</label>
-              <input
-                type="text"
-                className={inputClass}
-                value="Trong ban quản lý"
-                disabled
-              />
-            </div>
-          )}
+              </FilterSelect>
+            )}
+            <FilterSelect label="Tình trạng" value={status} onChange={(value) => update({ status: value })}>
+              <option value="">Mọi tình trạng</option>
+              {(Object.keys(MEMBER_STATUS_LABEL) as MemberStatus[]).map((value) => (
+                <option key={value} value={value}>
+                  {MEMBER_STATUS_LABEL[value]}
+                </option>
+              ))}
+            </FilterSelect>
+          </div>
+        }
+        extra={
+          isBoard && (
+            <ActionMenu
+              compact
+              label="Việc khác với danh sách"
+              items={[
+                { label: 'Tải danh sách', icon: 'download', onClick: exportCsv },
+                { label: 'Tạo từng tài khoản', icon: 'manage_accounts', to: '/admin/accounts' },
+              ]}
+            />
+          )
+        }
+        action={
+          isBoard && (
+            <Link to="/admin/members/import" className={buttonClass()}>
+              <Icon name="person_add" className="text-[20px]" />
+              Thêm thành viên
+            </Link>
+          )
+        }
+      />
+      {exporting && (
+        <p role="status" className="admin-note">
+          Tụi mình đang tạo tệp danh sách, bạn chờ một chút nhé.
+        </p>
+      )}
+      {exportError && (
+        <p role="alert" className="admin-note admin-note-red">
+          {exportError}
+        </p>
+      )}
 
-          <div>
-            <label className={labelClass}>Trạng thái thành viên</label>
-            <select
-              className={inputClass}
-              value={status}
-              onChange={(e) => updateQuery({ status: e.target.value || null })}
-            >
-              <option value="">Tất cả trạng thái</option>
-              <option value="ACTIVE">{MEMBER_STATUS_LABEL.ACTIVE}</option>
-              <option value="PAUSED">{MEMBER_STATUS_LABEL.PAUSED}</option>
-              <option value="LEFT">{MEMBER_STATUS_LABEL.LEFT}</option>
-            </select>
-          </div>
-
-          <div>
-            <label className={labelClass}>Vai trò</label>
-            <select
-              className={inputClass}
-              value={role}
-              onChange={(e) => updateQuery({ role: e.target.value || null })}
-            >
-              <option value="">Tất cả vai trò</option>
-              <option value="MEMBER">{ROLE_LABEL.MEMBER}</option>
-              <option value="DEPARTMENT_MANAGER">{ROLE_LABEL.DEPARTMENT_MANAGER}</option>
-              <option value="BOARD">{ROLE_LABEL.BOARD}</option>
-              <option value="TECH_ADMIN">{ROLE_LABEL.TECH_ADMIN}</option>
-            </select>
-          </div>
-        </form>
-      } actions={<>
-        {/* Nút Xuất CSV cho D5 — CHỈ HIỂN THỊ VỚI BOARD */}
-        {isBoard && (
-          <div className="flex-shrink-0">
-            <Button
-              variant="outline"
-              disabled={exporting}
-              onClick={async () => {
-                setExporting(true)
-                setExportError('')
-                try {
-                  const result = await api<{ id: string }>('/admin/members/export', { method: 'POST' })
-                  window.location.assign(`/api/portal/exports/${encodeURIComponent(result.id)}/download`)
-                } catch (error) {
-                  setExportError(error instanceof ApiError ? error.message : 'Không tạo được file xuất. Vui lòng thử lại.')
-                } finally {
-                  setExporting(false)
-                }
-              }}
-              title="Xuất danh sách thành viên ra CSV bảo vệ"
-            >
-              <svg className="w-4 h-4 mr-2" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-                <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M12 10v6m0 0l-3-3m3 3l3-3m2 8H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z" />
-              </svg>
-              {exporting ? 'Đang tạo CSV…' : 'Xuất CSV'}
-            </Button>
-            <Link className={`${buttonClass('outline')} ml-2`} to="/admin/members/import">Nhập CSV</Link>
-          </div>
-        )}
-      </>}>
-      {/* Danh sách thành viên */}
       <AsyncState
-        loading={membersApi.loading}
-        error={membersApi.error}
-        empty={!membersApi.data || membersApi.data.items.length === 0}
-        emptyText="Không tìm thấy thành viên nào phù hợp với bộ lọc hiện tại."
-        onRetry={membersApi.reload}
+        loading={members.loading}
+        error={members.error}
+        refreshing={members.refreshing}
+        empty={items.length === 0}
+        filtered={Object.keys(filters).length > 0}
+        emptyText={q ? `Không thấy ai tên “${q}”` : 'Chưa có bạn nào ở đây'}
+        emptyNote={departmentName ? `Bạn đang lọc trong ban ${departmentName}.` : undefined}
+        emptyAction={
+          Object.keys(filters).length > 0 && (
+            <Button variant="blue" onClick={() => setSearchParams(new URLSearchParams())}>
+              {isBoard ? 'Xem cả CLB' : 'Xem cả ban'}
+            </Button>
+          )
+        }
+        onRetry={members.reload}
       >
-        {membersApi.data && (
-          <>
-            <div className="admin-scroll">
-              <table className="admin-table">
-                <thead>
-                  <tr>
-                    <th>Họ và tên</th>
-                    <th>MSSV</th>
-                    <th>Ban</th>
-                    <th>Vai trò</th>
-                    <th>Trạng thái</th>
-                    <th>Tài khoản</th>
-                    <th>Ngày tham gia</th>
-                    <th className="text-right">Thao tác</th>
-                  </tr>
-                </thead>
-                <tbody>
-                  {membersApi.data.items.map((member: MemberListItem) => (
+        <AdminPanel>
+          <div className="admin-scroll">
+            <table className="admin-table">
+              <thead>
+                <tr>
+                  <th className="tick">
+                    <span className="sr-only">Chọn</span>
+                  </th>
+                  <th>Họ và tên</th>
+                  <th className="max-sm:hidden">Ban</th>
+                  <th className="max-sm:hidden">Vai trò</th>
+                  <th className="max-sm:hidden">Tình trạng</th>
+                </tr>
+              </thead>
+              <tbody>
+                {items.map((member) => {
+                  const department = member.department?.name ?? 'Chưa có ban'
+                  const roles = member.roles.filter(({ role }) => role !== 'MEMBER').map(({ role }) => ROLE_LABEL[role])
+                  return (
                     <tr key={member.id}>
+                      <td className="tick">
+                        <label>
+                          <input type="checkbox" aria-label={`Chọn ${member.fullName}`} checked={selection.has(member.id)} onChange={() => selection.toggle(member.id)} />
+                        </label>
+                      </td>
                       <td>
-                        <div className="flex items-center gap-2">
-                          {member.avatarUrl ? (
-                            <img
-                              src={member.avatarUrl}
-                              alt={member.fullName}
-                              className="w-8 h-8 rounded-full object-cover bg-soft"
-                            />
-                          ) : (
-                            <div className="w-8 h-8 rounded-full bg-soft flex items-center justify-center font-bold text-xs text-muted">
-                              {member.fullName.charAt(0).toUpperCase()}
-                            </div>
-                          )}
-                          <div>
+                        <div className="flex items-center gap-3">
+                          <PersonAvatar name={member.fullName} src={member.avatarUrl} size={42} />
+                          <div className="min-w-0">
                             <Link to={`/admin/members/${member.id}`}>{member.fullName}</Link>
-                            <div className="text-xs text-muted font-normal">{member.email}</div>
+                            <p className="text-muted">{member.studentId ?? 'Chưa có MSSV'}</p>
+                            <p className="flex flex-wrap items-center gap-x-2 gap-y-1 sm:hidden">
+                              {[department, ...new Set(roles)].join(', ')}
+                              <MemberNote member={member} />
+                            </p>
                           </div>
                         </div>
                       </td>
-                      <td>
-                        {member.studentId || '—'}
-                      </td>
-                      <td>
-                        {member.department?.name || 'Chưa gán'}
-                      </td>
-                      <td>
-                        <div className="flex flex-wrap gap-1">
-                          {member.roles.map((r, idx) => (
-                            <span
-                              key={idx}
-                              className="admin-badge"
-                            >
-                              {ROLE_LABEL[r.role]}
-                            </span>
-                          ))}
-                        </div>
-                      </td>
-                      <td>
-                        <span
-                          className={`admin-badge ${
-                            member.memberStatus === 'ACTIVE'
-                              ? 'admin-badge-blue'
-                              : member.memberStatus === 'PAUSED'
-                                ? 'admin-badge-gold'
-                                : ''
-                          }`}
-                        >
-                          {MEMBER_STATUS_LABEL[member.memberStatus]}
-                        </span>
-                      </td>
-                      <td>
-                        <span
-                          className={`admin-badge ${
-                            member.accountStatus === 'ACTIVE'
-                              ? 'admin-badge-blue'
-                              : member.accountStatus === 'PENDING_ACTIVATION'
-                                ? 'admin-badge-gold'
-                                : member.accountStatus === 'LOCKED'
-                                  ? 'admin-badge-red'
-                                  : ''
-                          }`}
-                        >
-                          {ACCOUNT_STATUS_LABEL[member.accountStatus]}
-                        </span>
-                      </td>
-                      <td className="whitespace-nowrap">
-                        {formatDate(member.createdAt)}
-                      </td>
-                      <td className="whitespace-nowrap text-right">
-                        {isBoard && (
-                          <Link className="admin-icon" to={`/admin/members/account/${member.id}`} aria-label={`Tài khoản của ${member.fullName}`} title="Tài khoản">
-                            <span aria-hidden className="material-symbols-outlined">manage_accounts</span>
-                          </Link>
-                        )}
-                        <Link className="admin-icon" to={`/admin/members/${member.id}`} aria-label={`Hồ sơ của ${member.fullName}`} title="Hồ sơ">
-                          <span aria-hidden className="material-symbols-outlined">badge</span>
-                        </Link>
+                      <td className="font-bold max-sm:hidden">{department}</td>
+                      <td className="max-sm:hidden">{roles.length > 0 ? <b>{[...new Set(roles)].join(', ')}</b> : <span className="text-muted">{ROLE_LABEL.MEMBER}</span>}</td>
+                      <td className="max-sm:hidden">
+                        <MemberNote member={member} />
                       </td>
                     </tr>
-                  ))}
-                </tbody>
-              </table>
+                  )
+                })}
+              </tbody>
+            </table>
+          </div>
+          {members.data && members.data.total > PAGE_SIZE && (
+            <div className="admin-body">
+              <Pagination currentPage={page} totalPages={Math.ceil(members.data.total / PAGE_SIZE)} onPageChange={(next) => update({ page: String(next) })} />
             </div>
-
-            {membersApi.data.total > membersApi.data.pageSize && (
-              <div className="admin-body">
-                <Pagination
-                  currentPage={membersApi.data.page}
-                  totalPages={Math.ceil(membersApi.data.total / membersApi.data.pageSize)}
-                  onPageChange={(p) => updateQuery({ page: String(p) })}
-                />
-              </div>
-            )}
-          </>
-        )}
+          )}
+        </AdminPanel>
       </AsyncState>
-      </AdminPanel>
+
+      {chosen.length > 0 && (
+        <SelectBar label={`Đang chọn ${chosen.length} bạn`} onClear={selection.clear}>
+          {isBoard && (
+            <Button
+              variant="blue"
+              onClick={() => {
+                setNewDepartment('')
+                setDialog('move')
+              }}
+            >
+              <Icon name="swap_horiz" className="text-[20px]" />
+              Đổi ban
+            </Button>
+          )}
+          <Button variant="outline" onClick={() => setDialog('message')}>
+            <Icon name="content_copy" className="text-[20px]" />
+            Chép tin cho nhóm
+          </Button>
+        </SelectBar>
+      )}
+
+      <ConfirmDialog
+        open={dialog === 'move'}
+        title={`Đổi ban cho ${chosen.length} bạn?`}
+        description={
+          <>
+            <p>Bạn nào đang làm quản lý ở ban cũ sẽ thôi giữ vai đó. Vai ở ban mới cần được giao lại.</p>
+            <label className={`${labelClass} mt-3`}>
+              Ban mới
+              <select className={inputClass} value={newDepartment} onChange={(event) => setNewDepartment(event.target.value)}>
+                <option value="">Bạn chọn ban giúp nhé</option>
+                {departments.data?.map((department) => (
+                  <option key={department.id} value={department.id}>
+                    {department.name}
+                  </option>
+                ))}
+              </select>
+            </label>
+          </>
+        }
+        reasonLabel="Lý do"
+        confirmLabel={`Đổi ban cho ${chosen.length} bạn`}
+        onConfirm={async ({ reason }) => {
+          if (!newDepartment) throw new ApiError(0, 'missing', 'Bạn chọn ban mới trước nhé.')
+          await moveDepartment(reason)
+        }}
+        onClose={() => setDialog(null)}
+      />
+      {dialog === 'message' && (
+        <AdminModal narrow title="Chép tin cho nhóm" onClose={() => setDialog(null)}>
+          <CopyMessage text={`Chào ${names}, tụi mình nhắn các bạn một chút nhé:\n`} />
+        </AdminModal>
+      )}
     </main>
   )
 }

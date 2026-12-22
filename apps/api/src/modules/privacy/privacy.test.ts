@@ -374,7 +374,7 @@ describe('yêu cầu dữ liệu cá nhân', () => {
     for (const purpose of purposes) await call('memberA', 'PUT', '/portal/privacy/consents', { purpose, granted: true })
     await call('memberA', 'PUT', '/portal/privacy/consents', { purpose: 'PUBLIC_PHOTO', projectId: projectA.id, granted: true })
 
-    await db.user.update({ where: { id: userId }, data: { coverUrl: '/api/portal/files/anh-bia' } })
+    await db.user.update({ where: { id: userId }, data: { coverUrl: '/api/portal/files/anh-bia', showZalo: true, tagline: 'Mê poster', bio: 'Kể thêm', linkUrl: 'https://example.com', className: 'SE23A' } })
     const row = await processing('memberA', { type: 'DELETION', reason: 'Không muốn lưu nữa' })
     const url = `/admin/data-requests/${row.id}/anonymize`
     expect((await call('board', 'POST', url, { updatedAt: new Date(0).toISOString() })).statusCode).toBe(409)
@@ -389,6 +389,11 @@ describe('yêu cầu dữ liệu cá nhân', () => {
       phoneNumber: null,
       skills: null,
       interestAreas: null,
+      showZalo: false,
+      tagline: null,
+      bio: null,
+      linkUrl: null,
+      className: null,
       fullName: `Người memberA ${tag}`,
       studentId: `B5-memberA-${tag}`,
     })
@@ -406,6 +411,10 @@ describe('yêu cầu dữ liệu cá nhân', () => {
       'phoneNumber',
       'skills',
       'interestAreas',
+      'tagline',
+      'bio',
+      'linkUrl',
+      'className',
     ])
     const text = JSON.stringify(log)
     for (const old of ['0900-memberA', 'lien-he-memberA', 'skill-memberA', 'area-memberA', '/api/portal/files/']) {

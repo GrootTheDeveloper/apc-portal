@@ -1,69 +1,50 @@
 import { matchRoutes, Navigate, Outlet, type RouteObject } from 'react-router-dom'
 
 import { RequireAuth } from './components/RequireAuth'
+import { PageTitle } from './components/Seo'
 import { RouteErrorBoundary } from './components/RouteErrorBoundary'
+import { RouteFocus } from './components/RouteFocus'
 import { AdminLayout } from './layouts/AdminLayout'
 import { AdminListShell } from './layouts/AdminListShell'
 import { PortalLayout } from './layouts/PortalLayout'
 import { RootLayout } from './layouts/RootLayout'
 import { ADMIN_ROLES } from './lib/auth'
 import { ADMIN_MENU, type MenuGroup, type MenuItem, menuPages, PORTAL_MENU } from './lib/menu'
-import { AboutPage } from './pages/about/AboutPage'
-import { ActivatePage } from './pages/account/activate/ActivatePage'
-import { RecoveryCodesPage } from './pages/auth/twoFactor/RecoveryCodesPage'
-import { SetupTwoFactorPage } from './pages/auth/twoFactor/SetupTwoFactorPage'
-import { TwoFactorChallengePage } from './pages/auth/twoFactor/TwoFactorChallengePage'
-import { AreaPlaceholder } from './pages/area/AreaPlaceholder'
-import { EventDetailPage } from './pages/events/detail/EventDetailPage'
-import { RegistrationLookupPage } from './pages/events/lookup/RegistrationLookupPage'
-import { EventRegisterPage } from './pages/events/register/EventRegisterPage'
-import { EventsListPage } from './pages/events/list/EventsListPage'
 import { HomePage } from './pages/home/HomePage'
-import { NewsDetailPage } from './pages/news/detail/NewsDetailPage'
-import { NewsListPage } from './pages/news/list/NewsListPage'
 import { NotFound } from './pages/NotFound'
-import { PublicMemberPage } from './pages/member/PublicMemberPage'
-import { PrivacyPage } from './pages/privacy/PrivacyPage'
-import { SearchPage } from './pages/search/SearchPage'
-import { ProjectDetailPage } from './pages/projects/detail/ProjectDetailPage'
-import { ProjectListPage } from './pages/projects/list/ProjectListPage'
-import { RecruitmentDetailPage } from './pages/recruitment/detail/RecruitmentDetailPage'
-import { RecruitmentListPage } from './pages/recruitment/list/RecruitmentListPage'
-import { RecruitmentApplyPage } from './pages/recruitment/apply/RecruitmentApplyPage'
-import { RecruitmentLookupPage } from './pages/recruitment/lookup/RecruitmentLookupPage'
 
 // MỌI route của web khai báo ở đây (A3). `isAppPath` bên dưới đọc thẳng cây này để kiểm `returnTo`,
 // nên thêm route mới chỉ cần khai báo một lần. Trang portal/quản trị khai báo trong src/lib/menu.ts
-// (menu và route sinh từ cùng một mảng).
+// (menu và route sinh từ cùng một mảng). Trang nào cũng tải lười, trừ trang chủ.
 
-/** Route con của /portal hoặc /admin sinh từ menu: mỗi trang tự chặn theo `roles` của nó. */
+/** Route con của /portal hoặc /admin sinh từ menu: mỗi trang tự chặn theo `roles` của nó. Mục chưa có trang thì chưa có route. */
 function areaRoutes(menu: readonly MenuGroup[], root: string): RouteObject[] {
-  return menuPages(menu).map(({ page }) => {
+  return menuPages(menu).flatMap(({ page }) => {
+    if (!page.page) return []
     const path = page.to === root ? undefined : page.to.slice(root.length + 1)
-    const content: RouteObject = page.page
-      ? { index: true, lazy: page.page }
-      : { index: true, element: <AreaPlaceholder title={page.label} /> }
     return {
       ...(path ? { path } : {}),
       element: (
         <RequireAuth roles={page.roles} compact>
+          {/* Đứng trước nội dung: trang có Seo riêng (tên bài, tên người) thì tên đó đè lên. */}
+          <PageTitle title={page.title ?? page.label} />
           <Outlet />
         </RequireAuth>
       ),
-      children: [content],
+      children: [{ index: true, lazy: page.page }],
     }
   })
 }
 
 /**
  * Route của /admin và /portal: trang con (chi tiết, tạo, sửa) lồng trong trang cha và mở thành modal (AdminListShell); trang con có
- * `view: 'page'` là trang riêng.
+ * `view` là trang riêng.
  */
 function modalRoutes(items: readonly MenuItem[], root: string): RouteObject[] {
   return items.flatMap((item) => {
     const { page: loadPage, children = [] } = item
-    const modals = children.filter((child) => child.view !== 'page')
-    const pages = modalRoutes(children.filter((child) => child.view === 'page'), root)
+    const modals = children.filter((child) => !child.view)
+    const pages = modalRoutes(children.filter((child) => child.view), root)
     if (!loadPage || modals.length === 0) return [...areaRoutes([{ label: item.label, items: [{ ...item, children: [] }] }], root), ...pages]
     return [
       {
@@ -73,6 +54,7 @@ function modalRoutes(items: readonly MenuItem[], root: string): RouteObject[] {
           return {
             Component: () => (
               <RequireAuth roles={item.roles} compact>
+                <PageTitle title={item.title ?? item.label} />
                 <AdminListShell item={{ ...item, children: modals }}>
                   <Page />
                 </AdminListShell>
@@ -90,62 +72,80 @@ function modalRoutes(items: readonly MenuItem[], root: string): RouteObject[] {
 export const appRoutes: RouteObject[] = [
   {
     path: '/',
-    element: <RootLayout />,
+    element: (
+      <>
+        <RootLayout />
+        <RouteFocus />
+      </>
+    ),
+    // Lần mở đầu tiên chờ tải mã của trang thì để trống, như lúc chưa tải xong web.
+    HydrateFallback: () => null,
     // Lỗi render hoặc lỗi tải trang lười ở bất kỳ route con nào cũng dồn về đây thay vì màn hình trắng (C6).
     errorElement: <RouteErrorBoundary />,
     children: [
       { index: true, element: <HomePage /> },
-      { path: 'about', element: <AboutPage /> },
-      { path: 'news', element: <NewsListPage /> },
-      { path: 'news/:slug', element: <NewsDetailPage /> },
+      { path: 'about', lazy: () => import('./pages/about/AboutPage').then((m) => ({ Component: m.AboutPage })) },
+      { path: 'news', lazy: () => import('./pages/news/list/NewsListPage').then((m) => ({ Component: m.NewsListPage })) },
+      { path: 'news/:slug', lazy: () => import('./pages/news/detail/NewsDetailPage').then((m) => ({ Component: m.NewsDetailPage })) },
       // Route tĩnh khai báo trước route động /events/:slug (Sitemap §15.1).
-      { path: 'events/registration-lookup', element: <RegistrationLookupPage /> },
-      { path: 'events/:slug/register', element: <EventRegisterPage /> },
-      { path: 'events', element: <EventsListPage /> },
-      { path: 'events/:slug', element: <EventDetailPage /> },
-      { path: 'projects', element: <ProjectListPage /> },
-      { path: 'projects/:slug', element: <ProjectDetailPage /> },
-      { path: 'recruitment', element: <RecruitmentListPage /> },
-      { path: 'recruitment/application-lookup', element: <RecruitmentLookupPage /> },
-      { path: 'recruitment/:slug', element: <RecruitmentDetailPage /> },
-      { path: 'recruitment/:slug/apply', element: <RecruitmentApplyPage /> },
-      { path: 'privacy', element: <PrivacyPage /> },
-      { path: 'm/:code', element: <PublicMemberPage /> },
-      { path: 'search', element: <SearchPage /> },
-      // Trang đăng nhập tải lười để tránh vòng import (LoginPage dùng `isAppPath` của file này).
+      { path: 'events/registration-lookup', lazy: () => import('./pages/events/lookup/RegistrationLookupPage').then((m) => ({ Component: m.RegistrationLookupPage })) },
+      { path: 'events/:slug/register', lazy: () => import('./pages/events/register/EventRegisterPage').then((m) => ({ Component: m.EventRegisterPage })) },
+      { path: 'events', lazy: () => import('./pages/events/list/EventsListPage').then((m) => ({ Component: m.EventsListPage })) },
+      { path: 'events/:slug', lazy: () => import('./pages/events/detail/EventDetailPage').then((m) => ({ Component: m.EventDetailPage })) },
+      { path: 'projects', lazy: () => import('./pages/projects/list/ProjectListPage').then((m) => ({ Component: m.ProjectListPage })) },
+      { path: 'projects/:slug', lazy: () => import('./pages/projects/detail/ProjectDetailPage').then((m) => ({ Component: m.ProjectDetailPage })) },
+      { path: 'recruitment', lazy: () => import('./pages/recruitment/list/RecruitmentListPage').then((m) => ({ Component: m.RecruitmentListPage })) },
+      { path: 'recruitment/application-lookup', lazy: () => import('./pages/recruitment/lookup/RecruitmentLookupPage').then((m) => ({ Component: m.RecruitmentLookupPage })) },
+      { path: 'recruitment/:slug', lazy: () => import('./pages/recruitment/detail/RecruitmentDetailPage').then((m) => ({ Component: m.RecruitmentDetailPage })) },
+      { path: 'recruitment/:slug/apply', lazy: () => import('./pages/recruitment/apply/RecruitmentApplyPage').then((m) => ({ Component: m.RecruitmentApplyPage })) },
+      { path: 'privacy', lazy: () => import('./pages/privacy/PrivacyPage').then((m) => ({ Component: m.PrivacyPage })) },
+      // Hai địa chỉ mà menu và chân trang đã dùng; làm xong trang thì thay `Navigate` bằng trang thật.
+      { path: 'lookup', element: <Navigate to="/recruitment/application-lookup" replace /> },
+      { path: 'people', element: <Navigate to="/#faces" replace /> },
+      { path: 'm/:code', lazy: () => import('./pages/member/PublicMemberPage').then((m) => ({ Component: m.PublicMemberPage })) },
+      { path: 'search', lazy: () => import('./pages/search/SearchPage').then((m) => ({ Component: m.SearchPage })) },
       { path: 'login', lazy: () => import('./pages/auth/login/LoginPage').then((m) => ({ Component: m.LoginPage })) },
+      { path: 'forgot-password', lazy: () => import('./pages/auth/forgotPassword/ForgotPasswordPage').then((m) => ({ Component: m.ForgotPasswordPage })) },
       {
         path: 'account/activate',
         element: (
           <RequireAuth gate="activation">
-            <ActivatePage />
+            <PageTitle title="Đặt mật khẩu" />
+            <Outlet />
           </RequireAuth>
         ),
+        children: [{ index: true, lazy: () => import('./pages/account/activate/ActivatePage').then((m) => ({ Component: m.ActivatePage })) }],
       },
       // Các trang 2 lớp thuộc B3
       {
         path: 'account/setup-two-factor',
         element: (
           <RequireAuth gate="two-factor">
-            <SetupTwoFactorPage />
+            <PageTitle title="Xác minh 2 bước" />
+            <Outlet />
           </RequireAuth>
         ),
+        children: [{ index: true, lazy: () => import('./pages/auth/twoFactor/SetupTwoFactorPage').then((m) => ({ Component: m.SetupTwoFactorPage })) }],
       },
       {
         path: 'account/recovery-codes',
         element: (
           <RequireAuth gate="two-factor">
-            <RecoveryCodesPage />
+            <PageTitle title="Mã dự phòng" />
+            <Outlet />
           </RequireAuth>
         ),
+        children: [{ index: true, lazy: () => import('./pages/auth/twoFactor/RecoveryCodesPage').then((m) => ({ Component: m.RecoveryCodesPage })) }],
       },
       {
         path: 'account/two-factor',
         element: (
           <RequireAuth gate="two-factor">
-            <TwoFactorChallengePage />
+            <PageTitle title="Nhập mã đăng nhập" />
+            <Outlet />
           </RequireAuth>
         ),
+        children: [{ index: true, lazy: () => import('./pages/auth/twoFactor/TwoFactorChallengePage').then((m) => ({ Component: m.TwoFactorChallengePage })) }],
       },
       {
         path: 'portal',
@@ -163,7 +163,12 @@ export const appRoutes: RouteObject[] = [
             <AdminLayout />
           </RequireAuth>
         ),
-        children: [...modalRoutes(ADMIN_MENU.flatMap((group) => group.items), '/admin'), { path: '*', element: <NotFound compact home="/admin" /> }],
+        children: [
+          ...modalRoutes(ADMIN_MENU.flatMap((group) => group.items), '/admin'),
+          // Xem thử các khối dùng chung, chỉ có ở bản phát triển.
+          ...(import.meta.env.DEV ? [{ path: 'ui', lazy: () => import('./pages/admin/ui/BlocksPage').then((m) => ({ Component: m.BlocksPage })) }] : []),
+          { path: '*', element: <NotFound compact home="/admin" /> },
+        ],
       },
       { path: '*', element: <NotFound /> },
     ],
@@ -175,4 +180,12 @@ export function isAppPath(pathname: string): boolean {
   const matches = matchRoutes(appRoutes, pathname)
   const last = matches?.at(-1)?.route
   return !!last && last.path !== '*'
+}
+
+/** Tải sẵn mã của trang sắp mở (rê chuột vào link), để bấm là có ngay. */
+export function preloadPage(pathname: string) {
+  for (const { route } of matchRoutes(appRoutes, pathname) ?? []) {
+    // Tải hỏng thì thôi: lúc bấm thật router tải lại và tự báo lỗi.
+    if (typeof route.lazy === 'function') route.lazy().catch(() => {})
+  }
 }

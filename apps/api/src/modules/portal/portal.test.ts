@@ -149,8 +149,13 @@ describe('GET /portal/me/profile', () => {
       departmentId: testDepartmentId,
       department: { id: testDepartmentId },
       memberStatus: 'ACTIVE',
-      editableFields: ['avatarFileId', 'coverFileId', 'contactEmail', 'skills', 'interestAreas'],
+      showZalo: false,
+      projects: [],
+      web: { visible: false, shareCode: null },
     })
+    expect(body.editableFields).toEqual(expect.arrayContaining(['avatarFileId', 'skills', 'tagline', 'phoneNumber', 'showZalo']))
+    expect(body.editableFields).not.toEqual(expect.arrayContaining(['studentId']))
+    expect(body.editableFields).not.toContain('updatedAt')
     expect(Array.isArray(body.roles)).toBe(true)
     expect(body.roles.length).toBeGreaterThanOrEqual(1)
     expect(body.roles[0].role).toBe('MEMBER')
@@ -210,6 +215,58 @@ describe('PATCH /portal/me/profile', () => {
     const inDb = await db.user.findUniqueOrThrow({ where: { id: user.id } })
     expect(inDb.email).toBe(`original-${tag}@test.local`)
     expect(inDb.contactEmail).toBe('new-contact@local.test')
+  })
+
+  it('sửa câu giới thiệu, link, lớp và số Zalo; ô xóa trắng thành null', async () => {
+    const user = await createUser('profile-more')
+    const cookies = await userSession(user.id)
+    const patch = async (payload: Record<string, unknown>) => {
+      const { updatedAt } = await db.user.findUniqueOrThrow({ where: { id: user.id } })
+      return app.inject({ method: 'PATCH', url: '/portal/me/profile', cookies, headers: { origin: ORIGIN }, payload: { ...payload, updatedAt: updatedAt.toISOString() } })
+    }
+    const saved = await patch({
+      tagline: '  Mê poster.  ',
+      bio: 'Vào APC từ năm nhất.',
+      linkUrl: 'behance.net/minhanh',
+      faculty: 'Công nghệ',
+      major: 'Kỹ thuật phần mềm',
+      className: 'SE23A',
+      phoneNumber: '+84 900 000 112',
+      showZalo: true,
+      skills: ['Figma', 'figma', 'React'],
+    })
+    expect(saved.statusCode).toBe(200)
+    expect(saved.json()).toMatchObject({
+      tagline: 'Mê poster.',
+      linkUrl: 'https://behance.net/minhanh',
+      className: 'SE23A',
+      phoneNumber: '0900000112',
+      showZalo: true,
+      skills: ['figma', 'React'],
+    })
+    expect((await patch({ tagline: '', linkUrl: '' })).json()).toMatchObject({ tagline: null, linkUrl: null, bio: 'Vào APC từ năm nhất.' })
+
+    for (const [field, value] of [
+      ['tagline', 'a'.repeat(101)],
+      ['linkUrl', 'javascript:alert(1)'],
+      ['linkUrl', 'mailto:ai-do@example.com'],
+      ['linkUrl', 'khong phai link'],
+      ['phoneNumber', '12345'],
+      // Đang chia sẻ số thì không bỏ trống số được.
+      ['phoneNumber', ''],
+      ['fullName', 'Tên Khác'],
+    ] as const) {
+      const refused = await patch({ [field]: value })
+      expect(refused.statusCode, `${field}=${value}`).toBe(422)
+    }
+    const off = await patch({ phoneNumber: '', showZalo: false })
+    expect(off.json()).toMatchObject({ phoneNumber: null, showZalo: false })
+    expect((await patch({ showZalo: true })).json().issues[0].path).toEqual(['phoneNumber'])
+
+    // Số nhập từ trước bị sai dạng: chưa chia sẻ được, sửa ô khác thì vẫn lưu bình thường.
+    await db.user.update({ where: { id: user.id }, data: { phoneNumber: '090020000005' } })
+    expect((await patch({ showZalo: true })).json().issues[0].path).toEqual(['phoneNumber'])
+    expect((await patch({ major: 'Kỹ thuật phần mềm' })).statusCode).toBe(200)
   })
 
   it('allows member to set avatar using a CLEAN avatar file from D2', async () => {

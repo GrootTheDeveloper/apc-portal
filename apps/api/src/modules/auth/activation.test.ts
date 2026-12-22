@@ -89,6 +89,15 @@ describe('password policy (SEC-11)', () => {
     expect(passwordProblems('member.a ngay hom nay', 'member.a').join()).toContain('tên đăng nhập')
   })
 
+  it('blocks the part of the email before @, which is what people sign in with', async () => {
+    const user = await createUser('han.le.moi')
+    const { token } = await login(user.email, TEMP)
+    const guessable = `${user.email.split('@')[0]} vao clb`
+    const response = await post('/auth/activate', token, { newPassword: guessable, confirmPassword: guessable })
+    expect(response.statusCode).toBe(422)
+    expect(issueMessages(response)).toContain('email')
+  })
+
   it('blocks a username inside the password only when the username has 4+ characters; an exact match is always blocked', () => {
     expect(passwordProblems('anh yeu cau mat khau nay', 'anh')).toEqual([])
     expect(passwordProblems('ngay mai em di hoc som', 'em')).toEqual([])
@@ -120,7 +129,7 @@ describe('POST /auth/activate', () => {
     const cases = [
       [{ newPassword: '12345678901234', confirmPassword: '12345678901234' }, 'ít nhất 15'],
       [{ newPassword: 'matkhau123456789', confirmPassword: 'matkhau123456789' }, 'phổ biến'],
-      [{ newPassword: NEW, confirmPassword: `${NEW}!` }, 'không khớp'],
+      [{ newPassword: NEW, confirmPassword: `${NEW}!` }, 'chưa khớp'],
       [{ newPassword: TEMP, confirmPassword: TEMP }, 'khác mật khẩu tạm'],
     ] as const
     for (const [payload, expected] of cases) {

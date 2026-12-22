@@ -1,0 +1,40 @@
+import Fastify from 'fastify'
+import { describe, expect, it } from 'vitest'
+import { z } from 'zod'
+
+import { registerErrorHandler } from './errors.js'
+
+const messages = (schema: z.ZodType, input: unknown) => schema.safeParse(input).error?.issues.map((issue) => issue.message)
+
+describe('lỗi Zod bằng tiếng Việt', () => {
+  it('đọc được với mọi loại lỗi thường gặp, giữ nguyên thông báo viết tay', () => {
+    expect(messages(z.string().min(1), '')).toEqual(['Không được để trống.'])
+    expect(messages(z.object({ title: z.string() }), {})).toEqual(['Không được để trống.'])
+    expect(messages(z.string().min(3), 'ab')).toEqual(['Cần ít nhất 3 ký tự.'])
+    expect(messages(z.string().max(3), 'abcd')).toEqual(['Tối đa 3 ký tự.'])
+    expect(messages(z.email(), 'sai')).toEqual(['Email chưa đúng, ví dụ ten@gmail.com.'])
+    expect(messages(z.url(), 'sai')).toEqual(['Đường dẫn chưa đúng, ví dụ https://umt.edu.vn.'])
+    expect(messages(z.iso.datetime(), 'sai')).toEqual(['Ngày giờ chưa đúng.'])
+    expect(messages(z.number(), 'x')).toEqual(['Phải là số.'])
+    expect(messages(z.number().int(), 1.5)).toEqual(['Phải là số nguyên.'])
+    expect(messages(z.number().min(1), 0)).toEqual(['Phải từ 1 trở lên.'])
+    expect(messages(z.number().max(5), 6)).toEqual(['Phải không quá 5.'])
+    expect(messages(z.array(z.string()).min(1), [])).toEqual(['Chọn ít nhất 1 mục.'])
+    expect(messages(z.enum(['A']), 'B')).toEqual(['Lựa chọn không hợp lệ.'])
+    expect(messages(z.strictObject({}), { la: 1 })).toEqual(['Có trường không được phép: la.'])
+    expect(messages(z.union([z.email(), z.literal('')]), 'sai')).toEqual(['Email chưa đúng, ví dụ ten@gmail.com.'])
+    expect(messages(z.string().regex(/^a$/), 'b')).toEqual(['Chưa đúng định dạng.'])
+    expect(messages(z.string().min(3, 'Tên ít nhất 3 ký tự.'), '')).toEqual(['Tên ít nhất 3 ký tự.'])
+    expect(messages(z.boolean().refine((value) => value, 'Bạn cần đồng ý.'), false)).toEqual(['Bạn cần đồng ý.'])
+  })
+
+  it('422 trả issues tiếng Việt kèm đường dẫn tới ô sai', async () => {
+    const app = Fastify()
+    registerErrorHandler(app)
+    app.post('/x', (request) => z.object({ questions: z.array(z.object({ label: z.string().min(1) })) }).parse(request.body))
+    const response = await app.inject({ method: 'POST', url: '/x', payload: { questions: [{ label: 'a' }, { label: '' }] } })
+    expect(response.statusCode).toBe(422)
+    expect(response.json().issues).toMatchObject([{ path: ['questions', 1, 'label'], message: 'Không được để trống.' }])
+    await app.close()
+  })
+})

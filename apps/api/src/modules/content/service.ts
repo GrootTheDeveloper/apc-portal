@@ -5,8 +5,8 @@ import { db } from '../../db/client.js'
 import { ProjectType } from '../../db/generated/client.js'
 import { notFound } from '../../lib/errors.js'
 import { pageArgs, pageQuery, toPage } from '../../lib/pagination.js'
-import { hasActiveConsent } from '../consent/service.js'
-import { eventListSelect, publicVisible } from '../events/service.js'
+import { consentedSubjects, hasActiveConsent } from '../consent/service.js'
+import { eventListSelect, hideOnlineUrl, publicVisible } from '../events/service.js'
 import { sendStoredFile, type FilesContext } from '../files/service.js'
 
 // ─── SCHEMA VALIDATION ───────────────────────────────────────────────────────
@@ -102,17 +102,6 @@ export async function listPublishedProjects(rawQuery: unknown) {
   return toPage(items, total, query)
 }
 
-/** Kiểm tra thành viên có còn đồng ý công khai cho dự án này (hoặc đồng ý chung) — check mỗi lần tải (BR-20). */
-function consentForProject(userId: string, projectId: string, purpose: 'PUBLIC_NAME' | 'PUBLIC_PHOTO') {
-  return hasActiveConsent({
-    subjectType: 'USER',
-    subjectId: userId,
-    purpose,
-    targetType: 'PROJECT',
-    targetId: projectId,
-  })
-}
-
 /**
  * Chi tiết dự án đã công bố theo slug; không có hoặc chưa công bố thì 404.
  * Thành viên chỉ hiện khi còn đồng ý công khai tên; không trả id tệp ảnh đại diện.
@@ -123,19 +112,19 @@ export async function getPublishedProjectBySlug(slug: string) {
 
   const memberships = await db.projectMember.findMany({
     where: { projectId: project.id },
-    select: { userId: true },
+    orderBy: [{ createdAt: 'asc' }, { userId: 'asc' }],
+    select: { userId: true, user: { select: { fullName: true } } },
   })
-  const members: { userId: string; name: string; hasPhoto: boolean }[] = []
-  for (const membership of memberships) {
-    if (!(await consentForProject(membership.userId, project.id, 'PUBLIC_NAME'))) continue
-    const user = await db.user.findUnique({ where: { id: membership.userId }, select: { fullName: true } })
-    if (!user) continue
-    members.push({
-      userId: membership.userId,
-      name: user.fullName,
-      hasPhoto: await consentForProject(membership.userId, project.id, 'PUBLIC_PHOTO'),
-    })
-  }
+  // Hỏi đồng ý mỗi lần tải, không lưu đệm: thu hồi là mất tên/ảnh ngay (BR-20).
+  const userIds = memberships.map((row) => row.userId)
+  const target = { targetType: 'PROJECT', targetId: project.id }
+  const [named, pictured] = await Promise.all([
+    consentedSubjects('PUBLIC_NAME', userIds, target),
+    consentedSubjects('PUBLIC_PHOTO', userIds, target),
+  ])
+  const members = memberships
+    .filter((row) => named.has(row.userId))
+    .map((row) => ({ userId: row.userId, name: row.user.fullName, hasPhoto: pictured.has(row.userId) }))
 
   return { ...project, members }
 }
@@ -163,7 +152,8 @@ export async function projectMemberAvatar(
   })
   if (!membership) throw notFound('Thành viên không thuộc dự án.')
 
-  if (!(await consentForProject(userId, project.id, 'PUBLIC_PHOTO'))) {
+  const photo = { subjectType: 'USER', subjectId: userId, purpose: 'PUBLIC_PHOTO', targetType: 'PROJECT', targetId: project.id } as const
+  if (!(await hasActiveConsent(photo))) {
     throw notFound('Thành viên chưa đồng ý công khai ảnh.')
   }
 
@@ -211,5 +201,5 @@ export async function searchPublicContent(rawQuery: unknown) {
     }),
   ])
 
-  return { news, events, projects }
+  return { news, events: events.map(hideOnlineUrl), projects }
 }

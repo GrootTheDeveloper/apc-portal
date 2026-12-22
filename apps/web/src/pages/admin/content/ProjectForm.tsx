@@ -1,10 +1,12 @@
 import { type ReactNode, useState } from 'react'
 
 import { Button } from '../../../components/Button.js'
+import { FieldError } from '../../../components/FieldError.js'
 import { FileUpload } from '../../../components/FileUpload.js'
 import { inputClass, labelClass } from '../../../components/formClass.js'
 import { useApi } from '../../../hooks/useApi.js'
 import { safeHttpUrl } from '../../../lib/content.js'
+import { uploadedImage } from '../../../lib/image'
 import { fileSrc } from './postTypes.js'
 import {
   type AdminProjectMember,
@@ -14,20 +16,6 @@ import {
   PROJECT_TYPE_LABEL,
   consentMark,
 } from './projectTypes.js'
-
-/** Lỗi 422 của một ô, lấy từ `fieldErrors(error)`. */
-function FieldMessages({ messages }: { messages?: string[] }) {
-  if (!messages?.length) return null
-  return (
-    <>
-      {messages.map((message) => (
-        <span key={message} className="font-body text-[15px] text-apc-red">
-          {message}
-        </span>
-      ))}
-    </>
-  )
-}
 
 const counterClass = 'self-end font-body text-[13px] font-bold text-muted'
 const MAX_TECHNOLOGIES = 50
@@ -81,11 +69,7 @@ export function ProjectForm({
   const projectUrlIssue = urlIssue(values.projectUrl)
   const sourceUrlIssue = urlIssue(values.sourceUrl)
 
-  function commitTags() {
-    const tags = tagDraft
-      .split(',')
-      .map((tag) => tag.trim())
-      .filter(Boolean)
+  function addTags(tags: string[]) {
     if (tags.length === 0) return
     const next = [...values.technologies]
     for (const tag of tags) {
@@ -93,7 +77,18 @@ export function ProjectForm({
       if (!next.includes(tag)) next.push(tag)
     }
     onChange({ technologies: next })
+  }
+
+  /** Gõ hoặc dán có dấu phẩy thì phần trước dấu phẩy thành công nghệ ngay, phần sau còn gõ tiếp. */
+  function typeTag(value: string) {
+    const parts = value.split(',').map((tag) => tag.trimStart())
+    setTagDraft(parts.pop() ?? '')
+    addTags(parts.map((tag) => tag.trim()).filter(Boolean))
+  }
+
+  function commitTags() {
     setTagDraft('')
+    addTags([tagDraft.trim()].filter(Boolean))
   }
 
   function addMember() {
@@ -118,7 +113,7 @@ export function ProjectForm({
             onChange={(event) => onChange({ title: event.target.value })}
           />
           <span className={counterClass}>{values.title.length}/200</span>
-          <FieldMessages messages={fields.title} />
+          <FieldError messages={fields.title} />
         </label>
 
         <label className={labelClass} htmlFor="project-description">
@@ -132,7 +127,7 @@ export function ProjectForm({
             aria-invalid={!!fields.description}
             onChange={(event) => onChange({ description: event.target.value })}
           />
-          <FieldMessages messages={fields.description} />
+          <FieldError messages={fields.description} />
         </label>
 
         <div className="flex flex-col gap-3">
@@ -166,7 +161,8 @@ export function ProjectForm({
                   value={tagDraft}
                   placeholder="vd: React, TypeScript — Enter hoặc dấu phẩy để thêm"
                   aria-invalid={!!fields.technologies}
-                  onChange={(event) => setTagDraft(event.target.value)}
+                  onChange={(event) => typeTag(event.target.value)}
+                  onBlur={commitTags}
                   onKeyDown={(event) => {
                     // Enter thêm công nghệ, không gửi cả form dự án.
                     if (event.key !== 'Enter') return
@@ -183,7 +179,7 @@ export function ProjectForm({
           <span className={counterClass}>
             {values.technologies.length}/{MAX_TECHNOLOGIES}
           </span>
-          <FieldMessages messages={fields.technologies} />
+          <FieldError messages={fields.technologies} />
       </div>
 
       <div className="admin-form">
@@ -200,7 +196,7 @@ export function ProjectForm({
             onChange={(event) => onChange({ projectUrl: event.target.value })}
           />
           {projectUrlIssue && <span className="font-body text-[15px] text-apc-red">{projectUrlIssue}</span>}
-          <FieldMessages messages={fields.projectUrl} />
+          <FieldError messages={fields.projectUrl} />
         </label>
 
         <label className={labelClass} htmlFor="project-source">
@@ -216,7 +212,7 @@ export function ProjectForm({
             onChange={(event) => onChange({ sourceUrl: event.target.value })}
           />
           {sourceUrlIssue && <span className="font-body text-[15px] text-apc-red">{sourceUrlIssue}</span>}
-          <FieldMessages messages={fields.sourceUrl} />
+          <FieldError messages={fields.sourceUrl} />
         </label>
       </div>
 
@@ -293,7 +289,7 @@ export function ProjectForm({
           Tên / Ảnh là trạng thái đồng ý công bố của từng thành viên — mỗi người tự bật/tắt trong portal, không sửa
           được ở đây. Dấu ? nghĩa là chưa có dữ liệu đồng ý (ví dụ dự án mới chưa tồn tại).
         </span>
-        <FieldMessages messages={fields.memberIds} />
+        <FieldError messages={fields.memberIds} />
       </div>
 
       </div>
@@ -319,7 +315,7 @@ export function ProjectForm({
               </label>
             ))}
           </div>
-          <FieldMessages messages={fields.type} />
+          <FieldError messages={fields.type} />
         </fieldset>
 
         <div className="flex flex-col gap-3">
@@ -327,8 +323,10 @@ export function ProjectForm({
           {thumbnail && (
             <div className="flex flex-wrap items-end gap-4">
               <img
-                src={thumbnail}
+                {...uploadedImage(thumbnail, '320px')}
                 alt="Ảnh bìa hiện tại"
+                width={320}
+                height={180}
                 className="aspect-[16/9] w-full max-w-[320px] rounded-md bg-soft object-cover"
               />
               {!disabled && (
@@ -349,7 +347,7 @@ export function ProjectForm({
               onUploaded={(id) => onChange({ thumbnailUrl: id })}
             />
           )}
-          <FieldMessages messages={fields.thumbnailUrl} />
+          <FieldError messages={fields.thumbnailUrl} />
       </div>
 
       {board && (
@@ -370,7 +368,7 @@ export function ProjectForm({
               </option>
             ))}
           </select>
-          <FieldMessages messages={fields.departmentId} />
+          <FieldError messages={fields.departmentId} />
         </label>
       )}
       </div>

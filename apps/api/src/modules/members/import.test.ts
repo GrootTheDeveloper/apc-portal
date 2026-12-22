@@ -186,6 +186,14 @@ describe('D5: nhập/xuất CSV thành viên', () => {
     expect(audit.actorId).toBe(boardId)
     expect(audit.metadata).toMatchObject({ kind: 'member', rowCount: expect.any(Number) })
 
+    // Đang lọc trên màn thì file chỉ có những người đó; lọc sai kiểu thì 422.
+    const post = (payload: object) => app.inject({ method: 'POST', url: '/admin/members/export', headers: { origin: config.WEB_URL, 'x-test-user': 'board' }, payload })
+    const filtered = await post({ departmentId })
+    const inDepartment = await db.user.count({ where: { departmentId } })
+    const filteredAudit = await db.auditLog.findFirstOrThrow({ where: { targetType: 'EXPORT_FILE', targetId: filtered.json().id, action: 'member.export' } })
+    expect(filteredAudit.metadata).toMatchObject({ kind: 'member', rowCount: inDepartment })
+    expect((await post({ status: 'SAI' })).statusCode).toBe(422)
+
     const denied = await app.inject({ method: 'POST', url: '/admin/members/export', headers: { origin: config.WEB_URL, 'x-test-user': 'manager' } })
     expect(denied.statusCode).toBe(403)
   })

@@ -8,6 +8,7 @@ import { useApi } from '../../../../hooks/useApi'
 import { api, ApiError } from '../../../../lib/api'
 import { eventPhoto } from '../../../../lib/eventVisual'
 import { formatDate, formatTime } from '../../../../lib/format'
+import { uploadedImage } from '../../../../lib/image'
 import {
   memberCancellationOpen,
   memberRegistrationState,
@@ -33,13 +34,14 @@ export function PortalEventPanel({ eventId }: { eventId: string | null }) {
 
 function Panel({ eventId }: { eventId: string }) {
   const query = useApi<PortalEventDetail>(`/portal/events/${eventId}`)
-  // Kết quả đăng ký/hủy cập nhật thẳng từ phản hồi API như trang chi tiết; server vẫn là nguồn sự thật.
-  const [override, setOverride] = useState<{ delta: number; mine: NonNullable<PortalEventDetail['myRegistration']> } | null>(null)
+  // Kết quả đăng ký/hủy cập nhật thẳng từ phản hồi API như trang chi tiết; tải lại (dữ liệu mới) thì bỏ, vì server đã tính sẵn.
+  const [saved, setOverride] = useState<{ base: PortalEventDetail | undefined; delta: number; mine: NonNullable<PortalEventDetail['myRegistration']> } | null>(null)
   const [pending, setPending] = useState(false)
   const [notice, setNotice] = useState<string | null>(null)
   const [confirming, setConfirming] = useState(false)
 
   const data = query.data
+  const override = saved?.base === data ? saved : null
   const event = data && {
     ...data,
     registeredCount: data.registeredCount + (override?.delta ?? 0),
@@ -51,10 +53,11 @@ function Panel({ eventId }: { eventId: string }) {
     setNotice(null)
     try {
       const result = await api<MemberRegistrationResult>(`/portal/events/${eventId}/registrations`, { method: 'POST' })
-      setOverride((current) => ({
-        delta: (current?.delta ?? 0) + (result.alreadyRegistered ? 0 : 1),
+      setOverride({
+        base: data,
+        delta: (override?.delta ?? 0) + (result.alreadyRegistered ? 0 : 1),
         mine: { status: 'REGISTERED', registeredAt: result.registeredAt, cancelledAt: null },
-      }))
+      })
     } catch (error) {
       setNotice(error instanceof ApiError ? error.message : 'Đã có lỗi xảy ra. Vui lòng thử lại.')
     } finally {
@@ -64,10 +67,11 @@ function Panel({ eventId }: { eventId: string }) {
 
   async function cancel() {
     const result = await api<MemberCancellationResult>(`/portal/events/${eventId}/registrations/cancel`, { method: 'POST' })
-    setOverride((current) => ({
-      delta: (current?.delta ?? 0) - 1,
-      mine: { status: 'CANCELLED', registeredAt: current?.mine.registeredAt ?? result.cancelledAt, cancelledAt: result.cancelledAt },
-    }))
+    setOverride({
+      base: data,
+      delta: (override?.delta ?? 0) - 1,
+      mine: { status: 'CANCELLED', registeredAt: override?.mine.registeredAt ?? result.cancelledAt, cancelledAt: result.cancelledAt },
+    })
   }
 
   return (
@@ -131,7 +135,9 @@ function PanelBody({ event, pending, notice, confirming, onRegister, onAskCancel
       <section className="portal-card overflow-hidden">
         <img
           alt=""
-          src={eventPhoto(event.eventType, event.coverImageUrl)}
+          width={400}
+          height={225}
+          {...uploadedImage(eventPhoto(event.eventType, event.coverImageUrl), '(min-width: 1024px) 400px, 100vw')}
           className={`aspect-video w-full bg-apc-blue-pale object-cover ${event.status === 'PUBLISHED' ? '' : 'opacity-60 grayscale'}`}
         />
         <div className="px-[18px] py-4">

@@ -1,19 +1,15 @@
 import { db } from '../../db/client.js'
-import { loadConfig } from '../../config.js'
 import { ROLE_LABEL } from '../accounts/privileged.js'
 import { formatVnDateTime } from '../../lib/vnTime.js'
+import { compose, escapeHtml, MESSAGE_KEYS, messageOf, tryCompose, vnDay, vnMoment, WEB_BASE_URL } from './messages.js'
 
-export type RenderedEmail = { subject: string; text: string; html: string }
+/** `zalo`: lời nhắn chép sang Zalo khi thư không tới, chỉ mẫu sửa được mới có. */
+export type RenderedEmail = { subject: string; text: string; html: string; zalo?: string }
 type Template = (refId: string) => Promise<RenderedEmail | null>
-
-export const escapeHtml = (value: string) => value.replace(/[&<>"']/g, (char) => `&#${char.charCodeAt(0)};`)
 
 /** URL do quản trị nhập chỉ nhận http/https (FLOW-18); không đạt thì coi như trực tuyến thuần. */
 const safeHttpUrl = (value: string | null) => (value && /^https?:\/\//.test(value) ? value : null)
 
-// Đọc cấu hình đúng một lần khi nạp module (server.ts đã nạp .env trước khi import app);
-// không gọi loadConfig() lại trong từng lần render email.
-const WEB_BASE_URL = loadConfig().WEB_URL.replace(/\/+$/, '')
 const REGISTRATION_LOOKUP_URL = `${WEB_BASE_URL}/events/registration-lookup`
 const PORTAL_EVENT_URL_BASE = `${WEB_BASE_URL}/portal/events`
 const APPLICATION_LOOKUP_URL = `${WEB_BASE_URL}/recruitment/application-lookup`
@@ -61,44 +57,113 @@ export const APPLICATION_STATUS_LABELS: Record<string, string> = {
   NEW: 'Mới nộp',
   REVIEWING: 'Đang xét duyệt',
   INTERVIEW: 'Mời phỏng vấn',
+  WAITLISTED: 'Trong danh sách dự bị',
   ACCEPTED: 'Đã chấp nhận',
   REJECTED: 'Không chấp nhận',
   WITHDRAWN: 'Đã rút đơn',
 }
 
-/**
- * Mẫu email tạm (E3, trước khi O2 có khung chung): xác nhận và hủy đăng ký sự kiện của khách (NTF-01).
- * Mọi dữ liệu người dùng nhập đều qua escapeHtml trước khi chèn vào HTML.
- */
+const givenName = (fullName: string) => fullName.trim().split(/\s+/).at(-1) ?? fullName
+
+type EventInfo = { title: string; startAt: Date; endAt: Date; location: string | null; onlineUrl: string | null }
+
+function registrationValues(fullName: string, event: EventInfo) {
+  const onlineUrl = safeHttpUrl(event.onlineUrl)
+  return {
+    'Tên': givenName(fullName),
+    'Tên buổi': event.title,
+    'Thời gian': `${formatVnDateTime(event.startAt)} đến ${formatVnDateTime(event.endAt)}`,
+    'Địa điểm': event.location ?? (onlineUrl ? `${onlineUrl} (trực tuyến)` : 'Trực tuyến'),
+  }
+}
+
+/** "Nguyễn Minh Anh" và "Trần An Khang" → "Minh Anh và An Khang". */
+const joinNames = (names: string[]) => {
+  const short = names.map((name) => name.trim().split(/\s+/).slice(-2).join(' '))
+  return short.length > 1 ? `${short.slice(0, -1).join(', ')} và ${short.at(-1)}` : (short[0] ?? '')
+}
+
+const applicationSelect = {
+  applicantName: true,
+  status: true,
+  replyDueAt: true,
+  desiredDepartment: { select: { name: true } },
+  decidedDepartment: { select: { name: true } },
+  recruitmentRound: { select: { title: true, replyDueAt: true, firstMeetingAt: true } },
+  interviews: {
+    where: { status: 'SCHEDULED' },
+    orderBy: { startAt: 'desc' },
+    take: 1,
+    select: { id: true },
+  },
+} as const
+
+const RESULT_MESSAGES = {
+  ACCEPTED: 'APPLICATION_ACCEPTED',
+  WAITLISTED: 'APPLICATION_WAITLISTED',
+  REJECTED: 'APPLICATION_REJECTED',
+} as const
+
+async function applicationResult(applicationId: string, render: typeof compose | typeof tryCompose) {
+  const app = await db.membershipApplication.findUnique({ where: { id: applicationId }, select: applicationSelect })
+  if (!app || !(app.status in RESULT_MESSAGES)) return null
+  const key = RESULT_MESSAGES[app.status as keyof typeof RESULT_MESSAGES]
+  const { firstMeetingAt, replyDueAt: roundDueAt, title } = app.recruitmentRound
+  const replyDueAt = app.replyDueAt ?? roundDueAt
+  return render(
+    key,
+    {
+      'Tên': givenName(app.applicantName),
+      'Đợt tuyển': title,
+      'Ban': (app.decidedDepartment ?? app.desiredDepartment)?.name,
+      'Buổi đầu tiên': firstMeetingAt && vnMoment(firstMeetingAt),
+      'Hạn trả lời': replyDueAt && vnDay(replyDueAt),
+    },
+    { button: { url: key === 'APPLICATION_REJECTED' ? `${WEB_BASE_URL}/events` : APPLICATION_LOOKUP_URL } },
+  )
+}
+
+async function interviewInvite(interviewId: string, render: typeof compose | typeof tryCompose) {
+  const interview = await db.interview.findUnique({
+    where: { id: interviewId },
+    select: {
+      startAt: true,
+      mode: true,
+      location: true,
+      onlineUrl: true,
+      status: true,
+      assessments: { select: { interviewer: { select: { fullName: true } } }, orderBy: { interviewer: { fullName: 'asc' } } },
+      application: { select: { applicantName: true, replyDueAt: true, desiredDepartment: { select: { name: true } } } },
+    },
+  })
+  if (!interview || interview.status !== 'SCHEDULED') return null
+  const onlineUrl = interview.mode === 'ONLINE' ? safeHttpUrl(interview.onlineUrl) : null
+  const { application } = interview
+  return render(
+    'APPLICATION_INTERVIEW',
+    {
+      'Tên': givenName(application.applicantName),
+      'Giờ hẹn': vnMoment(interview.startAt),
+      'Địa điểm hoặc link': interview.mode === 'ONLINE' ? onlineUrl && `online: ${onlineUrl}` : interview.location,
+      'Người phỏng vấn': joinNames(interview.assessments.map((row) => row.interviewer.fullName)),
+      'Ban': application.desiredDepartment?.name,
+      'Hạn trả lời': application.replyDueAt && vnDay(application.replyDueAt),
+    },
+    { button: onlineUrl ? { url: onlineUrl } : { label: 'Xem đơn của mình', url: APPLICATION_LOOKUP_URL } },
+  )
+}
+
+/** Mọi dữ liệu người dùng nhập đều qua escapeHtml trước khi chèn vào HTML. */
 export const EMAIL_TEMPLATES = {
   /** Xác nhận đăng ký sự kiện của khách; refId là id EventRegistration. */
   EVENT_REGISTRATION_CONFIRMED: async (refId) => {
     const data = await guestRegistrationEmailData(refId)
     if (!data) return null
-    const { guestFullName: name, registrationCode: code, event } = data
-    const title = event.title
-    const time = `${formatVnDateTime(event.startAt)} – ${formatVnDateTime(event.endAt)}`
-    const onlineUrl = safeHttpUrl(event.onlineUrl)
-    const place = event.location ?? (onlineUrl ? `${onlineUrl} (trực tuyến)` : 'Trực tuyến')
-    const lookupUrl = REGISTRATION_LOOKUP_URL
-    const subject = `Xác nhận đăng ký sự kiện: ${title}`
-    const text = [
-      `Xin chào ${name},`,
-      `Bạn đã đăng ký thành công sự kiện "${title}" của CLB APC.`,
-      `Thời gian: ${time}`,
-      `Địa điểm: ${place}`,
-      `Mã đăng ký của bạn: ${code}`,
-      `Dùng mã kèm email này để tra cứu hoặc hủy đăng ký tại: ${lookupUrl}`,
-      'Email gửi tự động, vui lòng không trả lời.',
-    ].join('\n')
-    const html = [
-      `<p>Xin chào ${escapeHtml(name)},</p>`,
-      `<p>Bạn đã đăng ký thành công sự kiện <strong>${escapeHtml(title)}</strong> của CLB APC.</p>`,
-      `<p>Thời gian: ${escapeHtml(time)}<br>Địa điểm: ${escapeHtml(place)}</p>`,
-      `<p>Mã đăng ký của bạn: <strong>${escapeHtml(code)}</strong> — hãy lưu lại để tra cứu hoặc hủy đăng ký tại <a href="${escapeHtml(lookupUrl)}">trang tra cứu đăng ký</a>.</p>`,
-      '<p><small>Email gửi tự động, vui lòng không trả lời.</small></p>',
-    ].join('\n')
-    return { subject, text, html }
+    const { guestFullName, registrationCode, event } = data
+    return compose('REGISTRATION_CONFIRMED', registrationValues(guestFullName, event), {
+      lines: [`Mã đăng ký của bạn: ${registrationCode}`, 'Bạn dùng mã này cùng email để xem lại hoặc hủy giữ chỗ nhé.'],
+      button: { url: REGISTRATION_LOOKUP_URL },
+    })
   },
 
   /** Xác nhận hủy đăng ký sự kiện của khách; refId là id EventRegistration. */
@@ -126,36 +191,14 @@ export const EMAIL_TEMPLATES = {
     return { subject, text, html }
   },
 
-  /**
-   * [E5 tạm trước khi O2 merge] Xác nhận đăng ký sự kiện của thành viên (NTF-01); refId là id EventRegistration.
-   * Không kèm mã đăng ký: thành viên quản lý đăng ký ngay trong portal, không tra cứu bằng mã như khách.
-   */
+  /** Xác nhận đăng ký sự kiện của thành viên; không kèm mã đăng ký vì thành viên quản lý ngay trong Portal. */
   EVENT_REGISTRATION_CONFIRMED_MEMBER: async (refId) => {
     const data = await memberRegistrationEmailData(refId)
     if (!data) return null
     const { fullName, event } = data
-    const title = event.title
-    const time = `${formatVnDateTime(event.startAt)} – ${formatVnDateTime(event.endAt)}`
-    const onlineUrl = safeHttpUrl(event.onlineUrl)
-    const place = event.location ?? (onlineUrl ? `${onlineUrl} (trực tuyến)` : 'Trực tuyến')
-    const portalUrl = `${PORTAL_EVENT_URL_BASE}/${event.id}`
-    const subject = `Xác nhận đăng ký sự kiện: ${title}`
-    const text = [
-      `Xin chào ${fullName},`,
-      `Bạn đã đăng ký thành công sự kiện "${title}" của CLB APC.`,
-      `Thời gian: ${time}`,
-      `Địa điểm: ${place}`,
-      `Xem chi tiết hoặc hủy đăng ký (trước khi hết hạn) trong portal tại: ${portalUrl}`,
-      'Email gửi tự động, vui lòng không trả lời.',
-    ].join('\n')
-    const html = [
-      `<p>Xin chào ${escapeHtml(fullName)},</p>`,
-      `<p>Bạn đã đăng ký thành công sự kiện <strong>${escapeHtml(title)}</strong> của CLB APC.</p>`,
-      `<p>Thời gian: ${escapeHtml(time)}<br>Địa điểm: ${escapeHtml(place)}</p>`,
-      `<p>Xem chi tiết hoặc hủy đăng ký (trước khi hết hạn) trong <a href="${escapeHtml(portalUrl)}">portal của CLB APC</a>.</p>`,
-      '<p><small>Email gửi tự động, vui lòng không trả lời.</small></p>',
-    ].join('\n')
-    return { subject, text, html }
+    return compose('REGISTRATION_CONFIRMED', registrationValues(fullName, event), {
+      button: { url: `${PORTAL_EVENT_URL_BASE}/${event.id}` },
+    })
   },
 
   /** [E5 tạm trước khi O2 merge] Xác nhận hủy đăng ký sự kiện của thành viên (AC-09); refId là id EventRegistration. */
@@ -198,6 +241,14 @@ export const EMAIL_TEMPLATES = {
     }
   },
 
+  /** Gửi thử một lời nhắn với dữ liệu mẫu; refId là khóa mẫu. Mẫu chỉ dành cho Zalo không bao giờ thành email. */
+  TEMPLATE_TEST: async (refId) => {
+    const key = MESSAGE_KEYS.find((item) => item === refId)
+    if (!key || messageOf(key).channel !== 'EMAIL') return null
+    const { samples, note, button } = messageOf(key)
+    return compose(key, samples, { lines: note ? [note] : [], ...(button ? { button: { url: WEB_BASE_URL } } : {}) })
+  },
+
   /**
    * [E4 tạm trước khi O2 merge] Email báo hủy sự kiện cho người còn đăng ký (NTF-01, EVT-09);
    * refId là id sự kiện. Mỗi người nhận một dòng NotificationDelivery riêng, cùng refId.
@@ -213,6 +264,13 @@ export const EMAIL_TEMPLATES = {
     const onlineUrl = safeHttpUrl(event.onlineUrl)
     const place = event.location ?? (onlineUrl ? `${onlineUrl} (trực tuyến)` : 'sẽ được thông báo sau')
     const reason = event.cancelReason ?? ''
+    // Buổi chỉ rút khỏi web khách thì không có lý do hủy: khi đó gửi câu chung bên dưới.
+    const custom = await tryCompose(
+      'EVENT_CANCELLED',
+      { 'Tên buổi': event.title, 'Thời gian': when, 'Địa điểm': place, 'Lý do': reason },
+      { button: { url: `${WEB_BASE_URL}/events` } },
+    )
+    if (custom) return custom
     const body = [
       `Sự kiện "${event.title}" đã bị hủy.`,
       `Thời gian dự kiến: ${when}.`,
@@ -240,33 +298,40 @@ export const EMAIL_TEMPLATES = {
   APPLICATION_SUBMITTED: async (applicationId) => {
     const app = await db.membershipApplication.findUnique({
       where: { id: applicationId },
-      include: { recruitmentRound: true },
+      select: { applicantName: true, profileCode: true, recruitmentRound: { select: { title: true } } },
     })
     if (!app) return null
-
-    const applicantName = escapeHtml(app.applicantName)
-    const roundTitle = escapeHtml(app.recruitmentRound.title)
-    const profileCode = app.profileCode
-    const lookupUrl = APPLICATION_LOOKUP_URL
-
-    return {
-      subject: `[APC] Xác nhận nộp đơn tuyển: ${app.recruitmentRound.title}`,
-      text: `Xin chào ${app.applicantName},\n\nBạn đã nộp đơn ứng tuyển thành công cho đợt tuyển "${app.recruitmentRound.title}".\n\nMã tra cứu hồ sơ của bạn: ${profileCode}\n\nBạn có thể tra cứu trạng thái hồ sơ tại: ${lookupUrl}\n\nTrân trọng,\nCâu lạc bộ Lập trình ứng dụng (APC)`,
-      html: `<p>Xin chào <strong>${applicantName}</strong>,</p>
-<p>Bạn đã nộp đơn ứng tuyển thành công cho đợt tuyển <strong>${roundTitle}</strong>.</p>
-<p>Mã tra cứu hồ sơ của bạn: <strong style="font-size: 18px; color: #C23B22;">${profileCode}</strong></p>
-<p>Vui lòng lưu lại mã hồ sơ này để tra cứu kết quả tại: <a href="${escapeHtml(lookupUrl)}">${escapeHtml(lookupUrl)}</a></p>
-<p>Trân trọng,<br>Câu lạc bộ Lập trình ứng dụng (APC)</p>`,
-    }
+    return compose(
+      'APPLICATION_SUBMITTED',
+      { 'Tên': givenName(app.applicantName), 'Đợt tuyển': app.recruitmentRound.title },
+      {
+        lines: [`Mã đơn của bạn: ${app.profileCode}`, 'Bạn lưu lại mã này để xem đơn cùng email của mình nhé.'],
+        button: { url: APPLICATION_LOOKUP_URL },
+      },
+    )
   },
 
-  /** Email thông báo cập nhật trạng thái hồ sơ (R4, R5, NTF-01) */
+  /** Lịch phỏng vấn; refId là id Interview. */
+  APPLICATION_INTERVIEW: (interviewId) => interviewInvite(interviewId, compose),
+
+  /** Kết quả đã báo (Nhận, Dự bị, Không nhận); refId là id đơn. */
+  APPLICATION_RESULT: (applicationId) => applicationResult(applicationId, compose),
+
+  /**
+   * Đơn đổi trạng thái; refId là id đơn. Đủ dữ liệu thì dùng lời nhắn tương ứng, chưa đủ (chưa xếp lịch, đợt chưa
+   * có hạn trả lời) thì gửi câu báo trạng thái chung, không bao giờ để chỗ trống.
+   */
   APPLICATION_STATUS: async (applicationId) => {
     const app = await db.membershipApplication.findUnique({
       where: { id: applicationId },
-      include: { recruitmentRound: true },
+      include: { recruitmentRound: true, interviews: applicationSelect.interviews },
     })
     if (!app) return null
+    const interview = app.status === 'INTERVIEW' ? app.interviews[0] : undefined
+    const custom = interview
+      ? await interviewInvite(interview.id, tryCompose)
+      : await applicationResult(applicationId, tryCompose)
+    if (custom) return custom
 
     const applicantName = escapeHtml(app.applicantName)
     const roundTitle = escapeHtml(app.recruitmentRound.title)

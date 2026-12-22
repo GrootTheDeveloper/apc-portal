@@ -12,6 +12,7 @@ import {
   getPortalDocument,
   listAdminDocuments,
   listAdminVersions,
+  listDocumentTargets,
   listPortalDocuments,
   replaceDocumentFile,
   restoreDocument,
@@ -37,6 +38,10 @@ export function documentsRoutes(context: FilesContext) {
       const document = await createDocument(request as typeof request & { user: NonNullable<typeof request.user> }, request.body)
       return reply.code(201).send(document)
     })
+
+    app.get('/admin/documents/targets', { preHandler: [requireAuth, hideDocumentContentFromTech, documentManagers] }, (request) =>
+      listDocumentTargets(currentUser(request)),
+    )
 
     app.get('/admin/documents/:id', { preHandler: [requireAuth, hideDocumentContentFromTech, documentManagers] }, (request) =>
       getAdminDocument(currentUser(request), request.params),

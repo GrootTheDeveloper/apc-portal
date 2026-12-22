@@ -169,6 +169,7 @@ afterAll(async () => {
   await db.auditLog.deleteMany({ where: { targetType: 'PROJECT', targetId: { in: createdProjectIds } } })
   await db.projectMember.deleteMany({ where: { projectId: { in: createdProjectIds } } })
   await db.project.deleteMany({ where: { id: { in: createdProjectIds } } })
+  await db.storedFile.deleteMany({ where: { uploadedById: { in: createdUserIds } } })
   await db.user.deleteMany({ where: { id: { in: createdUserIds } } })
   await db.department.deleteMany({ where: { id: { in: createdDeptIds } } })
   await app.close()
@@ -334,7 +335,52 @@ describe('POST /admin/content/projects', () => {
 
 // ─── PATCH /admin/content/projects/:id ────────────────────────────────────────
 
+describe('ảnh bìa dự án', () => {
+  const file = (uploadedById: string, purpose: 'CONTENT_IMAGE' | 'AVATAR', scanStatus: 'CLEAN' | 'PENDING' = 'CLEAN') =>
+    db.storedFile.create({
+      data: { storageKey: `project-test/${randomUUID()}`, originalName: 'a.png', mimeType: 'image/png', size: 1, purpose, uploadedById, scanStatus },
+    })
+  const create = (thumbnailUrl: string) =>
+    req('POST', '/admin/content/projects', 'board', { type: 'PROJECT', title: `Có ảnh ${randomUUID().slice(0, 6)}`, thumbnailUrl })
+
+  it('nhận ảnh nội dung do chính mình tải; từ chối tệp của người khác, sai loại hoặc chưa quét xong', async () => {
+    const mine = await file(users.board.id, 'CONTENT_IMAGE')
+    const ok = await create(mine.id)
+    expect(ok.statusCode).toBe(201)
+    createdProjectIds.push(ok.json().id)
+    const bad = [
+      await file(users.manager.id, 'CONTENT_IMAGE'),
+      await file(users.board.id, 'AVATAR'),
+      await file(users.board.id, 'CONTENT_IMAGE', 'PENDING'),
+    ]
+    for (const { id } of bad) {
+      const res = await create(id)
+      expect(res.statusCode).toBe(422)
+      expect(res.json().issues[0].path).toEqual(['thumbnailUrl'])
+    }
+  })
+
+  it('lưu lại dự án giữ nguyên ảnh người khác đã đặt thì vẫn được', async () => {
+    const theirs = await file(users.manager.id, 'CONTENT_IMAGE')
+    const project = await seedProject({ createdById: users.manager.id, departmentId: dept1Id, thumbnailUrl: theirs.id })
+    const res = await req('PATCH', `/admin/content/projects/${project.id}`, 'board', {
+      description: 'Sửa mô tả',
+      thumbnailUrl: theirs.id,
+      updatedAt: project.updatedAt.toISOString(),
+    })
+    expect(res.statusCode).toBe(200)
+  })
+})
+
 describe('PATCH /admin/content/projects/:id', () => {
+  it('hai người lưu cùng lúc trên cùng một bản: một lượt được, một lượt 409', async () => {
+    const project = await seedProject({ createdById: users.board.id, departmentId: null })
+    const save = (description: string) =>
+      req('PATCH', `/admin/content/projects/${project.id}`, 'board', { description, updatedAt: project.updatedAt.toISOString() })
+    const results = await Promise.all([save('A'), save('B')])
+    expect(results.map((res) => res.statusCode).sort()).toEqual([200, 409])
+  })
+
   it('401 khi không đăng nhập', async () => {
     const project = await seedProject({ createdById: users.board.id })
     const res = await req('PATCH', `/admin/content/projects/${project.id}`, null, {
@@ -599,6 +645,13 @@ describe('PATCH /admin/content/projects/:id/status', () => {
     const res = await statusReq(project.id, 'board', 'publish', project.updatedAt.toISOString())
     expect(res.statusCode).toBe(409)
     expect(res.json().error).toBe('conflict')
+  })
+
+  it('bấm công bố hai lần cùng lúc: một lượt được, một lượt 409', async () => {
+    const project = await seedProject({ createdById: users.board.id, departmentId: null })
+    const publish = () => statusReq(project.id, 'board', 'publish', project.updatedAt.toISOString())
+    const results = await Promise.all([publish(), publish()])
+    expect(results.map((res) => res.statusCode).sort()).toEqual([200, 409])
   })
 
   it('409 khi publish với updatedAt cũ (OCC conflict)', async () => {

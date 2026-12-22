@@ -8,9 +8,10 @@ import { buttonClass } from '../../../components/buttonClass.js'
 import { ConfirmDialog } from '../../../components/ConfirmDialog.js'
 import { useApi } from '../../../hooks/useApi.js'
 import { useAuth } from '../../../hooks/useAuth.js'
-import { api, ApiError } from '../../../lib/api.js'
+import { useFormErrors } from '../../../hooks/useFormErrors.js'
+import { useUnsaved } from '../../../hooks/useUnsaved.js'
+import { api } from '../../../lib/api.js'
 import { hasRole } from '../../../lib/auth.js'
-import { fieldErrors } from '../../../lib/formErrors.js'
 import { formatDateTime } from '../../../lib/format.js'
 import type { AboutData } from '../../about/types.js'
 import { ProjectForm } from './ProjectForm.js'
@@ -23,7 +24,6 @@ import {
   PROJECT_STATUS_LABEL,
   initialProjectValues,
   updateProjectPayload,
-  useDirtyFormWarning,
 } from './projectTypes.js'
 
 /** PAGE-MGT-PRJ-03 — sửa dự án (C4): lưu có kiểm tra xung đột (OCC), và đổi trạng thái theo PRD mục 9.2. */
@@ -63,11 +63,7 @@ function EditProject({
   // Bản OCC: gửi lại nguyên chuỗi `updatedAt` server trả về, không định dạng hay cắt bớt.
   const [baseline, setBaseline] = useState(project.updatedAt)
   const [pending, setPending] = useState(false)
-  const [saveError, setSaveError] = useState<{
-    message: string
-    fields: Record<string, string[]>
-    stale: boolean
-  } | null>(null)
+  const errors = useFormErrors()
   const [statusAction, setStatusAction] = useState<ProjectAction | null>(null)
 
   // Quản lý ban chỉ sửa dự án Ẩn của ban mình; dự án đã công bố phải chờ BOARD gỡ công bố.
@@ -76,44 +72,41 @@ function EditProject({
     detail.status === 'DRAFT' ? ['publish', 'archive'] : detail.status === 'PUBLISHED' ? ['unpublish', 'archive'] : []
   const titleChanged = values.title.trim() !== '' && values.title.trim() !== detail.title
 
-  // Cảnh báo khi rời trang còn thay đổi chưa lưu (STATE-08).
   const dirty = JSON.stringify(values) !== JSON.stringify(initialProjectValues(detail))
-  useDirtyFormWarning(dirty && !pending)
+  useUnsaved(dirty && !pending)
 
   /** Đọc lại dự án từ server: dùng khi nút "Tải lại" của xung đột và sau khi đổi trạng thái. */
-  async function refresh() {
+  async function refresh({ keepEdits = false } = {}) {
     const fresh = await api<AdminProjectDetail>(`/admin/content/projects/${detail.id}`)
     setDetail(fresh)
-    setValues(initialProjectValues(fresh))
+    if (!keepEdits) setValues(initialProjectValues(fresh))
     setBaseline(fresh.updatedAt)
-    setSaveError(null)
+    errors.reset()
   }
 
-  async function handleSave(event: FormEvent<HTMLFormElement>) {
-    event.preventDefault()
+  /** Lưu nội dung đang gõ rồi chạy `then`. Lỗi thì gắn vào form và trả false. */
+  async function save(then: () => void | Promise<void>): Promise<boolean> {
     setPending(true)
-    setSaveError(null)
     try {
       await api(`/admin/content/projects/${detail.id}`, {
         method: 'PATCH',
         body: updateProjectPayload(values, baseline, board),
       })
-      // Lưu xong về danh sách; server tự cập nhật updatedAt và memberIds trong cùng transaction.
-      navigate('/admin/content/projects')
+      await then()
+      return true
     } catch (caught) {
       // 409: người khác vừa lưu dự án này (STATE-09) — không ghi đè, bắt buộc tải lại bản mới.
-      const stale = caught instanceof ApiError && caught.status === 409
-      setSaveError({
-        message:
-          caught instanceof ApiError && caught.status !== 422
-            ? caught.message
-            : 'Kiểm tra lại các ô được đánh dấu.',
-        fields: fieldErrors(caught),
-        stale,
-      })
+      errors.fail(caught)
+      return false
     } finally {
       setPending(false)
     }
+  }
+
+  function handleSave(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault()
+    // Lưu xong về danh sách; server tự cập nhật updatedAt và memberIds trong cùng transaction.
+    void save(() => navigate('/admin/content/projects'))
   }
 
   /** Đổi trạng thái; lỗi (403, 409 sai bước chuyển hoặc OCC) để ConfirmDialog hiện ngay trong hộp. */
@@ -123,7 +116,14 @@ function EditProject({
       body: { action, updatedAt: baseline },
     })
     setStatusAction(null)
-    await refresh()
+    // Gỡ hay lưu trữ khi đang sửa dở thì chữ đang gõ vẫn còn trên form.
+    await refresh({ keepEdits: dirty })
+  }
+
+  /** Công bố khi còn phần chưa lưu: lưu trước, để bản lên trang đúng là bản đang thấy. */
+  async function askStatus(action: ProjectAction) {
+    if (action === 'publish' && dirty && !(await save(refresh))) return
+    setStatusAction(action)
   }
 
   const dialog: { title: string; confirmLabel: string; danger: boolean; description: ReactNode } | null =
@@ -181,18 +181,12 @@ function EditProject({
         </p>
       )}
 
-      {saveError && (
-        <div
-          role="alert"
-          className="admin-note admin-note-red"
-        >
-          <p>{saveError.message}</p>
-          {Object.entries(saveError.fields).map(([field, messages]) => (
-            <p key={field}>{messages.join(' ')}</p>
-          ))}
-          {saveError.stale && (
+      {errors.message && (
+        <div role="alert" className="admin-note admin-note-red">
+          <p>{errors.message}</p>
+          {errors.stale && (
             <div>
-              <Button type="button" variant="outline" onClick={() => void refresh().catch(() => setSaveError(null))}>
+              <Button type="button" variant="outline" onClick={() => void refresh().catch(errors.fail)}>
                 Tải lại bản mới nhất
               </Button>
             </div>
@@ -200,7 +194,7 @@ function EditProject({
         </div>
       )}
 
-      <form onSubmit={handleSave} noValidate>
+      <form {...errors.form} onSubmit={handleSave} noValidate>
         <AdminPanel>
         <ProjectForm
           sidebar={<>
@@ -227,8 +221,11 @@ function EditProject({
       </dl>
           </>}
           values={values}
-          onChange={(patch) => setValues((current) => ({ ...current, ...patch }))}
-          fields={saveError?.fields ?? {}}
+          onChange={(patch) => {
+            setValues((current) => ({ ...current, ...patch }))
+            errors.edited(...Object.keys(patch))
+          }}
+          fields={errors.fields}
           disabled={pending || managerLocked}
           board={board}
           departments={departments}
@@ -246,7 +243,8 @@ function EditProject({
                   key={action}
                   type="button"
                   variant={action === 'publish' ? 'primary' : 'outline'}
-                  onClick={() => setStatusAction(action)}
+                  disabled={pending}
+                  onClick={() => void askStatus(action)}
                 >
                   {ACTION_LABEL[action]}
                 </Button>
@@ -275,7 +273,7 @@ function EditProject({
         onReload={() => {
           // 409: dự án đã đổi (người khác vừa lưu/công bố) — đóng hộp và lấy bản mới.
           setStatusAction(null)
-          void refresh().catch(() => setSaveError({ message: 'Không tải lại được dự án.', fields: {}, stale: false }))
+          void refresh().catch(() => errors.fail(null, 'Không tải lại được dự án.'))
         }}
       />
     </>

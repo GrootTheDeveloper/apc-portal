@@ -26,6 +26,7 @@ import { organizationRoutes } from './modules/organization/routes.js'
 import { exportsRoutes } from './modules/exports/routes.js'
 import { documentsRoutes } from './modules/documents/routes.js'
 import { memberRoutes } from './modules/members/routes.js'
+import { noticeRoutes } from './modules/notices/routes.js'
 import { departmentRoutes } from './modules/department/routes.js'
 import { feedRoutes } from './modules/feed/routes.js'
 import { portalRoutes } from './modules/portal/routes.js'
@@ -33,6 +34,7 @@ import { cardRoutes } from './modules/card/routes.js'
 import { privacyRoutes } from './modules/privacy/routes.js'
 import { recruitmentRoutes } from './modules/recruitment/routes.js'
 import { seoRoutes } from './modules/seo/routes.js'
+import { yearRoutes } from './modules/years/routes.js'
 
 /** Phụ thuộc thay được khi test (vd kho tệp trong bộ nhớ: `createMemoryStorage()`, nơi nhận log). */
 export type AppDeps = { storage?: FileStorage; logStream?: { write(line: string): void } }
@@ -56,6 +58,15 @@ export function buildApp(config: AppConfig, deps: AppDeps = {}) {
             redact: {
               paths: ['headers.cookie', 'headers.authorization', '*.headers.cookie', '*.headers.authorization'],
               censor: '[REDACTED]',
+            },
+            // Bỏ query khỏi log: `?q=` có thể là họ tên hoặc MSSV người đang được tìm (OPS-11).
+            serializers: {
+              req: (request) => ({
+                method: request.method,
+                url: request.url.replace(/\?.*/s, ''),
+                host: request.host,
+                remoteAddress: request.ip,
+              }),
             },
             ...(deps.logStream ? { stream: deps.logStream } : {}),
           },
@@ -81,9 +92,10 @@ export function buildApp(config: AppConfig, deps: AppDeps = {}) {
   app.register(authRoutes(config))
   app.register(accountRoutes(config))
   app.register(auditRoutes)
-  app.register(emailRoutes)
+  app.register(emailRoutes(config))
   app.register(portalRoutes)
   app.register(feedRoutes({ storage, scanner }))
+  app.register(noticeRoutes)
   app.register(departmentRoutes)
   app.register(contentRoutes({ storage, scanner: createScanner(config) }))
   app.register(adminPostsRoutes())
@@ -93,8 +105,9 @@ export function buildApp(config: AppConfig, deps: AppDeps = {}) {
   app.register(aboutRoutes)
   app.register(organizationRoutes)
   app.register(memberRoutes(config, { storage }))
-  app.register(filesRoutes({ storage, scanner }))
+  app.register(filesRoutes({ storage, scanner, mediaUrl: config.MEDIA_URL }))
   app.register(exportsRoutes({ storage }))
+  app.register(yearRoutes({ storage }))
   app.register(privacyRoutes({ storage }))
   app.register(cardRoutes(config, { storage, scanner }))
   app.register(documentsRoutes({ storage, scanner }))

@@ -2,9 +2,11 @@ import { type CSSProperties, type FormEvent, useState } from 'react'
 import { Link } from 'react-router-dom'
 import { Breadcrumb } from '../../../components/Breadcrumb'
 import { Button } from '../../../components/Button'
+import { FieldError } from '../../../components/FieldError'
 import { inputClass, labelClass } from '../../../components/formClass'
 import { PageHero } from '../../../components/PageHero'
 import { Seo } from '../../../components/Seo'
+import { useFormErrors } from '../../../hooks/useFormErrors'
 import { api, ApiError } from '../../../lib/api'
 import { formatDateTime } from '../../../lib/format'
 import type { ApplicationStatus, LookupApplicationResult } from '../types'
@@ -26,6 +28,11 @@ const STATUS_DETAILS: Record<ApplicationStatus, { label: string; badgeClass: str
     label: 'Mời phỏng vấn',
     badgeClass: 'bg-ink text-paper font-bold',
     desc: 'Chúc mừng bạn! Hồ sơ của bạn đã vượt qua vòng lọc và được mời phỏng vấn. Vui lòng kiểm tra email thường xuyên để nhận thông tin phòng họp.',
+  },
+  WAITLISTED: {
+    label: 'Dự bị',
+    badgeClass: 'bg-apc-blue-pale text-apc-blue font-bold',
+    desc: 'Bạn đang ở danh sách dự bị. Có chỗ trống là tụi mình nhắn bạn ngay.',
   },
   ACCEPTED: {
     label: 'Đã chấp nhận',
@@ -49,7 +56,7 @@ export function RecruitmentLookupPage() {
   const [code, setCode] = useState('')
   const [credentials, setCredentials] = useState<{ email: string; code: string } | null>(null)
   const [loading, setLoading] = useState(false)
-  const [errorMessage, setErrorMessage] = useState<string | null>(null)
+  const errors = useFormErrors()
   const [successMessage, setSuccessMessage] = useState<string | null>(null)
   const [result, setResult] = useState<LookupApplicationResult | null>(null)
   const [confirming, setConfirming] = useState(false)
@@ -64,7 +71,7 @@ export function RecruitmentLookupPage() {
 
   async function handleLookup(e: FormEvent) {
     e.preventDefault()
-    setErrorMessage(null)
+    errors.reset()
     setSuccessMessage(null)
     setConfirming(false)
     setLoading(true)
@@ -78,11 +85,7 @@ export function RecruitmentLookupPage() {
     } catch (err) {
       setCredentials(null)
       setResult(null)
-      if (err instanceof ApiError) {
-        setErrorMessage(err.message)
-      } else {
-        setErrorMessage('Không thể tra cứu hồ sơ. Vui lòng thử lại sau.')
-      }
+      errors.fail(err, 'Không thể tra cứu hồ sơ. Vui lòng thử lại sau.')
     } finally {
       setLoading(false)
     }
@@ -91,7 +94,7 @@ export function RecruitmentLookupPage() {
   async function handleWithdraw() {
     if (!credentials || !result) return
     setWithdrawing(true)
-    setErrorMessage(null)
+    errors.reset()
     setSuccessMessage(null)
 
     try {
@@ -112,8 +115,8 @@ export function RecruitmentLookupPage() {
       setSuccessMessage('Đã rút hồ sơ ứng tuyển thành công. Một email xác nhận đã được gửi đến bạn.')
     } catch (err) {
       setConfirming(false)
+      errors.fail(err, 'Không thể rút hồ sơ lúc này. Vui lòng thử lại sau.')
       if (err instanceof ApiError) {
-        setErrorMessage(err.message)
         if (err.status === 409) {
           // Trạng thái hồ sơ đã thay đổi (hoặc đã được rút / duyệt trước đó - BR-16)
           // Tự động tra cứu lại từ máy chủ bằng chính credentials đã dùng để hiển thị trạng thái mới nhất và ẩn nút rút đơn
@@ -124,8 +127,6 @@ export function RecruitmentLookupPage() {
             // Giữ nguyên thông báo lỗi nếu tra cứu lại gặp sự cố mạng
           }
         }
-      } else {
-        setErrorMessage('Không thể rút hồ sơ lúc này. Vui lòng thử lại sau.')
       }
     } finally {
       setWithdrawing(false)
@@ -157,6 +158,7 @@ export function RecruitmentLookupPage() {
           <form
             data-rv
             className="flex max-w-[56ch] flex-col gap-6"
+            {...errors.form}
             onSubmit={handleLookup}
             noValidate
             aria-busy={loading}
@@ -171,11 +173,13 @@ export function RecruitmentLookupPage() {
                 autoComplete="email"
                 required
                 maxLength={254}
+                aria-invalid={!!errors.fields.email}
                 value={email}
                 onChange={(e) => setEmail(e.target.value)}
                 placeholder="vd: nguyenvana@example.com"
                 disabled={loading || withdrawing}
               />
+              <FieldError messages={errors.fields.email} />
             </label>
 
             <label className={labelClass}>
@@ -188,16 +192,18 @@ export function RecruitmentLookupPage() {
                 required
                 maxLength={32}
                 spellCheck={false}
+                aria-invalid={!!errors.fields.code}
                 value={code}
                 onChange={(e) => setCode(e.target.value)}
                 placeholder="vd: mã gồm các chữ và số"
                 disabled={loading || withdrawing}
               />
+              <FieldError messages={errors.fields.code} />
             </label>
 
-            {errorMessage && (
+            {errors.message && (
               <p role="alert" className="rounded-xl bg-apc-red-pale px-4 py-3 text-[16px] font-bold text-apc-red">
-                {errorMessage}
+                {errors.message}
               </p>
             )}
 

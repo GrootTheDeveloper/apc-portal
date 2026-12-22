@@ -9,6 +9,7 @@ import type { FilePurpose, FileScanStatus, FileVisibility, Prisma } from '../../
 import { AppError, notFound } from '../../lib/errors.js'
 import { AUDIT_ACTIONS, audit, AuditCategory, AuditResult, type AuditRequestLike } from '../audit/service.js'
 import { type AuthUser, currentUser, hasRole } from '../auth/rbac.js'
+import { MediaUnavailableError, shrinkImage } from './media.js'
 import { type FileScanner, ScanUnavailableError } from './scan.js'
 import { type FileStorage, readAll } from './storage.js'
 
@@ -17,6 +18,7 @@ import { type FileStorage, readAll } from './storage.js'
 //   2. Lưu `id` vào bản ghi nghiệp vụ (vd Post.thumbnailUrl = `/api/public/files/${id}`).
 //   3. Tệp chỉ tải được khi đã CLEAN: PUBLIC qua GET /public/files/:id, ảnh đại diện qua GET /portal/files/:id,
 //      tài liệu (DOCUMENT) chỉ qua thư viện tài liệu D4.
+//   4. Mọi đường trả ảnh nhận thêm `?w=<rộng>` để lấy bản nhỏ nhất đủ rộng (web: apps/web/src/lib/image.ts).
 
 /** Tối đa 20 MB (DOC-06). */
 export const MAX_FILE_SIZE = 20 * 1024 * 1024
@@ -36,23 +38,25 @@ const ALLOWED_TYPES: Record<FilePurpose, readonly string[]> = {
   DOCUMENT: DOCUMENT_TYPES,
   COVER: IMAGE_TYPES,
   FEED_IMAGE: IMAGE_TYPES,
+  EVENT_RULES: ['application/pdf'],
 }
 
-export const uploadPurposeSchema = z.enum(['CONTENT_IMAGE', 'AVATAR', 'DOCUMENT', 'COVER', 'FEED_IMAGE'])
+export const uploadPurposeSchema = z.enum(['CONTENT_IMAGE', 'AVATAR', 'DOCUMENT', 'COVER', 'FEED_IMAGE', 'EVENT_RULES'])
 export const fileParamsSchema = z.object({ id: z.string().min(1).max(64) })
+const imageQuerySchema = z.object({ w: z.coerce.number().int().min(1).max(4096).optional() })
 
-export type FilesContext = { storage: FileStorage; scanner: FileScanner }
+export type FilesContext = { storage: FileStorage; scanner: FileScanner; mediaUrl?: string }
 
 /** 422 cho tệp không hợp lệ (sai loại, quá lớn, có mã độc). */
 export const invalidFile = (message: string) => new AppError(422, 'validation', message)
 
 /**
- * Server quyết định phạm vi, không nhận từ client. Chỉ ảnh nội dung do DEPARTMENT_MANAGER/BOARD tải lên mới PUBLIC;
+ * Server quyết định phạm vi, không nhận từ client. Chỉ ảnh nội dung và thể lệ do DEPARTMENT_MANAGER/BOARD tải lên mới PUBLIC;
  * AVATAR luôn INTERNAL (MEM-10); DOCUMENT, COVER, FEED_IMAGE luôn INTERNAL.
  */
 export function decideVisibility(user: AuthUser, purpose: FilePurpose): FileVisibility {
   const canPublish = hasRole(user, 'DEPARTMENT_MANAGER') || hasRole(user, 'BOARD')
-  return purpose === 'CONTENT_IMAGE' && canPublish ? 'PUBLIC' : 'INTERNAL'
+  return (purpose === 'CONTENT_IMAGE' || purpose === 'EVENT_RULES') && canPublish ? 'PUBLIC' : 'INTERNAL'
 }
 
 /** Loại tệp xác định bằng nội dung (magic bytes), không tin đuôi file hay header Content-Type. */
@@ -62,7 +66,9 @@ export async function detectMimeType(content: Buffer, purpose: FilePurpose): Pro
     throw invalidFile(
       purpose === 'DOCUMENT'
         ? 'Chỉ nhận ảnh JPG, PNG, WebP, GIF, tệp PDF, DOCX, XLSX hoặc PPTX.'
-        : 'Chỉ nhận ảnh JPG, PNG, WebP hoặc GIF.',
+        : purpose === 'EVENT_RULES'
+          ? 'Thể lệ chỉ nhận tệp PDF.'
+          : 'Chỉ nhận ảnh JPG, PNG, WebP hoặc GIF.',
     )
   }
   return detected.mime
@@ -85,16 +91,26 @@ export async function uploadFile(
   if (input.content.length === 0) throw invalidFile('Tệp rỗng.')
   if (input.content.length > MAX_FILE_SIZE) throw invalidFile('Tệp vượt quá 20 MB.')
   const mimeType = await detectMimeType(input.content, input.purpose)
+  const image = input.purpose === 'DOCUMENT' ? null : await tryShrink(context, request.log, input.content)
+  const content = image?.main ?? input.content
+  const originalName = cleanFileName(input.originalName)
 
   // Khóa ngẫu nhiên, không chứa tên gốc hay thông tin người tải lên.
   const storageKey = `files/${randomUUID()}`
-  await context.storage.put(storageKey, input.content, mimeType)
+  const small = image?.small ?? []
+  await Promise.all([
+    context.storage.put(storageKey, content, image ? 'image/webp' : mimeType),
+    ...small.map((item) => context.storage.put(smallKey(storageKey, item.width), item.content, 'image/webp')),
+  ])
   const file = await db.storedFile.create({
     data: {
       storageKey,
-      originalName: cleanFileName(input.originalName),
-      mimeType,
-      size: input.content.length,
+      originalName: image ? `${originalName.replace(/\.[^.]+$/, '')}.webp` : originalName,
+      mimeType: image ? 'image/webp' : mimeType,
+      size: content.length,
+      width: image?.width ?? null,
+      height: image?.height ?? null,
+      smallWidths: small.map((item) => item.width),
       purpose: input.purpose,
       visibility: decideVisibility(user, input.purpose),
       scanStatus: 'PENDING',
@@ -102,13 +118,31 @@ export async function uploadFile(
     },
   })
 
+  // Quét đúng tệp người dùng gửi, không phải bản đã mã hóa lại.
   const scanStatus = await applyScan(context, request, request.log, file, input.content)
   if (scanStatus === 'REJECTED') throw invalidFile('Tệp có dấu hiệu chứa mã độc nên đã bị từ chối.')
   // Chỉ trả id và trạng thái; không trả khóa hay URL kho.
   return { id: file.id, scanStatus }
 }
 
-type ScannableFile = { id: string; storageKey: string; purpose: FilePurpose; mimeType: string; size: number }
+const smallKey = (storageKey: string, width: number) => `${storageKey}-${width}`
+
+/** Dịch vụ ảnh chưa bật hoặc không trả lời thì vẫn nhận ảnh và lưu nguyên bản (còn cả EXIF). Ảnh hỏng thì 422. */
+async function tryShrink(context: FilesContext, log: FastifyBaseLogger, content: Buffer) {
+  if (!context.mediaUrl) {
+    log.warn('Chưa đặt MEDIA_URL: ảnh được lưu nguyên bản')
+    return null
+  }
+  try {
+    return await shrinkImage(context.mediaUrl, content)
+  } catch (error) {
+    if (!(error instanceof MediaUnavailableError)) throw error
+    log.warn({ err: error.message }, 'Dịch vụ ảnh không trả lời: ảnh được lưu nguyên bản')
+    return null
+  }
+}
+
+type ScannableFile = { id: string; storageKey: string; smallWidths: number[]; purpose: FilePurpose; mimeType: string; size: number }
 
 /**
  * Quét một tệp đang PENDING và chuyển trạng thái. clamd không phản hồi thì giữ PENDING (vùng cách ly)
@@ -147,7 +181,7 @@ async function applyScan(
     where: { id: file.id, scanStatus: 'PENDING' },
     data: { scanStatus: 'REJECTED', scannedAt },
   })
-  await context.storage.delete(file.storageKey)
+  await Promise.all([file.storageKey, ...file.smallWidths.map((width) => smallKey(file.storageKey, width))].map((key) => context.storage.delete(key)))
   await audit(actor, {
     action: AUDIT_ACTIONS.FILE_MALWARE_DETECTED,
     targetType: 'FILE',
@@ -174,7 +208,7 @@ export async function rescanPendingFiles(
     where: { scanStatus: 'PENDING', createdAt: { lt: new Date(Date.now() - olderThanMs) } },
     orderBy: { createdAt: 'asc' },
     take: batchSize,
-    select: { id: true, storageKey: true, purpose: true, mimeType: true, size: true },
+    select: { id: true, storageKey: true, smallWidths: true, purpose: true, mimeType: true, size: true },
   })
 
   let scanned = 0
@@ -196,6 +230,7 @@ export async function rescanPendingFiles(
 
 /**
  * Trả nội dung tệp đã CLEAN khớp điều kiện, ngược lại 404 (không phân biệt không tồn tại / chưa quét / sai phạm vi).
+ * `?w=` của request chọn bản ảnh nhỏ nhất rộng từ `w` trở lên; tệp không có bản nhỏ thì trả bản chính.
  */
 export async function sendStoredFile(
   context: FilesContext,
@@ -203,14 +238,23 @@ export async function sendStoredFile(
   where: Prisma.StoredFileWhereInput & { id: string },
   cacheControl: string,
 ) {
+  const { w } = imageQuerySchema.parse(reply.request.query)
   const file = await db.storedFile.findFirst({
     where: { ...where, scanStatus: 'CLEAN' },
-    select: { storageKey: true, mimeType: true, originalName: true },
+    select: { id: true, storageKey: true, smallWidths: true, mimeType: true, originalName: true },
   })
   if (!file) throw notFound()
 
-  const body = await context.storage.get(file.storageKey)
+  const width = w && file.smallWidths.find((small) => small >= w)
+  // Nội dung của một mã tệp không bao giờ đổi. Quyền xem đã kiểm ở trên nên 304 không lộ gì thêm.
+  const etag = cacheControl.includes('no-store') ? undefined : `"${file.id}-${width ?? 'main'}"`
+  if (etag && reply.request.headers['if-none-match']?.includes(etag)) {
+    return reply.code(304).header('ETag', etag).header('Cache-Control', cacheControl).send()
+  }
+
+  const body = await context.storage.get(width ? smallKey(file.storageKey, width) : file.storageKey)
   const isImage = IMAGE_TYPES.includes(file.mimeType)
+  if (etag) reply.header('ETag', etag)
   reply
     .header('Content-Type', file.mimeType)
     .header('X-Content-Type-Options', 'nosniff')

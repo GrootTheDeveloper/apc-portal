@@ -234,7 +234,8 @@ describe('T4 - Quản lý thông tin APC & termEndsAt (/admin/organization/profi
     })
     expect(updateRes.statusCode).toBe(200)
     expect(updateRes.json().name).toBe(`APC Đổi Tên ${tag}`)
-    expect(updateRes.json().termEndsAt).toBe(newTerm)
+    // Người dùng chọn ngày 01/01/2028: nhiệm kỳ còn hiệu lực tới 23:59:59 ngày đó, giờ Việt Nam.
+    expect(updateRes.json().termEndsAt).toBe('2028-01-01T16:59:59.000Z')
 
     // Kiểm tra dòng audit log được ghi
     const auditLog = await db.auditLog.findFirst({
@@ -253,6 +254,45 @@ describe('T4 - Quản lý thông tin APC & termEndsAt (/admin/organization/profi
     expect(aboutRes.statusCode).toBe(200)
     expect(aboutRes.json()).not.toHaveProperty('termEndsAt')
     expect(aboutRes.json().name).toBe(`APC Đổi Tên ${tag}`)
+  })
+})
+
+describe('Năm bắt đầu, văn phòng, người phụ trách dữ liệu', () => {
+  const base = { name: 'APC Test', description: 'Mô tả', mission: 'Sứ mệnh', contactEmail: 'contact@apc.test', fanpage: 'https://facebook.com/apc.test', officialLinks: [] }
+  const about = async () => (await app.inject({ method: 'GET', url: '/public/about' })).json()
+
+  it('lưu xong thì hiện ở /public/about; lần lưu không gửi các mục này thì giữ nguyên', async () => {
+    const office = { name: 'Phòng thử', address: 'Tòa nhà thử' }
+    const saved = await put('board', '/admin/organization/profile', {
+      ...base,
+      foundedYear: 2020,
+      office,
+      privacyContacts: [{ userId: users.member.id, label: 'Người phụ trách' }],
+    })
+    expect(saved.statusCode).toBe(200)
+    expect(saved.json()).toMatchObject({ foundedYear: 2020, office, privacyContacts: [{ userId: users.member.id, label: 'Người phụ trách' }] })
+    expect((await put('board', '/admin/organization/profile', base)).statusCode).toBe(200)
+
+    // Chưa đồng ý công khai tên thì chỉ hiện vai, không lộ id.
+    expect(await about()).toMatchObject({ foundedYear: 2020, office })
+    expect((await about()).privacyContacts).toEqual([{ label: 'Người phụ trách', name: null }])
+    const consent = await db.consentRecord.create({
+      data: { subjectType: 'USER', subjectId: users.member.id, purpose: 'PUBLIC_NAME', policyVersion: 'test' },
+    })
+    expect((await about()).privacyContacts).toEqual([{ label: 'Người phụ trách', name: `User member ${tag}` }])
+    await db.consentRecord.delete({ where: { id: consent.id } })
+  })
+
+  it('năm sai hoặc người không có trong CLB: 422', async () => {
+    expect((await put('board', '/admin/organization/profile', { ...base, foundedYear: 99 })).statusCode).toBe(422)
+    const res = await put('board', '/admin/organization/profile', { ...base, privacyContacts: [{ userId: 'khong-ton-tai', label: 'Người phụ trách' }] })
+    expect(res.statusCode).toBe(422)
+  })
+
+  it('dòng "Hợp với bạn" của ban hiện ở /public/about', async () => {
+    const res = await patchReq('board', `/admin/organization/departments/${deptActive1}`, { fitFor: '  Hợp với bạn thích thử.  ' })
+    expect(res.json().fitFor).toBe('Hợp với bạn thích thử.')
+    expect((await about()).departments.find((dept: { id: string }) => dept.id === deptActive1)).toMatchObject({ fitFor: 'Hợp với bạn thích thử.', memberCount: 2 })
   })
 })
 
@@ -448,6 +488,22 @@ describe('T4 - API GET /public/home & QĐ-4, BR-11', () => {
     // Chạy cả bộ test thì có thể có bài công khai khác mới hơn post2, nên chỉ kiểm post1 đã bị bỏ.
     expect(data2.news.map((n: { id: string }) => n.id)).not.toContain(post1Id)
     expect(data2.news.length).toBeGreaterThan(0)
+  })
+
+  it('sự kiện kèm sức chứa và số chỗ đã giữ, không tính lượt đã hủy, không lộ phần nội bộ', async () => {
+    await db.event.update({ where: { id: event1Id }, data: { capacity: 10, groupUrl: 'https://zalo.me/g/noi-bo' } })
+    await put('board', '/admin/organization/featured-content', { postIds: [], eventIds: [event1Id], projectIds: [] })
+    await db.eventRegistration.createMany({
+      data: [
+        { eventId: event1Id, userId: users.member.id, registrationCode: `a-${tag}` },
+        { eventId: event1Id, userId: users.manager.id, registrationCode: `b-${tag}`, status: 'CANCELLED' },
+      ],
+    })
+    const res = await app.inject({ method: 'GET', url: '/public/home' })
+    expect(res.json().events[0]).toMatchObject({ id: event1Id, capacity: 10, registeredCount: 1 })
+    expect(res.body).not.toContain('zalo.me/g/noi-bo')
+    expect(res.json().events[0]).not.toHaveProperty('_count')
+    await db.eventRegistration.deleteMany({ where: { eventId: event1Id } })
   })
 
   it('Mục đã chọn bị gỡ công khai không còn trong selected, lưu lại không bị 409 (BR-11)', async () => {

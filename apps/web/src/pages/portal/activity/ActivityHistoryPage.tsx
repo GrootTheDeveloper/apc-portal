@@ -11,8 +11,10 @@ import { ATTENDANCE_BADGES, type ActivityResponse } from './activity'
 export function ActivityHistoryPage() {
   const [page, setPage] = useState(1)
   const pageSize = 10
-  const { data, loading, error, reload } = useApi<ActivityResponse>(
+  const { data, loading, refreshing, error, reload } = useApi<ActivityResponse>(
     `/portal/me/activity?page=${page}&pageSize=${pageSize}`,
+    undefined,
+    { keepPrevious: true },
   )
 
   const totalPages = data ? Math.max(1, Math.ceil(data.total / data.pageSize)) : 1
@@ -24,6 +26,7 @@ export function ActivityHistoryPage() {
         <AsyncState
           loading={loading}
           error={error}
+          refreshing={refreshing}
           empty={!data || data.items.length === 0}
           emptyText="Bạn chưa đăng ký tham gia sự kiện nào."
           onRetry={reload}

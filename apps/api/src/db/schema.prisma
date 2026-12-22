@@ -28,11 +28,13 @@ enum AccountStatus {
   INACTIVE
 }
 
-// Trạng thái thành viên CLB — độc lập với AccountStatus, trừ LEFT: chuyển LEFT thì tài khoản INACTIVE (MEM-11, RP-09)
+// Trạng thái thành viên CLB — độc lập với AccountStatus, trừ LEFT: chuyển LEFT thì tài khoản INACTIVE (MEM-11, RP-09).
+// ALUMNI vẫn đăng nhập được nhưng chỉ xem phần của mình.
 enum MemberStatus {
   ACTIVE
   PAUSED
   LEFT
+  ALUMNI
 }
 
 enum DepartmentStatus {
@@ -76,13 +78,58 @@ enum ProjectType {
   PRODUCT
 }
 
+enum ProjectStage {
+  BUILDING // Đang làm
+  COMING_SOON // Sắp mở
+  RUNNING // Đang chạy
+  DONE // Đã xong
+}
+
 enum ApplicationStatus {
   NEW
   REVIEWING
   INTERVIEW
+  WAITLISTED
   ACCEPTED
   REJECTED
   WITHDRAWN
+}
+
+enum ApplicationSource {
+  WEB
+  IMPORT
+  INVITE
+}
+
+// Kết quả Ban Chủ nhiệm đã chốt, có thể chưa báo. `status` chỉ đổi lúc báo để ứng viên không biết trước.
+enum ApplicationDecision {
+  ACCEPT
+  WAITLIST
+  REJECT
+}
+
+// Bạn đậu trả lời có vào CLB hay không
+enum OfferReply {
+  JOIN
+  DECLINE
+}
+
+enum InterviewMode {
+  IN_PERSON
+  ONLINE
+}
+
+// "Đã phỏng vấn" suy từ endAt, không lưu
+enum InterviewStatus {
+  SCHEDULED
+  NO_SHOW
+  CANCELLED
+}
+
+enum InterviewRecommendation {
+  YES
+  UNSURE
+  NO
 }
 
 // Trạng thái gán vai trò (ADM-08, STATE-14)
@@ -123,6 +170,68 @@ enum EventAttendanceStatus {
   ABSENT
 }
 
+// CLB làm gì trong buổi
+enum EventClubRole {
+  HOST
+  CO_HOST
+  SUPPORT
+}
+
+// Khách học hay làm ở đâu; chỉ khách UMT mới hỏi MSSV
+enum GuestKind {
+  UMT
+  OTHER_SCHOOL
+  WORKING
+}
+
+enum BusyReason {
+  EXAM
+  STUDY
+  HOMETOWN
+  WORK
+  OTHER
+}
+
+enum TaskPhase {
+  BEFORE
+  DURING
+  AFTER
+}
+
+// Việc của buổi mà máy tự biết đã xong; trạng thái tính lúc đọc
+enum TaskAuto {
+  SHOW_CODE
+  FINALIZE
+  RECAP_POST
+  SUBMIT_REPORT
+}
+
+enum EventPaperKind {
+  PLAN
+  PROPOSAL
+  ROOM
+  BUDGET
+  REPORT
+}
+
+// Chưa có dòng nghĩa là chưa làm
+enum EventPaperStatus {
+  SUBMITTED
+  APPROVED
+  RETURNED
+}
+
+enum ContestRound {
+  QUALIFIER
+  FINAL
+}
+
+enum CertificateKind {
+  ATTENDANCE // Có mặt ở một buổi
+  CONTEST // Dự thi hoặc đạt giải
+  TENURE // Thời gian và vai ở CLB
+}
+
 enum RecruitmentRoundStatus {
   DRAFT
   OPEN
@@ -159,6 +268,8 @@ enum ConsentSubjectType {
   APPLICATION
   EVENT_REGISTRATION
   USER
+  RECRUITMENT_REMINDER
+  CONTACT
 }
 
 // Mục đích đồng ý (REC-04, EVT-14, MEM-12)
@@ -168,6 +279,9 @@ enum ConsentPurpose {
   PUBLIC_NAME
   PUBLIC_PHOTO
   PUBLIC_PROFILE // thông tin cá nhân khác: kỹ năng, lĩnh vực quan tâm
+  EVENT_MEDIA // Đăng ảnh chụp ở buổi, trên web và fanpage, có mặt mình
+  RECRUITMENT_REMINDER // Giữ tên và số Zalo tới khi nhắn đợt tuyển sau
+  CONTACT_KEEP // Giữ liên lạc để rủ lần sau: khách, cựu thành viên, đối tác
 }
 
 // Yêu cầu về dữ liệu cá nhân (B5, QĐ-2, DATA-10)
@@ -175,6 +289,8 @@ enum DataRequestType {
   EXPORT
   CORRECTION
   DELETION
+  STOP_CONTACT
+  PHOTO_REMOVAL
 }
 
 enum DataRequestStatus {
@@ -199,6 +315,7 @@ enum FilePurpose {
   DOCUMENT // Tài liệu nội bộ — chỉ tải qua thư viện tài liệu (D4)
   COVER // Ảnh bìa hồ sơ thành viên — luôn INTERNAL
   FEED_IMAGE // Ảnh trong bài Bảng tin — luôn INTERNAL, tải qua bài để kiểm tra phạm vi ban
+  EVENT_RULES // Thể lệ cuộc thi, PDF công khai
 }
 
 // Server quyết định, không nhận từ client (D2)
@@ -233,6 +350,9 @@ model SiteSetting {
   // Ngày kết thúc nhiệm kỳ Ban Chủ nhiệm hiện tại (RP-03, QĐ-6) — KHÔNG trả ra API công khai
   termEndsAt DateTime?
 
+  // Chỉ thành viên hoặc quản trị thấy: nhóm Zalo, người ký giấy. KHÔNG trả ra API công khai
+  internal Json?
+
   updatedAt DateTime @updatedAt
 
   @@map("site_settings")
@@ -246,6 +366,9 @@ model Department {
   // Đầu mối liên hệ chung của ban: email ban, fanpage hoặc chức danh (ORG-02)
   // KHÔNG phải tên, email, SĐT cá nhân (BR-20, DATA-03)
   contactPoint String?
+  fitFor            String? // "Hợp bạn thích..." trên thẻ ban công khai
+  zaloGroupUrl      String? // Chỉ người trong ban thấy, KHÔNG trả ra /public
+  jobDescriptionUrl String?
   status       DepartmentStatus @default(ACTIVE)
   order        Int              @default(0)
   createdAt    DateTime         @default(now())
@@ -259,7 +382,12 @@ model Department {
   audiencePosts     Post[]                  @relation("PostAudienceDepartment")
   events            Event[]
   projects          Project[]
-  applications      MembershipApplication[]
+  applications      MembershipApplication[] @relation("ApplicationDesiredDepartment")
+  decidedApplications MembershipApplication[] @relation("ApplicationDecidedDepartment")
+  recruitmentInvites  RecruitmentInvite[]
+  yearOfficers        ClubYearOfficer[]
+  yearMembers         ClubYearMember[]
+  handoverItems       HandoverItem[]
   deliveries        NotificationDelivery[]
   recruitmentRounds RecruitmentRound[]
   documents         Document[]              @relation("DocumentOwnerDepartment")
@@ -302,6 +430,24 @@ model User {
   skills        Json?
   interestAreas Json?
   shareCode     String? @unique // Mã trên link/QR thẻ thành viên /m/:code, sinh lười, đổi được (có chủ đích nằm trên URL công khai)
+
+  className String? // Lớp, in trên giấy và danh sách nộp trường
+  tagline   String? // Một câu về mình, tối đa 100 ký tự; ra web khi còn đồng ý PUBLIC_PROFILE
+  bio       String? // Kể về mình; ra web khi còn đồng ý PUBLIC_PROFILE
+  linkUrl   String? // Chỉ http/https
+  showZalo  Boolean   @default(false) // Cho hiện phoneNumber trong danh bạ, chỉ chính chủ bật
+  joinedAt  DateTime? // Ngày vào CLB; khác createdAt là ngày tạo tài khoản. Trống là chưa biết
+
+  mentorId   String? // Người kèm bạn mới
+  mentor     User?   @relation("Mentor", fields: [mentorId], references: [id], onDelete: SetNull)
+  mentees    User[]  @relation("Mentor")
+  onboarding Json? // Các bước người mới đã làm
+
+  lockedAt    DateTime?
+  lockReason  String?
+  lockedById  String?
+  lockedBy    User?     @relation("UserLocker", fields: [lockedById], references: [id], onDelete: SetNull)
+  lockedUsers User[]    @relation("UserLocker")
 
   departmentId  String? // Ban đang hoạt động; khác phạm vi quản lý trong user_roles
   department    Department?  @relation(fields: [departmentId], references: [id])
@@ -354,17 +500,76 @@ model User {
 
   feedCommentLikes FeedCommentLike[]
   departmentTasks  DepartmentTask[]  @relation("DepartmentTaskCreator")
+  assignedTasks    DepartmentTask[]  @relation("DepartmentTaskAssignee")
 
   feedPosts    FeedPost[]    @relation("FeedPostAuthor")
   feedComments FeedComment[] @relation("FeedCommentAuthor")
   feedLikes    FeedLike[]
+  hiddenFeedPosts    FeedPost[]    @relation("FeedPostHider")
+  hiddenFeedComments FeedComment[] @relation("FeedCommentHider")
 
+  statusChanges        MemberStatusChange[] @relation("StatusChangeMember")
+  recordedStatusChanges MemberStatusChange[] @relation("StatusChangeActor")
+  notesAbout           MemberNote[]         @relation("MemberNoteSubject")
+  authoredNotes        MemberNote[]         @relation("MemberNoteAuthor")
+  followUps            MemberFollowUp[]     @relation("FollowUpMember")
+  assignedFollowUps    MemberFollowUp[]     @relation("FollowUpAssignee")
+  createdFollowUps     MemberFollowUp[]     @relation("FollowUpCreator")
+  notices              MemberNotice[]       @relation("NoticeRecipient")
+  causedNotices        MemberNotice[]       @relation("NoticeActor")
+
+  contact      Contact?        @relation("ContactAccount")
+  keptContacts Contact[]       @relation("ContactKeeper")
+  faceCard     FaceCard?
+  askedConsents ConsentRecord[] @relation("ConsentAsker")
+
+  decidedApplications  MembershipApplication[] @relation("ApplicationDecider")
+  notifiedApplications MembershipApplication[] @relation("ApplicationNotifier")
+  recordedOfferReplies MembershipApplication[] @relation("ApplicationReplyRecorder")
+  createdInterviews    Interview[]             @relation("InterviewCreator")
+  sentInterviewInvites Interview[]             @relation("InterviewInviter")
+  interviewAssessments InterviewAssessment[]
+  recruitmentInvites   RecruitmentInvite[]
+
+  eventOrganizing     EventOrganizer[]
+  addedRegistrations  EventRegistration[] @relation("RegistrationAdder")
+  witnessedAppeals    EventRegistration[] @relation("AppealWitness")
+  certificates        Certificate[]       @relation("CertificateHolder")
+  issuedCertificates  Certificate[]       @relation("CertificateIssuer")
+
+  projectLogs           ProjectLog[]
+  archivedDocuments     Document[]        @relation("DocumentArchiver")
+  editedTemplates       MessageTemplate[]
+  publishedPageVersions SitePageVersion[]
+  heldAssets            SharedAsset[]     @relation("AssetHolder")
+  backupAssets          SharedAsset[]     @relation("AssetBackup")
+
+  ownedPrograms  YearProgram[]
+  yearOffices    ClubYearOfficer[]
+  yearMemberships ClubYearMember[]
+  reviewsAbout   MemberReview[] @relation("ReviewedMember")
+  reviewsMade    MemberReview[] @relation("MemberReviewer")
+  handoversFrom  HandoverItem[] @relation("HandoverFrom")
+  handoversTo    HandoverItem[] @relation("HandoverTo")
+
+  @@index([departmentId])
+  @@index([mentorId])
+  @@index([lockedById])
   @@map("users")
 }
 
 enum RoleDecisionAction {
   GRANT
   REVOKE
+  EXTEND
+}
+
+// Chức danh trong một nhiệm kỳ. Vai BOARD không phân biệt ba ghế nên phải ghi riêng.
+enum OfficerPosition {
+  CHAIR // Chủ nhiệm
+  VICE_STANDING // Phó Chủ nhiệm thường trực
+  VICE_ACADEMIC // Phó Chủ nhiệm chuyên môn
+  DEPARTMENT_HEAD // Trưởng ban
 }
 
 enum RoleDecisionStatus {
@@ -384,6 +589,7 @@ model RoleDecision {
   user       User      @relation("RoleDecisionTarget", fields: [userId], references: [id])
   userRoleId String? // REVOKE: dòng user_roles bị thu hồi; GRANT: dòng được tạo khi thực hiện
   userRole   UserRole? @relation(fields: [userRoleId], references: [id])
+  handoverItems HandoverItem[]
   expiresAt  DateTime? // GRANT: ngày hết hạn của vai trò, không muộn hơn SiteSetting.termEndsAt (RP-03)
   reason     String
 
@@ -413,6 +619,7 @@ model UserRole {
 
   departmentId String? // Bắt buộc khi role = DEPARTMENT_MANAGER (RP-02)
   department   Department? @relation(fields: [departmentId], references: [id])
+  position     OfficerPosition? // Ghế trong Ban Chủ nhiệm, chỉ dùng khi role = BOARD; trống thì hiện "Ban Chủ nhiệm"
 
   status    RoleAssignmentStatus @default(PENDING) // BOARD/TECH_ADMIN chỉ ACTIVE sau TOTP (RP-13)
   startsAt  DateTime
@@ -426,6 +633,7 @@ model UserRole {
   revokedAt    DateTime?
   revokeReason String? // A6: lý do thu hồi (lý do cấp nằm ở `reason`)
   decisions    RoleDecision[] // A6: quyết định DUAL tạo ra (GRANT) hoặc thu hồi (REVOKE) dòng này
+  handoverItems HandoverItem[]
 
   warnedLevel        Int? // O6: mốc cảnh báo hết hạn đã gửi gần nhất (30 hoặc 7 ngày)
   warnedForExpiresAt DateTime? // O6: giá trị expiresAt lúc báo; khác expiresAt hiện tại (đã gia hạn) thì coi như chưa báo
@@ -537,7 +745,17 @@ model Post {
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
 
+  draft       Json? // Bản đang sửa của bài đã đăng; đăng lại mới chép đè bản đang chạy
+  submittedAt DateTime? // Đang chờ duyệt; trả lại hoặc đăng thì xóa
+  archivedAt  DateTime? // Lấy lại được trong 30 ngày
+  pinnedAt    DateTime?
+  eventId     String? // Bài tổng kết của buổi nào
+  event       Event?    @relation(fields: [eventId], references: [id], onDelete: SetNull)
+  feedPost    FeedPost?
+
   @@index([status])
+  @@index([status, pinnedAt])
+  @@index([eventId])
   @@map("posts")
 }
 
@@ -579,12 +797,67 @@ model Event {
   attendanceFinalizedById String?
   attendanceFinalizedBy   User?     @relation("EventAttendanceFinalizer", fields: [attendanceFinalizedById], references: [id])
 
-  registrations EventRegistration[]
+  // Nội dung trang buổi
+  summary     String? // Câu dẫn ngắn
+  agenda      String[] @default([]) // Buổi này có gì, mỗi dòng một bước
+  speaker     String? // Ai đứng lớp, có thể là người ngoài
+  speakerNote String?
+  arriveAt    DateTime? // Có mặt từ
+  bringNote   String? // Mang theo gì
+  mapUrl      String?
+  groupUrl    String? // Nhóm Zalo của buổi, chỉ trả cho người đã giữ chỗ
+  partner     Json? // Đơn vị đồng hành in trên trang: { name, contribution, url, logoUrl }
+  publicNote  String? // Câu số liệu viết tay cho buổi cũ không có điểm danh
+  seriesName  String? // Tên chuỗi buổi lặp lại
+  clubRole    EventClubRole @default(HOST)
+
+  questions        Json    @default("[]") // Câu hỏi thêm lúc giữ chỗ, cùng dạng RecruitmentRound.questions
+  surveyEnabled    Boolean @default(true)
+  guestCertificate Boolean @default(false) // Cấp giấy cho cả khách
+
+  publishRequestedAt DateTime? // Quản lý ban gửi chờ duyệt
+  postponedAt        DateTime? // Đang hoãn, status vẫn PUBLISHED
+  postponeReason     String?
+  cancelledAt        DateTime? // Lấy lại được trong 30 ngày
+  previousStartAt    DateTime? // Giờ cũ gạch ngang trên vé
+  noticeAt           DateTime? // Lần đổi giờ, hoãn, hủy gần nhất cần báo; so với EventRegistration.notifiedAt
+
+  checkInCode     String?   @unique // 6 số trên màn chiếu, chốt xong thì xóa. KHÔNG ghi vào log hay audit
+  checkInOpenedAt DateTime?
+  surveyToken     String?   @unique // Khác mã điểm danh vì khảo sát còn mở sau khi chốt
+
+  handoverNote String? // Dặn người làm sau
+  albumUrl     String? // Link ảnh buổi
+  dossierUrl   String? // Link hồ sơ
+
+  // Cuộc thi: startAt, endAt là chung kết
+  qualifierStartAt   DateTime?
+  qualifierEndAt     DateTime?
+  teamSize           Int? // null = thi cá nhân
+  rulesFileId        String?
+  rulesFile          StoredFile? @relation("EventRulesFile", fields: [rulesFileId], references: [id], onDelete: SetNull)
+  resultsPublishedAt DateTime?
+
+  registrations   EventRegistration[]
+  organizers      EventOrganizer[]
+  tasks           DepartmentTask[]
+  papers          EventPaper[]
+  prizes          EventPrize[]
+  surveyResponses SurveyResponse[]
+  contacts        EventContact[]
+  posts           Post[]
+  feedPosts       FeedPost[]
+  documents       Document[]
+  yearProgram     YearProgram?
 
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
 
   @@index([status])
+  @@index([startAt])
+  @@index([departmentId, startAt])
+  @@index([seriesName])
+  @@index([rulesFileId])
   @@map("events")
 }
 
@@ -614,10 +887,149 @@ model EventRegistration {
   registeredAt DateTime  @default(now())
   cancelledAt  DateTime?
 
+  guestKind    GuestKind?
+  guestPhone   String?
+  guestSchool  String?
+  guestClass   String?
+  guestCohort  String?
+  guestFaculty String?
+  answers      Json? // Trả lời Event.questions, theo id câu hỏi
+  addedById    String? // Người thêm tay; null là tự giữ chỗ
+  addedBy      User?     @relation("RegistrationAdder", fields: [addedById], references: [id], onDelete: SetNull)
+  notifiedAt   DateTime? // Đã báo khi notifiedAt >= Event.noticeAt
+
+  checkedInAt DateTime? // Giờ vào lần đầu
+  noPhoto     Boolean   @default(false) // Bạn này không muốn lên ảnh
+  roleLabel   String? // Vai in trên giấy khi quản trị chọn riêng; trống thì suy từ ban tổ chức và giải
+
+  busyReason BusyReason? // Báo bận trước buổi
+  busyNote   String?
+  busyAt     DateTime?
+
+  // "Có đến mà bị ghi vắng": quản lý ban thấy, chỉ BOARD sửa
+  appealNote       String?
+  appealWitnessId  String?
+  appealWitness    User?     @relation("AppealWitness", fields: [appealWitnessId], references: [id], onDelete: SetNull)
+  appealAt         DateTime?
+  appealResolvedAt DateTime?
+
+  // Đã trả lời khảo sát. Cố ý không có giờ, và SurveyResponse không trỏ về đây, để không dò ra ai chấm gì.
+  surveyAnswered Boolean @default(false)
+
+  judgeAccount String? // Tài khoản máy chấm, lưu chữ thường
+  teamName     String?
+  notForPrize  Boolean     @default(false)
+  prizeId      String? // Mỗi bạn tối đa một giải
+  prize        EventPrize? @relation(fields: [prizeId], references: [id], onDelete: SetNull)
+
+  scores       ContestScore[]
+  certificates Certificate[]
+
   @@unique([eventId, guestEmail])
   @@unique([eventId, userId])
+  @@unique([eventId, judgeAccount])
   @@index([eventId, status])
+  @@index([userId])
+  @@index([addedById])
+  @@index([appealWitnessId])
+  @@index([prizeId])
   @@map("event_registrations")
+}
+
+// Ban tổ chức của buổi. Có tên ở đây KHÔNG thêm quyền gì.
+model EventOrganizer {
+  eventId String
+  event   Event   @relation(fields: [eventId], references: [id], onDelete: Cascade)
+  userId  String
+  user    User    @relation(fields: [userId], references: [id], onDelete: Cascade)
+  label   String // Đứng lớp, Chụp ảnh...
+  isLead  Boolean @default(false) // Người phụ trách buổi
+
+  @@id([eventId, userId])
+  @@index([userId])
+  @@map("event_organizers")
+}
+
+// Giấy tờ với trường, mỗi loại một dòng mỗi buổi
+model EventPaper {
+  id           String           @id @default(cuid())
+  eventId      String
+  event        Event            @relation(fields: [eventId], references: [id], onDelete: Cascade)
+  kind         EventPaperKind
+  status       EventPaperStatus @default(SUBMITTED)
+  statusDate   DateTime
+  place        String? // Nơi nộp
+  note         String? // Lý do trả lại, phòng được cấp
+  storedFileId String?
+  storedFile   StoredFile?      @relation("EventPaperFile", fields: [storedFileId], references: [id], onDelete: SetNull)
+  updatedAt    DateTime         @updatedAt
+
+  @@unique([eventId, kind])
+  @@index([storedFileId])
+  @@map("event_papers")
+}
+
+// Khảo sát ẩn danh: KHÔNG thêm cột người, mã đăng ký, giờ hay IP. uuid vì cuid chứa thời điểm tạo.
+model SurveyResponse {
+  id      String  @id @default(uuid())
+  eventId String
+  event   Event   @relation(fields: [eventId], references: [id], onDelete: Cascade)
+  rating  Int // 1 tới 5
+  comment String?
+
+  @@index([eventId])
+  @@map("survey_responses")
+}
+
+// Điểm từng vòng; tổng và hạng tính lúc đọc
+model ContestScore {
+  registrationId String
+  registration   EventRegistration @relation(fields: [registrationId], references: [id], onDelete: Cascade)
+  round          ContestRound
+  points         Int
+  seconds        Int // Chỉ xét khi bằng điểm
+
+  @@id([registrationId, round])
+  @@map("contest_scores")
+}
+
+model EventPrize {
+  id         String    @id @default(cuid())
+  eventId    String
+  event      Event     @relation(fields: [eventId], references: [id], onDelete: Cascade)
+  name       String
+  quantity   Int       @default(1)
+  order      Int       @default(0)
+  archivedAt DateTime?
+
+  winners EventRegistration[]
+
+  @@index([eventId])
+  @@map("event_prizes")
+}
+
+// Giấy xác nhận. Nội dung chép lại lúc cấp nên in lại không đổi. Thu hồi rồi cấp lại thì xóa revokedAt, không tạo dòng mới.
+model Certificate {
+  id             String             @id @default(cuid())
+  code           String             @unique // publicCode(), in công khai trên giấy
+  kind           CertificateKind
+  userId         String? // null khi là khách
+  user           User?              @relation("CertificateHolder", fields: [userId], references: [id], onDelete: Restrict)
+  registrationId String? // null khi là giấy TENURE
+  registration   EventRegistration? @relation(fields: [registrationId], references: [id], onDelete: Restrict)
+  recipientName  String
+  roleLabel      String?
+  signerName     String?
+  content        Json // Buổi, ngày, nơi hoặc các giai đoạn và vai
+  issuedById     String? // null khi tự có sau khi chốt điểm danh
+  issuedBy       User?              @relation("CertificateIssuer", fields: [issuedById], references: [id], onDelete: SetNull)
+  issuedAt       DateTime           @default(now())
+  revokedAt      DateTime?
+
+  @@unique([registrationId, kind])
+  @@index([userId, issuedAt])
+  @@index([issuedById])
+  @@map("certificates")
 }
 
 // MODELS — DỰ ÁN
@@ -641,12 +1053,25 @@ model Project {
   createdById String
   createdBy   User   @relation("ProjectCreator", fields: [createdById], references: [id])
 
-  members ProjectMember[]
+  summary   String       @default("") // Câu trên thẻ
+  stage     ProjectStage @default(BUILDING)
+  stageNote String? // "Mở cửa tháng 1/2027"
+  problem   String? // Làm để giải quyết chuyện gì
+  features  Json         @default("[]") // [{ title, text }]
+  order     Int          @default(0)
+  draft     Json? // Bản đang sửa của dự án đã đăng
+  internal  Json? // Trong nhà: kho mã, nơi chạy, người giữ, hạn tên miền. KHÔNG lưu mật khẩu, không trả ra /public
+
+  members      ProjectMember[]
+  milestones   ProjectMilestone[]
+  logs         ProjectLog[]
+  documents    Document[]
+  yearPrograms YearProgram[]
 
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
 
-  @@index([status])
+  @@index([status, order])
   @@map("projects")
 }
 
@@ -658,9 +1083,42 @@ model ProjectMember {
   user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
   createdAt DateTime @default(now())
 
+  part      String? // Phần việc, hiện công khai
+  doneItems String[]  @default([]) // Đã làm xong
+  isMentor  Boolean   @default(false)
+  since     DateTime?
+  leftAt    DateTime?
+
   @@id([projectId, userId])
   @@index([userId])
   @@map("project_members")
+}
+
+model ProjectMilestone {
+  id        String    @id @default(cuid())
+  projectId String
+  project   Project   @relation(fields: [projectId], references: [id], onDelete: Cascade)
+  title     String
+  date      DateTime
+  doneAt    DateTime?
+
+  @@index([projectId, date])
+  @@map("project_milestones")
+}
+
+// Nhật ký dự án; người đang làm dự án đó và BOARD ghi
+model ProjectLog {
+  id        String   @id @default(cuid())
+  projectId String
+  project   Project  @relation(fields: [projectId], references: [id], onDelete: Cascade)
+  authorId  String
+  author    User     @relation(fields: [authorId], references: [id], onDelete: Restrict)
+  body      String
+  createdAt DateTime @default(now())
+
+  @@index([projectId, createdAt])
+  @@index([authorId])
+  @@map("project_logs")
 }
 
 // MODELS — TUYỂN DỤNG
@@ -680,15 +1138,33 @@ model RecruitmentRound {
   closesAt     DateTime
   questions    Json                   @default("[]")
 
+  clubYear       Int? // Năm học bắt đầu, 2026 là 2026-2027. Không khóa ngoại, để mở đợt khi năm chưa có dòng
+  targetCount    Int? // Muốn nhận mấy bạn
+  allowUndecided Boolean        @default(true) // Cho nộp mà chưa rõ ban
+  interviewFrom  DateTime?
+  interviewTo    DateTime?
+  resultsBy      DateTime? // Có kết quả chậm nhất
+  replyDueAt     DateTime? // Hạn trả lời chung
+  firstMeetingAt DateTime? // Buổi đầu của bạn mới
+  interviewMode  InterviewMode? // null là tùy từng bạn
+
+  questionsDraft     Json? // Câu hỏi đang soạn; đưa lên thì chép sang questions
+  interviewQuestions Json  @default("[]") // Tách khỏi questions để KHÔNG lộ ra API công khai
+  importedStats      Json? // Số của đợt cũ nhập tay
+
   createdById String
   createdBy   User   @relation("RoundCreator", fields: [createdById], references: [id])
 
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
 
-  departments  Department[]
-  applications MembershipApplication[]
+  departments     Department[]
+  applications    MembershipApplication[]
+  invites         RecruitmentInvite[]
+  invitedContacts Contact[]
+  yearPrograms    YearProgram[]
 
+  @@index([clubYear])
   @@map("recruitment_rounds")
 }
 
@@ -706,10 +1182,12 @@ model MembershipApplication {
   major               String?
   cohort              String?
   desiredDepartmentId String?
-  desiredDepartment   Department? @relation(fields: [desiredDepartmentId], references: [id])
+  desiredDepartment   Department? @relation("ApplicationDesiredDepartment", fields: [desiredDepartmentId], references: [id])
   skills              String?
   experience          String?
   answers             Json? // Câu trả lời, lưu theo id câu hỏi trong RecruitmentRound.questions
+  phoneNumber         String? // Số Zalo; đơn cũ còn nằm trong answers
+  source              ApplicationSource @default(WEB)
 
   status       ApplicationStatus @default(NEW)
   internalNote String? // BR-07: không hiển thị cho ứng viên
@@ -717,12 +1195,30 @@ model MembershipApplication {
   reviewedBy   User?             @relation("ReviewedBy", fields: [reviewedById], references: [id])
   reviewedAt   DateTime?
 
+  // Kết quả: chốt trước, báo sau. KHÔNG trả decision ra API công khai khi resultNotifiedAt còn trống.
+  decision            ApplicationDecision?
+  decidedDepartmentId String? // Ban nhận, có thể khác ban muốn vào
+  decidedDepartment   Department?          @relation("ApplicationDecidedDepartment", fields: [decidedDepartmentId], references: [id], onDelete: SetNull)
+  decidedAt           DateTime? // Cũng là thứ tự dự bị
+  decidedById         String?
+  decidedBy           User?                @relation("ApplicationDecider", fields: [decidedById], references: [id], onDelete: SetNull)
+  resultNotifiedAt    DateTime?
+  resultNotifiedById  String?
+  resultNotifiedBy    User?                @relation("ApplicationNotifier", fields: [resultNotifiedById], references: [id], onDelete: SetNull)
+  replyDueAt          DateTime? // Hạn riêng, cho bạn dự bị được mời sau
+  offerReply          OfferReply?
+  offerRepliedAt      DateTime?
+  offerRepliedById    String? // null là bạn ấy tự bấm
+  offerRepliedBy      User?                @relation("ApplicationReplyRecorder", fields: [offerRepliedById], references: [id], onDelete: SetNull)
+
   // Chuyển thành viên khi ACCEPTED — trỏ thẳng vào User vì đã gộp profile
   convertedUserId String?   @unique
   convertedUser   User?     @relation("ApplicationConversion", fields: [convertedUserId], references: [id])
   convertedAt     DateTime?
 
   statusHistories ApplicationStatusHistory[]
+  interviews      Interview[]
+  invite          RecruitmentInvite?
 
   submittedAt DateTime @default(now())
   updatedAt   DateTime @updatedAt
@@ -731,6 +1227,12 @@ model MembershipApplication {
   @@unique([recruitmentRoundId, studentId]) // BR-05
   @@index([applicantEmail])
   @@index([recruitmentRoundId])
+  @@index([recruitmentRoundId, decision])
+  @@index([desiredDepartmentId])
+  @@index([decidedDepartmentId])
+  @@index([decidedById])
+  @@index([resultNotifiedById])
+  @@index([offerRepliedById])
   @@map("membership_applications")
 }
 
@@ -749,6 +1251,93 @@ model ApplicationStatusHistory {
   @@index([applicationId])
   @@index([changedAt])
   @@map("application_status_histories")
+}
+
+// Lịch phỏng vấn. Đổi giờ thì sửa dòng cũ; không tới rồi hẹn lại thì thêm dòng.
+// Mỗi đơn tối đa một dòng SCHEDULED: index "interviews_one_scheduled" viết tay trong migration.
+model Interview {
+  id                String                @id @default(cuid())
+  applicationId     String
+  application       MembershipApplication @relation(fields: [applicationId], references: [id], onDelete: Cascade)
+  startAt           DateTime
+  endAt             DateTime
+  mode              InterviewMode
+  location          String?
+  onlineUrl         String? // Chỉ http/https
+  status            InterviewStatus       @default(SCHEDULED)
+  inviteText        String? // Lời mời còn chỗ tự điền
+  previousStartAt   DateTime? // Vừa đổi giờ, cần nhắn lại
+  rescheduleReason  String?
+  rescheduleRequest String? // Lời ứng viên xin đổi giờ
+  invitedAt         DateTime?
+  invitedById       String?
+  invitedBy         User?                 @relation("InterviewInviter", fields: [invitedById], references: [id], onDelete: SetNull)
+  createdById       String
+  createdBy         User                  @relation("InterviewCreator", fields: [createdById], references: [id], onDelete: Restrict)
+  createdAt         DateTime              @default(now())
+  updatedAt         DateTime              @updatedAt
+
+  assessments InterviewAssessment[]
+
+  @@index([applicationId])
+  @@index([startAt])
+  @@index([invitedById])
+  @@index([createdById])
+  @@map("interviews")
+}
+
+// Một dòng vừa là "ai phỏng vấn" vừa là phiếu của người đó. Phiếu kín tới khi người xem đã nộp phiếu của mình.
+model InterviewAssessment {
+  interviewId    String
+  interview      Interview                @relation(fields: [interviewId], references: [id], onDelete: Cascade)
+  interviewerId  String
+  interviewer    User                     @relation(fields: [interviewerId], references: [id], onDelete: Restrict)
+  answers        Json? // Theo id trong RecruitmentRound.interviewQuestions
+  recommendation InterviewRecommendation?
+  comment        String?
+  submittedAt    DateTime? // null là chưa ghi
+  updatedAt      DateTime                 @updatedAt
+
+  @@id([interviewId, interviewerId])
+  @@index([interviewerId])
+  @@map("interview_assessments")
+}
+
+// "Nhắc mình khi mở". Nhắn xong thì tác vụ đêm xóa hẳn dòng, là ngoại lệ của BR-13.
+model RecruitmentReminder {
+  id          String    @id @default(cuid())
+  fullName    String
+  phoneNumber String    @unique
+  code        String    @unique // Để tự xóa tên
+  source      String?
+  contactedAt DateTime?
+  createdAt   DateTime  @default(now())
+
+  @@index([contactedAt])
+  @@map("recruitment_reminders")
+}
+
+// Mời thẳng một bạn nộp đơn
+model RecruitmentInvite {
+  id                 String                 @id @default(cuid())
+  recruitmentRoundId String
+  recruitmentRound   RecruitmentRound       @relation(fields: [recruitmentRoundId], references: [id], onDelete: Cascade)
+  fullName           String
+  phoneNumber        String
+  departmentId       String?
+  department         Department?            @relation(fields: [departmentId], references: [id], onDelete: SetNull)
+  tokenHash          String                 @unique // SHA-256; link gốc chỉ trả một lần
+  expiresAt          DateTime
+  applicationId      String?                @unique // Có khi bạn ấy điền xong
+  application        MembershipApplication? @relation(fields: [applicationId], references: [id], onDelete: Cascade)
+  createdById        String
+  createdBy          User                   @relation(fields: [createdById], references: [id], onDelete: Restrict)
+  createdAt          DateTime               @default(now())
+
+  @@index([recruitmentRoundId])
+  @@index([departmentId])
+  @@index([createdById])
+  @@map("recruitment_invites")
 }
 
 // MODELS — EMAIL (O1)
@@ -776,6 +1365,19 @@ model NotificationDelivery {
   @@index([refType, refId])
   @@index([departmentId])
   @@map("notification_deliveries")
+}
+
+// Lời nhắn đã sửa. Không có dòng nghĩa là dùng lời gốc trong mã.
+model MessageTemplate {
+  key         String   @id
+  subject     String
+  body        String
+  updatedById String
+  updatedBy   User     @relation(fields: [updatedById], references: [id], onDelete: Restrict)
+  updatedAt   DateTime @updatedAt
+
+  @@index([updatedById])
+  @@map("message_templates")
 }
 
 // MODELS — KIỂM TOÁN (AUDIT - B1)
@@ -822,7 +1424,14 @@ model ConsentRecord {
   grantedAt     DateTime           @default(now())
   revokedAt     DateTime?
 
+  // Ghi hộ người không tự bấm được. Trống là chính chủ bấm.
+  askedById String?
+  askedBy   User?     @relation("ConsentAsker", fields: [askedById], references: [id], onDelete: SetNull)
+  askedAt   DateTime?
+  evidence  String? // Hỏi qua đâu
+
   @@index([subjectType, subjectId, purpose])
+  @@index([askedById])
   @@map("consent_records")
 }
 
@@ -830,8 +1439,14 @@ model ConsentRecord {
 // dấu vết để áp lại sau khi restore bản sao lưu (PRD §10.5).
 model DataRequest {
   id           String            @id @default(cuid())
-  requesterId  String
-  requester    User              @relation("DataRequester", fields: [requesterId], references: [id])
+  requesterId  String? // null khi người ngoài CLB nhờ, lúc đó dùng các cột subject
+  requester    User?             @relation("DataRequester", fields: [requesterId], references: [id], onDelete: Restrict)
+  subjectName      String?
+  subjectEmail     String?
+  subjectPhone     String?
+  subjectStudentId String?
+  imageUrl         String? // Chỉ khi PHOTO_REMOVAL
+  executedAt       DateTime? // Đã làm thật; người ngoài phải có mới được đóng
   type         DataRequestType
   reason       String
   scopes       DataScope[]
@@ -862,6 +1477,9 @@ model StoredFile {
   originalName String
   mimeType     String // Loại xác định từ nội dung tệp, không theo đuôi file/header
   size         Int // byte
+  width        Int? // Chỉ ảnh đã qua dịch vụ ảnh (apps/media) mới có
+  height       Int?
+  smallWidths  Int[]          @default([]) // Các bản nhỏ hơn, tăng dần; khóa kho là `<storageKey>-<rộng>`
   purpose      FilePurpose
   visibility   FileVisibility @default(INTERNAL)
   scanStatus   FileScanStatus @default(PENDING)
@@ -874,6 +1492,9 @@ model StoredFile {
   updatedAt DateTime @updatedAt
 
   documentVersions DocumentVersion[]
+  eventRules       Event[]      @relation("EventRulesFile")
+  eventPapers      EventPaper[] @relation("EventPaperFile")
+  faceCards        FaceCard[]
 
   @@index([scanStatus, createdAt])
   @@index([uploadedById])
@@ -894,10 +1515,29 @@ model Document {
   createdById  String
   createdBy    User              @relation("DocumentCreator", fields: [createdById], references: [id])
   versions     DocumentVersion[]
+
+  linkUrl      String? // Tài liệu dạng link, không có phiên bản tệp
+  eventId      String?
+  event        Event?    @relation(fields: [eventId], references: [id], onDelete: SetNull)
+  projectId    String?
+  project      Project?  @relation(fields: [projectId], references: [id], onDelete: SetNull)
+  archivedAt   DateTime? // Lấy lại được trong 30 ngày
+  archivedById String?
+  archivedBy   User?     @relation("DocumentArchiver", fields: [archivedById], references: [id], onDelete: SetNull)
+
+  planOfYears      ClubYear[]
+  submittedReports SemesterReport[]
+  handoverMinutes  Handover[]       @relation("HandoverMinutes")
+  handoverProposal Handover[]       @relation("HandoverProposal")
+  handoverDecision Handover[]       @relation("HandoverDecision")
+
   createdAt    DateTime          @default(now())
   updatedAt    DateTime          @updatedAt
 
   @@index([status, scope, departmentId, updatedAt])
+  @@index([eventId])
+  @@index([projectId])
+  @@index([archivedById])
   @@map("documents")
 }
 
@@ -910,6 +1550,7 @@ model DocumentVersion {
   storedFile    StoredFile @relation(fields: [storedFileId], references: [id], onDelete: Restrict)
   uploadedById  String
   uploadedBy    User       @relation("DocumentVersionUploader", fields: [uploadedById], references: [id])
+  note          String? // Bản này sửa gì
   createdAt     DateTime   @default(now())
 
   @@unique([documentId, versionNumber])
@@ -948,6 +1589,7 @@ enum FeedAudience {
 
 enum FeedPostStatus {
   ACTIVE
+  HIDDEN // Ẩn, hiện lại được
   ARCHIVED
 }
 
@@ -967,14 +1609,22 @@ model FeedPost {
   imageFileId  String? // StoredFile purpose FEED_IMAGE
   pinned       Boolean        @default(false)
   status       FeedPostStatus @default(ACTIVE)
+  hiddenById   String? // Ai ẩn: người khác ẩn thì tác giả không tự hiện lại được
+  hiddenBy     User?          @relation("FeedPostHider", fields: [hiddenById], references: [id], onDelete: SetNull)
   createdAt    DateTime       @default(now())
   updatedAt    DateTime       @updatedAt
+
+  eventId    String? // Thẻ buổi kèm nút giữ chỗ
+  event      Event?  @relation(fields: [eventId], references: [id], onDelete: SetNull)
+  newsPostId String? @unique // Bài website được đưa lên Bảng tin, mỗi bài một thẻ
+  newsPost   Post?   @relation(fields: [newsPostId], references: [id], onDelete: SetNull)
 
   comments FeedComment[]
   likes    FeedLike[]
 
   @@index([status, pinned, createdAt(sort: Desc)])
   @@index([departmentId, status])
+  @@index([eventId])
   @@map("feed_posts")
 }
 
@@ -988,6 +1638,8 @@ model FeedComment {
   parent    FeedComment?      @relation("FeedCommentReplies", fields: [parentId], references: [id])
   body      String // Tối đa 500 ký tự
   status    FeedCommentStatus @default(ACTIVE)
+  hiddenById String? // Như FeedPost.hiddenById
+  hiddenBy   User?            @relation("FeedCommentHider", fields: [hiddenById], references: [id], onDelete: SetNull)
   createdAt DateTime          @default(now())
 
   replies FeedComment[]     @relation("FeedCommentReplies")
@@ -1019,11 +1671,18 @@ model FeedCommentLike {
   @@map("feed_comment_likes")
 }
 
-/// Việc của ban, hiện ở trang "Ban của tôi". Quản lý ban và BOARD tạo, đánh dấu xong, lưu trữ.
+/// Việc của ban (có departmentId) hoặc việc của một buổi (có eventId, departmentId để trống; phạm vi theo ban của buổi).
+/// Quản lý ban và BOARD tạo, đánh dấu xong, lưu trữ; người được giao đánh dấu xong việc của mình.
 model DepartmentTask {
   id           String     @id @default(cuid())
-  departmentId String
-  department   Department @relation(fields: [departmentId], references: [id])
+  departmentId String?
+  department   Department? @relation(fields: [departmentId], references: [id], onDelete: Restrict)
+  eventId      String?
+  event        Event?      @relation(fields: [eventId], references: [id], onDelete: Cascade)
+  assigneeId   String?
+  assignee     User?       @relation("DepartmentTaskAssignee", fields: [assigneeId], references: [id], onDelete: SetNull)
+  phase        TaskPhase? // Chặng, chỉ việc của buổi
+  auto         TaskAuto?
   title        String // Tối đa 200 ký tự
   dueAt        DateTime?
   doneAt       DateTime?
@@ -1034,5 +1693,525 @@ model DepartmentTask {
   updatedAt    DateTime   @updatedAt
 
   @@index([departmentId, archivedAt, dueAt])
+  @@index([eventId, archivedAt])
+  @@index([assigneeId, doneAt])
   @@map("department_tasks")
+}
+
+// MODELS — THÀNH VIÊN
+
+// Chuông trong cổng, khác NotificationDelivery (hàng đợi email). Không lưu chữ: dựng lúc đọc và kiểm lại quyền.
+// Cùng một việc xảy ra lần nữa thì cập nhật dòng cũ (readAt = null, createdAt = giờ mới).
+model MemberNotice {
+  id        String    @id @default(cuid())
+  userId    String
+  user      User      @relation("NoticeRecipient", fields: [userId], references: [id], onDelete: Cascade)
+  type      String // Danh sách nằm trong module thông báo
+  actorId   String?
+  actor     User?     @relation("NoticeActor", fields: [actorId], references: [id], onDelete: SetNull)
+  refType   String
+  refId     String
+  readAt    DateTime?
+  createdAt DateTime  @default(now())
+
+  @@unique([userId, type, refType, refId])
+  @@index([userId, createdAt(sort: Desc)])
+  @@index([actorId])
+  @@map("member_notices")
+}
+
+enum MemberStatusAction {
+  PAUSE
+  EXTEND
+  RESUME
+  GRADUATE
+  LEAVE
+  EXPEL
+}
+
+// Lịch sử nghỉ, ra trường, rời. appliedAt trống là hẹn ngày, tác vụ nền sẽ áp.
+model MemberStatusChange {
+  id          String             @id @default(cuid())
+  userId      String
+  user        User               @relation("StatusChangeMember", fields: [userId], references: [id], onDelete: Restrict)
+  action      MemberStatusAction
+  reasonKind  String?
+  note        String? // Chỉ BOARD đọc; KHÔNG chép vào audit
+  effectiveAt DateTime
+  returnAt    DateTime? // Chỉ PAUSE và EXTEND
+  handover    Json? // Vai, đồ chung, mối liên hệ giao cho ai
+  appliedAt   DateTime?
+  createdById String
+  createdBy   User               @relation("StatusChangeActor", fields: [createdById], references: [id], onDelete: Restrict)
+  createdAt   DateTime           @default(now())
+
+  @@index([userId, effectiveAt])
+  @@index([appliedAt, effectiveAt])
+  @@index([createdById])
+  @@map("member_status_changes")
+}
+
+// Ghi chú của Ban Chủ nhiệm về một bạn. Chỉ trả cho BOARD.
+model MemberNote {
+  id         String    @id @default(cuid())
+  userId     String
+  user       User      @relation("MemberNoteSubject", fields: [userId], references: [id], onDelete: Cascade)
+  authorId   String
+  author     User      @relation("MemberNoteAuthor", fields: [authorId], references: [id], onDelete: Restrict)
+  body       String // Tối đa 500 ký tự
+  archivedAt DateTime?
+  createdAt  DateTime  @default(now())
+
+  @@index([userId, createdAt])
+  @@index([authorId])
+  @@map("member_notes")
+}
+
+enum FollowUpSource {
+  ABSENCE
+  MANUAL
+}
+
+enum FollowUpOutcome {
+  BUSY_EXAM
+  BORED
+  CHANGE_DEPARTMENT
+  WANTS_PAUSE
+  OTHER
+}
+
+// Một lượt hỏi thăm. "Vắng 3 buổi liền" tính từ điểm danh, chỉ có dòng khi có người bắt tay vào.
+model MemberFollowUp {
+  id          String           @id @default(cuid())
+  userId      String
+  user        User             @relation("FollowUpMember", fields: [userId], references: [id], onDelete: Cascade)
+  source      FollowUpSource
+  reason      String?
+  assigneeId  String?
+  assignee    User?            @relation("FollowUpAssignee", fields: [assigneeId], references: [id], onDelete: SetNull)
+  messagedAt  DateTime?
+  outcome     FollowUpOutcome?
+  outcomeNote String?
+  reviewAt    DateTime?
+  closedAt    DateTime?
+  createdById String
+  createdBy   User             @relation("FollowUpCreator", fields: [createdById], references: [id], onDelete: Restrict)
+  createdAt   DateTime         @default(now())
+  updatedAt   DateTime         @updatedAt
+
+  @@index([userId, closedAt])
+  @@index([assigneeId])
+  @@index([createdById])
+  @@map("member_follow_ups")
+}
+
+// MODELS — NGƯỜI QUANH CLB
+
+enum ContactGroup {
+  ALUMNI
+  GUEST
+  PARTNER
+}
+
+enum PartnerKind {
+  SPEAKER
+  SCHOOL
+  OUTSIDE
+}
+
+// Lúc rảnh về giúp gì
+enum ContactHelp {
+  TALK
+  MENTOR
+  JUDGE
+}
+
+// Cựu thành viên, khách quen, diễn giả và đối tác. Một bảng vì một người có thể vừa là cựu vừa là diễn giả.
+// Có tài khoản (userId) thì tên, email, số đọc từ User; cột cùng tên ở đây chỉ dùng cho người chưa từng có tài khoản.
+model Contact {
+  id            String         @id @default(cuid())
+  groups        ContactGroup[]
+  partnerKind   PartnerKind?
+  userId        String?        @unique
+  user          User?          @relation("ContactAccount", fields: [userId], references: [id], onDelete: Restrict)
+  fullName      String
+  email         String?        @unique // Chữ thường
+  otherEmails   String[]       @default([]) // Email còn lại sau khi gộp
+  phoneNumber   String?
+  affiliation   String? // Giúp gì, hoặc ở trường, đơn vị nào
+  cohort        String?
+  major         String?
+  graduatedYear Int?
+  pastRole      String? // Từng làm gì ở APC
+  currentJob    String?
+  currentCity   String?
+  quote         String?
+  helpWith      ContactHelp[]  @default([])
+  answeredAt    DateTime? // Lúc trả lời các câu hỏi khi ra trường
+  note          String?
+  keeperId      String? // Ai giữ liên lạc
+  keeper        User?          @relation("ContactKeeper", fields: [keeperId], references: [id], onDelete: SetNull)
+
+  invitedAt      DateTime?
+  invitedRoundId String?
+  invitedRound   RecruitmentRound? @relation(fields: [invitedRoundId], references: [id], onDelete: SetNull)
+  doNotContactAt DateTime?
+
+  notSameIds   String[]  @default([]) // Đã xác nhận là hai người khác nhau
+  mergedIntoId String? // Có giá trị thì ẩn khỏi mọi danh sách
+  mergedInto   Contact?  @relation("ContactMerge", fields: [mergedIntoId], references: [id], onDelete: Restrict)
+  mergedFrom   Contact[] @relation("ContactMerge")
+  mergedAt     DateTime?
+  mergeBackup  Json? // Giá trị trước khi gộp, để tách lại
+
+  events   EventContact[]
+  faceCard FaceCard?
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@index([mergedIntoId])
+  @@index([keeperId])
+  @@index([invitedRoundId])
+  @@map("contacts")
+}
+
+// Người ngoài hoặc cựu thành viên góp mặt ở một buổi, để đếm lịch sử. Chữ in trên trang buổi là Event.speaker, partner.
+model EventContact {
+  eventId   String
+  event     Event   @relation(fields: [eventId], references: [id], onDelete: Cascade)
+  contactId String
+  contact   Contact @relation(fields: [contactId], references: [id], onDelete: Restrict)
+  part      String
+
+  @@id([eventId, contactId])
+  @@index([contactId])
+  @@map("event_contacts")
+}
+
+// Thẻ ở trang Gương mặt: chỉ phần trình bày, được hiện hay không vẫn do ConsentRecord.
+// Người có tài khoản dùng userId, chưa từng có tài khoản dùng contactId; đúng một trong hai (CHECK trong migration).
+model FaceCard {
+  id          String      @id @default(cuid())
+  userId      String?     @unique
+  user        User?       @relation(fields: [userId], references: [id], onDelete: Cascade)
+  contactId   String?     @unique
+  contact     Contact?    @relation(fields: [contactId], references: [id], onDelete: Cascade)
+  order       Int         @default(0)
+  label       String? // Vai hiện trên thẻ khi muốn khác phân quyền
+  link        String?
+  photoFileId String? // StoredFile purpose AVATAR, trả qua đường có kiểm đồng ý
+  photoFile   StoredFile? @relation(fields: [photoFileId], references: [id], onDelete: SetNull)
+  invitedAt   DateTime? // Đã mời lên web
+  answeredAt  DateTime? // Đã trả lời, không hỏi lại
+  createdAt   DateTime    @default(now())
+  updatedAt   DateTime    @updatedAt
+
+  @@index([order])
+  @@index([photoFileId])
+  @@map("face_cards")
+}
+
+// MODELS — NĂM HỌC, KẾ HOẠCH, BÀN GIAO
+
+enum ClubYearStatus {
+  PLANNED
+  RUNNING
+  CLOSED
+}
+
+enum YearProgramKind {
+  PROGRAM
+  MARKER // Vạch trên lịch: thi cuối kỳ, nghỉ Tết
+}
+
+enum YearProgramStatus {
+  PLANNED
+  DONE
+  CANCELLED
+}
+
+enum ReviewLevel {
+  HIGH
+  STEADY
+  LOW
+}
+
+// Năm học, khóa chính là năm bắt đầu nên `?year=2026` lọc thẳng. Chỉ một năm RUNNING ("club_years_one_running" trong migration).
+model ClubYear {
+  startYear Int            @id // 2026 là 2026-2027
+  status    ClubYearStatus @default(PLANNED)
+  isManual  Boolean        @default(false) // Năm cũ nhập tay
+  note      String?
+
+  // Trang Các năm trên web
+  tag        String?
+  headline   String?
+  highlights Json    @default("[]")
+
+  semester2StartsAt DateTime?
+  semester3StartsAt DateTime?
+  targetPrograms    Int?
+  targetVisits      Int?
+  targetMembers     Int?
+  targetPosts       Int?
+  advisors          String? // Chỉ là chữ, không tạo tài khoản
+  planDocumentId    String?
+  planDocument      Document? @relation(fields: [planDocumentId], references: [id], onDelete: SetNull)
+
+  manualStats Json? // Số gõ tay, nhận cả chữ như "hơn 500"
+  finalStats  Json? // Số đóng băng lúc khép
+  closedAt    DateTime?
+  lockedAt    DateTime? // null khi được mở lại
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  programs YearProgram[]
+  officers ClubYearOfficer[]
+  members  ClubYearMember[]
+  reports  SemesterReport[]
+  reviews  MemberReview[]
+  handover Handover?
+
+  @@index([planDocumentId])
+  @@map("club_years")
+}
+
+// Việc trong kế hoạch và chương trình của năm cũ. Buổi gắn vào đây thì tính theo năm của kế hoạch.
+model YearProgram {
+  id                 String            @id @default(cuid())
+  year               Int
+  clubYear           ClubYear          @relation(fields: [year], references: [startYear], onDelete: Restrict)
+  kind               YearProgramKind   @default(PROGRAM)
+  status             YearProgramStatus @default(PLANNED)
+  inPlan             Boolean           @default(true)
+  title              String
+  description        String?
+  month              DateTime          @db.Date // Ngày 1 của tháng, để xếp
+  dateLabel          String? // "09-10/2025" khi không nhớ ngày
+  ownerId            String?
+  owner              User?             @relation(fields: [ownerId], references: [id], onDelete: SetNull)
+  eventId            String?           @unique
+  event              Event?            @relation(fields: [eventId], references: [id], onDelete: SetNull)
+  projectId          String?
+  project            Project?          @relation(fields: [projectId], references: [id], onDelete: SetNull)
+  recruitmentRoundId String?
+  recruitmentRound   RecruitmentRound? @relation(fields: [recruitmentRoundId], references: [id], onDelete: SetNull)
+  attendeeText       String? // Chỉ khi không gắn sự kiện
+  rating             Decimal?          @db.Decimal(2, 1)
+  lesson             String?
+  copiedFromId       String?
+  copiedFrom         YearProgram?      @relation("YearProgramCopy", fields: [copiedFromId], references: [id], onDelete: SetNull)
+  copies             YearProgram[]     @relation("YearProgramCopy")
+  createdAt          DateTime          @default(now())
+  updatedAt          DateTime          @updatedAt
+
+  @@unique([year, copiedFromId]) // Bấm chép hai lần không ra hai dòng
+  @@index([year, month])
+  @@index([ownerId])
+  @@index([projectId])
+  @@index([recruitmentRoundId])
+  @@index([copiedFromId])
+  @@map("year_programs")
+}
+
+// Ai giữ vai gì ở một năm. Năm cũ có người chưa từng có tài khoản nên luôn chép tên.
+model ClubYearOfficer {
+  id           String          @id @default(cuid())
+  year         Int
+  clubYear     ClubYear        @relation(fields: [year], references: [startYear], onDelete: Restrict)
+  position     OfficerPosition
+  departmentId String?
+  department   Department?     @relation(fields: [departmentId], references: [id], onDelete: SetNull)
+  userId       String?
+  user         User?           @relation(fields: [userId], references: [id], onDelete: SetNull)
+  fullName     String
+  startsAt     DateTime?
+  endsAt       DateTime?
+
+  @@index([year])
+  @@index([departmentId])
+  @@index([userId])
+  @@map("club_year_officers")
+}
+
+model ClubYearMember {
+  year            Int
+  clubYear        ClubYear    @relation(fields: [year], references: [startYear], onDelete: Restrict)
+  userId          String
+  user            User        @relation(fields: [userId], references: [id], onDelete: Cascade)
+  departmentId    String?
+  department      Department? @relation(fields: [departmentId], references: [id], onDelete: SetNull)
+  stayConfirmedAt DateTime? // Đã chọn "Ở lại" lúc sang năm
+
+  @@id([year, userId])
+  @@index([userId])
+  @@index([departmentId])
+  @@map("club_year_members")
+}
+
+model SemesterReport {
+  id                  String    @id @default(cuid())
+  year                Int
+  clubYear            ClubYear  @relation(fields: [year], references: [startYear], onDelete: Restrict)
+  term                Int // 1, 2, 3; 0 là cả năm
+  fanpageFollowers    Int?
+  fanpagePosts        Int?
+  topPost             String?
+  strengths           String?
+  weaknesses          String?
+  proposals           String?
+  retentionText       String?
+  copiedText          String?
+  copiedAt            DateTime?
+  submittedDocumentId String?
+  submittedDocument   Document? @relation(fields: [submittedDocumentId], references: [id], onDelete: SetNull)
+  reviewsFinalizedAt  DateTime? // BOARD chốt đánh giá của kỳ
+  updatedAt           DateTime  @updatedAt
+
+  @@unique([year, term])
+  @@index([submittedDocumentId])
+  @@map("semester_reports")
+}
+
+// Mức đánh giá học kỳ; chưa có dòng nghĩa là chưa chọn. KHÔNG trả ra khu thành viên.
+model MemberReview {
+  id         String      @id @default(cuid())
+  year       Int
+  clubYear   ClubYear    @relation(fields: [year], references: [startYear], onDelete: Restrict)
+  term       Int
+  userId     String
+  user       User        @relation("ReviewedMember", fields: [userId], references: [id], onDelete: Cascade)
+  level      ReviewLevel
+  praise     String?
+  praised    Boolean     @default(false)
+  reviewerId String
+  reviewer   User        @relation("MemberReviewer", fields: [reviewerId], references: [id], onDelete: Restrict)
+  updatedAt  DateTime    @updatedAt
+
+  @@unique([year, term, userId])
+  @@index([userId])
+  @@index([reviewerId])
+  @@map("member_reviews")
+}
+
+enum HandoverStatus {
+  DRAFT
+  SCHEDULED
+  DONE
+}
+
+enum HandoverItemKind {
+  ROLE
+  TASK
+  ASSET
+}
+
+// Bàn giao cho năm mới, mỗi năm một lần
+model Handover {
+  id                 String         @id @default(cuid())
+  year               Int            @unique
+  clubYear           ClubYear       @relation(fields: [year], references: [startYear], onDelete: Restrict)
+  effectiveAt        DateTime
+  status             HandoverStatus @default(DRAFT)
+  minutesDocumentId  String? // Biên bản họp bầu
+  minutesDocument    Document?      @relation("HandoverMinutes", fields: [minutesDocumentId], references: [id], onDelete: SetNull)
+  proposalDocumentId String? // Tờ trình công nhận
+  proposalDocument   Document?      @relation("HandoverProposal", fields: [proposalDocumentId], references: [id], onDelete: SetNull)
+  decisionDocumentId String? // Quyết định công nhận
+  decisionDocument   Document?      @relation("HandoverDecision", fields: [decisionDocumentId], references: [id], onDelete: SetNull)
+  updatedAt          DateTime       @updatedAt
+
+  items HandoverItem[]
+
+  @@index([minutesDocumentId])
+  @@index([proposalDocumentId])
+  @@index([decisionDocumentId])
+  @@map("handovers")
+}
+
+model HandoverItem {
+  id             String           @id @default(cuid())
+  handoverId     String
+  handover       Handover         @relation(fields: [handoverId], references: [id], onDelete: Cascade)
+  kind           HandoverItemKind
+  title          String
+  role           Role?
+  position       OfficerPosition?
+  departmentId   String?
+  department     Department?      @relation(fields: [departmentId], references: [id], onDelete: SetNull)
+  refType        String? // PROJECT, ROUND, YEAR_PROGRAM, DATA_REQUEST, ASSET
+  refId          String?
+  fromUserId     String?
+  fromUser       User?            @relation("HandoverFrom", fields: [fromUserId], references: [id], onDelete: SetNull)
+  toUserId       String?
+  toUser         User?            @relation("HandoverTo", fields: [toUserId], references: [id], onDelete: SetNull)
+  note           String?
+  oldRemovedAt   DateTime? // Đã gỡ người cũ, đã đổi mật khẩu
+  acceptedAt     DateTime?
+  userRoleId     String? // Vai đã tạo, để không tạo hai lần
+  userRole       UserRole?        @relation(fields: [userRoleId], references: [id], onDelete: SetNull)
+  roleDecisionId String? // Quyết định chờ TECH_ADMIN khác thực hiện
+  roleDecision   RoleDecision?    @relation(fields: [roleDecisionId], references: [id], onDelete: SetNull)
+
+  @@unique([handoverId, refType, refId])
+  @@index([departmentId])
+  @@index([fromUserId])
+  @@index([toUserId])
+  @@index([userRoleId])
+  @@index([roleDecisionId])
+  @@map("handover_items")
+}
+
+// Đồ và tài khoản chung của CLB. KHÔNG lưu mật khẩu.
+model SharedAsset {
+  id         String    @id @default(cuid())
+  name       String    @unique
+  purpose    String?
+  address    String?
+  recovery   String? // Lấy lại bằng cách nào
+  holderId   String?
+  holder     User?     @relation("AssetHolder", fields: [holderId], references: [id], onDelete: SetNull)
+  backupId   String?
+  backup     User?     @relation("AssetBackup", fields: [backupId], references: [id], onDelete: SetNull)
+  expiresAt  DateTime?
+  archivedAt DateTime?
+  createdAt  DateTime  @default(now())
+  updatedAt  DateTime  @updatedAt
+
+  @@index([archivedAt, expiresAt])
+  @@index([holderId])
+  @@index([backupId])
+  @@map("shared_assets")
+}
+
+// MODELS — WEBSITE
+
+// Nháp và bản đang chạy của từng trang: home, about, join, settings
+model SitePage {
+  key         String    @id
+  draft       Json
+  live        Json?
+  publishedAt DateTime?
+  updatedAt   DateTime  @updatedAt
+
+  versions SitePageVersion[]
+
+  @@map("site_pages")
+}
+
+model SitePageVersion {
+  id            String   @id @default(cuid())
+  pageKey       String
+  page          SitePage @relation(fields: [pageKey], references: [key], onDelete: Restrict)
+  data          Json
+  note          String
+  publishedById String?
+  publishedBy   User?    @relation(fields: [publishedById], references: [id], onDelete: SetNull)
+  publishedAt   DateTime @default(now())
+
+  @@index([pageKey, publishedAt])
+  @@index([publishedById])
+  @@map("site_page_versions")
 }

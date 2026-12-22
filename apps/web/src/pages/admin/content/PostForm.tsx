@@ -1,9 +1,11 @@
 import { type ReactNode, useEffect } from 'react'
 
+import { FieldError } from '../../../components/FieldError'
 import { FileUpload } from '../../../components/FileUpload'
 import { inputClass, labelClass } from '../../../components/formClass'
 import type { Me, Role } from '../../../lib/auth.js'
 import { NEWS_CATEGORIES } from '../../../lib/content'
+import { uploadedImage } from '../../../lib/image'
 import { ROLE_LABEL } from '../members/members.types.js'
 import {
   AUDIENCE_LABEL,
@@ -14,20 +16,6 @@ import {
   SCOPE_LABEL,
   fileSrc,
 } from './postTypes.js'
-
-/** Lỗi 422 của một ô, lấy từ `fieldErrors(error)`. */
-function FieldMessages({ messages }: { messages?: string[] }) {
-  if (!messages?.length) return null
-  return (
-    <>
-      {messages.map((message) => (
-        <span key={message} className="font-body text-[15px] text-apc-red">
-          {message}
-        </span>
-      ))}
-    </>
-  )
-}
 
 const counterClass = 'self-end font-body text-[13px] font-bold text-muted'
 
@@ -125,7 +113,7 @@ export function PostForm({
             aria-invalid={!!fields.title}
             onChange={(event) => set('title')(event.target.value)}
           />
-          <FieldMessages messages={fields.title} />
+          <FieldError messages={fields.title} />
         </label>
 
         <label className={labelClass} htmlFor="post-summary">
@@ -144,7 +132,7 @@ export function PostForm({
           <span className={counterClass}>
             {values.summary.length}/500
           </span>
-          <FieldMessages messages={fields.summary} />
+          <FieldError messages={fields.summary} />
         </label>
 
         <label className={labelClass} htmlFor="post-content">
@@ -159,7 +147,7 @@ export function PostForm({
             aria-invalid={!!fields.content}
             onChange={(event) => set('content')(event.target.value)}
           />
-          <FieldMessages messages={fields.content} />
+          <FieldError messages={fields.content} />
           <span className="font-body text-[15px] text-muted">
             Văn bản thuần, xuống dòng được giữ nguyên khi hiển thị (tách đoạn bằng một dòng trống). Không hỗ trợ HTML.
           </span>
@@ -179,7 +167,7 @@ export function PostForm({
               onChange={(event) => set('metaTitle')(event.target.value)}
             />
             <span className={counterClass}>{values.metaTitle.length}/70</span>
-            <FieldMessages messages={fields.metaTitle} />
+            <FieldError messages={fields.metaTitle} />
           </label>
 
           <label className={labelClass} htmlFor="post-meta-description">
@@ -196,7 +184,7 @@ export function PostForm({
               onChange={(event) => set('metaDescription')(event.target.value)}
             />
             <span className={counterClass}>{values.metaDescription.length}/160</span>
-            <FieldMessages messages={fields.metaDescription} />
+            <FieldError messages={fields.metaDescription} />
           </label>
       </div>
       </div>
@@ -222,7 +210,7 @@ export function PostForm({
               ))}
               {extraCategory && <option value={values.category}>{values.category}</option>}
             </select>
-            <FieldMessages messages={fields.category} />
+            <FieldError messages={fields.category} />
           </label>
 
           <fieldset className="flex flex-col gap-2" disabled={disabled}>
@@ -245,7 +233,7 @@ export function PostForm({
                 </label>
               ))}
             </div>
-            <FieldMessages messages={fields.scope} />
+            <FieldError messages={fields.scope} />
             <span className="font-body text-[15px] text-muted">
               {board
                 ? 'Công khai: hiện ở /news sau khi công bố. Nội bộ: chỉ thành viên thấy trong portal.'
@@ -281,7 +269,7 @@ export function PostForm({
                 Quản lý ban chỉ được gửi thông báo cho ban mình.
               </span>
             )}
-            <FieldMessages messages={fields.audience} />
+            <FieldError messages={fields.audience} />
           </fieldset>
 
           {audience === 'DEPARTMENT' && (
@@ -303,7 +291,7 @@ export function PostForm({
                   </option>
                 ))}
               </select>
-              <FieldMessages messages={fields.audienceDepartmentId} />
+              <FieldError messages={fields.audienceDepartmentId} />
             </label>
           )}
 
@@ -329,7 +317,7 @@ export function PostForm({
               <span className="font-body text-[15px] text-muted">
                 MEMBER là mọi thành viên đã đăng nhập. Chọn ít nhất một vai trò.
               </span>
-              <FieldMessages messages={fields.audienceRoles} />
+              <FieldError messages={fields.audienceRoles} />
             </fieldset>
           )}
         </div>
@@ -340,8 +328,10 @@ export function PostForm({
         {thumbnail && (
           <div className="flex flex-wrap items-end gap-4">
             <img
-              src={thumbnail}
+              {...uploadedImage(thumbnail, '320px')}
               alt="Ảnh bìa hiện tại"
+              width={320}
+              height={180}
               className="aspect-[16/9] w-full max-w-[320px] rounded-md bg-soft object-cover"
             />
             {!disabled && (
@@ -362,7 +352,7 @@ export function PostForm({
             onUploaded={(id) => onChange({ thumbnailUrl: id })}
           />
         )}
-        <FieldMessages messages={fields.thumbnailUrl} />
+        <FieldError messages={fields.thumbnailUrl} />
       </div>
 
       </div>

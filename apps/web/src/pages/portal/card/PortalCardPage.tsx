@@ -145,7 +145,7 @@ export function PortalCardPage() {
                 <Button className={KEY_PRIMARY} disabled={downloading} onClick={() => void download()}>
                   {downloading ? 'Đang xuất ảnh…' : 'Tải thẻ về'}
                 </Button>
-                <Link className={buttonClass('outline', KEY_OUTLINE)} to="/portal/profile?edit=1">
+                <Link className={buttonClass('outline', KEY_OUTLINE)} to="/portal/profile/edit">
                   Đổi ảnh chân dung
                 </Link>
               </div>

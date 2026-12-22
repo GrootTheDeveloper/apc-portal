@@ -7,6 +7,7 @@ import { Seo } from '../../../components/Seo'
 import { useApi } from '../../../hooks/useApi'
 import type { NewsDetailItem } from '../../../lib/content'
 import { formatDate } from '../../../lib/format'
+import { uploadedImage } from '../../../lib/image'
 import { NotFound } from '../../NotFound'
 
 /** Trang chi tiết tin tức */
@@ -58,7 +59,7 @@ export function NewsDetailPage() {
                 {item.thumbnailUrl && (
                   <div data-rv className="photo mb-10 aspect-[16/9] bg-soft">
                     {/* Map fileId từ D2 thành URL public để hiển thị ảnh đúng */}
-                    <img alt="" className="h-full" src={`/api/public/files/${item.thumbnailUrl}`} />
+                    <img alt="" className="h-full" width={760} height={428} {...uploadedImage(`/api/public/files/${item.thumbnailUrl}`, '(min-width: 800px) 760px, 100vw')} />
                   </div>
                 )}
                 {/* Tách đoạn theo dòng trống, giữ xuống dòng trong đoạn */}

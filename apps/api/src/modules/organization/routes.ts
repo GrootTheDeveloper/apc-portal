@@ -16,7 +16,7 @@ import {
 
 export const organizationRoutes: FastifyPluginAsync = async (app) => {
   // Public route: GET /public/home
-  app.get('/public/home', () => getPublicHome())
+  app.get('/public/home', { config: { rateLimit: { max: 120, timeWindow: '1 minute' } } }, () => getPublicHome())
 
   // Admin routes: Chỉ vai trò BOARD (PAGE-MGT-ORG-01 đến 05, FLOW-24)
   app.register(async (admin) => {

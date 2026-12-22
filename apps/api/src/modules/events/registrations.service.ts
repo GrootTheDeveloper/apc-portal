@@ -78,7 +78,7 @@ export async function listEventRegistrations(eventId: string, rawInput: unknown)
   if (!event) throw notFound('Không tìm thấy sự kiện.')
 
   const where = registrationsWhere(eventId, query)
-  const [items, total] = await db.$transaction([
+  const [items, total, attendance] = await db.$transaction([
     db.eventRegistration.findMany({
       where,
       orderBy: [{ registeredAt: 'asc' }, { id: 'asc' }],
@@ -86,8 +86,17 @@ export async function listEventRegistrations(eventId: string, rawInput: unknown)
       ...pageArgs(query),
     }),
     db.eventRegistration.count({ where }),
+    // Tiến độ điểm danh của cả buổi, không theo trang hay từ khóa đang xem.
+    db.eventRegistration.groupBy({
+      by: ['attendanceStatus'],
+      where: { eventId, status: 'REGISTERED' },
+      orderBy: { attendanceStatus: 'asc' },
+      _count: { _all: true },
+    }),
   ])
-  return toPage(items.map(toRegistrationItem), total, query)
+  const attendanceCounts = { NOT_MARKED: 0, PRESENT: 0, EXCUSED: 0, ABSENT: 0 }
+  for (const row of attendance) attendanceCounts[row.attendanceStatus] = (row._count as { _all: number })._all
+  return { ...toPage(items.map(toRegistrationItem), total, query), attendanceCounts }
 }
 
 /** Nhãn tiếng Việt của trạng thái điểm danh cho cột CSV (EVT-13). */

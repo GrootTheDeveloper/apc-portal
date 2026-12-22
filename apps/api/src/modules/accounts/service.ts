@@ -10,7 +10,7 @@ import { hashPassword } from '../../lib/password.js'
 import { AUDIT_ACTIONS, audit, AuditCategory, type AuditRequestLike, AuditResult } from '../audit/service.js'
 import { fieldError } from '../auth/password-policy.js'
 import { type AuthUser, hasRole } from '../auth/rbac.js'
-import { SESSION_IDLE_MS } from '../auth/session.js'
+import { SESSION_IDLE_MS, SESSION_MAX_MS } from '../auth/session.js'
 import { assertPrivilegedMinimum } from './privileged.js'
 
 export { assertPrivilegedMinimum } from './privileged.js'
@@ -112,6 +112,7 @@ export async function createAccount(tx: Tx, actor: AuditRequestLike, input: Crea
       fullName: data.fullName,
       departmentId: data.departmentId ?? null,
       status: 'PENDING_ACTIVATION',
+      onboarding: { steps: [] }, // Có giá trị này thì Bảng tin hiện thẻ Vài bước bắt đầu
       ...(await temporaryPasswordFields(temporaryPassword, now)),
     },
     select: { id: true, username: true },
@@ -320,6 +321,7 @@ export async function revokeSessionsFromAdmin(actor: Actor, userId: string, inpu
 const activeSessionWhere = (now: Date) => ({
   revokedAt: null,
   lastActiveAt: { gt: new Date(now.getTime() - SESSION_IDLE_MS) },
+  createdAt: { gt: new Date(now.getTime() - SESSION_MAX_MS) },
 })
 
 export async function listAccounts(viewer: AuthUser, query: unknown, now = new Date()) {

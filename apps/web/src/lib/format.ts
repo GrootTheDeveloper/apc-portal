@@ -41,6 +41,17 @@ export const formatDateTime = (value: string | Date) => dateTimeFormat.format(ne
 /** "2026-09-27T17:30:00Z" → "00:30" */
 export const formatTime = (value: string | Date) => timeFormat.format(new Date(value))
 
+const WEEKDAYS = ['Chủ Nhật', 'Thứ Hai', 'Thứ Ba', 'Thứ Tư', 'Thứ Năm', 'Thứ Sáu', 'Thứ Bảy']
+
+/** "2026-12-25T12:00:00Z" → "25/12" */
+export const formatDayMonth = (value: string | Date) => formatDate(value).slice(0, 5)
+
+/** "2026-12-25T12:00:00Z" → "Thứ Sáu 25/12" */
+export function formatWeekday(value: string | Date) {
+  const { year, month, day } = vnParts(value)
+  return `${WEEKDAYS[new Date(Date.UTC(year, month - 1, day)).getUTCDay()]} ${formatDayMonth(value)}`
+}
+
 export type VnParts = { year: number; month: number; day: number; hour: number; minute: number }
 
 /** Ngày giờ theo lịch Việt Nam dạng số, dùng khi cần so sánh ngày hoặc xếp vào lịch tháng. */

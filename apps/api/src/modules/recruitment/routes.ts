@@ -246,27 +246,9 @@ export function recruitmentRoutes(config: AppConfig, deps?: { storage?: FileStor
     },
   )
 
-  app.get(
-    '/admin/recruitment/rounds/:id/applications/:applicationId/suggest-username',
-    { preHandler: [requireAuth, requireRole('BOARD')] },
-    async (request) => {
-      const { id, applicationId } = request.params as { id: string; applicationId: string }
-      return suggestApplicationUsername(id, applicationId)
-    },
-  )
-
   // Chuyển ứng viên thành thành viên: Chỉ BOARD
   app.post(
     '/admin/recruitment/:id/applications/:applicationId/convert',
-    { preHandler: [requireAuth, requireRole('BOARD')] },
-    async (request) => {
-      const { id, applicationId } = request.params as { id: string; applicationId: string }
-      return convertApplicationToMember(request, id, applicationId, request.body)
-    },
-  )
-
-  app.post(
-    '/admin/recruitment/rounds/:id/applications/:applicationId/convert',
     { preHandler: [requireAuth, requireRole('BOARD')] },
     async (request) => {
       const { id, applicationId } = request.params as { id: string; applicationId: string }

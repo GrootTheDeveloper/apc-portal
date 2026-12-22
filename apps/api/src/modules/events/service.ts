@@ -1,18 +1,19 @@
-import { randomUUID } from 'node:crypto'
-
 import type { FastifyBaseLogger, FastifyRequest } from 'fastify'
-import type { EventStatus, Prisma, PrismaClient } from '../../db/generated/client.js'
+import { type EventPaperKind, type EventStatus, Prisma, type PrismaClient } from '../../db/generated/client.js'
 import { z } from 'zod'
 
 import { db } from '../../db/client.js'
+import { schoolYearRange } from '../../lib/clubYear.js'
 import { AppError, conflict, forbidden, notFound } from '../../lib/errors.js'
-import { publicCode, slugify } from '../../lib/ids.js'
+import { buildUniqueSlug, publicCode, slugify } from '../../lib/ids.js'
 import { pageArgs, pageQuery, toPage } from '../../lib/pagination.js'
 import { formatVnDateTime } from '../../lib/vnTime.js'
 import { AUDIT_ACTIONS, audit, type AuditActionName, AuditCategory, AuditResult } from '../audit/service.js'
 import { canAccessDepartment, currentUser, departmentScope, hasRole, type AuthUser } from '../auth/rbac.js'
-import { hasActiveConsent, recordConsent } from '../consent/service.js'
+import { consentedSubjects, recordConsent } from '../consent/service.js'
 import { enqueueEmail } from '../email/service.js'
+import { notify } from '../notices/notify.js'
+import { QuestionsArraySchema } from '../recruitment/validation.js'
 
 // ─── SCHEMA VALIDATION ───────────────────────────────────────────────────────
 
@@ -62,8 +63,15 @@ export const eventListSelect = {
   onlineUrl: true,
 } as const
 
+/**
+ * Đổi link họp thành `isOnline`: link chỉ trả cho người đã có chỗ, người khác chỉ cần biết buổi diễn ra trực tuyến.
+ */
+export function hideOnlineUrl<T extends { onlineUrl: string | null }>({ onlineUrl, ...event }: T) {
+  return { ...event, isOnline: onlineUrl !== null }
+}
+
 /** Trang chi tiết thêm mô tả, ban tổ chức, thời gian đăng ký, sức chứa, cho phép khách đăng ký, lý do hủy. */
-const eventDetailSelect: Prisma.EventSelect = {
+const eventDetailSelect = {
   ...eventListSelect,
   id: true,
   description: true,
@@ -146,6 +154,15 @@ async function listEventsUpcomingFirst<S extends Prisma.EventSelect>(
     },
   ]
 
+  return pageOfGroups(query, groups, select)
+}
+
+/** Một trang của nhiều nhóm nối tiếp nhau, mỗi nhóm xếp theo giờ bắt đầu theo chiều riêng. */
+async function pageOfGroups<S extends Prisma.EventSelect>(
+  query: Pick<EventPageQuery, 'page' | 'pageSize'>,
+  groups: { where: Prisma.EventWhereInput; direction: 'asc' | 'desc' }[],
+  select: S,
+) {
   // Đếm và lấy dòng PHẢI thấy cùng một ảnh chụp dữ liệu: cửa sổ từng nhóm trên trang tính theo số
   // đếm, nên chèn/xóa sự kiện xen vào giữa lúc đếm và lúc lấy (test chạy song song, hoặc người
   // dùng tạo sự kiện thật) làm cửa sổ lệch và ÂM THẦM RƠI sự kiện khỏi trang. RepeatableRead chốt
@@ -185,7 +202,8 @@ export async function listPublicEvents(rawQuery: unknown) {
   const query = eventListQuery.parse(rawQuery)
 
   // Lịch tháng: mọi sự kiện bắt đầu trong tháng (theo ngày Việt Nam), xếp theo giờ bắt đầu.
-  if (query.month) return listEventsInMonth(query, query.month, publicVisible, eventListSelect)
+  const visitorPage = <T extends { items: { onlineUrl: string | null }[] }>(page: T) => ({ ...page, items: page.items.map(hideOnlineUrl) })
+  if (query.month) return visitorPage(await listEventsInMonth(query, query.month, publicVisible, eventListSelect))
 
   // Khối trang chủ: chỉ sự kiện còn sắp diễn ra (FLOW-01), gần nhất trước.
   if (query.upcoming) {
@@ -199,10 +217,10 @@ export async function listPublicEvents(rawQuery: unknown) {
       db.event.findMany({ where, orderBy: [{ startAt: 'asc' }, { id: 'asc' }], select: eventListSelect, ...pageArgs(query) }),
       db.event.count({ where }),
     ])
-    return toPage(items, total, query)
+    return visitorPage(toPage(items, total, query))
   }
 
-  return listEventsUpcomingFirst(query, publicVisible, eventListSelect)
+  return visitorPage(await listEventsUpcomingFirst(query, publicVisible, eventListSelect))
 }
 
 // ─── CHI TIẾT ────────────────────────────────────────────────────────────────
@@ -212,7 +230,7 @@ export async function getPublicEventBySlug(slug: string) {
   const event = await db.event.findFirst({ where: { slug, ...publicVisible }, select: eventDetailSelect })
   if (!event) throw notFound('Không tìm thấy sự kiện hoặc sự kiện không còn công khai.')
   const { department, ...rest } = event
-  return { ...rest, departmentName: department?.name ?? null }
+  return { ...hideOnlineUrl(rest), departmentName: department?.name ?? null }
 }
 
 // ─── ĐĂNG KÝ CỦA KHÁCH (E3) ─────────────────────────────────────────────────
@@ -251,6 +269,7 @@ export const registrationLookupInput = z.object({
 /** Khung thời gian đăng ký cần kiểm tra trên sự kiện (BR-08). */
 type RegistrationWindow = {
   status: EventStatus
+  postponedAt: Date | null
   allowGuestRegistration: boolean
   registrationOpensAt: Date | null
   registrationClosesAt: Date | null
@@ -266,6 +285,7 @@ type RegistrationWindow = {
 function ensureEventOpenForRegistration(event: RegistrationWindow, now = new Date()) {
   if (event.status === 'CANCELLED') throw conflict('Sự kiện đã bị hủy, không nhận đăng ký.')
   if (event.status !== 'PUBLISHED') throw conflict('Sự kiện đã kết thúc, không nhận đăng ký.')
+  if (event.postponedAt) throw conflict('Buổi này đang tạm hoãn. Khi có ngày mới, tụi mình sẽ nhận đăng ký lại nhé.')
   if (event.registrationOpensAt && now < event.registrationOpensAt) {
     throw conflict(`Sự kiện chưa mở đăng ký. Nhận đăng ký từ ${formatVnDateTime(event.registrationOpensAt)}.`)
   }
@@ -285,6 +305,7 @@ function ensureEventAcceptsGuests(event: RegistrationWindow, now = new Date()) {
 
 const eventWindowSelect = {
   status: true,
+  postponedAt: true,
   allowGuestRegistration: true,
   registrationOpensAt: true,
   registrationClosesAt: true,
@@ -405,7 +426,9 @@ type GuestSummaryRow = Prisma.EventRegistrationGetPayload<{ select: typeof guest
 function toGuestSummary(registration: GuestSummaryRow) {
   const { event, ...registrationInfo } = registration
   const { department, ...eventInfo } = event
-  return { ...registrationInfo, event: { ...eventInfo, departmentName: department?.name ?? null } }
+  // Đã hủy chỗ thì không còn thấy link họp.
+  const onlineUrl = registration.status === 'REGISTERED' ? eventInfo.onlineUrl : null
+  return { ...registrationInfo, event: { ...eventInfo, onlineUrl, departmentName: department?.name ?? null } }
 }
 
 /** Tra cứu đăng ký của khách (PAGE-PUB-08): trả kèm registrationClosesAt để web ẩn nút hủy khi hết hạn. */
@@ -493,7 +516,7 @@ export const PORTAL_EVENT_NOT_FOUND_MESSAGE = 'Không tìm thấy sự kiện ho
  * không tồn tại. `user.departmentId` là ban của thành viên (RP-01); BOARD không thuộc ban nào nên không
  * thấy sự kiện nội bộ ban khác ở portal — muốn quản lý thì dùng trang quản trị.
  */
-function memberVisibleWhere(user: AuthUser): Prisma.EventWhereInput {
+export function memberVisibleWhere(user: AuthUser): Prisma.EventWhereInput {
   return {
     status: { in: ['PUBLISHED', 'CANCELLED', 'ENDED'] },
     OR: [
@@ -530,7 +553,7 @@ type PortalEventListRow = Prisma.EventGetPayload<{ select: ReturnType<typeof por
 function toPortalEventListItem(row: PortalEventListRow) {
   const { department, registrations, ...event } = row
   return {
-    ...event,
+    ...hideOnlineUrl(event),
     departmentName: department?.name ?? null,
     myRegistrationStatus: registrations[0]?.status ?? null,
   }
@@ -576,15 +599,21 @@ function portalEventDetailSelect(userId: string) {
   } satisfies Prisma.EventSelect
 }
 
+/** Buổi nội bộ không ghi số chỗ: ai trong ban hay trong CLB cũng tới được, khỏi giữ chỗ. */
+export const needsNoSeat = (event: { audience: string; capacity: number | null }) => event.audience !== 'PUBLIC' && event.capacity === null
+
 type PortalEventDetailRow = Prisma.EventGetPayload<{ select: ReturnType<typeof portalEventDetailSelect> }>
 
 function toPortalEventDetail(event: PortalEventDetailRow) {
   const { department, registrations, _count, ...rest } = event
+  const mine = registrations[0] ?? null
   return {
-    ...rest,
+    ...hideOnlineUrl(rest),
+    // Buổi khỏi giữ chỗ thì cả ban, cả CLB đều có chỗ nên ai xem được cũng thấy link.
+    onlineUrl: mine?.status === 'REGISTERED' || needsNoSeat(rest) ? rest.onlineUrl : null,
     departmentName: department?.name ?? null,
     registeredCount: _count.registrations,
-    myRegistration: registrations[0] ?? null,
+    myRegistration: mine,
   }
 }
 
@@ -607,20 +636,17 @@ async function friendlyAttendees(eventId: string, viewerId: string) {
       userId: { not: viewerId },
       user: { memberStatus: { not: 'LEFT' }, status: { not: 'INACTIVE' } },
     },
-    orderBy: { registeredAt: 'asc' },
+    orderBy: [{ registeredAt: 'asc' }, { id: 'asc' }],
     take: 60, // ponytail: chỉ xét 60 người đăng ký đầu; đủ cho nhóm 3 người, tăng nếu phần lớn không đồng ý
     select: { user: { select: { id: true, fullName: true, avatarUrl: true } } },
   })
-  const result: { id: string; fullName: string; avatarUrl: string | null }[] = []
-  for (const { user } of rows) {
-    if (!user) continue
-    const key = (purpose: 'PUBLIC_NAME' | 'PUBLIC_PHOTO') => ({ subjectType: 'USER', subjectId: user.id, purpose }) as const
-    if (!(await hasActiveConsent(key('PUBLIC_NAME')))) continue
-    const photo = user.avatarUrl && (await hasActiveConsent(key('PUBLIC_PHOTO')))
-    result.push({ id: user.id, fullName: user.fullName, avatarUrl: photo ? user.avatarUrl : null })
-    if (result.length === 3) break
-  }
-  return result
+  const people = rows.flatMap(({ user }) => user ?? [])
+  const userIds = people.map((user) => user.id)
+  const [named, pictured] = await Promise.all([consentedSubjects('PUBLIC_NAME', userIds), consentedSubjects('PUBLIC_PHOTO', userIds)])
+  return people
+    .filter((user) => named.has(user.id))
+    .slice(0, 3)
+    .map((user) => ({ ...user, avatarUrl: pictured.has(user.id) ? user.avatarUrl : null }))
 }
 
 /** Kết quả đăng ký của thành viên: `alreadyRegistered` để web hiện đúng trạng thái đã có mà không tạo lượt mới (FLOW-14). */
@@ -793,7 +819,8 @@ export async function cancelMemberRegistration(request: FastifyRequest, eventId:
  */
 export async function endPastEvents(log: FastifyBaseLogger) {
   const result = await db.event.updateMany({
-    where: { status: 'PUBLISHED', endAt: { lt: new Date() } },
+    // Buổi đang hoãn chưa diễn ra, chờ đặt ngày mới.
+    where: { status: 'PUBLISHED', postponedAt: null, endAt: { lt: new Date() } },
     data: { status: 'ENDED' },
   })
 
@@ -818,7 +845,7 @@ export async function endPastEvents(log: FastifyBaseLogger) {
 
 // Dữ liệu phụ thuộc database mà sai (sức chứa, ban đã lưu trữ…): vẫn trả 422 dạng
 // { error: 'validation', message } như lỗi Zod (docs/03 mục 14, FLOW-15 bước 3).
-const invalidInput = (message: string) => new AppError(422, 'validation', message)
+export const invalidInput = (message: string) => new AppError(422, 'validation', message)
 
 /**
  * Chuỗi thời gian ISO 8601 **kèm múi giờ** (Z hoặc ±hh:mm), đổi thành Date. Thay cho `z.coerce.date()`
@@ -839,6 +866,32 @@ const coverImageUrl = z
   .trim()
   .regex(/^\/api\/public\/files\/[A-Za-z0-9]+$/, 'Ảnh bìa phải là tệp đã tải lên của CLB (/api/public/files/<mã tệp>).')
 
+/** Ô chữ không bắt buộc: để trống thì lưu null. */
+const optionalText = (max: number) =>
+  z
+    .string()
+    .trim()
+    .max(max)
+    .nullish()
+    .transform((value) => (value === '' ? null : value))
+
+/** FLOW-18: chỉ nhận link http/https. */
+const httpUrl = (message: string) =>
+  z
+    .string()
+    .trim()
+    .max(2000)
+    .regex(/^https?:\/\/\S+$/, message)
+    .nullish()
+
+/** Đơn vị đồng hành in trên trang của buổi. */
+const partnerSchema = z.object({
+  name: z.string().trim().min(1, 'Bạn điền tên đơn vị giúp tụi mình nhé.').max(100),
+  contribution: optionalText(200),
+  url: httpUrl('Link của đơn vị cần bắt đầu bằng http:// hoặc https://.'),
+  logoUrl: coverImageUrl.nullish(),
+})
+
 /**
  * Các trường nội dung quản lý sửa được (EVT-02, EVT-03) — không có trường trạng thái.
  * Kiểm chéo thời gian gắn ở `eventCreateSchema`, dùng chung cho tạo và cho sửa (trên dữ liệu đã gộp).
@@ -850,13 +903,7 @@ const eventBaseSchema = z.object({
   audience: z.enum(['PUBLIC', 'CLUB', 'DEPARTMENT']),
   coverImageUrl: coverImageUrl.nullish(),
   location: z.string().trim().max(200).nullish(),
-  // FLOW-18: chỉ nhận link http/https
-  onlineUrl: z
-    .string()
-    .trim()
-    .max(2000)
-    .regex(/^https?:\/\/\S+$/, 'Link trực tuyến phải là địa chỉ http/https.')
-    .nullish(),
+  onlineUrl: httpUrl('Link trực tuyến phải là địa chỉ http/https.'),
   contactPoint: z.string().trim().max(200).nullish(),
   departmentId: z.string().min(1).nullish(), // ban QUẢN LÝ sự kiện, không phải đối tượng tham gia (EVT-02)
   startAt: isoDateTime,
@@ -866,7 +913,29 @@ const eventBaseSchema = z.object({
   // null = không giới hạn; chặn trần vô lý (số 2 tỷ khiến đếm chỗ và UI thất thường)
   capacity: z.number().int().min(1).max(1_000_000).nullish(),
   allowGuestRegistration: z.boolean(),
+
+  summary: optionalText(300),
+  agenda: z.array(z.string().trim().min(1).max(200)).max(20).optional(),
+  speaker: optionalText(200),
+  speakerNote: optionalText(500),
+  arriveAt: isoDateTime.nullish(),
+  bringNote: optionalText(300),
+  mapUrl: httpUrl('Link bản đồ cần bắt đầu bằng http:// hoặc https://.'),
+  groupUrl: httpUrl('Link nhóm cần bắt đầu bằng http:// hoặc https://.'),
+  partner: partnerSchema.nullish(),
+  seriesName: optionalText(100),
+  questions: QuestionsArraySchema.optional(),
+  surveyEnabled: z.boolean().optional(),
+  guestCertificate: z.boolean().optional(),
+
+  // Cuộc thi: startAt, endAt là chung kết
+  qualifierStartAt: isoDateTime.nullish(),
+  qualifierEndAt: isoDateTime.nullish(),
+  teamSize: z.number().int().min(2, 'Mỗi đội cần từ 2 bạn trở lên.').max(10, 'Mỗi đội tối đa 10 bạn.').nullish(),
+  rulesFileId: z.string().min(1).max(64).nullish(),
 })
+
+const DATE_FIELDS = ['startAt', 'endAt', 'registrationOpensAt', 'registrationClosesAt', 'arriveAt', 'qualifierStartAt', 'qualifierEndAt'] as const
 
 export const eventCreateSchema = eventBaseSchema
   .extend({
@@ -876,8 +945,7 @@ export const eventCreateSchema = eventBaseSchema
   .superRefine((data, ctx) => {
     // Zod 4 vẫn chạy superRefine với dữ liệu thô khi một trường thời gian sai định dạng (lỗi định dạng
     // đã được báo ở từng trường): bỏ qua kiểm chéo trong lượt đó, không `.getTime()` trên chuỗi.
-    const dates = [data.startAt, data.endAt, data.registrationOpensAt, data.registrationClosesAt]
-    if (!dates.every((value) => value === null || value === undefined || value instanceof Date)) return
+    if (!DATE_FIELDS.map((field) => data[field]).every((value) => value === null || value === undefined || value instanceof Date)) return
     if (data.endAt.getTime() <= data.startAt.getTime()) {
       ctx.addIssue({ code: 'custom', path: ['endAt'], message: 'Thời gian kết thúc phải sau thời gian bắt đầu.' })
     }
@@ -891,6 +959,18 @@ export const eventCreateSchema = eventBaseSchema
     if (data.registrationClosesAt && data.registrationClosesAt.getTime() > data.endAt.getTime()) {
       ctx.addIssue({ code: 'custom', path: ['registrationClosesAt'], message: 'Thời gian đóng đăng ký không được sau thời gian kết thúc sự kiện.' })
     }
+    if (data.arriveAt && data.arriveAt > data.startAt) {
+      ctx.addIssue({ code: 'custom', path: ['arriveAt'], message: 'Giờ có mặt cần trước hoặc đúng giờ bắt đầu.' })
+    }
+    if (!data.qualifierStartAt !== !data.qualifierEndAt) {
+      ctx.addIssue({ code: 'custom', path: [data.qualifierStartAt ? 'qualifierEndAt' : 'qualifierStartAt'], message: 'Vòng sơ loại cần đủ giờ bắt đầu và giờ kết thúc.' })
+    } else if (data.qualifierStartAt && data.qualifierEndAt) {
+      if (data.qualifierEndAt <= data.qualifierStartAt) {
+        ctx.addIssue({ code: 'custom', path: ['qualifierEndAt'], message: 'Giờ kết thúc sơ loại cần sau giờ bắt đầu.' })
+      } else if (data.qualifierEndAt > data.startAt) {
+        ctx.addIssue({ code: 'custom', path: ['qualifierEndAt'], message: 'Vòng sơ loại cần xong trước khi chung kết bắt đầu.' })
+      }
+    }
     if (data.audience !== 'PUBLIC' && data.allowGuestRegistration) {
       // EVT-02: cho phép khách chỉ áp dụng khi sự kiện công khai
       ctx.addIssue({ code: 'custom', path: ['allowGuestRegistration'], message: 'Chỉ sự kiện công khai (PUBLIC) mới được cho phép khách đăng ký.' })
@@ -898,7 +978,10 @@ export const eventCreateSchema = eventBaseSchema
   })
 
 /** PATCH: kiểm từng trường; kiểm chéo thời gian làm sau khi gộp với dữ liệu hiện có trong `updateEvent`. */
-export const eventUpdateSchema = eventBaseSchema.partial()
+export const eventUpdateSchema = eventBaseSchema.partial().extend({
+  /** bản đang mở trên màn hình; người khác đã lưu bản mới hơn thì 409 thay vì ghi đè */
+  updatedAt: isoDateTime.optional(),
+})
 
 export const cancelEventSchema = z.object({
   // EVT-09: hủy bắt buộc lý do, hiển thị trên trang công khai
@@ -909,10 +992,17 @@ export const adminEventListQuery = pageQuery.extend({
   status: z.enum(['DRAFT', 'PUBLISHED', 'CANCELLED', 'ENDED', 'ARCHIVED']).optional(),
   audience: z.enum(['PUBLIC', 'CLUB', 'DEPARTMENT']).optional(),
   departmentId: z.string().min(1).optional(),
+  type: z.string().trim().min(1).max(50).optional(),
+  /** bốn mục của trang danh sách; buổi đã công bố mà qua giờ kết thúc thì tính là đã xong, trừ khi đang hoãn */
+  view: z.enum(['upcoming', 'draft', 'done', 'cancelled', 'archived']).optional(),
+  /** tìm theo tên sự kiện */
+  q: z.string().trim().max(100).optional(),
+  /** năm học: 2026 là 2026-2027 */
+  year: z.coerce.number().int().min(2000).max(2100).optional(),
 })
 
 /** Trường trả ra cho trang quản trị: đủ thông tin quản lý + số đăng ký còn hiệu lực (FLOW-15 cần để hộp xác nhận). */
-const adminEventSelect = {
+export const adminEventSelect = {
   id: true,
   title: true,
   slug: true,
@@ -935,6 +1025,29 @@ const adminEventSelect = {
   capacity: true,
   allowGuestRegistration: true,
   cancelReason: true,
+  summary: true,
+  agenda: true,
+  speaker: true,
+  speakerNote: true,
+  arriveAt: true,
+  bringNote: true,
+  mapUrl: true,
+  groupUrl: true,
+  partner: true,
+  seriesName: true,
+  questions: true,
+  surveyEnabled: true,
+  guestCertificate: true,
+  publishRequestedAt: true,
+  postponedAt: true,
+  postponeReason: true,
+  cancelledAt: true,
+  previousStartAt: true,
+  noticeAt: true,
+  qualifierStartAt: true,
+  qualifierEndAt: true,
+  teamSize: true,
+  rulesFile: { select: { id: true, originalName: true } },
   // Chốt điểm danh (E6): web khóa ô sửa và hiện người chốt theo hai trường này
   attendanceFinalizedAt: true,
   attendanceFinalizedBy: { select: { id: true, fullName: true } },
@@ -945,10 +1058,39 @@ const adminEventSelect = {
 
 type AdminEventRow = Prisma.EventGetPayload<{ select: typeof adminEventSelect }>
 
-function toAdminEvent(event: AdminEventRow) {
+export function toAdminEvent(event: AdminEventRow) {
   const { _count, ...rest } = event
   return { ...rest, registeredCount: _count.registrations }
 }
+
+/** Trường của một dòng ở trang danh sách, không kéo mô tả và câu hỏi. */
+const adminEventRowSelect = {
+  id: true,
+  title: true,
+  eventType: true,
+  status: true,
+  audience: true,
+  departmentId: true,
+  department: { select: { id: true, name: true } },
+  location: true,
+  onlineUrl: true,
+  startAt: true,
+  endAt: true,
+  registrationOpensAt: true,
+  registrationClosesAt: true,
+  capacity: true,
+  cancelReason: true,
+  cancelledAt: true,
+  postponedAt: true,
+  publishRequestedAt: true,
+  qualifierStartAt: true,
+  attendanceFinalizedAt: true,
+  papers: { select: { kind: true, status: true } },
+  _count: { select: { registrations: { where: { status: 'REGISTERED' } } } },
+} satisfies Prisma.EventSelect
+
+/** Giấy phải có với trường; buổi nội bộ thì không cần. */
+const REQUIRED_PAPERS: EventPaperKind[] = ['PLAN', 'PROPOSAL', 'REPORT']
 
 /** Các ban người gọi đang quản lý (dòng DEPARTMENT_MANAGER trong user_roles, đã lọc ACTIVE ở loadAuthUser). */
 function managedDepartmentIds(user: AuthUser): string[] {
@@ -958,7 +1100,7 @@ function managedDepartmentIds(user: AuthUser): string[] {
 }
 
 /** Ban đã lưu trữ không nhận sự kiện mới (ORG-06); ban phải tồn tại. */
-async function assertDepartmentAcceptsEvents(tx: Prisma.TransactionClient | PrismaClient, departmentId: string) {
+export async function assertDepartmentAcceptsEvents(tx: Prisma.TransactionClient | PrismaClient, departmentId: string) {
   const department = await tx.department.findUnique({ where: { id: departmentId }, select: { status: true } })
   if (!department) throw invalidInput('Ban quản lý không tồn tại.')
   if (department.status === 'ARCHIVED') throw invalidInput('Ban đã lưu trữ, không nhận sự kiện mới.')
@@ -971,14 +1113,11 @@ async function assertDepartmentAcceptsEvents(tx: Prisma.TransactionClient | Pris
 const RESERVED_SLUGS = ['registration-lookup']
 
 /** Slug từ tiêu đề; trùng hoặc trùng trang tĩnh của web thì thêm hậu tố ngẫu nhiên (lib/ids.ts). */
-async function uniqueSlug(title: string) {
-  const base = slugify(title) || 'su-kien'
-  for (let attempt = 0; attempt < 5; attempt++) {
-    const candidate = attempt === 0 ? base : `${base}-${randomUUID().slice(0, 6)}`
-    const existing = await db.event.findUnique({ where: { slug: candidate }, select: { id: true } })
-    if (!existing && !RESERVED_SLUGS.includes(candidate)) return candidate
-  }
-  throw conflict('Tiêu đề trùng với quá nhiều sự kiện, hãy đặt tên khác.')
+export function uniqueSlug(title: string, client: Prisma.TransactionClient | PrismaClient = db) {
+  return buildUniqueSlug(
+    slugify(title) || 'su-kien',
+    async (candidate) => RESERVED_SLUGS.includes(candidate) || (await client.event.count({ where: { slug: candidate } })) > 0,
+  )
 }
 
 // ─── QUẢN TRỊ: ĐỌC ──────────────────────────────────────────────────────────
@@ -992,27 +1131,88 @@ async function uniqueSlug(title: string) {
 export async function listAdminEvents(request: FastifyRequest, rawQuery: unknown) {
   const user = currentUser(request)
   const query = adminEventListQuery.parse(rawQuery)
-  const where: Prisma.EventWhereInput = {
+  const year = query.year === undefined ? undefined : schoolYearRange(query.year)
+  const filter: Prisma.EventWhereInput = {
     AND: [
       departmentScope(user),
-      ...(query.status ? [{ status: query.status }] : []),
       ...(query.audience ? [{ audience: query.audience }] : []),
       ...(query.departmentId ? [{ departmentId: query.departmentId }] : []),
+      ...(query.type ? [{ eventType: query.type }] : []),
+      ...(query.q ? [{ title: { contains: query.q, mode: 'insensitive' as const } }] : []),
+      ...(year ? [{ startAt: { gte: year.from, lt: year.to } }] : []),
     ],
   }
-  const [items, total] = await db.$transaction([
-    db.event.findMany({ where, orderBy: [{ createdAt: 'desc' }, { id: 'desc' }], select: adminEventSelect, ...pageArgs(query) }),
-    db.event.count({ where }),
+  const now = new Date()
+  const upcoming: Prisma.EventWhereInput = { status: 'PUBLISHED', OR: [{ endAt: { gte: now } }, { postponedAt: { not: null } }] }
+  const views = {
+    upcoming,
+    draft: { status: 'DRAFT' },
+    done: { OR: [{ status: 'ENDED' }, { status: 'PUBLISHED', endAt: { lt: now }, postponedAt: null }] },
+    cancelled: { status: 'CANCELLED' },
+    archived: { status: 'ARCHIVED' },
+  } satisfies Record<string, Prisma.EventWhereInput>
+  const where: Prisma.EventWhereInput = {
+    AND: [filter, ...(query.status ? [{ status: query.status }] : []), ...(query.view ? [views[query.view]] : [])],
+  }
+  // Sắp tới (kể cả đang diễn ra) lên trước, gần nhất ở trên; đã qua xuống sau, mới nhất ở trên.
+  const [result, groups, upcomingCount, members] = await Promise.all([
+    pageOfGroups(
+      query,
+      [
+        { where: { AND: [where, { endAt: { gte: now } }] }, direction: 'asc' },
+        { where: { AND: [where, { endAt: { lt: now } }] }, direction: 'desc' },
+      ],
+      adminEventRowSelect,
+    ),
+    db.event.groupBy({ by: ['status'], where: filter, _count: true }),
+    db.event.count({ where: { AND: [filter, upcoming] } }),
+    // Buổi khỏi giữ chỗ hiện số bạn trong ban hoặc cả CLB.
+    db.user.groupBy({ by: ['departmentId'], where: { memberStatus: 'ACTIVE', status: { not: 'INACTIVE' } }, _count: true }),
   ])
-  return toPage(items.map(toAdminEvent), total, query)
+  // Số trên các viên lọc: theo mọi bộ lọc khác, trừ chính mục đang chọn.
+  const counts: Record<EventStatus, number> = { DRAFT: 0, PUBLISHED: 0, CANCELLED: 0, ENDED: 0, ARCHIVED: 0 }
+  for (const group of groups) counts[group.status] = group._count
+  const viewCounts = {
+    upcoming: upcomingCount,
+    draft: counts.DRAFT,
+    done: counts.ENDED + counts.PUBLISHED - upcomingCount,
+    cancelled: counts.CANCELLED,
+    archived: counts.ARCHIVED,
+  }
+  const items = result.items.map(({ papers, _count, onlineUrl, ...event }) => ({
+    ...event,
+    isOnline: onlineUrl !== null,
+    registeredCount: _count.registrations,
+    missingPapers: event.audience === 'PUBLIC' ? REQUIRED_PAPERS.filter((kind) => !papers.some((paper) => paper.kind === kind && paper.status !== 'RETURNED')) : [],
+    expectedCount: needsNoSeat(event)
+      ? members.filter((group) => event.audience === 'CLUB' || group.departmentId === event.departmentId).reduce((sum, group) => sum + group._count, 0)
+      : null,
+  }))
+  return { ...result, items, counts, viewCounts }
 }
 
 /** Chi tiết sự kiện cho trang quản trị. Phạm vi ban đã chặn ở route qua requireScope (404 nếu ngoài ban). */
 export async function getAdminEvent(id: string) {
-  const event = await db.event.findUnique({ where: { id }, select: adminEventSelect })
+  const event = await db.event.findUnique({
+    where: { id },
+    select: { ...adminEventSelect, papers: { where: { status: 'RETURNED' }, orderBy: { statusDate: 'desc' }, select: { kind: true, statusDate: true, note: true } } },
+  })
   if (!event) throw notFound('Không tìm thấy sự kiện.')
-  return toAdminEvent(event)
+  const { papers, ...rest } = event
+  return { ...toAdminEvent(rest), returnedPapers: papers, pendingNotices: event.noticeAt ? await db.eventRegistration.count({ where: guestsToNotify(id, event.noticeAt) }) : 0 }
 }
+
+/** Khách giữ chỗ từ trước lần đổi giờ, hoãn, hủy gần nhất; ai giữ chỗ sau đó thì đã thấy thông tin mới. */
+export const guestsBefore = (eventId: string, noticeAt: Date): Prisma.EventRegistrationWhereInput => ({
+  eventId,
+  status: 'REGISTERED',
+  userId: null,
+  registeredAt: { lt: noticeAt },
+})
+const guestsToNotify = (eventId: string, noticeAt: Date): Prisma.EventRegistrationWhereInput => ({
+  ...guestsBefore(eventId, noticeAt),
+  OR: [{ notifiedAt: null }, { notifiedAt: { lt: noticeAt } }],
+})
 
 // ─── QUẢN TRỊ: TẠO / SỬA ────────────────────────────────────────────────────
 
@@ -1021,7 +1221,7 @@ export async function getAdminEvent(id: string) {
  * EVT-02: `departmentId` là ban quản lý — quản lý ban tự gán ban mình, không chọn ban khác;
  * BOARD được chọn ban ACTIVE nào hoặc bỏ trống (sự kiện toàn CLB không thuộc ban, chỉ BOARD xem được).
  */
-export async function createEvent(request: FastifyRequest, rawBody: unknown) {
+export async function createEvent(request: FastifyRequest, rawBody: unknown, link: Pick<Prisma.EventUncheckedCreateInput, 'yearProgram'> = {}) {
   const user = currentUser(request)
   const input = eventCreateSchema.parse(rawBody)
 
@@ -1046,30 +1246,28 @@ export async function createEvent(request: FastifyRequest, rawBody: unknown) {
     departmentId = assigned
   }
 
+  if (input.rulesFileId) await assertRulesFile(db, user.id, input.rulesFileId)
   const event = await db.event.create({
-    data: {
-      title: input.title,
-      slug: await uniqueSlug(input.title),
-      description: input.description,
-      eventType: input.eventType,
-      audience: input.audience,
-      status: 'DRAFT',
-      departmentId,
-      contactPoint: input.contactPoint ?? null,
-      coverImageUrl: input.coverImageUrl ?? null,
-      location: input.location ?? null,
-      onlineUrl: input.onlineUrl ?? null,
-      startAt: input.startAt,
-      endAt: input.endAt,
-      registrationOpensAt: input.registrationOpensAt ?? null,
-      registrationClosesAt: input.registrationClosesAt ?? null,
-      capacity: input.capacity ?? null,
-      allowGuestRegistration: input.allowGuestRegistration,
-      createdById: user.id,
-    },
+    data: { ...input, ...jsonPartner(input.partner), slug: await uniqueSlug(input.title), status: 'DRAFT', departmentId, createdById: user.id, ...link } as Prisma.EventUncheckedCreateInput,
     select: adminEventSelect,
   })
   return toAdminEvent(event)
+}
+
+/** Cột JSON không nhận null của JavaScript. */
+const jsonPartner = (partner: object | null | undefined) => (partner === null ? { partner: Prisma.DbNull } : {})
+
+/** Thể lệ phải là tệp PDF do chính người gọi vừa tải lên và đã quét xong. */
+async function assertRulesFile(client: Prisma.TransactionClient | PrismaClient, userId: string, fileId: string) {
+  const file = await client.storedFile.findFirst({ where: { id: fileId, purpose: 'EVENT_RULES', uploadedById: userId }, select: { scanStatus: true } })
+  if (!file) throw invalidInput('Tụi mình không tìm thấy tệp thể lệ này. Bạn tải lại giúp nhé.')
+  if (file.scanStatus !== 'CLEAN') throw invalidInput('Tệp thể lệ đang được kiểm tra, bạn đợi một phút rồi lưu lại nhé.')
+}
+
+/** Báo ở chuông cho thành viên đang giữ chỗ. */
+async function notifyMembers(tx: Prisma.TransactionClient, type: 'EVENT_TIME_CHANGED' | 'EVENT_CANCELLED', eventId: string, actorId: string) {
+  const rows = await tx.eventRegistration.findMany({ where: { eventId, status: 'REGISTERED', userId: { not: null } }, select: { userId: true } })
+  await notify(tx, { type, refId: eventId, userIds: rows.map((row) => row.userId), actorId })
 }
 
 /**
@@ -1082,7 +1280,7 @@ export async function createEvent(request: FastifyRequest, rawBody: unknown) {
  */
 export async function updateEvent(request: FastifyRequest, id: string, rawBody: unknown) {
   const user = currentUser(request)
-  const patch = eventUpdateSchema.parse(rawBody)
+  const { updatedAt, ...patch } = eventUpdateSchema.parse(rawBody)
 
   return db.$transaction(async (tx) => {
     // Khóa dòng sự kiện trước khi đọc (như registerGuest): đếm chỗ dưới đây phải tuần tự với
@@ -1110,11 +1308,20 @@ export async function updateEvent(request: FastifyRequest, id: string, rawBody: 
         registrationClosesAt: true,
         capacity: true,
         allowGuestRegistration: true,
+        arriveAt: true,
+        qualifierStartAt: true,
+        qualifierEndAt: true,
+        rulesFileId: true,
+        updatedAt: true,
       },
     })
     if (!event) throw notFound('Không tìm thấy sự kiện.')
     if (event.status !== 'DRAFT' && event.status !== 'PUBLISHED') {
       throw conflict('Sự kiện đã hủy, đã kết thúc hoặc đã lưu trữ nên không sửa được nữa.')
+    }
+
+    if (updatedAt && updatedAt.getTime() !== event.updatedAt.getTime()) {
+      throw conflict('Có người vừa lưu thay đổi khác cho buổi này. Bạn tải lại trang rồi sửa tiếp giúp nhé.')
     }
 
     // Không lách quyền công bố qua PATCH (docs/02 §8.3): ĐỔI đối tượng sang CLUB/PUBLIC là hành vi
@@ -1140,17 +1347,33 @@ export async function updateEvent(request: FastifyRequest, id: string, rawBody: 
       }
     }
 
+    if (patch.rulesFileId && patch.rulesFileId !== event.rulesFileId) await assertRulesFile(tx, user.id, patch.rulesFileId)
+
+    const startAt = patch.startAt ?? event.startAt
+    const endAt = patch.endAt ?? event.endAt
+    const shift = startAt.getTime() - event.startAt.getTime()
+    const retimed = shift !== 0 || endAt.getTime() !== event.endAt.getTime()
+    if (retimed) {
+      // Các mốc đi theo giờ bắt đầu, khi người sửa không tự đặt.
+      if (patch.arriveAt === undefined && event.arriveAt) patch.arriveAt = new Date(event.arriveAt.getTime() + shift)
+      const closesAt = event.registrationClosesAt
+      if (patch.registrationClosesAt === undefined && closesAt && (closesAt.getTime() === event.startAt.getTime() || closesAt > endAt)) {
+        patch.registrationClosesAt = startAt
+        if (patch.registrationOpensAt === undefined && event.registrationOpensAt && event.registrationOpensAt >= startAt) patch.registrationOpensAt = null
+      }
+    }
+
     // Kiểm chéo thời gian trên dữ liệu đã gộp; sai thì ZodError tự thành 422. Schema giờ nhận chuỗi
     // ISO 8601 (không còn coerce.date), nên đưa Date của bản ghi và của patch (sau transform) về chuỗi ISO.
-    const chosen = <T>(patched: T | undefined, current: T): T => (patched !== undefined ? patched : current)
-    eventCreateSchema.parse({
-      ...event,
-      ...patch,
-      startAt: chosen(patch.startAt, event.startAt).toISOString(),
-      endAt: chosen(patch.endAt, event.endAt).toISOString(),
-      registrationOpensAt: chosen(patch.registrationOpensAt, event.registrationOpensAt)?.toISOString() ?? null,
-      registrationClosesAt: chosen(patch.registrationClosesAt, event.registrationClosesAt)?.toISOString() ?? null,
-    })
+    const merged = { ...event, ...patch }
+    eventCreateSchema.parse({ ...merged, ...Object.fromEntries(DATE_FIELDS.map((field) => [field, (patch[field] === undefined ? event[field] : patch[field])?.toISOString() ?? null])) })
+
+    // Buổi đã công bố mà đổi giờ hoặc chỗ thì phải báo cho người đã giữ chỗ.
+    const changed = (field: 'location' | 'onlineUrl') => patch[field] !== undefined && patch[field] !== event[field]
+    const rescheduled = event.status === 'PUBLISHED' && (retimed || changed('location') || changed('onlineUrl'))
+    const notice: Prisma.EventUncheckedUpdateInput = rescheduled
+      ? { noticeAt: new Date(), ...(shift === 0 ? {} : { previousStartAt: event.startAt, postponedAt: null, postponeReason: null }) }
+      : {}
 
     if (patch.capacity !== undefined && patch.capacity !== null) {
       const registered = await tx.eventRegistration.count({ where: { eventId: id, status: 'REGISTERED' } })
@@ -1163,9 +1386,24 @@ export async function updateEvent(request: FastifyRequest, id: string, rawBody: 
     // có `| undefined` của Zod dưới exactOptionalPropertyTypes.
     const updated = await tx.event.update({
       where: { id },
-      data: patch as Prisma.EventUncheckedUpdateInput,
+      data: { ...patch, ...jsonPartner(patch.partner), ...notice } as Prisma.EventUncheckedUpdateInput,
       select: adminEventSelect,
     })
+    if (rescheduled) {
+      await audit(
+        request,
+        {
+          action: AUDIT_ACTIONS.EVENT_RESCHEDULE,
+          targetType: 'EVENT',
+          targetId: id,
+          category: AuditCategory.BUSINESS,
+          result: AuditResult.SUCCESS,
+          metadata: { previousStartAt: event.startAt, startAt: updated.startAt, endAt: updated.endAt, placeChanged: changed('location') || changed('onlineUrl') },
+        },
+        tx,
+      )
+    }
+    if (shift !== 0 && rescheduled) await notifyMembers(tx, 'EVENT_TIME_CHANGED', id, user.id)
 
     // Hạ sự kiện khỏi PUBLIC (vd PUBLIC → DEPARTMENT nội bộ): trang công khai trả 404 trong khi
     // khách vẫn REGISTERED — chạy luồng email báo hủy như khi hủy sự kiện (NTF-01, EVT-09), giữ
@@ -1206,7 +1444,7 @@ export async function updateEvent(request: FastifyRequest, id: string, rawBody: 
 // 'event-end' làm khi qua endAt, không có route thủ công.
 
 /** Ghi audit FAILURE cho thao tác bị chặn (sai bước chuyển, vượt quyền công bố) — ghi ngoài transaction rồi ném lỗi. */
-function transitionDenied(request: FastifyRequest, action: AuditActionName, eventId: string, reason: string) {
+export function transitionDenied(request: FastifyRequest, action: AuditActionName, eventId: string, reason: string) {
   return audit(request, {
     action,
     targetType: 'EVENT',
@@ -1239,7 +1477,7 @@ export async function publishEvent(request: FastifyRequest, id: string) {
     // cùng lúc chỉ một thắng, và không bao giờ công bố nhầm sau khi đối tượng đã bị đổi ở client khác.
     const result = await tx.event.updateMany({
       where: { id, status: 'DRAFT', audience: current.audience },
-      data: { status: 'PUBLISHED' },
+      data: { status: 'PUBLISHED', publishRequestedAt: null },
     })
     if (result.count === 0) {
       const status = (await tx.event.findUnique({ where: { id }, select: { status: true } }))?.status
@@ -1271,8 +1509,7 @@ export async function publishEvent(request: FastifyRequest, id: string) {
  */
 export async function cancelEvent(request: FastifyRequest, id: string, rawBody: unknown) {
   const { reason } = cancelEventSchema.parse(rawBody)
-  // Route đã chặn bằng requireRole; dòng này để gọi trực tiếp service cũng phải có người đăng nhập.
-  currentUser(request)
+  const user = currentUser(request)
 
   // Timeout 30s thay mặc định 5s: xếp email báo hủy tuần tự cho từng người nhận (NTF-01), sự kiện
   // lớn dễ vượt 5s và rollback mất cả thao tác hủy.
@@ -1287,7 +1524,7 @@ export async function cancelEvent(request: FastifyRequest, id: string, rawBody: 
 
     const result = await tx.event.updateMany({
       where: { id, status: 'PUBLISHED' },
-      data: { status: 'CANCELLED', cancelReason: reason },
+      data: { status: 'CANCELLED', cancelReason: reason, cancelledAt: new Date(), noticeAt: new Date() },
     })
     if (result.count === 0) throw conflict('Sự kiện vừa thay đổi trạng thái, hãy tải lại trang.')
 
@@ -1304,6 +1541,7 @@ export async function cancelEvent(request: FastifyRequest, id: string, rawBody: 
       // Chỉ truyền tham chiếu, không truyền mã hay nội dung (FLOW-26, OPS-11).
       await enqueueEmail(tx, { type: 'EVENT_CANCELLED', to, refType: 'EVENT', refId: id, departmentId: event.departmentId ?? undefined })
     }
+    await notifyMembers(tx, 'EVENT_CANCELLED', id, user.id)
 
     await audit(
       request,

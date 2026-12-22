@@ -39,6 +39,7 @@ test('BOARD kiểm tra, nhập CSV thành viên và xuất danh sách qua file b
 
   await page.goto('/admin/members')
   const csvDownload = page.waitForEvent('download')
-  await page.getByRole('button', { name: 'Xuất CSV' }).click()
+  await page.getByRole('button', { name: 'Việc khác với danh sách' }).click()
+  await page.getByRole('button', { name: 'Tải danh sách' }).click()
   expect((await csvDownload).suggestedFilename()).toMatch(/^danh-sach-thanh-vien-.*\.csv$/)
 })

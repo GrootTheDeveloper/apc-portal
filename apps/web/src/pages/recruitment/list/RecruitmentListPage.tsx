@@ -2,6 +2,7 @@ import { Link } from 'react-router-dom'
 import { AsyncState } from '../../../components/AsyncState'
 import { buttonClass } from '../../../components/buttonClass'
 import { PageHero } from '../../../components/PageHero'
+import { Seo } from '../../../components/Seo'
 import { useApi } from '../../../hooks/useApi'
 import type { Page } from '../../../lib/api'
 import { sortRounds } from '../roundPhase'
@@ -15,6 +16,7 @@ export function RecruitmentListPage() {
 
   return (
     <main>
+      <Seo title="Gia nhập APC" description="Các đợt tuyển thành viên của CLB APC và cách nộp đơn." path="/recruitment" />
       <PageHero
         tone="red"
         comment="cơ hội tham gia"

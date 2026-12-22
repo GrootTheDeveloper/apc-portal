@@ -7,6 +7,7 @@ import { PageHero } from '../../../components/PageHero'
 import { NewsCard } from '../../../components/NewsCard'
 import { Pagination } from '../../../components/Pagination'
 import { SearchBox } from '../../../components/SearchBox'
+import { Seo } from '../../../components/Seo'
 import { useApi } from '../../../hooks/useApi'
 import type { Page } from '../../../lib/api'
 import { NEWS_CATEGORIES, type NewsItem } from '../../../lib/content'
@@ -28,8 +29,10 @@ export function NewsListPage() {
     queryParams.set('category', currentCategory)
   }
 
-  const { data, loading, error, reload } = useApi<Page<NewsItem>>(
+  const { data, loading, refreshing, error, reload } = useApi<Page<NewsItem>>(
     `/public/news?${queryParams.toString()}`,
+    undefined,
+    { keepPrevious: true },
   )
 
   const handleCategoryChange = (category?: string) => {
@@ -51,7 +54,6 @@ export function NewsListPage() {
       nextParams.set('page', page.toString())
     }
     setSearchParams(nextParams)
-    window.scrollTo({ top: 0, behavior: 'smooth' })
   }
 
   const items = data?.items ?? []
@@ -64,6 +66,7 @@ export function NewsListPage() {
 
   return (
     <main>
+      <Seo title="Tin tức" description="Kiến thức công nghệ, chuyện hoạt động và thông báo mới nhất từ APC." path="/news" />
       <PageHero
         tone="gold"
         comment="blog & tin tức"
@@ -91,6 +94,7 @@ export function NewsListPage() {
           <AsyncState
             loading={loading}
             error={error}
+            refreshing={refreshing}
             empty={items.length === 0}
             emptyText={hasFilter ? 'Không có bài viết nào trong chuyên mục này.' : 'Chưa có bài viết nào.'}
             onRetry={reload}

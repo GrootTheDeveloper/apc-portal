@@ -6,28 +6,28 @@ const STAGES = [
   {
     stage: 'learn',
     title: 'Code tại workshop',
-    desc: 'Đi buổi nào cũng mở máy làm bài ngay tại chỗ, từ training nền tảng cho người mới tới tech talk hay workshop chuyên đề.',
+    desc: 'Ở buổi nào bạn cũng mở máy thực hành ngay tại chỗ, từ các buổi hướng dẫn nền tảng cho người mới đến tech talk hay workshop chuyên đề.',
     img: '/assets/home/photos/workshop.jpg',
     alt: 'Tranh 3D: linh vật Nắng đứng trên chiếc laptop đang bay, giơ hai nắm tay, Lửa và Sóng bay hai bên cùng reo mừng',
   },
   {
     stage: 'practice',
-    title: 'Cày bài trên UMTOJ',
-    desc: 'Hệ thống chấm tự động này APC tự dựng. Lên đó giải bài, đánh contest rồi so nhau trên bảng xếp hạng.',
+    title: 'Luyện bài trên UMTOJ',
+    desc: 'APC tự dựng hệ thống chấm tự động này. Bạn lên đó giải bài, thi contest rồi xem mình đang ở đâu trên bảng xếp hạng.',
     img: '/assets/home/photos/contest.jpg',
     alt: 'Tranh 3D: ba linh vật Lửa, Nắng, Sóng bay trên đường đua đỏ, vàng, xanh, Lửa giơ chiếc cúp vàng tỏa sáng, xung quanh là dấu tích xanh và biểu đồ cột',
   },
   {
     stage: 'build',
     title: 'Code dự án nhóm',
-    desc: 'Dùng Git, review code chéo y như team thật. Chia nhóm làm website hay mấy công cụ, ứng dụng cho sinh viên.',
+    desc: 'Bạn sẽ dùng Git và cùng đọc code của nhau như một nhóm làm việc thật, để làm website hay công cụ cho sinh viên.',
     img: '/assets/home/photos/teamwork.jpg',
     alt: 'Tranh 3D: ba linh vật Lửa, Nắng, Sóng cùng ráp một ứng dụng khổng lồ bằng các khối đỏ, vàng, xanh giữa trời, cờ biểu tượng APC cắm trên đỉnh',
   },
   {
     stage: 'ship',
-    title: 'Làm xong xài thật',
-    desc: 'Làm xong không để cất kho đâu. UMTOJ, APC Event Manager tới mấy web sự kiện kiểu UMT TechGen đều đang chạy thật.',
+    title: 'Làm xong, dùng thật',
+    desc: 'Sản phẩm làm xong đều có người dùng. UMTOJ, APC Portal và các trang sự kiện như UMT TechGen là những ví dụ.',
     img: '/assets/home/photos/demoday.jpg',
     alt: 'Tranh 3D: ba linh vật Lửa, Nắng, Sóng reo mừng trên bệ phóng có tượng biểu tượng APC, một tên lửa bay vọt lên giữa pháo giấy ba màu',
   },
@@ -74,7 +74,7 @@ export function ActivitiesSection() {
             Cùng học, <span className="text-apc-gold">cùng làm.</span>
           </h2>
           <p data-rv className="mt-4 max-w-[46ch] text-[clamp(16px,2.2vh,18px)] leading-relaxed text-paper/85" style={delay(120)}>
-            Vô ở chặng nào cũng có người chỉ cho bắt kịp. Mỗi học kỳ ở APC chạy gọn như một pipeline.
+            Dù bạn tham gia ở chặng nào, tụi mình cũng có người hướng dẫn để bạn bắt kịp. Mỗi học kỳ ở APC đều đi theo từng chặng rõ ràng.
           </p>
 
           <ol data-rv className="stages mt-[clamp(20px,4vh,40px)] border-t border-paper/20" style={delay(180)}>

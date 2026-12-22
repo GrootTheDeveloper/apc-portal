@@ -14,6 +14,9 @@ export type OrganizationProfile = {
   fanpage: string
   officialLinks: OfficialLink[]
   termEndsAt: string | null
+  foundedYear: number | null
+  office: { name: string; address: string } | null
+  privacyContacts: { userId: string; label: string }[]
 }
 
 export type ActiveMember = {
@@ -71,8 +74,11 @@ export type FeaturedContentData = {
   candidates: FeaturedCandidates
 }
 
+/** `registeredCount` chỉ tính lượt còn giữ chỗ; `capacity` trống là không giới hạn. */
+export type HomeEvent = EventListItem & { capacity: number | null; registeredCount: number }
+
 export type HomeData = {
   news: NewsItem[]
-  events: EventListItem[]
+  events: HomeEvent[]
   projects: ProjectItem[]
 }

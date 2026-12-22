@@ -45,7 +45,7 @@ export function AdminEmailDeliveryDetailPage() {
 
   const rows: [string, string | undefined][] = item
     ? [
-        ['Người nhận', item.recipient],
+        ['Người nhận', item.recipientName && item.recipient ? `${item.recipientName} (${item.recipient})` : item.recipient],
         ['Ban liên quan', item.department?.name ?? 'Toàn câu lạc bộ'],
         ['Số lần thử', String(item.attempts)],
         ['Tạo lúc', formatDateTime(item.createdAt)],

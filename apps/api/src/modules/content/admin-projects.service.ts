@@ -8,7 +8,7 @@ import { buildUniqueSlug, slugify } from '../../lib/ids.js'
 import { pageArgs, pageQuery } from '../../lib/pagination.js'
 import { AUDIT_ACTIONS, audit, AuditCategory, AuditResult } from '../audit/service.js'
 import { type AuthUser, assertInScope, departmentScope, hasRole } from '../auth/rbac.js'
-import { hasActiveConsent } from '../consent/service.js'
+import { consentedSubjects } from '../consent/service.js'
 
 // ─── SCHEMA VALIDATION ───────────────────────────────────────────────────────
 
@@ -41,25 +41,30 @@ export const projectBase = z.object({
   departmentId: z.string().cuid().nullable().optional(),
 })
 
+const STALE_PROJECT = 'Dự án đã được chỉnh sửa bởi người khác. Vui lòng tải lại trang.'
+
 /**
- * Kiểm tra phụ thuộc DB sau khi Zod đã duyệt hình dạng dữ liệu.
- * Lỗi được thêm thẳng vào `issues` của ZodError nên handler trả 422 chuẩn.
+ * Kiểm tra phụ thuộc DB sau khi Zod đã duyệt hình dạng dữ liệu, gom hết lỗi rồi ném một ZodError (422 chuẩn).
+ * `currentThumbnail`: ảnh bìa đang dùng; form gửi lại nguyên ảnh đó thì không xét người tải.
  */
 async function validateProjectInput(
+  user: AuthUser,
   body: { thumbnailUrl?: string | null | undefined; memberIds?: string[] | undefined },
-  ctx: z.RefinementCtx,
+  currentThumbnail: string | null = null,
 ) {
-  // Ảnh bìa: fileId phải tồn tại trong kho và đã quét sạch (D2)
-  if (body.thumbnailUrl) {
-    const file = await db.storedFile.findUnique({
-      where: { id: body.thumbnailUrl },
-      select: { scanStatus: true },
+  const issues: { code: 'custom'; message: string; path: string[]; input: undefined }[] = []
+  // Ảnh bìa mới: đúng loại ảnh nội dung, do chính người lưu tải lên và đã quét sạch (D2).
+  if (body.thumbnailUrl && body.thumbnailUrl !== currentThumbnail) {
+    const file = await db.storedFile.findFirst({
+      where: { id: body.thumbnailUrl, uploadedById: user.id, purpose: 'CONTENT_IMAGE', scanStatus: 'CLEAN' },
+      select: { id: true },
     })
-    if (!file || file.scanStatus !== 'CLEAN') {
-      ctx.addIssue({
+    if (!file) {
+      issues.push({
         code: 'custom',
-        message: 'Ảnh bìa không tồn tại hoặc chưa được quét sạch.',
+        message: 'Ảnh bìa này chưa dùng được. Bạn tải ảnh lên lại giúp tụi mình nhé.',
         path: ['thumbnailUrl'],
+        input: undefined,
       })
     }
   }
@@ -72,19 +77,17 @@ async function validateProjectInput(
     const validIds = new Set(users.map((u) => u.id))
     for (const id of body.memberIds) {
       if (!validIds.has(id)) {
-        ctx.addIssue({
+        issues.push({
           code: 'custom',
           message: `Thành viên ${id} không tồn tại hoặc tài khoản chưa kích hoạt.`,
           path: ['memberIds'],
+          input: undefined,
         })
       }
     }
   }
+  if (issues.length > 0) throw new z.ZodError(issues)
 }
-
-export const createProjectBody = projectBase.superRefine(async (body, ctx) => {
-  await validateProjectInput(body, ctx)
-})
 
 /** Body cập nhật dự án — mọi trường tùy chọn. OCC bắt buộc qua updatedAt. */
 export const updateProjectBody = projectBase
@@ -92,9 +95,6 @@ export const updateProjectBody = projectBase
   .extend({
     /** Phiên bản client biết (ISO string của updatedAt) — dùng cho OCC check. */
     updatedAt: z.string().datetime(),
-  })
-  .superRefine(async (body, ctx) => {
-    await validateProjectInput(body, ctx)
   })
 
 // ─── SELECT SETS ─────────────────────────────────────────────────────────────
@@ -130,26 +130,18 @@ async function listProjectMembers(projectId: string) {
     include: { user: { select: { id: true, fullName: true } } },
     orderBy: [{ createdAt: 'asc' }, { userId: 'asc' }],
   })
-  return Promise.all(
-    rows.map(async ({ user }) => ({
-      userId: user.id,
-      name: user.fullName,
-      publicNameConsent: await hasActiveConsent({
-        subjectType: 'USER',
-        subjectId: user.id,
-        purpose: 'PUBLIC_NAME',
-        targetType: 'PROJECT',
-        targetId: projectId,
-      }),
-      publicPhotoConsent: await hasActiveConsent({
-        subjectType: 'USER',
-        subjectId: user.id,
-        purpose: 'PUBLIC_PHOTO',
-        targetType: 'PROJECT',
-        targetId: projectId,
-      }),
-    })),
-  )
+  const userIds = rows.map((row) => row.userId)
+  const target = { targetType: 'PROJECT', targetId: projectId }
+  const [named, pictured] = await Promise.all([
+    consentedSubjects('PUBLIC_NAME', userIds, target),
+    consentedSubjects('PUBLIC_PHOTO', userIds, target),
+  ])
+  return rows.map(({ user }) => ({
+    userId: user.id,
+    name: user.fullName,
+    publicNameConsent: named.has(user.id),
+    publicPhotoConsent: pictured.has(user.id),
+  }))
 }
 
 // ─── SERVICE FUNCTIONS ────────────────────────────────────────────────────────
@@ -158,7 +150,8 @@ async function listProjectMembers(projectId: string) {
 export async function listProjectMemberOptions() {
   return db.user.findMany({
     where: { status: 'ACTIVE' },
-    orderBy: { fullName: 'asc' },
+    orderBy: [{ fullName: 'asc' }, { id: 'asc' }],
+    take: 500, // CLB vài chục người; chặn trên để dữ liệu phình bất thường không kéo cả bảng
     select: { id: true, fullName: true },
   })
 }
@@ -200,7 +193,8 @@ export async function getAdminProject(user: AuthUser, id: string) {
 
 /** Tạo dự án mới, luôn status = DRAFT. createdById = user hiện tại. */
 export async function createAdminProject(user: AuthUser, rawBody: unknown) {
-  const body = await createProjectBody.parseAsync(rawBody)
+  const body = projectBase.parse(rawBody)
+  await validateProjectInput(user, body)
 
   if (hasRole(user, 'DEPARTMENT_MANAGER') && !user.departmentId) throw forbidden('Tài khoản quản lý chưa được gán ban.')
 
@@ -247,12 +241,12 @@ export async function createAdminProject(user: AuthUser, rawBody: unknown) {
  * - memberIds gửi kèm thì xóa hết thành viên cũ và chèn lại (cùng transaction).
  */
 export async function updateAdminProject(user: AuthUser, id: string, rawBody: unknown) {
-  const body = await updateProjectBody.parseAsync(rawBody)
+  const body = updateProjectBody.parse(rawBody)
   const { updatedAt: clientUpdatedAt, ...fields } = body
 
   const project = await db.project.findUnique({
     where: { id },
-    select: { departmentId: true, status: true, updatedAt: true },
+    select: { departmentId: true, status: true, updatedAt: true, thumbnailUrl: true },
   })
   if (!project) throw notFound('Không tìm thấy dự án.')
   assertInScope(user, project.departmentId)
@@ -262,17 +256,17 @@ export async function updateAdminProject(user: AuthUser, id: string, rawBody: un
   }
 
   // OCC: so sánh updatedAt client gửi với DB
-  if (project.updatedAt.toISOString() !== clientUpdatedAt) {
-    throw conflict('Dự án đã được chỉnh sửa bởi người khác. Vui lòng tải lại trang.')
-  }
+  if (project.updatedAt.toISOString() !== clientUpdatedAt) throw conflict(STALE_PROJECT)
+  await validateProjectInput(user, fields, project.thumbnailUrl)
 
   // Manager không được đổi ban; BOARD được đổi kể cả về null (toàn CLB)
   const departmentId =
     hasRole(user, 'BOARD') && fields.departmentId !== undefined ? fields.departmentId : undefined
 
   return db.$transaction(async (tx) => {
-    const updated = await tx.project.update({
-      where: { id },
+    // Phiên bản nằm ngay trong `where`: hai người lưu cùng lúc thì chỉ một lượt ghi được.
+    const [updated] = await tx.project.updateManyAndReturn({
+      where: { id, updatedAt: project.updatedAt },
       data: {
         ...(fields.title !== undefined && { title: fields.title }),
         ...(fields.description !== undefined && { description: fields.description }),
@@ -285,6 +279,7 @@ export async function updateAdminProject(user: AuthUser, id: string, rawBody: un
       },
       select: adminProjectSelect,
     })
+    if (!updated) throw conflict(STALE_PROJECT)
     if (fields.memberIds !== undefined) {
       await tx.projectMember.deleteMany({ where: { projectId: id } })
       if (fields.memberIds.length > 0) {
@@ -330,9 +325,7 @@ export async function changeProjectStatus(
   if (!project) throw notFound('Không tìm thấy dự án.')
 
   // OCC: so sánh updatedAt client gửi với DB
-  if (project.updatedAt.toISOString() !== body.updatedAt) {
-    throw conflict('Dự án đã được chỉnh sửa bởi người khác. Vui lòng tải lại trang.')
-  }
+  if (project.updatedAt.toISOString() !== body.updatedAt) throw conflict(STALE_PROJECT)
 
   // Bước chuyển sai (vd archive rồi publish) → 409 (BR-16)
   const allowed = validProjectTransitions[body.action]
@@ -365,7 +358,11 @@ export async function changeProjectStatus(
 
   // Cập nhật và ghi audit trong cùng một transaction
   await db.$transaction(async (tx) => {
-    await tx.project.update({ where: { id }, data: updateData })
+    const { count } = await tx.project.updateMany({
+      where: { id, status: project.status, updatedAt: project.updatedAt },
+      data: updateData,
+    })
+    if (count === 0) throw conflict(STALE_PROJECT)
     await audit(
       request,
       {

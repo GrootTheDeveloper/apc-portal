@@ -15,7 +15,7 @@ import type { FileStorage } from '../files/storage.js'
 export const EXPORT_TTL_MS = 24 * 60 * 60 * 1000
 export const EXPORT_CLEANUP_BATCH_SIZE = 100
 
-const EXPORT_KINDS = ['recruitment', 'event', 'member', 'data_request'] as const
+const EXPORT_KINDS = ['recruitment', 'event', 'member', 'data_request', 'year_report'] as const
 const exportRequestSchema = z.object({
   kind: z.enum(EXPORT_KINDS),
   filename: z.string().trim().min(1).max(200),
@@ -28,6 +28,7 @@ const EXPORT_AUDIT_ACTIONS = {
   event: AUDIT_ACTIONS.EVENT_EXPORT,
   member: AUDIT_ACTIONS.MEMBER_EXPORT,
   data_request: AUDIT_ACTIONS.DATA_REQUEST_EXPORT,
+  year_report: AUDIT_ACTIONS.YEAR_EXPORT,
 } as const
 
 type ExportKind = (typeof EXPORT_KINDS)[number]
@@ -38,6 +39,7 @@ const EXPORT_ROLES = {
   event: ['DEPARTMENT_MANAGER', 'BOARD'],
   member: ['BOARD'],
   data_request: ['BOARD'],
+  year_report: ['BOARD'],
 } as const satisfies Record<ExportKind, readonly ['DEPARTMENT_MANAGER' | 'BOARD', ...('DEPARTMENT_MANAGER' | 'BOARD')[]]>
 
 function canExport(user: AuthUser, kind: string) {

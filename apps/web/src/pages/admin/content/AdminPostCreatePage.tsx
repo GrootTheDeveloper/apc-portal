@@ -6,9 +6,9 @@ import { Button } from '../../../components/Button'
 import { buttonClass } from '../../../components/buttonClass'
 import { useApi } from '../../../hooks/useApi.js'
 import { useAuth } from '../../../hooks/useAuth'
-import { api, ApiError } from '../../../lib/api'
+import { useFormErrors } from '../../../hooks/useFormErrors'
+import { api } from '../../../lib/api'
 import { hasRole } from '../../../lib/auth'
-import { fieldErrors } from '../../../lib/formErrors'
 import type { AboutData } from '../../about/types.js'
 import { PostForm } from './PostForm'
 import { type AdminPostDetail, type PostFormValues, audienceErrors, createPayload, initialPostValues } from './postTypes.js'
@@ -22,21 +22,22 @@ export function AdminPostCreatePage() {
   const departments = about.data?.departments ?? []
   const [values, setValues] = useState<PostFormValues>(() => initialPostValues())
   const [pending, setPending] = useState(false)
-  const [error, setError] = useState<{ message: string; fields: Record<string, string[]> } | null>(null)
+  const errors = useFormErrors()
 
-  const fields = error?.fields ?? {}
-  const onChange = (patch: Partial<PostFormValues>) => setValues((current) => ({ ...current, ...patch }))
+  const onChange = (patch: Partial<PostFormValues>) => {
+    setValues((current) => ({ ...current, ...patch }))
+    errors.edited(...Object.keys(patch))
+  }
 
   async function handleSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault()
     // C5: kiểm tra đối tượng nhận ngay ở client để người dùng sửa trước khi gửi (backend sẽ kiểm tra lại).
     const clientErrors = audienceErrors(values)
     if (Object.keys(clientErrors).length > 0) {
-      setError({ message: 'Kiểm tra lại các ô được đánh dấu.', fields: clientErrors })
+      errors.reject(clientErrors)
       return
     }
     setPending(true)
-    setError(null)
     try {
       const created = await api<AdminPostDetail>('/admin/content/posts', {
         method: 'POST',
@@ -44,14 +45,7 @@ export function AdminPostCreatePage() {
       })
       navigate(`/admin/content/posts/${created.id}`)
     } catch (caught) {
-      // 422 thì đánh dấu từng ô; lỗi khác hiện thông báo của server (ví dụ 403 khi hết quyền giữa chừng).
-      setError({
-        message:
-          caught instanceof ApiError && caught.status !== 422
-            ? caught.message
-            : 'Kiểm tra lại các ô được đánh dấu.',
-        fields: fieldErrors(caught),
-      })
+      errors.fail(caught)
     } finally {
       setPending(false)
     }
@@ -61,19 +55,19 @@ export function AdminPostCreatePage() {
     <main>
       <h1 className="sr-only">Viết bài mới</h1>
 
-      {error && (
+      {errors.message && (
         <p role="alert" className="admin-note admin-note-red">
-          {error.message}
+          {errors.message}
         </p>
       )}
 
-      <form onSubmit={handleSubmit} noValidate>
+      <form {...errors.form} onSubmit={handleSubmit} noValidate>
         <AdminPanel>
         <PostForm
           sidebar={<span className="admin-badge admin-badge-gold">Bản nháp</span>}
           values={values}
           onChange={onChange}
-          fields={fields}
+          fields={errors.fields}
           disabled={pending}
           board={board}
           departments={departments}

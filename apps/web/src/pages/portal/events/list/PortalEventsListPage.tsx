@@ -47,7 +47,7 @@ export function PortalEventsListPage() {
     query.set('pageSize', String(PAGE_SIZE))
   }
   if (type) query.set('type', type)
-  const events = useApi<Page<PortalEventListItem>>(`/portal/events?${query}`)
+  const events = useApi<Page<PortalEventListItem>>(`/portal/events?${query}`, undefined, { keepPrevious: true })
 
   // Danh sách giữ thứ tự của API (sắp diễn ra trước, đã qua sau).
   const loaded = events.data?.items ?? []
@@ -98,6 +98,7 @@ export function PortalEventsListPage() {
         <AsyncState
           loading={events.loading}
           error={events.error}
+          refreshing={events.refreshing}
           empty={listEmpty}
           emptyText={isFiltered ? 'Không có sự kiện nào khớp bộ lọc.' : 'Chưa có sự kiện nào.'}
           emptyAction={
@@ -120,7 +121,7 @@ export function PortalEventsListPage() {
                 startAt={event.startAt}
                 endAt={event.endAt}
                 location={event.location}
-                onlineUrl={event.onlineUrl}
+                isOnline={event.isOnline}
                 coverImageUrl={event.coverImageUrl}
                 status={event.status}
                 to={`/portal/events/${event.id}`}
@@ -157,7 +158,7 @@ export function PortalEventsListPage() {
             </button>
           </div>
         </div>
-        <AsyncState loading={events.loading} error={events.error} empty={false} onRetry={events.reload}>
+        <AsyncState loading={events.loading} error={events.error} refreshing={events.refreshing} empty={false} onRetry={events.reload}>
           <PortalEventCalendar
             monthKey={month}
             events={items}
@@ -167,7 +168,7 @@ export function PortalEventsListPage() {
         </AsyncState>
       </section>
       <aside className="w-full min-w-0 flex-[1_1_300px] max-lg:basis-full lg:max-w-[380px]">
-        {!events.loading && !events.error && <PortalEventPanel eventId={selectedId} />}
+        {events.data && <PortalEventPanel eventId={selectedId} />}
       </aside>
     </main>
   )

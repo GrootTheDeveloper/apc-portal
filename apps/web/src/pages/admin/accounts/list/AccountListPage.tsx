@@ -2,7 +2,7 @@ import { type FormEvent, useState } from 'react'
 import { Link, useLocation, useNavigate, useSearchParams } from 'react-router-dom'
 
 import { AdminPanel } from '../../../../components/AdminPanel'
-import { AdminModal } from '../../../../components/AdminModal'
+import { AdminModal, ModalCloseButton } from '../../../../components/AdminModal'
 import { AsyncState } from '../../../../components/AsyncState'
 import { Button } from '../../../../components/Button'
 import { inputClass, labelClass } from '../../../../components/formClass'
@@ -22,7 +22,7 @@ const STATUSES = Object.keys(STATUS_LABEL) as AccountStatus[]
 type Created = { user: { id: string; username: string }; temporaryPassword: string }
 
 /** Form tạo tài khoản (BOARD): tên đăng nhập, email, họ tên, ban. Xong thì sang trang chi tiết, hiện mật khẩu tạm một lần. */
-function CreateAccountForm({ onCreated, onCancel }: { onCreated: (created: Created) => void; onCancel: () => void }) {
+function CreateAccountForm({ onCreated }: { onCreated: (created: Created) => void }) {
   const departments = useApi<{ id: string; name: string }[]>('/admin/accounts/departments')
   const [form, setForm] = useState({ username: '', email: '', fullName: '', departmentId: '' })
   const [pending, setPending] = useState(false)
@@ -108,9 +108,7 @@ function CreateAccountForm({ onCreated, onCancel }: { onCreated: (created: Creat
         <Button type="submit" disabled={pending}>
           {pending ? 'Đang tạo…' : 'Tạo tài khoản'}
         </Button>
-        <Button type="button" variant="outline" onClick={onCancel} disabled={pending}>
-          Hủy
-        </Button>
+        <ModalCloseButton disabled={pending}>Hủy</ModalCloseButton>
       </div>
     </form>
   )
@@ -160,12 +158,18 @@ export function AccountListPage() {
   const status = searchParams.get('status') ?? ''
   const page = Math.max(1, Number(searchParams.get('page')) || 1)
   const [draft, setDraft] = useState(q)
+  // Từ khóa đổi từ chỗ khác (tìm nhanh Ctrl K, nút Lùi): ô tìm theo URL.
+  const [seenQ, setSeenQ] = useState(q)
+  if (seenQ !== q) {
+    setSeenQ(q)
+    setDraft(q)
+  }
   const [creating, setCreating] = useState(false)
 
   const query = new URLSearchParams({ page: String(page), pageSize: String(PAGE_SIZE) })
   if (q) query.set('q', q)
   if (status) query.set('status', status)
-  const accounts = useApi<Page<AccountRow>>(`/admin/accounts?${query}`)
+  const accounts = useApi<Page<AccountRow>>(`/admin/accounts?${query}`, undefined, { keepPrevious: true })
 
   const update = (changes: Record<string, string>) => {
     const next = new URLSearchParams(searchParams)
@@ -231,6 +235,7 @@ export function AccountListPage() {
         <AsyncState
           loading={accounts.loading}
           error={accounts.error}
+          refreshing={accounts.refreshing}
           empty={accounts.data?.items.length === 0}
           emptyText={filtered ? 'Không có tài khoản khớp bộ lọc.' : 'Chưa có tài khoản nào.'}
           onRetry={accounts.reload}
@@ -297,13 +302,13 @@ export function AccountListPage() {
       {creating && (
         <AdminModal title="Tạo tài khoản" onClose={() => setCreating(false)}>
         <CreateAccountForm
-          onCancel={() => setCreating(false)}
           onCreated={(result) => {
             // Sitemap §15.3: tạo xong sang trang chi tiết; mật khẩu tạm đi kèm state để hiện một lần ở đó.
             const state: AccountLocationState = {
               listSearch: location.search,
               created: { username: result.user.username, temporaryPassword: result.temporaryPassword },
             }
+            setCreating(false)
             navigate(`/admin/accounts/${result.user.id}`, { state })
           }}
         />

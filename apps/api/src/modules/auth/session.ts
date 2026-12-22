@@ -1,18 +1,21 @@
 import { createHash, randomBytes } from 'node:crypto'
 
 import type { CookieSerializeOptions } from '@fastify/cookie'
-import type { FastifyInstance, FastifyReply } from 'fastify'
+import type { FastifyInstance, FastifyReply, FastifyRequest } from 'fastify'
 
 import type { AppConfig } from '../../config.js'
 import { db } from '../../db/client.js'
 import { forbidden } from '../../lib/errors.js'
+import { AUDIT_ACTIONS, audit, AuditCategory, AuditResult } from '../audit/service.js'
 import { loadAuthUser } from './service.js'
 
 // Phiên lưu ở server (docs/06 mục 5, quyết định 1): cookie chỉ chứa token ngẫu nhiên 32 byte,
-// database chỉ lưu SHA-256 của token. Hết hạn sau 8 giờ không hoạt động; thu hồi bằng revokedAt.
+// database chỉ lưu SHA-256 của token. Hết hạn sau 8 giờ không hoạt động, và sau 7 ngày dù vẫn đang dùng, để cookie bị lấy
+// cắp không sống mãi; thu hồi bằng revokedAt.
 
 export const SESSION_COOKIE = 'apc_session'
 export const SESSION_IDLE_MS = 8 * 60 * 60 * 1000
+export const SESSION_MAX_MS = 7 * 24 * 60 * 60 * 1000
 // Chỉ ghi lại lastActiveAt khi đã cũ hơn 1 phút, để mỗi request không phải ghi database.
 const TOUCH_AFTER_MS = 60 * 1000
 
@@ -73,21 +76,39 @@ export async function revokeAllUserSessions(userId: string) {
   })
 }
 
-/** Phiên còn hiệu lực ứng với token trong cookie, hoặc null (không có, đã thu hồi, quá 8 giờ không hoạt động). */
+/** Phiên còn hiệu lực ứng với token trong cookie, hoặc null (không có, đã thu hồi, quá 8 giờ không hoạt động, quá 7 ngày). */
 export async function findActiveSession(token: string, now = new Date()) {
   const session = await db.session.findUnique({
     where: { tokenHash: hashToken(token) },
-    select: { id: true, userId: true, revokedAt: true, lastActiveAt: true, twoFactorVerified: true },
+    select: { id: true, userId: true, revokedAt: true, createdAt: true, lastActiveAt: true, twoFactorVerified: true },
   })
-  if (!session || session.revokedAt) return null
+  if (!session || session.revokedAt || now.getTime() - session.createdAt.getTime() > SESSION_MAX_MS) return null
   const idleMs = now.getTime() - session.lastActiveAt.getTime()
   if (idleMs > SESSION_IDLE_MS) return null
   if (idleMs > TOUCH_AFTER_MS) await db.session.update({ where: { id: session.id }, data: { lastActiveAt: now } })
   return { id: session.id, userId: session.userId, twoFactorVerified: session.twoFactorVerified }
 }
 
-export async function revokeSession(sessionId: string) {
-  await db.session.updateMany({ where: { id: sessionId, revokedAt: null }, data: { revokedAt: new Date() } })
+export async function revokeSession(sessionId: string, tx: Pick<typeof db, 'session'> = db) {
+  await tx.session.updateMany({ where: { id: sessionId, revokedAt: null }, data: { revokedAt: new Date() } })
+}
+
+/** Người dùng tự đăng xuất: thu hồi phiên đang dùng và ghi dấu vết. */
+export async function endSession(request: FastifyRequest, sessionId: string) {
+  await db.$transaction(async (tx) => {
+    await revokeSession(sessionId, tx)
+    await audit(
+      request,
+      {
+        action: AUDIT_ACTIONS.AUTH_LOGOUT,
+        targetType: 'USER',
+        targetId: request.user?.id ?? null,
+        category: AuditCategory.SECURITY,
+        result: AuditResult.SUCCESS,
+      },
+      tx,
+    )
+  })
 }
 
 export function sessionCookieOptions(config: AppConfig): CookieSerializeOptions {

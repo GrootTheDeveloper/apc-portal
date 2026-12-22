@@ -30,14 +30,16 @@ export type DataRequest = {
 }
 
 export type AdminDataRequest = DataRequest & {
-  requester: { id: string; fullName: string; studentId: string | null; status: string }
+  requester: { id: string; fullName: string; studentId: string | null; status: string } | null // null: người ngoài CLB
   handledBy: { id: string; fullName: string } | null
 }
 
-export const TYPE_LABEL: Record<DataRequestType, string> = {
+export const TYPE_LABEL: Record<DataRequestType | 'STOP_CONTACT' | 'PHOTO_REMOVAL', string> = {
   EXPORT: 'Xuất dữ liệu',
   CORRECTION: 'Chỉnh sửa dữ liệu',
   DELETION: 'Xóa dữ liệu',
+  STOP_CONTACT: 'Đừng liên hệ nữa',
+  PHOTO_REMOVAL: 'Gỡ ảnh',
 }
 
 export const STATUS_LABEL: Record<DataRequestStatus, string> = {

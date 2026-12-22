@@ -46,6 +46,9 @@ export function PortalPrivacyPage() {
         actions={
           <>
             {data && <span className="text-muted">Phiên bản chính sách hiện hành: {data.policyVersion}</span>}
+            <Link className={buttonClass('outline')} to="/portal/data-requests">
+              Yêu cầu về dữ liệu của tôi
+            </Link>
             <Link className={buttonClass('outline')} to="/privacy">
               Đọc chính sách
             </Link>

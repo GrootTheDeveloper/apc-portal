@@ -9,9 +9,10 @@ import { ConfirmDialog } from '../../../components/ConfirmDialog'
 import { inputClass, labelClass } from '../../../components/formClass'
 import { useApi } from '../../../hooks/useApi'
 import { useAuth } from '../../../hooks/useAuth'
-import { api, ApiError, type Page } from '../../../lib/api'
+import { useFormErrors } from '../../../hooks/useFormErrors'
+import { useUnsaved } from '../../../hooks/useUnsaved'
+import { api, type Page } from '../../../lib/api'
 import { hasRole } from '../../../lib/auth'
-import { fieldErrors } from '../../../lib/formErrors'
 import { formatDateTime } from '../../../lib/format'
 import type { AboutData } from '../../about/types'
 import type { AccountRow } from '../accounts/accountTypes'
@@ -65,11 +66,7 @@ function EditPost({
   // Bản OCC: gửi lại nguyên chuỗi `updatedAt` server trả về, không định dạng hay cắt bớt.
   const [baseline, setBaseline] = useState(post.updatedAt)
   const [pending, setPending] = useState(false)
-  const [saveError, setSaveError] = useState<{
-    message: string
-    fields: Record<string, string[]>
-    stale: boolean
-  } | null>(null)
+  const errors = useFormErrors()
   const [savedAt, setSavedAt] = useState<Date | null>(null)
 
   // Thành viên được nêu tên trong bài (BR-20): nhập tay mã thành viên, BOARD tìm thêm theo tên.
@@ -98,26 +95,28 @@ function EditPost({
         : []
   const titleChanged = values.title.trim() !== '' && values.title.trim() !== detail.title
 
+  const dirty = JSON.stringify(values) !== JSON.stringify(initialPostValues(detail))
+  useUnsaved(dirty && !pending)
+
   /** Đọc lại bài từ server: dùng sau khi đổi trạng thái (updatedAt đổi) và khi nút "Tải lại" của xung đột. */
-  async function refresh() {
+  async function refresh({ keepEdits = false } = {}) {
     const fresh = await api<AdminPostDetail>(`/admin/content/posts/${detail.id}`)
     setDetail(fresh)
-    setValues(initialPostValues(fresh))
+    if (!keepEdits) setValues(initialPostValues(fresh))
     setBaseline(fresh.updatedAt)
     setSavedAt(null)
-    setSaveError(null)
+    errors.reset()
   }
 
-  async function handleSave(event: FormEvent<HTMLFormElement>) {
-    event.preventDefault()
+  /** Lưu nội dung đang gõ. Lỗi thì gắn vào form và trả false. */
+  async function save(): Promise<boolean> {
     // C5: kiểm tra đối tượng nhận ngay ở client để người dùng sửa trước khi gửi (backend sẽ kiểm tra lại).
     const clientErrors = audienceErrors(values)
     if (Object.keys(clientErrors).length > 0) {
-      setSaveError({ message: 'Kiểm tra lại các ô được đánh dấu.', fields: clientErrors, stale: false })
-      return
+      errors.reject(clientErrors)
+      return false
     }
     setPending(true)
-    setSaveError(null)
     setSavedAt(null)
     try {
       const updated = await api<AdminPostDetail>(`/admin/content/posts/${detail.id}`, {
@@ -128,20 +127,20 @@ function EditPost({
       setValues(initialPostValues(updated))
       setBaseline(updated.updatedAt)
       setSavedAt(new Date())
+      errors.reset()
+      return true
     } catch (caught) {
       // 409: người khác vừa lưu bài này (STATE-09) — không ghi đè, bắt buộc tải lại bản mới.
-      const stale = caught instanceof ApiError && caught.status === 409
-      setSaveError({
-        message:
-          caught instanceof ApiError && caught.status !== 422
-            ? caught.message
-            : 'Kiểm tra lại các ô được đánh dấu.',
-        fields: fieldErrors(caught),
-        stale,
-      })
+      errors.fail(caught)
+      return false
     } finally {
       setPending(false)
     }
+  }
+
+  function handleSave(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault()
+    void save()
   }
 
   /** Đổi trạng thái; lỗi (403, 409 sai bước chuyển, 400 thiếu đồng ý) để ConfirmDialog hiện ngay trong hộp. */
@@ -151,7 +150,14 @@ function EditPost({
     if (action === 'PUBLISH' && mentionedIds.length > 0) body.mentionedUserIds = mentionedIds
     await api(`/admin/content/posts/${detail.id}/status`, { method: 'PATCH', body })
     setStatusAction(null)
-    await refresh()
+    // Gỡ hay lưu trữ khi đang sửa dở thì chữ đang gõ vẫn còn trên form.
+    await refresh({ keepEdits: dirty })
+  }
+
+  /** Công bố khi còn phần chưa lưu: lưu trước, để bản lên trang đúng là bản đang thấy. */
+  async function askStatus(action: PostAction) {
+    if (action === 'PUBLISH' && dirty && !(await save())) return
+    setStatusAction(action)
   }
 
   const dialog: { title: string; confirmLabel: string; danger: boolean; description: ReactNode } | null =
@@ -213,18 +219,12 @@ function EditPost({
         </p>
       )}
 
-      {saveError && (
-        <div
-          role="alert"
-          className="admin-note admin-note-red"
-        >
-          <p>{saveError.message}</p>
-          {Object.entries(saveError.fields).map(([field, messages]) => (
-            <p key={field}>{messages.join(' ')}</p>
-          ))}
-          {saveError.stale && (
+      {errors.message && (
+        <div role="alert" className="admin-note admin-note-red">
+          <p>{errors.message}</p>
+          {errors.stale && (
             <div>
-              <Button type="button" variant="outline" onClick={() => void refresh().catch(() => setSaveError(null))}>
+              <Button type="button" variant="outline" onClick={() => void refresh().catch(errors.fail)}>
                 Tải lại bản mới nhất
               </Button>
             </div>
@@ -232,13 +232,13 @@ function EditPost({
         </div>
       )}
 
-      {savedAt && !saveError && (
+      {savedAt && !errors.message && (
         <p role="status" className="admin-note">
           Đã lưu lúc {formatDateTime(savedAt)}.
         </p>
       )}
 
-      <form onSubmit={handleSave} noValidate>
+      <form {...errors.form} onSubmit={handleSave} noValidate>
         <AdminPanel>
         <PostForm
           sidebar={<>
@@ -264,8 +264,11 @@ function EditPost({
       </dl>
           </>}
           values={values}
-          onChange={(patch) => setValues((current) => ({ ...current, ...patch }))}
-          fields={saveError?.fields ?? {}}
+          onChange={(patch) => {
+            setValues((current) => ({ ...current, ...patch }))
+            errors.edited(...Object.keys(patch))
+          }}
+          fields={errors.fields}
           disabled={pending || managerLocked}
           board={board}
           departments={departments}
@@ -283,7 +286,8 @@ function EditPost({
                 key={action}
                 type="button"
                 variant={action === 'PUBLISH' ? 'primary' : 'outline'}
-                onClick={() => setStatusAction(action)}
+                disabled={pending}
+                onClick={() => void askStatus(action)}
               >
                 {ACTION_LABEL[action]}
               </Button>
@@ -434,7 +438,7 @@ function EditPost({
         onReload={() => {
           // 409: trạng thái bài đã đổi (người khác vừa công bố/gỡ) — đóng hộp và lấy bản mới.
           setStatusAction(null)
-          void refresh().catch(() => setSaveError({ message: 'Không tải lại được bài viết.', fields: {}, stale: false }))
+          void refresh().catch(() => errors.fail(null, 'Không tải lại được bài viết.'))
         }}
       />
     </>

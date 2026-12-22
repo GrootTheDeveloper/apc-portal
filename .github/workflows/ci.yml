@@ -131,6 +131,31 @@ jobs:
       - name: Audit dependencies
         run: pnpm audit --audit-level high
 
+  # Dịch vụ ảnh viết bằng Rust, nằm ngoài workspace pnpm. Phiên bản Rust trùng với apps/media/Dockerfile.
+  media:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    defaults:
+      run:
+        working-directory: apps/media
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Setup Rust
+        run: |
+          rustup toolchain install 1.100 --profile minimal --component clippy,rustfmt
+          rustup override set 1.100
+
+      - name: Format
+        run: cargo fmt --check
+
+      - name: Lint
+        run: cargo clippy --locked --all-targets -- -D warnings
+
+      - name: Test
+        run: cargo test --locked
+
   # Build, quét và chạy thử image ở mọi PR; chỉ lưu lại để đẩy khi push vào main.
   images:
     runs-on: ubuntu-24.04
@@ -143,6 +168,7 @@ jobs:
         run: |
           docker build -f apps/api/Dockerfile -t apc-portal-api:${{ github.sha }} .
           docker build -f apps/web/Dockerfile -t apc-portal-web:${{ github.sha }} .
+          docker build -t apc-portal-media:${{ github.sha }} apps/media
 
       # Ghim theo SHA (v0.36.0): tag của action này từng bị chiếm để phát tán mã độc.
       - name: Scan API image
@@ -161,14 +187,32 @@ jobs:
           ignore-unfixed: true
           exit-code: '1'
 
+      - name: Scan media image
+        uses: aquasecurity/trivy-action@ed142fd0673e97e23eac54620cfb913e5ce36c25
+        with:
+          image-ref: apc-portal-media:${{ github.sha }}
+          severity: HIGH,CRITICAL
+          ignore-unfixed: true
+          exit-code: '1'
+
+      # Image chỉ có một tệp chạy tĩnh nên Trivy không thấy thư viện bên trong; quét thêm Cargo.lock.
+      - name: Scan media dependencies
+        uses: aquasecurity/trivy-action@ed142fd0673e97e23eac54620cfb913e5ce36c25
+        with:
+          scan-type: fs
+          scan-ref: apps/media
+          severity: HIGH,CRITICAL
+          ignore-unfixed: true
+          exit-code: '1'
+
       - name: Smoke test compose.prod, Nginx, rollback
         env:
           LOG_DRIVER: journald
-        run: ops/smoke.sh apc-portal-api:${{ github.sha }} apc-portal-web:${{ github.sha }}
+        run: ops/smoke.sh apc-portal-api:${{ github.sha }} apc-portal-web:${{ github.sha }} apc-portal-media:${{ github.sha }}
 
       - name: Save scanned images
         if: github.event_name == 'push' && github.ref == 'refs/heads/main'
-        run: docker save apc-portal-api:${{ github.sha }} apc-portal-web:${{ github.sha }} | gzip > images.tar.gz
+        run: docker save apc-portal-api:${{ github.sha }} apc-portal-web:${{ github.sha }} apc-portal-media:${{ github.sha }} | gzip > images.tar.gz
 
       - name: Upload scanned images
         if: github.event_name == 'push' && github.ref == 'refs/heads/main'
@@ -183,7 +227,7 @@ jobs:
   # Không triển khai: production chỉ đổi khi TECH_ADMIN chạy workflow "Deploy production".
   publish:
     if: github.event_name == 'push' && github.ref == 'refs/heads/main'
-    needs: [quality, e2e, audit, images]
+    needs: [quality, e2e, audit, media, images]
     runs-on: ubuntu-latest
     timeout-minutes: 15
     permissions:
@@ -200,7 +244,7 @@ jobs:
         run: |
           gunzip -c images.tar.gz | docker load
           echo "$TOKEN" | docker login ghcr.io -u "${{ github.actor }}" --password-stdin
-          for app in api web; do
+          for app in api web media; do
             target="ghcr.io/${GITHUB_REPOSITORY,,}-$app:$GITHUB_SHA"
             docker tag "apc-portal-$app:$GITHUB_SHA" "$target"
             docker push "$target"

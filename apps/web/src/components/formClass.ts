@@ -6,6 +6,3 @@ export const inputClass =
 
 /** Nhãn bọc ô nhập (chữ code nhỏ, ô nằm ngay dưới). */
 export const labelClass = 'field-label flex flex-col gap-2 font-code text-[13px] font-bold'
-
-/** Mật khẩu ở ô đăng nhập: API nhận tới 512 đơn vị UTF-16 (128 ký tự kể cả emoji). Khớp LOGIN_PASSWORD_MAX của API. */
-export const LOGIN_PASSWORD_MAX_LENGTH = 512

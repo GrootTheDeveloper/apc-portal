@@ -7,6 +7,7 @@ import { MARK_PIECES, posterName, SILHOUETTE } from '../../components/posterData
 import { Seo } from '../../components/Seo'
 import { useApi } from '../../hooks/useApi'
 import { NotFound } from '../NotFound'
+import { uploadedImage } from '../../lib/image'
 
 type PublicMember = {
   fullName: string
@@ -54,7 +55,9 @@ export function PublicMemberPage() {
                 {member.avatarUrl && !photoFailed ? (
                   <img
                     alt={`Ảnh chân dung ${member.fullName}`}
-                    src={member.avatarUrl}
+                    {...uploadedImage(member.avatarUrl, '150px')}
+                    width={150}
+                    height={190}
                     className="h-full w-[150px] rounded-t-[20px] object-cover"
                     onError={() => setPhotoFailed(true)}
                   />

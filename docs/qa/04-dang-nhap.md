@@ -8,7 +8,7 @@
 
 | # | Thao tác | Kết quả phải thấy |
 | --- | --- | --- |
-| 1 | Mở trang http://localhost:5173/login | Hiển thị form đăng nhập với các ô nhập tên đăng nhập và mật khẩu |
+| 1 | Mở trang http://localhost:5173/login | Hiển thị form đăng nhập với ô Email và ô Mật khẩu |
 | 2 | Nhập thông tin tài khoản hợp lệ, bấm **Đăng nhập** | Đăng nhập thành công, chuyển hướng vào trang quản lý hoặc dashboard cá nhân |
 
 | Ngày chạy | Người chạy | Kết quả | Issue |
@@ -17,13 +17,14 @@
 
 ---
 
-### KB-04-02. Sai tên đăng nhập hoặc mật khẩu (Chính sách bảo mật thông tin)
+### KB-04-02. Sai email hoặc mật khẩu (Chính sách bảo mật thông tin)
 - Chức năng: A2, A4 · Luồng: FLOW-15 · Nghiệm thu: SEC-08
 - Tài khoản: không đăng nhập
 
 | # | Thao tác | Kết quả phải thấy |
 | --- | --- | --- |
-| 1 | Nhập sai tên đăng nhập hoặc sai mật khẩu, bấm **Đăng nhập** | Hiển thị **cùng một** thông báo lỗi chung chung (SEC-08), không tiết lộ tên tài khoản hay mật khẩu bị sai |
+| 1 | Nhập email không có tài khoản, bấm **Đăng nhập** | Hiển thị một câu báo sai chung (SEC-08), không nói sai email hay sai mật khẩu |
+| 2 | Nhập `member.a@example.com` với mật khẩu sai, bấm **Đăng nhập** | Hiển thị đúng câu ở bước 1 |
 
 | Ngày chạy | Người chạy | Kết quả | Issue |
 | --- | --- | --- | --- |
@@ -37,8 +38,8 @@
 
 | # | Thao tác | Kết quả phải thấy |
 | --- | --- | --- |
-| 1 | Mở http://localhost:5173/login, nhập `member.b` với mật khẩu sai, bấm **Đăng nhập**, lặp lại đủ 5 lần | Lần nào cũng hiện "Sai tên đăng nhập hoặc mật khẩu." |
-| 2 | Nhập `member.b` với mật khẩu **đúng**, bấm **Đăng nhập** | Vẫn hiện "Sai tên đăng nhập hoặc mật khẩu.", không vào được |
+| 1 | Mở http://localhost:5173/login, nhập `member.b@example.com` với mật khẩu sai, bấm **Đăng nhập**, lặp lại đủ 5 lần | Lần nào cũng hiện cùng một câu báo sai chung như KB-04-02 |
+| 2 | Nhập `member.b@example.com` với mật khẩu **đúng**, bấm **Đăng nhập** | Vẫn hiện câu báo sai chung, không vào được |
 | 3 | Chờ hết 15 phút, đăng nhập lại bằng mật khẩu đúng | Đăng nhập thành công |
 
 | Ngày chạy | Người chạy | Kết quả | Issue |
@@ -53,8 +54,8 @@
 
 | # | Thao tác | Kết quả phải thấy |
 | --- | --- | --- |
-| 1 | Đăng nhập bằng `locked` với mật khẩu đúng | Hiện "Sai tên đăng nhập hoặc mật khẩu.", không báo tài khoản bị khóa (FLOW-10) |
-| 2 | Đăng nhập bằng `inactive` với mật khẩu đúng | Hiện "Sai tên đăng nhập hoặc mật khẩu.", không báo tài khoản ngừng hoạt động |
+| 1 | Đăng nhập bằng `locked` với mật khẩu đúng | Hiện câu báo sai chung như KB-04-02, không báo tài khoản bị khóa (FLOW-10) |
+| 2 | Đăng nhập bằng `inactive` với mật khẩu đúng | Hiện câu báo sai chung như KB-04-02, không báo tài khoản ngừng hoạt động |
 | 3 | Đăng nhập bằng `pending` với mật khẩu đúng | Chuyển tới trang kích hoạt tài khoản `/account/activate` (AC-03) |
 
 | Ngày chạy | Người chạy | Kết quả | Issue |

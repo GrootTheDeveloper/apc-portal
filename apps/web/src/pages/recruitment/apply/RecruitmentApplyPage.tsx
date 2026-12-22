@@ -6,8 +6,12 @@ import { Button } from '../../../components/Button'
 import { buttonClass } from '../../../components/buttonClass'
 import { Eyebrow } from '../../../components/Eyebrow'
 import { PageHero } from '../../../components/PageHero'
+import { FieldError } from '../../../components/FieldError'
 import { useApi } from '../../../hooks/useApi'
-import { api, ApiError } from '../../../lib/api'
+import { useFormErrors } from '../../../hooks/useFormErrors'
+import { useUnsaved } from '../../../hooks/useUnsaved'
+import { api } from '../../../lib/api'
+import { pathErrors } from '../../../lib/formErrors'
 import { roundPhase } from '../roundPhase'
 import { Seo } from '../../../components/Seo'
 import type { RecruitmentQuestion, RecruitmentRound } from '../types'
@@ -42,8 +46,7 @@ function RecruitmentApplyWizard({ round }: { round: RecruitmentRound }) {
   // Trạng thái wizard: 1, 2, 3, 4 hoặc 'success'
   const [step, setStep] = useState<1 | 2 | 3 | 4>(1)
   const [submitting, setSubmitting] = useState(false)
-  const [serverError, setServerError] = useState<string | null>(null)
-  const [fieldErrors, setFieldErrors] = useState<Record<string, string>>({})
+  const errors = useFormErrors()
   const [createdProfileCode, setCreatedProfileCode] = useState<string | null>(null)
   const [copied, setCopied] = useState(false)
 
@@ -66,18 +69,22 @@ function RecruitmentApplyWizard({ round }: { round: RecruitmentRound }) {
   // Đồng ý điều khoản
   const [consent, setConsent] = useState(false)
 
+  // Đã điền gì đó mà chưa nộp xong: bấm Lùi, F5 hay bấm logo đều được hỏi lại.
+  const typed = [applicantName, applicantEmail, studentId, faculty, major, cohort, skills, experience].some((value) => value.trim())
+  useUnsaved((typed || Object.keys(answers).length > 0) && !createdProfileCode)
+
   // Kiểm tra hợp lệ bước 1 trước khi sang bước 2
   function handleNextStep1(e: FormEvent) {
     e.preventDefault()
-    const errs: Record<string, string> = {}
-    if (!applicantName.trim()) errs.applicantName = 'Vui lòng nhập họ và tên'
-    if (!applicantEmail.trim() || !applicantEmail.includes('@')) errs.applicantEmail = 'Email không hợp lệ'
-    if (!studentId.trim()) errs.studentId = 'Vui lòng nhập MSSV'
+    const errs: Record<string, string[]> = {}
+    if (!applicantName.trim()) errs.applicantName = ['Vui lòng nhập họ và tên']
+    if (!applicantEmail.trim() || !applicantEmail.includes('@')) errs.applicantEmail = ['Email không hợp lệ']
+    if (!studentId.trim()) errs.studentId = ['Vui lòng nhập MSSV']
     if (Object.keys(errs).length > 0) {
-      setFieldErrors(errs)
+      errors.reject(errs)
       return
     }
-    setFieldErrors({})
+    errors.reset()
     setStep(2)
   }
 
@@ -85,10 +92,10 @@ function RecruitmentApplyWizard({ round }: { round: RecruitmentRound }) {
   function handleNextStep2(e: FormEvent) {
     e.preventDefault()
     if (!desiredDepartmentId) {
-      setFieldErrors({ desiredDepartmentId: 'Vui lòng chọn một ban bạn muốn gia nhập' })
+      errors.reject({ desiredDepartmentId: ['Vui lòng chọn một ban bạn muốn gia nhập'] })
       return
     }
-    setFieldErrors({})
+    errors.reset()
     if (visibleQuestions.length > 0) {
       setStep(3)
     } else {
@@ -99,31 +106,30 @@ function RecruitmentApplyWizard({ round }: { round: RecruitmentRound }) {
   // Kiểm tra hợp lệ bước 3 trước khi sang bước 4
   function handleNextStep3(e: FormEvent) {
     e.preventDefault()
-    const errs: Record<string, string> = {}
+    const errs: Record<string, string[]> = {}
     for (const q of visibleQuestions) {
       if (q.required) {
         const val = answers[q.id]
         if (!val || (Array.isArray(val) && val.length === 0) || (typeof val === 'string' && !val.trim())) {
-          errs[`answers.${q.id}`] = 'Câu hỏi này là bắt buộc'
+          errs[`answers.${q.id}`] = ['Câu hỏi này là bắt buộc']
         }
       }
     }
     if (Object.keys(errs).length > 0) {
-      setFieldErrors(errs)
+      errors.reject(errs)
       return
     }
-    setFieldErrors({})
+    errors.reset()
     setStep(4)
   }
 
   // Gửi hồ sơ ứng tuyển
   async function handleSubmit(e: FormEvent) {
     e.preventDefault()
-    setServerError(null)
-    setFieldErrors({})
+    errors.reset()
 
     if (!consent) {
-      setFieldErrors({ consent: 'Bạn cần đồng ý với chính sách xử lý dữ liệu trước khi nộp' })
+      errors.reject({ consent: ['Bạn cần đồng ý với chính sách xử lý dữ liệu trước khi nộp'] })
       return
     }
 
@@ -154,35 +160,12 @@ function RecruitmentApplyWizard({ round }: { round: RecruitmentRound }) {
       setCreatedProfileCode(result.profileCode)
       
     } catch (err) {
-      if (err instanceof ApiError) {
-        if (err.status === 422 && Array.isArray(err.issues)) {
-          const mapped: Record<string, string> = {}
-          for (const item of err.issues as Array<{ path: (string | number)[]; message: string }>) {
-            const key = item.path.join('.')
-            mapped[key] = item.message
-          }
-          setFieldErrors(mapped)
-          setServerError('Vui lòng kiểm tra lại các trường thông tin có dấu đỏ.')
-          // Tự động chuyển về bước đầu tiên có lỗi để người dùng sửa ô đó
-          const step1Keys = ['applicantName', 'applicantEmail', 'studentId', 'faculty', 'major', 'cohort']
-          const step2Keys = ['desiredDepartmentId', 'skills', 'experience']
-          const errorKeys = Object.keys(mapped)
-          if (errorKeys.some((k) => step1Keys.includes(k))) {
-            setStep(1)
-          } else if (errorKeys.some((k) => step2Keys.includes(k))) {
-            setStep(2)
-          } else if (errorKeys.some((k) => k.startsWith('answers'))) {
-            setStep(3)
-          } else if (errorKeys.some((k) => k === 'consent')) {
-            setStep(4)
-          }
-          window.scrollTo({ top: 0, behavior: 'smooth' })
-        } else {
-          setServerError(err.message)
-        }
-      } else {
-        setServerError('Đã có lỗi xảy ra khi nộp đơn. Vui lòng thử lại.')
-      }
+      errors.fail(err, 'Đã có lỗi xảy ra khi nộp đơn. Vui lòng thử lại.')
+      // Về bước đầu tiên có lỗi để người dùng sửa ô đó
+      const keys = Object.keys(pathErrors(err))
+      if (keys.some((key) => ['applicantName', 'applicantEmail', 'studentId', 'faculty', 'major', 'cohort'].includes(key))) setStep(1)
+      else if (keys.some((key) => ['desiredDepartmentId', 'skills', 'experience'].includes(key))) setStep(2)
+      else if (keys.some((key) => key.startsWith('answers'))) setStep(3)
     } finally {
       setSubmitting(false)
     }
@@ -324,100 +307,133 @@ function RecruitmentApplyWizard({ round }: { round: RecruitmentRound }) {
           </div>
 
           {/* Banner thông báo lỗi nếu có */}
-          {serverError && (
-            <div className="mb-6 rounded-xl border-2 border-apc-red bg-apc-red-pale/40 p-4 font-bold text-apc-red">
-              {serverError}
+          {errors.message && (
+            <div role="alert" className="mb-6 rounded-xl border-2 border-apc-red bg-apc-red-pale/40 p-4 font-bold text-apc-red">
+              {errors.message}
             </div>
           )}
 
           {/* ── BƯỚC 1: THÔNG TIN CÁ NHÂN & HỌC TẬP ── */}
           {step === 1 && (
-            <form data-rv onSubmit={handleNextStep1} className="space-y-6">
+            <form data-rv {...errors.form} noValidate onSubmit={handleNextStep1} className="space-y-6">
               <h2 className="font-display text-2xl font-extrabold text-ink">1. Thông tin cá nhân & học tập</h2>
 
               <div>
-                <label className="block text-sm font-bold text-ink">Họ và tên *</label>
+                <label htmlFor="apply-applicantName" className="block text-sm font-bold text-ink">Họ và tên *</label>
                 <input
+                  id="apply-applicantName"
+                  name="applicantName"
+                  aria-invalid={!!errors.fields.applicantName}
+                  aria-describedby="apply-applicantName-error"
                   type="text"
                   required
                   value={applicantName}
                   onChange={(e) => setApplicantName(e.target.value)}
                   placeholder="Nguyễn Văn A"
                   className={`mt-1.5 w-full rounded-xl border-2 bg-paper px-4 py-3 font-body text-ink outline-none transition focus:border-apc-blue ${
-                    fieldErrors.applicantName ? 'border-apc-red' : 'border-ink'
+                    errors.fields.applicantName ? 'border-apc-red' : 'border-ink'
                   }`}
                 />
-                {fieldErrors.applicantName && (
-                  <p className="mt-1 text-xs font-bold text-apc-red">{fieldErrors.applicantName}</p>
-                )}
+                <div className="mt-2 empty:hidden">
+                  <FieldError id="apply-applicantName-error" messages={errors.fields.applicantName} />
+                </div>
               </div>
 
               <div className="grid gap-6 sm:grid-cols-2">
                 <div>
-                  <label className="block text-sm font-bold text-ink">Email liên hệ *</label>
+                  <label htmlFor="apply-applicantEmail" className="block text-sm font-bold text-ink">Email liên hệ *</label>
                   <input
+                    id="apply-applicantEmail"
+                    name="applicantEmail"
+                    aria-invalid={!!errors.fields.applicantEmail}
+                    aria-describedby="apply-applicantEmail-error"
                     type="email"
                     required
                     value={applicantEmail}
                     onChange={(e) => setApplicantEmail(e.target.value)}
                     placeholder="nguyenvana@example.com"
                     className={`mt-1.5 w-full rounded-xl border-2 bg-paper px-4 py-3 font-body text-ink outline-none transition focus:border-apc-blue ${
-                      fieldErrors.applicantEmail ? 'border-apc-red' : 'border-ink'
+                      errors.fields.applicantEmail ? 'border-apc-red' : 'border-ink'
                     }`}
                   />
-                  {fieldErrors.applicantEmail && (
-                    <p className="mt-1 text-xs font-bold text-apc-red">{fieldErrors.applicantEmail}</p>
-                  )}
+                  <div className="mt-2 empty:hidden">
+                    <FieldError id="apply-applicantEmail-error" messages={errors.fields.applicantEmail} />
+                  </div>
                 </div>
 
                 <div>
-                  <label className="block text-sm font-bold text-ink">Mã số sinh viên (MSSV) *</label>
+                  <label htmlFor="apply-studentId" className="block text-sm font-bold text-ink">Mã số sinh viên (MSSV) *</label>
                   <input
+                    id="apply-studentId"
+                    name="studentId"
+                    aria-invalid={!!errors.fields.studentId}
+                    aria-describedby="apply-studentId-error"
                     type="text"
                     required
                     value={studentId}
                     onChange={(e) => setStudentId(e.target.value)}
                     placeholder="VD: 24010001"
                     className={`mt-1.5 w-full rounded-xl border-2 bg-paper px-4 py-3 font-body text-ink outline-none transition focus:border-apc-blue ${
-                      fieldErrors.studentId ? 'border-apc-red' : 'border-ink'
+                      errors.fields.studentId ? 'border-apc-red' : 'border-ink'
                     }`}
                   />
-                  {fieldErrors.studentId && (
-                    <p className="mt-1 text-xs font-bold text-apc-red">{fieldErrors.studentId}</p>
-                  )}
+                  <div className="mt-2 empty:hidden">
+                    <FieldError id="apply-studentId-error" messages={errors.fields.studentId} />
+                  </div>
                 </div>
               </div>
 
               <div className="grid gap-6 sm:grid-cols-3">
                 <div>
-                  <label className="block text-sm font-bold text-ink">Khoa</label>
+                  <label htmlFor="apply-faculty" className="block text-sm font-bold text-ink">Khoa</label>
                   <input
+                    id="apply-faculty"
+                    name="faculty"
+                    aria-invalid={!!errors.fields.faculty}
+                    aria-describedby="apply-faculty-error"
                     type="text"
                     value={faculty}
                     onChange={(e) => setFaculty(e.target.value)}
                     placeholder="Công nghệ thông tin"
                     className="mt-1.5 w-full rounded-xl border-2 border-ink bg-paper px-4 py-3 font-body text-ink outline-none transition focus:border-apc-blue"
                   />
+                  <div className="mt-2 empty:hidden">
+                    <FieldError id="apply-faculty-error" messages={errors.fields.faculty} />
+                  </div>
                 </div>
                 <div>
-                  <label className="block text-sm font-bold text-ink">Ngành học</label>
+                  <label htmlFor="apply-major" className="block text-sm font-bold text-ink">Ngành học</label>
                   <input
+                    id="apply-major"
+                    name="major"
+                    aria-invalid={!!errors.fields.major}
+                    aria-describedby="apply-major-error"
                     type="text"
                     value={major}
                     onChange={(e) => setMajor(e.target.value)}
                     placeholder="Kỹ thuật phần mềm"
                     className="mt-1.5 w-full rounded-xl border-2 border-ink bg-paper px-4 py-3 font-body text-ink outline-none transition focus:border-apc-blue"
                   />
+                  <div className="mt-2 empty:hidden">
+                    <FieldError id="apply-major-error" messages={errors.fields.major} />
+                  </div>
                 </div>
                 <div>
-                  <label className="block text-sm font-bold text-ink">Niên khóa</label>
+                  <label htmlFor="apply-cohort" className="block text-sm font-bold text-ink">Niên khóa</label>
                   <input
+                    id="apply-cohort"
+                    name="cohort"
+                    aria-invalid={!!errors.fields.cohort}
+                    aria-describedby="apply-cohort-error"
                     type="text"
                     value={cohort}
                     onChange={(e) => setCohort(e.target.value)}
                     placeholder="K24"
                     className="mt-1.5 w-full rounded-xl border-2 border-ink bg-paper px-4 py-3 font-body text-ink outline-none transition focus:border-apc-blue"
                   />
+                  <div className="mt-2 empty:hidden">
+                    <FieldError id="apply-cohort-error" messages={errors.fields.cohort} />
+                  </div>
                 </div>
               </div>
 
@@ -431,7 +447,7 @@ function RecruitmentApplyWizard({ round }: { round: RecruitmentRound }) {
 
           {/* ── BƯỚC 2: NGUYỆN VỌNG & NĂNG LỰC ── */}
           {step === 2 && (
-            <form data-rv onSubmit={handleNextStep2} className="space-y-6">
+            <form data-rv {...errors.form} noValidate onSubmit={handleNextStep2} className="space-y-6">
               <h2 className="font-display text-2xl font-extrabold text-ink">2. Nguyện vọng & Năng lực</h2>
 
               <div>
@@ -448,7 +464,8 @@ function RecruitmentApplyWizard({ round }: { round: RecruitmentRound }) {
                     >
                       <input
                         type="radio"
-                        name="desiredDept"
+                        name="desiredDepartmentId"
+                        aria-invalid={!!errors.fields.desiredDepartmentId}
                         value={dept.id}
                         checked={desiredDepartmentId === dept.id}
                         onChange={() => setDesiredDepartmentId(dept.id)}
@@ -463,31 +480,45 @@ function RecruitmentApplyWizard({ round }: { round: RecruitmentRound }) {
                     </label>
                   ))}
                 </div>
-                {fieldErrors.desiredDepartmentId && (
-                  <p className="mt-1 text-xs font-bold text-apc-red">{fieldErrors.desiredDepartmentId}</p>
-                )}
+                <div className="mt-2 empty:hidden">
+                  <FieldError messages={errors.fields.desiredDepartmentId} />
+                </div>
               </div>
 
               <div>
-                <label className="block text-sm font-bold text-ink">Kỹ năng hiện có</label>
+                <label htmlFor="apply-skills" className="block text-sm font-bold text-ink">Kỹ năng hiện có</label>
                 <textarea
+                  id="apply-skills"
+                  name="skills"
+                  aria-invalid={!!errors.fields.skills}
+                  aria-describedby="apply-skills-error"
                   rows={3}
                   value={skills}
                   onChange={(e) => setSkills(e.target.value)}
                   placeholder="VD: HTML/CSS, JavaScript, React, Git, Figma, giải quyết vấn đề..."
                   className="mt-1.5 w-full rounded-xl border-2 border-ink bg-paper px-4 py-3 font-body text-ink outline-none transition focus:border-apc-blue"
                 />
+                <div className="mt-2 empty:hidden">
+                  <FieldError id="apply-skills-error" messages={errors.fields.skills} />
+                </div>
               </div>
 
               <div>
-                <label className="block text-sm font-bold text-ink">Kinh nghiệm & Dự án đã làm (nếu có)</label>
+                <label htmlFor="apply-experience" className="block text-sm font-bold text-ink">Kinh nghiệm & Dự án đã làm (nếu có)</label>
                 <textarea
+                  id="apply-experience"
+                  name="experience"
+                  aria-invalid={!!errors.fields.experience}
+                  aria-describedby="apply-experience-error"
                   rows={3}
                   value={experience}
                   onChange={(e) => setExperience(e.target.value)}
                   placeholder="VD: Đã làm web đồ án cá nhân, tham gia CLB thời THPT..."
                   className="mt-1.5 w-full rounded-xl border-2 border-ink bg-paper px-4 py-3 font-body text-ink outline-none transition focus:border-apc-blue"
                 />
+                <div className="mt-2 empty:hidden">
+                  <FieldError id="apply-experience-error" messages={errors.fields.experience} />
+                </div>
               </div>
 
               <div className="flex justify-between pt-4">
@@ -503,7 +534,7 @@ function RecruitmentApplyWizard({ round }: { round: RecruitmentRound }) {
 
           {/* ── BƯỚC 3: CÂU HỎI BỔ SUNG CỦA ĐỢT ── */}
           {step === 3 && (
-            <form data-rv onSubmit={handleNextStep3} className="space-y-6">
+            <form data-rv {...errors.form} noValidate onSubmit={handleNextStep3} className="space-y-6">
               <h2 className="font-display text-2xl font-extrabold text-ink">3. Câu hỏi từ Ban Tuyển sinh</h2>
 
               <div className="space-y-6">
@@ -512,8 +543,11 @@ function RecruitmentApplyWizard({ round }: { round: RecruitmentRound }) {
                     key={q.id}
                     question={q}
                     value={answers[q.id]}
-                    onChange={(val) => setAnswers((prev) => ({ ...prev, [q.id]: val }))}
-                    error={fieldErrors[`answers.${q.id}`]}
+                    onChange={(val) => {
+                      setAnswers((prev) => ({ ...prev, [q.id]: val }))
+                      errors.edited(`answers.${q.id}`)
+                    }}
+                    errors={errors.paths[`answers.${q.id}`]}
                   />
                 ))}
               </div>
@@ -531,7 +565,7 @@ function RecruitmentApplyWizard({ round }: { round: RecruitmentRound }) {
 
           {/* ── BƯỚC 4: XEM LẠI & ĐỒNG Ý CHÍNH SÁCH ── */}
           {step === 4 && (
-            <form data-rv onSubmit={handleSubmit} className="space-y-6">
+            <form data-rv {...errors.form} noValidate onSubmit={handleSubmit} className="space-y-6">
               <h2 className="font-display text-2xl font-extrabold text-ink">4. Xem lại thông tin & Xác nhận nộp</h2>
 
               <div className="rounded-[20px] bg-soft p-6 space-y-4">
@@ -608,11 +642,11 @@ function RecruitmentApplyWizard({ round }: { round: RecruitmentRound }) {
                 <label className="flex items-start gap-3 cursor-pointer">
                   <input
                     type="checkbox"
+                    name="consent"
+                    aria-invalid={!!errors.fields.consent}
+                    aria-describedby="apply-consent-error"
                     checked={consent}
-                    onChange={(e) => {
-                      setConsent(e.target.checked)
-                      if (e.target.checked) setFieldErrors({})
-                    }}
+                    onChange={(e) => setConsent(e.target.checked)}
                     className="mt-1 h-5 w-5 rounded accent-red"
                   />
                   <span className="text-sm leading-relaxed text-ink">
@@ -624,9 +658,9 @@ function RecruitmentApplyWizard({ round }: { round: RecruitmentRound }) {
                     nhằm phục vụ công tác tuyển thành viên.
                   </span>
                 </label>
-                {fieldErrors.consent && (
-                  <p className="mt-2 text-xs font-bold text-apc-red">{fieldErrors.consent}</p>
-                )}
+                <div className="mt-2 empty:hidden">
+                  <FieldError id="apply-consent-error" messages={errors.fields.consent} />
+                </div>
               </div>
 
               <div className="flex justify-between pt-4">
@@ -654,14 +688,15 @@ function QuestionField({
   question,
   value,
   onChange,
-  error,
+  errors,
 }: {
   question: RecruitmentQuestion
   value: unknown
   onChange: (val: unknown) => void
-  error?: string
+  errors?: string[] | undefined
 }) {
   const autoId = useId()
+  const invalid = { 'aria-invalid': !!errors, 'aria-describedby': `${autoId}-error` }
 
   return (
     <div>
@@ -672,11 +707,12 @@ function QuestionField({
       {question.type === 'short_text' && (
         <input
           id={autoId}
+          {...invalid}
           type="text"
           value={(value as string) ?? ''}
           onChange={(e) => onChange(e.target.value)}
           className={`mt-1.5 w-full rounded-xl border-2 bg-paper px-4 py-3 font-body text-ink outline-none transition focus:border-apc-blue ${
-            error ? 'border-apc-red' : 'border-ink'
+            errors ? 'border-apc-red' : 'border-ink'
           }`}
         />
       )}
@@ -684,11 +720,12 @@ function QuestionField({
       {question.type === 'long_text' && (
         <textarea
           id={autoId}
+          {...invalid}
           rows={3}
           value={(value as string) ?? ''}
           onChange={(e) => onChange(e.target.value)}
           className={`mt-1.5 w-full rounded-xl border-2 bg-paper px-4 py-3 font-body text-ink outline-none transition focus:border-apc-blue ${
-            error ? 'border-apc-red' : 'border-ink'
+            errors ? 'border-apc-red' : 'border-ink'
           }`}
         />
       )}
@@ -700,6 +737,7 @@ function QuestionField({
               <input
                 type="radio"
                 name={`q_${question.id}`}
+                {...invalid}
                 value={opt.id}
                 checked={value === opt.id}
                 onChange={() => onChange(opt.id)}
@@ -720,6 +758,7 @@ function QuestionField({
               <label key={opt.id} className="flex items-center gap-2 text-sm text-ink cursor-pointer">
                 <input
                   type="checkbox"
+                  {...invalid}
                   checked={isChecked}
                   onChange={(e) => {
                     if (e.target.checked) onChange([...arr, opt.id])
@@ -734,7 +773,9 @@ function QuestionField({
         </div>
       )}
 
-      {error && <p className="mt-1 text-xs font-bold text-apc-red">{error}</p>}
+      <div className="mt-2 empty:hidden">
+        <FieldError id={`${autoId}-error`} messages={errors} />
+      </div>
     </div>
   )
 }

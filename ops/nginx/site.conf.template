@@ -48,7 +48,15 @@ server {
   proxy_hide_header X-Request-Id;
   proxy_hide_header X-Content-Type-Options;
 
-  location /api/ { proxy_pass http://127.0.0.1:__API_PORT__/; }
+  location /api/ {
+    # Nén JSON, CSV trả về; ảnh và tệp Office đã nén sẵn nên không kê ở đây.
+    gzip on;
+    gzip_vary on;
+    gzip_proxied any;
+    gzip_min_length 1024;
+    gzip_types application/json text/csv;
+    proxy_pass http://127.0.0.1:__API_PORT__/;
+  }
   location = /sitemap.xml { proxy_pass http://127.0.0.1:__API_PORT__/public/sitemap.xml; }
   location = /robots.txt { proxy_pass http://127.0.0.1:__API_PORT__/public/robots.txt; }
   location / { proxy_pass http://127.0.0.1:__WEB_PORT__; }

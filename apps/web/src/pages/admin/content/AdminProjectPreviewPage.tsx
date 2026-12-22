@@ -6,6 +6,7 @@ import { PageHero } from '../../../components/PageHero.js'
 import { Seo } from '../../../components/Seo.js'
 import { useApi } from '../../../hooks/useApi.js'
 import { safeHttpUrl } from '../../../lib/content.js'
+import { uploadedImage } from '../../../lib/image'
 import { fileSrc } from './postTypes.js'
 import {
   type AdminProjectDetail,
@@ -95,7 +96,7 @@ export function AdminProjectPreviewPage() {
               <div className="mx-auto w-full max-w-container-max">
                 {thumbnail ? (
                   <div data-rv className="photo aspect-[16/9] bg-soft">
-                    <img alt={`Ảnh chụp ${detail.title}`} className="h-full" src={thumbnail} />
+                    <img alt={`Ảnh chụp ${detail.title}`} className="h-full" width={1200} height={675} {...uploadedImage(thumbnail, '(min-width: 1280px) 1200px, 100vw')} />
                   </div>
                 ) : (
                   <div data-rv className="rounded-[20px] bg-ink p-6 font-code text-[16px] font-bold text-paper/70 md:p-10">
@@ -105,13 +106,13 @@ export function AdminProjectPreviewPage() {
                   </div>
                 )}
 
-                {detail.technologies.length > 0 && (
+                {(detail.technologies ?? []).length > 0 && (
                   <div className="mt-[clamp(40px,7vh,72px)] max-w-[760px]">
                     <h2 className="border-b-2 border-ink pb-3 font-display text-[28px] font-extrabold leading-none">
                       Công nghệ
                     </h2>
                     <ul className="mt-5 flex flex-wrap gap-2">
-                      {detail.technologies.map((tech) => (
+                      {(detail.technologies ?? []).map((tech) => (
                         <li key={tech} className="rounded-lg bg-soft px-3 py-1.5 font-code text-[15px] font-bold">
                           {tech}
                         </li>

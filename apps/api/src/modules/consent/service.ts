@@ -52,13 +52,35 @@ export async function revokeConsent(tx: Prisma.TransactionClient, key: ConsentKe
   return count
 }
 
-/** Thu hồi mọi đồng ý công khai của một thành viên, cả chung lẫn theo từng đối tượng (B5: ẩn danh hồ sơ). */
+/** Thu hồi mọi đồng ý công khai của một thành viên, gồm cả đăng ảnh sự kiện, chung lẫn theo từng đối tượng (B5: ẩn danh hồ sơ). */
 export async function revokeAllPublicConsents(tx: Prisma.TransactionClient, userId: string) {
   const { count } = await tx.consentRecord.updateMany({
-    where: { subjectType: 'USER', subjectId: userId, purpose: { in: [...PUBLIC_PURPOSES] }, revokedAt: null },
+    where: { subjectType: 'USER', subjectId: userId, purpose: { in: [...PUBLIC_PURPOSES, 'EVENT_MEDIA'] }, revokedAt: null },
     data: { revokedAt: new Date() },
   })
   return count
+}
+
+/**
+ * Những thành viên trong `userIds` đang đồng ý cho một mục đích công khai: một truy vấn cho cả danh sách. Có `target` thì
+ * tính cả đồng ý riêng cho đối tượng đó, như `hasActiveConsent`.
+ */
+export async function consentedSubjects(
+  purpose: (typeof PUBLIC_PURPOSES)[number],
+  userIds: string[],
+  target?: { targetType: string; targetId: string },
+) {
+  const rows = await db.consentRecord.findMany({
+    where: {
+      subjectType: 'USER',
+      purpose,
+      revokedAt: null,
+      subjectId: { in: userIds },
+      OR: [{ targetType: null, targetId: null }, ...(target ? [target] : [])],
+    },
+    select: { subjectId: true },
+  })
+  return new Set(rows.map((row) => row.subjectId))
 }
 
 /** `true` khi còn dòng chưa thu hồi khớp đối tượng cụ thể, hoặc dòng đồng ý chung cho mục đích đó. */

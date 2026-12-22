@@ -2,11 +2,13 @@ import type { FastifyInstance, FastifyReply, FastifyRequest } from 'fastify'
 
 import type { AppConfig } from '../../config.js'
 import { unauthenticated } from '../../lib/errors.js'
+import { AUDIT_ACTIONS, audit, AuditCategory, AuditResult } from '../audit/service.js'
 import { currentUser, requireAuth, requireSession, requireTwoFactorVerified } from './rbac.js'
 import { activateAccount, changePassword, getMe, loadAuthUser, loginSchema, verifyLogin } from './service.js'
 import {
   clearSessionCookie,
   createSession,
+  endSession,
   hashToken,
   revokeSession,
   SESSION_COOKIE,
@@ -45,6 +47,7 @@ export function authRoutes(config: AppConfig) {
       // Vai trò tính theo trạng thái 2 lớp của chính phiên vừa tạo (createSession quyết định, không ghi cứng ở đây).
       const user = await loadAuthUser(userId, { twoFactorVerified: session.twoFactorVerified })
       if (!user) throw unauthenticated()
+      request.user = user
       reply.setCookie(SESSION_COOKIE, session.token, sessionCookieOptions(config))
       return getMe(user, { twoFactorVerified: session.twoFactorVerified })
     }
@@ -55,15 +58,23 @@ export function authRoutes(config: AppConfig) {
       { config: { rateLimit: { max: 20, timeWindow: '1 minute' } } },
       async (request, reply) => {
         const input = loginSchema.parse(request.body)
-        const userId = await verifyLogin(input)
+        const userId = await verifyLogin(request, input)
         // Đăng nhập lại trên cùng trình duyệt: bỏ phiên cũ trước khi cấp phiên mới.
         if (request.sessionId) await revokeSession(request.sessionId)
-        return startSession(userId, request, reply)
+        const me = await startSession(userId, request, reply)
+        await audit(request, {
+          action: AUDIT_ACTIONS.AUTH_LOGIN,
+          targetType: 'USER',
+          targetId: userId,
+          category: AuditCategory.SECURITY,
+          result: AuditResult.SUCCESS,
+        })
+        return me
       },
     )
 
     app.post('/auth/logout', { preHandler: requireSession }, async (request, reply) => {
-      if (request.sessionId) await revokeSession(request.sessionId)
+      if (request.sessionId) await endSession(request, request.sessionId)
       clearSessionCookie(reply, config)
       return reply.code(204).send()
     })
@@ -80,7 +91,8 @@ export function authRoutes(config: AppConfig) {
     })
 
     // A4 — FLOW-10: đổi mật khẩu khi đang đăng nhập; các phiên khác bị đăng xuất, phiên này giữ nguyên.
-    app.post('/auth/change-password', { preHandler: requireAuth, ...PASSWORD_CHANGE_LIMIT }, async (request, reply) => {
+    // Phiên còn thiếu bước nhập mã thì chưa đổi được: đổi mật khẩu xóa bộ đếm sai, và mới có mật khẩu thì chưa đủ tin.
+    app.post('/auth/change-password', { preHandler: [requireAuth, requireTwoFactorVerified], ...PASSWORD_CHANGE_LIMIT }, async (request, reply) => {
       await changePassword(request, currentUser(request).id, request.sessionId ?? '', request.body)
       return reply.code(204).send()
     })
@@ -99,7 +111,7 @@ export function authRoutes(config: AppConfig) {
       async (request) => {
         const user = currentUser(request)
         const input = setupTwoFactorSchema.parse(request.body)
-        return initiateTwoFactorSetup(user.id, input.password, config)
+        return initiateTwoFactorSetup(user.id, input.password, config, request)
       },
     )
 
@@ -115,7 +127,7 @@ export function authRoutes(config: AppConfig) {
       },
     )
 
-    /** Xác thực bước 2 khi đăng nhập: nhận mã 6 số hoặc 1 mã khôi phục */
+    /** Xác thực bước 2 khi đăng nhập: nhận mã 6 số hoặc 1 mã khôi phục. Ngoài giới hạn theo IP còn khóa theo tài khoản. */
     app.post(
       '/auth/two-factor/verify',
       {

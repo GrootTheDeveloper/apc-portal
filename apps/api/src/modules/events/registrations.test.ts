@@ -46,8 +46,8 @@ async function patchReq(user: UserKey | null, url: string, payload?: Record<stri
   })
 }
 
-/** Tạo sự kiện PUBLISHED trực tiếp trong DB (điểm danh không phụ thuộc trạng thái, mặc định PUBLISHED). */
-async function createEventFixture(departmentId: string) {
+/** Tạo sự kiện PUBLISHED trực tiếp trong DB (điểm danh không phụ thuộc trạng thái, mặc định PUBLISHED, đang diễn ra). */
+async function createEventFixture(departmentId: string, startAt = new Date(Date.now() - 3_600_000)) {
   const suffix = randomUUID().slice(0, 6)
   const event = await db.event.create({
     data: {
@@ -59,8 +59,8 @@ async function createEventFixture(departmentId: string) {
       audience: 'DEPARTMENT',
       departmentId,
       createdById: userIds[0]!,
-      startAt: new Date(Date.now() + 48 * 3_600_000),
-      endAt: new Date(Date.now() + 50 * 3_600_000),
+      startAt,
+      endAt: new Date(startAt.getTime() + 3 * 3_600_000),
     },
   })
   eventIds.push(event.id)
@@ -331,6 +331,28 @@ describe('PATCH /admin/events/:id/registrations/:registrationId/attendance', () 
 // ─── POST /admin/events/:id/attendance/finalize ──────────────────────────────
 
 describe('POST /admin/events/:id/attendance/finalize', () => {
+  it('trước giờ bắt đầu: điểm danh được người tới sớm, chưa chốt được (409)', async () => {
+    const event = await createEventFixture(departmentIds[0]!, new Date(Date.now() + 3_600_000))
+    const guest = await createRegistration(event.id, {})
+    const mark = await patchReq('board', `/admin/events/${event.id}/registrations/${guest.id}/attendance`, { attendanceStatus: 'PRESENT' })
+    expect(mark.statusCode).toBe(200)
+    const finalize = await post('board', `/admin/events/${event.id}/attendance/finalize`)
+    expect(finalize.statusCode).toBe(409)
+    expect(finalize.json().message).toContain('chưa chốt điểm danh được')
+    expect((await db.event.findUniqueOrThrow({ where: { id: event.id } })).attendanceFinalizedAt).toBeNull()
+    expect((await db.eventRegistration.findUniqueOrThrow({ where: { id: guest.id } })).attendanceStatus).toBe('PRESENT')
+  })
+
+  it('tổng điểm danh đếm cả buổi, không theo trang hay từ khóa đang xem', async () => {
+    const event = await createEventFixture(departmentIds[0]!)
+    const guests = await Promise.all([1, 2, 3].map(() => createRegistration(event.id, {})))
+    await createRegistration(event.id, { status: 'CANCELLED' })
+    await patchReq('manager', `/admin/events/${event.id}/registrations/${guests[0]!.id}/attendance`, { attendanceStatus: 'PRESENT' })
+    const page2 = await post('manager', `/admin/events/${event.id}/registrations/search`, { page: 2, pageSize: 2, status: 'REGISTERED' })
+    expect(page2.json().items).toHaveLength(1)
+    expect(page2.json().attendanceCounts).toEqual({ NOT_MARKED: 2, PRESENT: 1, EXCUSED: 0, ABSENT: 0 })
+  })
+
   it('manager chốt điểm danh: lưu thời điểm + người chốt, audit event.checkin targetType EVENT, chi tiết sự kiện hiện trạng thái', async () => {
     const response = await post('manager', `/admin/events/${eventA}/attendance/finalize`)
     expect(response.statusCode).toBe(200)

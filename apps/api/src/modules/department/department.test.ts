@@ -36,7 +36,7 @@ beforeAll(async () => {
   })
   await app.ready()
   const [a, b] = await Promise.all([
-    db.department.create({ data: { name: `Ban A ${tag}`, code: `dep-a-${tag}`, description: 'Mô tả A' } }),
+    db.department.create({ data: { name: `Ban A ${tag}`, code: `dep-a-${tag}`, description: 'Mô tả A', zaloGroupUrl: 'https://zalo.me/g/nhom-a', jobDescriptionUrl: 'https://example.com/mo-ta' } }),
     db.department.create({ data: { name: `Ban B ${tag}`, code: `dep-b-${tag}` } }),
   ])
   deptA = a.id
@@ -90,11 +90,13 @@ describe('GET /portal/department', () => {
     const response = await call('memberA', 'GET', '/portal/department')
     expect(response.statusCode).toBe(200)
     const body = response.json()
-    expect(body.department).toMatchObject({ id: deptA, description: 'Mô tả A' })
+    expect(body.department).toMatchObject({ id: deptA, description: 'Mô tả A', zaloGroupUrl: 'https://zalo.me/g/nhom-a' })
     expect(body.canManage).toBe(false)
-    expect(body.leaders).toHaveLength(1)
-    expect(body.members.total).toBe(2)
-    expect(body.members.items[0].skill).toBe('Thiết kế')
+    // Trưởng ban đứng đầu dù tên xếp sau.
+    expect(body.members).toMatchObject([
+      { fullName: 'Người managerA', isLeader: true, skill: 'Thiết kế', newSince: null },
+      { fullName: 'Người memberA', isLeader: false },
+    ])
     expect(body.departments).toHaveLength(1)
     expect(response.body).not.toMatch(/studentId|email|phone/i)
   })
@@ -118,19 +120,19 @@ describe('GET /portal/department', () => {
     expect(response.json()).toEqual({ department: null, departments: [] })
   })
 
-  it('sự kiện nội bộ ban chỉ hiện cho người trong ban', async () => {
-    const mk = (audience: 'PUBLIC' | 'DEPARTMENT') =>
+  it('họp ban sắp tới là buổi nội bộ gần nhất chưa xong, không lấy buổi công khai, buổi nháp hay buổi đã qua', async () => {
+    const mk = (key: string, hours: number, fields: { audience?: 'PUBLIC' | 'DEPARTMENT'; status?: 'PUBLISHED' | 'DRAFT' } = {}) =>
       db.event.create({
         data: {
-          title: `Sự kiện ${audience} ${tag}`, slug: `ev-${audience}-${tag}`.toLowerCase(), description: 'x', eventType: 'Workshop',
-          status: 'PUBLISHED', audience, departmentId: deptA, createdById: users.board.id,
-          startAt: new Date(Date.now() + 86_400_000), endAt: new Date(Date.now() + 90_000_000),
+          title: `Buổi ${key}`, slug: `ev-${key}-${tag}`, description: 'x', eventType: 'Khác', status: 'PUBLISHED', audience: 'DEPARTMENT',
+          departmentId: deptA, createdById: users.board.id,
+          startAt: new Date(Date.now() + hours * 3_600_000), endAt: new Date(Date.now() + (hours + 1) * 3_600_000), ...fields,
         },
       })
-    await mk('PUBLIC')
-    await mk('DEPARTMENT')
-    expect((await call('memberA', 'GET', '/portal/department')).json().events).toHaveLength(2)
-    expect((await call('board', 'GET', `/portal/department?departmentId=${deptA}`)).json().events).toHaveLength(2)
+    expect((await call('memberA', 'GET', '/portal/department')).json().nextMeeting).toBeNull()
+    await Promise.all([mk('qua', -48), mk('cong-khai', 1, { audience: 'PUBLIC' }), mk('nhap', 2, { status: 'DRAFT' }), mk('xa', 72), mk('gan', 24)])
+    expect((await call('memberA', 'GET', '/portal/department')).json().nextMeeting.title).toBe('Buổi gan')
+    expect((await call('board', 'GET', `/portal/department?departmentId=${deptA}`)).json().nextMeeting.title).toBe('Buổi gan')
   })
 })
 

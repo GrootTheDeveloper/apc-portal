@@ -34,7 +34,7 @@ export function DataRequestList({ base, emptyText, actions }: Props) {
   const query = new URLSearchParams({ page: String(page), pageSize: String(PAGE_SIZE) })
   if (status) query.set('status', status)
   if (type) query.set('type', type)
-  const requests = useApi<Page<DataRequest | AdminDataRequest>>(`${base}?${query}`)
+  const requests = useApi<Page<DataRequest | AdminDataRequest>>(`${base}?${query}`, undefined, { keepPrevious: true })
   const items = requests.data?.items ?? []
   const total = requests.data?.total ?? 0
 
@@ -89,6 +89,7 @@ export function DataRequestList({ base, emptyText, actions }: Props) {
       <AsyncState
         loading={requests.loading}
         error={requests.error}
+        refreshing={requests.refreshing}
         empty={items.length === 0}
         emptyText={filtered ? 'Không có yêu cầu nào khớp bộ lọc.' : total > 0 ? 'Trang này không có yêu cầu.' : emptyText}
         emptyAction={filtered ? clear : undefined}
@@ -104,9 +105,9 @@ export function DataRequestList({ base, emptyText, actions }: Props) {
                 <tr key={item.id}>
                   <td>
                     <Link to={{ pathname: `${base}/${item.id}`, search: params.toString() }}>
-                      {'requester' in item ? item.requester.fullName : TYPE_LABEL[item.type]}
+                      {'requester' in item ? (item.requester?.fullName ?? 'Người ngoài CLB') : TYPE_LABEL[item.type]}
                     </Link>
-                    {'requester' in item && item.requester.studentId && <div className="text-[13px] text-muted">{item.requester.studentId}</div>}
+                    {'requester' in item && item.requester?.studentId && <div className="text-[13px] text-muted">{item.requester.studentId}</div>}
                   </td>
                   {admin && <td>{TYPE_LABEL[item.type]}</td>}
                   <td><DataRequestBadge status={item.status} admin /></td>

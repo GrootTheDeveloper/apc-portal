@@ -10,6 +10,7 @@ import { createAccount } from '../accounts/service.js'
 import { AUDIT_ACTIONS, audit, AuditCategory, AuditResult } from '../audit/service.js'
 import { currentUser, requireRole } from '../auth/rbac.js'
 import { createExport, type ExportsContext } from '../exports/service.js'
+import { membersWhere } from './service.js'
 
 export const MEMBER_CSV_MAX_SIZE = 2 * 1024 * 1024
 export const MEMBER_CSV_MAX_ROWS = 500
@@ -180,9 +181,11 @@ export async function importMembers(request: FastifyRequest, content: Buffer, ba
   return { batchId, importedRows: validation.rows.length, alreadyImported }
 }
 
-export async function exportMembers(request: FastifyRequest, context: ExportsContext) {
+/** Xuất CSV đúng những người đang lọc trên màn (`q`, `departmentId`, `role`, `status`); không gửi gì thì xuất tất cả. */
+export async function exportMembers(request: FastifyRequest, rawFilter: unknown, context: ExportsContext) {
   await requireRole('BOARD')(request)
   const users = await db.user.findMany({
+    where: membersWhere(currentUser(request), rawFilter),
     orderBy: { createdAt: 'asc' },
     select: { fullName: true, username: true, email: true, studentId: true, faculty: true, major: true, cohort: true, department: { select: { code: true } } },
   })

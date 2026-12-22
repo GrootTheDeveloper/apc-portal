@@ -66,9 +66,9 @@
 
 | # | Thao tác | Kết quả phải thấy |
 | --- | --- | --- |
-| 1 | Mở `/admin/recruitment`, chọn danh sách hồ sơ | Danh sách hồ sơ ứng tuyển hiển thị |
-| 2 | Chọn 1 hồ sơ trạng thái **Mới**, đổi thành **Đang xét** -> **Mời phỏng vấn** -> **Đã chấp nhận** | Trạng thái hồ sơ được cập nhật trên bảng quản trị |
-| 3 | Thêm một ghi chú nội bộ vào hồ sơ đó | Ghi chú lưu thành công |
+| 1 | Mở `/admin/recruitment`, tab Xét đơn | Đơn của đợt chia bốn cột Đơn mới, Đang xem, Phỏng vấn, Đã nhận |
+| 2 | Mở một đơn mới, bấm **Hẹn phỏng vấn**, rồi bấm **Nhận** | Đơn sang cột Đang xem khi vừa mở, rồi Phỏng vấn, rồi Đã nhận |
+| 3 | Viết vào ô **Ghi chú chung** của đơn đó rồi ngừng gõ | Hiện "Đã tự lưu, bạn sửa lần cuối" |
 | 4 | Mở trang tra cứu công khai `/recruitment/lookup` dùng mã hồ sơ đó để tra cứu | Hiển thị trạng thái mới nhưng **KHÔNG** hiển thị ghi chú nội bộ |
 
 | Ngày chạy | Người chạy | Kết quả | Issue |

@@ -1,11 +1,12 @@
 import { useState } from 'react'
 import { Link, useParams } from 'react-router-dom'
 import { AsyncState } from '../../../components/AsyncState'
-import { Icon } from '../../../components/Icon'
-import { type RecordAction, RecordBar, RecordFrame, RecordRow, RecordSection } from '../../../components/Record'
+import { ConfirmDialog } from '../../../components/ConfirmDialog'
+import { type RecordAction, RecordFrame, RecordHead, RecordRow, RecordSection } from '../../../components/Record'
+import { PageTitle } from '../../../components/Seo'
 import { useApi } from '../../../hooks/useApi'
 import { useAuth } from '../../../hooks/useAuth'
-import { api, ApiError } from '../../../lib/api'
+import { api } from '../../../lib/api'
 import { hasRole } from '../../../lib/auth'
 import { formatDateTime } from '../../../lib/format'
 import type { RecruitmentRound, RecruitmentRoundStatus } from '../../recruitment/types'
@@ -16,6 +17,12 @@ const STATUS_CONFIG: Record<RecruitmentRoundStatus, { label: string; color: stri
   CLOSED: { label: 'Đã đóng nhận đơn', color: '' },
   ARCHIVED: { label: 'Đã lưu trữ', color: '' },
 }
+
+const STATUS_DIALOG = {
+  OPEN: { title: 'Mở nhận đơn?', confirmLabel: 'Mở nhận đơn', description: 'Đợt tuyển sẽ hiển thị công khai trên website và bắt đầu nhận hồ sơ.' },
+  CLOSED: { title: 'Đóng nhận đơn?', confirmLabel: 'Đóng nhận đơn', description: 'Ứng viên sẽ không gửi thêm hồ sơ được nữa.' },
+  ARCHIVED: { title: 'Lưu trữ đợt tuyển?', confirmLabel: 'Lưu trữ đợt tuyển', description: 'Đợt tuyển chuyển vào kho lưu trữ. Hồ sơ đã nộp vẫn được giữ.' },
+} as const
 
 const QUESTION_TYPE_LABELS: Record<string, string> = {
   short_text: 'Văn bản ngắn',
@@ -34,52 +41,13 @@ export function AdminRecruitmentDetailPage() {
     id ? `/admin/recruitment/${id}` : null,
   )
 
-  const [updatingStatus, setUpdatingStatus] = useState(false)
-  const [errorMessage, setErrorMessage] = useState<string | null>(null)
+  const [target, setTarget] = useState<keyof typeof STATUS_DIALOG | null>(null)
 
-  async function handleStatusChange(newStatus: RecruitmentRoundStatus) {
-    if (!id || !round) return
-
-    let confirmMsg = ''
-    if (newStatus === 'OPEN') {
-      confirmMsg = 'Bạn có chắc chắn muốn mở đợt tuyển này? Đợt tuyển sẽ hiển thị công khai trên website.'
-    } else if (newStatus === 'CLOSED') {
-      confirmMsg = 'Bạn có chắc muốn đóng đợt tuyển? Ứng viên sẽ không thể gửi thêm hồ sơ.'
-    } else if (newStatus === 'ARCHIVED') {
-      confirmMsg = 'Bạn có chắc muốn lưu trữ đợt tuyển này vào kho lưu trữ?'
-    }
-
-    if (confirmMsg && !window.confirm(confirmMsg)) {
-      return
-    }
-
-    setUpdatingStatus(true)
-    setErrorMessage(null)
-
-    try {
-      await api(`/admin/recruitment/${id}/status`, {
-        method: 'POST',
-        body: { status: newStatus },
-      })
-      reload()
-    } catch (err) {
-      if (err instanceof ApiError) {
-        setErrorMessage(err.message)
-      } else {
-        setErrorMessage('Không thể chuyển trạng thái đợt tuyển. Vui lòng thử lại.')
-      }
-    } finally {
-      setUpdatingStatus(false)
-    }
-  }
-
-  const statusAction = (label: string, icon: string, status: RecruitmentRoundStatus) => ({
+  const statusAction = (label: string, icon: string, status: keyof typeof STATUS_DIALOG) => ({
     group: 'Trạng thái',
     label,
     icon,
-    onClick: () => {
-      if (!updatingStatus) void handleStatusChange(status)
-    },
+    onClick: () => setTarget(status),
   })
   const actions: RecordAction[] = round
     ? [
@@ -96,24 +64,16 @@ export function AdminRecruitmentDetailPage() {
       <AsyncState loading={loading} error={error} empty={!round} onRetry={reload} emptyText="Không tìm thấy đợt tuyển.">
         {round && (
           <>
-            {errorMessage && <p role="alert" className="admin-note admin-note-red">{errorMessage}</p>}
-            <RecordBar actions={actions} />
+            <PageTitle title={round.title} />
+            <RecordHead
+              title={round.title}
+              sub={`Nhận đơn từ ${formatDateTime(round.opensAt)} tới ${formatDateTime(round.closesAt)}`}
+              badge={<span className={`admin-badge ${STATUS_CONFIG[round.status].color}`}>{STATUS_CONFIG[round.status].label}</span>}
+              actions={actions}
+            />
             <RecordFrame
               side={
                 <>
-                  <div className="record-group">
-                    {isBoard && (
-                      <div className="flex justify-end">
-                        <Link className="admin-icon bg-soft" to={`/admin/recruitment/${round.id}/edit`} aria-label="Chỉnh sửa" title="Chỉnh sửa">
-                          <Icon name="edit" className="text-[20px]" />
-                        </Link>
-                      </div>
-                    )}
-                    <h1 className="text-center text-[18px] font-bold [overflow-wrap:anywhere]">{round.title}</h1>
-                    <p className="mt-1 text-center">
-                      <span className={`admin-badge ${STATUS_CONFIG[round.status].color}`}>{STATUS_CONFIG[round.status].label}</span>
-                    </p>
-                  </div>
                   <dl className="record-group">
                     <RecordRow label="Mở nhận đơn">{formatDateTime(round.opensAt)}</RecordRow>
                     <RecordRow label="Đóng nhận đơn">{formatDateTime(round.closesAt)}</RecordRow>
@@ -138,7 +98,7 @@ export function AdminRecruitmentDetailPage() {
             >
               <RecordSection icon="group_add" title="Hồ sơ ứng tuyển">
                 <dl>
-                  <RecordRow label="Đã nộp" action={<Link to={`/admin/recruitment/${round.id}/applications`}>Xem danh sách</Link>}>
+                  <RecordRow label="Đã nộp" action={<Link to={`/admin/recruitment?roundId=${round.id}${round.clubYear ? `&year=${round.clubYear}` : ''}`}>Xem danh sách</Link>}>
                     <b className="text-[18px] text-apc-blue">{round._count?.applications ?? 0}</b> <span className="text-muted">hồ sơ</span>
                   </RecordRow>
                 </dl>
@@ -173,6 +133,19 @@ export function AdminRecruitmentDetailPage() {
                 )}
               </RecordSection>
             </RecordFrame>
+            <ConfirmDialog
+              open={target !== null}
+              title={target ? STATUS_DIALOG[target].title : ''}
+              description={target ? STATUS_DIALOG[target].description : ''}
+              confirmLabel={target ? STATUS_DIALOG[target].confirmLabel : ''}
+              reason="none"
+              onConfirm={async () => {
+                await api(`/admin/recruitment/${round.id}/status`, { body: { status: target } })
+                reload()
+              }}
+              onClose={() => setTarget(null)}
+              onReload={reload}
+            />
           </>
         )}
       </AsyncState>

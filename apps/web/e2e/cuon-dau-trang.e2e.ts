@@ -7,13 +7,13 @@ test('bấm menu sang trang khác, hoặc bấm lại trang đang mở, thì lê
   await page.goto('/about')
   await expect(page.getByRole('heading', { level: 1 })).toBeVisible()
   await scrollDown()
-  await page.locator('nav.site-nav').getByRole('link', { name: 'Tin tức' }).dispatchEvent('click')
+  await page.locator('.site-nav').getByRole('link', { name: 'Tin tức' }).dispatchEvent('click')
   await expect(page).toHaveURL(/\/news$/)
   await expect.poll(top).toBe(0)
 
   for (let i = 0; i < 2; i++) {
     await scrollDown()
-    await page.locator('nav.site-nav').getByRole('link', { name: 'Tin tức' }).dispatchEvent('click')
+    await page.locator('.site-nav').getByRole('link', { name: 'Tin tức' }).dispatchEvent('click')
     await expect.poll(top).toBe(0)
   }
 })

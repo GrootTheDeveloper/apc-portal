@@ -2,6 +2,7 @@ import { Link } from 'react-router-dom'
 
 import { newsCategoryStyle, type NewsItem } from '../lib/content'
 import { formatDate } from '../lib/format'
+import { uploadedImage } from '../lib/image'
 
 /** Card bài viết: ảnh bìa (chưa có thì mảng màu theo chuyên mục), chuyên mục, ngày, tiêu đề, tóm tắt. */
 export function NewsCard({ item, linkState }: { item: NewsItem; linkState?: { from: string } }) {
@@ -12,7 +13,7 @@ export function NewsCard({ item, linkState }: { item: NewsItem; linkState?: { fr
       {item.thumbnailUrl ? (
         <div className="photo aspect-[16/10] bg-soft">
           {/* Map fileId từ D2 thành URL public để hiển thị ảnh đúng */}
-          <img alt="" className="h-full" loading="lazy" src={`/api/public/files/${item.thumbnailUrl}`} />
+          <img alt="" className="h-full" loading="lazy" width={400} height={250} {...uploadedImage(`/api/public/files/${item.thumbnailUrl}`, '(min-width: 1024px) 400px, (min-width: 640px) 50vw, 100vw')} />
         </div>
       ) : (
         <div className={`grid aspect-[16/10] place-items-center rounded-[20px] ${style.field}`}>

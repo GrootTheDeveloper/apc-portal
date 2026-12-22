@@ -15,6 +15,8 @@ export class ApiError extends Error {
   readonly data?: Record<string, unknown>
   /** Mã tham chiếu của lỗi 500 (C6); API đã ghi sẵn mã này trong `message`. */
   readonly requestId?: string
+  /** Lỗi lúc tải lại: dữ liệu tải lần trước vẫn còn và vẫn được hiện (useApi, AsyncState). */
+  keptData = false
 
   constructor(status: number, code: string, message: string, issues: unknown[] = [], data?: Record<string, unknown>) {
     super(message)
@@ -45,9 +47,22 @@ export function onUnauthorized(handler: (() => void) | null) {
   unauthorizedHandler = handler
 }
 
-// Số lần ghi dữ liệu thành công trong phiên mở trang: khung quản trị so số này để biết danh sách cần tải lại hay không.
+// Số lần ghi dữ liệu thành công trong phiên mở trang: khung quản trị so số này để biết danh sách cần tải lại hay không, form
+// đã lưu hay chưa. Không tính lệnh tìm, tra cứu (POST để không lộ mã trên URL) và tải tệp (form gắn tệp đó vẫn chưa lưu).
 let writes = 0
+const isWrite = (method: string | undefined, path: string) => method !== 'GET' && !/^\/portal\/files$|\/(search|lookup)$/.test(path)
 export const writeCount = () => writes
+
+// Quá hạn thì báo lỗi để nút không kẹt mãi ở "Đang xử lý"; tải tệp 20 MB bằng mạng chậm cần lâu hơn.
+const TIMEOUT_MS = 30_000
+const UPLOAD_TIMEOUT_MS = 5 * 60_000
+
+/** 422: nói rõ sai gì thay cho câu chung "Dữ liệu không hợp lệ.", cho những chỗ chỉ hiện `error.message`. */
+function validationMessage(issues: unknown): string | undefined {
+  if (!Array.isArray(issues)) return undefined
+  const messages = issues.flatMap((issue: { message?: unknown } | null) => (typeof issue?.message === 'string' ? [issue.message] : []))
+  return messages.length > 0 ? [...new Set(messages)].join(' ') : undefined
+}
 
 export async function api<T = unknown>(path: string, { method, body, headers }: Options = {}): Promise<T> {
   const init: RequestInit = {
@@ -62,14 +77,27 @@ export async function api<T = unknown>(path: string, { method, body, headers }: 
     init.body = JSON.stringify(body)
   }
 
+  const signal = AbortSignal.timeout(body instanceof FormData ? UPLOAD_TIMEOUT_MS : TIMEOUT_MS)
+  init.signal = signal
+  const timedOut = () =>
+    new ApiError(
+      0,
+      'timeout',
+      init.method === 'GET'
+        ? 'Máy chủ phản hồi lâu quá. Bạn kiểm tra mạng rồi thử lại nhé.'
+        : 'Máy chủ phản hồi lâu quá nên tụi mình chưa chắc việc này đã xong. Bạn tải lại trang để xem trước khi làm lại nhé.',
+    )
+
   let response: Response
   try {
     response = await fetch(`/api${path}`, init)
   } catch {
+    if (signal.aborted) throw timedOut()
     throw new ApiError(0, 'network', 'Không kết nối được máy chủ. Vui lòng thử lại.')
   }
 
   const data = response.status === 204 ? undefined : await response.json().catch(() => undefined)
+  if (data === undefined && signal.aborted) throw timedOut()
   if (!response.ok && data === undefined && response.status >= 502) {
     throw new ApiError(response.status, 'network', 'Không kết nối được máy chủ. Vui lòng thử lại.')
   }
@@ -79,11 +107,11 @@ export async function api<T = unknown>(path: string, { method, body, headers }: 
     throw new ApiError(
       response.status,
       data?.error ?? 'unknown',
-      data?.message ?? 'Đã có lỗi xảy ra. Vui lòng thử lại.',
+      validationMessage(data?.issues) ?? data?.message ?? 'Đã có lỗi xảy ra. Vui lòng thử lại.',
       data?.issues,
       data,
     )
   }
-  if (init.method !== 'GET') writes += 1
+  if (isWrite(init.method, path)) writes += 1
   return data as T
 }

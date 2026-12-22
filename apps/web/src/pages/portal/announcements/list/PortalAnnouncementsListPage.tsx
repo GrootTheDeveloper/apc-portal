@@ -28,7 +28,7 @@ export function PortalAnnouncementsListPage() {
   const query = new URLSearchParams()
   query.set('page', String(page))
   query.set('pageSize', String(PAGE_SIZE))
-  const announcements = useApi<Page<PortalAnnouncementItem>>(`/portal/announcements?${query}`)
+  const announcements = useApi<Page<PortalAnnouncementItem>>(`/portal/announcements?${query}`, undefined, { keepPrevious: true })
 
   const items = announcements.data?.items ?? []
   const total = announcements.data?.total ?? 0
@@ -43,6 +43,7 @@ export function PortalAnnouncementsListPage() {
         <AsyncState
           loading={announcements.loading}
           error={announcements.error}
+          refreshing={announcements.refreshing}
           empty={listEmpty}
           emptyText={page > 1 && total > 0 ? 'Trang này không có thông báo.' : 'Chưa có thông báo nào.'}
           onRetry={announcements.reload}

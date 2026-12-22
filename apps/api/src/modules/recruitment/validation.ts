@@ -9,6 +9,8 @@ export const QuestionTypeSchema = z.enum([
   'long_text',
   'single_choice',
   'multiple_choice',
+  'scale',
+  'link',
 ])
 
 export const QuestionOptionSchema = z.object({
@@ -26,8 +28,8 @@ export const QuestionSchema = z.object({
 })
 
 .superRefine((q,ctx) => {
-  // Câu tự luận không được có options
-  if ((q.type === 'short_text' || q.type === 'long_text') && q.options && q.options.length > 0) {
+  // Chỉ câu lựa chọn mới có options
+  if (q.type !== 'single_choice' && q.type !== 'multiple_choice' && q.options.length > 0) {
     ctx.addIssue({
       code : z.ZodIssueCode.custom,
       message: 'Câu hỏi tự luận không được có danh sách lựa chọn',
@@ -65,7 +67,7 @@ export type Question = z.infer<typeof QuestionSchema>
 export type QuestionOption = z.infer<typeof QuestionOptionSchema>
 
 // Kiểm tra mảng câu hỏi không bị trùng id câu hỏi
-const QuestionsArraySchema = z
+export const QuestionsArraySchema = z
   .array(QuestionSchema)
   .max(50, 'Tối đa 50 câu hỏi')
   .superRefine((questions, ctx) => {
@@ -192,10 +194,10 @@ export type WithdrawApplicationInput = LookupApplicationInput
 // ─── ADMIN SCHEMAS (R5) ────────────────────────────────────────────────────────
 
 export const AdminApplicationQuerySchema = z.object({
-  status: z.enum(['NEW', 'REVIEWING', 'INTERVIEW', 'ACCEPTED', 'REJECTED', 'WITHDRAWN']).optional(),
+  status: z.enum(['NEW', 'REVIEWING', 'INTERVIEW', 'WAITLISTED', 'ACCEPTED', 'REJECTED', 'WITHDRAWN']).optional(),
   departmentId: z.string().optional(),
   page: z.coerce.number().int().min(1).default(1),
-  pageSize: z.coerce.number().int().min(1).max(100).default(20),
+  pageSize: z.coerce.number().int().min(1).max(200).default(20),
 })
 export type AdminApplicationQueryInput = z.infer<typeof AdminApplicationQuerySchema>
 
@@ -211,7 +213,7 @@ export const UpdateApplicationReviewSchema = z.object({
 export type UpdateApplicationReviewInput = z.infer<typeof UpdateApplicationReviewSchema>
 
 export const ChangeApplicationStatusSchema = z.object({
-  status: z.enum(['NEW', 'REVIEWING', 'INTERVIEW', 'ACCEPTED', 'REJECTED', 'WITHDRAWN']),
+  status: z.enum(['NEW', 'REVIEWING', 'INTERVIEW', 'WAITLISTED', 'ACCEPTED', 'REJECTED', 'WITHDRAWN']),
   reason: z.string().trim().max(1000, 'Lý do tối đa 1000 ký tự').optional().nullable(),
   updatedAt: z.string().datetime({ message: 'Thời điểm cập nhật không hợp lệ' }),
 }).superRefine((data, ctx) => {
@@ -226,7 +228,7 @@ export const ChangeApplicationStatusSchema = z.object({
 export type ChangeApplicationStatusInput = z.infer<typeof ChangeApplicationStatusSchema>
 
 export const AdminApplicationExportSchema = z.object({
-  status: z.enum(['NEW', 'REVIEWING', 'INTERVIEW', 'ACCEPTED', 'REJECTED', 'WITHDRAWN']).optional(),
+  status: z.enum(['NEW', 'REVIEWING', 'INTERVIEW', 'WAITLISTED', 'ACCEPTED', 'REJECTED', 'WITHDRAWN']).optional(),
   departmentId: z.string().optional(),
   search: z.string().trim().optional(),
 })

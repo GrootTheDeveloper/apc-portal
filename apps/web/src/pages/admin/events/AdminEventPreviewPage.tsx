@@ -8,6 +8,7 @@ import { Seo } from '../../../components/Seo'
 import { useApi } from '../../../hooks/useApi'
 import { EVENT_STATUS_STYLES, eventPhoto } from '../../../lib/eventVisual'
 import { formatDate, formatDateTime, formatTime } from '../../../lib/format'
+import { uploadedImage } from '../../../lib/image'
 import { guestRegistrationState } from '../../events/types'
 import { ADMIN_EVENT_STATUS_LABELS, type AdminEvent } from './types'
 
@@ -38,7 +39,7 @@ export function AdminEventPreviewPage() {
               robots="noindex, nofollow"
             />
             <p className="admin-note admin-note-gold">
-              Bản xem trước. Trạng thái thực: {ADMIN_EVENT_STATUS_LABELS[event.status].label}.
+              Đây là trang khách sẽ thấy. Buổi này {ADMIN_EVENT_STATUS_LABELS[event.status].label.toLowerCase()}.
             </p>
             <PublicEvent event={event} />
           </>
@@ -54,21 +55,13 @@ function PublicEvent({ event }: { event: AdminEvent }) {
   const registration = guestRegistrationState({ ...event, status })
   const sameDay = formatDate(event.startAt) === formatDate(event.endAt)
   const timeText = `${formatDateTime(event.startAt)} – ${sameDay ? formatTime(event.endAt) : formatDateTime(event.endAt)}`
-  const onlineUrl = event.onlineUrl && /^https?:\/\//.test(event.onlineUrl) ? event.onlineUrl : null
 
   const metaRows: { label: string; content: ReactNode }[] = [
     { label: 'thời gian', content: timeText },
     {
       label: event.location ? 'địa điểm' : 'hình thức',
       content:
-        event.location ??
-        (onlineUrl ? (
-          <a href={onlineUrl} target="_blank" rel="noopener noreferrer" className="text-apc-blue underline decoration-2 underline-offset-4">
-            Trực tuyến ↗<span className="sr-only"> (mở tab mới)</span>
-          </a>
-        ) : (
-          'Trực tuyến'
-        )),
+        event.location ?? (event.onlineUrl ? 'Trực tuyến, link gửi cho bạn sau khi giữ chỗ' : 'Trực tuyến'),
     },
     { label: 'ban tổ chức', content: event.department?.name ?? 'CLB APC' },
     { label: 'đầu mối liên hệ', content: event.contactPoint ?? 'CLB APC' },
@@ -100,12 +93,14 @@ function PublicEvent({ event }: { event: AdminEvent }) {
               <img
                 alt=""
                 className={`h-full ${status === 'PUBLISHED' ? '' : 'opacity-60 grayscale'}`}
-                src={eventPhoto(event.eventType, event.coverImageUrl)}
+                width={800}
+                height={450}
+                {...uploadedImage(eventPhoto(event.eventType, event.coverImageUrl), '(min-width: 1024px) 800px, 100vw')}
               />
             </div>
             <div aria-label="Mô tả sự kiện" className="mt-10 flex max-w-[68ch] flex-col gap-5 text-[18px] leading-relaxed">
               {event.description.split('\n\n').map((paragraph, index) => (
-                <p key={index}>{paragraph}</p>
+                <p key={index} className="whitespace-pre-line">{paragraph}</p>
               ))}
             </div>
           </div>

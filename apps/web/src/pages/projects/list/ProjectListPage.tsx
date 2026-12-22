@@ -6,6 +6,7 @@ import { PageHero } from '../../../components/PageHero.js'
 import { Pagination } from '../../../components/Pagination.js'
 import { ProjectCard } from '../../../components/ProjectCard.js'
 import { SearchBox } from '../../../components/SearchBox.js'
+import { Seo } from '../../../components/Seo.js'
 import { useApi } from '../../../hooks/useApi.js'
 import type { Page } from '../../../lib/api.js'
 import { PROJECT_TYPE_BADGE, PROJECT_TYPE_LABEL, type ProjectItem, type ProjectType } from '../types.js'
@@ -24,7 +25,7 @@ export function ProjectListPage() {
 
   const query = new URLSearchParams({ page: String(currentPage), pageSize: String(PAGE_SIZE) })
   if (type) query.set('type', type)
-  const { data, loading, error, reload } = useApi<Page<ProjectItem>>(`/public/projects?${query}`)
+  const { data, loading, refreshing, error, reload } = useApi<Page<ProjectItem>>(`/public/projects?${query}`, undefined, { keepPrevious: true })
 
   function selectType(value: string) {
     const next = new URLSearchParams(searchParams)
@@ -47,7 +48,6 @@ export function ProjectListPage() {
       nextParams.set('page', page.toString())
     }
     setSearchParams(nextParams)
-    window.scrollTo({ top: 0, behavior: 'smooth' })
   }
 
   const filtered = type !== ''
@@ -56,6 +56,7 @@ export function ProjectListPage() {
 
   return (
     <main>
+      <Seo title="Dự án" description="Sản phẩm công nghệ do thành viên APC nghiên cứu, xây dựng và vận hành." path="/projects" />
       <PageHero
         comment="sản phẩm & dự án"
         title={
@@ -94,6 +95,7 @@ export function ProjectListPage() {
           <AsyncState
             loading={loading}
             error={error}
+            refreshing={refreshing}
             empty={items.length === 0}
             emptyText={filtered ? 'Không có dự án khớp bộ lọc.' : 'Chưa có dự án nào.'}
             emptyAction={

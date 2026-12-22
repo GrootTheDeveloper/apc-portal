@@ -1,127 +1,149 @@
 import { type FormEvent, useState } from 'react'
-import { Navigate, useSearchParams } from 'react-router-dom'
+import { Link, Navigate, useSearchParams } from 'react-router-dom'
 
 import { AsyncState } from '../../../components/AsyncState'
 import { Button } from '../../../components/Button'
+import { FieldError } from '../../../components/FieldError'
+import { inputClass } from '../../../components/formClass'
+import { Icon } from '../../../components/Icon'
+import { PasswordField } from '../../../components/PasswordField'
+import { Seo } from '../../../components/Seo'
 import { useAuth } from '../../../hooks/useAuth'
-import { ApiError } from '../../../lib/api'
+import { useFormErrors } from '../../../hooks/useFormErrors'
+import { ApiError, endsSession } from '../../../lib/api'
 import { ACTIVATE_PATH, guardRedirect, needsActivation } from '../../../lib/auth'
 import { safeReturnTo } from '../../../lib/returnTo'
 import { isAppPath } from '../../../routes'
-import { Eyebrow } from '../../../components/Eyebrow'
-import { inputClass, labelClass, LOGIN_PASSWORD_MAX_LENGTH } from '../../../components/formClass'
+import { authLinkClass, authTitleClass } from '../authClass'
+import { AuthScreen, FormAlert } from '../AuthScreen'
+import { FanpageLink } from '../FanpageLink'
+import { useFanpage } from '../useFanpage'
 
-type SubmitState = { phase: 'idle' } | { phase: 'submitting' } | { phase: 'error'; message: string }
-
-const MARK_PIECES = ['/assets/home/mark/mark-red.png', '/assets/home/mark/mark-gold.png', '/assets/home/mark/mark-blue.png']
-
-
-function errorMessage(error: unknown): string {
-  if (!(error instanceof ApiError)) return 'Đã có lỗi xảy ra. Vui lòng thử lại.'
-  if (error.status === 422) return 'Vui lòng nhập tên đăng nhập và mật khẩu.'
-  // 401: "Sai tên đăng nhập hoặc mật khẩu." · 429: chờ 15 phút · network: không kết nối được máy chủ
-  return error.message
-}
-
-/** PAGE-AUTH-01 — FLOW-09, FLOW-10. Không có tự đăng ký hay quên mật khẩu. */
+/** PAGE-AUTH-01 — FLOW-09, FLOW-10. Không tự đăng ký; quên mật khẩu thì nhắn CLB cấp mật khẩu tạm. */
 export function LoginPage() {
   const { status, user, login } = useAuth()
   const [searchParams] = useSearchParams()
+  const fanpage = useFanpage()
+  const errors = useFormErrors()
   const [username, setUsername] = useState('')
   const [password, setPassword] = useState('')
-  const [submit, setSubmit] = useState<SubmitState>({ phase: 'idle' })
+  const [submitting, setSubmitting] = useState(false)
+  const [expired, setExpired] = useState(false)
 
-  // Đã đăng nhập (kể cả ngay sau khi bấm Đăng nhập): kiểm tra 2FA hoặc về trang đang định vào.
+  // Đã đăng nhập (kể cả ngay sau khi bấm Đăng nhập): qua các bước còn thiếu hoặc về trang đang định vào.
   if (status === 'authenticated' && user) {
     if (needsActivation(user)) return <Navigate to={ACTIVATE_PATH} replace />
-    // Còn bước 2 lớp (thiết lập / nhập mã / tạo lại mã khôi phục): đi đúng thứ tự của route guard.
+    const returnTo = safeReturnTo(searchParams.get('returnTo'), isAppPath)
+    // Còn bước 2 lớp (thiết lập / nhập mã / tạo lại mã dự phòng): đi đúng thứ tự của route guard, nhập mã xong về `returnTo`.
     const gate = guardRedirect(user)
-    if (gate.action === 'redirect') return <Navigate to={gate.to} replace />
-    const destination = safeReturnTo(searchParams.get('returnTo'), isAppPath)
-    return <Navigate to={destination} replace />
+    if (gate.action === 'redirect') return <Navigate to={gate.to} state={{ returnTo }} replace />
+    return <Navigate to={returnTo} replace />
   }
 
   async function handleSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault()
-    setSubmit({ phase: 'submitting' })
+    if (submitting) return
+    if (!username.trim() || !password) {
+      errors.reject({
+        ...(username.trim() ? {} : { username: ['Bạn nhập email nhé.'] }),
+        ...(password ? {} : { password: ['Bạn nhập mật khẩu nhé.'] }),
+      })
+      return
+    }
+    setSubmitting(true)
+    setExpired(false)
+    errors.reset()
     try {
       await login(username.trim(), password)
-    } catch (error) {
-      setPassword('')
-      setSubmit({ phase: 'error', message: errorMessage(error) })
+    } catch (caught) {
+      if (caught instanceof ApiError && caught.code === 'temporary_password_expired') setExpired(true)
+      // 401 không nói sai ô nào; đặt dưới ô mật khẩu vì đó là ô hay sai nhất.
+      else if (endsSession(caught) && caught instanceof ApiError) errors.reject({ password: [caught.message] })
+      else errors.fail(caught)
+      setSubmitting(false)
     }
   }
 
-  const submitting = submit.phase === 'submitting'
-
   return (
-    <main className="grid min-h-[calc(100svh-72px)] lg:grid-cols-2">
-      <section className="hidden flex-col justify-between gap-10 bg-ink py-16 pr-14 text-paper lg:flex lg:pl-[max(32px,calc((100vw-1520px)/2+32px))]">
-        <Eyebrow className="text-apc-gold-soft">
-          portal thành viên
-        </Eyebrow>
-        <div aria-hidden className="mark-stack spread w-[min(46vh,380px)] self-center">
-          {MARK_PIECES.map((src) => (
-            <img key={src} alt="" src={src} />
-          ))}
+    <AuthScreen>
+      <Seo title="Đăng nhập" path="/login" robots="noindex, nofollow" />
+      <AsyncState loading={status === 'loading'} empty={false}>
+        <div className="mb-3 flex items-end justify-between">
+          <h1 className={`${authTitleClass} text-[36px]`}>
+            Mừng bạn
+            <br />
+            quay lại!
+          </h1>
+          <img src="/assets/mascot/song_vay_b.webp" alt="" width={134} height={156} />
         </div>
-        <p className="max-w-[18ch] font-display text-[clamp(32px,min(3.4vw,6vh),52px)] font-extrabold leading-[1.02] tracking-[-0.03em]">
-          Một tài khoản cho mọi việc ở <span className="text-apc-gold">APC.</span>
-        </p>
-      </section>
 
-      <section className="flex items-center justify-center px-4 py-16 md:px-8">
-        <AsyncState loading={status === 'loading'} empty={false}>
-          <div className="w-full max-w-[420px]">
-            <Eyebrow className="text-apc-blue">
-              thành viên apc
-            </Eyebrow>
-            <h1 className="mt-3 font-display text-[clamp(44px,5vw,72px)] font-extrabold leading-[0.95] tracking-[-0.035em]">Đăng nhập</h1>
-
-            <form className="mt-10 flex flex-col gap-6" onSubmit={handleSubmit} noValidate aria-busy={submitting}>
-              <label className={labelClass}>
-                tên đăng nhập
-                <input
-                  className={inputClass}
-                  name="username"
-                  autoComplete="username"
-                  required
-                  maxLength={100}
-                  value={username}
-                  onChange={(event) => setUsername(event.target.value)}
-                  disabled={submitting}
-                />
-              </label>
-              <label className={labelClass}>
-                mật khẩu
-                <input
-                  className={inputClass}
-                  name="password"
-                  type="password"
-                  autoComplete="current-password"
-                  required
-                  maxLength={LOGIN_PASSWORD_MAX_LENGTH}
-                  value={password}
-                  onChange={(event) => setPassword(event.target.value)}
-                  disabled={submitting}
-                />
-              </label>
-
-              {submit.phase === 'error' && (
-                <p role="alert" className="rounded-xl bg-apc-red/10 px-4 py-3 text-[15px] font-bold text-apc-red">
-                  {submit.message}
-                </p>
-              )}
-
-              <Button type="submit" className="mt-2 w-full" disabled={submitting || !username.trim() || !password}>
-                {submitting ? 'Đang đăng nhập…' : 'Đăng nhập →'}
-              </Button>
-            </form>
-
-            <p className="mt-8 border-t-2 border-ink/10 pt-5 text-[15px] text-muted">Quên mật khẩu thì nhắn Ban Chủ nhiệm để được cấp lại.</p>
+        <form className="flex flex-col gap-4" onSubmit={handleSubmit} {...errors.form} noValidate aria-busy={submitting}>
+          {expired && (
+            <div role="alert" className="flex items-start gap-2.5 rounded-xl bg-apc-red-pale px-3.5 py-3">
+              <Icon name="schedule" className="text-[22px] text-apc-red-deep" />
+              <p>
+                <b className="block text-apc-red-deep">Mật khẩu tạm này đã quá 72 giờ nên hết hạn rồi.</b>
+                Bạn nhắn CLB để tụi mình gửi mật khẩu mới. <FanpageLink url={fanpage} />
+              </p>
+            </div>
+          )}
+          <div className="flex flex-col gap-1.5">
+            <label htmlFor="username" className="font-extrabold">
+              Email
+            </label>
+            {/* type="text": ai còn tên đăng nhập cũ vẫn gõ được */}
+            <input
+              className={`${inputClass} font-semibold`}
+              id="username"
+              name="username"
+              type="text"
+              inputMode="email"
+              autoComplete="username"
+              autoCapitalize="none"
+              autoCorrect="off"
+              spellCheck={false}
+              maxLength={254}
+              value={username}
+              onChange={(event) => {
+                setUsername(event.target.value)
+                errors.edited('password')
+              }}
+              aria-invalid={!!errors.fields.username}
+              aria-describedby="username-errors"
+            />
+            <span id="username-errors" className="font-bold empty:hidden">
+              <FieldError messages={errors.fields.username} />
+            </span>
           </div>
-        </AsyncState>
-      </section>
-    </main>
+          <PasswordField
+            label="Mật khẩu"
+            name="password"
+            autoComplete="current-password"
+            value={password}
+            onChange={setPassword}
+            errors={errors.fields.password}
+            action={
+              <Link to="/forgot-password" className={`${authLinkClass} inline-flex min-h-11 items-center`}>
+                Quên mật khẩu?
+              </Link>
+            }
+          />
+          {errors.message && Object.keys(errors.fields).length === 0 && <FormAlert message={errors.message} />}
+          <Button type="submit" className="mt-1 w-full" disabled={submitting}>
+            {submitting ? 'Đang đăng nhập…' : 'Đăng nhập'}
+          </Button>
+        </form>
+
+        <p className="mt-5 text-center">
+          Bạn chưa tham gia CLB?{' '}
+          <Link to="/recruitment" className={authLinkClass}>
+            Nộp đơn gia nhập APC
+          </Link>
+        </p>
+        <p className="mt-2 text-center">
+          Bạn vẫn chưa vào được? <FanpageLink url={fanpage} />
+        </p>
+      </AsyncState>
+    </AuthScreen>
   )
 }

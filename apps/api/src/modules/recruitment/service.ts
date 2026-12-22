@@ -2,8 +2,9 @@ import { z, ZodError } from 'zod'
 
 import type { FastifyRequest } from 'fastify'
 import { db } from '../../db/client.js'
-import type { Prisma, RecruitmentRoundStatus } from '../../db/generated/client.js'
+import type { ApplicationDecision, ApplicationStatus, Prisma, RecruitmentRoundStatus } from '../../db/generated/client.js'
 import { AppError, conflict, forbidden, notFound } from '../../lib/errors.js'
+import { schoolYearRange } from '../../lib/clubYear.js'
 import { publicCode } from '../../lib/ids.js'
 import { pageArgs, pageQuery, toPage } from '../../lib/pagination.js'
 import { AUDIT_ACTIONS, audit, AuditCategory, AuditResult } from '../audit/service.js'
@@ -11,8 +12,10 @@ import type { AuthUser } from '../auth/rbac.js'
 import { hasRole } from '../auth/rbac.js'
 import { recordConsent } from '../consent/service.js'
 import { enqueueEmail } from '../email/service.js'
+import { APPLICATION_STATUS_LABELS } from '../email/templates.js'
 import { createAccount } from '../accounts/service.js'
 import { createExport, type ExportsContext } from '../exports/service.js'
+import { applicationScope, sealAssessments, seesWholeRound } from './scope.js'
 import type { Question } from './validation.js'
 import {
   AdminApplicationExportQuerySchema,
@@ -37,6 +40,7 @@ const publicRoundListQuery = pageQuery.extend({
 const adminRoundListQuery = pageQuery.extend({
   pageSize: z.coerce.number().int().min(1).max(100).default(20),
   status: z.enum(['DRAFT', 'OPEN', 'CLOSED', 'ARCHIVED']).optional(),
+  year: z.coerce.number().int().min(2000).max(2100).optional(),
 })
 
 // Hàm lọc và chỉ trả về các trường công khai, giấu createdById, updatedAt và lọc bỏ câu hỏi ẩn
@@ -93,7 +97,7 @@ export async function listPublicRecruitmentRounds(rawQuery: unknown) {
     db.recruitmentRound.findMany({
       where,
       ...pageArgs(query),
-      orderBy: [{ status: 'asc' }, { opensAt: 'desc' }],
+      orderBy: [{ status: 'asc' }, { opensAt: 'desc' }, { id: 'desc' }],
       include: {
         departments: {
           select: { id: true, name: true, code: true, description: true },
@@ -128,38 +132,27 @@ export async function getPublicRecruitmentRoundBySlug(slug: string) {
 
 export async function listAdminRecruitmentRounds(user: AuthUser, rawQuery: unknown) {
   const query = adminRoundListQuery.parse(rawQuery)
-    // Nếu có lọc theo trạng thái
-  // BOARD thấy tất cả; DEPARTMENT_MANAGER chỉ thấy đợt có hồ sơ nộp vào ban mình
-  let where: Record<string, unknown> = {}
-    // Nếu có lọc theo trạng thái
-  if (query.status) {
-    where.status = query.status
+  const scope = await applicationScope(user)
+  const filters: Prisma.RecruitmentRoundWhereInput[] = []
+  if (query.status) filters.push({ status: query.status })
+  if (query.year !== undefined) {
+    const { from, to } = schoolYearRange(query.year)
+    // Đợt chưa ghi năm học thì xếp theo ngày mở.
+    filters.push({ OR: [{ clubYear: query.year }, { clubYear: null, opensAt: { gte: from, lt: to } }] })
   }
-  const isBoard = hasRole(user, 'BOARD')
-  const managerDeptIds = user.roles.filter((r) => r.role === 'DEPARTMENT_MANAGER' && r.departmentId).map((r) => r.departmentId as string)
-  
-  if (!isBoard) {
-    
-    where = {
-      applications: {
-        some: {
-          desiredDepartmentId: { in: managerDeptIds },
-        },
-      },
-    }
-  }
-  // Nếu là trưởng ban thì chỉ đếm đơn nộp vào ban mình (REC-15 / Reviewer comment)
-  const appCountFilter = isBoard ? true : {where: { desiredDepartmentId : { in: managerDeptIds} } }
+  // Trưởng ban chỉ thấy đợt có đơn muốn vào ban mình, và chỉ đếm các đơn đó.
+  if (!seesWholeRound(scope)) filters.push({ applications: { some: scope } })
+  const where: Prisma.RecruitmentRoundWhereInput = { AND: filters }
 
   const [total, items] = await Promise.all([
     db.recruitmentRound.count({ where }),
     db.recruitmentRound.findMany({
       where,
       ...pageArgs(query),
-      orderBy: { createdAt: 'desc' },
+      orderBy: [{ createdAt: 'desc' }, { id: 'desc' }],
       include: {
         departments: { select: { id: true, name: true, code: true } },
-        _count: { select: { applications: appCountFilter } },
+        _count: { select: { applications: { where: scope } } },
       },
     }),
   ])
@@ -168,32 +161,19 @@ export async function listAdminRecruitmentRounds(user: AuthUser, rawQuery: unkno
 }
 
 export async function getAdminRecruitmentRoundById(id: string, user: AuthUser) {
-  const isBoard = hasRole(user, 'BOARD')
-  const managerDeptIds = user.roles.filter((r) => r.role === 'DEPARTMENT_MANAGER' && r.departmentId).map((r) => r.departmentId as string)
-
-  const appCountFilter = isBoard ? true : { where: {desiredDepartmentId : {in: managerDeptIds} } }
-  
+  const scope = await applicationScope(user)
   const round = await db.recruitmentRound.findUnique({
     where: { id },
     include: {
       departments: { select: { id: true, name: true, code: true, description: true } },
-      _count: { select: { applications: appCountFilter } },
+      _count: { select: { applications: { where: scope } } },
     },
   })
 
   if (!round) throw notFound()
 
-  // Phân quyền đọc: BOARD xem tất cả, DEPARTMENT_MANAGER chỉ xem nếu đợt có hồ sơ thuộc ban mình
-  if (!isBoard) {
-    const hasApp = await db.membershipApplication.findFirst({
-      where: {
-        recruitmentRoundId: id,
-        desiredDepartmentId: { in: managerDeptIds },
-      },
-    })
-
-    if (!hasApp) throw notFound() // Trả 404 thay vì 403 để không lộ dữ liệu (docs/02 §12)
-  }
+  // Không có đơn nào trong phạm vi thì 404, không lộ là đợt có tồn tại (docs/02 §12).
+  if (!seesWholeRound(scope) && round._count.applications === 0) throw notFound()
 
   return round
 }
@@ -210,7 +190,7 @@ export async function createRecruitmentRound(request: FastifyRequest, body: unkn
 
   // Kiểm tra trùng slug
   const existing = await db.recruitmentRound.findUnique({ where: { slug: data.slug } })
-  if (existing) throw conflict('Slug này đã tồn tại, vui lòng chọn slug khác')
+  if (existing) throw conflict('Slug này đã tồn tại, vui lòng chọn slug khác', { field: 'slug' })
 
   return db.$transaction(async (tx) => {
     const round = await tx.recruitmentRound.create({
@@ -311,13 +291,13 @@ export async function updateRecruitmentRound(request: FastifyRequest, id: string
     // 2. Ràng buộc khi đợt đang OPEN
     if (round.status === 'OPEN') {
       if (data.slug && data.slug !== round.slug) {
-        throw conflict('Không thể thay đổi đường dẫn (slug) khi đợt tuyển đang mở')
+        throw conflict('Không thể thay đổi đường dẫn (slug) khi đợt tuyển đang mở', { field: 'slug' })
       }
       if (round.opensAt <= now && data.opensAt && new Date(data.opensAt).getTime() !== round.opensAt.getTime()) {
-        throw conflict('Không thể thay đổi thời gian bắt đầu khi đợt tuyển đã mở')
+        throw conflict('Không thể thay đổi thời gian bắt đầu khi đợt tuyển đã mở', { field: 'opensAt' })
       }
       if (data.closesAt && new Date(data.closesAt) < round.closesAt) {
-        throw conflict('Thời gian kết thúc chỉ được phép dời về sau khi đợt tuyển đang mở')
+        throw conflict('Thời gian kết thúc chỉ được phép dời về sau khi đợt tuyển đang mở', { field: 'closesAt' })
       }
     }
 
@@ -337,7 +317,7 @@ export async function updateRecruitmentRound(request: FastifyRequest, id: string
         },
       })
       if (removedDeptWithApp) {
-        throw conflict('Không thể bỏ ban đã có hồ sơ đăng ký ứng tuyển')
+        throw conflict('Không thể bỏ ban đã có hồ sơ đăng ký ứng tuyển', { field: 'departmentIds' })
       }
     }
 
@@ -778,7 +758,7 @@ export async function submitApplication(
         submittedAt: application.submittedAt.toISOString(),
       }
     })
-  } catch (error: any) {
+  } catch (error) {
     if (idempotencyKey) {
       const existing = await db.membershipApplication.findUnique({
         where: { idempotencyKey },
@@ -794,7 +774,7 @@ export async function submitApplication(
         }
       }
     }
-    if (error?.code === 'P2002') {
+    if ((error as { code?: string }).code === 'P2002') {
       throw conflict('Không thể nộp đơn với thông tin này. Nếu đã nộp, vui lòng dùng trang tra cứu.')
     }
     throw error
@@ -866,8 +846,8 @@ export async function withdrawApplication(request: FastifyRequest, input: unknow
     throw notFound('Không tìm thấy hồ sơ với thông tin đã cung cấp.')
   }
 
-  const allowedStatuses = ['NEW', 'REVIEWING', 'INTERVIEW'] as const
-  if (!allowedStatuses.includes(app.status as any)) {
+  const allowedStatuses: ApplicationStatus[] = ['NEW', 'REVIEWING', 'INTERVIEW']
+  if (!allowedStatuses.includes(app.status)) {
     throw conflict('Hồ sơ không ở trạng thái có thể rút đơn.')
   }
 
@@ -877,7 +857,7 @@ export async function withdrawApplication(request: FastifyRequest, input: unknow
     const { count } = await tx.membershipApplication.updateMany({
       where: {
         id: app.id,
-        status: { in: [...allowedStatuses] },
+        status: { in: allowedStatuses },
       },
       data: { status: 'WITHDRAWN' },
     })
@@ -944,170 +924,165 @@ export async function withdrawApplication(request: FastifyRequest, input: unknow
 
 // ─── ADMIN SERVICES (R5) ────────────────────────────────────────────────────────
 
-export const APPLICATION_VALID_TRANSITIONS: Record<string, string[]> = {
+export const APPLICATION_VALID_TRANSITIONS: Record<ApplicationStatus, ApplicationStatus[]> = {
   NEW: ['REVIEWING', 'WITHDRAWN'],
-  REVIEWING: ['INTERVIEW', 'ACCEPTED', 'REJECTED', 'WITHDRAWN'],
-  INTERVIEW: ['ACCEPTED', 'REJECTED', 'WITHDRAWN'],
+  REVIEWING: ['INTERVIEW', 'WAITLISTED', 'ACCEPTED', 'REJECTED', 'WITHDRAWN'],
+  INTERVIEW: ['WAITLISTED', 'ACCEPTED', 'REJECTED', 'WITHDRAWN'],
+  WAITLISTED: ['ACCEPTED', 'REJECTED', 'WITHDRAWN'],
   ACCEPTED: [],
   REJECTED: [],
   WITHDRAWN: [],
 }
 
+/** Trạng thái là kết quả báo cho ứng viên, và giá trị chốt tương ứng. */
+const RESULT_DECISIONS: Partial<Record<ApplicationStatus, ApplicationDecision>> = { ACCEPTED: 'ACCEPT', WAITLISTED: 'WAITLIST', REJECTED: 'REJECT' }
+
+const STALE_APPLICATION = 'Đơn này vừa có người khác sửa. Bạn tải lại để xem bản mới nhé.'
+
+/** Đơn của đợt trong phạm vi người xem, kèm bộ lọc của danh sách. */
+function applicationFilter(
+  scope: Prisma.MembershipApplicationWhereInput,
+  roundId: string,
+  { status, departmentId, search }: { status?: ApplicationStatus | undefined; departmentId?: string | undefined; search?: string | undefined },
+): Prisma.MembershipApplicationWhereInput {
+  const contains = { contains: search ?? '', mode: 'insensitive' as const }
+  return {
+    recruitmentRoundId: roundId,
+    ...(status ? { status } : {}),
+    AND: [
+      scope,
+      departmentId ? { desiredDepartmentId: departmentId } : {},
+      search ? { OR: [{ applicantName: contains }, { applicantEmail: contains }, { studentId: contains }] } : {},
+    ],
+  }
+}
+
+const personSelect = { select: { id: true, fullName: true, avatarUrl: true } } as const
+
+const applicationListSelect = {
+  id: true,
+  profileCode: true,
+  applicantName: true,
+  applicantEmail: true,
+  phoneNumber: true,
+  studentId: true,
+  faculty: true,
+  major: true,
+  cohort: true,
+  source: true,
+  desiredDepartmentId: true,
+  desiredDepartment: { select: { id: true, name: true, code: true } },
+  status: true,
+  decision: true,
+  decidedAt: true,
+  decidedDepartment: { select: { id: true, name: true, code: true } },
+  resultNotifiedAt: true,
+  replyDueAt: true,
+  offerReply: true,
+  offerRepliedAt: true,
+  convertedUserId: true,
+  submittedAt: true,
+  updatedAt: true,
+} satisfies Prisma.MembershipApplicationSelect
+
+const interviewSelect = {
+  id: true,
+  startAt: true,
+  endAt: true,
+  mode: true,
+  location: true,
+  onlineUrl: true,
+  status: true,
+  previousStartAt: true,
+  rescheduleRequest: true,
+  invitedAt: true,
+  updatedAt: true,
+} satisfies Prisma.InterviewSelect
+
 /**
- * API 1: Danh sách hồ sơ đợt tuyển (GET /admin/recruitment/:id/applications)
- * - Lọc theo trạng thái, ban, từ khóa (họ tên, email, MSSV).
- * - Phân quyền: BOARD thấy tất cả; DEPARTMENT_MANAGER chỉ thấy hồ sơ thuộc ban mình.
+ * API 1: Danh sách hồ sơ đợt tuyển (POST /admin/recruitment/:id/applications/search), dùng chung cho ba tab Xét đơn, Phỏng
+ * vấn, Báo kết quả. Mỗi đơn kèm người mở đơn và lịch hẹn mới nhất; `wholeRound` cho biết người xem thấy cả đợt hay chỉ ban mình.
  */
 export async function listAdminApplications(user: AuthUser, roundId: string, rawInput: unknown) {
   const query = AdminApplicationSearchSchema.parse(rawInput ?? {})
-  const isBoard = hasRole(user, 'BOARD')
-  const managerDeptIds = user.roles
-    .filter((r) => r.role === 'DEPARTMENT_MANAGER' && r.departmentId)
-    .map((r) => r.departmentId as string)
-
-  const round = await db.recruitmentRound.findUnique({
-    where: { id: roundId },
-    select: { id: true, title: true },
-  })
+  const scope = await applicationScope(user)
+  const round = await db.recruitmentRound.findUnique({ where: { id: roundId }, select: { id: true } })
   if (!round) throw notFound()
 
-  // Phân quyền: MANAGER chỉ xem hồ sơ thuộc ban mình (nếu chưa có hồ sơ nào thì trả danh sách rỗng, không trả 404)
-  if (!isBoard && managerDeptIds.length === 0) {
-    throw notFound()
-  }
-
-  const where: Prisma.MembershipApplicationWhereInput = {
-    recruitmentRoundId: roundId,
-  }
-
-  if (query.status) {
-    where.status = query.status
-  }
-
-  if (isBoard) {
-    if (query.departmentId) {
-      where.desiredDepartmentId = query.departmentId
-    }
-  } else {
-    // DEPARTMENT_MANAGER: Chỉ xem hồ sơ thuộc ban mình quản lý
-    if (query.departmentId) {
-      if (!managerDeptIds.includes(query.departmentId)) {
-        where.desiredDepartmentId = '__none__'
-      } else {
-        where.desiredDepartmentId = query.departmentId
-      }
-    } else {
-      where.desiredDepartmentId = { in: managerDeptIds }
-    }
-  }
-
-  const searchTerm = query.search
-  if (searchTerm) {
-    where.OR = [
-      { applicantName: { contains: searchTerm, mode: 'insensitive' } },
-      { applicantEmail: { contains: searchTerm, mode: 'insensitive' } },
-      { studentId: { contains: searchTerm, mode: 'insensitive' } },
-    ]
-  }
-
-  const [total, items] = await Promise.all([
+  const where = applicationFilter(scope, roundId, query)
+  const [total, rows] = await Promise.all([
     db.membershipApplication.count({ where }),
     db.membershipApplication.findMany({
       where,
       ...pageArgs(query),
-      orderBy: { submittedAt: 'desc' },
+      orderBy: [{ submittedAt: 'desc' }, { id: 'desc' }],
       select: {
-        id: true,
-        profileCode: true,
-        applicantName: true,
-        applicantEmail: true,
-        studentId: true,
-        faculty: true,
-        major: true,
-        cohort: true,
-        desiredDepartmentId: true,
-        desiredDepartment: { select: { id: true, name: true, code: true } },
-        status: true,
-        internalNote: true,
-        reviewedAt: true,
-        reviewedBy: { select: { id: true, fullName: true, username: true } },
-        submittedAt: true,
-        updatedAt: true,
+        ...applicationListSelect,
+        statusHistories: {
+          where: { fromStatus: 'NEW', toStatus: 'REVIEWING' },
+          orderBy: { changedAt: 'desc' },
+          take: 1,
+          select: { changedBy: { select: { id: true, fullName: true } } },
+        },
+        interviews: {
+          orderBy: { startAt: 'desc' },
+          take: 1,
+          select: {
+            ...interviewSelect,
+            assessments: { orderBy: { interviewerId: 'asc' }, select: { interviewerId: true, interviewer: personSelect, recommendation: true, submittedAt: true } },
+          },
+        },
       },
     }),
   ])
-
-  return toPage(items, total, query)
+  const items = rows.map(({ statusHistories, interviews: [interview], ...row }) => ({
+    ...row,
+    openedBy: statusHistories[0]?.changedBy ?? null,
+    interview: interview ? { ...interview, assessments: sealAssessments(interview.assessments, user.id) } : null,
+  }))
+  return { ...toPage(items, total, query), wholeRound: seesWholeRound(scope) }
 }
 
 /**
- * API 2: Chi tiết hồ sơ (GET /admin/recruitment/:id/applications/:applicationId)
- * - Trả về thông tin cá nhân, câu trả lời, ghi chú nội bộ, và lịch sử trạng thái kèm người thay đổi.
- * - Quản lý ban mở hồ sơ ngoài ban mình: trả 404 (docs/02 §12).
+ * API 2: Chi tiết hồ sơ (GET /admin/recruitment/:id/applications/:applicationId): câu trả lời, ghi chú nội bộ, lịch hẹn,
+ * phiếu phỏng vấn và lịch sử. Ngoài phạm vi thì 404 (docs/02 §12).
  */
 export async function getAdminApplicationById(user: AuthUser, roundId: string, applicationId: string) {
-  const isBoard = hasRole(user, 'BOARD')
-  const managerDeptIds = user.roles
-    .filter((r) => r.role === 'DEPARTMENT_MANAGER' && r.departmentId)
-    .map((r) => r.departmentId as string)
-
   const application = await db.membershipApplication.findFirst({
-    where: {
-      id: applicationId,
-      recruitmentRoundId: roundId,
-    },
+    where: { id: applicationId, recruitmentRoundId: roundId, AND: await applicationScope(user) },
     select: {
-      id: true,
-      profileCode: true,
+      ...applicationListSelect,
       recruitmentRoundId: true,
-      recruitmentRound: { select: { id: true, title: true, slug: true, questions: true } },
-      applicantName: true,
-      applicantEmail: true,
-      studentId: true,
-      faculty: true,
-      major: true,
-      cohort: true,
-      desiredDepartmentId: true,
-      desiredDepartment: { select: { id: true, name: true, code: true } },
+      recruitmentRound: { select: { id: true, title: true, slug: true, questions: true, interviewQuestions: true } },
       skills: true,
       experience: true,
       answers: true,
-      status: true,
       internalNote: true,
-      reviewedById: true,
-      reviewedBy: { select: { id: true, fullName: true, username: true, avatarUrl: true } },
+      reviewedBy: { select: { id: true, fullName: true } },
       reviewedAt: true,
-      convertedUserId: true,
       convertedUser: { select: { id: true, fullName: true, username: true } },
       convertedAt: true,
       statusHistories: {
         orderBy: { changedAt: 'desc' },
+        select: { id: true, fromStatus: true, toStatus: true, reason: true, changedBy: { select: { id: true, fullName: true } }, changedAt: true },
+      },
+      interviews: {
+        orderBy: { startAt: 'desc' },
         select: {
-          id: true,
-          applicationId: true,
-          fromStatus: true,
-          toStatus: true,
-          reason: true,
-          changedById: true,
-          changedBy: { select: { id: true, fullName: true, username: true, avatarUrl: true } },
-          changedAt: true,
+          ...interviewSelect,
+          assessments: {
+            orderBy: { interviewerId: 'asc' },
+            select: { interviewerId: true, interviewer: personSelect, answers: true, recommendation: true, comment: true, submittedAt: true },
+          },
         },
       },
-      submittedAt: true,
-      updatedAt: true,
     },
   })
-
   if (!application) throw notFound()
-
-  // Phân quyền: DEPARTMENT_MANAGER chỉ xem được hồ sơ nộp vào ban mình quản lý
-  if (!isBoard) {
-    if (!application.desiredDepartmentId || !managerDeptIds.includes(application.desiredDepartmentId)) {
-      throw notFound()
-    }
+  return {
+    ...application,
+    interviews: application.interviews.map((interview) => ({ ...interview, assessments: sealAssessments(interview.assessments, user.id) })),
   }
-
-  return application
 }
 
 /**
@@ -1123,34 +1098,17 @@ export async function updateApplicationReview(
   user: AuthUser,
 ) {
   const body = UpdateApplicationReviewSchema.parse(rawBody)
-  const isBoard = hasRole(user, 'BOARD')
-  const managerDeptIds = user.roles
-    .filter((r) => r.role === 'DEPARTMENT_MANAGER' && r.departmentId)
-    .map((r) => r.departmentId as string)
-
   const application = await db.membershipApplication.findFirst({
-    where: { id: applicationId, recruitmentRoundId: roundId },
-    select: {
-      id: true,
-      desiredDepartmentId: true,
-      updatedAt: true,
-      status: true,
-    },
+    where: { id: applicationId, recruitmentRoundId: roundId, AND: await applicationScope(user) },
+    select: { id: true, updatedAt: true },
   })
-
   if (!application) throw notFound()
-
-  if (!isBoard) {
-    if (!application.desiredDepartmentId || !managerDeptIds.includes(application.desiredDepartmentId)) {
-      throw notFound()
-    }
-  }
 
   // Chống xung đột đồng thời (STATE-09): bắt buộc kiểm tra updatedAt
   const clientTime = new Date(body.updatedAt).getTime()
   const serverTime = application.updatedAt.getTime()
   if (clientTime !== serverTime) {
-    throw conflict('Hồ sơ vừa được người khác cập nhật. Vui lòng tải lại.')
+    throw conflict(STALE_APPLICATION)
   }
 
   return db.$transaction(async (tx) => {
@@ -1176,7 +1134,7 @@ export async function updateApplicationReview(
       data: updateData,
     })
     if (count === 0) {
-      throw conflict('Hồ sơ vừa được người khác cập nhật. Vui lòng tải lại.')
+      throw conflict(STALE_APPLICATION)
     }
 
     const updated = await tx.membershipApplication.findUniqueOrThrow({
@@ -1211,12 +1169,11 @@ export async function updateApplicationReview(
  * API 4: Chuyển trạng thái hồ sơ (POST /admin/recruitment/:id/applications/:applicationId/status)
  * - Kiểm tra bước chuyển theo PRD 9.2 (BR-16). Bước chuyển sai trả 409.
  * - Kiểm tra quyền (docs/02 §8.1): DEPARTMENT_MANAGER chỉ chuyển trung gian (NEW -> REVIEWING -> INTERVIEW).
- *   Cố chốt ACCEPTED/REJECTED hoặc WITHDRAWN trả 403.
+ *   Cố chốt kết quả hoặc WITHDRAWN trả 403.
  * - BOARD được chuyển tất cả, chuyển sang WITHDRAWN bắt buộc nhập lý do (reason).
  * - Chống xung đột đồng thời (STATE-09): dùng updateMany với điều kiện status hiện tại và/hoặc updatedAt.
- * - Ghi lịch sử trạng thái: tạo 1 dòng trong bảng ApplicationStatusHistory.
- * - Gửi email thông báo cho ứng viên khi sang INTERVIEW, ACCEPTED, REJECTED, WITHDRAWN (QĐ-7, NTF-01).
- *   NEW -> REVIEWING không gửi email.
+ * - Sang ACCEPTED, WAITLISTED, REJECTED thì ghi luôn kết quả chốt và lúc báo.
+ * - Mỗi bước một dòng lịch sử, một email cho ứng viên (QĐ-7, NTF-01); NEW -> REVIEWING không gửi email.
  */
 export async function changeApplicationStatus(
   request: FastifyRequest,
@@ -1227,29 +1184,18 @@ export async function changeApplicationStatus(
 ) {
   const body = ChangeApplicationStatusSchema.parse(rawBody)
   const isBoard = hasRole(user, 'BOARD')
-  const managerDeptIds = user.roles
-    .filter((r) => r.role === 'DEPARTMENT_MANAGER' && r.departmentId)
-    .map((r) => r.departmentId as string)
-
   const application = await db.membershipApplication.findFirst({
-    where: { id: applicationId, recruitmentRoundId: roundId },
+    where: { id: applicationId, recruitmentRoundId: roundId, AND: await applicationScope(user) },
     select: {
       id: true,
       status: true,
       applicantEmail: true,
       desiredDepartmentId: true,
+      decidedDepartmentId: true,
       updatedAt: true,
     },
   })
-
   if (!application) throw notFound()
-
-  // Phân quyền theo ban: Manager ngoài ban nhận 404 (docs/02 §12)
-  if (!isBoard) {
-    if (!application.desiredDepartmentId || !managerDeptIds.includes(application.desiredDepartmentId)) {
-      throw notFound()
-    }
-  }
 
   const currentStatus = application.status
   const targetStatus = body.status
@@ -1260,24 +1206,36 @@ export async function changeApplicationStatus(
   if (!isBoard) {
     const managerAllowedStatuses = ['REVIEWING', 'INTERVIEW']
     if (!managerAllowedStatuses.includes(targetStatus)) {
-      throw forbidden('Chỉ Ban Chủ nhiệm mới có quyền chốt kết quả hoặc rút đơn ứng viên.')
+      throw forbidden('Phần chốt kết quả và rút đơn là của Ban Chủ nhiệm. Bạn nhắn Ban Chủ nhiệm giúp tụi mình nhé.')
     }
   }
 
-  // Kiểm tra bước chuyển theo sơ đồ trạng thái PRD 9.2 (BR-16):
-  const allowedNext = APPLICATION_VALID_TRANSITIONS[currentStatus] ?? []
-  if (!allowedNext.includes(targetStatus)) {
-    throw conflict(`Không thể chuyển trạng thái hồ sơ từ ${currentStatus} sang ${targetStatus}.`)
+  // Đơn mới mà hẹn phỏng vấn hoặc không nhận luôn thì vẫn đi qua Đang xét, đủ hai dòng lịch sử, một email (FLOW-07).
+  const steps: ApplicationStatus[] =
+    currentStatus === 'NEW' && (targetStatus === 'INTERVIEW' || targetStatus === 'REJECTED') ? ['NEW', 'REVIEWING', targetStatus] : [currentStatus, targetStatus]
+  // Bước chuyển theo sơ đồ trạng thái PRD 9.2 (BR-16).
+  if (steps.slice(1).some((step, index) => !APPLICATION_VALID_TRANSITIONS[steps[index]!].includes(step))) {
+    throw conflict(`Đơn đang ở bước "${APPLICATION_STATUS_LABELS[currentStatus]}" nên chưa chuyển sang "${APPLICATION_STATUS_LABELS[targetStatus]}" được. Bạn tải lại để xem bản mới nhé.`)
   }
 
   // Chống xung đột đồng thời (STATE-09)
   const clientTime = new Date(body.updatedAt).getTime()
   const serverTime = application.updatedAt.getTime()
   if (clientTime !== serverTime) {
-    throw conflict('Hồ sơ vừa được người khác cập nhật. Vui lòng tải lại.')
+    throw conflict(STALE_APPLICATION)
   }
 
   const now = new Date()
+  // Đường này báo ứng viên ngay, nên kết quả chốt và lúc báo ghi cùng một lần.
+  const decision = RESULT_DECISIONS[targetStatus]
+  const result = decision && {
+    decision,
+    decidedDepartmentId: decision === 'REJECT' ? null : (application.decidedDepartmentId ?? application.desiredDepartmentId),
+    decidedAt: now,
+    decidedById: user.id,
+    resultNotifiedAt: now,
+    resultNotifiedById: user.id,
+  }
 
   return db.$transaction(async (tx) => {
     // Dùng updateMany kèm điều kiện status và updatedAt để chống race condition
@@ -1287,22 +1245,24 @@ export async function changeApplicationStatus(
         status: currentStatus,
         updatedAt: application.updatedAt,
       },
-      data: {
-        status: targetStatus,
-        reviewedById: user.id,
-        reviewedAt: now,
-      },
+      // `reviewedBy` là người sửa ghi chú lần cuối, ai chuyển trạng thái thì nằm ở lịch sử.
+      data: { status: targetStatus, ...result },
     })
 
     if (count === 0) {
-      throw conflict('Hồ sơ vừa được người khác cập nhật. Vui lòng tải lại.')
+      throw conflict(STALE_APPLICATION)
     }
 
     // Tạo dòng lịch sử trạng thái (FLOW-07 bước 6)
+    if (steps.length > 2) {
+      await tx.applicationStatusHistory.create({
+        data: { applicationId: application.id, fromStatus: 'NEW', toStatus: 'REVIEWING', changedById: user.id, changedAt: new Date(now.getTime() - 1) },
+      })
+    }
     const history = await tx.applicationStatusHistory.create({
       data: {
         applicationId: application.id,
-        fromStatus: currentStatus,
+        fromStatus: steps.at(-2)!,
         toStatus: targetStatus,
         reason: body.reason?.trim() || null,
         changedById: user.id,
@@ -1315,10 +1275,8 @@ export async function changeApplicationStatus(
       },
     })
 
-    // Email thông báo (QĐ-7, NTF-01):
-    // Gửi khi chuyển sang INTERVIEW, ACCEPTED, REJECTED, WITHDRAWN.
-    // NEW -> REVIEWING không gửi email.
-    if (['INTERVIEW', 'ACCEPTED', 'REJECTED', 'WITHDRAWN'].includes(targetStatus)) {
+    // Báo ứng viên mọi bước, trừ lúc mở đơn ra đọc (QĐ-7, NTF-01).
+    if (targetStatus !== 'REVIEWING') {
       await enqueueEmail(tx, {
         type: 'APPLICATION_STATUS',
         to: application.applicantEmail,
@@ -1329,12 +1287,11 @@ export async function changeApplicationStatus(
     }
 
     // Audit log
-    const auditAction =
-      targetStatus === 'ACCEPTED' || targetStatus === 'REJECTED'
-        ? AUDIT_ACTIONS.RECRUITMENT_FINALIZE
-        : targetStatus === 'WITHDRAWN'
-          ? AUDIT_ACTIONS.APPLICATION_WITHDRAW
-          : AUDIT_ACTIONS.APPLICATION_STATUS_CHANGE
+    const auditAction = decision
+      ? AUDIT_ACTIONS.RECRUITMENT_FINALIZE
+      : targetStatus === 'WITHDRAWN'
+        ? AUDIT_ACTIONS.APPLICATION_WITHDRAW
+        : AUDIT_ACTIONS.APPLICATION_STATUS_CHANGE
 
     await audit(
       request,
@@ -1355,13 +1312,7 @@ export async function changeApplicationStatus(
 
     const updatedApp = await tx.membershipApplication.findUniqueOrThrow({
       where: { id: application.id },
-      select: {
-        id: true,
-        status: true,
-        reviewedById: true,
-        reviewedAt: true,
-        updatedAt: true,
-      },
+      select: { id: true, status: true, updatedAt: true },
     })
 
     return {
@@ -1387,61 +1338,17 @@ export async function exportApplicationsCsv(
   context: ExportsContext,
 ) {
   const query = AdminApplicationExportQuerySchema.parse(rawBody ?? {})
-  const isBoard = hasRole(user, 'BOARD')
-  const managerDeptIds = user.roles
-    .filter((r) => r.role === 'DEPARTMENT_MANAGER' && r.departmentId)
-    .map((r) => r.departmentId as string)
-
-  const round = await db.recruitmentRound.findUnique({
-    where: { id: roundId },
-    select: { id: true, title: true, slug: true },
-  })
+  const scope = await applicationScope(user)
+  const round = await db.recruitmentRound.findUnique({ where: { id: roundId }, select: { slug: true } })
   if (!round) throw notFound()
 
-  if (!isBoard && managerDeptIds.length === 0) {
-    throw notFound()
-  }
-
-  const where: Prisma.MembershipApplicationWhereInput = {
-    recruitmentRoundId: roundId,
-  }
-
-  if (query.status) {
-    where.status = query.status
-  }
-
-  if (isBoard) {
-    if (query.departmentId) {
-      where.desiredDepartmentId = query.departmentId
-    }
-  } else {
-    if (query.departmentId) {
-      if (!managerDeptIds.includes(query.departmentId)) {
-        where.desiredDepartmentId = '__none__'
-      } else {
-        where.desiredDepartmentId = query.departmentId
-      }
-    } else {
-      where.desiredDepartmentId = { in: managerDeptIds }
-    }
-  }
-
-  const searchTerm = query.search
-  if (searchTerm) {
-    where.OR = [
-      { applicantName: { contains: searchTerm, mode: 'insensitive' } },
-      { applicantEmail: { contains: searchTerm, mode: 'insensitive' } },
-      { studentId: { contains: searchTerm, mode: 'insensitive' } },
-    ]
-  }
-
   const apps = await db.membershipApplication.findMany({
-    where,
-    orderBy: { submittedAt: 'desc' },
+    where: applicationFilter(scope, roundId, query),
+    orderBy: [{ submittedAt: 'desc' }, { id: 'desc' }],
     take: MAX_EXPORT_APPLICATIONS,
     include: {
       desiredDepartment: { select: { name: true } },
-      reviewedBy: { select: { fullName: true } },
+      statusHistories: { orderBy: { changedAt: 'desc' }, take: 1, select: { changedBy: { select: { fullName: true } } } },
     },
   })
 
@@ -1449,6 +1356,7 @@ export async function exportApplicationsCsv(
     NEW: 'Mới',
     REVIEWING: 'Đang xét',
     INTERVIEW: 'Mời phỏng vấn',
+    WAITLISTED: 'Dự bị',
     ACCEPTED: 'Đã chấp nhận',
     REJECTED: 'Không chấp nhận',
     WITHDRAWN: 'Đã rút',
@@ -1467,7 +1375,7 @@ export async function exportApplicationsCsv(
     'Kinh nghiệm': app.experience ?? '',
     'Trạng thái': statusLabels[app.status] ?? app.status,
     'Ghi chú nội bộ': app.internalNote ?? '',
-    'Người duyệt': app.reviewedBy?.fullName ?? '',
+    'Người xét gần nhất': app.statusHistories[0]?.changedBy?.fullName ?? '',
     'Thời gian nộp': app.submittedAt.toISOString(),
     'Cập nhật lần cuối': app.updatedAt.toISOString(),
   }))

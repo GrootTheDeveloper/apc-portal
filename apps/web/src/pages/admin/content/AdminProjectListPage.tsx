@@ -76,7 +76,7 @@ export function AdminProjectListPage() {
   if (status) query.set('status', status)
   if (type) query.set('type', type)
   if (departmentId) query.set('departmentId', departmentId)
-  const projects = useApi<Page<AdminProjectRow>>(`/admin/content/projects?${query}`)
+  const projects = useApi<Page<AdminProjectRow>>(`/admin/content/projects?${query}`, undefined, { keepPrevious: true })
 
   function update(changes: Record<string, string>) {
     const next = new URLSearchParams(searchParams)
@@ -138,6 +138,7 @@ export function AdminProjectListPage() {
         <AsyncState
           loading={projects.loading}
           error={projects.error}
+          refreshing={projects.refreshing}
           empty={items.length === 0}
           emptyText={filtered ? 'Không có dự án khớp bộ lọc.' : 'Chưa có dự án nào.'}
           onRetry={projects.reload}

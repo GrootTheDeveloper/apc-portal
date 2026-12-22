@@ -3,17 +3,17 @@ import { Link } from 'react-router-dom'
 
 import { Button } from '../../../components/Button'
 import { Breadcrumb } from '../../../components/Breadcrumb'
+import { FieldError } from '../../../components/FieldError'
 import { inputClass, labelClass } from '../../../components/formClass'
 import { PageHero } from '../../../components/PageHero'
 import { Seo } from '../../../components/Seo'
+import { useFormErrors } from '../../../hooks/useFormErrors'
+import { safeHttpUrl } from '../../../lib/content'
 import { api, ApiError } from '../../../lib/api'
 import { formatDateTime } from '../../../lib/format'
 import { cancellationOpen, type RegistrationLookupResult } from '../types'
 
 const delay = (ms: number) => ({ '--d': `${ms}ms` }) as CSSProperties
-
-/** URL do người dùng nhập chỉ nhận http/https (Sitemap §7.2). */
-const safeHttpUrl = (value: string | null): string | null => (value && /^https?:\/\//.test(value) ? value : null)
 
 /** PAGE-PUB-08 — tra cứu hoặc hủy đăng ký sự kiện bằng email + mã (FLOW-14). Trang riêng tư với công cụ tìm kiếm. */
 export function RegistrationLookupPage() {
@@ -21,7 +21,7 @@ export function RegistrationLookupPage() {
   const [code, setCode] = useState('')
   const [credentials, setCredentials] = useState<{ email: string; code: string } | null>(null)
   const [result, setResult] = useState<RegistrationLookupResult | null>(null)
-  const [error, setError] = useState<string | null>(null)
+  const errors = useFormErrors()
   const [submitting, setSubmitting] = useState(false)
 
   const [confirming, setConfirming] = useState(false)
@@ -31,7 +31,7 @@ export function RegistrationLookupPage() {
   async function handleSubmit(formEvent: FormEvent<HTMLFormElement>) {
     formEvent.preventDefault()
     setSubmitting(true)
-    setError(null)
+    errors.reset()
     setResult(null)
     setConfirming(false)
     setCancelError(null)
@@ -42,7 +42,7 @@ export function RegistrationLookupPage() {
       setResult(found)
     } catch (lookupError) {
       setCredentials(null)
-      setError(lookupError instanceof ApiError ? lookupError.message : 'Đã có lỗi xảy ra. Vui lòng thử lại.')
+      errors.fail(lookupError)
     } finally {
       setSubmitting(false)
     }
@@ -92,7 +92,7 @@ export function RegistrationLookupPage() {
       <section className="px-4 py-[clamp(40px,7vh,80px)] md:px-8">
         <div className="mx-auto grid w-full max-w-container-max gap-10 lg:grid-cols-[minmax(0,1fr)_minmax(0,480px)] lg:gap-16">
           {/* Form tra cứu — mã và email chỉ gửi qua body, không đặt trên URL (OPS-11) */}
-          <form data-rv className="flex max-w-[56ch] flex-col gap-6" onSubmit={handleSubmit} noValidate aria-busy={submitting}>
+          <form data-rv className="flex max-w-[56ch] flex-col gap-6" {...errors.form} onSubmit={handleSubmit} noValidate aria-busy={submitting}>
             <p className="font-code text-[16px] font-bold text-apc-blue">{'// thông tin tra cứu'}</p>
             <label className={labelClass}>
               email đã dùng để đăng ký
@@ -103,10 +103,12 @@ export function RegistrationLookupPage() {
                 autoComplete="email"
                 required
                 maxLength={120}
+                aria-invalid={!!errors.fields.email}
                 value={email}
                 onChange={(formEvent) => setEmail(formEvent.target.value)}
                 disabled={submitting || cancelling}
               />
+              <FieldError messages={errors.fields.email} />
             </label>
             <label className={labelClass}>
               mã đăng ký
@@ -117,14 +119,16 @@ export function RegistrationLookupPage() {
                 required
                 maxLength={20}
                 spellCheck={false}
+                aria-invalid={!!errors.fields.code}
                 value={code}
                 onChange={(formEvent) => setCode(formEvent.target.value)}
                 disabled={submitting || cancelling}
               />
+              <FieldError messages={errors.fields.code} />
             </label>
-            {error && (
+            {errors.message && (
               <p role="alert" className="rounded-xl bg-apc-red-pale px-4 py-3 text-[16px] font-bold text-apc-red">
-                {error}
+                {errors.message}
               </p>
             )}
             <div>

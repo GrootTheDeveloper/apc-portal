@@ -1,21 +1,38 @@
 import { useEffect, useRef } from 'react'
 import { Outlet, useLocation, useNavigationType } from 'react-router-dom'
 
+import { JoinBand } from '../components/JoinBand'
+import { RoundBanner } from '../components/RoundBanner'
+import { Toaster } from '../components/Toaster'
+import { UnsavedGuard } from '../components/UnsavedGuard'
+import { useApi } from '../hooks/useApi'
 import { useReveal } from '../hooks/useReveal'
+import type { Page } from '../lib/api'
+import type { AboutData } from '../pages/about/types'
+import { roundPhase } from '../pages/recruitment/roundPhase'
+import type { RecruitmentRound } from '../pages/recruitment/types'
 import { Navbar } from './Navbar'
+import type { SiteContext } from './siteData'
 import { SiteFooter } from './SiteFooter'
 
 /** Hai đường dẫn cùng một danh sách: danh sách ↔ trang con của nó. */
 const samePage = (a: string, b: string) => a.startsWith(`${b}/`) || b.startsWith(`${a}/`)
 
-/**
- * Layout dùng chung: Navbar + nội dung route (Outlet) + SiteFooter. Mỗi trang tự bọc <main> của mình.
- * Nội dung nằm trong `.site-body` (nền đặc, z-index cao hơn) để footer dính đáy lộ ra như kéo rèm khi cuộn hết trang.
- */
+// Portal, quản trị có khung riêng; hồ sơ mở từ QR (/m/…) là một trang gọn: đều không dùng header và footer của trang web.
+const OWN_FRAME = /^\/(admin|portal|m)(\/|$)/
+// Trang chủ có dải lớn riêng; trang tuyển, đăng nhập và tài khoản không cần nhắc nộp đơn. Trang 404 tự ẩn dải bằng CSS.
+const NO_BANNER = /^\/($|(recruitment|login|account)(\/|$))/
+
+/** Layout dùng chung của trang công khai: menu, dải đợt tuyển, nội dung route, dải mời gia nhập, chân trang. */
 export function RootLayout() {
   const { pathname, search, hash, key } = useLocation()
   const navigationType = useNavigationType()
   useReveal(pathname)
+
+  const ownFrame = OWN_FRAME.test(pathname)
+  const rounds = useApi<Page<RecruitmentRound>>(ownFrame ? null : '/public/recruitment-rounds').data
+  const about = useApi<AboutData>(ownFrame ? null : '/public/about').data
+  const round = rounds && (rounds.items.find((item) => roundPhase(item) === 'open') ?? null)
 
   // Link như /#activities từ trang khác: trình duyệt tìm anchor trước khi React render, nên tự cuộn sau khi render.
   useEffect(() => {
@@ -36,18 +53,36 @@ export function RootLayout() {
     window.scrollTo({ top: 0, behavior: 'smooth' })
   }, [pathname, search, hash, key, navigationType])
 
-  // Portal, quản trị có khung riêng; hồ sơ mở từ QR (/m/…) là một trang gọn: đều không dùng header và footer của trang web.
-  if (/^\/(admin|portal|m)(\/|$)/.test(pathname)) return <Outlet />
+  if (ownFrame)
+    return (
+      <>
+        <Outlet />
+        {/* cùng cỡ nút với khung quản trị và portal */}
+        <div className="admin-area">
+          <UnsavedGuard />
+          <Toaster />
+        </div>
+      </>
+    )
 
   return (
     <>
       <div id="top" className="site-body">
-        <Navbar />
-        <Outlet />
+        <a href="#noi-dung" className="sr-only focus:not-sr-only focus:fixed focus:left-2 focus:top-2 focus:z-[60] focus:bg-paper focus:p-3">
+          Bỏ qua menu
+        </a>
+        <Navbar round={round} fanpage={about?.fanpage} />
+        {round && !NO_BANNER.test(pathname) && <RoundBanner round={round} />}
+        <div id="noi-dung" tabIndex={-1} className="scroll-mt-20 outline-none">
+          <Outlet context={{ round } satisfies SiteContext} />
+        </div>
+        <JoinBand path={pathname} round={round} />
       </div>
-      <SiteFooter />
+      <SiteFooter email={about?.contactEmail ?? 'apc.sot@umt.edu.vn'} fanpage={about?.fanpage} />
       {/* mốc cuối trang cho cuộn hít (home.css) */}
       <div aria-hidden className="snap-end h-px" />
+      <UnsavedGuard />
+      <Toaster />
     </>
   )
 }

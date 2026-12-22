@@ -58,6 +58,9 @@ export const AUDIT_ACTIONS = {
   EVENT_END: 'event.end', // Tác vụ nền event-end (E2) chuyển PUBLISHED quá endAt sang ENDED
   EVENT_CANCEL: 'event.cancel',
   EVENT_ARCHIVE: 'event.archive', // E4: lưu trữ sự kiện từ CANCELLED/ENDED (docs/01 §9.2)
+  EVENT_RESCHEDULE: 'event.reschedule',
+  EVENT_POSTPONE: 'event.postpone',
+  EVENT_RESTORE: 'event.restore', // Lấy lại buổi đã hủy trong 30 ngày
   EVENT_EXPORT: 'event.export',
   EVENT_CHECKIN: 'event.checkin',
   EVENT_EDIT_CHECKIN: 'event.edit_checkin',
@@ -70,14 +73,23 @@ export const AUDIT_ACTIONS = {
   PROJECT_ARCHIVE: 'project.archive',
   // Bảng tin
   FEED_POST_CREATE: 'feed_post.create',
+  FEED_POST_UPDATE: 'feed_post.update',
+  FEED_POST_HIDE: 'feed_post.hide',
+  FEED_POST_RESTORE: 'feed_post.restore',
   FEED_POST_ARCHIVE: 'feed_post.archive',
   FEED_POST_PIN: 'feed_post.pin',
   FEED_POST_UNPIN: 'feed_post.unpin',
   FEED_COMMENT_HIDE: 'feed_comment.hide',
+  FEED_COMMENT_RESTORE: 'feed_comment.restore',
   // Việc của ban
   DEPARTMENT_TASK_CREATE: 'department_task.create',
   DEPARTMENT_TASK_DONE: 'department_task.done',
   DEPARTMENT_TASK_ARCHIVE: 'department_task.archive',
+  // Năm học và kế hoạch năm
+  YEAR_UPDATE: 'year.update',
+  YEAR_LOCK: 'year.lock',
+  YEAR_REOPEN: 'year.reopen',
+  YEAR_EXPORT: 'year.export',
   // Tài liệu
   DOCUMENT_UPLOAD: 'document.upload',
   DOCUMENT_REPLACE: 'document.replace',

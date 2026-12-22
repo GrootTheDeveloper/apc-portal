@@ -46,7 +46,8 @@ export function JourneyPage() {
   const upcoming = registered.filter((item) => Date.parse(item.event.endAt) > now).sort((a, b) => a.event.startAt.localeCompare(b.event.startAt))
   const present = registered.filter((item) => item.attendanceStatus === 'PRESENT')
   const held = registered.filter((item) => Date.parse(item.event.endAt) < now)
-  const rate = held.length > 0 ? `${Math.round((present.length / held.length) * 100)}%` : '—'
+  // Chỉ chia trong các buổi đã xong: buổi chưa kết thúc mà đã điểm danh sẽ đẩy tỷ lệ quá 100%.
+  const rate = held.length > 0 ? `${Math.round((held.filter((item) => present.includes(item)).length / held.length) * 100)}%` : '—'
   const streak = weeklyStreak(held.map((item) => ({ endAt: item.event.endAt, present: item.attendanceStatus === 'PRESENT' })))
 
   // Gợi ý: sự kiện sắp tới chưa đăng ký; ưu tiên khớp lĩnh vực quan tâm hoặc kỹ năng trong tên/loại.
@@ -135,7 +136,10 @@ export function JourneyPage() {
                 <h2 className="portal-h2">
                   Năm học {startYear}–{startYear + 1}
                 </h2>
-                <p className="text-[14px] text-[#4F6178]">Số buổi bạn có mặt theo tháng · nét đứt là sự kiện đã đăng ký, chưa diễn ra</p>
+                <Link to="/portal/activity-history" className="font-bold text-apc-blue underline">
+                  Xem từng buổi đã đăng ký
+                </Link>
+                <p className="basis-full text-[14px] text-[#4F6178]">Số buổi bạn có mặt theo tháng, nét đứt là sự kiện đã đăng ký và chưa diễn ra</p>
               </div>
               <ol className="mt-3.5 grid h-[170px] grid-cols-10 items-end gap-2.5">
                 {bars.map(({ month, done, planned }) => (

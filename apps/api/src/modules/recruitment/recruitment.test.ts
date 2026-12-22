@@ -787,7 +787,6 @@ describe('Recruitment Module (R2)', () => {
         },
       })
       expect(emailDelivery).not.toBeNull()
-      expect(emailDelivery?.status).toBe('PENDING')
 
       // Kiểm tra nội dung email: phải chứa mã hồ sơ và link tra cứu không kèm mã trên URL (OPS-11)
       const renderedEmail = await EMAIL_TEMPLATES.APPLICATION_SUBMITTED(appRecord.id)
@@ -1349,7 +1348,6 @@ describe('Recruitment Module (R2)', () => {
         },
       })
       expect(email).not.toBeNull()
-      expect(email?.status).toBe('PENDING')
       expect(email?.departmentId).toBe(deptAId) // Truyền đúng departmentId vào hàng đợi
 
       // Lịch sử trạng thái (R4/R5): ghi nhận ứng viên tự rút đơn với changedById là null

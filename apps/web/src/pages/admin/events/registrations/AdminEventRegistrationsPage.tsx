@@ -1,7 +1,6 @@
 import { useMemo, useState } from 'react'
 import { useParams, useSearchParams } from 'react-router-dom'
 
-import { EventStrip } from '../../../../components/RecordStrips'
 import { AdminPanel } from '../../../../components/AdminPanel'
 import { AsyncState } from '../../../../components/AsyncState'
 import { buttonClass, pillClass } from '../../../../components/buttonClass'
@@ -15,6 +14,7 @@ import {
   ATTENDANCE_LABELS,
   ATTENDANCE_STYLES,
 } from '../attendanceState'
+import { EventTabHead } from '../EventHeader'
 import type {
   AdminEvent,
   EventRegistrationItem,
@@ -76,9 +76,10 @@ export function AdminEventRegistrationsPage() {
   const {
     data,
     loading,
+    refreshing,
     error,
     reload,
-  } = useApi<RegistrationSearchResult>(id ? `/admin/events/${id}/registrations/search` : null, searchOptions)
+  } = useApi<RegistrationSearchResult>(id ? `/admin/events/${id}/registrations/search` : null, searchOptions, { keepPrevious: true })
 
   function updateQuery(updates: Record<string, string | null>) {
     const next = new URLSearchParams(searchParams)
@@ -128,7 +129,7 @@ export function AdminEventRegistrationsPage() {
   return (
     <div>
       <main>
-        <EventStrip id={id} />
+        <EventTabHead id={id} />
         {exportError && (
           <div role="alert" className="mb-2 rounded-md bg-apc-red-pale px-3 py-2 font-bold text-apc-red-deep">
             {exportError}
@@ -191,6 +192,7 @@ export function AdminEventRegistrationsPage() {
           <AsyncState
             loading={loading || loadingEvent}
             error={error ?? eventError}
+            refreshing={refreshing}
             empty={registrations.length === 0}
             emptyText="Không có đăng ký nào phù hợp với bộ lọc."
             onRetry={() => {

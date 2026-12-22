@@ -10,6 +10,8 @@ import { pageArgs, pageQuery, toPage } from '../../lib/pagination.js'
 import { incidentIdSchema, reasonSchema } from '../accounts/service.js'
 import { AUDIT_ACTIONS, audit, AuditCategory, AuditResult } from '../audit/service.js'
 import { type AuthUser, departmentScope, hasRole } from '../auth/rbac.js'
+import { MissingDataError } from './messages.js'
+import { describeRecipients } from './recipients.js'
 import { EMAIL_TYPES, templateFor, type RenderedEmail } from './templates.js'
 
 const enqueueSchema = z.object({
@@ -38,7 +40,7 @@ export async function enqueueEmail(tx: Prisma.TransactionClient, input: z.input<
   })
 }
 
-export type OutgoingEmail = RenderedEmail & { to: string; messageId: string }
+export type OutgoingEmail = Omit<RenderedEmail, 'zalo'> & { to: string; messageId: string }
 
 /** Lớp gửi SMTP; test truyền bản giả. `from` rỗng nghĩa là thiếu cấu hình SMTP_FROM. */
 export type Mailer = {
@@ -116,15 +118,19 @@ async function deliver(delivery: ClaimedDelivery, mailer: Mailer, log: FastifyBa
   try {
     const email = await template(delivery.refId)
     if (!email) return await fail(delivery, 'Bản ghi gốc không còn', log)
+    const { subject, text, html } = email
     // Message-ID cố định theo id dòng: gửi lại sau khi kẹt vẫn là cùng một thư.
-    const info = await mailer.send({ ...email, to: delivery.recipient, messageId: `<${delivery.id}@apc-portal>` })
+    const info = await mailer.send({ subject, text, html, to: delivery.recipient, messageId: `<${delivery.id}@apc-portal>` })
     await db.notificationDelivery.updateMany({
       where: { id: delivery.id },
       data: { status: 'SENT', messageId: cleanMessageId(info.messageId), lastError: null, lockedAt: null },
     })
   } catch (error) {
     const reason = describeError(error)
-    if (isPermanentError(error) || delivery.attempts >= MAX_ATTEMPTS) return fail(delivery, reason, log)
+    // Thiếu dữ liệu cho mục tự điền thì thử lại cũng vậy: dừng ngay để người quản trị thấy và bổ sung.
+    if (error instanceof MissingDataError || isPermanentError(error) || delivery.attempts >= MAX_ATTEMPTS) {
+      return fail(delivery, reason, log)
+    }
     const delayMinutes = RETRY_DELAY_MINUTES[delivery.attempts - 1] ?? 60
     await db.notificationDelivery.updateMany({
       where: { id: delivery.id },
@@ -172,6 +178,7 @@ const cleanMessageId = (value: string | undefined) => value?.replace(/[<>\s]/g, 
 const filterSchema = pageQuery.extend({
   status: z.enum(['PENDING', 'SENDING', 'RETRY', 'SENT', 'FAILED']).optional(),
   type: z.enum(EMAIL_TYPES).optional(),
+  group: z.enum(['failed', 'waiting']).optional(),
   from: z.iso.datetime().optional(),
   to: z.iso.datetime().optional(),
 })
@@ -179,7 +186,10 @@ type Filter = z.infer<typeof filterSchema>
 const incidentSchema = z.object({ incidentId: incidentIdSchema, reason: reasonSchema })
 const idParams = z.object({ id: z.string().min(1).max(64) })
 
+const WAITING = ['PENDING', 'SENDING', 'RETRY'] as const
+
 const deliverySelect = {
+  refType: true, refId: true,
   id: true, type: true, recipient: true, status: true, attempts: true, nextAttemptAt: true,
   lastError: true, createdAt: true, updatedAt: true, department: { select: { id: true, name: true } },
 } satisfies Prisma.NotificationDeliverySelect
@@ -187,38 +197,88 @@ const deliverySelect = {
 type DeliveryRow = Prisma.NotificationDeliveryGetPayload<{ select: typeof deliverySelect }>
 
 /** TECH_ADMIN chỉ thấy metadata: bỏ người nhận (Vai trò & quyền §8.7). refType/refId không bao giờ trả ra. */
-function toView({ recipient, ...rest }: DeliveryRow, withRecipient: boolean) {
+function toView({ recipient, refType: _type, refId: _id, ...rest }: DeliveryRow, withRecipient: boolean) {
   return withRecipient ? { ...rest, recipient } : rest
 }
 
+/** Thêm tên người nhận, buổi liên quan; số điện thoại chỉ kèm thư chưa tới để còn nhắn Zalo. */
+async function toPeopleViews(rows: DeliveryRow[]) {
+  const people = await describeRecipients(rows)
+  return rows.map((row) => {
+    const { recipientName = null, context = null, phoneNumber = null } = people.get(row.id) ?? {}
+    return { ...toView(row, true), recipientName, context, ...(row.status === 'FAILED' && phoneNumber ? { phoneNumber } : {}) }
+  })
+}
+
+const groupStatus = (group: Filter['group']) =>
+  group === 'failed' ? { status: 'FAILED' as const } : group === 'waiting' ? { status: { in: [...WAITING] } } : {}
+
+/** Bộ lọc trừ trạng thái, để số đếm trên viên lọc không đổi theo viên đang chọn. */
 const filterWhere = (q: Filter): Prisma.NotificationDeliveryWhereInput => ({
-  ...(q.status ? { status: q.status } : {}),
   ...(q.type ? { type: q.type } : {}),
   ...(q.from || q.to
     ? { createdAt: { ...(q.from ? { gte: new Date(q.from) } : {}), ...(q.to ? { lte: new Date(q.to) } : {}) } }
     : {}),
 })
 
-async function listPage(where: Prisma.NotificationDeliveryWhereInput, query: Filter, withRecipient: boolean) {
-  const [items, total] = await db.$transaction([
-    db.notificationDelivery.findMany({ where, select: deliverySelect, orderBy: [{ createdAt: 'desc' }, { id: 'desc' }], ...pageArgs(query) }),
-    db.notificationDelivery.count({ where }),
-  ])
-  return toPage(items.map((item) => toView(item, withRecipient)), total, query)
+/** Thư chưa tới đứng đầu, còn lại mới nhất trước. */
+async function listPage(base: Prisma.NotificationDeliveryWhereInput, query: Filter, withRecipient: boolean) {
+  const where: Prisma.NotificationDeliveryWhereInput = {
+    AND: [base, query.status ? { status: query.status } : {}, groupStatus(query.group)],
+  }
+  // Một lần đếm theo trạng thái cho cả số trên viên lọc lẫn tổng của trang.
+  const byStatus = await db.notificationDelivery.groupBy({ by: ['status'], where: base, _count: { _all: true } })
+  const inGroup = (status: string) =>
+    !query.group || (query.group === 'failed' ? status === 'FAILED' : (WAITING as readonly string[]).includes(status))
+  const count = (match: (status: string) => boolean) =>
+    byStatus.reduce((sum, row) => sum + (match(row.status) ? row._count._all : 0), 0)
+  const selected = (status: string) => (!query.status || status === query.status) && inGroup(status)
+  const total = count(selected)
+  const failedTotal = count((status) => status === 'FAILED' && selected(status))
+  const { skip, take } = pageArgs(query)
+  const read = (status: Prisma.NotificationDeliveryWhereInput, from: number, size: number) =>
+    size > 0
+      ? db.notificationDelivery.findMany({
+          where: { AND: [where, status] }, select: deliverySelect, orderBy: [{ createdAt: 'desc' }, { id: 'desc' }], skip: from, take: size,
+        })
+      : Promise.resolve([])
+  const failed = await read({ status: 'FAILED' }, skip, Math.min(take, Math.max(0, failedTotal - skip)))
+  const others = await read({ status: { not: 'FAILED' } }, Math.max(0, skip - failedTotal), take - failed.length)
+  const rows = [...failed, ...others]
+
+  return {
+    ...toPage(withRecipient ? await toPeopleViews(rows) : rows.map((row) => toView(row, false)), total, query),
+    counts: {
+      all: count(() => true),
+      failed: count((status) => status === 'FAILED'),
+      waiting: count((status) => (WAITING as readonly string[]).includes(status)),
+    },
+  }
 }
 
 /** DEPARTMENT_MANAGER: ban mình; BOARD: tất cả. Lọc phạm vi ngay trong truy vấn. */
 export function listDeliveries(user: AuthUser, rawQuery: unknown) {
   const query = filterSchema.parse(rawQuery)
-  return listPage({ ...filterWhere(query), ...departmentScope(user) }, query, true)
+  return listPage({ AND: [filterWhere(query), departmentScope(user)] }, query, true)
 }
 
-/** Phạm vi đã được `requireScope` kiểm ở route. */
+/** Phạm vi đã được `requireScope` kiểm ở route. Thư chưa tới kèm lời nhắn để chép sang Zalo. */
 export async function getDelivery(rawParams: unknown) {
   const { id } = idParams.parse(rawParams)
   const row = await db.notificationDelivery.findUnique({ where: { id }, select: deliverySelect })
   if (!row) throw notFound()
-  return toView(row, true)
+  const [view] = await toPeopleViews([row])
+  return { ...view!, zaloText: row.status === 'FAILED' ? await zaloText(row.type, row.refId) : null }
+}
+
+/** Không dựng được lời (thiếu dữ liệu, bản ghi không còn) thì null, web tự dùng câu chào ngắn. */
+async function zaloText(type: string, refId: string) {
+  try {
+    return (await templateFor(type)?.(refId))?.zalo ?? null
+  } catch (error) {
+    if (error instanceof MissingDataError) return null
+    throw error
+  }
 }
 
 /** TECH_ADMIN theo quyền INCIDENT: mã sự cố + lý do (422 nếu thiếu), ghi audit SECURITY, không trả người nhận. */

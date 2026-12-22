@@ -6,11 +6,12 @@ import { z } from 'zod'
 
 import { db } from '../../db/client.js'
 import { AuditCategory, AuditResult } from '../../db/generated/client.js'
-import type { Prisma } from '../../db/generated/client.js'
+import type { OfficerPosition, Prisma } from '../../db/generated/client.js'
 import { notFound } from '../../lib/errors.js'
+import { activeRoleWhere } from '../accounts/privileged.js'
 import { AUDIT_ACTIONS, audit } from '../audit/service.js'
 import { currentUser } from '../auth/rbac.js'
-import { hasActiveConsent } from '../consent/service.js'
+import { consentedSubjects, hasActiveConsent } from '../consent/service.js'
 import type { FilesContext } from '../files/service.js'
 import { sendStoredFile } from '../files/service.js'
 
@@ -58,13 +59,19 @@ export async function getMyCard(request: FastifyRequest, webUrl: string) {
 export async function rotateMyCard(request: FastifyRequest, webUrl: string) {
   const { id } = currentUser(request)
   const shareCode = newShareCode()
-  await db.user.update({ where: { id }, data: { shareCode } })
-  await audit(request, {
-    action: AUDIT_ACTIONS.MEMBER_CARD_ROTATE,
-    targetType: 'USER',
-    targetId: id,
-    category: AuditCategory.BUSINESS,
-    result: AuditResult.SUCCESS,
+  await db.$transaction(async (tx) => {
+    await tx.user.update({ where: { id }, data: { shareCode } })
+    await audit(
+      request,
+      {
+        action: AUDIT_ACTIONS.MEMBER_CARD_ROTATE,
+        targetType: 'USER',
+        targetId: id,
+        category: AuditCategory.BUSINESS,
+        result: AuditResult.SUCCESS,
+      },
+      tx,
+    )
   })
   return cardPayload(id, shareCode, webUrl)
 }
@@ -116,44 +123,79 @@ export async function publicMemberAvatar(context: FilesContext, reply: FastifyRe
   return sendStoredFile(context, reply, { id, purpose: 'AVATAR', visibility: 'INTERNAL', scanStatus: 'CLEAN' }, 'private, no-store')
 }
 
-const FEATURED_MAX = 8
+const FEATURED_MAX = 5
 
-/** Gương mặt APC: tối đa 8 người đồng ý chung cả tên và ảnh, đã có ảnh và đã mở thẻ; xếp theo lúc đồng ý. */
-export async function listFeaturedMembers() {
-  const granted = (purpose: 'PUBLIC_NAME' | 'PUBLIC_PHOTO') =>
-    db.consentRecord.findMany({
-      where: { subjectType: 'USER', purpose, targetType: null, targetId: null, revokedAt: null },
-      orderBy: [{ grantedAt: 'asc' }, { id: 'asc' }],
-      select: { subjectId: true },
-    })
-  const [names, photos] = await Promise.all([granted('PUBLIC_NAME'), granted('PUBLIC_PHOTO')])
-  const photoIds = new Set(photos.map((row) => row.subjectId))
-  const ids = [...new Set(names.map((row) => row.subjectId))].filter((id) => photoIds.has(id))
+const POSITION_LABEL: Partial<Record<OfficerPosition, string>> = {
+  CHAIR: 'Chủ nhiệm',
+  VICE_STANDING: 'Phó Chủ nhiệm thường trực',
+  VICE_ACADEMIC: 'Phó Chủ nhiệm chuyên môn',
+}
+const POSITION_ORDER = Object.keys(POSITION_LABEL)
+
+/** Tên ban có nơi lưu "Chuyên môn", có nơi lưu "Ban Chuyên môn". */
+const departmentTitle = (name: string) => (/^ban /i.test(name) ? name : `Ban ${name}`)
+
+/**
+ * Gương mặt APC ở trang chủ: chỉ người còn đồng ý chung cho hiện tên. Ban Chủ nhiệm đứng đầu, rồi theo thứ tự thẻ, rồi
+ * theo lúc đồng ý. Ảnh cần đồng ý ảnh; khóa, ngành và câu nói cần đồng ý hồ sơ. Không bao giờ trả MSSV.
+ */
+export async function listFeaturedMembers(now = new Date()) {
+  const names = await db.consentRecord.findMany({
+    where: { subjectType: 'USER', purpose: 'PUBLIC_NAME', targetType: null, targetId: null, revokedAt: null },
+    orderBy: [{ grantedAt: 'asc' }, { id: 'asc' }],
+    select: { subjectId: true },
+  })
+  const ids = [...new Set(names.map((row) => row.subjectId))]
   if (ids.length === 0) return { items: [] }
 
   const rows = await db.user.findMany({
-    where: { id: { in: ids }, shareCode: { not: null }, avatarUrl: { not: null }, ...activeMember },
-    select: { id: true, fullName: true, shareCode: true, cohort: true, department: { select: { name: true } } },
+    where: { ...activeMember, id: { in: ids }, memberStatus: { notIn: ['LEFT', 'ALUMNI'] } },
+    select: {
+      id: true,
+      fullName: true,
+      shareCode: true,
+      avatarUrl: true,
+      cohort: true,
+      major: true,
+      tagline: true,
+      department: { select: { name: true } },
+      faceCard: { select: { order: true, label: true } },
+      roles: { where: { role: 'BOARD', ...activeRoleWhere(now) }, select: { position: true } },
+    },
   })
-  // Niên khóa chỉ hiện với người đã đồng ý PUBLIC_PROFILE (không bao giờ trả MSSV).
-  const profileIds = new Set(
-    (
-      await db.consentRecord.findMany({
-        where: { subjectType: 'USER', purpose: 'PUBLIC_PROFILE', targetType: null, targetId: null, revokedAt: null, subjectId: { in: ids } },
-        select: { subjectId: true },
-      })
-    ).map((row) => row.subjectId),
-  )
-  const byId = new Map(rows.map((row) => [row.id, row]))
-  const items = ids
-    .flatMap((id) => byId.get(id) ?? [])
+  const consentedAt = new Map(ids.map((id, index) => [id, index]))
+  const boardRank = ({ roles }: (typeof rows)[number]) => {
+    if (roles.length === 0) return POSITION_ORDER.length + 1
+    const rank = POSITION_ORDER.indexOf(roles[0]!.position ?? '')
+    return rank < 0 ? POSITION_ORDER.length : rank
+  }
+  const shown = rows
+    .sort(
+      (a, b) =>
+        boardRank(a) - boardRank(b) ||
+        (a.faceCard?.order ?? Number.MAX_SAFE_INTEGER) - (b.faceCard?.order ?? Number.MAX_SAFE_INTEGER) ||
+        consentedAt.get(a.id)! - consentedAt.get(b.id)!,
+    )
     .slice(0, FEATURED_MAX)
-    .map((row) => ({
-      fullName: row.fullName,
-      department: row.department?.name ?? null,
-      cohort: profileIds.has(row.id) ? row.cohort : null,
-      shareCode: row.shareCode!,
-      avatarUrl: avatarPath(row.shareCode!),
-    }))
+
+  const shownIds = shown.map((row) => row.id)
+  const [photos, profiles] = await Promise.all([consentedSubjects('PUBLIC_PHOTO', shownIds), consentedSubjects('PUBLIC_PROFILE', shownIds)])
+  const items = await Promise.all(
+    shown.map(async (row) => {
+      const shareCode = row.shareCode ?? (await ensureShareCode(row.id))
+      const boardTitle = row.roles[0] && (POSITION_LABEL[row.roles[0].position ?? 'DEPARTMENT_HEAD'] ?? 'Ban Chủ nhiệm')
+      const profile = profiles.has(row.id)
+      return {
+        fullName: row.fullName,
+        title: row.faceCard?.label ?? boardTitle ?? (row.department ? departmentTitle(row.department.name) : null),
+        isBoard: row.roles.length > 0,
+        cohort: profile ? row.cohort : null,
+        major: profile ? row.major : null,
+        quote: profile ? row.tagline : null,
+        shareCode,
+        avatarUrl: row.avatarUrl && photos.has(row.id) ? avatarPath(shareCode) : null,
+      }
+    }),
+  )
   return { items }
 }

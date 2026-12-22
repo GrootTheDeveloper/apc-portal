@@ -91,7 +91,7 @@ Các quyết định dưới đây thay cho danh sách "quyết định còn m�
 
 | # | Chủ đề | Quyết định | Lý do |
 | --- | --- | --- | --- |
-| 1 | Phiên đăng nhập | Phiên lưu ở server trong bảng `sessions`. Cookie `apc_session` chứa token ngẫu nhiên 32 byte; database chỉ lưu SHA-256 của token. Cookie `HttpOnly`, `SameSite=Lax`, `Path=/`, thêm `Secure` ở production. Hết hạn sau 8 giờ không hoạt động; đăng xuất, đổi mật khẩu hoặc khóa tài khoản thì ghi `revokedAt`. Không dùng JWT. | Thu hồi phiên ngay lập tức (AUTH-08, SEC-06, BR-19) — JWT không làm được việc này. |
+| 1 | Phiên đăng nhập | Phiên lưu ở server trong bảng `sessions`. Cookie `apc_session` chứa token ngẫu nhiên 32 byte; database chỉ lưu SHA-256 của token. Cookie `HttpOnly`, `SameSite=Lax`, `Path=/`, thêm `Secure` ở production. Hết hạn sau 8 giờ không hoạt động, và sau 7 ngày kể từ lúc đăng nhập dù vẫn đang dùng; đăng xuất, đổi mật khẩu hoặc khóa tài khoản thì ghi `revokedAt`. Không dùng JWT. | Thu hồi phiên ngay lập tức (AUTH-08, SEC-06, BR-19) — JWT không làm được việc này. |
 | 2 | Chống CSRF | `SameSite=Lax`; API chỉ nhận body JSON; request thay đổi dữ liệu phải có header `Origin` trùng `WEB_URL`. | Đủ cho ASVS L1 (SEC-04) mà không cần token CSRF riêng. |
 | 3 | Vai trò | `MEMBER` là vai trò nền, không lưu. Vai trò quản lý và đặc quyền lưu trong bảng `user_roles` (phạm vi ban, trạng thái, ngày bắt đầu, ngày hết hạn). `request.user = { id, departmentId, roles }`, trong đó `roles` chỉ gồm các dòng `ACTIVE`. | Khớp [docs/02](./02-roles-permissions.md) mục 9 và ADM-08. |
 | 4 | Email | Code gửi qua SMTP chuẩn. Local: Mailpit. Production: Brevo (gói miễn phí). Email lưu trong bảng `NotificationDelivery` và được worker chạy trong process API gửi đi. | Đổi nhà cung cấp chỉ cần sửa `SMTP_*` trong `.env`; chưa cần Redis hay queue riêng. |
@@ -106,6 +106,7 @@ Các quyết định dưới đây thay cho danh sách "quyết định còn m�
 | 13 | Quét image | Trivy trong GitHub Actions (`aquasecurity/trivy-action`); dừng CI khi có lỗ hổng HIGH/CRITICAL đã có bản vá. | SEC-10; miễn phí, chạy được trên GitHub-hosted runner. |
 | 14 | Kiểm thử tải | k6 chạy bằng image Docker `grafana/k6`, kịch bản trong `load/`; không cài vào `package.json`. | PRD §11 mục 15; không thêm dependency cho ứng dụng. |
 | 15 | Tác vụ nền | Tác vụ định kỳ chạy trong process API qua `startJob(...)` (`apps/api/src/lib/jobs.ts`), không chạy chồng; ghi audit với định danh dịch vụ `audit({ service }, ...)`. Chưa dùng hàng đợi hay cron riêng. | Đủ cho một VPS; đúng Vai trò & quyền §12 mục 9. |
+| 16 | Thu nhỏ ảnh | Dịch vụ `media` viết bằng Rust (`apps/media`), chỉ nằm trong network nội bộ. API gửi ảnh gốc tới `POST /v1/images`, nhận các bản WebP rộng 480, 960, 1600 đã xoay đúng chiều và bỏ EXIF, GPS, rồi lưu vào kho; không lưu bản gốc. Mọi đường trả ảnh nhận `?w=` để lấy bản nhỏ nhất đủ rộng. Không có `MEDIA_URL` hoặc dịch vụ hỏng thì ảnh được lưu nguyên bản và API ghi cảnh báo. | Ảnh chụp bằng điện thoại nặng vài MB và chứa tọa độ nơi chụp. Rust giữ RAM lúc nghỉ dưới 3 MB trên VPS 4 GB; số đo ở [apps/media/README.md](../apps/media/README.md). Trưởng dự án duyệt thêm thư viện Rust ngày 22/12/2026. |
 
 ### 5.1. Thư viện đã duyệt
 
@@ -123,5 +124,7 @@ Các quyết định dưới đây thay cho danh sách "quyết định còn m�
 | `file-type` | Kiểm tra loại tệp theo nội dung | D2 |
 | `csv-parse`, `csv-stringify` | Nhập/xuất CSV | D5, R5, E6 |
 | `@playwright/test` | Test giao diện tự động | Q2 |
+
+Riêng `apps/media` (Rust): `image`, `fast_image_resize`, `webp`, `moxcms`, `httparse`, `base64`.
 
 Gói `@types/...` đi kèm các thư viện trên được cài luôn.

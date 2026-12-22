@@ -3,8 +3,8 @@ import { createContext, useContext } from 'react'
 import type { Me } from '../lib/auth'
 
 export type AuthState = {
-  /** loading: đang hỏi /auth/me · guest: chưa đăng nhập · authenticated: có phiên hợp lệ */
-  status: 'loading' | 'guest' | 'authenticated'
+  /** loading: đang hỏi /auth/me · guest: chưa đăng nhập · authenticated: có phiên hợp lệ · error: chưa hỏi được (mất mạng) */
+  status: 'loading' | 'guest' | 'authenticated' | 'error'
   user: Me | null
   login: (username: string, password: string) => Promise<Me>
   logout: () => Promise<void>

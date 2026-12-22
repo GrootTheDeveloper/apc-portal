@@ -7,6 +7,7 @@ import { pillClass } from '../../../components/buttonClass'
 import { PageHero } from '../../../components/PageHero'
 import { Pagination } from '../../../components/Pagination'
 import { SearchBox } from '../../../components/SearchBox'
+import { Seo } from '../../../components/Seo'
 import { useApi } from '../../../hooks/useApi'
 import type { Page } from '../../../lib/api'
 import { currentMonthKey } from '../../../lib/vnTime'
@@ -50,7 +51,7 @@ export function EventsListPage() {
     query.set('pageSize', String(PAGE_SIZE))
     if (type) query.set('type', type)
   }
-  const events = useApi<Page<EventListItem>>(`/public/events?${query}`)
+  const events = useApi<Page<EventListItem>>(`/public/events?${query}`, undefined, { keepPrevious: true })
 
   const items = events.data?.items ?? []
   const total = events.data?.total ?? 0
@@ -64,6 +65,7 @@ export function EventsListPage() {
 
   return (
     <main>
+      <Seo title="Sự kiện" description="Workshop, training và các cuộc thi của CLB APC." path="/events" />
       <PageHero
         tone="blue"
         comment="lịch trình"
@@ -107,7 +109,7 @@ export function EventsListPage() {
           <SearchBox />
 
           {view === 'calendar' ? (
-            <AsyncState loading={events.loading} error={events.error} empty={false} onRetry={events.reload}>
+            <AsyncState loading={events.loading} error={events.error} refreshing={events.refreshing} empty={false} onRetry={events.reload}>
               {listEmpty && (
                 <p className="mt-8 font-code text-[14px] font-bold text-muted">
                   {'// '}không có sự kiện nào{isFiltered ? ' khớp bộ lọc' : ''} trong tháng này
@@ -121,6 +123,7 @@ export function EventsListPage() {
             <AsyncState
               loading={events.loading}
               error={events.error}
+              refreshing={events.refreshing}
               empty={listEmpty && !isFiltered}
               emptyText="Chưa có sự kiện nào."
               onRetry={events.reload}

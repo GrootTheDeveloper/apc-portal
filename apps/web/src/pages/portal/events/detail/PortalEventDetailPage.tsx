@@ -5,11 +5,14 @@ import { AdminPanel } from '../../../../components/AdminPanel'
 import { AsyncState } from '../../../../components/AsyncState'
 import { Button } from '../../../../components/Button'
 import { ConfirmDialog } from '../../../../components/ConfirmDialog'
+import { PageTitle } from '../../../../components/Seo'
 import { StatusScreen } from '../../../../components/StatusScreen'
 import { buttonClass } from '../../../../components/buttonClass'
+import { safeHttpUrl } from '../../../../lib/content'
 import { api, ApiError } from '../../../../lib/api'
 import { EVENT_STATUS_STYLES, eventPhoto, type EventCardStatus } from '../../../../lib/eventVisual'
 import { formatDate, formatDateTime, formatTime, vnParts } from '../../../../lib/format'
+import { uploadedImage } from '../../../../lib/image'
 import { useApi } from '../../../../hooks/useApi'
 import {
   memberCancellationOpen,
@@ -19,9 +22,6 @@ import {
   type PortalEventDetail,
 } from '../types'
 
-/** URL do người dùng nhập chỉ nhận http/https (Sitemap §7.2). */
-const safeHttpUrl = (value: string | null): string | null => (value && /^https?:\/\//.test(value) ? value : null)
-
 const AUDIENCE_LABELS: Record<PortalEventDetail['audience'], string> = {
   PUBLIC: 'Công khai',
   CLUB: 'Toàn CLB',
@@ -29,6 +29,8 @@ const AUDIENCE_LABELS: Record<PortalEventDetail['audience'], string> = {
 }
 
 type RegistrationDelta = {
+  /** Bản dữ liệu mà kết quả này cộng thêm vào; tải lại có bản mới thì bỏ, vì server đã tính sẵn. */
+  base: PortalEventDetail | undefined
   /** Độ lệch số người đã đăng ký so với dữ liệu server tải lần đầu (đăng ký +1, hủy −1). */
   registeredCountDelta: number
   myRegistration: NonNullable<PortalEventDetail['myRegistration']>
@@ -60,12 +62,13 @@ function PortalEventDetail({ eventId }: { eventId: string }) {
   const query = useApi<PortalEventDetail>(`/portal/events/${eventId}`)
   // Kết quả đăng ký/hủy cập nhật thẳng từ phản hồi của API (như trang tra cứu), không phải tải lại trang;
   // server vẫn là nguồn sự thật — query.reload() (nút Tải lại của hộp 409) lấy dữ liệu mới về.
-  const [delta, setDelta] = useState<RegistrationDelta | null>(null)
+  const [saved, setDelta] = useState<RegistrationDelta | null>(null)
   const [pending, setPending] = useState(false)
   const [notice, setNotice] = useState<{ kind: 'success' | 'error'; text: string } | null>(null)
   const [confirming, setConfirming] = useState(false)
 
   const data = query.data
+  const delta = saved?.base === data ? saved : null
   const detail: PortalEventDetail | null = data
     ? {
         ...data,
@@ -96,7 +99,7 @@ function PortalEventDetail({ eventId }: { eventId: string }) {
       </AsyncState>
     )
   }
-  if (query.error || !detail) {
+  if (!detail) {
     return (
       <AsyncState loading={false} error={query.error} empty={false} onRetry={query.reload}>
         {null}
@@ -123,10 +126,11 @@ function PortalEventDetail({ eventId }: { eventId: string }) {
     setNotice(null)
     try {
       const result = await api<MemberRegistrationResult>(`/portal/events/${eventId}/registrations`, { method: 'POST' })
-      setDelta((current) => ({
-        registeredCountDelta: (current?.registeredCountDelta ?? 0) + (result.alreadyRegistered ? 0 : 1),
+      setDelta({
+        base: data,
+        registeredCountDelta: (delta?.registeredCountDelta ?? 0) + (result.alreadyRegistered ? 0 : 1),
         myRegistration: { status: 'REGISTERED', registeredAt: result.registeredAt, cancelledAt: null },
-      }))
+      })
       setNotice({
         kind: 'success',
         text: result.alreadyRegistered
@@ -142,14 +146,15 @@ function PortalEventDetail({ eventId }: { eventId: string }) {
 
   async function handleCancel() {
     const result = await api<MemberCancellationResult>(`/portal/events/${eventId}/registrations/cancel`, { method: 'POST' })
-    setDelta((current) => ({
-      registeredCountDelta: (current?.registeredCountDelta ?? 0) - 1,
+    setDelta({
+      base: data,
+      registeredCountDelta: (delta?.registeredCountDelta ?? 0) - 1,
       myRegistration: {
         status: 'CANCELLED',
-        registeredAt: current?.myRegistration.registeredAt ?? result.cancelledAt,
+        registeredAt: delta?.myRegistration.registeredAt ?? result.cancelledAt,
         cancelledAt: result.cancelledAt,
       },
-    }))
+    })
     setNotice({ kind: 'success', text: 'Đã hủy đăng ký. Email xác nhận hủy đã được gửi tới địa chỉ email trong hồ sơ của bạn.' })
   }
 
@@ -188,6 +193,7 @@ function PortalEventDetail({ eventId }: { eventId: string }) {
 
   return (
     <main>
+      <PageTitle title={detail.title} />
       <AdminPanel
         filters={
           <>
@@ -276,7 +282,9 @@ function PortalEventDetail({ eventId }: { eventId: string }) {
             <img
               alt=""
               className={`aspect-[16/9] w-full max-w-[200px] rounded-md bg-soft object-cover ${detail.status === 'PUBLISHED' ? '' : 'opacity-60 grayscale'}`}
-              src={eventPhoto(detail.eventType, detail.coverImageUrl)}
+              width={200}
+              height={113}
+              {...uploadedImage(eventPhoto(detail.eventType, detail.coverImageUrl), '200px')}
             />
             <dl className="admin-fields">
               {metaRows.map((row) => (
@@ -294,7 +302,7 @@ function PortalEventDetail({ eventId }: { eventId: string }) {
         <h2 className="admin-h2">Mô tả</h2>
         <div className="admin-body flex flex-col gap-3 leading-relaxed">
           {detail.description.split('\n\n').map((paragraph, index) => (
-            <p key={index} className="[overflow-wrap:anywhere]">
+            <p key={index} className="whitespace-pre-line [overflow-wrap:anywhere]">
               {paragraph}
             </p>
           ))}

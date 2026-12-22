@@ -1,0 +1,83 @@
+import { useState } from 'react'
+
+import { Button } from '../../../components/Button'
+import { pillClass } from '../../../components/buttonClass'
+import { Icon } from '../../../components/Icon'
+import { useToast } from '../../../hooks/useToast'
+import { api, ApiError } from '../../../lib/api'
+import { fillTemplate } from '../../../lib/email'
+import type { MessageItem } from './types'
+
+const CHANNELS = [
+  ['EMAIL', 'Email'],
+  ['ZALO', 'Zalo'],
+] as const
+
+/** "Người nhận sẽ thấy": lời đang soạn điền dữ liệu mẫu, dạng thư hoặc tin Zalo. */
+export function MessagePreview({ item, subject, body, dirty }: { item: MessageItem; subject: string; body: string; dirty: boolean }) {
+  const [picked, setPicked] = useState<'EMAIL' | 'ZALO'>('EMAIL')
+  const [pending, setPending] = useState(false)
+  const [error, setError] = useState('')
+  const toast = useToast()
+  const emailAllowed = item.channel === 'EMAIL'
+  const channel = emailAllowed ? picked : 'ZALO'
+  const text = fillTemplate(body, item.samples).text
+
+  async function sendTest() {
+    setPending(true)
+    setError('')
+    try {
+      await api(`/admin/message-templates/${item.key}/test`, { method: 'POST' })
+      toast('Tụi mình đang gửi thư thử tới email của bạn.')
+    } catch (caught) {
+      setError(caught instanceof ApiError ? caught.message : 'Chưa gửi thử được, bạn thử lại nhé.')
+    } finally {
+      setPending(false)
+    }
+  }
+
+  return (
+    <section aria-label="Xem trước" className="grid content-start gap-3">
+      <div className="flex items-center justify-between gap-2">
+        <h2 className="font-extrabold">Người nhận sẽ thấy</h2>
+        <div role="group" aria-label="Kiểu tin" className="flex gap-2">
+          {CHANNELS.filter(([value]) => emailAllowed || value === 'ZALO').map(([value, label]) => (
+            <button key={value} type="button" className={pillClass(channel === value)} aria-pressed={channel === value} onClick={() => setPicked(value)}>
+              {label}
+            </button>
+          ))}
+        </div>
+      </div>
+
+      {channel === 'EMAIL' ? (
+        <div className="message-preview">
+          <header>
+            <b className="block">{fillTemplate(subject, item.samples).text}</b>
+            <span className="text-[14px] text-muted">CLB Lập trình Ứng dụng APC</span>
+          </header>
+          <div>
+            {item.image && <img src={`/assets/mascot/${item.image}.webp`} alt="" width={96} height={110} className="mx-auto h-[110px] w-auto" />}
+            <p className="whitespace-pre-line">{text}</p>
+            {item.note && <p className="font-extrabold">{item.note}</p>}
+            {item.button && <span className="message-button">{item.button}</span>}
+          </div>
+        </div>
+      ) : (
+        <p className="message-bubble">{text}</p>
+      )}
+
+      {emailAllowed ? (
+        <>
+          <Button type="button" variant="outline" className="w-full" disabled={pending || dirty} onClick={sendTest}>
+            <Icon name="send" className="text-[20px]" />
+            {pending ? 'Đang gửi…' : 'Gửi thử cho mình'}
+          </Button>
+          {dirty && <p className="text-[14px] text-muted">Bạn lưu thay đổi rồi gửi thử nhé.</p>}
+          {error && <p role="alert" className="text-[14px] font-bold text-apc-red-deep">{error}</p>}
+        </>
+      ) : (
+        <p className="text-[14px] text-muted">Tin này chỉ nhắn riêng qua Zalo, không gửi email.</p>
+      )}
+    </section>
+  )
+}

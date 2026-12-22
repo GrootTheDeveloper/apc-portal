@@ -20,7 +20,7 @@ test.describe('Thẻ thành viên (/portal/card)', () => {
     await expect(page.getByRole('article', { name: /^Thẻ thành viên / })).toBeVisible()
 
     await page.goto(`/m/${link.split('/m/')[1]}`)
-    await expect(page.getByText('404').first()).toBeVisible()
+    await expect(page.getByRole('heading', { name: 'Không tìm thấy trang' })).toBeVisible()
   })
 
   test('Tải thẻ về xuất ảnh PNG mặt trước', async ({ page }) => {

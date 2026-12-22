@@ -1,5 +1,7 @@
 // Dữ liệu lịch sử hoạt động của thành viên (GET /portal/me/activity), dùng ở Hồ sơ của tôi và Lịch sử hoạt động.
 
+import { vnParts } from '../../../lib/format'
+
 export type ActivityItem = {
   id: string
   registrationCode: string
@@ -31,3 +33,13 @@ export const ATTENDANCE_BADGES: Record<string, { label: string; className: strin
   ABSENT: { label: 'Vắng mặt', className: 'admin-badge-red' },
   NOT_MARKED: { label: 'Chưa điểm danh', className: '' },
 }
+
+/** Năm học (tháng 9 tới tháng 8, giờ Việt Nam) chứa một thời điểm, ghi bằng năm bắt đầu. */
+const schoolYearOf = (at: string | Date) => {
+  const { year, month } = vnParts(at)
+  return month >= 9 ? year : year - 1
+}
+
+/** Số buổi mình có mặt trong năm học đang chạy. */
+export const presentThisYear = (items: readonly ActivityItem[], now = new Date()) =>
+  items.filter((item) => item.status === 'REGISTERED' && item.attendanceStatus === 'PRESENT' && schoolYearOf(item.event.startAt) === schoolYearOf(now)).length

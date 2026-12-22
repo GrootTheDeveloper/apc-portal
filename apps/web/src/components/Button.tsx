@@ -7,7 +7,7 @@ type ButtonProps = {
   children: ReactNode
 } & ButtonHTMLAttributes<HTMLButtonElement>
 
-/** Nút chuẩn hoá cho toàn trang: viên thuốc bo tròn, 3 biến thể. Focus a11y do CSS global lo. */
+/** Nút của toàn trang. Chọn loại nút: DESIGN.md, mục Khối dùng chung. */
 export function Button({ variant = 'primary', className, children, ...rest }: ButtonProps) {
   return (
     <button className={buttonClass(variant, className)} {...rest}>

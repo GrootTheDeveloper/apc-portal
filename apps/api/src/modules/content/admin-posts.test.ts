@@ -223,6 +223,13 @@ describe('GET /admin/content/posts', () => {
     expect(slugs).not.toContain(otherPost.id)
   })
 
+  it('DEPARTMENT_MANAGER lọc ?departmentId= của ban khác thì không thấy gì', async () => {
+    await seedPost({ authorId: users.otherManager.id, departmentId: dept2Id })
+    const res = await req('GET', `/admin/content/posts?departmentId=${dept2Id}`, 'manager')
+    expect(res.statusCode).toBe(200)
+    expect(res.json()).toMatchObject({ items: [], total: 0 })
+  })
+
   it('lọc đúng theo status', async () => {
     await seedPost({ authorId: users.board.id, departmentId: null, status: 'DRAFT' })
     const res = await req('GET', '/admin/content/posts?status=DRAFT', 'board')
@@ -386,6 +393,29 @@ describe('PATCH /admin/content/posts/:id', () => {
     expect(res.json().error).toBe('conflict')
   })
 
+  it('hai người lưu cùng lúc trên cùng một bản: một lượt được, một lượt 409', async () => {
+    const post = await seedPost({ authorId: users.board.id, departmentId: null })
+    const save = (summary: string) =>
+      req('PATCH', `/admin/content/posts/${post.id}`, 'board', { summary, updatedAt: post.updatedAt.toISOString() })
+    const results = await Promise.all([save('A'), save('B')])
+    expect(results.map((res) => res.statusCode).sort()).toEqual([200, 409])
+  })
+
+  it('lưu lại đúng tiêu đề cũ thì slug giữ nguyên; đổi tiêu đề thì slug đổi theo', async () => {
+    const created = (await req('POST', '/admin/content/posts', 'board', {
+      title: `Giữ link ${tag}`,
+      summary: 'Tóm tắt',
+      content: 'Nội dung',
+      category: 'Thông báo',
+    })).json()
+    createdPostIds.push(created.id)
+    const same = await req('PATCH', `/admin/content/posts/${created.id}`, 'board', { title: created.title, updatedAt: created.updatedAt })
+    expect(same.statusCode).toBe(200)
+    expect(same.json().slug).toBe(created.slug)
+    const renamed = await req('PATCH', `/admin/content/posts/${created.id}`, 'board', { title: `Link mới ${tag}`, updatedAt: same.json().updatedAt })
+    expect(renamed.json().slug).toBe(`link-moi-${tag}`)
+  })
+
   it('BOARD cập nhật bài thành công (bao gồm bài PUBLISHED)', async () => {
     const post = await seedPost({ authorId: users.board.id, status: 'PUBLISHED', departmentId: null })
     const res = await req('PATCH', `/admin/content/posts/${post.id}`, 'board', {
@@ -440,6 +470,14 @@ describe('PATCH /admin/content/posts/:id/status', () => {
     expect(updated?.status).toBe('PUBLISHED')
     expect(updated?.publishedAt).not.toBeNull()
     expect(updated?.publishedById).toBe(users.board.id)
+  })
+
+  it('bấm công bố hai lần cùng lúc: một lượt được, một lượt 409, nhật ký chỉ một dòng', async () => {
+    const post = await seedPost({ authorId: users.board.id, status: 'DRAFT', departmentId: null })
+    const publish = () => req('PATCH', `/admin/content/posts/${post.id}/status`, 'board', { action: 'PUBLISH' })
+    const results = await Promise.all([publish(), publish()])
+    expect(results.map((res) => res.statusCode).sort()).toEqual([200, 409])
+    expect(await db.auditLog.count({ where: { targetId: post.id, action: 'post.publish' } })).toBe(1)
   })
 
   it('409 khi PUBLISH bài đã PUBLISHED (state machine sai bước)', async () => {
@@ -534,7 +572,7 @@ describe('PATCH /admin/content/posts/:id/status', () => {
 
   // ── Consent check ───────────────────────────────────────────────────────────
 
-  it('400 missing_consent khi PUBLISH với mentionedUserId chưa có consent', async () => {
+  it('422 kèm danh sách người thiếu khi PUBLISH với mentionedUserId chưa có consent', async () => {
     const post = await seedPost({ authorId: users.board.id, status: 'DRAFT', departmentId: null })
     // userId ngẫu nhiên, không có consent
     const fakeUserId = randomUUID()
@@ -542,8 +580,9 @@ describe('PATCH /admin/content/posts/:id/status', () => {
       action: 'PUBLISH',
       mentionedUserIds: [fakeUserId],
     })
-    expect(res.statusCode).toBe(400)
-    expect(res.json().error).toBe('missing_consent')
+    expect(res.statusCode).toBe(422)
+    expect(res.json().error).toBe('validation')
+    expect(res.json().issues[0].path).toEqual(['mentionedUserIds'])
     expect(res.json().missingConsentUserIds).toContain(fakeUserId)
     // Bài không được publish
     const dbPost = await db.post.findUnique({ where: { id: post.id }, select: { status: true } })

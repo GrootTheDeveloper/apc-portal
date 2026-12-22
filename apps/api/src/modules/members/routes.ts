@@ -62,7 +62,7 @@ export function memberRoutes(config: AppConfig, exportsContext: { storage: FileS
     })
 
     app.post('/admin/members/export', { preHandler: BOARD }, async (request, reply) => {
-      return reply.code(201).send(await exportMembers(request, exportsContext))
+      return reply.code(201).send(await exportMembers(request, request.body, exportsContext))
     })
 
     app.get('/admin/members', { preHandler: MANAGER_OR_BOARD }, async (request) => {

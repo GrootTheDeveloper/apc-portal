@@ -1,29 +1,35 @@
-import type { CSSProperties } from 'react'
+import { type CSSProperties, useState } from 'react'
 import { Link } from 'react-router-dom'
 
-import { useApi } from '../../../hooks/useApi'
 import { newsCategoryStyle, type NewsItem } from '../../../lib/content'
 import { formatDate } from '../../../lib/format'
-import type { HomeData } from '../../admin/organization/types'
+import { uploadedImage } from '../../../lib/image'
 
 const delay = (ms: number) => ({ '--d': `${ms}ms` }) as CSSProperties
 
-type NewsSectionProps = {
-  items?: NewsItem[]
+/** Ảnh bìa của tin mới nhất; bài chưa có ảnh, hoặc ảnh không mở được, thì linh vật trên nền màu của chuyên mục. */
+function Cover({ item, field }: { item: NewsItem; field: string }) {
+  const [failed, setFailed] = useState(false)
+  const photo = failed ? null : item.thumbnailUrl
+  return (
+    <div className={`photo mt-3 h-[168px] lg:h-[clamp(168px,24vh,240px)] ${photo ? 'bg-soft' : `grid place-items-center ${field}`}`}>
+      {photo ? (
+        <img alt="" loading="lazy" {...uploadedImage(`/api/public/files/${photo}`, '(min-width: 1024px) 800px, 100vw')} width={800} height={240} className="h-full" onError={() => setFailed(true)} />
+      ) : (
+        <img alt="" loading="lazy" src="/assets/mascot/nang_laptop.webp" width={206} height={320} className="h-[155px] !w-auto" />
+      )}
+    </div>
+  )
 }
 
-export function NewsSection({ items }: NewsSectionProps = {}) {
-  // T4: đọc từ GET /public/home (hoặc nhận qua props từ HomePage)
-  const home = useApi<HomeData>(items !== undefined ? null : '/public/home')
-  const news = items ?? home.data?.news ?? []
-
-  // Đang tải, lỗi hoặc chưa có bài công bố: ẩn cả khối, không để khoảng trống (FLOW-01, QĐ-4)
-  if (news.length === 0) return null
+/** Ba tin mới nhất. Đang tải, lỗi hoặc chưa có bài công bố thì ẩn cả khối (FLOW-01, QĐ-4). */
+export function NewsSection({ items = [] }: { items?: NewsItem[] }) {
+  if (items.length === 0) return null
 
   return (
     <section className="screen flex items-center bg-paper px-4 py-[clamp(40px,8vh,96px)] md:px-8">
-      <div className="mx-auto grid w-full max-w-container-max gap-12 lg:grid-cols-[0.75fr_1.25fr] lg:gap-20">
-        <div>
+      <div className="mx-auto grid w-full max-w-container-max lg:grid-cols-[minmax(0,0.8fr)_minmax(0,1.2fr)] lg:grid-rows-[1fr_1fr] lg:gap-x-16">
+        <div className="lg:self-end">
           <p data-rv className="font-code text-[16px] font-bold text-apc-blue">
             <span aria-hidden className="opacity-60">
               {'$ '}
@@ -32,55 +38,58 @@ export function NewsSection({ items }: NewsSectionProps = {}) {
           </p>
           <h2
             data-rv
-            className="mt-3 font-display text-[clamp(40px,min(4.8vw,8vh),76px)] font-extrabold leading-[0.95] tracking-[-0.03em] text-apc-red"
+            className="mt-2 font-display text-[clamp(36px,min(4.4vw,8vh),68px)] font-extrabold leading-[1.05] tracking-[-0.02em]"
             style={delay(60)}
           >
-            Tin mới từ APC
+            Tin mới <span className="text-apc-red">từ APC</span>
           </h2>
-          <p data-rv className="mt-5 max-w-[36ch] text-[18px] leading-relaxed" style={delay(120)}>
-            Mới nhất tụi mình để trên cùng, từ thông báo CLB tới bài chuyên môn hay chia sẻ của thành viên.
+          <p data-rv className="mt-3 max-w-[38ch] text-[18px] leading-relaxed max-lg:hidden" style={delay(120)}>
+            Tụi mình đặt những tin mới nhất ở trên cùng, từ thông báo của CLB đến bài viết chuyên môn hay chia sẻ của thành viên.
           </p>
-          <Link
-            data-rv
-            className="mt-6 inline-flex min-h-12 items-center text-[17px] font-extrabold text-apc-red underline decoration-2 underline-offset-4 hover:text-apc-red-deep"
-            style={delay(180)}
-            to="/news"
-          >
-            Đọc thêm tin tức →
-          </Link>
         </div>
 
-        <ol className="git-log relative">
-            {news.map((item, index) => {
-              const color = newsCategoryStyle(item.category)
-              const head = index === 0
-              return (
-                <li key={item.slug} data-rv className="relative pb-[clamp(20px,4.5vh,40px)] pl-12 last:pb-0" style={delay(160 + index * 100)}>
-                  <span aria-hidden className={`git-dot absolute left-[5px] top-[6px] h-[18px] w-[18px] rounded-full ring-[5px] ring-paper ${color.dot}`} />
-                  <article className="group relative">
-                    <p className="flex flex-wrap items-center gap-x-3 gap-y-1 font-code text-[14px] font-bold">
-                      {item.publishedAt && <span className="text-muted">{formatDate(item.publishedAt)}</span>}
-                      <span className={color.label}>{item.category}</span>
-                      {head && <span className="rounded-md bg-apc-gold px-2 py-0.5 text-ink">HEAD → main</span>}
-                    </p>
-                    <h3
-                      className={`mt-2 font-display font-bold leading-[1.1] transition-colors group-hover:text-apc-red ${
-                        head ? 'text-[clamp(28px,3vw,44px)]' : 'text-[clamp(21px,1.9vw,28px)]'
-                      }`}
-                    >
-                      <Link className="after:absolute after:inset-0 after:content-['']" to={`/news/${item.slug}`}>
-                        {item.title}
-                      </Link>
-                      <span aria-hidden className="git-arrow ml-2 inline-block text-apc-red">
-                        →
-                      </span>
-                    </h3>
-                    {head && <p className="mt-3 max-w-[56ch] text-[18px] leading-relaxed">{item.summary}</p>}
-                  </article>
-                </li>
-              )
-            })}
+        <ol className="git-log relative mt-4 grid grid-cols-[minmax(0,1fr)] gap-[22px] lg:col-start-2 lg:row-span-2 lg:row-start-1 lg:mt-0 lg:self-center">
+          {items.map((item, index) => {
+            const color = newsCategoryStyle(item.category)
+            const newest = index === 0
+            return (
+              <li key={item.slug} data-rv className="relative pl-10" style={delay(160 + index * 100)}>
+                <span aria-hidden className={`git-dot absolute left-0 top-[3px] h-5 w-5 rounded-full border-[3px] border-paper ${color.dot}`} />
+                <article className="group relative">
+                  <p className="flex flex-wrap items-center gap-x-2.5 gap-y-1 font-code text-[14px] font-bold">
+                    {item.publishedAt && <span className="text-muted">{formatDate(item.publishedAt)}</span>}
+                    <span className={color.label}>{item.category}</span>
+                    {newest && <span className="rounded-md bg-apc-gold px-2 py-px text-[13px] text-ink">mới</span>}
+                  </p>
+                  <h3
+                    className={`mt-0.5 font-display font-extrabold leading-[1.08] transition-colors group-hover:text-apc-red ${
+                      newest ? 'text-[clamp(26px,2.7vw,40px)]' : 'text-[clamp(20px,1.9vw,26px)]'
+                    }`}
+                  >
+                    <Link className="after:absolute after:inset-0 after:content-['']" to={`/news/${item.slug}`}>
+                      {item.title}
+                    </Link>
+                  </h3>
+                  {newest && (
+                    <>
+                      <p className="mt-1 line-clamp-2 max-w-[70ch] text-muted">{item.summary}</p>
+                      <Cover item={item} field={color.dot} />
+                    </>
+                  )}
+                </article>
+              </li>
+            )
+          })}
         </ol>
+
+        <Link
+          data-rv
+          className="mt-4 inline-flex min-h-11 items-center justify-self-start text-[17px] font-extrabold text-apc-red underline decoration-2 underline-offset-4 hover:text-apc-red-deep lg:self-start"
+          style={delay(180)}
+          to="/news"
+        >
+          Đọc thêm tin tức →
+        </Link>
       </div>
     </section>
   )

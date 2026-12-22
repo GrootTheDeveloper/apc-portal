@@ -83,6 +83,7 @@ describe('B3: Xác thực 2 lớp (TOTP & Recovery Codes)', () => {
     expect(json.twoFactorEnabled).toBe(false)
     expect(json.twoFactorVerified).toBe(false)
     expect(json.hasPrivilegedRole).toBe(true)
+    expect(json.privilegedRole).toBe('BOARD')
 
     // Lấy cookie session
     boardCookie = res.cookies.find((c) => c.name === SESSION_COOKIE)?.value ?? ''
@@ -109,6 +110,7 @@ describe('B3: Xác thực 2 lớp (TOTP & Recovery Codes)', () => {
       body: { password: 'sai-mat-khau-ne' },
     })
     expect(failRes.statusCode).toBe(422)
+    expect((await db.user.findUniqueOrThrow({ where: { id: boardUserId } })).failedLoginAttempts).toBe(1)
 
     // Nhập đúng mật khẩu -> 200 kèm QR code data URL và manualKey
     const res = await app.inject({
@@ -227,6 +229,36 @@ describe('B3: Xác thực 2 lớp (TOTP & Recovery Codes)', () => {
       body: { password: testPassword },
     })
     expect(regen.statusCode).toBe(403)
+  })
+
+  it('3d. Thành viên không giữ vai bắt buộc: không bật được 2 lớp (403), không lưu secret', async () => {
+    const login = await app.inject({
+      method: 'POST',
+      url: '/auth/login',
+      headers: { origin: config.WEB_URL },
+      body: { username: `member_${tag}`, password: testPassword },
+    })
+    const res = await app.inject({
+      method: 'POST',
+      url: '/auth/two-factor/setup',
+      headers: { origin: config.WEB_URL },
+      cookies: { [SESSION_COOKIE]: login.cookies.find((c) => c.name === SESSION_COOKIE)?.value ?? '' },
+      body: { password: testPassword },
+    })
+    expect(res.statusCode).toBe(403)
+    expect((await db.user.findUniqueOrThrow({ where: { id: memberUserId } })).totpSecret).toBeNull()
+  })
+
+  it('3e. Đã bật rồi: thiết lập hay xác nhận lại đều 409, bộ mã dự phòng giữ nguyên', async () => {
+    const before = await db.twoFactorRecoveryCode.findMany({ where: { userId: boardUserId }, orderBy: { id: 'asc' } })
+    for (const [url, body] of [
+      ['/auth/two-factor/setup', { password: testPassword }],
+      ['/auth/two-factor/confirm', { code: '123456' }],
+    ] as const) {
+      const res = await app.inject({ method: 'POST', url, headers: { origin: config.WEB_URL }, cookies: { [SESSION_COOKIE]: boardCookie }, body })
+      expect(res.statusCode).toBe(409)
+    }
+    expect(await db.twoFactorRecoveryCode.findMany({ where: { userId: boardUserId }, orderBy: { id: 'asc' } })).toEqual(before)
   })
 
   it('3c. Không có phiên: các API 2 lớp trả 401', async () => {
@@ -424,8 +456,84 @@ describe('B3: Xác thực 2 lớp (TOTP & Recovery Codes)', () => {
     expect(useNew.statusCode).toBe(200)
   })
 
+  describe('chặn dò mã theo tài khoản', () => {
+    let ip = 0
+    const send = (url: string, cookie: string, body: object) =>
+      app.inject({
+        method: 'POST',
+        url,
+        headers: { origin: config.WEB_URL },
+        cookies: cookie ? { [SESSION_COOKIE]: cookie } : {},
+        remoteAddress: `10.20.0.${++ip}`, // mỗi lần một IP khác: chỉ khóa theo tài khoản mới chặn được
+        body,
+      })
+    const signIn = async () => {
+      const res = await send('/auth/login', '', { username: `board_${tag}`, password: testPassword })
+      return { status: res.statusCode, cookie: res.cookies.find((c) => c.name === SESSION_COOKIE)?.value ?? '' }
+    }
+    const unlock = () => db.user.update({ where: { id: boardUserId }, data: { failedLoginAttempts: 0, lockoutUntil: null, totpLastTimeStep: null } })
+    const counter = () => db.user.findUniqueOrThrow({ where: { id: boardUserId }, select: { failedLoginAttempts: true, lockoutUntil: true } })
+    // Mã chắc chắn sai: khác cả ba mã đang được nhận.
+    const wrongCode = () => {
+      const totp = new OTPAuth.TOTP({ algorithm: 'SHA1', digits: 6, period: 30, secret: OTPAuth.Secret.fromBase32(manualKey) })
+      const valid = [-60_000, -30_000, 0, 30_000, 60_000].map((shift) => totp.generate({ timestamp: Date.now() + shift }))
+      return ['000000', '111111', '222222', '333333', '444444', '555555'].find((code) => !valid.includes(code))!
+    }
+
+    it('đăng nhập lại bằng mật khẩu đúng không xóa số lần sai; đủ 5 lần thì khóa, mã đúng cũng 429', async () => {
+      await unlock()
+      let session = await signIn()
+      for (let attempt = 0; attempt < 5; attempt++) {
+        expect((await send('/auth/two-factor/verify', session.cookie, { code: wrongCode() })).statusCode).toBe(422)
+        if (attempt === 2) session = await signIn()
+      }
+      expect((await counter()).lockoutUntil!.getTime()).toBeGreaterThan(Date.now())
+      const totp = new OTPAuth.TOTP({ algorithm: 'SHA1', digits: 6, period: 30, secret: OTPAuth.Secret.fromBase32(manualKey) })
+      expect((await send('/auth/two-factor/verify', session.cookie, { code: totp.generate() })).statusCode).toBe(429)
+      expect((await signIn()).status).toBe(401)
+
+      // Hết hạn khóa: mã đúng thì vào được và xóa bộ đếm.
+      await unlock()
+      expect((await send('/auth/two-factor/verify', session.cookie, { code: wrongCode() })).statusCode).toBe(422)
+      expect((await send('/auth/two-factor/verify', session.cookie, { code: totp.generate() })).statusCode).toBe(200)
+      expect(await counter()).toEqual({ failedLoginAttempts: 0, lockoutUntil: null })
+    })
+
+    it('gửi 12 mã cùng lúc cũng chỉ được thử 5 mã', async () => {
+      await unlock()
+      const { cookie } = await signIn()
+      const code = wrongCode()
+      const statuses = (await Promise.all(Array.from({ length: 12 }, () => send('/auth/two-factor/verify', cookie, { code })))).map((res) => res.statusCode)
+      expect(statuses.filter((status) => status === 422).length).toBeLessThanOrEqual(5)
+      expect(statuses.filter((status) => status === 429).length).toBeGreaterThanOrEqual(7)
+      await unlock()
+    })
+
+    it('sai mật khẩu khi tạo lại mã dự phòng cũng tính lượt sai; phiên chưa nhập mã không đổi được mật khẩu', async () => {
+      await unlock()
+      const { cookie } = await signIn()
+      const change = await send('/auth/change-password', cookie, { currentPassword: testPassword, newPassword: 'mot cau hoan toan khac', confirmPassword: 'mot cau hoan toan khac' })
+      expect(change.statusCode).toBe(403)
+
+      await db.session.updateMany({ where: { userId: boardUserId, revokedAt: null }, data: { twoFactorVerified: true } })
+      for (let attempt = 1; attempt <= 5; attempt++) {
+        expect((await send('/auth/two-factor/recovery-codes', cookie, { password: 'sai-mat-khau' })).statusCode).toBe(422)
+      }
+      expect((await send('/auth/two-factor/recovery-codes', cookie, { password: testPassword })).statusCode).toBe(429)
+      await unlock()
+    })
+  })
+
   it('8. Khóa TOTP: production dùng khóa mẫu hoặc khóa sai định dạng thì API không khởi động', () => {
-    const prod = { NODE_ENV: 'production', FILE_SCAN_MODE: 'clamav' } as const
+    const prod = {
+      NODE_ENV: 'production',
+      FILE_SCAN_MODE: 'clamav',
+      WEB_URL: 'https://portal.example.test',
+      DATABASE_URL: 'postgresql://apc:rieng@postgres:5432/apc_portal',
+      S3_ENDPOINT: 'https://kho.example.test',
+      S3_ACCESS_KEY: 'khoa-rieng',
+      S3_SECRET_KEY: 'bi-mat-rieng',
+    } as const
     expect(() => loadConfig(prod)).toThrow()
     expect(() => loadConfig({ ...prod, TOTP_ENCRYPTION_KEY: 'khong-phai-hex' })).toThrow()
     expect(loadConfig({ ...prod, TOTP_ENCRYPTION_KEY: 'b'.repeat(64) }).TOTP_ENCRYPTION_KEY).toBe('b'.repeat(64))

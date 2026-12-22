@@ -8,19 +8,23 @@ import {
 } from './attendanceState'
 
 describe('attendanceSummary', () => {
-  it('đếm đúng từng kết quả điểm danh', () => {
-    const summary = attendanceSummary([
-      { attendanceStatus: 'PRESENT' },
-      { attendanceStatus: 'PRESENT' },
-      { attendanceStatus: 'EXCUSED' },
-      { attendanceStatus: 'ABSENT' },
-      { attendanceStatus: 'NOT_MARKED' },
-    ])
-    expect(summary).toEqual({ NOT_MARKED: 1, PRESENT: 2, EXCUSED: 1, ABSENT: 1 })
+  const counts = { NOT_MARKED: 18, PRESENT: 3, EXCUSED: 0, ABSENT: 0 }
+  const items = [
+    { id: 'a', attendanceStatus: 'NOT_MARKED' as const },
+    { id: 'b', attendanceStatus: 'PRESENT' as const },
+  ]
+
+  it('lấy số của cả buổi, cộng lượt vừa bấm trên trang đang xem', () => {
+    expect(attendanceSummary(counts, items, {})).toEqual(counts)
+    expect(attendanceSummary(counts, items, { a: 'PRESENT', b: 'PRESENT' })).toEqual({ NOT_MARKED: 17, PRESENT: 4, EXCUSED: 0, ABSENT: 0 })
   })
 
-  it('danh sách rỗng trả bộ đếm 0', () => {
-    expect(attendanceSummary([])).toEqual({ NOT_MARKED: 0, PRESENT: 0, EXCUSED: 0, ABSENT: 0 })
+  it('lượt bấm ở trang khác đã nằm trong số API, không cộng hai lần', () => {
+    expect(attendanceSummary(counts, items, { khac: 'ABSENT' })).toEqual(counts)
+  })
+
+  it('chưa có dữ liệu thì bộ đếm 0', () => {
+    expect(attendanceSummary(undefined, [], {})).toEqual({ NOT_MARKED: 0, PRESENT: 0, EXCUSED: 0, ABSENT: 0 })
   })
 })
 

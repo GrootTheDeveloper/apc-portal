@@ -52,3 +52,12 @@ export function calendarCells(year: number, month: number): CalendarCell[] {
     return { day: dayNumber, inMonth: true }
   })
 }
+
+/** Số ngày từ hôm nay tới một mốc, đếm theo ngày trên lịch Việt Nam: 0 là hôm nay, số âm là đã qua. */
+export function daysUntil(value: string | Date, now: Date = new Date()): number {
+  const dayNumber = (at: string | Date) => {
+    const { year, month, day } = vnParts(at)
+    return Date.UTC(year, month - 1, day) / 86_400_000
+  }
+  return dayNumber(value) - dayNumber(now)
+}

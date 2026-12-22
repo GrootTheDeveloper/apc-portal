@@ -1,46 +1,69 @@
 import type { CSSProperties } from 'react'
+import { Link } from 'react-router-dom'
 
 import type { Department } from '../types'
-import { Eyebrow } from '../../../components/Eyebrow'
+
+const LOOKS = [
+  { card: 'bg-apc-blue-pale', accent: 'text-[#0B4A94]', image: 'song_code', width: 371 },
+  { card: 'bg-apc-red-pale', accent: 'text-apc-red-deep', image: 'lua_loa', width: 388 },
+  { card: 'bg-apc-gold-pale', accent: 'text-[#6B4700]', image: 'nang_ve', width: 406 },
+  { card: 'bg-[#DFE6F0]', accent: 'text-ink', image: 'nhom_daptay', width: 515 },
+]
+// Bốn ban quen thuộc luôn giữ màu và linh vật của mình, ban khác lấy lần lượt theo thứ tự.
+const LOOK_BY_CODE: Record<string, (typeof LOOKS)[number]> = {
+  'chuyen-mon': LOOKS[0]!,
+  'truyen-thong': LOOKS[1]!,
+  'su-kien': LOOKS[2]!,
+  'nhan-su': LOOKS[3]!,
+}
+
+const sizeLabel = (count: number) => (count === 0 ? 'Đang tìm những bạn đầu tiên' : count === 1 ? '1 bạn, đang tìm thêm' : `${count} bạn`)
 
 export function DepartmentsSection({ departments }: { departments: Department[] }) {
-  const items = [...departments].sort((a, b) => a.order - b.order)
-
   return (
-    <section className="bg-soft px-4 py-[clamp(56px,10vh,120px)] md:px-8">
-      <div className="mx-auto w-full max-w-container-max">
-        <Eyebrow data-rv className="text-apc-blue">
-          ban chuyên môn
-        </Eyebrow>
-        <h2 data-rv className="mt-3 font-display text-[clamp(36px,4.4vw,64px)] font-extrabold leading-[0.95] tracking-[-0.03em]">
-          Các ban đang hoạt động
+    <section className="px-4 pt-10 md:px-8 lg:pt-[76px]">
+      <div className="mx-auto grid w-full max-w-container-max lg:grid-cols-[1fr_auto] lg:items-end">
+        <h2 data-rv className="font-display text-[31px] font-extrabold leading-[1.05] tracking-[-0.02em] lg:text-[44px]">
+          Mỗi ban <span className="text-apc-red">một việc</span>
         </h2>
-        <p data-rv className="mt-4 max-w-[60ch] text-[17px] leading-relaxed text-muted">
-          Đầu mối liên hệ là kênh chung của ban (email ban, fanpage hoặc chức danh), không phải thông tin cá nhân thành viên.
-        </p>
-        {items.length === 0 ? (
-          <p className="py-16 font-display text-[clamp(22px,2.4vw,30px)] font-bold text-muted">Chưa có ban chuyên môn nào được công bố.</p>
-        ) : (
-          <ol className="mt-[clamp(32px,6vh,64px)] grid gap-x-16 md:grid-cols-2">
-            {items.map((department, index) => (
-              <li
-                key={department.id}
-                data-rv
-                className="grid grid-cols-[auto_minmax(0,1fr)] gap-x-6 border-t-2 border-ink py-8"
-                style={{ '--d': `${index * 90}ms` } as CSSProperties}
-              >
-                <span className="font-display text-[44px] font-extrabold leading-[0.9] text-apc-blue">{String(index + 1).padStart(2, '0')}</span>
-                <div className="min-w-0">
-                  <h3 className="font-display text-[28px] font-bold leading-[1.1]">{department.name}</h3>
-                  <p className="mt-2 text-[17px] leading-relaxed">{department.description}</p>
-                  {department.contact && (
-                    <p className="mt-4 break-words font-code text-[13px] font-bold text-muted">liên hệ · {department.contact}</p>
+        <ul className="mt-4 grid gap-3 md:grid-cols-2 lg:col-span-2 lg:row-start-2 lg:mt-0 lg:grid-cols-4 lg:gap-[22px]">
+          {departments.map((department, index) => {
+            const look = LOOK_BY_CODE[department.code] ?? LOOKS[index % LOOKS.length]!
+            return (
+              <li key={department.id} data-rv className="lg:pt-[100px]" style={{ '--d': `${(index % 4) * 80}ms` } as CSSProperties}>
+                <Link
+                  to={`/people?ban=${encodeURIComponent(department.code)}`}
+                  className={`group relative flex h-full min-h-[132px] flex-col rounded-[20px] py-[18px] pl-[18px] pr-[130px] lg:min-h-[270px] lg:px-[22px] lg:pb-[22px] lg:pt-[106px] ${look.card}`}
+                >
+                  <img
+                    alt=""
+                    loading="lazy"
+                    src={`/assets/mascot/${look.image}.webp`}
+                    width={look.width}
+                    height={380}
+                    className="absolute bottom-0 right-2 h-32 w-auto max-w-[116px] object-contain object-bottom transition-[translate] duration-500 group-hover:-translate-y-1.5 lg:-top-[92px] lg:bottom-auto lg:right-3 lg:h-[186px] lg:max-w-[206px] lg:object-center"
+                  />
+                  <h3 className="font-display text-[27px] font-extrabold leading-[1.05] lg:text-[33px]">{department.name}</h3>
+                  <p className={`text-[15px] font-extrabold lg:text-[16px] ${look.accent}`}>{sizeLabel(department.memberCount)}</p>
+                  {department.description && <p className="mt-1.5 text-[15.5px] leading-[1.4] lg:mt-2 lg:text-[16.5px] lg:leading-[1.45]">{department.description}</p>}
+                  {(department.fitFor || department.contact) && (
+                    <div className="mt-[5px] text-[14.5px] leading-[1.35] lg:mt-auto lg:pt-[18px] lg:text-[15.5px] lg:leading-[1.4]">
+                      {department.fitFor && <p className={`font-bold ${look.accent}`}>{department.fitFor}</p>}
+                      {department.contact && <p className="mt-1 break-words">Liên hệ: {department.contact}</p>}
+                    </div>
                   )}
-                </div>
+                </Link>
               </li>
-            ))}
-          </ol>
-        )}
+            )
+          })}
+        </ul>
+        <Link
+          data-rv
+          className="mt-2 inline-flex min-h-11 items-center justify-self-start text-[17px] font-extrabold text-apc-red underline decoration-2 underline-offset-4 hover:text-apc-red-deep lg:col-start-2 lg:row-start-1 lg:mt-0"
+          to="/people"
+        >
+          Xem mọi gương mặt →
+        </Link>
       </div>
     </section>
   )

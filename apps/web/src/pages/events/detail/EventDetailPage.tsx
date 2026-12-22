@@ -9,11 +9,9 @@ import { Seo } from '../../../components/Seo'
 import { EVENT_STATUS_STYLES, eventPhoto, type EventCardStatus } from '../../../lib/eventVisual'
 import { NotFound } from '../../NotFound'
 import { formatDate, formatDateTime, formatTime, vnParts } from '../../../lib/format'
+import { uploadedImage } from '../../../lib/image'
 import { useApi } from '../../../hooks/useApi'
 import { guestRegistrationState, type EventDetail } from '../types'
-
-/** URL do người dùng nhập chỉ nhận http/https (Sitemap §7.2). */
-const safeHttpUrl = (value: string | null): string | null => (value && /^https?:\/\//.test(value) ? value : null)
 
 /** PAGE-PUB-06 — chi tiết sự kiện công khai. */
 export function EventDetailPage() {
@@ -51,22 +49,13 @@ export function EventDetailPage() {
   const timeText = sameDay
     ? `${formatDateTime(data.startAt)} – ${formatTime(data.endAt)}`
     : `${formatDateTime(data.startAt)} – ${formatDateTime(data.endAt)}`
-  const onlineUrl = safeHttpUrl(data.onlineUrl)
   const descriptionParagraphs = data.description.split('\n\n')
 
   const metaRows: { label: string; content: ReactNode }[] = [
     { label: 'thời gian', content: timeText },
     {
       label: data.location ? 'địa điểm' : 'hình thức',
-      content: data.location ? (
-        data.location
-      ) : onlineUrl ? (
-        <a href={onlineUrl} target="_blank" rel="noopener noreferrer" className="text-apc-blue underline decoration-2 underline-offset-4">
-          Trực tuyến ↗<span className="sr-only"> (mở tab mới)</span>
-        </a>
-      ) : (
-        'Trực tuyến'
-      ),
+      content: data.location ?? (data.isOnline ? 'Trực tuyến, link gửi cho bạn sau khi giữ chỗ' : 'Trực tuyến'),
     },
     { label: 'ban tổ chức', content: data.departmentName ?? 'CLB APC' },
     { label: 'đầu mối liên hệ', content: data.contactPoint ?? 'CLB APC' },
@@ -117,12 +106,14 @@ export function EventDetailPage() {
               <img
                 alt=""
                 className={`h-full ${data.status === 'PUBLISHED' ? '' : 'opacity-60 grayscale'}`}
-                src={eventPhoto(data.eventType, data.coverImageUrl)}
+                width={800}
+                height={450}
+                {...uploadedImage(eventPhoto(data.eventType, data.coverImageUrl), '(min-width: 1024px) 800px, 100vw')}
               />
             </div>
             <div aria-label="Mô tả sự kiện" className="mt-10 flex max-w-[68ch] flex-col gap-5 text-[18px] leading-relaxed">
               {descriptionParagraphs.map((paragraph, index) => (
-                <p key={index}>{paragraph}</p>
+                <p key={index} className="whitespace-pre-line">{paragraph}</p>
               ))}
             </div>
           </div>

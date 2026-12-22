@@ -1,5 +1,7 @@
 import type { ReactNode } from 'react'
 
+import { PageTitle } from './Seo'
+
 type StatusScreenProps = {
   /** mã lớn bên trái: 404, 403... */
   code: string
@@ -19,6 +21,7 @@ export function StatusScreen({ code, title, text, action, compact = false, inlin
     const Root = inline ? 'div' : 'main'
     return (
       <Root className="grid items-center gap-4 py-12 md:grid-cols-[auto_minmax(0,1fr)] md:gap-10">
+        <PageTitle title={title} />
         <p aria-hidden className="font-display text-[clamp(72px,10vw,140px)] font-extrabold leading-[0.8] tracking-[-0.05em] text-apc-red">
           {code}
         </p>
@@ -32,6 +35,7 @@ export function StatusScreen({ code, title, text, action, compact = false, inlin
   }
   return (
     <main className="flex min-h-[calc(100svh-72px)] items-center px-4 py-16 md:px-8">
+      <PageTitle title={title} />
       <section className="mx-auto grid w-full max-w-container-max items-center gap-6 lg:grid-cols-[auto_minmax(0,1fr)] lg:gap-16">
         <p aria-hidden className="font-display text-[clamp(120px,20vw,300px)] font-extrabold leading-[0.8] tracking-[-0.05em] text-apc-red">
           {code}

@@ -29,7 +29,8 @@ test.describe('Quản trị & Phân quyền (docs/qa/06-quan-tri.md)', () => {
 
     // Mở trang quản lý tuyển thành viên (/admin/recruitment)
     await page.goto('/admin/recruitment');
-    await expect(page.getByRole('link', { name: /\+ Tạo đợt tuyển mới/i })).toBeVisible();
+    await expect(page.getByRole('navigation', { name: 'Tuyển thành viên' }).getByRole('link')).toHaveText(['Xét đơn', 'Phỏng vấn', 'Báo kết quả']);
+    await expect(page.getByRole('region', { name: /^Đơn mới/ })).toBeVisible();
 
     // KB-06-08: xem nhật ký nghiệp vụ; nhật ký bảo mật phải nhập mã sự cố và lý do. Chung test với phần trên vì mã
     // 2 lớp không dùng lại được: thêm một lần đăng nhập board trong cùng 30 giây sẽ bị chặn.

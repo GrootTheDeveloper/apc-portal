@@ -1,8 +1,6 @@
 // Kiểu dữ liệu và nhãn cho C4 (quản trị dự án & sản phẩm), khớp apps/api/src/modules/content/admin-projects.service.ts:
 // `adminProjectSelect` cho danh sách, `getAdminProject` cho chi tiết/sửa, `changeProjectStatusBody` cho đổi trạng thái.
 
-import { useEffect } from 'react'
-
 export type ProjectType = 'PROJECT' | 'PRODUCT'
 export type ProjectStatus = 'DRAFT' | 'PUBLISHED' | 'ARCHIVED'
 
@@ -155,19 +153,4 @@ export function updateProjectPayload(values: ProjectFormValues, updatedAt: strin
     ...(board ? { departmentId: values.departmentId || null } : {}),
     updatedAt,
   }
-}
-
-/**
- * Cảnh báo khi rời trang còn thay đổi chưa lưu (STATE-08): bắt `beforeunload` trong lúc `dirty`.
- * Đặt ở đây (không phải ProjectForm.tsx) để file form chỉ export component (fast-refresh của oxlint).
- */
-export function useDirtyFormWarning(dirty: boolean) {
-  useEffect(() => {
-    if (!dirty) return
-    const handler = (event: BeforeUnloadEvent) => {
-      event.preventDefault()
-    }
-    window.addEventListener('beforeunload', handler)
-    return () => window.removeEventListener('beforeunload', handler)
-  }, [dirty])
 }

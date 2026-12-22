@@ -20,7 +20,7 @@ const TODO: readonly Tile[] = [
   { label: 'Email gửi lỗi', roles: MANAGER_OR_BOARD, api: '/admin/email-deliveries?status=FAILED&pageSize=1', to: '/admin/email-deliveries?status=FAILED' },
 ]
 const RUNNING: readonly Tile[] = [
-  { label: 'Đợt tuyển đang mở', roles: MANAGER_OR_BOARD, api: '/admin/recruitment?status=OPEN&pageSize=1', to: '/admin/recruitment?status=OPEN' },
+  { label: 'Đợt tuyển đang mở', roles: MANAGER_OR_BOARD, api: '/admin/recruitment?status=OPEN&pageSize=1', to: '/admin/recruitment' },
   { label: 'Sự kiện đang công bố', roles: MANAGER_OR_BOARD, api: '/admin/events?status=PUBLISHED&pageSize=1', to: '/admin/events?status=PUBLISHED' },
   { label: 'Sự kiện còn là bản nháp', roles: MANAGER_OR_BOARD, api: '/admin/events?status=DRAFT&pageSize=1', to: '/admin/events?status=DRAFT' },
   { label: 'Bài viết còn là bản nháp', roles: MANAGER_OR_BOARD, api: '/admin/content/posts?status=DRAFT&pageSize=1', to: '/admin/content/posts?status=DRAFT' },
@@ -77,7 +77,7 @@ export function AdminHomePage() {
           {items.map((item) => (
             <li key={item.to}>
               <Link to={item.to} className="admin-panel admin-body flex items-center justify-between font-bold hover:bg-apc-blue-pale">
-                {item.label}
+                {item.title ?? item.label}
                 <span aria-hidden>→</span>
               </Link>
             </li>

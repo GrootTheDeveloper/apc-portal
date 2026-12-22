@@ -6,13 +6,14 @@ import type { Role } from '../../db/generated/enums.js'
 import { notFound } from '../../lib/errors.js'
 import { pageArgs, pageQuery, toPage } from '../../lib/pagination.js'
 import { activeRoleWhere } from '../accounts/privileged.js'
-import { escapeLikeQuery } from '../content/service.js'
 
-/** Query danh bạ thành viên (T6, OPS-11): tìm theo tên, lọc ban, lọc kỹ năng, phân trang — không tìm theo email/MSSV. */
+/** Query danh bạ (OPS-11): tìm theo tên hoặc kỹ năng, lọc ban, Ban Chủ nhiệm, kỹ năng; không tìm theo email, MSSV, số Zalo. */
 export const directoryQuerySchema = pageQuery.extend({
   q: z.string().trim().max(120).optional(),
   departmentId: z.string().trim().max(64).optional(),
   skill: z.string().trim().max(50).optional(),
+  /** `1`: chỉ người đang giữ vai Ban Chủ nhiệm */
+  board: z.literal('1').optional(),
   /** `newest`: tài khoản tạo gần nhất trước (Bảng tin); mặc định theo tên. */
   sort: z.enum(['name', 'newest']).optional(),
 })
@@ -21,23 +22,29 @@ export const directoryParamsSchema = z.object({
   id: z.string().trim().min(1).max(64),
 })
 
-/** Điều kiện thành viên hiện hữu trong danh bạ: loại bỏ thành viên đã rời CLB (LEFT) hoặc ngừng hoạt động (INACTIVE). */
+/** Danh bạ chỉ có người đang trong CLB, kể cả đang tạm nghỉ; cựu thành viên, người đã rời, tài khoản đã ngừng thì không. */
 const directoryVisibleWhere: Prisma.UserWhereInput = {
-  memberStatus: { not: 'LEFT' },
+  memberStatus: { in: ['ACTIVE', 'PAUSED'] },
   status: { not: 'INACTIVE' },
 }
 
-/**
- * MEM-10: Chọn đúng các trường được phép ngay trong truy vấn Prisma (họ tên, ảnh đại diện, ban, vai trò,
- * kỹ năng, lĩnh vực quan tâm). Tuyệt đối không lấy studentId, email, contactEmail, phoneNumber hay username.
- */
+const NEW_MEMBER_DAYS = 14
+
+/** Ngày vào CLB nếu mới vào trong hai tuần, để hiện "Mới tham gia"; vào lâu rồi hoặc chưa rõ ngày thì null. */
+export const newMemberSince = (joinedAt: Date | null, now: Date) =>
+  joinedAt && joinedAt <= now && now.getTime() - joinedAt.getTime() < NEW_MEMBER_DAYS * 86_400_000 ? joinedAt : null
+
+/** MEM-10: các trường danh bạ được phép. `phoneNumber` chỉ ra ngoài khi chính chủ bật `showZalo` (xem `toDirectoryMember`). */
 function directorySelect(now: Date) {
   return {
     id: true,
     fullName: true,
     avatarUrl: true,
+    cohort: true,
     skills: true,
-    interestAreas: true,
+    joinedAt: true,
+    showZalo: true,
+    phoneNumber: true,
     department: {
       select: { id: true, name: true, code: true },
     },
@@ -55,7 +62,7 @@ function directorySelect(now: Date) {
 
 type DirectoryRow = Prisma.UserGetPayload<{ select: ReturnType<typeof directorySelect> }>
 
-function normalizeStringList(value: unknown): string[] {
+export function normalizeStringList(value: unknown): string[] {
   if (Array.isArray(value)) {
     return value
       .filter((item): item is string => typeof item === 'string')
@@ -71,7 +78,7 @@ function normalizeStringList(value: unknown): string[] {
   return []
 }
 
-function toDirectoryMember(row: DirectoryRow) {
+function toDirectoryMember(row: DirectoryRow, now: Date) {
   const roles: {
     role: Role
     departmentId: string | null
@@ -95,63 +102,116 @@ function toDirectoryMember(row: DirectoryRow) {
     id: row.id,
     fullName: row.fullName,
     avatarUrl: row.avatarUrl,
+    cohort: row.cohort,
     department: row.department,
     roles,
     skills: normalizeStringList(row.skills),
-    interestAreas: normalizeStringList(row.interestAreas),
+    newSince: newMemberSince(row.joinedAt, now),
+    zaloPhone: row.showZalo ? row.phoneNumber : null,
   }
 }
 
-/** Mã thành viên có kỹ năng chứa `skill` (không phân biệt hoa thường). Kỹ năng lưu dạng JSON nên so khớp trên chuỗi JSON của cột. */
-async function memberIdsWithSkill(skill: string) {
-  const rows = await db.$queryRaw<{ id: string }[]>`SELECT id FROM users WHERE skills::text ILIKE ${`%${escapeLikeQuery(skill)}%`}`
-  return rows.map((row) => row.id)
+/** Chữ thường không dấu, để gõ "thiet ke" vẫn ra "Thiết kế". */
+const plain = (text: string) =>
+  text
+    .normalize('NFD')
+    .replace(/[\u0300-\u036f]/g, '')
+    .toLowerCase()
+    .replaceAll('đ', 'd')
+
+/** Lọc theo chữ ở đây chứ không ở database: danh bạ chỉ vài chục tới vài trăm người, và cần so không dấu. */
+async function memberIdsMatching(where: Prisma.UserWhereInput, q: string | undefined, skill: string | undefined) {
+  const rows = await db.user.findMany({ where, select: { id: true, fullName: true, skills: true } })
+  const text = plain(q ?? '')
+  return rows
+    .filter((row) => {
+      const skills = normalizeStringList(row.skills)
+      // Tên so từ đầu chữ: gõ "ha" ra Hà, Hải, không ra Nhật.
+      const found = !text || ` ${plain(row.fullName)}`.includes(` ${text}`) || skills.some((item) => plain(item).includes(text))
+      return found && (!skill || skills.some((item) => item.toLowerCase() === skill.toLowerCase()))
+    })
+    .map((row) => row.id)
 }
 
 export async function listDirectoryMembers(rawQuery: unknown, now = new Date()) {
   const query = directoryQuerySchema.parse(rawQuery ?? {})
-  const where: Prisma.UserWhereInput = {
+  const scope: Prisma.UserWhereInput = {
     ...directoryVisibleWhere,
     ...(query.departmentId ? { departmentId: query.departmentId } : {}),
-    // q khớp họ tên HOẶC kỹ năng; vẫn không khớp MSSV, email
-    ...(query.q
-      ? {
-          OR: [
-            { fullName: { contains: escapeLikeQuery(query.q), mode: 'insensitive' } },
-            { id: { in: await memberIdsWithSkill(query.q) } },
-          ],
-        }
-      : {}),
-    ...(query.skill ? { id: { in: await memberIdsWithSkill(query.skill) } } : {}),
+    ...(query.board ? { roles: { some: { role: 'BOARD', ...activeRoleWhere(now) } } } : {}),
   }
+  const where = query.q || query.skill ? { ...scope, id: { in: await memberIdsMatching(scope, query.q, query.skill) } } : scope
 
-  const select = directorySelect(now)
   const [rows, total] = await db.$transaction([
     db.user.findMany({
       where,
-      select,
+      select: directorySelect(now),
       orderBy: query.sort === 'newest' ? [{ createdAt: 'desc' }, { id: 'asc' }] : [{ fullName: 'asc' }, { id: 'asc' }],
       ...pageArgs(query),
     }),
     db.user.count({ where }),
   ])
 
-  return toPage(rows.map(toDirectoryMember), total, query)
+  return toPage(rows.map((row) => toDirectoryMember(row, now)), total, query)
 }
 
+const TEAMMATES_SHOWN = 5
+
+/** Hồ sơ của một bạn trong danh bạ. Không có buổi đã tham gia: mỗi người chỉ xem lịch sử của chính mình (docs/02 §8.3). */
 export async function getDirectoryMember(rawParams: unknown, now = new Date()) {
   const { id } = directoryParamsSchema.parse(rawParams)
-  const member = await db.user.findFirst({
+  const row = await db.user.findFirst({
     where: { id, ...directoryVisibleWhere },
-    select: directorySelect(now),
+    select: {
+      ...directorySelect(now),
+      className: true,
+      tagline: true,
+    },
   })
-  if (!member) throw notFound('Không tìm thấy thành viên.')
-  return toDirectoryMember(member)
+  if (!row) throw notFound('Tụi mình không tìm thấy bạn này trong danh bạ.')
+
+  const departmentId = row.department?.id ?? '' // chưa vào ban thì không khớp ai
+  const teammateWhere: Prisma.UserWhereInput = { ...directoryVisibleWhere, departmentId, id: { not: id } }
+  const [projects, department, teammates, teammateTotal] = await Promise.all([
+    memberProjects(id),
+    db.department.findUnique({ where: { id: departmentId }, select: { jobDescriptionUrl: true } }),
+    db.user.findMany({
+      where: teammateWhere,
+      select: { id: true, fullName: true, avatarUrl: true },
+      orderBy: [{ fullName: 'asc' }, { id: 'asc' }],
+      take: TEAMMATES_SHOWN,
+    }),
+    db.user.count({ where: teammateWhere }),
+  ])
+  return {
+    ...toDirectoryMember(row, now),
+    className: row.className,
+    tagline: row.tagline,
+    jobDescriptionUrl: department?.jobDescriptionUrl ?? null,
+    projects,
+    teammates: { total: teammateTotal, items: teammates },
+  }
 }
 
-/** Tối đa 8 kỹ năng phổ biến nhất trong danh bạ (gộp không phân biệt hoa thường), cho hàng chip lọc nhanh. */
-export async function listPopularSkills() {
-  const rows = await db.user.findMany({ where: directoryVisibleWhere, select: { skills: true } })
+/** Dự án đã công bố mà người này đang tham gia, kèm phần việc của họ. */
+export async function memberProjects(userId: string) {
+  const rows = await db.projectMember.findMany({
+    where: { userId, leftAt: null, project: { status: 'PUBLISHED' } },
+    select: { part: true, project: { select: { id: true, title: true, slug: true, stage: true } } },
+    orderBy: [{ project: { publishedAt: 'desc' } }, { projectId: 'asc' }],
+  })
+  return rows.map(({ part, project }) => ({ ...project, part }))
+}
+
+/** Số người ở từng ban, Ban Chủ nhiệm và 8 kỹ năng nhiều người có nhất (gộp không phân biệt hoa thường), cho hàng lọc nhanh. */
+export async function getDirectoryFilters(now = new Date()) {
+  const [rows, departments] = await Promise.all([
+    db.user.findMany({
+      where: directoryVisibleWhere,
+      select: { departmentId: true, skills: true, roles: { where: { role: 'BOARD', ...activeRoleWhere(now) }, select: { id: true }, take: 1 } },
+    }),
+    db.department.findMany({ where: { status: 'ACTIVE' }, select: { id: true, name: true }, orderBy: [{ order: 'asc' }, { name: 'asc' }] }),
+  ])
   const tally = new Map<string, { name: string; count: number }>()
   for (const row of rows) {
     const own = new Map(normalizeStringList(row.skills).map((item) => [item.toLowerCase(), item]))
@@ -161,5 +221,10 @@ export async function listPopularSkills() {
       tally.set(lower, entry)
     }
   }
-  return { items: [...tally.values()].sort((a, b) => b.count - a.count || a.name.localeCompare(b.name, 'vi')).slice(0, 8) }
+  return {
+    total: rows.length,
+    board: rows.filter((row) => row.roles.length > 0).length,
+    departments: departments.map((department) => ({ ...department, count: rows.filter((row) => row.departmentId === department.id).length })),
+    items: [...tally.values()].sort((a, b) => b.count - a.count || a.name.localeCompare(b.name, 'vi')).slice(0, 8),
+  }
 }

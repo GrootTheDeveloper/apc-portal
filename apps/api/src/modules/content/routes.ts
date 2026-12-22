@@ -66,7 +66,7 @@ export function contentRoutes(context: FilesContext) {
      * Không yêu cầu đăng nhập (public/*).
      * 404 nếu dự án không tồn tại hoặc chưa công bố (DRAFT/ARCHIVED).
      */
-    app.get('/public/projects/:slug', async (request) => {
+    app.get('/public/projects/:slug', { config: { rateLimit: { max: 120, timeWindow: '1 minute' } } }, async (request) => {
       const { slug } = request.params as { slug: string }
       return getPublishedProjectBySlug(slug)
     })

@@ -1,6 +1,7 @@
 import { z } from 'zod'
 
 import type { Prisma } from '../../db/generated/client.js'
+import { endOfVnDay } from '../../lib/vnTime.js'
 import { AUDIT_ACTIONS, audit, AuditCategory, AuditResult } from '../audit/service.js'
 import { lockPrivilegedRoles } from './privileged.js'
 import { createAccount, createAccountSchema, reissueTemporaryPassword } from './service.js'
@@ -39,9 +40,6 @@ export type BootstrapResult = {
   /** false khi chưa có dòng site_settings: phải nhập ngày kết thúc nhiệm kỳ ở trang Thông tin APC (T4). */
   termEndsAtSaved: boolean
 }
-
-/** Hết ngày đã chọn theo giờ Việt Nam (23:59:59 +07:00), lưu UTC (BR-14). */
-const endOfVnDay = (date: string) => new Date(`${date}T23:59:59+07:00`)
 
 /**
  * Chạy bootstrap trong transaction `tx`. Dòng bootstrap nhận diện bằng `grantedById: null` + lý do `bootstrap`

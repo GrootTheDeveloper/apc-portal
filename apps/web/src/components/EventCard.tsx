@@ -1,6 +1,7 @@
 import { Link } from 'react-router-dom'
 
 import { EVENT_STATUS_STYLES, eventPhoto, type EventCardStatus } from '../lib/eventVisual'
+import { uploadedImage } from '../lib/image'
 import { formatDate, formatTime, vnParts } from '../lib/format'
 
 type EventCardProps = {
@@ -10,7 +11,7 @@ type EventCardProps = {
   startAt: string
   endAt: string
   location?: string | null
-  onlineUrl?: string | null
+  isOnline?: boolean
   coverImageUrl?: string | null
   /** Truyền để hiện nhãn khi sự kiện đã hủy hoặc đã kết thúc. */
   status?: EventCardStatus
@@ -21,7 +22,7 @@ type EventCardProps = {
 }
 
 /** Card sự kiện: ảnh bo góc có ô ngày, bên dưới là loại, tên và giờ. */
-export function EventCard({ slug, title, eventType, startAt, endAt, location, onlineUrl, coverImageUrl, status, linkState, to }: EventCardProps) {
+export function EventCard({ slug, title, eventType, startAt, endAt, location, isOnline, coverImageUrl, status, linkState, to }: EventCardProps) {
   const start = vnParts(startAt)
   const end = vnParts(endAt)
   const sameDay = start.year === end.year && start.month === end.month && start.day === end.day
@@ -36,7 +37,9 @@ export function EventCard({ slug, title, eventType, startAt, endAt, location, on
           alt=""
           className={`h-full ${statusStyle ? 'opacity-60 grayscale' : ''}`}
           loading="lazy"
-          src={eventPhoto(eventType, coverImageUrl)}
+          width={400}
+          height={300}
+          {...uploadedImage(eventPhoto(eventType, coverImageUrl), '(min-width: 1024px) 400px, (min-width: 640px) 50vw, 100vw')}
         />
         <span className="absolute left-3 top-3 flex flex-col items-center rounded-xl bg-paper px-3 pb-1.5 pt-2 text-ink">
           <b className="font-display text-[30px] font-extrabold leading-[0.85]">{String(start.day).padStart(2, '0')}</b>
@@ -54,7 +57,7 @@ export function EventCard({ slug, title, eventType, startAt, endAt, location, on
       </h3>
       <p className="mt-2 text-[15px] text-muted">
         <b className="text-ink">{timeText}</b>
-        {(location || onlineUrl) && ` · ${location ?? 'Trực tuyến'}`}
+        {(location || isOnline) && ` · ${location ?? 'Trực tuyến'}`}
       </p>
     </Link>
   )
