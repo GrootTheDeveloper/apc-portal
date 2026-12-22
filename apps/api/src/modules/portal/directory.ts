@@ -13,6 +13,8 @@ export const directoryQuerySchema = pageQuery.extend({
   q: z.string().trim().max(120).optional(),
   departmentId: z.string().trim().max(64).optional(),
   skill: z.string().trim().max(50).optional(),
+  /** `newest`: tài khoản tạo gần nhất trước (Bảng tin); mặc định theo tên. */
+  sort: z.enum(['name', 'newest']).optional(),
 })
 
 export const directoryParamsSchema = z.object({
@@ -111,7 +113,15 @@ export async function listDirectoryMembers(rawQuery: unknown, now = new Date()) 
   const where: Prisma.UserWhereInput = {
     ...directoryVisibleWhere,
     ...(query.departmentId ? { departmentId: query.departmentId } : {}),
-    ...(query.q ? { fullName: { contains: escapeLikeQuery(query.q), mode: 'insensitive' } } : {}),
+    // q khớp họ tên HOẶC kỹ năng; vẫn không khớp MSSV, email
+    ...(query.q
+      ? {
+          OR: [
+            { fullName: { contains: escapeLikeQuery(query.q), mode: 'insensitive' } },
+            { id: { in: await memberIdsWithSkill(query.q) } },
+          ],
+        }
+      : {}),
     ...(query.skill ? { id: { in: await memberIdsWithSkill(query.skill) } } : {}),
   }
 
@@ -120,7 +130,7 @@ export async function listDirectoryMembers(rawQuery: unknown, now = new Date()) 
     db.user.findMany({
       where,
       select,
-      orderBy: [{ fullName: 'asc' }, { id: 'asc' }],
+      orderBy: query.sort === 'newest' ? [{ createdAt: 'desc' }, { id: 'asc' }] : [{ fullName: 'asc' }, { id: 'asc' }],
       ...pageArgs(query),
     }),
     db.user.count({ where }),
@@ -137,4 +147,19 @@ export async function getDirectoryMember(rawParams: unknown, now = new Date()) {
   })
   if (!member) throw notFound('Không tìm thấy thành viên.')
   return toDirectoryMember(member)
+}
+
+/** Tối đa 8 kỹ năng phổ biến nhất trong danh bạ (gộp không phân biệt hoa thường), cho hàng chip lọc nhanh. */
+export async function listPopularSkills() {
+  const rows = await db.user.findMany({ where: directoryVisibleWhere, select: { skills: true } })
+  const tally = new Map<string, { name: string; count: number }>()
+  for (const row of rows) {
+    const own = new Map(normalizeStringList(row.skills).map((item) => [item.toLowerCase(), item]))
+    for (const [lower, original] of own) {
+      const entry = tally.get(lower) ?? { name: original, count: 0 }
+      entry.count += 1
+      tally.set(lower, entry)
+    }
+  }
+  return { items: [...tally.values()].sort((a, b) => b.count - a.count || a.name.localeCompare(b.name, 'vi')).slice(0, 8) }
 }

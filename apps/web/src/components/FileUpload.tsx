@@ -9,7 +9,7 @@ import { api, ApiError } from '../lib/api'
 //   <FileUpload purpose="CONTENT_IMAGE" label="Ảnh bìa" onUploaded={(id) => setCoverId(id)} />
 //   Ảnh công khai hiển thị qua `/api/public/files/${id}`; ảnh đại diện qua `/api/portal/files/${id}`.
 
-export type FilePurpose = 'CONTENT_IMAGE' | 'AVATAR' | 'DOCUMENT'
+export type FilePurpose = 'CONTENT_IMAGE' | 'AVATAR' | 'DOCUMENT' | 'COVER' | 'FEED_IMAGE'
 
 const MAX_SIZE = 20 * 1024 * 1024
 const IMAGE_ACCEPT = 'image/jpeg,image/png,image/webp,image/gif'

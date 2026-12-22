@@ -2,9 +2,9 @@
 
 | Thuộc tính | Giá trị |
 | --- | --- |
-| Phiên bản | 1.5 |
+| Phiên bản | 1.6 |
 | Trạng thái | Cập nhật theo tiến độ merge (Q5) |
-| Ngày cập nhật | 17/12/2026 |
+| Ngày cập nhật | 22/12/2026 |
 | Phạm vi | Chia giai đoạn triển khai từ trang chủ đến Portal MVP |
 
 Tài liệu này là backlog mức tính năng. Quy tắc nghiệp vụ chi tiết vẫn nằm trong [PRD](./01-prd.md), [Roles and Permissions](./02-roles-permissions.md) và [User Flows](./03-user-flows.md). Phân công và thứ tự làm nằm trong [docs/plan](./plan/README.md): P0 ứng với Giai đoạn 1, P1 với Giai đoạn 2, P2 với Giai đoạn 3, P3 với Lên máy chủ và Phát hành.
@@ -39,7 +39,10 @@ Hero trang chủ hiển thị dải 4 chỉ số CLB dạng placeholder (số m�
 | Chức năng | Trạng thái |
 | --- | --- |
 | Đăng nhập, đăng xuất, đổi mật khẩu; Ban Chủ nhiệm cấp lại mật khẩu tạm thời (A2, A4, A5) | Hoàn thành |
-| Hồ sơ thành viên và dashboard cá nhân (T3) | Hoàn thành |
+| Hồ sơ thành viên dạng trang cá nhân: ảnh bìa, giới thiệu, hoạt động, quyền riêng tư (T3) | Hoàn thành |
+| [Bảng tin](./09-feed.md) có ảnh, thích, bình luận, trả lời một cấp | Hoàn thành |
+| Hành trình của tôi; Ban của tôi (việc của ban, trưởng ban, thành viên) | Hoàn thành |
+| Thẻ thành viên có QR, hồ sơ công khai `/m/:code`, hàng thành viên ở trang chủ (chỉ người đã đồng ý) | Hoàn thành |
 | Quản lý thành viên, ban chuyên môn và nhiệm kỳ (T5, O6) | Hoàn thành |
 | Quản lý đợt tuyển, hồ sơ ứng viên và chuyển ứng viên thành thành viên (R2, R5, R6) | Hoàn thành |
 | Quản lý sự kiện, đăng ký, điểm danh và xuất danh sách (E4, E5, E6) | Hoàn thành |

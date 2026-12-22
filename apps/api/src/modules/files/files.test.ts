@@ -277,6 +277,17 @@ describe('GET /public/files/:id và /portal/files/:id', () => {
     expect(portal.statusCode).toBe(404)
   })
 
+  it('ảnh bìa (COVER) tải được qua /portal/files/:id khi đã đăng nhập, ảnh bảng tin thì không (404)', async () => {
+    const cover = await upload(main, 'member', 'COVER', { name: 'bia.jpg', type: 'image/jpeg', content: jpeg() })
+    const ok = await main.app.inject({ method: 'GET', url: `/portal/files/${cover.json().id}`, headers: { 'x-test-user': 'member' } })
+    expect(ok.statusCode).toBe(200)
+    expect((await main.app.inject({ method: 'GET', url: `/portal/files/${cover.json().id}` })).statusCode).toBe(401)
+
+    const feed = await upload(main, 'member', 'FEED_IMAGE', { name: 'bai.jpg', type: 'image/jpeg', content: jpeg() })
+    const denied = await main.app.inject({ method: 'GET', url: `/portal/files/${feed.json().id}`, headers: { 'x-test-user': 'member' } })
+    expect(denied.statusCode).toBe(404)
+  })
+
   it('tệp PENDING không mở được qua mọi đường tải (404)', async () => {
     const pendingPublic = await db.storedFile.create({
       data: {

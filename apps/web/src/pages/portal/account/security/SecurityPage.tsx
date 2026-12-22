@@ -39,7 +39,7 @@ export function SecurityPage() {
 
   return (
     <main>
-      <h1 className="sr-only">Bảo mật tài khoản</h1>
+      <h1 className="portal-title">Bảo mật tài khoản</h1>
       <form onSubmit={handleSubmit} noValidate aria-busy={submitting} aria-labelledby="change-password">
         <AdminPanel>
           <h2 id="change-password" className="admin-h2">

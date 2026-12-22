@@ -1,4 +1,4 @@
-import { matchRoutes, Outlet, type RouteObject } from 'react-router-dom'
+import { matchRoutes, Navigate, Outlet, type RouteObject } from 'react-router-dom'
 
 import { RequireAuth } from './components/RequireAuth'
 import { RouteErrorBoundary } from './components/RouteErrorBoundary'
@@ -154,7 +154,7 @@ export const appRoutes: RouteObject[] = [
             <PortalLayout />
           </RequireAuth>
         ),
-        children: [...modalRoutes(PORTAL_MENU.flatMap((group) => group.items), '/portal'), { path: '*', element: <NotFound compact home="/portal" /> }],
+        children: [{ index: true, element: <Navigate to="/portal/feed" replace /> }, ...modalRoutes(PORTAL_MENU.flatMap((group) => group.items), '/portal'), { path: '*', element: <NotFound compact home="/portal" /> }],
       },
       {
         path: 'admin',

@@ -19,7 +19,7 @@ export function ActivityHistoryPage() {
 
   return (
     <main>
-      <h1 className="sr-only">Lịch sử hoạt động</h1>
+      <h1 className="portal-title">Lịch sử hoạt động</h1>
       <AdminPanel>
         <AsyncState
           loading={loading}
