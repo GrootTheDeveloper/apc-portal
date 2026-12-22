@@ -15,7 +15,7 @@ import { actionBase, loadTarget, reasonSchema, revokeAllSessions } from './servi
 
 type Tx = Prisma.TransactionClient
 
-const NO_PENDING = 'Tài khoản này không có yêu cầu khôi phục 2 lớp nào đang chờ.'
+const NO_PENDING = 'Yêu cầu này đã được xử lý hoặc đã được rút lại rồi.'
 
 const resetAudit = (userId: string, result: AuditResult, reason: string, metadata: Record<string, unknown>) => ({
   action: AUDIT_ACTIONS.AUTH_TWO_FACTOR_RESET,
@@ -34,7 +34,7 @@ async function runStep<T>(request: FastifyRequest, userId: string, stage: string
   } catch (caught) {
     // Partial unique index chặn yêu cầu PENDING thứ hai, kể cả khi hai BOARD bấm cùng lúc.
     const error =
-      (caught as { code?: string }).code === 'P2002' ? conflict('Tài khoản này đã có yêu cầu khôi phục 2 lớp đang chờ.') : caught
+      (caught as { code?: string }).code === 'P2002' ? conflict('Bạn này đang có một yêu cầu đặt lại 2 bước chờ duyệt rồi.') : caught
     if (error instanceof AppError) {
       await audit(request, resetAudit(userId, AuditResult.FAILURE, error.message, { stage, status: error.statusCode })).catch((err) =>
         request.log.error({ err }, 'failed to write audit log for refused two-factor reset'),
@@ -50,9 +50,9 @@ export async function requestTwoFactorReset(request: FastifyRequest, userId: str
   const requestedById = currentUser(request).id
   return runStep(request, userId, 'requested', async (tx) => {
     const { status } = await loadTarget(tx, request, userId, body.updatedAt)
-    if (status !== 'ACTIVE') throw conflict('Chỉ khôi phục 2 lớp cho tài khoản đang hoạt động.')
+    if (status !== 'ACTIVE') throw conflict('Tài khoản này đang khóa hoặc chưa đăng nhập lần nào nên chưa đặt lại 2 bước được.')
     const enrolled = await tx.user.count({ where: { id: userId, totpEnabledAt: { not: null } } })
-    if (enrolled === 0) throw conflict('Tài khoản này chưa bật xác thực 2 lớp nên không cần khôi phục.')
+    if (enrolled === 0) throw conflict('Bạn này chưa bật 2 bước nên chưa cần đặt lại.')
 
     const reset = await tx.twoFactorReset.create({
       data: { userId, requestedById, identityCheck: body.reason },
@@ -70,28 +70,28 @@ export async function requestTwoFactorReset(request: FastifyRequest, userId: str
 export async function executeTwoFactorReset(request: FastifyRequest, userId: string, now = new Date()) {
   const executedById = currentUser(request).id
   return runStep(request, userId, 'executed', async (tx) => {
-    if (executedById === userId) throw forbidden('Không ai được tự khôi phục 2 lớp cho chính mình.')
+    if (executedById === userId) throw forbidden('Yêu cầu này về chính bạn nên cần một bạn khác giữ quyền kỹ thuật duyệt.')
     const reset = await tx.twoFactorReset.findFirst({ where: { userId, status: 'PENDING' } })
     if (!reset) throw conflict(NO_PENDING)
     // BR-21 cấm giữ hai vai trò cùng lúc, nhưng người xác nhận có thể đã đổi từ BOARD sang TECH_ADMIN trong lúc chờ.
-    if (reset.requestedById === executedById) throw forbidden('Người xác nhận danh tính không được tự thực hiện khôi phục.')
+    if (reset.requestedById === executedById) throw forbidden('Bạn là người gửi yêu cầu này nên cần một bạn khác duyệt.')
     const confirmedByBoard = await tx.userRole.count({
       where: { userId: reset.requestedById, role: 'BOARD', user: { status: 'ACTIVE' }, ...activeRoleWhere(now) },
     })
     if (confirmedByBoard === 0) {
-      throw conflict('Người xác nhận danh tính không còn thuộc Ban Chủ nhiệm. Hủy yêu cầu này và ghi yêu cầu mới.')
+      throw conflict('Người gửi yêu cầu không còn trong Ban Chủ nhiệm. Bạn nhờ Ban Chủ nhiệm rút lại rồi gửi yêu cầu mới nhé.')
     }
 
     const cleared = await tx.user.updateMany({
       where: { id: userId, status: 'ACTIVE' },
       data: { totpSecret: null, totpEnabledAt: null, totpLastTimeStep: null },
     })
-    if (cleared.count === 0) throw conflict('Chỉ khôi phục 2 lớp cho tài khoản đang hoạt động.')
+    if (cleared.count === 0) throw conflict('Tài khoản này đang khóa hoặc chưa đăng nhập lần nào nên chưa đặt lại 2 bước được.')
     const claimed = await tx.twoFactorReset.updateMany({
       where: { id: reset.id, status: 'PENDING' },
       data: { status: 'DONE', executedById, executedAt: now },
     })
-    if (claimed.count === 0) throw conflict('Yêu cầu này vừa được người khác xử lý.')
+    if (claimed.count === 0) throw conflict(NO_PENDING)
     await tx.twoFactorRecoveryCode.deleteMany({ where: { userId } })
     const revokedSessions = await revokeAllSessions(tx, userId, now)
     await audit(
@@ -123,7 +123,7 @@ export async function cancelTwoFactorReset(request: FastifyRequest, userId: stri
   })
 }
 
-const person = { select: { id: true, username: true, fullName: true } } as const
+const person = { select: { id: true, username: true, fullName: true, avatarUrl: true } } as const
 
 /** Khối "Khôi phục 2 lớp đang chờ" ở /admin/access-control. */
 export async function listPendingTwoFactorResets() {

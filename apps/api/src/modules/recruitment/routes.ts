@@ -8,6 +8,9 @@ import {
   createLookupAttemptLimiter,
   createSourceIpLimiter,
 } from '../../lib/rateLimit.js'
+import { interviewRoutes } from './interviews.routes.js'
+import { resultRoutes } from './results.routes.js'
+import { cancelReminder, createReminder } from './reminders.service.js'
 import {
   changeApplicationStatus,
   changeRecruitmentRoundStatus,
@@ -20,13 +23,14 @@ import {
   listAdminApplications,
   listAdminRecruitmentRounds,
   listPublicRecruitmentRounds,
-  lookupApplication,
+  replyToOffer,
+  previewRecruitmentRound,
   submitApplication,
-  suggestApplicationUsername,
   updateApplicationReview,
   updateRecruitmentRound,
   withdrawApplication,
 } from './service.js'
+import { publishQuestions, saveQuestionsDraft } from './questions.service.js'
 
 export function recruitmentRoutes(config: AppConfig, deps?: { storage?: FileStorage }) {
   const storage = deps?.storage ?? createS3Storage(config)
@@ -36,6 +40,9 @@ export function recruitmentRoutes(config: AppConfig, deps?: { storage?: FileStor
      * Một IP xoay nhiều email vẫn chỉ gửi được tối đa 30 lượt/15 phút trên toàn bộ route công khai (E3, R3, R4).
      */
     const limitPerSourceIp = createSourceIpLimiter(app, { prefix: 'recruitment-public' })
+
+    // Nộp đơn và ghi tên chờ nhắc đếm riêng, để người xem lại đơn không bị vạ lây khi cả phòng cùng nộp.
+    const limitForms = createSourceIpLimiter(app, { prefix: 'recruitment-apply', max: config.APPLY_MAX_PER_IP })
 
     /**
      * Chặn dò mã của ứng viên (SEC-05, cùng quy tắc E3): CHỈ lượt SAI (404 — sai email hoặc sai mã) mới tính
@@ -62,7 +69,7 @@ export function recruitmentRoutes(config: AppConfig, deps?: { storage?: FileStor
     app.post(
       '/public/recruitment-rounds/:slug/applications',
       {
-        preHandler: limitPerSourceIp, // Lớp 2: chặn IP xoay email (> 30 lần/15p)
+        preHandler: limitForms, // Lớp 2: chặn IP xoay email
         config: {
           rateLimit: {
             max: 10, // Lớp 1: mỗi cặp (IP, email) tối đa 10 lần/15p
@@ -88,12 +95,9 @@ export function recruitmentRoutes(config: AppConfig, deps?: { storage?: FileStor
       },
     )
 
-    // Tra cứu hồ sơ (R4, FLOW-05, SEC-05)
-    app.post(
-      '/public/applications/lookup',
-      { preHandler: [limitPerSourceIp, lookupAttempts.limit] },
-      lookupAttempts.wrap(async (request) => lookupApplication(request.body)),
-    )
+    // Nhắc khi mở đợt: ghi tên, và tự xóa tên bằng mã đã nhận (REC-20)
+    app.post('/public/recruitment-reminders', { preHandler: limitForms }, async (request, reply) => reply.code(201).send(await createReminder(request.body)))
+    app.post('/public/recruitment-reminders/cancel', { preHandler: limitForms }, async (request) => cancelReminder(request.body))
 
     // Rút hồ sơ ứng tuyển (R4, FLOW-05, SEC-05)
     app.post(
@@ -101,6 +105,14 @@ export function recruitmentRoutes(config: AppConfig, deps?: { storage?: FileStor
       { preHandler: [limitPerSourceIp, lookupAttempts.limit] },
       lookupAttempts.wrap(async (request) => withdrawApplication(request, request.body)),
     )
+
+    // Bạn được nhận trả lời có vào CLB hay không (REC-18)
+    app.post(
+      '/public/applications/reply',
+      { preHandler: [limitPerSourceIp, lookupAttempts.limit] },
+      lookupAttempts.wrap(async (request) => replyToOffer(request, request.body)),
+    )
+
   // ─── ADMIN ROUTES ─────────────────────────────────────────────────────────
 
   // Danh sách đợt tuyển: BOARD hoặc DEPARTMENT_MANAGER
@@ -130,7 +142,7 @@ export function recruitmentRoutes(config: AppConfig, deps?: { storage?: FileStor
     async (request) => {
       const { id } = request.params as { id: string }
       const user = currentUser(request)
-      return getAdminRecruitmentRoundById(id, user)
+      return previewRecruitmentRound(id, user)
     },
   )
 
@@ -154,6 +166,18 @@ export function recruitmentRoutes(config: AppConfig, deps?: { storage?: FileStor
       const { id } = request.params as { id: string }
       return updateRecruitmentRound(request, id, request.body)
     },
+  )
+
+  // Câu hỏi của đơn: tự lưu bản đang soạn, rồi đưa lên web. Chỉ BOARD
+  app.patch<{ Params: { id: string } }>(
+    '/admin/recruitment/:id/questions-draft',
+    { preHandler: [requireAuth, requireRole('BOARD')] },
+    async (request) => saveQuestionsDraft(request.params.id, request.body),
+  )
+  app.post<{ Params: { id: string } }>(
+    '/admin/recruitment/:id/questions/publish',
+    { preHandler: [requireAuth, requireRole('BOARD')] },
+    async (request) => publishQuestions(request, request.params.id, request.body),
   )
 
   // Chuyển trạng thái (OPEN, CLOSED, ARCHIVED): Chỉ BOARD
@@ -234,17 +258,12 @@ export function recruitmentRoutes(config: AppConfig, deps?: { storage?: FileStor
     },
   )
 
-  // ─── CHUYỂN HỒ SƠ THÀNH THÀNH VIÊN (R6, FLOW-08, BR-06, STATE-03) ────────────
+  interviewRoutes(app)
 
-  // Đề xuất tên đăng nhập duy nhất: Chỉ BOARD
-  app.get(
-    '/admin/recruitment/:id/applications/:applicationId/suggest-username',
-    { preHandler: [requireAuth, requireRole('BOARD')] },
-    async (request) => {
-      const { id, applicationId } = request.params as { id: string; applicationId: string }
-      return suggestApplicationUsername(id, applicationId)
-    },
-  )
+  // Chốt, báo, ghi trả lời, sửa kết quả
+  await app.register(resultRoutes)
+
+  // ─── CHUYỂN HỒ SƠ THÀNH THÀNH VIÊN (R6, FLOW-08, BR-06, STATE-03) ────────────
 
   // Chuyển ứng viên thành thành viên: Chỉ BOARD
   app.post(
@@ -252,7 +271,7 @@ export function recruitmentRoutes(config: AppConfig, deps?: { storage?: FileStor
     { preHandler: [requireAuth, requireRole('BOARD')] },
     async (request) => {
       const { id, applicationId } = request.params as { id: string; applicationId: string }
-      return convertApplicationToMember(request, id, applicationId, request.body)
+      return convertApplicationToMember(request, id, applicationId)
     },
   )
   }

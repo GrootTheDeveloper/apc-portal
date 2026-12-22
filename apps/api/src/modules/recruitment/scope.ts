@@ -2,7 +2,8 @@ import { db } from '../../db/client.js'
 import type { InterviewAssessment, Prisma } from '../../db/generated/client.js'
 import { type AuthUser, departmentScope, hasRole } from '../auth/rbac.js'
 
-const PEOPLE_DEPARTMENT = 'nhan-su'
+/** Trưởng ban của ban này xem và phỏng vấn được đơn của mọi ban. */
+export const PEOPLE_DEPARTMENT = 'nhan-su'
 
 /**
  * Bộ lọc đơn mà người này được xem và xét (docs/02 mục 8.1): Ban Chủ nhiệm và trưởng ban Nhân sự là cả đợt (`{}`), trưởng

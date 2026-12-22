@@ -1,13 +1,17 @@
 import { createContext, useContext } from 'react'
 
+import type { ApiError } from '../lib/api'
 import type { Me } from '../lib/auth'
 
 export type AuthState = {
-  /** loading: đang hỏi /auth/me · guest: chưa đăng nhập · authenticated: có phiên hợp lệ · error: chưa hỏi được (mất mạng) */
+  /** loading: đang hỏi /auth/me · guest: chưa đăng nhập · authenticated: có phiên hợp lệ · error: chưa hỏi được (mất mạng, máy chủ đang thay bản mới) */
   status: 'loading' | 'guest' | 'authenticated' | 'error'
   user: Me | null
+  /** vì sao chưa hỏi được, khi `status` là error */
+  error: ApiError | undefined
   login: (username: string, password: string) => Promise<Me>
-  logout: () => Promise<void>
+  /** Kết thúc phiên; lỗi thì ném ra và vẫn còn đăng nhập. `leave` chạy sau khi API xong, trước khi quên người dùng. */
+  logout: (leave?: () => Promise<void> | void) => Promise<void>
   /** Hỏi lại /auth/me (sau khi đổi vai trò, kích hoạt…). */
   refresh: () => Promise<void>
   /** Đặt người dùng từ phản hồi API trả về Me (ví dụ /auth/activate). */

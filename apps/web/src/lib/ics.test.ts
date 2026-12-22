@@ -1,5 +1,6 @@
 import { expect, it } from 'vitest'
 
+import { fromVnDatetimeInput } from './format'
 import { icsText } from './ics'
 
 it('tệp lịch: giờ UTC, thoát dấu đặc biệt, bỏ nơi khi không có', () => {
@@ -17,4 +18,13 @@ it('tệp lịch: giờ UTC, thoát dấu đặc biệt, bỏ nơi khi không c�
   expect(lines).toContain('SUMMARY:Họp\\nban')
   expect(lines.filter((line) => line.startsWith('LOCATION:'))).toEqual(['LOCATION:P.502\\, cơ sở 1'])
   expect(lines.filter((line) => line === 'BEGIN:VEVENT')).toHaveLength(2)
+})
+
+it('buổi 19:00 ngày 25/12 ở Việt Nam ghi đúng 12:00 UTC; tải lại sau khi đổi giờ thì số bản lớn hơn', () => {
+  const event = { id: 'a', title: 'Workshop Git', startAt: fromVnDatetimeInput('2026-12-25T19:00'), endAt: fromVnDatetimeInput('2026-12-25T21:00'), location: null, url: 'https://apc.test/portal/events/a' }
+  const lines = (now: string) => icsText([event], new Date(now)).split('\r\n')
+  const first = lines('2026-12-22T00:00:00Z')
+  expect(first).toEqual(expect.arrayContaining(['DTSTART:20261225T120000Z', 'DTEND:20261225T140000Z', 'URL:https://apc.test/portal/events/a']))
+  const sequence = (all: string[]) => Number(all.find((line) => line.startsWith('SEQUENCE:'))!.slice(9))
+  expect(sequence(lines('2026-12-23T00:00:00Z'))).toBeGreaterThan(sequence(first))
 })

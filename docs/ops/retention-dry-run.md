@@ -14,7 +14,8 @@ Sau khi chạy, kiểm tra nhật ký có dòng `retention.dry_run` với `actor
 
 | Nhóm in ra | Khóa trong `metadata` | Hết hạn khi |
 | --- | --- | --- |
-| Hồ sơ không trúng tuyển hoặc đã rút | `unsuccessfulApplications` | 12 tháng sau khi đợt tuyển đóng |
+| Hồ sơ dự bị, không trúng tuyển hoặc đã rút | `unsuccessfulApplications` | 12 tháng sau khi đợt tuyển đóng |
+| Lời mời nộp đơn chưa dùng | `unusedInvites` | Khi lời mời hết hạn |
 | Câu trả lời của hồ sơ được chấp nhận | `acceptedApplications` | 12 tháng sau khi đợt tuyển đóng |
 | Đăng ký sự kiện của khách | `guestRegistrations` | 12 tháng sau khi sự kiện kết thúc |
 | Liên hệ của tài khoản ngừng hoạt động | `inactiveAccounts` | 12 tháng sau khi ngừng hoạt động |

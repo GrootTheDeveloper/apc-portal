@@ -9,16 +9,20 @@ type Band = { lead: string; mark: string; image: string; width: number; height: 
 // Lời mời cuối trang, mỗi trang một câu và một linh vật. Trang không có ở đây thì không có dải.
 const BANDS: Readonly<Record<string, Band>> = {
   '/about': { lead: 'Vào APC', mark: 'với tụi mình.', image: 'song_vay', width: 316, height: 420 },
+  '/people': { lead: 'Muốn có mặt', mark: 'ở trang này?', image: 'nang_comat', width: 318, height: 420 },
   '/events': { lead: 'Bạn muốn tham gia nhiều hơn?', mark: 'Gia nhập APC cùng tụi mình.', image: 'nang_ve', width: 406, height: 420 },
   '/news': { lead: 'Bạn muốn có tên', mark: 'trong bản tin của APC?', image: 'nang_thu', width: 293, height: 420 },
   '/projects': { lead: 'Tụi mình đang cần thêm', mark: 'bạn cùng góp sức nhé.', image: 'song_day', width: 274, height: 320 },
 }
 
-/** Nút vàng của dải: đợt đang mở thì nộp đơn luôn, không thì sang trang Gia nhập APC. */
+// Mọi bài trong /news dùng chung một câu.
+const NEWS_BAND: Band = { lead: 'Buổi sau có bạn tham gia cùng không?', mark: 'Mời bạn vào APC.', image: 'nang_ve', width: 406, height: 420 }
+
+/** Nút vàng của dải: đợt đang mở thì nộp đơn luôn, không có đợt thì ghi tên chờ nhắc. */
 function JoinButton({ round, className }: { round: OpenRound; className: string }) {
   return (
-    <Link to={round ? applyPath(round) : '/recruitment'} className={buttonClass('light', `!min-h-14 !bg-apc-gold !text-[18px] hover:!text-ink ${className}`)}>
-      {round ? 'Nộp đơn gia nhập APC' : round === null ? 'Xem đợt sau' : 'Gia nhập APC'}
+    <Link to={round ? applyPath(round) : round === null ? '/recruitment/remind' : '/recruitment'} className={buttonClass('light', `!min-h-14 !bg-apc-gold !text-[18px] hover:!text-ink ${className}`)}>
+      {round ? 'Nộp đơn gia nhập APC' : round === null ? 'Nhắc mình đợt sau' : 'Gia nhập APC'}
       <Icon name="arrow_forward" />
     </Link>
   )
@@ -28,7 +32,7 @@ const headingClass = 'font-display font-extrabold leading-[1.08] tracking-[-0.02
 const markClass = 'mt-[0.09em] inline-block rounded-[0.12em] bg-apc-gold px-[0.15em] pb-[0.05em] text-ink'
 
 /** Mảnh lửa của logo phóng to, chìm trong nền đỏ. */
-function Shard({ className }: { className: string }) {
+export function Shard({ className }: { className: string }) {
   return (
     <div aria-hidden className="absolute inset-0 overflow-hidden">
       <img alt="" loading="lazy" src="/assets/mascot/manh_do.webp" width={560} height={503} className={`pointer-events-none absolute max-w-none ${className}`} />
@@ -36,12 +40,16 @@ function Shard({ className }: { className: string }) {
   )
 }
 
-/** Dải mời vào CLB ở cuối trang công khai, linh vật đứng trên chân trang và nhô qua mép trên. */
+/** Dải mời của khung trang công khai, chọn theo đường dẫn. */
 export function JoinBand({ path, round }: { path: string; round: OpenRound }) {
-  const band = BANDS[path]
-  if (!band) return null
+  const band = BANDS[path] ?? (path.startsWith('/news/') ? NEWS_BAND : undefined)
+  return band ? <JoinStrip band={band} round={round} /> : null
+}
+
+/** Dải mời vào CLB ở cuối trang, linh vật đứng trên chân trang và nhô qua mép trên. */
+export function JoinStrip({ band, round }: { band: Band; round: OpenRound }) {
   return (
-    <aside aria-label="Gia nhập APC" className="relative mt-14 bg-apc-red text-paper">
+    <aside aria-label="Gia nhập APC" className="join-band relative mt-14 bg-apc-red text-paper">
       <Shard className="-right-10 -top-28 w-[480px] max-md:-right-16 max-md:-top-10 max-md:w-[290px]" />
       <div className="relative mx-auto max-w-container-max px-4 py-7 md:px-8 md:py-11 lg:pr-[270px]">
         <div className="flex flex-col items-start gap-5 lg:flex-row lg:items-center lg:justify-between lg:gap-8">

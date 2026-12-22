@@ -1,10 +1,12 @@
-import { useRef } from 'react'
+import { useRef, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
 
 import { AsyncState } from '../../../components/AsyncState'
+import { ConfirmDialog } from '../../../components/ConfirmDialog'
 import { useToast } from '../../../hooks/useToast'
 import { api } from '../../../lib/api'
 import { emptyEventForm, type EventFormValues, toEventPayload } from './eventForm'
+import { ProposalNote } from './EventDialogs'
 import { EventForm } from './EventMainForm'
 import type { AdminEvent } from './types'
 import { useEventDepartments } from './useEventDepartments'
@@ -19,6 +21,8 @@ export function AdminEventNewPage() {
   const { isBoard, managed, fullName, loading } = useEventDepartments()
   /** bản nháp đã tạo ở lần bấm trước mà bước công bố bị lỗi: bấm lại thì sửa bản đó, không tạo buổi thứ hai */
   const draftId = useRef<string | null>(null)
+  /** buổi mở cho sinh viên đang chờ trả lời câu hỏi về tờ trình; form vẫn ở trạng thái đang gửi tới khi gọi `finish` */
+  const [asking, setAsking] = useState<{ values: EventFormValues; finish: () => void } | null>(null)
 
   async function saveDraft(values: EventFormValues) {
     const body = toEventPayload(values)
@@ -27,6 +31,13 @@ export function AdminEventNewPage() {
       : await api<AdminEvent>('/admin/events', { body })
     draftId.current = saved.id
     return saved
+  }
+
+  async function publish(values: EventFormValues) {
+    const { id } = await saveDraft(values)
+    const published = await api<AdminEvent>(`/admin/events/${id}/publish`, { method: 'POST' })
+    // Trang danh sách mở hộp "Sự kiện đã lên lịch" cho buổi này.
+    navigate('/admin/events', { state: { published } })
   }
 
   if (loading) return <AsyncState loading skeleton="record" empty={false}>{null}</AsyncState>
@@ -53,12 +64,8 @@ export function AdminEventNewPage() {
                 label: 'Công bố ngay',
                 icon: 'campaign',
                 variant: 'primary',
-                run: async () => {
-                  const { id } = await saveDraft(values)
-                  const published = await api<AdminEvent>(`/admin/events/${id}/publish`, { method: 'POST' })
-                  // Trang danh sách mở hộp "Sự kiện đã lên lịch" cho buổi này.
-                  navigate('/admin/events', { state: { published } })
-                },
+                // Buổi vừa tạo thì chưa thể có tờ trình được duyệt.
+                run: () => (values.audience === 'PUBLIC' ? new Promise<void>((finish) => setAsking({ values, finish })) : publish(values)),
               }
             : {
                 key: 'request',
@@ -73,6 +80,18 @@ export function AdminEventNewPage() {
                 },
               },
         ]}
+      />
+      <ConfirmDialog
+        open={asking !== null}
+        title={`Công bố ${asking?.values.title.trim() ?? 'buổi này'}?`}
+        description={<ProposalNote event={{ audience: 'PUBLIC' }} />}
+        confirmLabel="Công bố"
+        reason="none"
+        onConfirm={() => publish(asking!.values)}
+        onClose={() => {
+          asking?.finish()
+          setAsking(null)
+        }}
       />
     </main>
   )

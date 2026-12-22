@@ -3,7 +3,9 @@ import { type FormEvent, type ReactNode, useEffect, useRef, useState } from 'rea
 import { ApiError } from '../lib/api'
 import { fieldErrors } from '../lib/formErrors'
 import { Button } from './Button'
+import { FieldError } from './FieldError'
 import { inputClass, labelClass } from './formClass'
+import { Icon } from './Icon'
 
 export type ConfirmValues = { reason: string; incidentId?: string }
 
@@ -17,12 +19,18 @@ type ConfirmDialogProps = {
   cancelLabel?: string
   /** việc khó gỡ: nút xác nhận viền đỏ, trình đọc màn hình đọc hộp như một cảnh báo */
   danger?: boolean
+  /** hộp của khách: nút đỏ đặc là giữ nguyên, việc khó gỡ nằm dưới; điện thoại thì hộp trồi từ đáy màn */
+  keep?: boolean
+  /** icon của nút xác nhận, chỉ dùng kèm `keep` */
+  confirmIcon?: string
   /** lối ra thứ ba, vd "Bỏ đi" cạnh "Lưu nháp" */
   other?: { label: string; onClick: () => void } | undefined
   /** lý do: bắt buộc (mặc định), không bắt buộc, hoặc không hỏi */
   reason?: 'required' | 'optional' | 'none'
   /** nhãn ô lý do khi cần hỏi cụ thể hơn (mặc định "Lý do") */
   reasonLabel?: string
+  /** lý do điền sẵn cho việc hay gặp, người dùng sửa được */
+  defaultReason?: string
   /** mã sự cố INC-YYYYMMDD-NN cho quyền INCIDENT */
   incident?: 'required' | 'optional'
   onConfirm: (values: ConfirmValues) => Promise<void>
@@ -36,12 +44,12 @@ type ConfirmDialogProps = {
  * `onConfirm` xong không lỗi thì hộp tự đóng và gọi `onClose`, nơi dùng không phải tự đóng.
  * KHÔNG đặt bên trong một <form> khác: trình duyệt bỏ form lồng nhau nên nút xác nhận sẽ không gửi gì.
  * Lỗi API (422 theo ô, 403) hiện ngay trong hộp, giữ nguyên dữ liệu đã nhập. 409 (dữ liệu đã đổi, STATE-09) thì
- * khóa nút xác nhận và hiện nút "Tải lại" (`onReload`). Mỗi lần mở hộp, lý do và lỗi cũ được xóa.
+ * khóa nút xác nhận và hiện nút "Tải lại" (`onReload`). Đang gửi thì Esc không đóng hộp, vì việc đã chạy và không dừng được. Mỗi lần mở hộp, lý do và lỗi cũ được xóa.
  */
 export function ConfirmDialog(props: ConfirmDialogProps) {
-  const { open, title, description, confirmLabel, cancelLabel = 'Quay lại', danger = false, other, reason = 'required', reasonLabel = 'Lý do', incident, onConfirm, onClose, onReload } = props
+  const { open, title, description, confirmLabel, cancelLabel = 'Quay lại', danger = false, keep = false, confirmIcon, other, reason = 'required', reasonLabel = 'Lý do', defaultReason = '', incident, onConfirm, onClose, onReload } = props
   const ref = useRef<HTMLDialogElement>(null)
-  const [values, setValues] = useState<ConfirmValues>({ reason: '' })
+  const [values, setValues] = useState<ConfirmValues>({ reason: defaultReason })
   const [pending, setPending] = useState(false)
   const [error, setError] = useState<{ message: string; fields: Record<string, string[]>; stale: boolean } | null>(null)
   // Sự kiện `close` của trình duyệt tới trễ một nhịp. Tự đóng thì báo nơi dùng ngay và bỏ qua sự kiện đó, nếu không nó sẽ
@@ -64,15 +72,16 @@ export function ConfirmDialog(props: ConfirmDialogProps) {
     if (!dialog) return
     if (open && !dialog.open) {
       // Mở lại sau khi bấm Quay lại: không giữ lý do, mã sự cố và lỗi của lần trước.
-      setValues({ reason: '' })
+      setValues({ reason: defaultReason })
       setError(null)
       dialog.showModal()
     }
     if (!open) closeDialog()
-  }, [open])
+  }, [open, defaultReason])
 
   async function handleSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault()
+    if (pending) return
     setPending(true)
     setError(null)
     try {
@@ -101,21 +110,24 @@ export function ConfirmDialog(props: ConfirmDialogProps) {
   return (
     <dialog
       ref={ref}
-      role={danger ? 'alertdialog' : undefined}
+      role={danger || keep ? 'alertdialog' : undefined}
       aria-label={title}
       onClose={() => {
         if (ownCloses.current > 0) ownCloses.current -= 1
+        // Đang gửi mà trình duyệt tự đóng hộp (Esc hai lần, cử chỉ Lùi): mở lại, để người dùng không tưởng là đã hủy được.
+        else if (pending) ref.current?.showModal()
         else onClose()
       }}
+      onCancel={(event) => pending && event.preventDefault()}
       onKeyDown={(event) => {
         if (event.key !== 'Escape' || event.nativeEvent.isComposing) return
         event.preventDefault()
-        dismiss()
+        if (!pending) dismiss()
       }}
-      className="confirm-dialog w-[min(560px,calc(100vw-32px))] rounded-[14px] bg-paper p-0 text-ink backdrop:bg-ink/60"
+      className={`confirm-dialog rounded-[14px] bg-paper p-0 text-ink backdrop:bg-ink/60 ${keep ? 'confirm-sheet w-[min(440px,calc(100vw-32px))]' : 'w-[min(560px,calc(100vw-32px))]'}`}
     >
       <form method="dialog" onSubmit={handleSubmit} noValidate className="flex flex-col gap-4 p-5">
-        <h2 className="font-display text-[24px] font-bold leading-tight">{title}</h2>
+        <h2 className={`text-balance font-display ${keep ? 'text-[29px] font-extrabold leading-[1.05]' : 'text-[24px] font-bold leading-tight'}`}>{title}</h2>
         <div className="text-[16px] leading-normal">{description}</div>
 
         {incident && (
@@ -129,11 +141,7 @@ export function ConfirmDialog(props: ConfirmDialogProps) {
               aria-invalid={!!fields.incidentId}
               required={incident === 'required'}
             />
-            {fields.incidentId?.map((message) => (
-              <span key={message} className="font-body text-[15px] text-apc-red">
-                {message}
-              </span>
-            ))}
+            <FieldError messages={fields.incidentId} />
           </label>
         )}
 
@@ -148,11 +156,7 @@ export function ConfirmDialog(props: ConfirmDialogProps) {
               aria-invalid={!!fields.reason}
               required={reason === 'required'}
             />
-            {fields.reason?.map((message) => (
-              <span key={message} className="font-body text-[15px] text-apc-red">
-                {message}
-              </span>
-            ))}
+            <FieldError messages={fields.reason} />
           </label>
         )}
 
@@ -176,25 +180,37 @@ export function ConfirmDialog(props: ConfirmDialogProps) {
           </div>
         )}
 
-        <div className="flex flex-wrap justify-end gap-2">
-          {other && (
-            <Button type="button" variant="text" onClick={other.onClick} disabled={pending}>
-              {other.label}
+        {keep ? (
+          <div className="grid gap-3">
+            <Button type="button" onClick={dismiss} disabled={pending}>
+              {cancelLabel}
             </Button>
-          )}
-          {/* Nút xám thì nói vì sao. */}
-          {reason === 'required' && values.reason.trim() === '' && <p className="mr-auto self-center text-[15px] text-muted max-sm:w-full">Bạn điền lý do để tiếp tục nhé.</p>}
-          <Button type="button" variant="outline" onClick={dismiss} disabled={pending}>
-            {cancelLabel}
-          </Button>
-          <Button
-            type="submit"
-            variant={danger ? 'danger' : 'primary'}
-            disabled={pending || !!error?.stale || (reason === 'required' && values.reason.trim().length === 0)}
-          >
-            {pending ? 'Đang xử lý…' : confirmLabel}
-          </Button>
-        </div>
+            <Button type="submit" variant="danger" disabled={pending || !!error?.stale}>
+              {confirmIcon && <Icon name={confirmIcon} />}
+              {pending ? 'Đang xử lý…' : confirmLabel}
+            </Button>
+          </div>
+        ) : (
+          <div className="flex flex-wrap justify-end gap-2">
+            {other && (
+              <Button type="button" variant="text" onClick={other.onClick} disabled={pending}>
+                {other.label}
+              </Button>
+            )}
+            {/* Nút xám thì nói vì sao. */}
+            {reason === 'required' && values.reason.trim() === '' && <p className="mr-auto self-center text-[15px] text-muted max-sm:w-full">Bạn điền lý do để tiếp tục nhé.</p>}
+            <Button type="button" variant="outline" onClick={dismiss} disabled={pending}>
+              {cancelLabel}
+            </Button>
+            <Button
+              type="submit"
+              variant={danger ? 'danger' : 'primary'}
+              disabled={pending || !!error?.stale || (reason === 'required' && values.reason.trim().length === 0)}
+            >
+              {pending ? 'Đang xử lý…' : confirmLabel}
+            </Button>
+          </div>
+        )}
       </form>
     </dialog>
   )

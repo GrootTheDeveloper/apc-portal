@@ -5,6 +5,7 @@ import { afterAll, beforeAll, describe, expect, it } from 'vitest'
 import { buildApp } from '../../app.js'
 import { loadConfig } from '../../config.js'
 import { db } from '../../db/client.js'
+import { schoolYearOf, schoolYearRange } from '../../lib/clubYear.js'
 import { hashPassword } from '../../lib/password.js'
 import { SESSION_COOKIE } from '../auth/session.js'
 import { passTwoFactor } from '../../../test/twoFactor.js'
@@ -126,56 +127,133 @@ afterAll(async () => {
   await db.auditLog.deleteMany({ where: { targetId: { in: ids } } })
   await db.session.deleteMany({ where: { userId: { in: ids } } })
   await db.userRole.deleteMany({ where: { userId: { in: ids } } })
+  await db.memberStatusChange.deleteMany({ where: { userId: { in: ids } } })
   await db.user.deleteMany({ where: { id: { in: ids } } })
   await db.department.deleteMany({ where: { id: { in: departmentIds } } })
   await app.close()
 })
 
 describe('T5: Quản lý thành viên (FLOW-13, RP-08, QĐ-3, QĐ-8)', () => {
-  describe('GET /admin/members', () => {
+  describe('POST /admin/members/search', () => {
+    const search = (token: string, payload: Record<string, unknown> = {}) => call('POST', '/admin/members/search', token, { pageSize: 100, ...payload })
+    const ids = (response: Awaited<ReturnType<typeof call>>) => response.json().items.map((item: any) => item.id)
+
     it('từ chối khi chưa đăng nhập (401) hoặc là thành viên thường (403)', async () => {
-      const unauth = await call('GET', '/admin/members', '')
-      expect(unauth.statusCode).toBe(401)
-
-      const forbidden = await call('GET', '/admin/members', tokens.memberA)
-      expect(forbidden.statusCode).toBe(403)
+      expect((await search('')).statusCode).toBe(401)
+      expect((await search(tokens.memberA)).statusCode).toBe(403)
     })
 
-    it('BOARD xem được thành viên ở tất cả các ban', async () => {
-      const res = await call('GET', `/admin/members?q=${tag}&pageSize=100`, tokens.board)
+    it('BOARD thấy mọi ban; dòng không kèm email, số Zalo', async () => {
+      const res = await search(tokens.board, { q: tag })
       expect(res.statusCode).toBe(200)
-      const data = res.json()
-      expect(data).toHaveProperty('items')
-      expect(data).toHaveProperty('total')
-      const ids = data.items.map((i: any) => i.id)
-      expect(ids).toContain(memberAUser.id)
-      expect(ids).toContain(memberBUser.id)
+      expect(ids(res)).toEqual(expect.arrayContaining([memberAUser.id, memberBUser.id]))
+      const row = res.json().items.find((item: any) => item.id === memberAUser.id)
       // Đổi ban nhiều người ngay từ danh sách cần `updatedAt` của từng dòng (STATE-09).
-      const row = data.items.find((i: any) => i.id === memberAUser.id)
       expect(row.updatedAt).toBe((await db.user.findUniqueOrThrow({ where: { id: memberAUser.id } })).updatedAt.toISOString())
+      expect(row).toMatchObject({ className: null, attendance: null })
+      expect(row).not.toHaveProperty('email')
+      expect(row).not.toHaveProperty('phoneNumber')
     })
 
-    it('manager.a chỉ thấy thành viên Ban A, không thấy thành viên Ban B', async () => {
-      const res = await call('GET', '/admin/members', tokens.managerA)
-      expect(res.statusCode).toBe(200)
-      const data = res.json()
-      const ids = data.items.map((i: any) => i.id)
-      expect(ids).toContain(memberAUser.id)
-      expect(ids).not.toContain(memberBUser.id)
+    it('trưởng ban A chỉ thấy Ban A, kể cả khi lọc theo Ban B', async () => {
+      const response = await search(tokens.managerA)
+      const mine = ids(response)
+      expect(mine).toContain(memberAUser.id)
+      expect(mine).not.toContain(memberBUser.id)
+      // Email đăng nhập không nằm trong danh sách.
+      expect(response.body).not.toContain('@')
+      expect(ids(await search(tokens.managerA, { departmentId: deptB.id }))).toEqual([])
     })
 
-    it('tìm kiếm và lọc theo trạng thái hoạt động', async () => {
-      const searchRes = await call('GET', `/admin/members?q=mem-a`, tokens.board)
-      expect(searchRes.statusCode).toBe(200)
-      const data = searchRes.json()
-      expect(data.items.some((i: any) => i.id === memberAUser.id)).toBe(true)
-      expect(data.items.some((i: any) => i.id === memberBUser.id)).toBe(false)
+    it('tìm theo tên, MSSV; không tìm theo email; bộ lọc sai kiểu trả 422', async () => {
+      const found = ids(await search(tokens.board, { q: `sv-mem-a-${tag}` }))
+      expect(found).toEqual([memberAUser.id])
+      expect((await search(tokens.board, { q: `mem-a-${tag}@test.local` })).json().total).toBe(0)
+      expect((await search(tokens.board, { status: 'SAI' })).statusCode).toBe(422)
     })
 
-    it('không tìm theo email (OPS-11)', async () => {
-      const res = await call('GET', `/admin/members?q=${encodeURIComponent(`mem-a-${tag}@test.local`)}`, tokens.board)
-      expect(res.statusCode).toBe(200)
-      expect(res.json().total).toBe(0)
+    it('người đã rời và cựu thành viên không nằm trong danh sách, trừ khi lọc Đã rời', async () => {
+      const left = await createUser('da-roi', undefined, deptA.id)
+      await db.user.update({ where: { id: left.id }, data: { memberStatus: 'LEFT' } })
+      const alumni = await createUser('cuu', undefined, deptA.id)
+      await db.user.update({ where: { id: alumni.id }, data: { memberStatus: 'ALUMNI' } })
+      const inside = ids(await search(tokens.board, { q: tag }))
+      expect(inside).not.toContain(left.id)
+      expect(inside).not.toContain(alumni.id)
+      expect(ids(await search(tokens.board, { q: tag, status: 'LEFT' }))).toEqual([left.id])
+    })
+  })
+
+  describe('có mặt và cần hỏi thăm', () => {
+    const DAY = 86_400_000
+    const events: string[] = []
+
+    /** Một buổi đã qua `daysAgo` ngày của Ban A, kèm điểm danh của `userId`. */
+    async function attend(userId: string, daysAgo: number, attendanceStatus: 'PRESENT' | 'ABSENT' | 'EXCUSED' | 'NOT_MARKED', finalized = true) {
+      const startAt = new Date(Date.now() - daysAgo * DAY)
+      const event = await db.event.create({
+        data: {
+          title: `Buổi ${daysAgo}-${tag}`,
+          onlineUrl: 'https://example.com/buoi',
+          description: '',
+          eventType: 'Workshop',
+          slug: `buoi-${randomUUID()}`,
+          startAt,
+          endAt: new Date(startAt.getTime() + 3_600_000),
+          status: 'ENDED',
+          departmentId: deptA.id,
+          createdById: boardUser.id,
+          attendanceFinalizedAt: finalized ? new Date() : null,
+          registrations: { create: { userId, registrationCode: randomUUID(), attendanceStatus } },
+        },
+      })
+      events.push(event.id)
+    }
+
+    afterAll(async () => {
+      await db.eventRegistration.deleteMany({ where: { eventId: { in: events } } })
+      await db.event.deleteMany({ where: { id: { in: events } } })
+      await db.memberFollowUp.deleteMany({ where: { createdById: boardUser.id } })
+    })
+
+    it('chỉ tính buổi đã chốt của năm học đang xem, bỏ vắng có phép và vắng trong lúc tạm nghỉ', async () => {
+      const target = await createUser('co-mat', undefined, deptA.id)
+      // Buổi rơi vào hai năm học khi test chạy đầu tháng 9 nên cộng cả hai.
+      await attend(target.id, 1, 'PRESENT')
+      await attend(target.id, 2, 'ABSENT')
+      await attend(target.id, 3, 'EXCUSED')
+      await attend(target.id, 4, 'PRESENT', false)
+      await attend(target.id, 8, 'ABSENT')
+      const change = { userId: target.id, createdById: boardUser.id }
+      await db.memberStatusChange.create({ data: { ...change, action: 'PAUSE', effectiveAt: new Date(Date.now() - 9 * DAY), appliedAt: new Date() } })
+      await db.memberStatusChange.create({ data: { ...change, action: 'RESUME', effectiveAt: new Date(Date.now() - 7 * DAY), appliedAt: new Date() } })
+
+      const year = schoolYearOf(new Date())
+      const of = async (value: number) => (await call('POST', '/admin/members/search', tokens.board, { q: `SV-co-mat-${tag}`, year: value })).json().items[0].attendance
+      const [now, before] = [await of(year), await of(year - 1)]
+      expect({ present: (now?.present ?? 0) + (before?.present ?? 0), held: (now?.held ?? 0) + (before?.held ?? 0) }).toEqual({ present: 1, held: 2 })
+      expect(await of(year - 5)).toBeNull()
+    })
+
+    it('vắng 3 buổi gần nhất thì cần hỏi thăm; hỏi xong thì thôi; trưởng ban chỉ đếm ban mình', async () => {
+      const start = schoolYearRange(schoolYearOf(new Date())).from.getTime()
+      const quiet = await createUser('vang-ba', undefined, deptA.id)
+      const count = async (token: string) => (await call('GET', '/admin/members/counts', token)).json()
+      const before = await count(tokens.managerA)
+      const otherBefore = await count(tokens.managerB)
+      // Giờ thay cho ngày để ba buổi luôn nằm trong năm học hiện tại.
+      const hours = Math.min(1, (Date.now() - start) / DAY / 10)
+      for (const n of [1, 2, 3]) await attend(quiet.id, n * hours, 'ABSENT')
+
+      const after = await count(tokens.managerA)
+      expect(after).toEqual({ inside: before.inside, followUp: before.followUp + 1 })
+      expect(await count(tokens.managerB)).toEqual(otherBefore)
+      const followUp = await call('POST', '/admin/members/search', tokens.board, { q: tag, followUp: true })
+      expect(followUp.json().items.map((item: any) => item.id)).toEqual([quiet.id])
+
+      await db.memberFollowUp.create({ data: { userId: quiet.id, source: 'ABSENCE', createdById: boardUser.id, closedAt: new Date() } })
+      expect((await count(tokens.managerA)).followUp).toBe(before.followUp)
+      expect((await call('GET', '/admin/members/counts', tokens.memberA)).statusCode).toBe(403)
     })
   })
 
@@ -273,7 +351,47 @@ describe('T5: Quản lý thành viên (FLOW-13, RP-08, QĐ-3, QĐ-8)', () => {
         reason: 'Đổi trùng MSSV',
       })
       expect(res.statusCode).toBe(409)
-      expect(res.json()).toMatchObject({ field: 'studentId', message: 'Mã số sinh viên đã tồn tại.' })
+      expect(res.json()).toMatchObject({ field: 'studentId', message: 'MSSV này đã có trong CLB.' })
+    })
+
+    it('sửa hồ sơ: lưu đủ ô, số Zalo về 10 số; nhật ký chỉ ghi tên ô', async () => {
+      const target = await createUser('sua-ho-so', undefined, deptA.id)
+      const res = await patch(target.id, tokens.board, {
+        fullName: ' Hồ Gia Long ',
+        faculty: 'Công nghệ',
+        major: '',
+        className: 'SE22B',
+        cohort: 'Khóa 1',
+        phoneNumber: '+84 900 000 150',
+        mentorId: memberAUser.id,
+        reason: 'Cập nhật theo thẻ sinh viên',
+      })
+      expect(res.statusCode).toBe(200)
+      expect(await db.user.findUnique({ where: { id: target.id } })).toMatchObject({
+        fullName: 'Hồ Gia Long',
+        faculty: 'Công nghệ',
+        major: null,
+        className: 'SE22B',
+        cohort: 'Khóa 1',
+        phoneNumber: '0900000150',
+        mentorId: memberAUser.id,
+        studentId: `SV-sua-ho-so-${tag}`,
+        departmentId: deptA.id,
+      })
+      const log = await db.auditLog.findFirstOrThrow({ where: { targetId: target.id, action: 'member.update_managed_data' } })
+      expect(log.metadata).toEqual({ changedFields: ['fullName', 'className', 'cohort', 'faculty', 'phoneNumber', 'mentorId'] })
+      const detail = await call('GET', `/admin/members/${target.id}`, tokens.board)
+      expect(detail.json().profile).toMatchObject({ className: 'SE22B', mentor: { id: memberAUser.id } })
+    })
+
+    it('số Zalo sai, tự kèm chính mình hoặc người kèm đã rời thì báo đúng ô (422)', async () => {
+      const gone = await createUser('kem-da-roi', undefined, deptA.id)
+      await db.user.update({ where: { id: gone.id }, data: { memberStatus: 'LEFT' } })
+      for (const [field, value] of [['phoneNumber', '12345'], ['mentorId', memberAUser.id], ['mentorId', gone.id], ['fullName', '']] as const) {
+        const res = await patch(memberAUser.id, tokens.board, { [field]: value, reason: 'Thử giá trị sai' })
+        expect(res.statusCode).toBe(422)
+        expect(res.json().issues[0].path).toEqual([field])
+      }
     })
 
     it('đổi ban: không chuyển vào ban ARCHIVED (409)', async () => {
@@ -322,6 +440,7 @@ describe('T5: Quản lý thành viên (FLOW-13, RP-08, QĐ-3, QĐ-8)', () => {
       const pausedUser = await db.user.findUnique({ where: { id: target.id }, select: { memberStatus: true, status: true } })
       expect(pausedUser?.memberStatus).toBe('PAUSED')
       expect(pausedUser?.status).toBe('ACTIVE')
+      expect(await db.memberStatusChange.findFirst({ where: { userId: target.id } })).toMatchObject({ action: 'PAUSE', appliedAt: expect.any(Date) })
 
       // Tài khoản vẫn đăng nhập được
       const checkAuth = await call('GET', '/auth/me', tokenTarget)
@@ -333,6 +452,15 @@ describe('T5: Quản lý thành viên (FLOW-13, RP-08, QĐ-3, QĐ-8)', () => {
         reason: 'Quay lại hoạt động',
       })
       expect(activeRes.statusCode).toBe(200)
+    })
+
+    it('sửa MSSV của cựu thành viên được, trạng thái giữ nguyên; đổi trạng thái thì 409', async () => {
+      const target = await createUser('alumni-test', undefined, deptA.id)
+      await db.user.update({ where: { id: target.id }, data: { memberStatus: 'ALUMNI' } })
+      const studentId = `CUU-${tag}`.toUpperCase()
+      expect((await patch(target.id, tokens.board, { studentId, reason: 'Gõ nhầm MSSV' })).statusCode).toBe(200)
+      expect(await db.user.findUniqueOrThrow({ where: { id: target.id } })).toMatchObject({ studentId, memberStatus: 'ALUMNI' })
+      expect((await patch(target.id, tokens.board, { memberStatus: 'ACTIVE', reason: 'Quay lại' })).statusCode).toBe(409)
     })
 
     it('bước chuyển sai (LEFT → ACTIVE) trả 409', async () => {

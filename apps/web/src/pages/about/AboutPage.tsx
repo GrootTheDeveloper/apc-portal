@@ -3,7 +3,7 @@ import { Link, useLocation } from 'react-router-dom'
 import { AsyncState } from '../../components/AsyncState'
 import { buttonClass } from '../../components/buttonClass'
 import { Seo } from '../../components/Seo'
-import { useApi } from '../../hooks/useApi'
+import { useSiteContext } from '../../layouts/siteData'
 import { AboutHero } from './sections/AboutHero'
 import { ContactSection } from './sections/ContactSection'
 import { DepartmentsSection } from './sections/DepartmentsSection'
@@ -15,7 +15,7 @@ import type { AboutData } from './types'
 export function AboutPage() {
   const { state } = useLocation()
   const preview = state?.preview as Partial<AboutData> | undefined
-  const about = useApi<AboutData>('/public/about')
+  const { about } = useSiteContext()
   const data = preview ? { departments: [], memberCount: 0, ...about.data, ...preview } : about.data
 
   return (

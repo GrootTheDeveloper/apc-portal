@@ -4,7 +4,7 @@
 // từ lúc chạy. Muốn chạy test e2e trên cùng database thì chạy lại `db:seed`.
 // Đăng nhập: board, techadmin, minh.anh (trưởng ban Truyền thông), gia.long (Chuyên môn), ngoc.vy (Sự kiện),
 // thao.nguyen (Nhân sự), gia.minh (thành viên), khanh.van (mới vào hôm nay), cuu.tv (cựu thành viên); mật khẩu
-// SEED_PASSWORD. Hai tài khoản đầu có mã 2 lớp SEED_TOTP_SECRET.
+// SEED_PASSWORD. board, techadmin và hai Phó Chủ nhiệm (thu.ha, nhat.quang) có mã 2 lớp SEED_TOTP_SECRET.
 import { randomUUID } from 'node:crypto'
 import { readFile } from 'node:fs/promises'
 import path from 'node:path'
@@ -32,6 +32,17 @@ const seedTotpSecret = (process.env.SEED_TOTP_SECRET ?? '').toUpperCase()
 if (!seedPassword || !seedTotpSecret) {
   console.error('Thiếu SEED_PASSWORD hoặc SEED_TOTP_SECRET.')
   process.exit(1)
+}
+
+/** Tệp này xóa dữ liệu, nên chỉ chạy trên database ở máy mình và chưa có người dùng thật. */
+async function assertDemoDatabase() {
+  const url = new URL(process.env.DATABASE_URL ?? 'postgresql://khong-co')
+  const name = url.pathname.slice(1)
+  if (process.env.ALLOW_SEED_DEMO === name && name) return
+  const hint = `Chắc chắn muốn xóa dữ liệu ở đây thì đặt ALLOW_SEED_DEMO=${name}.`
+  if (!['localhost', '127.0.0.1', '[::1]'].includes(url.hostname)) throw new Error(`Database "${name}" ở ${url.hostname}, không phải máy này. ${hint}`)
+  const real = await db.user.count({ where: { NOT: [{ email: { endsWith: '@example.com' } }, { email: { endsWith: '@test.local' } }] } })
+  if (real > 0) throw new Error(`Database "${name}" có ${real} tài khoản không phải dữ liệu mẫu. ${hint}`)
 }
 
 // ─── Thời gian ───────────────────────────────────────────────────────────────
@@ -327,13 +338,14 @@ async function seedPeople() {
   for (const [index, person] of PEOPLE.entries()) {
     const isNew = person.username === 'khanh.van'
     const pending = person.username === 'quynh.nhu'
-    const privileged = person.username === 'board' || person.username === 'techadmin'
+    const locked = person.username === 'gia.huy'
+    const privileged = person.username === 'techadmin' || (!!person.position && person.position !== 'DEPARTMENT_HEAD')
     const joinedAt = isNew ? ago(3 * HOUR) : person.k === 5 ? inYear(YEAR, 10, 8 + (index % 5)) : inYear(person.k < 3 ? YEAR - 2 : YEAR - 1, 10, 10 + (index % 5))
     const [faculty, major] = MAJOR[person.className.slice(0, 2)]!
     const fields = {
       fullName: person.name,
       passwordHash,
-      status: pending ? ('PENDING_ACTIVATION' as const) : ('ACTIVE' as const),
+      status: pending ? ('PENDING_ACTIVATION' as const) : locked ? ('LOCKED' as const) : ('ACTIVE' as const),
       mustChangePassword: pending,
       isTemporaryPassword: pending,
       temporaryPasswordExpiresAt: pending ? later(new Date(now), 2 * DAY) : null,
@@ -356,6 +368,7 @@ async function seedPeople() {
     }
     id[person.username] = (await db.user.upsert({ where: { username: person.username }, update: fields, create: { ...fields, username: person.username, email: mail(person.username) } })).id
   }
+  await db.user.update({ where: { id: u('gia.huy') }, data: { lockedAt: ago(13 * DAY), lockReason: 'Bạn ấy báo mất điện thoại', lockedById: u('board') } })
   await db.user.update({ where: { id: u('gia.minh') }, data: { mentorId: u('khanh.linh') } })
   await db.user.update({ where: { id: u('khanh.van') }, data: { mentorId: u('mai.chi'), onboarding: { steps: [] } } })
 
@@ -390,8 +403,7 @@ async function seedPeople() {
       ...PEOPLE.filter((person) => person.position).map((person) =>
         person.position === 'DEPARTMENT_HEAD'
           ? { userId: u(person.username), role: 'DEPARTMENT_MANAGER' as const, departmentId: dept[person.dept], position: null, status: 'ACTIVE' as const }
-          : // Hai Phó Chủ nhiệm chưa bật xác minh 2 bước nên vai còn chờ.
-            { userId: u(person.username), role: 'BOARD' as const, position: person.position ?? null, departmentId: null, status: person.username === 'board' ? ('ACTIVE' as const) : ('PENDING' as const) },
+          : { userId: u(person.username), role: 'BOARD' as const, position: person.position ?? null, departmentId: null, status: 'ACTIVE' as const },
       ),
       { userId: u('techadmin'), role: 'TECH_ADMIN' as const, position: null, departmentId: null, status: 'ACTIVE' as const },
     ].map((role) => ({ ...role, startsAt, expiresAt: TERM_END, reason: 'Đầu nhiệm kỳ', grantedById: role.userId === board ? null : board })),
@@ -460,6 +472,11 @@ type DemoEvent = {
   /** Lấp thêm khách cho đủ tổng số lượt. */
   total?: number
   absent?: (string | GuestKey)[]
+  excused?: string[]
+  /** Chưa điểm danh, chỉ dùng cho buổi chưa chốt. */
+  unmarked?: string[]
+  /** Đã giữ chỗ rồi hủy, không tính vào `total`. */
+  cancelled?: GuestKey[]
   /** Mấy khách lấp chỗ ở cuối danh sách không tới. */
   crowdAbsent?: number
   /** Số câu trả lời khảo sát, từ 5 xuống 1 điểm. */
@@ -492,7 +509,7 @@ function eventList(rulesFileId: string): DemoEvent[] {
       },
     },
     {
-      key: 'workshop-git', title: 'Workshop Git cho người mới', type: 'Workshop', dept: 'su-kien', start: at(3, 19), place: 'Phòng 502', total: 28, members: [...gitFirst, ...some(9, [...gitFirst, 'minh.anh']), 'minh.anh'], guests: ['hoaiAn', 'chau', 'phuoc', 'tung'],
+      key: 'workshop-git', title: 'Workshop Git cho người mới', type: 'Workshop', dept: 'su-kien', start: at(3, 19), place: 'Phòng 502', total: 28, members: [...gitFirst, ...some(9, [...gitFirst, 'minh.anh']), 'minh.anh'], guests: ['hoaiAn', 'chau', 'phuoc', 'tung'], cancelled: ['minhThu', 'phat'],
       data: {
         description: 'Từ commit đầu tiên tới lúc mở pull request.\n\nMột bạn đứng lớp, hai bạn đi quanh phòng. Kẹt đâu gọi đó.',
         summary: 'Từ commit đầu tiên tới lúc mở pull request.',
@@ -518,15 +535,18 @@ function eventList(rulesFileId: string): DemoEvent[] {
       key: 'contest-2', title: 'APC Contest 2', type: 'Cuộc thi', dept: 'su-kien', start: inYear(YEAR, 4, 17, 13), hours: 3, place: 'Phòng máy 501', total: 3, guests: ['khoi', 'ky', 'hoaiAn'],
       data: { description: 'Thi cá nhân. Sơ loại online, chung kết tại trường. Máy chấm từng phần, làm tới đâu ăn điểm tới đó.', summary: 'Thi cá nhân, máy chấm từng phần.', qualifierStartAt: inYear(YEAR, 3, 27, 13), qualifierEndAt: inYear(YEAR, 3, 27, 16), registrationClosesAt: endOfVnDay(inYear(YEAR, 3, 15)), rulesFileId, guestCertificate: true },
     },
+    { key: 'giai-de', title: 'Đêm giải đề theo cặp', type: 'Training', dept: 'chuyen-mon', start: at(12, 18, 30), place: 'Phòng 402', total: 12, members: some(8, ['minh.anh']), guests: ['khoi', 'dat'], data: { description: 'Hai người một máy, đổi tay gõ sau mỗi bài.', summary: 'Hai người một máy, đổi tay gõ sau mỗi bài.', capacity: 12 } },
+    { key: 'tham-quan', title: 'Tham quan văn phòng Dữ liệu Xanh', type: 'Giao lưu', dept: 'nhan-su', start: at(14, 9), hours: 3, place: 'Công ty Dữ liệu Xanh', total: 14, members: some(9, ['minh.anh']), guests: ['chau'], data: { description: 'Đi xem một nhóm dữ liệu làm việc thật. Danh sách chốt sớm để công ty làm thẻ vào cửa.', summary: 'Xem một nhóm dữ liệu làm việc thật.', capacity: 20, registrationClosesAt: ago(DAY) } },
+    { key: 'kiem-thu', title: 'Tech talk: Nghề kiểm thử', type: 'Tech Talk', dept: 'su-kien', start: at(16, 18, 30), place: 'Phòng 502', total: 6, members: some(3, ['minh.anh']), guests: ['hoaiAn', 'vinh'], data: { description: 'Tìm lỗi cũng là một nghề, và vui.', summary: 'Tìm lỗi cũng là một nghề.', capacity: 40, postponedAt: ago(5 * HOUR), postponeReason: 'Phòng 502 sửa máy lạnh, tụi mình báo ngày mới sau.', noticeAt: ago(5 * HOUR) } },
     { key: 'hoi-xuan', title: 'Hội xuân', type: 'Giao lưu', dept: 'su-kien', start: at(30, 8), hours: 6, place: 'Sân trường', data: { status: 'DRAFT', description: 'Gian hàng đoán kết quả đoạn code, nhận lì xì.', publishRequestedAt: ago(DAY) } },
     { key: 'chatbot-2', title: 'Tech talk: Chatbot học vụ phần 2', type: 'Tech Talk', dept: 'chuyen-mon', start: at(2, 18, 30), place: 'Phòng 502', data: { status: 'CANCELLED', description: 'Kể tiếp chuyện dữ liệu và câu trả lời sai.', cancelReason: 'Người đứng lớp bận đột xuất, tụi mình hẹn lại sau.', cancelledAt: ago(4 * DAY), noticeAt: ago(4 * DAY) } },
 
     // Đã qua trong năm học này. Ba buổi đã chốt gần nhất đều vắng Tuấn Kiệt và Hải Đăng.
-    { key: 'react-1', title: 'Sinh hoạt tuần: React buổi 1', type: 'Training', dept: 'chuyen-mon', start: at(-6, 18), place: 'Phòng 503', members: some(16, ['tuan.kiet', 'techadmin']), open: true, data: { ...club, seriesName: 'Sinh hoạt tuần: React', description: 'Component, props và state.' } },
+    { key: 'react-1', title: 'Sinh hoạt tuần: React buổi 1', type: 'Training', dept: 'chuyen-mon', start: at(-6, 18), place: 'Phòng 503', members: some(16, ['tuan.kiet', 'techadmin']), excused: ['bao.long'], unmarked: ['nhat.linh', 'tuong.vy', 'kieu.oanh'], open: true, data: { ...club, seriesName: 'Sinh hoạt tuần: React', description: 'Component, props và state.' } },
     {
-      key: 'seminar-ml', title: 'Seminar Machine Learning', type: 'Tech Talk', dept: 'chuyen-mon', start: at(-9, 18), place: 'Phòng 501', total: 32, members: some(17), guests: ['phuoc', 'minhThu', 'huy'], absent: ['tuan.kiet', 'techadmin', 'quoc.thai', 'huy'], crowdAbsent: 4,
+      key: 'seminar-ml', title: 'Seminar Machine Learning', type: 'Tech Talk', dept: 'chuyen-mon', start: at(-9, 18), place: 'Phòng 501', total: 32, members: some(17), guests: ['phuoc', 'minhThu', 'huy'], absent: ['tuan.kiet', 'techadmin', 'huy'], excused: ['quoc.thai'], crowdAbsent: 4,
       survey: [13, 7, 1, 1, 0], comments: ['Muốn có thêm buổi làm bài tập cùng nhau.', 'Phòng hơi lạnh, còn lại quá ổn.', 'Cho xin file slide với ạ.'],
-      data: { description: 'Từ hồi quy tuyến tính tới mô hình đầu tay.', capacity: 40, albumUrl: 'https://example.com/anh/seminar-ml', handoverNote: 'Nhắc mọi người cài thư viện ở nhà trước, mất 30 phút đầu chỉ để cài. Mượn thêm hai ổ điện dài.' },
+      data: { description: 'Từ hồi quy tuyến tính tới mô hình đầu tay.', capacity: 40, guestCertificate: true, albumUrl: 'https://example.com/anh/seminar-ml', handoverNote: 'Nhắc mọi người cài thư viện ở nhà trước, mất 30 phút đầu chỉ để cài. Mượn thêm hai ổ điện dài.' },
     },
     { key: 'ngay-hoi', title: 'Ngày hội CLB', type: 'Giao lưu', dept: 'su-kien', start: at(-14, 8), hours: 6, place: 'Sân trường', total: 23, members: some(12), guests: ['hoaiAn', 'chau', 'vinh', 'minhThu', 'phuoc'], absent: ['tuan.kiet', 'techadmin'], survey: [6, 5, 1, 0, 0], data: { description: 'Gian hàng APC và trò chơi gỡ lỗi nhận quà.', albumUrl: 'https://example.com/anh/ngay-hoi' } },
     { key: 'umtoj', title: 'Workshop làm quen UMTOJ', type: 'Workshop', dept: 'chuyen-mon', start: at(-31, 18), place: 'Phòng 503', total: 17, members: some(12), guests: ['hoaiAn', 'vinh', 'phat'], absent: ['tuan.kiet', 'techadmin'], survey: [4, 5, 1, 0, 0], data: { description: 'Nộp bài đầu tiên trên máy chấm của Khoa.', capacity: 30 } },
@@ -594,8 +614,9 @@ async function seedEvents() {
     const members = event.members ?? []
     const named = event.guests ?? []
     const crowd = CROWD.slice(0, Math.max(0, (event.total ?? 0) - members.length - named.length))
-    const seats: { id: string; away: boolean; userId: string | null; guest: Guest | null; name: string }[] = [
-      ...members.map((username) => ({ away: away.has(username), userId: u(username), guest: null, name: PEOPLE.find((person) => person.username === username)!.name })),
+    const mark = (username: string) => (event.excused?.includes(username) ? ('EXCUSED' as const) : event.unmarked?.includes(username) ? ('NOT_MARKED' as const) : null)
+    const seats: { id: string; away: boolean; mark?: 'EXCUSED' | 'NOT_MARKED' | null; userId: string | null; guest: Guest | null; name: string }[] = [
+      ...members.map((username) => ({ away: away.has(username) || !!mark(username), mark: mark(username), userId: u(username), guest: null, name: PEOPLE.find((person) => person.username === username)!.name })),
       ...named.map((key) => ({ away: away.has(key), userId: null, guest: GUESTS[key], name: GUESTS[key].name })),
       ...crowd.map((guest, index) => ({ away: index >= crowd.length - (event.crowdAbsent ?? 0), userId: null, guest, name: guest.name })),
     ].map((seat) => ({ ...seat, id: randomUUID() }))
@@ -623,12 +644,20 @@ async function seedEvents() {
         judgeAccount: isContest && !(event.key === 'contest-2' && index > 0) ? `apc${String(index + 1).padStart(3, '0')}` : null,
         registrationCode: publicCode(),
         registeredAt: new Date(lastSeatAt - index * 5 * HOUR),
-        attendanceStatus: !past ? ('NOT_MARKED' as const) : seat.away ? ('ABSENT' as const) : ('PRESENT' as const),
+        attendanceStatus: !past ? ('NOT_MARKED' as const) : seat.mark ? seat.mark : seat.away ? ('ABSENT' as const) : ('PRESENT' as const),
         checkedInAt: past && !seat.away ? later(event.start, ((index % 20) - 12) * MINUTE) : null,
         noPhoto: event.key === 'workshop-git' && (seat.name === GUESTS.hoaiAn.name || seat.name === GUESTS.phuoc.name),
         surveyAnswered: answered.has(seat.id),
       })),
     })
+    if (event.cancelled) {
+      await db.eventRegistration.createMany({
+        data: event.cancelled.map((key, index) => {
+          const guest: Guest = GUESTS[key]
+          return { eventId: row.id, guestFullName: guest.name, guestEmail: guest.email, guestStudentId: guest.studentId ?? null, guestKind: guest.kind, guestClass: guest.className ?? null, guestPhone: guest.phone ?? null, registrationCode: publicCode(), status: 'CANCELLED' as const, registeredAt: ago((3 + index) * DAY), cancelledAt: ago((1 + index) * DAY) }
+        }),
+      })
+    }
     await db.consentRecord.createMany({
       data: seats.flatMap((seat) =>
         seat.guest
@@ -643,7 +672,7 @@ async function seedEvents() {
     if (event.key === 'contest-1') await seedContest(row.id, event.title, event.start, seats)
     else if (finalized) {
       await db.certificate.createMany({
-        data: present.filter((seat) => seat.userId).map((seat) => ({
+        data: present.filter((seat) => seat.userId || event.data?.guestCertificate).map((seat) => ({
           code: publicCode(),
           kind: 'ATTENDANCE' as const,
           userId: seat.userId,
@@ -663,7 +692,34 @@ async function seedEvents() {
     data: { appealNote: 'Mình tới trễ 10 phút nên chưa kịp quét, có ngồi cạnh Gia Minh.', appealWitnessId: u('gia.minh'), appealAt: ago(58 * DAY) },
   })
   await db.eventRegistration.update({ where: { eventId_userId: { eventId: e('thuc-tap'), userId: u('quoc.thai') } }, data: { busyReason: 'EXAM', busyNote: 'Mai mình thi giữa kỳ.', busyAt: ago(6 * HOUR) } })
+  await seedOtherCertificates()
   await seedPreparation()
+}
+
+/** Giấy thời gian và vai của Minh Anh; giấy đã thu hồi vì sửa lại điểm danh. */
+async function seedOtherCertificates() {
+  const joinedAt = inYear(YEAR - 2, 10, 14)
+  const headFrom = inYear(YEAR, 11, 1)
+  await db.certificate.create({
+    data: {
+      code: publicCode(), kind: 'TENURE', userId: u('minh.anh'), recipientName: 'Nguyễn Minh Anh', roleLabel: 'Trưởng ban Truyền thông', signerName: CHAIR, issuedAt: ago(30 * DAY),
+      content: {
+        joinedAt: joinedAt.toISOString(),
+        leftAt: null,
+        periods: [
+          { from: joinedAt.toISOString(), to: headFrom.toISOString(), role: 'Thành viên, Ban Truyền thông', events: 3 },
+          { from: headFrom.toISOString(), to: null, role: 'Trưởng ban Truyền thông', events: 1 },
+        ],
+      },
+    },
+  })
+  const seat = await db.eventRegistration.findUniqueOrThrow({ where: { eventId_userId: { eventId: e('chao-tan'), userId: u('thanh.dat') } }, include: { event: true } })
+  await db.certificate.create({
+    data: {
+      code: publicCode(), kind: 'ATTENDANCE', userId: u('thanh.dat'), registrationId: seat.id, recipientName: 'Dương Thành Đạt', roleLabel: 'Tham dự', signerName: CHAIR, issuedAt: later(seat.event.endAt, 20 * MINUTE), revokedAt: later(seat.event.endAt, 2 * DAY),
+      content: { eventTitle: seat.event.title, startAt: seat.event.startAt.toISOString(), location: seat.event.location },
+    },
+  })
 }
 
 async function seedPreparation() {
@@ -703,9 +759,14 @@ async function seedPreparation() {
       ...approved('ngay-hoi', ['PLAN', 'PROPOSAL', 'REPORT'], 10),
       ...approved('umtoj', ['PLAN', 'REPORT'], 28),
       ...approved('chatbot', ['PLAN', 'PROPOSAL', 'REPORT'], 40),
+      { eventId: e('contest-1'), kind: 'PLAN', status: 'APPROVED', statusDate: inYear(YEAR - 1, 11, 12) },
+      { eventId: e('contest-1'), kind: 'REPORT', status: 'SUBMITTED', statusDate: inYear(YEAR - 1, 3, 5) },
     ],
   })
+  await db.eventPrize.createMany({ data: PRIZES.map(([name, quantity], order) => ({ eventId: e('contest-2'), name, quantity, order })) })
 }
+
+const PRIZES: [string, number][] = [['Nhất', 1], ['Nhì', 1], ['Ba', 1], ['Tiềm năng', 3]]
 
 async function seedContest(eventId: string, title: string, start: Date, seats: { id: string; userId: string | null; name: string }[]) {
   const top: [string, number, number, number][] = [
@@ -729,7 +790,9 @@ async function seedContest(eventId: string, title: string, start: Date, seats: {
     ],
   })
   const label = new Map<string, string>()
-  for (const [order, [name, quantity, winner]] of ([['Nhất', 1, 'Đoàn Minh Khôi'], ['Nhì', 1, 'Lâm Hữu Đạt'], ['Ba', 1, 'Trương Nhã Kỳ'], ['Tiềm năng', 3, 'Lương Bảo Châu']] as const).entries()) {
+  const winners = ['Đoàn Minh Khôi', 'Lâm Hữu Đạt', 'Trương Nhã Kỳ', 'Lương Bảo Châu']
+  for (const [order, [name, quantity]] of PRIZES.entries()) {
+    const winner = winners[order]
     const seat = seats.find((candidate) => candidate.name === winner)!
     label.set(seat.id, `Giải ${name}`)
     await db.eventPrize.create({ data: { eventId, name, quantity, order, winners: { connect: { id: seat.id } } } })
@@ -768,44 +831,46 @@ function applicationList(replyDueAt: Date): DemoApplication[] {
   const board = u('board')
   const cm: [string, string] = ['gia.long', 'board']
   const tt: [string, string] = ['minh.anh', 'board']
+  // Báo kết quả và ghi hộ trả lời chỉ Ban Chủ nhiệm làm.
   const read = (by: string, hours: number) => ({ reviewedById: u(by), reviewedAt: ago(hours * HOUR) })
   const invited = (by: string, hours: number) => ({ invitedAt: ago(hours * HOUR), invitedById: u(by) })
   const decided = (decision: 'ACCEPT' | 'WAITLIST' | 'REJECT', to: Dept | null, days: number) => ({ decision, decidedDepartmentId: to ? dept[to] : null, decidedAt: ago(days * DAY), decidedById: board })
-  const notified = (days: number, by: string) => ({ resultNotifiedAt: ago(days * DAY), resultNotifiedById: u(by), replyDueAt })
-  const replied = (offerReply: 'JOIN' | 'DECLINE', days: number, by?: string) => ({ offerReply, offerRepliedAt: ago(days * DAY), offerRepliedById: by ? u(by) : null })
+  const notified = (days: number, by: 'board' | 'thu.ha' = 'board') => ({ resultNotifiedAt: ago(days * DAY), resultNotifiedById: u(by), replyDueAt })
+  const replied = (offerReply: 'JOIN' | 'DECLINE', days: number, by?: 'board' | 'thu.ha') => ({ offerReply, offerRepliedAt: ago(days * DAY), offerRepliedById: by ? u(by) : null })
   const good: Vote[] = [['YES', 'Nói chuyện dễ chịu, có tìm hiểu trước.'], ['YES', 'Nên nhận.']]
   const done = (who: [string, string], days: number, votes = good): DemoInterview[] => [{ start: at(-days, 18), who, votes, data: invited('board', (days + 1) * 24) }]
   return [
-    { name: GUESTS.vinh.name, user: 'quang.vinh', k: 5, dept: 'su-kien', status: 'NEW' },
+    { name: GUESTS.vinh.name, user: 'vinh.dang', k: 5, dept: 'su-kien', status: 'NEW' },
     { name: 'Mai Thanh Trúc', user: 'thanh.truc', k: 3, dept: null, status: 'NEW' },
     { name: 'Hoàng Yến Nhi', user: 'yen.nhi', k: 4, dept: 'truyen-thong', status: 'REVIEWING', data: { internalNote: 'Viết có đầu tư, nên gặp.', ...read('minh.anh', 8) } },
     { name: 'Lý Gia Bảo', user: 'gia.bao', k: 5, dept: 'chuyen-mon', status: 'REVIEWING', data: read('board', 9) },
     { name: 'Kiều Thanh Hằng', user: 'thanh.hang', k: 5, dept: 'truyen-thong', status: 'REVIEWING', data: read('minh.anh', 9) },
     { name: 'Lê Ngọc Hân', user: 'ngoc.han', k: 5, dept: 'truyen-thong', status: 'INTERVIEW', data: { internalNote: 'Viết có đầu tư, nên gặp.' }, interviews: [{ start: at(1, 18), who: tt, online: true, data: invited('minh.anh', 20) }] },
     { name: 'Trần Đức Huy', user: 'duc.huy', k: 5, dept: 'chuyen-mon', status: 'INTERVIEW', interviews: [{ start: at(1, 18, 30), who: cm, online: true, data: invited('board', 20) }] },
-    { name: 'Võ Bảo Ngọc', user: 'bao.ngoc', k: 5, dept: 'truyen-thong', status: 'INTERVIEW', interviews: [{ start: at(1, 18, 30), who: tt, online: true }] },
+    { name: 'Võ Bảo Ngọc', user: 'bao.ngoc', k: 5, dept: 'truyen-thong', status: 'INTERVIEW', interviews: [{ start: at(1, 18, 30), who: tt, online: true, data: { previousStartAt: at(1, 19), rescheduleReason: 'Minh Anh kẹt lịch lúc 19:00' } }] },
     {
-      name: 'Ngô Hà Vy', user: 'ha.vy', k: 4, dept: 'truyen-thong', status: 'INTERVIEW',
+      name: 'Ngô Hà Vy', user: 'ha.vy', k: 4, dept: 'truyen-thong', status: 'INTERVIEW', data: { source: 'INVITE' },
       interviews: [
         { start: at(-1, 19, 30), who: tt, data: { status: 'NO_SHOW', ...invited('minh.anh', 72) } },
-        { start: at(2, 18), who: ['minh.anh', 'ngoc.vy'], data: { ...invited('minh.anh', 10), rescheduleRequest: '18:00 còn kẹt xe buýt, xin 18:30' } },
+        { start: at(2, 18), who: ['minh.anh', 'thu.ha'], data: { ...invited('minh.anh', 10), rescheduleRequest: '18:00 còn kẹt xe buýt, xin 18:30' } },
       ],
     },
     { name: 'Đỗ Nhật Nam', user: 'nhat.nam', k: 4, dept: 'chuyen-mon', status: 'INTERVIEW', interviews: [{ start: at(-1, 18), who: cm, votes: [['YES', 'Tự làm bot Discord, hỏi tới đâu đào tới đó.'], ['UNSURE', 'Thích code, nhưng tối trong tuần ít rảnh.']], data: invited('board', 72) }] },
     { name: 'Bùi Khánh An', user: 'khanh.an', k: 5, dept: 'chuyen-mon', status: 'INTERVIEW', interviews: [{ start: at(-1, 18, 30), who: cm, votes: [['YES', 'Học nhanh, hỏi đúng chỗ.'], ['YES', 'Nên nhận.']], data: invited('board', 72) }] },
-    { name: 'Tạ Minh Quân', user: 'minh.quan', k: 3, dept: null, status: 'INTERVIEW', interviews: [{ start: at(-1, 19), who: cm, votes: [['UNSURE', 'Chưa rõ thích mảng nào.']], data: invited('board', 72) }] },
+    { name: 'Tạ Minh Quân', user: 'minh.quan', k: 3, dept: null, status: 'INTERVIEW', interviews: [{ start: at(-1, 19), who: ['thao.nguyen', 'board'], votes: [['UNSURE', 'Chưa rõ thích mảng nào.']], data: invited('board', 72) }] },
     { name: 'La Hoàng Phúc', user: 'hoang.phuc', k: 4, dept: 'chuyen-mon', status: 'INTERVIEW', data: decided('ACCEPT', 'chuyen-mon', 1), interviews: done(cm, 3) },
     { name: 'Châu Tường Vi', user: 'tuong.vi', k: 5, dept: 'su-kien', status: 'INTERVIEW', data: decided('ACCEPT', 'su-kien', 1), interviews: done(['ngoc.vy', 'board'], 3) },
     { name: 'Thái Minh Thư', user: 'thai.thu', k: 5, dept: 'truyen-thong', status: 'INTERVIEW', data: decided('WAITLIST', 'truyen-thong', 2), interviews: done(tt, 3, [['UNSURE', 'Ổn, nhưng ban đang đủ người.'], ['YES', 'Có thể gọi sau.']]) },
     { name: 'Lê Hoài Thương', user: 'hoai.thuong', k: 4, dept: 'truyen-thong', status: 'INTERVIEW', data: decided('REJECT', null, 1), interviews: done(tt, 3, [['NO', 'Lịch học kín cả tuần.'], ['NO', 'Hẹn bạn đợt sau.']]) },
-    { name: 'Phùng Bảo Trân', user: 'bao.tran', k: 5, dept: 'truyen-thong', status: 'ACCEPTED', data: { ...decided('ACCEPT', 'truyen-thong', 2), ...notified(1, 'minh.anh'), ...replied('JOIN', 0.8, 'minh.anh') }, interviews: done(tt, 4) },
-    { name: 'Vũ Thùy Dương', user: 'thuy.duong', k: 5, dept: 'nhan-su', status: 'ACCEPTED', data: { ...decided('ACCEPT', 'nhan-su', 3.5), ...notified(3.4, 'minh.anh'), ...replied('JOIN', 3, 'minh.anh') }, interviews: done(['thao.nguyen', 'board'], 5) },
-    { name: 'Lâm Tuấn Anh', user: 'tuan.anh', k: 4, dept: 'chuyen-mon', status: 'ACCEPTED', data: { ...decided('ACCEPT', 'chuyen-mon', 3.5), ...notified(3.4, 'board'), ...replied('JOIN', 3) }, interviews: done(cm, 5) },
-    { name: 'Chu Phương Linh', user: 'phuong.linh', k: 5, dept: 'truyen-thong', status: 'ACCEPTED', data: { ...decided('ACCEPT', 'truyen-thong', 3.5), ...notified(3, 'minh.anh') }, interviews: done(tt, 5) },
-    { name: 'Quách Tấn Lộc', user: 'tan.loc', k: 4, dept: 'chuyen-mon', status: 'ACCEPTED', data: { ...decided('ACCEPT', 'chuyen-mon', 3.5), ...notified(3.4, 'board'), ...replied('DECLINE', 2, 'board') }, interviews: done(cm, 5) },
-    { name: 'Đào Khánh Vân', user: 'khanh.van', k: 5, dept: 'truyen-thong', status: 'ACCEPTED', data: { ...decided('ACCEPT', 'truyen-thong', 3), ...notified(2, 'minh.anh'), ...replied('JOIN', 1), convertedUserId: u('khanh.van'), convertedAt: ago(3 * HOUR) }, interviews: done(tt, 5) },
-    { name: 'Tô Đăng Khôi', user: 'dang.khoi', k: 5, dept: 'chuyen-mon', status: 'WAITLISTED', data: { ...decided('WAITLIST', 'chuyen-mon', 1.5), ...notified(1, 'board') }, interviews: done(cm, 4, [['UNSURE', 'Cần thêm thời gian làm quen.'], ['UNSURE', 'Để dự bị.']]) },
-    { name: 'Phan Thảo My', user: 'thao.my', k: 5, dept: 'truyen-thong', status: 'REJECTED', data: { ...decided('REJECT', null, 2), ...notified(1, 'board') }, interviews: done(tt, 4, [['NO', 'Chưa rảnh trong học kỳ này.'], ['NO', 'Mời đợt sau.']]) },
+    { name: 'Phùng Bảo Trân', user: 'bao.tran', k: 5, dept: 'truyen-thong', status: 'ACCEPTED', data: { ...decided('ACCEPT', 'truyen-thong', 2), ...notified(1, 'thu.ha'), ...replied('JOIN', 0.8, 'thu.ha') }, interviews: done(tt, 4) },
+    { name: 'Vũ Thùy Dương', user: 'thuy.duong', k: 5, dept: 'nhan-su', status: 'ACCEPTED', data: { ...decided('ACCEPT', 'nhan-su', 3.5), ...notified(3.4, 'thu.ha'), ...replied('JOIN', 3, 'thu.ha') }, interviews: done(['thao.nguyen', 'board'], 5) },
+    { name: 'Lâm Tuấn Anh', user: 'tuan.anh', k: 4, dept: 'chuyen-mon', status: 'ACCEPTED', data: { ...decided('ACCEPT', 'chuyen-mon', 3.5), ...notified(3.4), ...replied('JOIN', 3) }, interviews: done(cm, 5) },
+    { name: 'Chu Phương Linh', user: 'phuong.linh', k: 5, dept: 'truyen-thong', status: 'ACCEPTED', data: { ...decided('ACCEPT', 'truyen-thong', 3.5), ...notified(3, 'thu.ha') }, interviews: done(tt, 5) },
+    { name: 'Giáp Thanh Tuyền', user: 'thanh.tuyen', k: 4, dept: 'nhan-su', status: 'ACCEPTED', data: { ...decided('ACCEPT', 'nhan-su', 4), ...notified(3.8), replyDueAt: endOfVnDay(at(-1, 12)) }, interviews: done(['thao.nguyen', 'board'], 6) },
+    { name: 'Quách Tấn Lộc', user: 'tan.loc', k: 4, dept: 'chuyen-mon', status: 'ACCEPTED', data: { ...decided('ACCEPT', 'chuyen-mon', 3.5), ...notified(3.4), ...replied('DECLINE', 2, 'board') }, interviews: done(cm, 5) },
+    { name: 'Đào Khánh Vân', user: 'khanh.van', k: 5, dept: 'truyen-thong', status: 'ACCEPTED', data: { ...decided('ACCEPT', 'truyen-thong', 3), ...notified(2, 'thu.ha'), ...replied('JOIN', 1), convertedUserId: u('khanh.van'), convertedAt: ago(3 * HOUR) }, interviews: done(tt, 5) },
+    { name: 'Tô Đăng Khôi', user: 'dang.khoi', k: 5, dept: 'chuyen-mon', status: 'WAITLISTED', data: { ...decided('WAITLIST', 'chuyen-mon', 1.5), ...notified(1) }, interviews: done(cm, 4, [['UNSURE', 'Cần thêm thời gian làm quen.'], ['UNSURE', 'Để dự bị.']]) },
+    { name: 'Phan Thảo My', user: 'thao.my', k: 5, dept: 'truyen-thong', status: 'REJECTED', data: { ...decided('REJECT', null, 2), ...notified(1) }, interviews: done(tt, 4, [['NO', 'Chưa rảnh trong học kỳ này.'], ['NO', 'Mời đợt sau.']]) },
     { name: 'Nguyễn Tuệ Lâm', user: 'tue.lam', k: 4, dept: 'nhan-su', status: 'WITHDRAWN' },
   ]
 }
@@ -825,7 +890,7 @@ async function seedRecruitment() {
   const board = u('board')
   const departments = { connect: Object.values(dept).map((departmentId) => ({ id: departmentId })) }
   const replyDueAt = endOfVnDay(at(13, 12))
-  const opensAt = at(-7, 8)
+  const opensAt = at(-10, 8)
   const round = await db.recruitmentRound.create({
     data: {
       slug: `demo-dot-tuyen-${YEAR}`,
@@ -839,14 +904,14 @@ async function seedRecruitment() {
       questions: [
         { id: 'vi-sao', type: 'long_text', label: 'Vì sao bạn muốn vào APC?', required: true, options: [] },
         { id: 'ranh', type: 'multiple_choice', label: 'Bạn rảnh lúc nào?', required: true, allowOther: true, options: [{ id: 'toi', label: 'Tối trong tuần' }, { id: 't7', label: 'Thứ Bảy' }, { id: 'cn', label: 'Chủ Nhật' }] },
-        { id: 'tu-tin', type: 'scale', label: 'Bạn tự tin code tới đâu?', required: false, options: [] },
+        { id: 'tu-tin', type: 'scale', label: 'Bạn tự tin code tới đâu?', required: false, options: [], lowLabel: 'Chưa biết gì cũng không sao', highLabel: 'Làm được sản phẩm' },
         { id: 'da-code', type: 'long_text', label: 'Bạn đã viết code bao giờ chưa? Kể một chút.', required: false, options: [], departmentId: dept['chuyen-mon'] },
         { id: 'link', type: 'link', label: 'Gửi link một thứ bạn từng viết hoặc thiết kế', required: false, options: [], departmentId: dept['truyen-thong'] },
       ],
       interviewQuestions: ['Giới thiệu chút về bạn, năm nay muốn học gì?', 'Ngoài APC, bạn còn ở CLB nào?', 'Bạn tự thấy mình code tới đâu?', '6 tháng tới bạn muốn làm được gì, APC giúp gì được?', 'Theo bạn, một CLB tốt làm việc ra sao?'].map((label, index) => ({ id: `pv-${index + 1}`, label })),
       clubYear: YEAR,
       targetCount: 10,
-      interviewFrom: at(-5, 8),
+      interviewFrom: at(-6, 8),
       interviewTo: endOfVnDay(at(10, 12)),
       resultsBy: endOfVnDay(at(11, 12)),
       replyDueAt,
@@ -857,7 +922,7 @@ async function seedRecruitment() {
     },
   })
   const oldOpensAt = inYear(YEAR - 1, 9, 27, 8)
-  await db.recruitmentRound.create({
+  const oldRound = await db.recruitmentRound.create({
     data: {
       slug: `demo-dot-tuyen-${YEAR - 1}`,
       title: `Algo Gen, đợt ${YEAR - 1}-${YEAR}`,
@@ -875,19 +940,24 @@ async function seedRecruitment() {
   })
 
   for (const [index, app] of applicationList(replyDueAt).entries()) {
-    // Hai đơn mới nộp hôm nay; đơn càng đi xa thì nộp càng sớm.
-    const submittedAt = index < 2 ? ago((index + 1) * 30 * MINUTE) : ago((30 + index * 5.3) * HOUR)
+    // Hai đơn mới nộp hôm nay; đơn đã mời phỏng vấn thì nộp trước lời mời đầu tiên một ngày.
+    const invites = (app.interviews ?? []).flatMap(({ data }) => (data?.invitedAt instanceof Date ? [data.invitedAt.getTime()] : []))
+    const invitedAt = invites.length ? new Date(Math.min(...invites)) : ago(18 * HOUR)
+    const submittedAt = index < 2 ? ago((index + 1) * 30 * MINUTE) : later(invitedAt, -DAY - index * 7 * MINUTE)
+    const notifiedAt = app.data?.resultNotifiedAt instanceof Date ? app.data.resultNotifiedAt : ago(12 * HOUR)
+    const stepAt: Record<DemoApplication['status'], Date> = { NEW: submittedAt, REVIEWING: later(submittedAt, 5 * HOUR), INTERVIEW: invitedAt, WAITLISTED: notifiedAt, ACCEPTED: notifiedAt, REJECTED: notifiedAt, WITHDRAWN: notifiedAt }
+    const steps = STEPS[app.status]
     const row = await db.membershipApplication.create({
       data: {
         recruitmentRoundId: round.id,
         profileCode: publicCode(),
         applicantName: app.name,
         applicantEmail: mail(app.user),
-        studentId: app.user === 'quang.vinh' ? GUESTS.vinh.studentId : `${2021 + app.k}${String(601 + index).padStart(4, '0')}`,
+        studentId: app.name === GUESTS.vinh.name ? GUESTS.vinh.studentId : `${2021 + app.k}${String(601 + index).padStart(4, '0')}`,
         cohort: `Khóa ${app.k}`,
         faculty: 'Công nghệ',
         major: index % 3 === 0 ? 'Quản trị kinh doanh' : 'Công nghệ thông tin',
-        phoneNumber: app.user === 'quang.vinh' ? GUESTS.vinh.phone : phone(100 + index),
+        phoneNumber: app.name === GUESTS.vinh.name ? GUESTS.vinh.phone : phone(100 + index),
         desiredDepartmentId: app.dept ? dept[app.dept] : null,
         answers: {
           'vi-sao': 'Em xem demo day kỳ trước, muốn tự làm một thứ cho trường dùng thật.',
@@ -898,17 +968,17 @@ async function seedRecruitment() {
         },
         status: app.status,
         submittedAt,
+        updatedAt: stepAt[app.status],
         ...app.data,
       },
     })
-    const steps = STEPS[app.status]
     await db.applicationStatusHistory.createMany({
       data: steps.map((toStatus, step) => ({
         applicationId: row.id,
         fromStatus: steps[step - 1] ?? 'NEW',
         toStatus,
         changedById: app.status === 'WITHDRAWN' ? null : board,
-        changedAt: later(submittedAt, ((step + 1) * (now - submittedAt.getTime())) / (steps.length + 1)),
+        changedAt: stepAt[toStatus],
       })),
     })
     for (const { start, who, votes, online, data } of app.interviews ?? []) {
@@ -920,7 +990,6 @@ async function seedRecruitment() {
           mode: online ? 'ONLINE' : 'IN_PERSON',
           location: online ? null : 'Phòng 503',
           onlineUrl: online ? 'https://meet.example.com/phong-van-apc' : null,
-          inviteText: 'Chào {ten}, tụi mình mời bạn phỏng vấn lúc {gio}. Bạn tới được không?',
           createdById: board,
           ...data,
           assessments: {
@@ -933,7 +1002,23 @@ async function seedRecruitment() {
       })
     }
     await db.consentRecord.createMany({ data: consent('APPLICATION', row.id, ['RECRUITMENT_PROCESSING'], submittedAt) })
+    if (app.data?.source === 'INVITE') {
+      await db.recruitmentInvite.create({ data: { recruitmentRoundId: round.id, fullName: app.name, phoneNumber: phone(100 + index), departmentId: app.dept ? dept[app.dept] : null, tokenHash: randomUUID(), expiresAt: round.closesAt, applicationId: row.id, createdById: board, createdAt: later(submittedAt, -HOUR) } })
+    }
   }
+  await db.recruitmentInvite.create({ data: { recruitmentRoundId: round.id, fullName: 'Thi Hoàng Yến', phoneNumber: phone(140), departmentId: dept['su-kien'], tokenHash: randomUUID(), expiresAt: round.closesAt, createdById: board, createdAt: ago(DAY) } })
+
+  // Một đơn của đợt trước, để khách quen này hiện là từng nộp.
+  const oldSent = later(oldOpensAt, 3 * DAY)
+  const oldResult = later(oldOpensAt, 20 * DAY)
+  const oldApplication = await db.membershipApplication.create({
+    data: {
+      recruitmentRoundId: oldRound.id, profileCode: publicCode(), applicantName: GUESTS.minhThu.name, applicantEmail: GUESTS.minhThu.email, studentId: GUESTS.minhThu.studentId, cohort: 'Khóa 3', phoneNumber: GUESTS.minhThu.phone, desiredDepartmentId: dept['nhan-su'], answers: {},
+      status: 'REJECTED', submittedAt: oldSent, updatedAt: oldResult, decision: 'REJECT', decidedAt: oldResult, decidedById: board, resultNotifiedAt: oldResult, resultNotifiedById: board,
+      statusHistories: { create: [{ fromStatus: 'NEW', toStatus: 'REVIEWING', changedById: board, changedAt: later(oldSent, DAY) }, { fromStatus: 'REVIEWING', toStatus: 'REJECTED', changedById: board, changedAt: oldResult }] },
+    },
+  })
+  await db.consentRecord.createMany({ data: consent('APPLICATION', oldApplication.id, ['RECRUITMENT_PROCESSING'], oldSent) })
 
   const waiting = ['Hoàng Minh Tuấn', 'Lê Thảo Nguyên', 'Đoàn Gia Hân', 'Bành Quốc Việt', 'Tăng Ngọc Diệp', 'Giang Hoài Nam', 'Khổng Tú Anh', 'Lục Bảo Trâm', 'Ninh Đức Thịnh', 'Phí Thu Uyên', 'Thân Nhật Huy', 'Triệu Mỹ Tâm', 'Từ Khải Minh', 'Văn Ngọc Ánh']
   for (const [index, fullName] of waiting.entries()) {
@@ -991,6 +1076,19 @@ async function seedContacts(roundId: string) {
 
 // ─── Bài viết, dự án, Bảng tin ───────────────────────────────────────────────
 
+/** Bài dài có đủ kiểu định dạng, để xem trang đọc bài. */
+const contestStory = (photo: string | null) => `## Lần đầu đi thi *cũng không sao đâu*
+
+Có bạn đã quen thi từ cấp ba, có bạn lần đầu ngồi viết code khi đồng hồ đếm ngược. Mọi người thi cá nhân, mỗi bạn tự làm bài của mình. Sau hai vòng thi, tụi mình tổng hợp lại ba điều mà bạn nào lần đầu đi thi cũng nên biết trước.
+${photo ? `\n![Thi xong, cả nhóm ngồi lại kể nhau nghe bài nào khó.](${photo})\n` : ''}
+## Ba điều *bạn nên biết*
+
+1. **Bạn nên nắm rõ chỗ lưu bài trước khi bắt đầu.** Máy ở phòng thi chạy Linux. Khi vào phòng, bạn sẽ được hướng dẫn chỗ lưu code và cách chạy thử trước khi bắt đầu tính giờ.
+2. **Bạn không cần làm hết cả bài mới có điểm.** Mỗi bài đều chia thành nhiều phần. Khi làm được phần dễ, bạn vẫn có điểm cho phần đó nên bạn cứ làm, đừng bỏ trống nhé.
+3. **Bạn nên để ý thời gian và đừng vội ra sớm.** Sau ba phần tư thời gian, bạn có thể nộp bài và ra sớm. Tuy vậy, nếu vẫn còn giờ thì bạn nên dành chút thời gian soát lại bài.
+
+Đề thi và lời giải nằm trong mục Tài liệu dành cho thành viên. Hẹn bạn ở cuộc thi sau.`
+
 async function seedPosts() {
   const published = (publishedAt: Date, by: string) => ({ status: 'PUBLISHED' as const, publishedAt, createdAt: publishedAt, publishedById: u(by) })
   const photo = (name: string) => storePhoto(`photos/${name}.jpg`, 'CONTENT_IMAGE')
@@ -1001,17 +1099,18 @@ async function seedPosts() {
     { key: 'seminar-ml', title: 'Seminar Machine Learning: 24 bạn và ba câu hỏi khó', category: 'Chuyên môn', author: 'ngoc.vy', summary: 'Vì sao mô hình đoán sai, và ba câu cả phòng cùng nghĩ.', content: 'Buổi tối bắt đầu bằng một đường thẳng và kết thúc bằng ba câu hỏi chưa ai trả lời trọn.\n\nCảm ơn 24 bạn đã ở lại tới cuối.', data: { ...published(ago(8 * DAY), 'minh.anh'), eventId: e('seminar-ml'), thumbnailUrl: await photo('techtalk') } },
     { key: 'ngay-hoi', title: `Nhìn lại Ngày hội CLB ${YEAR}`, category: 'Chia sẻ', author: 'mai.chi', summary: 'Một gian hàng nhỏ, một trò gỡ lỗi và rất nhiều kẹo.', content: 'Tụi mình đặt một đoạn code sai lên bàn và mời mọi người sửa. Ai sửa được thì lấy kẹo.', data: { ...published(ago(12 * DAY), 'minh.anh'), eventId: e('ngay-hoi'), thumbnailUrl: await photo('hackathon') } },
     { key: 'techgen', title: `UMT TechGen ${YEAR}: hơn 500 bạn, một hệ thống chấm`, category: 'Chuyên môn', author: 'gia.long', summary: 'Từ tháng 12 tới tháng 5, tụi mình lo máy chấm cho cả cuộc thi.', content: 'Hơn 500 bạn cấp ba nộp bài cùng lúc. Đây là chuyện tụi mình đã chuẩn bị ra sao.', data: { ...published(inYear(YEAR - 1, 5, 20, 9), 'board'), eventId: e('techgen'), thumbnailUrl: await photo('contest') } },
-    { key: 'contest-1', title: 'APC Contest 1: ba điều nên biết khi lần đầu đi thi', category: 'Chuyên môn', author: 'nhat.quang', summary: 'Đọc đề hết một lượt, nộp sớm, và đừng sợ điểm từng phần.', content: 'Ba điều rút ra sau hai vòng thi đầu tiên của CLB.', data: { ...published(inYear(YEAR - 1, 2, 12, 9), 'board'), eventId: e('contest-1'), thumbnailUrl: await photo('award') } },
+    { key: 'contest-1', title: 'APC Contest 1: ba điều nên biết khi lần đầu đi thi', category: 'Chuyên môn', author: 'nhat.quang', summary: 'Đọc đề hết một lượt, nộp sớm, và đừng sợ điểm từng phần.', content: contestStory(await photo('teamwork')), data: { ...published(inYear(YEAR - 1, 2, 12, 9), 'board'), eventId: e('contest-1'), thumbnailUrl: await photo('award') } },
     { key: 'ca-phe', title: 'Cà phê cuối năm: hỏi gì anh chị khóa trước', category: 'Chia sẻ', author: 'mai.chi', summary: 'Mười câu tụi mình gom được từ nhóm lớp.', content: 'Lương thử việc bao nhiêu, có nên học cao học, và tám câu nữa.', data: { submittedAt: ago(DAY) } },
     { key: 'meo-umtoj', title: 'Mẹo luyện bài trên UMTOJ cho người mới', category: 'Chuyên môn', author: 'gia.long', summary: 'Chọn bài vừa sức và đọc lỗi cho đúng.', content: 'Bắt đầu từ nhóm bài một sao, làm đều mỗi ngày một bài.', data: { submittedAt: ago(2 * DAY) } },
     { key: 'workshop-git', title: 'Workshop Git thứ Sáu: mang gì theo', category: 'Tin CLB', author: 'minh.anh', summary: 'Laptop, dây sạc và một tài khoản GitHub.', content: 'Cài Git trước ở nhà thì tới lớp vào bài luôn.', data: {} },
     { key: 'ngay-hoi-cu', title: 'Nhìn lại Ngày hội CLB (bản nháp cũ)', category: 'Chia sẻ', author: 'mai.chi', summary: 'Bản viết đầu, đã có bài khác thay.', content: 'Bản viết đầu.', data: { status: 'ARCHIVED', archivedAt: ago(4 * DAY) } },
     { key: 'nghi-tet', title: 'Phòng CLB nghỉ Tết từ 25 tháng Chạp', category: 'Tin CLB', author: 'board', summary: 'Mở lại mùng 10. Cần mượn thiết bị thì nhắn Ban Chuyên môn trước nhé.', content: 'Phòng CLB nghỉ từ 25 tháng Chạp và mở lại mùng 10 tháng Giêng. Cần mượn thiết bị trong dịp nghỉ thì nhắn Ban Chuyên môn trước nhé.', data: { ...published(ago(2 * HOUR), 'board'), scope: 'INTERNAL', audience: 'ALL' } },
   ]
+  const lastEdit = ({ publishedAt, submittedAt, archivedAt }: Row['data']) => [archivedAt, submittedAt, publishedAt].find((value) => value instanceof Date) ?? ago(3 * HOUR)
   const posts: Record<string, string> = {}
   for (const { key, author, data, ...fields } of list) {
     const authorDept = PEOPLE.find((person) => person.username === author)!.dept
-    posts[key] = (await db.post.create({ data: { ...fields, slug: `demo-${key}`, authorId: u(author), departmentId: dept[authorDept], createdAt: ago(4 * DAY), ...data } })).id
+    posts[key] = (await db.post.create({ data: { ...fields, slug: `demo-${key}`, authorId: u(author), departmentId: dept[authorDept], createdAt: ago(4 * DAY), updatedAt: lastEdit(data), ...data } })).id
   }
   return posts
 }
@@ -1086,20 +1185,20 @@ async function seedProjects() {
 
 async function seedFeed(posts: Record<string, string>) {
   const team = (code: Dept) => ({ audience: 'DEPARTMENT' as const, departmentId: dept[code] })
-  type Comment = { who: string; body: string; minutes: number; reply?: string }
+  type Comment = { who: string; body: string; minutes: number; reply?: string; hidden?: boolean }
   const list: { author: string; hours: number; body: string; likes: string[]; comments?: Comment[]; data?: Partial<Prisma.FeedPostUncheckedCreateInput> }[] = [
     { author: 'board', hours: 2, body: 'Phòng CLB nghỉ Tết từ 25 tháng Chạp, mở lại mùng 10. Cần mượn thiết bị thì nhắn Ban Chuyên môn trước nhé.', likes: ['thu.ha', 'gia.minh'], data: { pinned: true } },
     { author: 'board', hours: 2.2, body: 'Ôn Olympic Tin cuối năm còn 18 chỗ nha. Ai mới cũng theo được, nhớ mang laptop.', likes: some(14, ['board']), comments: [{ who: 'thanh.dat', body: 'Ban mình lo poster nhé, tối nay có bản nháp.', minutes: 60, reply: 'Cảm ơn Đạt, cần ảnh năm ngoái thì nhắn mình.' }, { who: 'gia.minh', body: 'Năm nhất tham gia được không anh chị?', minutes: 45 }], data: { eventId: e('on-olympic'), imageFileId: await storePhoto('photos/training.jpg', 'FEED_IMAGE') } },
     { author: 'minh.anh', hours: 7 * 24, body: 'Tụi mình mở đơn rồi. Bạn nào có bạn bè muốn vào thì gửi link giúp nhé.', likes: some(9, ['minh.anh']), data: { newsPostId: need(posts, 'mo-don') } },
-    { author: 'minh.anh', hours: 5, body: 'Poster Ôn Olympic Tin cuối năm, bản nháp đây. Góp ý giúp mình trước 20:00 tối nay nhé.', likes: ['mai.chi', 'thanh.dat'], comments: [{ who: 'mai.chi', body: 'Chữ ngày giờ nên to hơn một chút chị ơi.', minutes: 20 }], data: team('truyen-thong') },
+    { author: 'minh.anh', hours: 5, body: 'Poster Ôn Olympic Tin cuối năm, bản nháp đây. Góp ý giúp mình trước 20:00 tối nay nhé.', likes: ['mai.chi', 'thanh.dat'], comments: [{ who: 'mai.chi', body: 'Chữ ngày giờ nên to hơn một chút chị ơi.', minutes: 20 }, { who: 'thanh.dat', body: 'Mình gửi nhầm ảnh, bỏ qua giúp mình nha.', minutes: 90, hidden: true }], data: team('truyen-thong') },
     { author: 'minh.anh', hours: 26, body: 'Lịch đăng fanpage tuần này: ngày mai ảnh buổi Tech talk, ngày mốt nhá hàng Workshop Git.', likes: ['mai.chi'], data: team('truyen-thong') },
     { author: 'gia.long', hours: 30, body: 'Tuần này ai rảnh thì vào giải thử ba bài mới trên UMTOJ, báo lỗi đề giúp mình.', likes: ['gia.minh', 'hoang.nam', 'bao.long'], data: team('chuyen-mon') },
   ]
   for (const { author, hours, body, likes, comments, data } of list) {
     const post = await db.feedPost.create({ data: { authorId: u(author), audience: 'ALL', body, createdAt: ago(hours * HOUR), ...data } })
     await db.feedLike.createMany({ data: likes.map((username) => ({ postId: post.id, userId: u(username) })) })
-    for (const { who, body: text, minutes, reply } of comments ?? []) {
-      const comment = await db.feedComment.create({ data: { postId: post.id, authorId: u(who), body: text, createdAt: ago(minutes * MINUTE) } })
+    for (const { who, body: text, minutes, reply, hidden } of comments ?? []) {
+      const comment = await db.feedComment.create({ data: { postId: post.id, authorId: u(who), body: text, createdAt: ago(minutes * MINUTE), ...(hidden ? { status: 'HIDDEN' as const, hiddenById: u(author) } : {}) } })
       if (reply) await db.feedComment.create({ data: { postId: post.id, parentId: comment.id, authorId: u(author), body: reply, createdAt: ago((minutes - 10) * MINUTE) } })
     }
   }
@@ -1116,6 +1215,9 @@ async function seedDocuments(projects: Record<string, string>) {
     { title: 'Biên bản họp đầu học kỳ', category: 'Biên bản và văn bản', versions: [['thao.nguyen', 78]], data: { allowedRoles: ['BOARD'] } },
     { title: 'Kế hoạch APC Contest', category: 'Biên bản và văn bản', versions: [['gia.long', 30], ['gia.long', 12]], data: { eventId: e('contest-2') } },
     { title: `Kế hoạch năm học ${YEAR}-${YEAR + 1}`, category: 'Biên bản và văn bản', versions: [['board', 54]] },
+    { title: `Kế hoạch năm học ${YEAR - 1}-${YEAR}`, category: 'Biên bản và văn bản', versions: [['board', 400]] },
+    { title: `Báo cáo tổng kết năm học ${YEAR - 1}-${YEAR}`, category: 'Biên bản và văn bản', versions: [['board', 60]] },
+    { title: `Tờ trình công nhận Ban Chủ nhiệm ${YEAR - 1}-${YEAR}`, category: 'Biên bản và văn bản', versions: [['board', 395]], data: { allowedRoles: ['BOARD'] } },
     { title: 'Quy trình tổ chức sự kiện', category: 'Quy trình', versions: [['minh.anh', 37], ['gia.long', 20, 'Thêm hạn nộp giấy'], ['ngoc.vy', 2, 'Thêm bước mượn phòng']] },
     { title: 'Phiếu đăng ký phòng', category: 'Mẫu giấy tờ', versions: [['thao.nguyen', 4]] },
     { title: 'Danh sách tham dự', category: 'Mẫu giấy tờ', versions: [['minh.anh', 17]] },
@@ -1139,8 +1241,9 @@ async function seedDocuments(projects: Record<string, string>) {
       rows.push({ versionNumber: version + 1, storedFileId, uploadedById: u(who), note: note ?? null, createdAt: ago(days * DAY) })
     }
     const first = versions[0]
+    const last = versions.at(-1)
     documents[title] = (await db.document.create({
-      data: { title, category, scope: 'CLUB', createdById: u(first?.[0] ?? 'board'), createdAt: ago((first?.[1] ?? 0) * DAY), ...data, versions: { create: rows } },
+      data: { title, category, scope: 'CLUB', createdById: u(first?.[0] ?? 'board'), createdAt: ago((first?.[1] ?? 0) * DAY), ...data, updatedAt: last ? ago(last[1] * DAY) : (data?.createdAt ?? ago(0)), versions: { create: rows } },
     })).id
   }
   return documents
@@ -1157,7 +1260,7 @@ async function seedYears(roundId: string, projects: Record<string, string>, docu
     {
       startYear: YEAR - 1, ...closed(YEAR - 1), tag: 'Đổi tên thành APC', headline: `UMT TechGen ${YEAR}: hơn 500 bạn tham dự.`,
       highlights: [{ title: 'Seminar Beyond Code', text: '35 bạn tới nghe' }, { title: 'APC Contest 1', text: '22 bạn, hai vòng' }, { title: 'APC Bonding', text: '20 bạn, buổi gặp đầu tiên' }, { title: 'Ôn Olympic Tin', text: '12 bạn, học cuối tuần' }],
-      manualStats: { visits: 'Hơn 620, có TechGen 500' }, finalStats: { members: 31, programs: 7, applications: 18, accepted: 18, posts: 19 },
+      planDocumentId: need(documents, `Kế hoạch năm học ${YEAR - 1}-${YEAR}`), manualStats: { visits: 'Hơn 620, có TechGen 500' }, finalStats: { members: 31, programs: 7, applications: 18, accepted: 18, posts: 19 },
     },
     {
       startYear: YEAR, status: 'RUNNING', tag: 'Đang chạy', headline: `APC Portal mở cửa tháng 1/${YEAR + 1}.`,
@@ -1213,6 +1316,8 @@ async function seedYears(roundId: string, projects: Record<string, string>, docu
     { m: 4, title: 'APC Contest 2', description: 'Sơ loại online, chung kết tại trường', ownerId: u('ngoc.vy'), eventId: e('contest-2') },
     { m: 7, title: 'Demo Day', description: 'Khoe cả ba dự án', ownerId: board },
     { m: 8, title: `Chào đón tân sinh viên khóa ${YEAR + 1}`, ownerId: u('thu.ha') },
+    // Tháng 22 là tháng 10 của năm kế tiếp, tháng cuối cùng của kế hoạch.
+    { m: 22, title: 'Tổng kết, kiện toàn Ban Chủ nhiệm', description: `Tháng 10 tới 11, bàn giao 01/11/${YEAR + 1}`, ownerId: u('thu.ha') },
     old(9, 'Seminar Beyond Code', `09-10/${YEAR - 1}`, { eventId: e('beyond-code'), attendeeText: '35', rating: 4.5 }),
     old(10, 'Tuyển Algo Gen', `09-11/${YEAR - 1}`, { attendeeText: '18' }),
     old(11, 'APC Bonding', `15/11/${YEAR - 1}`, { eventId: e('bonding'), attendeeText: '20' }),
@@ -1228,7 +1333,7 @@ async function seedYears(roundId: string, projects: Record<string, string>, docu
   await db.semesterReport.createMany({
     data: [
       { year: YEAR, term: 1, copiedAt: ago(7 * DAY), copiedText: `Báo cáo học kỳ 1, năm học ${YEAR}-${YEAR + 1}.` },
-      { year: YEAR - 1, term: 0, fanpageFollowers: 1240, fanpagePosts: 38, topPost: 'Nhìn lại UMT TechGen', strengths: 'Đổi tên suôn sẻ, giữ được nhịp sinh hoạt.', weaknesses: 'Giấy tờ nộp trễ hai lần.', proposals: 'Lên kế hoạch cả năm từ tháng 10.', retentionText: '70%', reviewsFinalizedAt: endOfVnDay(`${YEAR}-08-31`) },
+      { year: YEAR - 1, term: 0, fanpageFollowers: 1240, fanpagePosts: 38, topPost: 'Nhìn lại UMT TechGen', strengths: 'Đổi tên suôn sẻ, giữ được nhịp sinh hoạt.', weaknesses: 'Giấy tờ nộp trễ hai lần.', proposals: 'Lên kế hoạch cả năm từ tháng 10.', retentionText: '70%', reviewsFinalizedAt: endOfVnDay(`${YEAR}-08-31`), submittedDocumentId: need(documents, `Báo cáo tổng kết năm học ${YEAR - 1}-${YEAR}`) },
     ],
   })
   // Còn sáu bạn chưa chọn mức.
@@ -1241,10 +1346,12 @@ async function seedYears(roundId: string, projects: Record<string, string>, docu
       userId: u(person.username),
       level: praise[person.username] ? ('HIGH' as const) : index % 9 === 8 ? ('LOW' as const) : ('STEADY' as const),
       praise: praise[person.username] ?? null,
+      praised: !!praise[person.username],
       reviewerId: board,
     })),
   })
 
+  await db.handover.create({ data: { year: YEAR - 1, effectiveAt: vnDate(YEAR - 1, 11, 1), status: 'DONE', proposalDocumentId: need(documents, `Tờ trình công nhận Ban Chủ nhiệm ${YEAR - 1}-${YEAR}`) } })
   const assets = await seedAssets()
   const head = (title: string, code: Dept, from: string, to?: string) => ({ kind: 'ROLE' as const, title, role: 'DEPARTMENT_MANAGER' as const, position: 'DEPARTMENT_HEAD' as const, departmentId: dept[code], fromUserId: u(from), toUserId: to ? u(to) : null })
   const asset = (title: string, from: string, to: string) => ({ kind: 'ASSET' as const, title, refType: 'ASSET', refId: need(assets, title), fromUserId: u(from), toUserId: u(to) })
@@ -1349,11 +1456,19 @@ async function seedOperations() {
       { action: 'event.publish', targetType: 'EVENT', targetId: e('thuc-tap'), createdAt: ago(9 * DAY) },
       { action: 'event.cancel', targetType: 'EVENT', targetId: e('chatbot-2'), createdAt: ago(4 * DAY) },
       { action: 'recruitment.finalize', targetType: 'APPLICATION', targetId: app.id, createdAt: ago(DAY) },
-    ].map((log) => ({ ...log, actorId: board, actorRole: 'BOARD' as const, category: 'BUSINESS' as const, result: 'SUCCESS' as const, reason: 'Dữ liệu mẫu' })),
+      {
+        action: 'event.reschedule', targetType: 'EVENT', targetId: e('workshop-git'), createdAt: ago(20 * MINUTE),
+        metadata: { previousStartAt: at(3, 18, 30), previousEndAt: at(3, 20, 30), startAt: at(3, 19), endAt: at(3, 21) },
+      },
+      { action: 'member.change_department', targetType: 'USER', targetId: u('khanh.van'), createdAt: ago(DAY + HOUR), metadata: { oldDepartmentId: null, newDepartmentId: dept['truyen-thong'] } },
+      { action: 'account.reset_password', targetType: 'USER', targetId: u('quynh.nhu'), createdAt: ago(DAY + 2 * HOUR), actorId: u('thu.ha'), category: 'SECURITY' as const },
+      { action: 'account.lock', targetType: 'USER', targetId: u('gia.huy'), createdAt: ago(2 * DAY), actorId: u('nhat.quang'), category: 'SECURITY' as const },
+    ].map((log) => ({ actorId: board, category: 'BUSINESS' as const, ...log, actorRole: 'BOARD' as const, result: 'SUCCESS' as const, reason: 'Dữ liệu mẫu' })),
   })
 }
 
 async function main() {
+  await assertDemoDatabase()
   await clearOld()
   await seedPeople()
   await seedEvents()

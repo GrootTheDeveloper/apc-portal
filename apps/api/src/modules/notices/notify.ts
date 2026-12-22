@@ -10,6 +10,7 @@ export const NOTICE_REFS = {
   CERTIFICATE_READY: 'CERTIFICATE',
   DATA_REQUEST_DONE: 'DATA_REQUEST',
   TASK_ASSIGNED: 'DEPARTMENT_TASK',
+  APPEAL_ANSWERED: 'EVENT',
 } as const
 
 export type NoticeType = keyof typeof NOTICE_REFS

@@ -32,11 +32,13 @@ export type MenuItem = MenuPage & {
   menuRoles?: readonly Role[]
   /**
    * Trang con không hiện trên menu, kế thừa nhóm của mục cha. Ở quản trị, trang con mở thành modal trên trang cha;
-   * `view: 'page'` là hồ sơ nhiều mục (thành viên, sự kiện, đợt tuyển) nên mở thành trang riêng; `view: 'sub'` cũng là
-   * trang riêng nhưng giữ hàng tab của mục cha (một năm trong Các năm).
+   * `view: 'page'` là hồ sơ nhiều mục (thành viên, sự kiện, đợt tuyển) hoặc trang soạn dài, nên mở thành trang riêng;
+   * `view: 'sub'` cũng là trang riêng nhưng giữ hàng tab của mục cha (một năm trong Các năm).
    */
   children?: readonly MenuItem[]
   view?: 'page' | 'sub'
+  /** với `view: 'page'`: giữ hàng tab của nhóm sau nút quay lại, vd trang soạn bài */
+  keepTabs?: boolean
   /** modal hẹp cho màn ít thông tin, ví dụ tài khoản */
   narrow?: boolean
   /** nhãn trên hàng tab của trang hồ sơ, ví dụ Thông tin, Giữ chỗ, Điểm danh */
@@ -113,6 +115,14 @@ export const PORTAL_MENU: readonly MenuGroup[] = [
             roles: MEMBER,
             page: () =>
               import('../pages/portal/events/detail/PortalEventDetailPage').then((m) => ({ Component: m.PortalEventDetailPage })),
+            view: 'page',
+          },
+          {
+            label: 'Báo bị ghi vắng',
+            to: '/portal/events/:id/appeal',
+            roles: MEMBER,
+            page: () => import('../pages/portal/events/appeal/AppealPage').then((m) => ({ Component: m.AppealPage })),
+            view: 'page',
           },
         ],
       },
@@ -184,13 +194,22 @@ export const PORTAL_MENU: readonly MenuGroup[] = [
         to: '/portal/journey',
         roles: MEMBER,
         page: () => import('../pages/portal/journey/JourneyPage').then((m) => ({ Component: m.JourneyPage })),
-      },
-      {
-        label: 'Lịch sử hoạt động',
-        to: '/portal/activity-history',
-        roles: MEMBER,
-        page: () =>
-          import('../pages/portal/activity/ActivityHistoryPage').then((m) => ({ Component: m.ActivityHistoryPage })),
+        children: [
+          {
+            label: 'Bản tóm tắt hoạt động',
+            to: '/portal/journey/summary',
+            roles: MEMBER,
+            page: () => import('../pages/portal/journey/SummaryPage').then((m) => ({ Component: m.SummaryPage })),
+            view: 'page',
+          },
+          {
+            label: 'Giấy xác nhận',
+            to: '/portal/certificates/:id',
+            roles: MEMBER,
+            page: () => import('../pages/portal/certificates/PortalCertificatePage').then((m) => ({ Component: m.PortalCertificatePage })),
+            view: 'page',
+          },
+        ],
       },
       {
         label: 'Ban của tôi',
@@ -201,14 +220,10 @@ export const PORTAL_MENU: readonly MenuGroup[] = [
       { label: 'Thẻ của tôi', to: '/portal/card', roles: MEMBER, page: () => import('../pages/portal/card/PortalCardPage').then((m) => ({ Component: m.PortalCardPage })) },
       { label: 'Quyền riêng tư', to: '/portal/privacy', roles: MEMBER, page: () => import('../pages/portal/privacy/PortalPrivacyPage').then((m) => ({ Component: m.PortalPrivacyPage })) },
       {
-        label: 'Dữ liệu cá nhân',
-        to: '/portal/data-requests',
+        label: 'Lời mời lên web',
+        to: '/portal/featured-invite',
         roles: MEMBER,
-        page: () => import('../pages/portal/data-requests/PortalDataRequestPages').then((m) => ({ Component: m.PortalDataRequestListPage })),
-        children: [
-          { label: 'Gửi yêu cầu', to: '/portal/data-requests/new', roles: MEMBER, page: () => import('../pages/portal/data-requests/PortalDataRequestPages').then((m) => ({ Component: m.PortalDataRequestNewPage })) },
-          { label: 'Chi tiết yêu cầu', to: '/portal/data-requests/:id', roles: MEMBER, page: () => import('../pages/portal/data-requests/PortalDataRequestPages').then((m) => ({ Component: m.PortalDataRequestDetailPage })) },
-        ],
+        page: () => import('../pages/portal/featured-invite/FeaturedInvitePage').then((m) => ({ Component: m.FeaturedInvitePage })),
       },
       {
         label: 'Vai trò và phạm vi của tôi',
@@ -241,6 +256,15 @@ export const ADMIN_MENU: readonly MenuGroup[] = [
         to: '/admin',
         roles: ADMIN_AREA,
         page: () => import('../pages/admin/home/AdminHomePage').then((m) => ({ Component: m.AdminHomePage })),
+        children: [
+          {
+            label: 'Tìm toàn CLB',
+            to: '/admin/search',
+            roles: MANAGER_OR_BOARD,
+            view: 'sub',
+            page: () => import('../pages/admin/search/AdminSearchPage').then((m) => ({ Component: m.AdminSearchPage })),
+          },
+        ],
       },
       {
         label: 'Kế hoạch năm',
@@ -249,8 +273,20 @@ export const ADMIN_MENU: readonly MenuGroup[] = [
         roles: MANAGER_OR_BOARD,
         page: () => import('../pages/admin/plan/AdminPlanPage').then((m) => ({ Component: m.AdminPlanPage })),
       },
-      { label: 'Sơ kết', icon: 'summarize', to: '/admin/reports', roles: BOARD },
-      { label: 'Đánh giá', icon: 'workspace_premium', to: '/admin/reviews', roles: MANAGER_OR_BOARD },
+      {
+        label: 'Sơ kết',
+        icon: 'summarize',
+        to: '/admin/reports',
+        roles: BOARD,
+        page: () => import('../pages/admin/reports/AdminReportPage').then((m) => ({ Component: m.AdminReportPage })),
+      },
+      {
+        label: 'Đánh giá',
+        icon: 'workspace_premium',
+        to: '/admin/reviews',
+        roles: MANAGER_OR_BOARD,
+        page: () => import('../pages/admin/reviews/AdminReviewsPage').then((m) => ({ Component: m.AdminReviewsPage })),
+      },
       {
         label: 'Các năm',
         icon: 'history_edu',
@@ -284,6 +320,14 @@ export const ADMIN_MENU: readonly MenuGroup[] = [
         page: () =>
           import('../pages/admin/members/list/AdminMemberListPage').then((m) => ({ Component: m.AdminMemberListPage })),
         children: [
+          // Đứng trước trang hồ sơ vì `:id` cũng khớp với `new`.
+          {
+            label: 'Thêm thành viên',
+            to: '/admin/members/new',
+            roles: BOARD,
+            narrow: true,
+            page: () => import('../pages/admin/members/new/AdminMemberNewPage').then((m) => ({ Component: m.AdminMemberNewPage })),
+          },
           {
             label: 'Chi tiết thành viên',
             to: '/admin/members/:id',
@@ -303,7 +347,7 @@ export const ADMIN_MENU: readonly MenuGroup[] = [
                 page: ACCOUNT_PAGE,
               },
               {
-                label: 'Vai trò và phạm vi',
+                label: 'Sửa vai',
                 to: '/admin/members/:id/account/roles',
                 roles: BOARD,
                 narrow: true,
@@ -319,17 +363,11 @@ export const ADMIN_MENU: readonly MenuGroup[] = [
             page: ACCOUNT_PAGE,
           },
           {
-            label: 'Vai trò và phạm vi',
+            label: 'Sửa vai',
             to: '/admin/members/account/:id/roles',
             roles: BOARD,
             narrow: true,
             page: ACCOUNT_ROLES_PAGE,
-          },
-          {
-            label: 'Nhập thành viên từ CSV',
-            to: '/admin/members/import',
-            roles: BOARD,
-            page: () => import('../pages/admin/members/import/AdminMemberImportPage').then((m) => ({ Component: m.AdminMemberImportPage })),
           },
         ],
       },
@@ -341,34 +379,13 @@ export const ADMIN_MENU: readonly MenuGroup[] = [
         roles: MANAGER_OR_BOARD,
         page: () => import('../pages/admin/recruitment/AdminRecruitmentPage').then((m) => ({ Component: m.AdminRecruitmentPage })),
         children: [
+          // Mở, sửa, đóng đợt là hộp trên trang này: `?edit=new`, `?edit=<id>` (RoundDialog).
           {
-            label: 'Tạo đợt tuyển',
-            to: '/admin/recruitment/new',
-            roles: BOARD,
-            page: () => import('../pages/admin/recruitment/AdminRecruitmentNewPage').then((m) => ({ Component: m.AdminRecruitmentNewPage })),
-          },
-          {
-            label: 'Chi tiết đợt tuyển',
-            to: '/admin/recruitment/:id',
+            label: 'Xem trước đợt tuyển',
+            to: '/admin/recruitment/:id/preview',
             roles: MANAGER_OR_BOARD,
-            page: () => import('../pages/admin/recruitment/AdminRecruitmentDetailPage').then((m) => ({ Component: m.AdminRecruitmentDetailPage })),
+            page: () => import('../pages/admin/recruitment/AdminRecruitmentPreviewPage').then((m) => ({ Component: m.AdminRecruitmentPreviewPage })),
             view: 'page',
-            tab: 'Thông tin',
-            icon: 'info',
-            children: [
-              {
-                label: 'Sửa đợt tuyển',
-                to: '/admin/recruitment/:id/edit',
-                roles: BOARD,
-                page: () => import('../pages/admin/recruitment/AdminRecruitmentEditPage').then((m) => ({ Component: m.AdminRecruitmentEditPage })),
-              },
-              {
-                label: 'Xem trước đợt tuyển',
-                to: '/admin/recruitment/:id/preview',
-                roles: MANAGER_OR_BOARD,
-                page: () => import('../pages/admin/recruitment/AdminRecruitmentPreviewPage').then((m) => ({ Component: m.AdminRecruitmentPreviewPage })),
-              },
-            ],
           },
           {
             label: 'Chi tiết hồ sơ ứng tuyển',
@@ -378,6 +395,15 @@ export const ADMIN_MENU: readonly MenuGroup[] = [
               import('../pages/admin/recruitment/applications/AdminApplicationDetailPage').then((m) => ({
                 Component: m.AdminApplicationDetailPage,
               })),
+          },
+          {
+            label: 'Sửa câu hỏi',
+            to: '/admin/recruitment/:id/questions',
+            roles: BOARD,
+            page: () => import('../pages/admin/recruitment/QuestionsPage').then((m) => ({ Component: m.QuestionsPage })),
+            view: 'page',
+            tab: 'Sửa câu hỏi',
+            icon: 'quiz',
           },
         ],
       },
@@ -463,7 +489,15 @@ export const ADMIN_MENU: readonly MenuGroup[] = [
               },
             ],
           },
-          { label: 'Chuẩn bị', to: '/admin/events/:id/prep', roles: MANAGER_OR_BOARD, view: 'page', tab: 'Chuẩn bị', icon: 'checklist' },
+          {
+            label: 'Chuẩn bị',
+            to: '/admin/events/:id/prep',
+            roles: MANAGER_OR_BOARD,
+            page: () => import('../pages/admin/events/prep/AdminEventPrepPage').then((m) => ({ Component: m.AdminEventPrepPage })),
+            view: 'page',
+            tab: 'Chuẩn bị',
+            icon: 'checklist',
+          },
           {
             label: 'Danh sách đăng ký',
             to: '/admin/events/:id/registrations',
@@ -491,7 +525,15 @@ export const ADMIN_MENU: readonly MenuGroup[] = [
             icon: 'how_to_reg',
           },
           { label: 'Kết quả thi', to: '/admin/events/:id/results', roles: MANAGER_OR_BOARD, view: 'page', tab: 'Kết quả', tabFor: (event) => (isContest(event) ? 'Kết quả' : null), icon: 'leaderboard' },
-          { label: 'Tổng kết', to: '/admin/events/:id/summary', roles: MANAGER_OR_BOARD, view: 'page', tab: 'Tổng kết', icon: 'insights' },
+          {
+            label: 'Tổng kết',
+            to: '/admin/events/:id/summary',
+            roles: MANAGER_OR_BOARD,
+            page: () => import('../pages/admin/events/summary/AdminEventSummaryPage').then((m) => ({ Component: m.AdminEventSummaryPage })),
+            view: 'page',
+            tab: 'Tổng kết',
+            icon: 'insights',
+          },
         ],
       },
     ],
@@ -510,7 +552,14 @@ export const ADMIN_MENU: readonly MenuGroup[] = [
             Component: m.AdminFeaturedContentPage,
           })),
       },
-      { label: 'Gương mặt', icon: 'face', to: '/admin/website/faces', roles: BOARD },
+      {
+        label: 'Gương mặt',
+        title: 'Gương mặt trên web',
+        icon: 'face',
+        to: '/admin/website/faces',
+        roles: BOARD,
+        page: () => import('../pages/admin/website/faces/AdminFacesPage').then((m) => ({ Component: m.AdminFacesPage })),
+      },
       {
         label: 'Bài viết',
         title: 'Bài viết và thông báo',
@@ -524,18 +573,24 @@ export const ADMIN_MENU: readonly MenuGroup[] = [
             to: '/admin/content/posts/new',
             roles: MANAGER_OR_BOARD,
             page: () => import('../pages/admin/content/AdminPostCreatePage').then((m) => ({ Component: m.AdminPostCreatePage })),
+            view: 'page',
+            keepTabs: true,
           },
           {
             label: 'Sửa bài viết',
             to: '/admin/content/posts/:id',
             roles: MANAGER_OR_BOARD,
             page: () => import('../pages/admin/content/AdminPostEditPage').then((m) => ({ Component: m.AdminPostEditPage })),
+            view: 'page',
+            keepTabs: true,
           },
           {
             label: 'Xem trước bài viết',
             to: '/admin/content/posts/:id/preview',
             roles: MANAGER_OR_BOARD,
             page: () => import('../pages/admin/content/AdminPostPreviewPage').then((m) => ({ Component: m.AdminPostPreviewPage })),
+            view: 'page',
+            keepTabs: true,
           },
         ],
       },
@@ -651,7 +706,7 @@ export const ADMIN_MENU: readonly MenuGroup[] = [
             page: ACCOUNT_PAGE,
           },
           {
-            label: 'Vai trò và phạm vi',
+            label: 'Sửa vai',
             to: '/admin/accounts/:id/roles',
             roles: BOARD_OR_TECH,
             narrow: true,
@@ -665,6 +720,7 @@ export const ADMIN_MENU: readonly MenuGroup[] = [
         to: '/admin/access-control',
         roles: BOARD_OR_TECH,
         page: () => import('../pages/admin/access-control/AccessControlPage').then((m) => ({ Component: m.AccessControlPage })),
+        children: [{ label: 'Sửa vai', to: '/admin/access-control/:id', roles: BOARD_OR_TECH, narrow: true, page: ACCOUNT_ROLES_PAGE }],
       },
       { label: 'Đồ dùng chung', icon: 'inventory_2', to: '/admin/shared-assets', roles: BOARD },
       {
@@ -682,7 +738,13 @@ export const ADMIN_MENU: readonly MenuGroup[] = [
           },
         ],
       },
-      { label: 'Hệ thống', icon: 'monitor_heart', to: '/admin/system', roles: BOARD_OR_TECH },
+      {
+        label: 'Hệ thống',
+        icon: 'monitor_heart',
+        to: '/admin/system',
+        roles: BOARD_OR_TECH,
+        page: () => import('../pages/admin/system/AdminSystemPage').then((m) => ({ Component: m.AdminSystemPage })),
+      },
     ],
   },
 ]
@@ -693,7 +755,7 @@ export type PortalLink = { label: string; to: string; icon: string; /** đườn
 export const PORTAL_TABS: readonly PortalLink[] = [
   { label: 'Bảng tin', to: '/portal/feed', icon: 'dynamic_feed' },
   { label: 'Sự kiện', to: '/portal/events', icon: 'event' },
-  { label: 'Hành trình', to: '/portal/journey', icon: 'route' },
+  { label: 'Hành trình', to: '/portal/journey', icon: 'route', also: '/portal/certificates' },
   { label: 'Ban', to: '/portal/department', icon: 'groups', also: '/portal/members' },
   { label: 'Thẻ của tôi', to: '/portal/card', icon: 'badge' },
 ]

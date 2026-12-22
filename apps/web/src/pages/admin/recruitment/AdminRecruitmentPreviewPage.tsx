@@ -1,56 +1,58 @@
-import { Link, useParams } from 'react-router-dom'
+import { useState } from 'react'
+import { useParams } from 'react-router-dom'
+
 import { AsyncState } from '../../../components/AsyncState'
-import { buttonClass } from '../../../components/buttonClass'
+import { FilterSelect } from '../../../components/FilterSelect'
+import { QuestionField } from '../../../components/QuestionField'
 import { Seo } from '../../../components/Seo'
 import { useApi } from '../../../hooks/useApi'
-import { RecruitmentDetailContent } from '../../recruitment/detail/RecruitmentDetailPage'
-import type { RecruitmentRound, RecruitmentRoundStatus } from '../../recruitment/types'
+import { visibleQuestions } from '../../../lib/questions'
+import { RecruitmentDetailContent } from '../../recruitment/detail/RecruitmentDetailContent'
+import type { RecruitmentRound } from '../../recruitment/types'
+import { fullDepartmentName } from './questions'
 
-const STATUS_LABELS: Record<RecruitmentRoundStatus, string> = {
-  DRAFT: 'Bản nháp',
-  OPEN: 'Đang mở nhận đơn',
-  CLOSED: 'Đã đóng nhận đơn',
-  ARCHIVED: 'Đã lưu trữ',
-}
-
+/** Xem như khách: trang của đợt và câu hỏi đang soạn, trước khi đưa lên web. */
 export function AdminRecruitmentPreviewPage() {
   const { id } = useParams<{ id: string }>()
-  // Reviewer item 20: Dùng đúng route preview của API
-  const { data: round, loading, error, reload } = useApi<RecruitmentRound>(
-    id ? `/admin/recruitment/${id}/preview` : null,
-  )
-
-  // Reviewer Item 20: Khi preview đợt DRAFT, giả lập như đang OPEN để admin xem trước được nút Ứng tuyển
-  const previewRound = round && round.status === 'DRAFT'
-    ? { ...round, status: 'OPEN' as const }
-    : round
-
-  // Reviewer Item 20: Không lồng thêm thẻ <main> vì bên trong RecruitmentDetailContent đã có <main>
+  const { data: round, loading, error, reload } = useApi<RecruitmentRound>(id ? `/admin/recruitment/${id}/preview` : null)
   return (
-    <AsyncState
-      loading={loading}
-      error={error}
-      empty={!round}
-      onRetry={reload}
-      emptyText="Không tìm thấy đợt tuyển để xem trước."
-    >
-      {round && previewRound && (
+    <AsyncState loading={loading} error={error} empty={false} onRetry={reload}>
+      {round && (
         <>
-          <Seo
-            title={round.title}
-            description={round.description.slice(0, 160)}
-            path={`/admin/recruitment/${round.id}/preview`}
-            robots="noindex, nofollow"
-          />
-          <div className="admin-note admin-note-gold flex flex-wrap items-center justify-between gap-2">
-            <p>Bản xem trước. Trạng thái thực: {STATUS_LABELS[round.status]}.</p>
-            <Link to={`/admin/recruitment/${round.id}/edit`} className={buttonClass('outline')}>
-              Chỉnh sửa
-            </Link>
-          </div>
-          <RecruitmentDetailContent round={previewRound} />
+          <Seo title={`Xem trước: ${round.title}`} description={round.description.slice(0, 160)} path={`/admin/recruitment/${round.id}/preview`} robots="noindex, nofollow" />
+          <p className="admin-note admin-note-gold">Đây là bản xem trước, khách chưa thấy những chỗ bạn chưa đưa lên web.</p>
+          {/* Đợt nháp thì xem như đã mở, để thấy cả nút nộp đơn. */}
+          <RecruitmentDetailContent round={round.status === 'DRAFT' ? { ...round, status: 'OPEN' } : round} />
+          <Questions round={round} />
         </>
       )}
     </AsyncState>
+  )
+}
+
+function Questions({ round }: { round: RecruitmentRound }) {
+  const [departmentId, setDepartmentId] = useState('')
+  const [answers, setAnswers] = useState<Record<string, unknown>>({})
+  const questions = visibleQuestions(round.questions, departmentId)
+  return (
+    <section className="mx-auto max-w-[640px] pb-10">
+      <div className="mb-5 flex flex-wrap items-center justify-between gap-3">
+        <h2 className="font-display text-[28px] font-extrabold leading-none">Câu hỏi trong đơn</h2>
+        <FilterSelect label="Xem như bạn chọn ban" value={departmentId} onChange={setDepartmentId}>
+          <option value="">Bạn chưa rõ ban</option>
+          {round.departments.map((department) => (
+            <option key={department.id} value={department.id}>
+              Bạn chọn {fullDepartmentName(department.name)}
+            </option>
+          ))}
+        </FilterSelect>
+      </div>
+      <div className="grid gap-6">
+        {questions.length === 0 && <p className="text-muted">Đơn chưa có câu hỏi thêm.</p>}
+        {questions.map((question) => (
+          <QuestionField key={question.id} question={question} value={answers[question.id]} onChange={(value) => setAnswers((current) => ({ ...current, [question.id]: value }))} />
+        ))}
+      </div>
+    </section>
   )
 }

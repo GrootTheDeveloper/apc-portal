@@ -2,17 +2,19 @@ import type { FastifyRequest } from 'fastify'
 import { z } from 'zod'
 
 import { db } from '../../db/client.js'
-import { Prisma } from '../../db/generated/client.js'
+import { DataRequestType, Prisma } from '../../db/generated/client.js'
 import { conflict, forbidden, notFound } from '../../lib/errors.js'
 import { pageArgs, pageQuery, toPage } from '../../lib/pagination.js'
 import { AUDIT_ACTIONS, audit, type AuditActionName, AuditCategory, AuditResult } from '../audit/service.js'
 import { currentUser } from '../auth/rbac.js'
-import { revokeAllPublicConsents } from '../consent/service.js'
+import { revokeAllConsents } from '../consent/service.js'
 import { notify } from '../notices/notify.js'
 import { createExport, type ExportsContext } from '../exports/service.js'
+import { lockUser } from './consents.service.js'
 import { personalDataRows } from './personalData.js'
 
-const TYPES = ['EXPORT', 'CORRECTION', 'DELETION'] as const
+/** Số ngày tụi mình hẹn xử lý, khớp với trang Quyền riêng tư. */
+const DUE_DAYS = { EXPORT: 10, CORRECTION: 10, DELETION: 20, PHOTO_REMOVAL: 15, STOP_CONTACT: 15 } as const
 const STATUSES = ['NEW', 'PROCESSING', 'COMPLETED', 'REJECTED'] as const
 const SCOPES = ['PROFILE', 'ACTIVITY', 'RECRUITMENT', 'CONSENT'] as const
 
@@ -31,6 +33,16 @@ const createSchema = z.discriminatedUnion('type', [
   }),
   // Xóa có phạm vi cố định ở bản phát hành đầu: trường tùy chọn của hồ sơ và đồng ý công khai (PRD §13.1).
   z.strictObject({ type: z.literal('DELETION'), reason: requiredText('Nhập lý do.') }),
+  z.strictObject({
+    type: z.literal('PHOTO_REMOVAL'),
+    reason: requiredText('Bạn mô tả ảnh giúp tụi mình nhé.'),
+    imageUrl: z
+      .string({ error: 'Bạn dán link ảnh hoặc link bài đăng giúp tụi mình nhé.' })
+      .trim()
+      .max(2000, 'Link này dài quá, bạn chép lại link gốc giúp nhé.')
+      .transform((value) => (!value || /^https?:\/\//i.test(value) ? value : `https://${value}`))
+      .refine((value) => URL.canParse(value) && new URL(value).hostname.includes('.'), 'Bạn dán link ảnh hoặc link bài đăng giúp tụi mình nhé.'),
+  }),
 ])
 
 const transitionSchema = z.discriminatedUnion('status', [
@@ -41,7 +53,7 @@ const transitionSchema = z.discriminatedUnion('status', [
 const executeSchema = z.strictObject({ updatedAt })
 
 const myListQuery = pageQuery.extend({ status: z.enum(STATUSES).optional() })
-const adminListQuery = myListQuery.extend({ type: z.enum(TYPES).optional() })
+const adminListQuery = myListQuery.extend({ type: z.enum(DataRequestType).optional() })
 
 /** Trường tùy chọn của hồ sơ bị xóa khi ẩn danh; họ tên, MSSV, lịch sử hoạt động giữ lại (RP-12, PRD §10.5). */
 const OPTIONAL_PROFILE_FIELDS = ['avatarUrl', 'coverUrl', 'contactEmail', 'phoneNumber', 'skills', 'interestAreas', 'tagline', 'bio', 'linkUrl', 'className'] as const
@@ -51,6 +63,7 @@ const baseSelect = {
   type: true,
   reason: true,
   scopes: true,
+  imageUrl: true,
   status: true,
   rejectReason: true,
   result: true,
@@ -63,13 +76,18 @@ const baseSelect = {
 const adminSelect = {
   ...baseSelect,
   requester: { select: { id: true, fullName: true, studentId: true, status: true } },
+  subjectName: true,
+  subjectEmail: true,
+  subjectPhone: true,
+  subjectStudentId: true,
   handledBy: { select: { id: true, fullName: true } },
 } satisfies Prisma.DataRequestSelect
 
-/** File quá 24 giờ hiện "hết hạn" ngay, không chờ tác vụ dọn file chuyển trạng thái. */
-function withExport<T extends { exportFile: { status: string; expiresAt: Date } | null }>(row: T) {
-  if (!row.exportFile || row.exportFile.expiresAt > new Date()) return row
-  return { ...row, exportFile: { ...row.exportFile, status: 'EXPIRED' } }
+/** Kèm hạn tụi mình hẹn xử lý. File quá 24 giờ hiện "hết hạn" ngay, không chờ tác vụ dọn file chuyển trạng thái. */
+function present<T extends { type: keyof typeof DUE_DAYS; createdAt: Date; exportFile: { status: string; expiresAt: Date } | null }>(row: T) {
+  const dueAt = new Date(row.createdAt.getTime() + DUE_DAYS[row.type] * 86_400_000)
+  const exportFile = row.exportFile && row.exportFile.expiresAt <= new Date() ? { ...row.exportFile, status: 'EXPIRED' } : row.exportFile
+  return { ...row, exportFile, dueAt }
 }
 
 function auditSuccess(
@@ -99,15 +117,21 @@ function auditSuccess(
 
 export async function createDataRequest(request: FastifyRequest, rawInput: unknown) {
   const input = createSchema.parse(rawInput)
-  const scopes: (typeof SCOPES)[number][] = input.type === 'DELETION' ? ['PROFILE', 'CONSENT'] : input.scopes
+  const scopes: (typeof SCOPES)[number][] = input.type === 'DELETION' ? ['PROFILE', 'CONSENT'] : input.type === 'PHOTO_REMOVAL' ? [] : input.scopes
+  const requesterId = currentUser(request).id
   return db.$transaction(async (tx) => {
+    if (input.type === 'DELETION') {
+      await lockUser(tx, requesterId)
+      const open = await tx.dataRequest.count({ where: { requesterId, type: 'DELETION', status: { in: ['NEW', 'PROCESSING'] } } })
+      if (open > 0) throw conflict('Bạn đã gửi yêu cầu xóa rồi, tụi mình đang xử lý nhé.')
+    }
     const created = await tx.dataRequest.create({
-      data: { requesterId: currentUser(request).id, type: input.type, reason: input.reason, scopes },
+      data: { requesterId, type: input.type, reason: input.reason, scopes, imageUrl: input.type === 'PHOTO_REMOVAL' ? input.imageUrl : null },
       select: baseSelect,
     })
     // Không ghi nội dung lý do: người gửi có thể nêu dữ liệu cá nhân trong đó (docs/02 §11).
     await auditSuccess(request, tx, AUDIT_ACTIONS.DATA_REQUEST_CREATE, created.id, { type: input.type, scopes })
-    return created
+    return present(created)
   })
 }
 
@@ -118,14 +142,14 @@ export async function listMyDataRequests(userId: string, rawQuery: unknown) {
     db.dataRequest.findMany({ where, orderBy: [{ createdAt: 'desc' }, { id: 'desc' }], select: baseSelect, ...pageArgs(query) }),
     db.dataRequest.count({ where }),
   ])
-  return toPage(items.map(withExport), total, query)
+  return toPage(items.map(present), total, query)
 }
 
 /** Yêu cầu của người khác và yêu cầu không tồn tại trả cùng một 404. */
 export async function getMyDataRequest(userId: string, id: string) {
   const row = await db.dataRequest.findFirst({ where: { id, requesterId: userId }, select: baseSelect })
   if (!row) throw notFound('Không tìm thấy yêu cầu.')
-  return withExport(row)
+  return present(row)
 }
 
 // ─── Ban Chủ nhiệm ───────────────────────────────────────────────────────────
@@ -137,13 +161,13 @@ export async function listDataRequests(rawQuery: unknown) {
     db.dataRequest.findMany({ where, orderBy: [{ createdAt: 'desc' }, { id: 'desc' }], select: adminSelect, ...pageArgs(query) }),
     db.dataRequest.count({ where }),
   ])
-  return toPage(items.map(withExport), total, query)
+  return toPage(items.map(present), total, query)
 }
 
 export async function getDataRequest(id: string) {
   const row = await db.dataRequest.findUnique({ where: { id }, select: adminSelect })
   if (!row) throw notFound('Không tìm thấy yêu cầu.')
-  return withExport(row)
+  return present(row)
 }
 
 /**
@@ -168,6 +192,7 @@ async function loadForProcessing(request: FastifyRequest, id: string) {
   return row
 }
 
+const NOT_ON_WEB = 'Yêu cầu này chưa hoàn thành được trên web. Bạn từ chối kèm lý do, hoặc để đó xử lý sau nhé.'
 const STALE = 'Yêu cầu vừa được người khác cập nhật. Vui lòng tải lại.'
 
 /**
@@ -198,7 +223,9 @@ export async function processDataRequest(request: FastifyRequest, id: string, ra
   const from = input.status === 'PROCESSING' ? 'NEW' : 'PROCESSING'
   if (current.status !== from) throw conflict('Yêu cầu không ở trạng thái cho phép bước chuyển này. Vui lòng tải lại.')
   // Xuất và xóa chỉ hoàn thành bằng thao tác thật (tạo file, ẩn danh), không đánh dấu tay.
-  if (input.status === 'COMPLETED' && current.type !== 'CORRECTION') {
+  const byHand = current.type === 'CORRECTION' || (current.type === 'PHOTO_REMOVAL' && !!current.requesterId)
+  if (input.status === 'COMPLETED' && !byHand) {
+    if (!current.requesterId || current.type === 'STOP_CONTACT') throw conflict(NOT_ON_WEB)
     throw conflict(current.type === 'EXPORT' ? 'Cần tạo file xuất để hoàn thành yêu cầu này.' : 'Cần ẩn danh hồ sơ để hoàn thành yêu cầu này.')
   }
 
@@ -234,7 +261,7 @@ export async function exportDataRequest(request: FastifyRequest, context: Export
   const input = executeSchema.parse(rawInput)
   const current = await loadForProcessing(request, id)
   assertExecutable(current, 'EXPORT')
-  if (!current.requesterId) throw conflict('Yêu cầu này của người ngoài CLB, không có tài khoản để thực hiện.')
+  if (!current.requesterId) throw conflict(NOT_ON_WEB)
   if (current.updatedAt.getTime() !== new Date(input.updatedAt).getTime()) throw conflict(STALE)
 
   const file = await createExport(
@@ -276,17 +303,17 @@ export async function anonymizeDataRequest(request: FastifyRequest, id: string, 
   const input = executeSchema.parse(rawInput)
   const current = await loadForProcessing(request, id)
   assertExecutable(current, 'DELETION')
-  if (!current.requesterId) throw conflict('Yêu cầu này của người ngoài CLB, không có tài khoản để thực hiện.')
+  if (!current.requesterId) throw conflict(NOT_ON_WEB)
   const userId = current.requesterId
 
   await db.$transaction(async (tx) => {
     await transition(tx, id, 'PROCESSING', input.updatedAt, {
       status: 'COMPLETED',
-      result: 'Đã xóa các trường tùy chọn của hồ sơ và thu hồi mọi đồng ý công khai.',
+      result: 'Tụi mình đã xóa ảnh, thông tin liên lạc và phần tự giới thiệu của bạn, đồng thời gỡ bạn khỏi web và thu hồi mọi đồng ý.',
       handledById: currentUser(request).id,
       closedAt: new Date(),
     })
-    await tx.$queryRaw`SELECT id FROM users WHERE id = ${userId} FOR UPDATE`
+    await lockUser(tx, userId)
     const profile = await tx.user.findUniqueOrThrow({
       where: { id: userId },
       select: Object.fromEntries(OPTIONAL_PROFILE_FIELDS.map((field) => [field, true])) as Record<(typeof OPTIONAL_PROFILE_FIELDS)[number], true>,
@@ -307,7 +334,12 @@ export async function anonymizeDataRequest(request: FastifyRequest, id: string, 
         className: null,
       },
     })
-    const revokedConsents = await revokeAllPublicConsents(tx, userId)
+    await tx.contact.updateMany({
+      where: { userId },
+      data: { email: null, otherEmails: [], phoneNumber: null, affiliation: null, currentJob: null, currentCity: null, quote: null, helpWith: [], note: null },
+    })
+    await tx.faceCard.updateMany({ where: { userId }, data: { label: null, link: null, photoFileId: null } })
+    const revokedConsents = await revokeAllConsents(tx, userId)
     // Chỉ ghi tên trường, không ghi giá trị cũ (docs/02 §11).
     await auditSuccess(request, tx, AUDIT_ACTIONS.DATA_REQUEST_ANONYMIZE, id, {
       userId,

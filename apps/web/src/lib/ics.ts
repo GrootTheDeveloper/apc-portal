@@ -1,4 +1,4 @@
-export type CalendarEvent = { id: string; title: string; startAt: string; endAt: string; location: string | null }
+export type CalendarEvent = { id: string; title: string; startAt: string; endAt: string; location: string | null; url?: string }
 
 const stamp = (value: string | Date) => new Date(value).toISOString().replace(/[-:]|\.\d{3}/g, '')
 const escape = (text: string) => text.replace(/[\\;,]/g, '\\$&').replace(/\r?\n/g, '\\n')
@@ -13,10 +13,13 @@ export function icsText(events: readonly CalendarEvent[], now: Date = new Date()
       'BEGIN:VEVENT',
       `UID:${event.id}@apc-portal`,
       `DTSTAMP:${stamp(now)}`,
+      // Số lớn hơn lần tải trước: mở lại tệp là buổi đã có trong lịch đổi theo giờ mới.
+      `SEQUENCE:${Math.floor(now.getTime() / 1000)}`,
       `DTSTART:${stamp(event.startAt)}`,
       `DTEND:${stamp(event.endAt)}`,
       `SUMMARY:${escape(event.title)}`,
       ...(event.location ? [`LOCATION:${escape(event.location)}`] : []),
+      ...(event.url ? [`URL:${event.url}`] : []),
       'END:VEVENT',
     ]),
     'END:VCALENDAR',

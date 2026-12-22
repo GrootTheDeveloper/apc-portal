@@ -18,10 +18,10 @@ import { SiteFooter } from './SiteFooter'
 /** Hai đường dẫn cùng một danh sách: danh sách ↔ trang con của nó. */
 const samePage = (a: string, b: string) => a.startsWith(`${b}/`) || b.startsWith(`${a}/`)
 
-// Portal, quản trị có khung riêng; hồ sơ mở từ QR (/m/…) là một trang gọn: đều không dùng header và footer của trang web.
-const OWN_FRAME = /^\/(admin|portal|m)(\/|$)/
+// Portal, quản trị có khung riêng; điểm danh, khảo sát và trang giấy là một trang gọn: đều không dùng header và footer của trang web.
+const OWN_FRAME = /^\/(admin|portal|check-in|vao|survey|certificates)(\/|$)/
 // Trang chủ có dải lớn riêng; trang tuyển, đăng nhập và tài khoản không cần nhắc nộp đơn. Trang 404 tự ẩn dải bằng CSS.
-const NO_BANNER = /^\/($|(recruitment|login|account)(\/|$))/
+const NO_BANNER = /^\/($|(recruitment|login|forgot-password|account)(\/|$))/
 
 /** Layout dùng chung của trang công khai: menu, dải đợt tuyển, nội dung route, dải mời gia nhập, chân trang. */
 export function RootLayout() {
@@ -30,9 +30,9 @@ export function RootLayout() {
   useReveal(pathname)
 
   const ownFrame = OWN_FRAME.test(pathname)
-  const rounds = useApi<Page<RecruitmentRound>>(ownFrame ? null : '/public/recruitment-rounds').data
-  const about = useApi<AboutData>(ownFrame ? null : '/public/about').data
-  const round = rounds && (rounds.items.find((item) => roundPhase(item) === 'open') ?? null)
+  const rounds = useApi<Page<RecruitmentRound>>(ownFrame ? null : '/public/recruitment-rounds')
+  const about = useApi<AboutData>(ownFrame ? null : '/public/about')
+  const round = rounds.data && (rounds.data.items.find((item) => roundPhase(item) === 'open') ?? null)
 
   // Link như /#activities từ trang khác: trình duyệt tìm anchor trước khi React render, nên tự cuộn sau khi render.
   useEffect(() => {
@@ -46,7 +46,7 @@ export function RootLayout() {
   useEffect(() => {
     const { current: previous } = last
     last.current = { pathname, search, key }
-    if (previous.key === key || navigationType === 'POP' || hash) return
+    if (previous.key === key || navigationType === 'POP' || (hash && document.getElementById(hash.slice(1)))) return
     if (previous.pathname === pathname && previous.search !== search) return
     // Portal, quản trị: chi tiết mở thành modal, danh sách phía sau giữ nguyên vị trí.
     if (/^\/(admin|portal)\/./.test(pathname) && samePage(previous.pathname, pathname)) return
@@ -71,14 +71,14 @@ export function RootLayout() {
         <a href="#noi-dung" className="sr-only focus:not-sr-only focus:fixed focus:left-2 focus:top-2 focus:z-[60] focus:bg-paper focus:p-3">
           Bỏ qua menu
         </a>
-        <Navbar round={round} fanpage={about?.fanpage} />
+        <Navbar round={round} fanpage={about.data?.fanpage} />
         {round && !NO_BANNER.test(pathname) && <RoundBanner round={round} />}
         <div id="noi-dung" tabIndex={-1} className="scroll-mt-20 outline-none">
-          <Outlet context={{ round } satisfies SiteContext} />
+          <Outlet context={{ round, rounds, about } satisfies SiteContext} />
         </div>
         <JoinBand path={pathname} round={round} />
       </div>
-      <SiteFooter email={about?.contactEmail ?? 'apc.sot@umt.edu.vn'} fanpage={about?.fanpage} />
+      <SiteFooter email={about.data?.contactEmail ?? 'apc.sot@umt.edu.vn'} fanpage={about.data?.fanpage} />
       {/* mốc cuối trang cho cuộn hít (home.css) */}
       <div aria-hidden className="snap-end h-px" />
       <UnsavedGuard />

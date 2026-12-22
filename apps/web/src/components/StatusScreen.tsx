@@ -10,17 +10,13 @@ type StatusScreenProps = {
   action?: ReactNode
   /** bản gọn trong khung portal/quản trị: không chiếm cả màn hình */
   compact?: boolean
-  /** đặt bên trong một <main> có sẵn (vd. <AsyncState>): bản gọn, bọc bằng <div> thay vì <main>
-   *  (không dùng <section>: home.css có luật `main > section { min-height: 100vh }`) */
-  inline?: boolean
 }
 
-/** Màn hình trạng thái (không tìm thấy, không có quyền, đang xây): mã cỡ lớn màu đỏ cạnh lời giải thích. */
-export function StatusScreen({ code, title, text, action, compact = false, inline = false }: StatusScreenProps) {
-  if (compact || inline) {
-    const Root = inline ? 'div' : 'main'
+/** Màn hình trạng thái (không tìm thấy trong khung, đang xây): mã cỡ lớn màu đỏ cạnh lời giải thích. */
+export function StatusScreen({ code, title, text, action, compact = false }: StatusScreenProps) {
+  if (compact) {
     return (
-      <Root className="grid items-center gap-4 py-12 md:grid-cols-[auto_minmax(0,1fr)] md:gap-10">
+      <main className="grid items-center gap-4 py-12 md:grid-cols-[auto_minmax(0,1fr)] md:gap-10">
         <PageTitle title={title} />
         <p aria-hidden className="font-display text-[clamp(72px,10vw,140px)] font-extrabold leading-[0.8] tracking-[-0.05em] text-apc-red">
           {code}
@@ -30,7 +26,7 @@ export function StatusScreen({ code, title, text, action, compact = false, inlin
           <p className="mt-3 max-w-[52ch] text-[17px] leading-relaxed text-muted">{text}</p>
           {action && <div className="mt-6">{action}</div>}
         </div>
-      </Root>
+      </main>
     )
   }
   return (

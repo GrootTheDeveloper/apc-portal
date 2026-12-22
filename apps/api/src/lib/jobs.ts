@@ -5,6 +5,12 @@ export type Job = {
   stop: () => Promise<void>
 }
 
+export type JobRun = { name: string; everyMs: number; startedAt: Date; lastRunAt: Date | null; ok: boolean | null }
+
+// Chỉ nhớ trong process đang chạy, cho trang Hệ thống.
+const runs = new Map<string, JobRun>()
+export const jobRuns = (): JobRun[] => [...runs.values()]
+
 /**
  * Tác vụ định kỳ chạy trong process API (docs/06 §5 mục 15). Khởi động trong server.ts, không chạy khi test
  * (test gọi thẳng `fn`).
@@ -17,13 +23,19 @@ export type Job = {
  */
 export function startJob(name: string, everyMs: number, fn: () => Promise<unknown>, log: FastifyBaseLogger): Job {
   let running: Promise<void> | null = null
+  const run: JobRun = { name, everyMs, startedAt: new Date(), lastRunAt: null, ok: null }
+  runs.set(name, run)
+  const record = (ok: boolean) => Object.assign(run, { lastRunAt: new Date(), ok })
 
   const tick = () => {
     if (running) return
     running = fn()
       .then(
-        () => undefined,
-        (error: unknown) => log.error({ err: error, job: name }, 'Tác vụ nền bị lỗi'),
+        () => void record(true),
+        (error: unknown) => {
+          record(false)
+          log.error({ err: error, job: name }, 'Tác vụ nền bị lỗi')
+        },
       )
       .finally(() => {
         running = null
@@ -35,6 +47,7 @@ export function startJob(name: string, everyMs: number, fn: () => Promise<unknow
     stop: async () => {
       clearInterval(timer)
       await running
+      runs.delete(name)
     },
   }
 }

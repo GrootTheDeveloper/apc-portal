@@ -48,6 +48,9 @@ test('tạo và công bố, đổi giờ rồi báo khách, hoãn, đặt ngày 
   await expect(form.getByText('Giờ kết thúc cần sau giờ bắt đầu 19:00.')).toBeVisible()
   await form.getByLabel(/^Đến/).fill('21:00')
   await form.getByRole('button', { name: 'Công bố ngay' }).click()
+  // Buổi mở cho sinh viên mà tờ trình chưa duyệt thì hỏi lại một câu.
+  await expect(dialog(`Công bố ${title}?`).getByText('Tờ trình của buổi này chưa được trường duyệt.', { exact: false })).toBeVisible()
+  await dialog(`Công bố ${title}?`).getByRole('button', { name: 'Công bố' }).click()
 
   const published = dialog('Sự kiện đã lên lịch')
   await expect(published.getByLabel('Tin cho nhóm Zalo')).toHaveValue(new RegExp(`tụi mình có ${title} tại Phòng 502`))

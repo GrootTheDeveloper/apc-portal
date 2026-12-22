@@ -146,12 +146,16 @@ Rules:
 | `<Breadcrumb>` | `components/Breadcrumb.tsx` | Mono path `trang chủ / sự kiện / …`, inherits colour from its field. |
 | `<Pagination>` | `components/Pagination.tsx` | Keycap number keys; current page is a pressed navy key. |
 | `<AsyncState>` | `components/AsyncState.tsx` | Loading (grey skeleton), error and empty (mascot, one title, one line, one button), success. Every page uses it. |
-| `<StatusScreen>` | `components/StatusScreen.tsx` | 403, app error, and 404 inside the portal or admin frame: big red code next to the explanation. |
+| `<StatusScreen>` | `components/StatusScreen.tsx` | 404 inside the portal or admin frame, and pages still being built: big red code next to the explanation. |
 | `<NotFound>` | `pages/NotFound.tsx` | Public 404: gold field, mascot, search box, two buttons. Its `<main>` has class `no-banner`, which hides the recruitment strip. `public/maintenance.html` is the same layout in blue, fully self-contained. |
 | `<Navbar>` / `<SiteFooter>` | `layouts/` | Public frame. From 1280px: logo, seven links, search, one account button (`Đăng nhập`, or `Vào Portal` once signed in). Below that: a text button `Menu` / `Đóng` opening a full-screen menu. The footer has three columns; `Xem lại đơn, vé` (`/lookup`) is the only lookup link. |
 | `<RoundBanner>` | `components/RoundBanner.tsx` | "Tụi mình đang nhận đơn… còn N ngày". Thin gold strip under the menu on public pages; `hero` is the red strip at the bottom of the first home screen. Rendered only while a round is open. |
 | `<JoinBand>` / `<HomeJoinBand>` | `components/JoinBand.tsx` | Red invitation above the footer, one line and one mascot per page. To give a page a band, add its path to `BANDS`. The button becomes `Xem đợt sau` when no round is open. |
+| `<PostContent>` | `components/PostContent.tsx` | Post body from the small markup in `lib/postText.ts` (bold, italic, heading, lists, quote, link, image by file id), built as React elements, never raw HTML. |
+| `<NewsCover>` / `<ShareButtons>` | `components/` | Post cover with its fallback photo; the share row of a post. |
 | `EventCard`, `NewsCard`, `ProjectCard` | `components/` | Photo (or flat placeholder) in a `.photo` frame, mono label, Baloo title, muted meta. Whole card is one link. No border, no shadow. |
+| `<SeatBar>` | `components/SeatBar.tsx` | Seats taken, in the three logo colours, on navy only. Decorative: always print the numbers next to it. |
+| `<ConsentBox>` | `components/ConsentBox.tsx` | What we keep, why, and when it is deleted, then one unticked box. Every public form that stores personal data uses it. |
 | `.photo` | `index.css` | Rounded frame; the image scales to 1.05 inside on hover. |
 | `.mark-stack` (+ `.spread`) | `index.css` | The three logo pieces stacked; `spread` splits them on hover. |
 | Ruled rows | recruitment list | `border-b-2 border-ink` rows; the title is the link with `after:absolute after:inset-0` so the whole row is clickable. |
@@ -162,7 +166,7 @@ Forms: inputs are white with a 2px ink inset border; focus switches to a blue bo
 
 - Photos live in `/assets/home/photos/` (club life: workshop, training, tech talk, hackathon, award, contest, demo day, teamwork, hero). They are 3D scenes of the three APC mascots (Lửa đỏ, Nắng vàng, Sóng xanh) in one style: same model sheets, blue sky or night sky, saturated colours, a different expression for each mascot. Real photos of members need their consent. Events without a cover use the photo for their type (`eventPhoto()` in `lib/eventVisual.ts`); finished or cancelled events show it in greyscale.
 - Real product screenshots for projects; a project without one shows a soft box with its folder as a shell line, not a fake screenshot.
-- News without a cover shows a flat tinted block in its category colour with one Material Symbol; the newest one on the home page shows a mascot instead.
+- News without a cover shows a mascot on a flat logo colour (`<NewsCover>`), picked from the slug so a post always keeps the same one. The home page still uses a flat tinted block with one Material Symbol, except for the newest post.
 - Event types have a 3D object icon (`eventIcon()` in `lib/eventVisual.ts`). People without a photo, or without consent to show it, get a mascot.
 - No gradient placeholders, no stock icons as decoration, no stickers.
 
@@ -217,13 +221,13 @@ Khu này là công cụ làm việc: dày thông tin, vào thẳng việc. Phầ
 
 **Không có**: `Eyebrow` (`// …`), `PageHero`, khối nền màu đầu trang, đoạn mô tả trang làm gì, mã đặc tả (FLOW-…, BR-…), chữ lặp lại điều đã thấy. Chỉ giữ chữ người dùng cần để quyết định: cảnh báo, lỗi, hậu quả thao tác, ràng buộc nhập liệu, lý do không bấm được nút.
 
-**Danh sách**: `<h1 className="sr-only">`, `<ListHead>` (tab hoặc viên lọc, ô năm, nút ba chấm, một nút đỏ; hàng hai là ô tìm và ô chọn), rồi `<AsyncState>` bọc `<AdminPanel>` chứa `.admin-scroll > table.admin-table`. Mẫu: `pages/admin/members/list`, `pages/admin/events/AdminEventListPage.tsx`. Trên điện thoại mỗi dòng còn tên và một dòng thông tin chính: cột phụ thêm `max-sm:hidden`, dòng thứ hai trong ô tên thêm `sm:hidden`. Cột đầu là tên và là liên kết mở chi tiết, không có cột "Chi tiết". Số căn phải, ngày giờ không xuống dòng.
+**Danh sách**: `<h1 className="sr-only">`, `<ListHead>` (tab hoặc viên lọc, ô năm, một nút đỏ, nút ba chấm; hàng hai là ô tìm và ô chọn), rồi `<AsyncState>` bọc `<AdminPanel>` chứa `.admin-scroll > table.admin-table`. Mẫu: `pages/admin/members/list`, `pages/admin/events/AdminEventListPage.tsx`. Trên điện thoại mỗi dòng còn tên và một dòng thông tin chính: cột phụ thêm `max-sm:hidden`, dòng thứ hai trong ô tên thêm `sm:hidden`. Cột đầu là tên và là liên kết mở chi tiết, không có cột "Chi tiết". Số căn phải, ngày giờ không xuống dòng.
 
 **Chi tiết trong modal**: `AdminPanel` đầu có tên (`h1.admin-title`), nhãn trạng thái và nút thao tác cùng một hàng; các `AdminPanel` sau là nội dung, mỗi khối có `h2.admin-h2`. Trường thông tin là `dl.admin-fields` (tự chia cột): `<div><dt>…</dt><dd>…</dd></div>`.
 
 **Trang hồ sơ** (`src/components/Record.tsx`):
 - Hàng trên cùng là của hồ sơ đó: nút tìm, nút về danh sách có chữ ("← Sự kiện"), rồi các tab kèm số đếm. Tab là route riêng thì khai báo `tab`, `icon`, `count` trong menu; tab cùng trang thì truyền `tabs` cho `RecordBar` và giữ trên URL bằng `?tab=`.
-- Dưới đó là `RecordHead`: ảnh, tên, một dòng thông tin, nhãn tình trạng, tối đa hai nút hay dùng, rồi nút **Thao tác** viền trắng. Đầu hồ sơ đứng yên khi đổi tab. Hồ sơ người thì thêm `boxed`.
+- Dưới đó là `RecordHead`: ảnh, tên, một dòng thông tin, nhãn tình trạng, tối đa hai nút hay dùng, rồi nút **Thao tác** viền trắng. Đầu hồ sơ đứng yên khi đổi tab: tab là route riêng thì trang đó cũng đặt đầu hồ sơ (sự kiện dùng `EventTabHead`). Hồ sơ người thì thêm `boxed`.
 - Mọi việc còn lại nằm trong nút Thao tác (`RecordHead actions`), mỗi mục có icon, việc khó gỡ để cuối và khai `danger`. Từ hai nhóm trở lên mới hiện tên nhóm. Không rải nút trong nội dung.
 - Nội dung là một khung liền hai cột (`RecordFrame`): trái là thông tin nền chia nhóm; phải là các mục tóm tắt `RecordSection` (icon, tên mục viết hoa, thao tác của mục) gồm các dòng `RecordRow` (nhãn, giá trị, thao tác của dòng). Bảng để ở tab riêng, không để ở tab Thông tin.
 - Giá trị trống ghi nghiêng "Chưa có thông tin", không dùng dấu gạch.
@@ -246,6 +250,8 @@ Chỗ của từng thành viên, không phải công cụ quản lý: thoáng, c
 
 **Màu len lỏi, không tràn**: nền luôn trắng. Mảng đặc chỉ dùng cho điểm nhấn của trang: khối sự kiện tiếp theo (navy), ô số liệu (xanh, vàng), đầu trang ban (xanh), thẻ thành viên. Mỗi màn một nút đỏ.
 
+**Trang sự kiện** (`/portal/events/:id`) chính là vé: một trang, nhiều trạng thái. Trạng thái, khối họp và nút chính đều do `sessionView` (`pages/portal/events/detail/session.ts`) chọn, trang không tự so giờ. Sự kiện chưa có ảnh bìa thì `EventCover` vẽ mảng màu với linh vật theo loại, khung thấp trên điện thoại chỉ vẽ một món đồ.
+
 **Người**: luôn dùng `PersonAvatar`; chưa có ảnh thì chữ cái đầu của tên gọi trên nền xanh, vàng hoặc đỏ nhạt.
 
 ## Khối dùng chung
@@ -256,25 +262,27 @@ Xem thử mọi khối ở `/admin/ui` khi chạy bản phát triển. Mỗi kh�
 `<Button variant="blue">Đổi ban</Button>` · `<Link className={buttonClass('outline')} to="…">Tải danh sách</Link>`
 
 **`ListHead`**: hai hàng đầu của trang danh sách. Không có tab cấp hai thì đặt viên lọc vào `tabs`.
-`<ListHead tabs={<SubTabs …/>} extra={<YearSelect />} action={<Link className={buttonClass()} to="…">Thêm</Link>}>ô tìm, ô chọn</ListHead>`
+`<ListHead tabs={<SubTabs …/>} extra={<YearSelect />} action={<Link className={buttonClass()} to="…">Thêm</Link>} more={<ActionMenu compact … />}>ô tìm, ô chọn</ListHead>`
 
 **`SubTabs`**: tab cấp hai gạch chân, mỗi tab một link; tab mặc định là link không có tham số.
 `<SubTabs label="Tuyển" tabs={[{ to: '/admin/recruitment', label: 'Xét đơn', count: 12 }, { to: '/admin/recruitment?tab=results', label: 'Báo kết quả' }]} />`
 
 **Viên lọc** (`pillClass`): tối đa bốn lựa chọn, nhóm có `role="group"`, nút có `aria-pressed`. Nhiều hơn thì dùng **`FilterSelect`**.
 `<FilterSelect label="Ban" value={id} onChange={setId}><option value="">Mọi ban</option>…</FilterSelect>`
+Dùng được cả trong hộp thoại và dòng bảng: `invalid` khi còn thiếu, `disabled` khi đang lưu, `className` để đổi màu theo trạng thái.
 
-**`SearchField`**: ô tìm tự lọc sau 300ms, không có nút Tìm. Ghi từ khóa lên URL bằng `replace` để nút Lùi không đi qua từng chữ.
+**`SearchField`**: ô tìm tự lọc sau 300ms, không có nút Tìm. Ghi từ khóa lên URL bằng `replace` để nút Lùi không đi qua từng chữ. Ô tìm được cả MSSV, email hay số điện thoại thì để từ khóa trong `state` của lịch sử (như danh sách thành viên) và gọi API bằng `POST …/search`.
 `<SearchField label="Tên hoặc MSSV" value={q} onSearch={(value) => update({ q: value }, true)} />`
 
 **`YearSelect`** và `useSchoolYear()`: xem theo năm học, giữ ở `?year=2026`, đổi năm thì về trang 1. Gửi `year` cho API.
 `const year = useSchoolYear()` · `<YearSelect />`
+Việc còn phải lo (sắp tới, nháp) thì đừng giấu theo năm: tháng 8 đã phải thấy buổi của tháng 9. Mục đó dùng `<YearSelect anyYear />` và chỉ gửi `year` khi URL có `?year=`.
 Trang giữ năm ở nơi khác thì truyền `value`, `onChange`; `options` là danh sách năm kèm tình trạng, ví dụ "đã chốt".
 
 **`lib/clubYear.ts`** (web và API giống nhau): năm học từ 01/09 dùng cho sự kiện, bài, tài liệu, số liệu, giấy; nhiệm kỳ từ 01/11 dùng cho vai, Ban Chủ nhiệm, bàn giao. Khoảng là `[from, to)`.
 `schoolYearOf(date)` · `termYearOf(date)` · `const { from, to } = schoolYearRange(2026)` · `where: { startAt: { gte: from, lt: to } }`
 
-**`useSelection` + `SelectBar`**: đánh dấu nhiều dòng rồi làm một việc. Đặt sau bảng, chỉ vẽ khi có dòng được chọn. Chạy lần lượt từng dòng, dòng lỗi thì giữ dấu bằng `selection.set(ids)`.
+**`useSelection` + `SelectBar`**: đánh dấu nhiều dòng rồi làm một việc. Đặt sau bảng, chỉ vẽ khi có dòng được chọn. Chạy lần lượt từng dòng: lỗi chung (sai ô, mất mạng) thì dừng và giữ dấu các dòng chưa chạy bằng `selection.set(ids)`; dòng bị 409 thì bỏ dấu và nêu tên, để người dùng xem lại rồi mới chọn. Mẫu: `members/list/MoveDepartmentDialog.tsx`.
 `const selection = useSelection(items.map((item) => item.id))` · `<SelectBar label={`Đang chọn ${n} bạn`} onClear={selection.clear}><Button variant="blue">Đổi ban</Button></SelectBar>`
 
 **`StickyAction`**: nút chính của màn điện thoại, dính đáy, tự nằm trên thanh menu dưới của khu thành viên. `ListHead action` đã bọc sẵn.
@@ -286,16 +294,26 @@ Trang giữ năm ở nơi khác thì truyền `value`, `onChange`; `options` là
 **`AdminModal`**: xem, sửa một bản ghi. Dưới 640px phủ kín màn. `<form>` là con trực tiếp và `.admin-actions` đứng cuối form thì hàng nút luôn ở đáy. `narrow` cho form ngắn, `small` cho một việc nhỏ như hỏi lại hay đổi vài ô. Nút thôi là `<ModalCloseButton>Quay lại</ModalCloseButton>`, hộp chỉ xem thì ghi "Đóng".
 `<AdminModal narrow title="Sửa hồ sơ" onClose={close}><form>… <div className="admin-actions">…</div></form></AdminModal>`
 
-**`ConfirmDialog`**: hỏi lại trước việc khó gỡ, nút ghi đúng việc và số người bị ảnh hưởng.
+**`ModalTitle`**: đặt trong `AdminModal` để đổi tên hộp theo bản ghi hay bước đang mở, thêm được một dòng ghi chú dưới tên.
+`<ModalTitle note="Đã nhắn cho 1 trên 5 bạn">Đã thêm 5 bạn</ModalTitle>`
+
+**`TemporaryPasswords`** và **`ResetPasswordDialog`**: bước hoàn tất sau khi tạo tài khoản, và hộp cấp lại mật khẩu. Mật khẩu tạm chỉ hiện ở đây, nhắn riêng từng người; đóng khi còn người chưa được nhắn thì hỏi lại. Không thêm nút chép cả danh sách.
+`<TemporaryPasswords title={`Đã thêm ${people.length} bạn`} people={people} reason="tụi mình đã tạo tài khoản APC cho bạn" />` · `<ResetPasswordDialog person={member} onClose={(changed) => …} onReload={reload} />`
+
+**`ConfirmDialog`**: hỏi lại trước việc khó gỡ, nút ghi đúng việc và số người bị ảnh hưởng. Đang gửi thì không đóng được.
 `<ConfirmDialog open={open} danger title="Hủy buổi Workshop Git?" description="28 bạn đã giữ chỗ sẽ được báo kèm lý do này." cancelLabel="Giữ lại" confirmLabel="Hủy và báo 28 bạn" onConfirm={cancel} onClose={close} />`
 
-**`useUnsaved`**: form ngoài modal còn thay đổi chưa lưu. Có hàm lưu nháp thì hộp hỏi thêm nút Lưu nháp.
-`useUnsaved(dirty)` · `useUnsaved(dirty, saveDraft)`
+Hộp của khách trên web công khai thì thêm `keep`: nút đỏ đặc là giữ nguyên, việc khó gỡ viền đỏ nằm dưới, điện thoại trồi từ đáy màn.
+`<ConfirmDialog keep open={open} reason="none" title="Bạn muốn hủy chỗ này?" description="…" cancelLabel="Giữ lại chỗ" confirmLabel="Hủy giữ chỗ" confirmIcon="event_busy" onConfirm={cancel} onClose={close} />`
 
-**`useAutoSave` + `PublishBar`**: trang soạn dài để đưa ra ngoài. Tự lưu nháp sau 1 giây, nút đỏ mở hộp kể những chỗ sẽ đổi và tự lưu nốt trước khi đưa ra. Nội dung đã công khai thì `save` phải ghi vào bản nháp, không ghi thẳng.
+**`useUnsaved`**: form ngoài modal còn thay đổi chưa lưu. Có hàm lưu nháp thì hộp hỏi thêm nút Lưu nháp.
+`useUnsaved(dirty)` · `useUnsaved(dirty, saveDraft)` · thứ sắp mất không phải chữ đang gõ thì tự đặt lời hỏi: `useUnsaved(left > 0, undefined, { title, text, leave, stay })`
+
+**`useAutoSave` + `PublishBar`**: trang soạn dài để đưa ra ngoài. Tự lưu nháp sau 1 giây, nút đỏ mở hộp kể những chỗ sẽ đổi và tự lưu nốt trước khi đưa ra. Điện thoại thì thanh dính đáy, nên trang không đặt thêm `StickyAction`. Lưu hỏng thì thanh nói lý do; sai ô (422) thì trang tự gắn `fieldErrors(save.error)` vào ô. Nội dung đã công khai thì `save` phải ghi vào bản nháp, không ghi thẳng.
+Bản chưa công khai thì thêm `direct`: bấm là lưu nốt rồi đi tiếp, không hỏi lại.
 `const save = useAutoSave(form, (value) => patch(value), form.title !== '')` · `<PublishBar save={save} previewTo="…" label="Đưa lên web" changes={[{ title: 'Ảnh bìa', note: 'Đổi ảnh nền' }]} onPublish={publish} />`
 
-**`useToast`**: báo làm xong, tự ẩn sau 5 giây. Gọi sau khi đóng hộp thoại. Việc đã gửi email thì không có Hoàn tác. Lỗi thì không dùng, để lỗi cạnh chỗ vừa bấm.
+**`useToast`**: báo làm xong, tự ẩn sau 5 giây, có nút phụ thì 10 giây và phím Tab đi thẳng tới nút đó. Gọi sau khi đóng hộp thoại. Việc đã gửi email thì không có Hoàn tác. Lỗi thì không dùng, để lỗi cạnh chỗ vừa bấm.
 `const toast = useToast()` · `toast('Đã cất bài viết', { label: 'Hoàn tác', onClick: restore })`
 
 **`CopyMessage`**: tin soạn sẵn cho nhóm Zalo, sửa được trước khi chép. `label` thay chữ cạnh nút, vd "14 thành viên".
@@ -305,21 +323,67 @@ Trang giữ năm ở nơi khác thì truyền `value`, `onChange`; `options` là
 `<ZaloButton phone={member.phoneNumber} text="Chào Long, …" onSent={markSent} />`
 Trong danh sách người thì thêm `compactName={member.fullName}`: nút vuông chỉ có icon.
 
-**`AsyncState`**: bọc mọi phần tải từ API. `skeleton` chọn hình khung mờ (`list`, `cards`, `record`); `filtered` khi đang tìm hoặc lọc; `emptyNote` nói vì sao trống; `emptyAction` là một việc để bấm. Rớt mạng thì tự tải lại khi có mạng.
+**`AsyncState`**: bọc mọi phần tải từ API. `skeleton` chọn hình khung mờ đúng hình trang: `list` (mặc định), `cards` cho lưới thẻ, `record` cho trang một đối tượng; `compact` cho chỗ nhúng nhỏ trong form, trong thẻ, mỗi trạng thái một dòng chữ; `filtered` khi đang tìm hoặc lọc; `emptyNote` nói vì sao trống; `emptyAction` là một việc để bấm. Rớt mạng thì tự tải lại khi có mạng; máy chủ đang thay bản mới, thử nhiều lần quá và web hỏng đều có màn riêng.
 `<AsyncState loading={…} error={…} empty={items.length === 0} filtered={!!q} emptyText={`Không thấy ai tên “${q}”`} emptyNote="Bạn đang lọc trong ban Chuyên môn." onRetry={reload}>…</AsyncState>`
 
 **`MascotState`**: màn trống, lỗi hay hết việc tự dựng ngoài `AsyncState`. `kind`: `empty`, `search`, `denied`, `offline`, `broken`, `updating`, `rest`.
 `<MascotState kind="rest" title="Hôm nay hết việc rồi" text="Bạn nghỉ ngơi nhé." />`
 
+**`DeniedState`**: không vào được vì vai, nói trang của ai và bạn đang là ai. Route khai `roles` thì đã tự có. Dữ liệu ngoài phạm vi ban là 404, không dùng khối này.
+`<DeniedState roles={['BOARD']} />`
+
+**`WaitState`**: bị chặn tạm vì thử nhiều lần quá (429), kèm số giây còn chờ và nút Nhắn fanpage. Trong `AsyncState` đã tự có; form thì bắt lỗi rồi vẽ.
+`{blocked && <div role="alert"><WaitState seconds={blocked.retryAfter} text={blocked.message} /></div>}`
+
+**`AskFanpage`**: nút Nhắn fanpage cho màn lỗi, màn phải chờ: tự lấy địa chỉ, chưa có thì dẫn sang trang giới thiệu. Trang đã có sẵn địa chỉ thì dùng `FanpageButton`. Cần dạng chữ thì `<FanpageLink url={useFanpage()} className="…" />`.
+`<AskFanpage />`
+
 **Lỗi từng ô**: `useFormErrors()` với `<FieldError>`; dòng đầu form tự ghi "Còn 2 ô cần sửa".
 `{errors.message && <p role="alert" className="admin-note admin-note-red">{errors.message}</p>}`
 
-**`Switch`**: bật tắt có tác dụng ngay, không kèm nút Lưu.
+**`SortHandle`**: tay nắm sắp thứ tự trong một `<li>`: kéo bằng chuột, ngón tay, hoặc phím mũi tên. Dòng đang kéo có `data-dragging`.
+`<SortHandle label="Dời câu 2" onMove={(by) => setItems((items) => moveItem(items, item.id, by))} />`
+
+**`QuestionField`**: một câu hỏi để người điền trả lời, đủ sáu kiểu câu của `lib/questions.ts`. Lọc câu theo ban bằng `visibleQuestions`, đọc lại câu trả lời thành chữ bằng `answerText`.
+`<QuestionField question={question} value={answers[question.id]} onChange={(value) => set(question.id, value)} errors={errors.paths[`answers.${question.id}`]} />`
+
+**`Switch`**: bật tắt có tác dụng ngay, không kèm nút Lưu. Cần giải thích thì thêm `note`.
 `<Switch label="Ghim đầu trang tin" checked={pinned} onChange={setPinned} />`
 
-**`FileUpload`**: bấm chọn, kéo thả hoặc dán.
+**`FileUpload`**: bấm chọn, kéo thả hoặc dán. Bộ nhớ tạm có cả chữ (chép từ Excel, Word) thì để ô chữ nhận, không lấy ảnh.
 `<FileUpload purpose="CONTENT_IMAGE" onUploaded={(id, file) => setCover(id)} />`
 Thêm `compact` khi trang tự hiện ảnh vừa chọn và chỉ cần một nút, như ảnh đại diện.
 
+**`TicketCard`**: vé của một buổi (ảnh, ngày giờ, nơi, mã kèm nút chép). Buổi đổi giờ thì truyền `previousStartAt`, vé tự gạch giờ cũ. Nút bấm đặt bên dưới vé, không nằm trong vé.
+`<TicketCard event={event} code={registrationCode} />`
+
+**`DateBlock`**: ô ngày nền vàng "25 / Th12", chữ ngày giờ đầy đủ phải nằm cạnh. **`FanpageButton`**: nút Nhắn fanpage, chưa tải được địa chỉ thì không hiện; trang công khai lấy từ `useSiteContext().about.data?.fanpage`.
+`<DateBlock value={event.startAt} />` · `<FanpageButton href={fanpage} variant="primary" />`
+
+**`DepartmentCards`**: lưới thẻ các ban, mỗi ban một màu và một linh vật, kèm số bạn và "Hợp với bạn…".
+`<DepartmentCards departments={about.departments} />`
+
+**`calendarUrl`** (`lib/calendar.ts`): link Thêm vào lịch, mở được cả trong Zalo. **`formatDay`** (`lib/when.ts`): "thứ Sáu 08/01". **`formatCode`** (`lib/format.ts`): mã chia nhóm bốn.
+
+**`CodeInput`**: ô nhập mã số chia sáu ô, dán được cả chuỗi. Bên trong chỉ là một ô nhập nên trình đọc màn hình đọc một lần.
+`<CodeInput label="Mã điểm danh 6 số" value={code} onChange={setCode} invalid={!!error} describedBy={errorId} />`
+
+**`DateBox`**: ô ngày đứng đầu dòng trong danh sách sự kiện. `className` là màu nền và màu chữ.
+`<DateBox date={event.startAt} className="bg-apc-blue-pale text-[#0B4A94]" />`
+
+**`FaceRating`**: năm mặt cảm nhận của thành viên sau sự kiện, đặt trên nền vàng nhạt, chạm là ghi.
+`<FaceRating eventId={event.id} title={event.title} onAnswered={reload} />`
+
+**Trang in A4**: phần tử có class `.print-sheet` là tờ giấy, mọi thứ khác của trang tự bị bỏ khi in. Thêm `landscape` cho tờ ngang. `usePrint(ready)` trả hàm mở hộp in sau khi ảnh và phông chữ đã tải; link "Tải về" kèm `state={DOWNLOAD}` thì mở trang là hiện hộp in. Cỡ chữ trên tờ giấy tính theo bề ngang tờ (`cqw`) để xem trên điện thoại vẫn đúng bố cục.
+`const print = usePrint(!!data)` · `<article className="print-sheet landscape">…</article>`
+
 **`PersonAvatar`**: ảnh của một người ở mọi khu, chưa có ảnh thì hiện chữ cái đầu.
 `<PersonAvatar name={member.fullName} src={member.avatarUrl} size={42} />`
+
+**`FacePhoto`**: ảnh chân dung phủ kín khung ở trang Gương mặt, thẻ, quản trị; chưa có ảnh hoặc chưa đồng ý hiện ảnh thì một linh vật đứng thay. Trong một hàng thì `seed` là thứ tự để linh vật cạnh nhau không trùng.
+`<span className="block h-[170px]"><FacePhoto src={face.avatarUrl} sizes="230px" seed={index} /></span>`
+
+**`PersonCard`**: thẻ một người như khách thấy trên web (ảnh, tên, vai, một dòng), dùng để xem trước.
+`<PersonCard fullName={name} title="Trưởng ban Truyền thông" line={tagline} avatarUrl={src} className="w-[250px] [--photo:250px]" />`
+
+**`departmentLook(code, index)`** (`lib/departmentLook.ts`): màu ô, màu thẻ, chữ nhấn và linh vật của từng ban trên trang công khai.

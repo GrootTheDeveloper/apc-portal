@@ -3,19 +3,32 @@ import { type EventPaperKind, type EventStatus, Prisma, type PrismaClient } from
 import { z } from 'zod'
 
 import { db } from '../../db/client.js'
-import { schoolYearRange } from '../../lib/clubYear.js'
+import { schoolYearOf, schoolYearRange } from '../../lib/clubYear.js'
 import { AppError, conflict, forbidden, notFound } from '../../lib/errors.js'
 import { buildUniqueSlug, publicCode, slugify } from '../../lib/ids.js'
 import { pageArgs, pageQuery, toPage } from '../../lib/pagination.js'
+import { isZaloPhone, plainPhone, ZALO_RULE } from '../../lib/phone.js'
+import { checkAnswers, QuestionsSchema, type Question, visibleQuestions } from '../../lib/questions.js'
 import { formatVnDateTime } from '../../lib/vnTime.js'
 import { AUDIT_ACTIONS, audit, type AuditActionName, AuditCategory, AuditResult } from '../audit/service.js'
 import { canAccessDepartment, currentUser, departmentScope, hasRole, type AuthUser } from '../auth/rbac.js'
-import { consentedSubjects, recordConsent } from '../consent/service.js'
+import { recordConsent, revokeConsent } from '../consent/service.js'
 import { enqueueEmail } from '../email/service.js'
+import { LOOKUP_NOT_FOUND, lookupInput } from '../lookup/input.js'
 import { notify } from '../notices/notify.js'
-import { QuestionsArraySchema } from '../recruitment/validation.js'
+import { CONTEST_TYPE, syncCertificates } from './certificates.js'
+import { CONTACT_CONSENT, guestConsent } from './guestConsent.js'
 
 // ─── SCHEMA VALIDATION ───────────────────────────────────────────────────────
+
+/** Ô chữ không bắt buộc: để trống thì lưu null. */
+export const optionalText = (max: number) =>
+  z
+    .string()
+    .trim()
+    .max(max)
+    .nullish()
+    .transform((value) => (value === '' ? null : value))
 
 /** Query params cho danh sách sự kiện công khai (E2). */
 export const eventListQuery = pageQuery.extend({
@@ -23,24 +36,14 @@ export const eventListQuery = pageQuery.extend({
   type: z.string().trim().min(1).max(50).optional(),
   // Chế độ lịch tháng: "2026-10"; lọc theo ngày Việt Nam (BR-14)
   month: z.string().regex(/^\d{4}-(0[1-9]|1[0-2])$/, 'month phải có dạng YYYY-MM.').optional(),
-  // ?upcoming=1: chỉ sự kiện còn sắp diễn ra — khối trang chủ (FLOW-01); T4 sẽ thay bằng GET /public/home
-  upcoming: z
-    .string()
-    .optional()
-    .transform((value) => value === '1' || value === 'true'),
+  // Tab Sắp tới, Đã qua của trang Sự kiện
+  when: z.enum(['upcoming', 'past'], 'when chỉ nhận upcoming hoặc past.').optional(),
 })
 
 export type EventListQuery = z.infer<typeof eventListQuery>
-export type PortalEventListQuery = z.infer<typeof portalEventListQuery>
 
 /** Cấu phần chung của hai loại query trên mà các hàm liệt kê dùng (E2, E5). */
 type EventPageQuery = Pick<EventListQuery, 'page' | 'pageSize' | 'type' | 'month'>
-
-/** Query params cho danh sách sự kiện của thành viên (E5): như danh sách công khai, không có ?upcoming (không dùng ở portal). */
-export const portalEventListQuery = pageQuery.extend({
-  type: z.string().trim().min(1).max(50).optional(),
-  month: z.string().regex(/^\d{4}-(0[1-9]|1[0-2])$/, 'month phải có dạng YYYY-MM.').optional(),
-})
 
 // ─── TRUY VẤN CHUNG ──────────────────────────────────────────────────────────
 
@@ -70,19 +73,87 @@ export function hideOnlineUrl<T extends { onlineUrl: string | null }>({ onlineUr
   return { ...event, isOnline: onlineUrl !== null }
 }
 
-/** Trang chi tiết thêm mô tả, ban tổ chức, thời gian đăng ký, sức chứa, cho phép khách đăng ký, lý do hủy. */
+const seatCount = { select: { registrations: { where: { status: 'REGISTERED' } } } } satisfies Prisma.EventSelect['_count']
+/** Bài kể lại buổi mới nhất, chỉ tính bài ai cũng đọc được. */
+const recapPost = {
+  where: { status: 'PUBLISHED', scope: 'PUBLIC' },
+  orderBy: { publishedAt: 'desc' },
+  select: { slug: true },
+  take: 1,
+} satisfies Prisma.EventSelect['posts']
+
+/**
+ * Khách phải giữ chỗ khi buổi có giới hạn chỗ, họp online (link chỉ gửi người giữ chỗ), là cuộc thi hoặc có câu hỏi thêm.
+ * Còn lại thì cứ tới; ai vẫn gửi giữ chỗ thì API vẫn nhận.
+ */
+const guestNeedsSeat = (event: { capacity: number | null; onlineUrl: string | null; eventType: string; questions: Prisma.JsonValue }) =>
+  event.capacity !== null || event.onlineUrl !== null || event.eventType === CONTEST_TYPE || visibleQuestions(event.questions as Question[], null).length > 0
+
+const publicListSelect = {
+  ...eventListSelect,
+  id: true,
+  summary: true,
+  capacity: true,
+  questions: true,
+  registrationOpensAt: true,
+  registrationClosesAt: true,
+  allowGuestRegistration: true,
+  postponedAt: true,
+  qualifierStartAt: true,
+  publicNote: true,
+  attendanceFinalizedAt: true,
+  yearProgram: { select: { year: true } },
+  posts: recapPost,
+  _count: seatCount,
+} satisfies Prisma.EventSelect
+
+/** Thêm số chỗ cho mọi buổi; buổi đã qua thêm số bạn có mặt (khi đã chốt điểm danh), câu số liệu và bài kể lại. */
+async function toPublicList(rows: Prisma.EventGetPayload<{ select: typeof publicListSelect }>[]) {
+  const finalized = rows.filter((row) => row.attendanceFinalizedAt).map((row) => row.id)
+  const present = await db.eventRegistration.groupBy({
+    by: ['eventId'],
+    where: { eventId: { in: finalized }, status: 'REGISTERED', attendanceStatus: 'PRESENT' },
+    _count: true,
+  })
+  const presentOf = new Map(present.map((row) => [row.eventId, row._count]))
+  return rows.map(({ id, questions, postponedAt, publicNote, attendanceFinalizedAt, yearProgram, posts, _count, ...row }) => ({
+    ...hideOnlineUrl(row),
+    needsSeat: guestNeedsSeat({ ...row, questions }),
+    isPostponed: postponedAt !== null,
+    registeredCount: _count.registrations,
+    attendedCount: attendanceFinalizedAt ? (presentOf.get(id) ?? 0) : null,
+    publicNote,
+    recapSlug: posts[0]?.slug ?? null,
+    /** năm học để xếp nhóm: theo kế hoạch năm nếu có, không thì theo ngày diễn ra */
+    year: yearProgram?.year ?? schoolYearOf(row.startAt),
+  }))
+}
+
 const eventDetailSelect = {
   ...eventListSelect,
   id: true,
   description: true,
-  department: { select: { name: true } },
+  summary: true,
+  agenda: true,
+  speaker: true,
+  speakerNote: true,
+  arriveAt: true,
+  bringNote: true,
+  mapUrl: true,
+  partner: true,
+  department: { select: { name: true, description: true } },
   contactPoint: true,
   registrationOpensAt: true,
   registrationClosesAt: true,
   capacity: true,
   allowGuestRegistration: true,
   cancelReason: true,
-} as const
+  postponedAt: true,
+  postponeReason: true,
+  questions: true,
+  posts: recapPost,
+  _count: seatCount,
+} satisfies Prisma.EventSelect
 
 // Việt Nam không có giờ mùa hè: lịch VN = UTC + 7h cố định (BR-14).
 const VN_UTC_OFFSET_MS = 7 * 60 * 60 * 1000
@@ -105,7 +176,7 @@ const typeFilter = (type?: string) => (type ? { eventType: type } : {})
  * dùng cho chế độ lịch (PUB-04). Dùng chung cho trang công khai (E2) và portal thành viên (E5),
  * chỉ khác bộ lọc nhìn được và các trường trả ra.
  */
-async function listEventsInMonth<S extends Prisma.EventSelect>(
+export async function listEventsInMonth<S extends Prisma.EventSelect>(
   query: EventPageQuery,
   month: string,
   visible: Prisma.EventWhereInput,
@@ -129,7 +200,7 @@ async function listEventsInMonth<S extends Prisma.EventSelect>(
  * (mới nhất trước). PUBLISHED đã qua endAt chưa kịp chuyển ENDED bởi tác vụ event-end cũng tính
  * như đã kết thúc. Dùng chung cho trang công khai (E2) và portal thành viên (E5).
  */
-async function listEventsUpcomingFirst<S extends Prisma.EventSelect>(
+export async function listEventsUpcomingFirst<S extends Prisma.EventSelect>(
   query: EventPageQuery,
   visible: Prisma.EventWhereInput,
   select: S,
@@ -158,7 +229,7 @@ async function listEventsUpcomingFirst<S extends Prisma.EventSelect>(
 }
 
 /** Một trang của nhiều nhóm nối tiếp nhau, mỗi nhóm xếp theo giờ bắt đầu theo chiều riêng. */
-async function pageOfGroups<S extends Prisma.EventSelect>(
+export async function pageOfGroups<S extends Prisma.EventSelect>(
   query: Pick<EventPageQuery, 'page' | 'pageSize'>,
   groups: { where: Prisma.EventWhereInput; direction: 'asc' | 'desc' }[],
   select: S,
@@ -197,30 +268,34 @@ async function pageOfGroups<S extends Prisma.EventSelect>(
   )
 }
 
-/** Danh sách sự kiện công khai, phân trang. Chế độ ?month= (lịch), ?upcoming=1 (trang chủ) hoặc mặc định xếp upcoming trước. */
+/** Danh sách sự kiện công khai: lịch tháng (?month=), tab (?when=), không có gì thì sắp tới trước rồi tới đã qua. */
 export async function listPublicEvents(rawQuery: unknown) {
   const query = eventListQuery.parse(rawQuery)
+  const now = new Date()
+  const type = typeFilter(query.type)
 
-  // Lịch tháng: mọi sự kiện bắt đầu trong tháng (theo ngày Việt Nam), xếp theo giờ bắt đầu.
-  const visitorPage = <T extends { items: { onlineUrl: string | null }[] }>(page: T) => ({ ...page, items: page.items.map(hideOnlineUrl) })
-  if (query.month) return visitorPage(await listEventsInMonth(query, query.month, publicVisible, eventListSelect))
-
-  // Khối trang chủ: chỉ sự kiện còn sắp diễn ra (FLOW-01), gần nhất trước.
-  if (query.upcoming) {
-    const where: Prisma.EventWhereInput = {
-      ...publicVisible,
-      status: 'PUBLISHED',
-      endAt: { gte: new Date() },
-      ...typeFilter(query.type),
+  const load = () => {
+    if (query.month) return listEventsInMonth(query, query.month, publicVisible, publicListSelect)
+    if (query.when === 'upcoming') {
+      // Buổi hoãn, buổi hủy chưa tới ngày vẫn hiện để bạn đã giữ chỗ khỏi đi nhầm, nhưng đứng sau buổi đi được.
+      const off: Prisma.EventWhereInput = { endAt: { gte: now }, OR: [{ status: 'CANCELLED' }, { status: 'PUBLISHED', postponedAt: { not: null } }] }
+      return pageOfGroups(
+        query,
+        [
+          { where: { AND: [publicVisible, type, { status: 'PUBLISHED', postponedAt: null, endAt: { gte: now } }] }, direction: 'asc' },
+          { where: { AND: [publicVisible, type, off] }, direction: 'asc' },
+        ],
+        publicListSelect,
+      )
     }
-    const [items, total] = await db.$transaction([
-      db.event.findMany({ where, orderBy: [{ startAt: 'asc' }, { id: 'asc' }], select: eventListSelect, ...pageArgs(query) }),
-      db.event.count({ where }),
-    ])
-    return visitorPage(toPage(items, total, query))
+    if (query.when === 'past') {
+      const over: Prisma.EventWhereInput = { OR: [{ status: 'ENDED' }, { status: 'PUBLISHED', postponedAt: null, endAt: { lt: now } }] }
+      return pageOfGroups(query, [{ where: { AND: [publicVisible, type, over] }, direction: 'desc' }], publicListSelect)
+    }
+    return listEventsUpcomingFirst(query, publicVisible, publicListSelect)
   }
-
-  return visitorPage(await listEventsUpcomingFirst(query, publicVisible, eventListSelect))
+  const page = await load()
+  return { ...page, items: await toPublicList(page.items) }
 }
 
 // ─── CHI TIẾT ────────────────────────────────────────────────────────────────
@@ -229,42 +304,57 @@ export async function listPublicEvents(rawQuery: unknown) {
 export async function getPublicEventBySlug(slug: string) {
   const event = await db.event.findFirst({ where: { slug, ...publicVisible }, select: eventDetailSelect })
   if (!event) throw notFound('Không tìm thấy sự kiện hoặc sự kiện không còn công khai.')
-  const { department, ...rest } = event
-  return { ...hideOnlineUrl(rest), departmentName: department?.name ?? null }
+  const { department, postponedAt, questions, posts, _count, ...rest } = event
+  return {
+    ...hideOnlineUrl(rest),
+    needsSeat: guestNeedsSeat(event),
+    isPostponed: postponedAt !== null,
+    departmentName: department?.name ?? null,
+    departmentDescription: department?.description ?? null,
+    registeredCount: _count.registrations,
+    recapSlug: posts[0]?.slug ?? null,
+    questions: visibleQuestions(questions as Question[], null),
+  }
 }
 
 // ─── ĐĂNG KÝ CỦA KHÁCH (E3) ─────────────────────────────────────────────────
 
-/** Câu chung cho mọi trường hợp trùng (QĐ-1): không nêu trường nào trùng, không trả dữ liệu đăng ký đã có (SEC-05, SEC-08). */
+/** Một câu cho cả hết chỗ lẫn trùng email, để không ai dò được email nào đã giữ chỗ (SEC-05, SEC-08). */
 export const DUPLICATE_REGISTRATION_MESSAGE =
-  'Không thể đăng ký với thông tin này. Nếu đã đăng ký, vui lòng dùng trang tra cứu.'
+  'Buổi này có thể vừa hết chỗ, hoặc email này đã giữ chỗ rồi. Bạn kiểm tra ở Xem lại đơn, vé nhé.'
 
-/** Sai email hay sai mã đều một câu như nhau, không cho biết phần nào sai (Sitemap §5.4). */
-const GENERIC_LOOKUP_MESSAGE = 'Không tìm thấy đăng ký phù hợp với thông tin đã nhập.'
+const guestText = (message: string, max: number) => z.string(message).trim().min(1, message).max(max, `Bạn ghi gọn trong ${max} ký tự giúp tụi mình nhé.`)
 
-export const guestRegistrationInput = z.object({
-  fullName: z.string().trim().min(1, 'Vui lòng nhập họ tên.').max(100),
-  email: z.email().max(120).transform((value) => value.toLowerCase()),
-  studentId: z
-    .string()
-    .trim()
-    .min(4, 'MSSV phải có ít nhất 4 ký tự.')
-    .max(20)
-    .regex(/^[A-Za-z0-9-]+$/, 'MSSV chỉ gồm chữ cái và chữ số.'),
-  // Chưa tick ô đồng ý thì không tạo đăng ký (FLOW-14, DATA-07)
-  consent: z.boolean().refine((value) => value === true, 'Bạn cần đồng ý cho CLB APC xử lý dữ liệu cá nhân.'),
-})
-
-export const registrationLookupInput = z.object({
-  email: z.email().max(120).transform((value) => value.toLowerCase()),
-  // Mã sinh bởi publicCode() (bỏ 0/O, 1/I/L); normalize để gõ thường vẫn khớp
-  code: z
-    .string()
-    .trim()
-    .min(6)
-    .max(20)
-    .transform((value) => value.toUpperCase()),
-})
+/** Câu hỏi về trường lớp tùy nơi bạn đang học: MSSV và lớp chỉ hỏi sinh viên UMT (EVT-10). */
+export const guestRegistrationInput = z
+  .object({
+    fullName: guestText('Bạn cho tụi mình biết họ và tên nhé.', 100),
+    email: z.string('Bạn để lại email giúp tụi mình nhé.').trim().max(120, 'Email dài tối đa 120 ký tự.').pipe(z.email('Email này chưa đúng, bạn xem lại giúp tụi mình nhé.')).transform((value) => value.toLowerCase()),
+    phoneNumber: z
+      .string()
+      .max(30)
+      .nullish()
+      .transform((value) => (value?.trim() ? plainPhone(value) : null))
+      .refine((value) => value === null || isZaloPhone(value), ZALO_RULE),
+    guestKind: z.enum(['UMT', 'OTHER_SCHOOL', 'WORKING'], 'Bạn chọn nơi mình đang học hoặc đi làm nhé.').default('UMT'),
+    studentId: z.string().trim().nullish().transform((value) => value || null),
+    className: optionalText(30),
+    school: optionalText(120),
+    answers: z.record(z.string(), z.unknown()).default({}),
+    // Chưa đánh dấu ô đồng ý thì không giữ chỗ (FLOW-14, DATA-07)
+    consent: z.literal(true, 'Bạn đánh dấu ô đồng ý để tụi mình được giữ thông tin của bạn nhé.'),
+    /** cho giữ số Zalo để mời vào buổi sau */
+    keepContact: z.boolean().default(false),
+  })
+  .superRefine((input, ctx) => {
+    if (input.guestKind === 'UMT' && !/^[A-Za-z0-9-]{4,20}$/.test(input.studentId ?? '')) {
+      const message = input.studentId ? 'MSSV gồm 4 tới 20 chữ cái, chữ số, bạn xem lại giúp tụi mình nhé.' : 'Bạn điền mã số sinh viên giúp tụi mình nhé.'
+      ctx.addIssue({ code: 'custom', path: ['studentId'], message })
+    }
+    if (input.keepContact && !input.phoneNumber) {
+      ctx.addIssue({ code: 'custom', path: ['phoneNumber'], message: 'Bạn để lại số Zalo để tụi mình mời bạn, hoặc bỏ đánh dấu ô mời buổi sau nhé.' })
+    }
+  })
 
 /** Khung thời gian đăng ký cần kiểm tra trên sự kiện (BR-08). */
 type RegistrationWindow = {
@@ -283,24 +373,24 @@ type RegistrationWindow = {
  * diễn ra. Dùng chung cho khách (E3) và thành viên (E5); không đạt thì 409 kèm lý do rõ ràng (FLOW-14).
  */
 function ensureEventOpenForRegistration(event: RegistrationWindow, now = new Date()) {
-  if (event.status === 'CANCELLED') throw conflict('Sự kiện đã bị hủy, không nhận đăng ký.')
-  if (event.status !== 'PUBLISHED') throw conflict('Sự kiện đã kết thúc, không nhận đăng ký.')
+  if (event.status === 'CANCELLED') throw conflict('Buổi này đã bị hủy rồi, tụi mình xin lỗi bạn nhiều nhé.')
+  if (event.status !== 'PUBLISHED') throw conflict('Buổi này đã kết thúc rồi. Bạn ghé xem các buổi sắp tới nhé.')
   if (event.postponedAt) throw conflict('Buổi này đang tạm hoãn. Khi có ngày mới, tụi mình sẽ nhận đăng ký lại nhé.')
   if (event.registrationOpensAt && now < event.registrationOpensAt) {
-    throw conflict(`Sự kiện chưa mở đăng ký. Nhận đăng ký từ ${formatVnDateTime(event.registrationOpensAt)}.`)
+    throw conflict(`Buổi này chưa mở đăng ký. Tụi mình nhận giữ chỗ từ ${formatVnDateTime(event.registrationOpensAt)}, bạn quay lại sau nhé.`)
   }
   if (event.registrationClosesAt && now > event.registrationClosesAt) {
-    throw conflict(`Đã hết thời hạn đăng ký từ ${formatVnDateTime(event.registrationClosesAt)}.`)
+    throw conflict(`Đã hết thời hạn đăng ký từ ${formatVnDateTime(event.registrationClosesAt)}. Nếu vẫn muốn đi, bạn nhắn fanpage hỏi thử tụi mình nhé.`)
   }
   // PUBLISHED đã qua thời điểm diễn ra (tác vụ event-end chưa kịp chuyển trạng thái) cũng hết nhận đăng ký,
   // kể cả khi registrationClosesAt để trống (BR-08); cùng phép so sánh với tác vụ event-end (endAt < now).
-  if (event.endAt < now) throw conflict('Sự kiện đã diễn ra, không nhận đăng ký.')
+  if (event.endAt < now) throw conflict('Buổi này đã diễn ra rồi. Bạn ghé xem các buổi sắp tới nhé.')
 }
 
 /** Sự kiện có nhận đăng ký của khách không? Cộng thêm điều kiện cho phép khách ngoài điều kiện chung. */
 function ensureEventAcceptsGuests(event: RegistrationWindow, now = new Date()) {
   ensureEventOpenForRegistration(event, now)
-  if (!event.allowGuestRegistration) throw conflict('Sự kiện này không nhận đăng ký của khách ngoài APC.')
+  if (!event.allowGuestRegistration) throw conflict('Buổi này không mở cho khách ngoài APC. Nếu là thành viên, bạn đăng nhập để giữ chỗ nhé.')
 }
 
 const eventWindowSelect = {
@@ -314,12 +404,11 @@ const eventWindowSelect = {
 } satisfies Prisma.EventSelect
 
 /**
- * Khách đăng ký sự kiện công khai (FLOW-14 luồng 2, EVT-10 đến EVT-14). Trả `{ registrationCode }` để
- * màn hình hiện mã một lần (STATE-02); mã cũng nằm trong email xác nhận, không ghi vào log hay audit (SEC-09).
+ * Khách giữ chỗ (FLOW-14 luồng 2, EVT-10 đến EVT-14). Trả mã và vé để hiện ngay một lần (STATE-02); mã cũng nằm trong
+ * email xác nhận, không ghi vào log hay audit (SEC-09).
  *
- * Một transaction (BR-08): khóa dòng sự kiện (`FOR UPDATE`) để hai người đăng ký cùng lúc được xử lý
- * tuần tự rồi mới đếm chỗ, nhờ đó không vượt sức chứa; xong tạo/kích hoạt đăng ký, lưu đồng ý
- * (`recordConsent`) và xếp email xác nhận (`enqueueEmail`) — SMTP lỗi thì email thử lại sau, đăng ký vẫn giữ (BR-17).
+ * Một transaction (BR-08): khóa dòng sự kiện (`FOR UPDATE`) để hai người bấm cùng lúc được xử lý tuần tự rồi mới đếm chỗ,
+ * nên không vượt số chỗ. Email lỗi thì gửi lại sau, chỗ vẫn giữ (BR-17).
  */
 export async function registerGuest(rawInput: unknown, slug: string) {
   const input = guestRegistrationInput.parse(rawInput)
@@ -333,15 +422,20 @@ export async function registerGuest(rawInput: unknown, slug: string) {
   ensureEventAcceptsGuests(event)
 
   try {
-    const registration = await db.$transaction(async (tx) => {
+    return await db.$transaction(async (tx) => {
       // Khóa dòng sự kiện: đăng ký/hủy song song xếp hàng ở đây, đếm chỗ sau khi hàng trước xong.
       const locked = await tx.$queryRaw<{ id: string }[]>`SELECT id FROM events WHERE id = ${event.id} FOR UPDATE`
       if (locked.length === 0) throw notFound('Không tìm thấy sự kiện hoặc sự kiện không còn công khai.')
 
       // Đọc lại sau khi có khóa: ban quản trị có thể vừa hủy/đổi thời gian trong lúc người dùng điền form.
-      const fresh = await tx.event.findUnique({ where: { id: event.id }, select: eventWindowSelect })
+      const fresh = await tx.event.findUnique({ where: { id: event.id }, select: { questions: true, ...eventWindowSelect } })
       if (!fresh) throw notFound('Không tìm thấy sự kiện hoặc sự kiện không còn công khai.')
       ensureEventAcceptsGuests(fresh)
+
+      // Kiểm trước khi tìm email trùng, để câu trả lời sai không thành cách dò email.
+      const questions = fresh.questions as Question[]
+      const { clean, issues } = checkAnswers(questions, input.answers, null)
+      if (issues.length > 0) throw new z.ZodError(issues)
 
       const registeredCount = await tx.eventRegistration.count({ where: { eventId: event.id, status: 'REGISTERED' } })
 
@@ -349,45 +443,39 @@ export async function registerGuest(rawInput: unknown, slug: string) {
         where: { eventId_guestEmail: { eventId: event.id, guestEmail: input.email } },
       })
       // Đã có lượt REGISTERED: câu chung, không trả mã hay trạng thái của lượt cũ (QĐ-1).
-      if (existing && existing.status === 'REGISTERED') throw conflict(DUPLICATE_REGISTRATION_MESSAGE)
-      if (fresh.capacity !== null && registeredCount >= fresh.capacity) throw conflict('Sự kiện đã hết chỗ.')
+      const full = fresh.capacity !== null && registeredCount >= fresh.capacity
+      if (full || existing?.status === 'REGISTERED') throw conflict(DUPLICATE_REGISTRATION_MESSAGE)
 
-      let current
-      if (existing) {
-        // Từng hủy rồi đăng ký lại: kích hoạt lại dòng cũ (không đè họ tên/MSSV đã lưu — SEC-05) và
-        // cấp MÃ MỚI vì mã cũ đã nằm trong email xác nhận trước đó, dùng lại là rủi ro dò mã.
-        current = await tx.eventRegistration.update({
-          where: { id: existing.id },
-          data: {
-            status: 'REGISTERED',
-            cancelledAt: null,
-            registeredAt: new Date(),
-            registrationCode: publicCode(),
-          },
-        })
-      } else {
-        current = await tx.eventRegistration.create({
-          data: {
-            eventId: event.id,
-            guestFullName: input.fullName,
-            guestEmail: input.email,
-            guestStudentId: input.studentId,
-            registrationCode: publicCode(),
-          },
-        })
-      }
+      const guest = {
+        guestFullName: input.fullName,
+        guestPhone: input.phoneNumber,
+        guestKind: input.guestKind,
+        guestStudentId: input.guestKind === 'UMT' ? input.studentId : null,
+        guestClass: input.guestKind === 'UMT' ? (input.className ?? null) : null,
+        guestSchool: input.guestKind === 'OTHER_SCHOOL' ? (input.school ?? null) : null,
+        answers: clean,
+        registrationCode: publicCode(),
+      } satisfies Prisma.EventRegistrationUncheckedUpdateInput
+      const select = { id: true, registrationCode: true, ...guestSummarySelect } satisfies Prisma.EventRegistrationSelect
+      // Từng hủy rồi giữ chỗ lại: dùng dòng cũ với thông tin vừa gõ, vì lời đồng ý mới là cho thông tin này. Mã phải mới, mã cũ
+      // đã nằm trong email trước.
+      const { id, registrationCode, ...seat } = existing
+        ? await tx.eventRegistration.update({ where: { id: existing.id }, data: { ...guest, status: 'REGISTERED', cancelledAt: null, registeredAt: new Date() }, select })
+        : await tx.eventRegistration.create({ data: { ...guest, eventId: event.id, guestEmail: input.email }, select })
 
-      await recordConsent(tx, { subjectType: 'EVENT_REGISTRATION', subjectId: current.id, purpose: 'EVENT_REGISTRATION' })
+      const said = guestConsent(input.guestKind, visibleQuestions(questions, null).length > 0)
+      const subject = { subjectType: 'EVENT_REGISTRATION', subjectId: id } as const
+      await recordConsent(tx, { ...subject, purpose: 'EVENT_REGISTRATION' }, { evidence: `Giữ ${said.keep}. Để ${said.purpose}. Xóa ${said.remove}.` })
+      if (existing) await revokeConsent(tx, { ...subject, purpose: 'CONTACT_KEEP' })
+      if (input.keepContact) await recordConsent(tx, { ...subject, purpose: 'CONTACT_KEEP' }, { evidence: CONTACT_CONSENT })
       await enqueueEmail(tx, {
         type: 'EVENT_REGISTRATION_CONFIRMED',
         to: input.email,
         refType: 'EVENT_REGISTRATION',
-        refId: current.id,
+        refId: id,
       })
-      return current
+      return { registrationCode, ticket: toGuestSummary(seat) }
     })
-
-    return { registrationCode: registration.registrationCode }
   } catch (error) {
     // Hai request cùng email gửi song song: ràng buộc duy nhất (sự kiện, email) chặn → cùng câu chung như trùng.
     if ((error as { code?: string }).code === 'P2002') throw conflict(DUPLICATE_REGISTRATION_MESSAGE)
@@ -400,13 +488,20 @@ const guestSummarySelect = {
   guestEmail: true,
   guestFullName: true,
   status: true,
+  attendanceStatus: true,
   registeredAt: true,
   cancelledAt: true,
+  certificates: { where: { kind: { not: 'TENURE' }, revokedAt: null }, select: { code: true }, take: 1 },
   event: {
     select: {
       slug: true,
       title: true,
       eventType: true,
+      coverImageUrl: true,
+      arriveAt: true,
+      previousStartAt: true,
+      postponedAt: true,
+      groupUrl: true,
       status: true,
       startAt: true,
       endAt: true,
@@ -422,26 +517,22 @@ const guestSummarySelect = {
 
 type GuestSummaryRow = Prisma.EventRegistrationGetPayload<{ select: typeof guestSummarySelect }>
 
-/** Gỡ relation nội bộ (department) khỏi tóm tắt, chỉ giữ tên ban tổ chức. */
+/** Nhóm Zalo và link họp chỉ dành cho người còn giữ chỗ ở buổi còn diễn ra. */
 function toGuestSummary(registration: GuestSummaryRow) {
-  const { event, ...registrationInfo } = registration
-  const { department, ...eventInfo } = event
-  // Đã hủy chỗ thì không còn thấy link họp.
-  const onlineUrl = registration.status === 'REGISTERED' ? eventInfo.onlineUrl : null
-  return { ...registrationInfo, event: { ...eventInfo, onlineUrl, departmentName: department?.name ?? null } }
+  const { event, certificates, ...registrationInfo } = registration
+  const { department, groupUrl, onlineUrl, ...eventInfo } = event
+  const seated = registration.status === 'REGISTERED' && event.status === 'PUBLISHED'
+  return {
+    ...registrationInfo,
+    certificateCode: certificates[0]?.code ?? null,
+    event: { ...eventInfo, groupUrl: seated ? groupUrl : null, onlineUrl: seated ? onlineUrl : null, departmentName: department?.name ?? null },
+  }
 }
 
-/** Tra cứu đăng ký của khách (PAGE-PUB-08): trả kèm registrationClosesAt để web ẩn nút hủy khi hết hạn. */
-export async function lookupGuestRegistration(rawInput: unknown) {
-  const input = registrationLookupInput.parse(rawInput)
-
-  const registration = await db.eventRegistration.findUnique({
-    where: { registrationCode: input.code },
-    select: guestSummarySelect,
-  })
-  // Sai mã hoặc sai email đều rơi vào đây: một câu chung, không cho biết phần nào sai (SEC-05).
-  if (!registration || registration.guestEmail !== input.email) throw notFound(GENERIC_LOOKUP_MESSAGE)
-  return toGuestSummary(registration)
+/** Xem lại vé của khách; không khớp thì `null` để nơi gọi trả một câu chung cho cả đơn lẫn vé (SEC-05). */
+export async function lookupGuestRegistration({ email, code }: { email: string; code: string }) {
+  const registration = await db.eventRegistration.findUnique({ where: { registrationCode: code }, select: guestSummarySelect })
+  return registration?.guestEmail === email ? toGuestSummary(registration) : null
 }
 
 /**
@@ -451,14 +542,14 @@ export async function lookupGuestRegistration(rawInput: unknown) {
  * transaction (NTF-01), và trả về bản ghi vừa cập nhật để web hiển thị ngay mà không phải tra cứu lại.
  */
 export async function cancelGuestRegistration(rawInput: unknown) {
-  const input = registrationLookupInput.parse(rawInput)
+  const input = lookupInput.parse(rawInput)
 
   return db.$transaction(async (tx) => {
     const registration = await tx.eventRegistration.findUnique({
       where: { registrationCode: input.code },
       select: { id: true, status: true, guestEmail: true, eventId: true },
     })
-    if (!registration || registration.guestEmail !== input.email) throw notFound(GENERIC_LOOKUP_MESSAGE)
+    if (!registration || registration.guestEmail !== input.email) throw notFound(LOOKUP_NOT_FOUND)
 
     // Cùng khóa sự kiện với lúc đăng ký: hủy và đăng ký mới không giành chỗ của nhau.
     await tx.$queryRaw`SELECT id FROM events WHERE id = ${registration.eventId} FOR UPDATE`
@@ -528,126 +619,8 @@ export function memberVisibleWhere(user: AuthUser): Prisma.EventWhereInput {
   }
 }
 
-/** Danh sách sự kiện cho thành viên: thêm id (đích link), đối tượng, ban tổ chức và trạng thái đăng ký của chính người xem. */
-function portalEventListSelect(userId: string) {
-  return {
-    id: true,
-    slug: true,
-    title: true,
-    coverImageUrl: true,
-    eventType: true,
-    status: true,
-    audience: true,
-    department: { select: { name: true } },
-    startAt: true,
-    endAt: true,
-    location: true,
-    onlineUrl: true,
-    // Đăng ký hiện có của chính người xem (FLOW-14); ràng buộc duy nhất (sự kiện, userId) cho tối đa một dòng
-    registrations: { where: { userId }, select: { status: true } },
-  } satisfies Prisma.EventSelect
-}
-
-type PortalEventListRow = Prisma.EventGetPayload<{ select: ReturnType<typeof portalEventListSelect> }>
-
-function toPortalEventListItem(row: PortalEventListRow) {
-  const { department, registrations, ...event } = row
-  return {
-    ...hideOnlineUrl(event),
-    departmentName: department?.name ?? null,
-    myRegistrationStatus: registrations[0]?.status ?? null,
-  }
-}
-
-/** Danh sách sự kiện cho thành viên (PAGE-MEM-04): sự kiện công khai cộng nội bộ người đó được xem, chế độ lịch như E1. */
-export async function listPortalEvents(request: FastifyRequest, rawQuery: unknown) {
-  const user = currentUser(request)
-  const query = portalEventListQuery.parse(rawQuery)
-  const visible = memberVisibleWhere(user)
-  const select = portalEventListSelect(user.id)
-
-  const result = query.month
-    ? await listEventsInMonth(query, query.month, visible, select)
-    : await listEventsUpcomingFirst(query, visible, select)
-  return { ...result, items: result.items.map(toPortalEventListItem) }
-}
-
-/** Chi tiết sự kiện cho thành viên (PAGE-MEM-05): như trang công khai cộng số chỗ đã đăng ký và đăng ký của chính người xem (BR-09). */
-function portalEventDetailSelect(userId: string) {
-  return {
-    id: true,
-    slug: true,
-    title: true,
-    description: true,
-    coverImageUrl: true,
-    eventType: true,
-    status: true,
-    audience: true,
-    department: { select: { name: true } },
-    contactPoint: true,
-    location: true,
-    onlineUrl: true,
-    startAt: true,
-    endAt: true,
-    registrationOpensAt: true,
-    registrationClosesAt: true,
-    capacity: true,
-    allowGuestRegistration: true,
-    cancelReason: true,
-    _count: { select: { registrations: { where: { status: 'REGISTERED' } } } },
-    registrations: { where: { userId }, select: { status: true, registeredAt: true, cancelledAt: true } },
-  } satisfies Prisma.EventSelect
-}
-
 /** Buổi nội bộ không ghi số chỗ: ai trong ban hay trong CLB cũng tới được, khỏi giữ chỗ. */
 export const needsNoSeat = (event: { audience: string; capacity: number | null }) => event.audience !== 'PUBLIC' && event.capacity === null
-
-type PortalEventDetailRow = Prisma.EventGetPayload<{ select: ReturnType<typeof portalEventDetailSelect> }>
-
-function toPortalEventDetail(event: PortalEventDetailRow) {
-  const { department, registrations, _count, ...rest } = event
-  const mine = registrations[0] ?? null
-  return {
-    ...hideOnlineUrl(rest),
-    // Buổi khỏi giữ chỗ thì cả ban, cả CLB đều có chỗ nên ai xem được cũng thấy link.
-    onlineUrl: mine?.status === 'REGISTERED' || needsNoSeat(rest) ? rest.onlineUrl : null,
-    departmentName: department?.name ?? null,
-    registeredCount: _count.registrations,
-    myRegistration: mine,
-  }
-}
-
-export async function getPortalEvent(request: FastifyRequest, eventId: string) {
-  const user = currentUser(request)
-  const event = await db.event.findFirst({
-    where: { id: eventId, ...memberVisibleWhere(user) },
-    select: portalEventDetailSelect(user.id),
-  })
-  if (!event) throw notFound(PORTAL_EVENT_NOT_FOUND_MESSAGE)
-  return { ...toPortalEventDetail(event), attendees: await friendlyAttendees(event.id, user.id) }
-}
-
-/** Tối đa 3 người đã đăng ký (khác mình, còn hoạt động) và đang đồng ý công khai tên; ảnh chỉ trả khi có thêm đồng ý ảnh. */
-async function friendlyAttendees(eventId: string, viewerId: string) {
-  const rows = await db.eventRegistration.findMany({
-    where: {
-      eventId,
-      status: 'REGISTERED',
-      userId: { not: viewerId },
-      user: { memberStatus: { not: 'LEFT' }, status: { not: 'INACTIVE' } },
-    },
-    orderBy: [{ registeredAt: 'asc' }, { id: 'asc' }],
-    take: 60, // ponytail: chỉ xét 60 người đăng ký đầu; đủ cho nhóm 3 người, tăng nếu phần lớn không đồng ý
-    select: { user: { select: { id: true, fullName: true, avatarUrl: true } } },
-  })
-  const people = rows.flatMap(({ user }) => user ?? [])
-  const userIds = people.map((user) => user.id)
-  const [named, pictured] = await Promise.all([consentedSubjects('PUBLIC_NAME', userIds), consentedSubjects('PUBLIC_PHOTO', userIds)])
-  return people
-    .filter((user) => named.has(user.id))
-    .slice(0, 3)
-    .map((user) => ({ ...user, avatarUrl: pictured.has(user.id) ? user.avatarUrl : null }))
-}
 
 /** Kết quả đăng ký của thành viên: `alreadyRegistered` để web hiện đúng trạng thái đã có mà không tạo lượt mới (FLOW-14). */
 export type MemberRegistrationResult = {
@@ -667,10 +640,11 @@ export async function registerMember(request: FastifyRequest, eventId: string): 
   const user = currentUser(request)
   const event = await db.event.findFirst({
     where: { id: eventId, ...memberVisibleWhere(user) },
-    select: { id: true, ...eventWindowSelect },
+    select: { id: true, audience: true, ...eventWindowSelect },
   })
   if (!event) throw notFound(PORTAL_EVENT_NOT_FOUND_MESSAGE)
   ensureEventOpenForRegistration(event)
+  if (needsNoSeat(event)) throw conflict('Buổi này bạn không cần giữ chỗ, tới giờ bạn cứ đến nhé.')
 
   try {
     return await db.$transaction(async (tx) => {
@@ -697,7 +671,7 @@ export async function registerMember(request: FastifyRequest, eventId: string): 
           cancelledAt: existing.cancelledAt,
         }
       }
-      if (fresh.capacity !== null && registeredCount >= fresh.capacity) throw conflict('Sự kiện đã hết chỗ.')
+      if (fresh.capacity !== null && registeredCount >= fresh.capacity) throw conflict('Buổi này vừa hết chỗ rồi. Khi có bạn hủy, tụi mình sẽ mở lại chỗ nên bạn ghé xem lại nhé.')
 
       let registrationId: string
       let registeredAt: Date
@@ -866,17 +840,8 @@ const coverImageUrl = z
   .trim()
   .regex(/^\/api\/public\/files\/[A-Za-z0-9]+$/, 'Ảnh bìa phải là tệp đã tải lên của CLB (/api/public/files/<mã tệp>).')
 
-/** Ô chữ không bắt buộc: để trống thì lưu null. */
-const optionalText = (max: number) =>
-  z
-    .string()
-    .trim()
-    .max(max)
-    .nullish()
-    .transform((value) => (value === '' ? null : value))
-
 /** FLOW-18: chỉ nhận link http/https. */
-const httpUrl = (message: string) =>
+export const httpUrl = (message: string) =>
   z
     .string()
     .trim()
@@ -924,7 +889,7 @@ const eventBaseSchema = z.object({
   groupUrl: httpUrl('Link nhóm cần bắt đầu bằng http:// hoặc https://.'),
   partner: partnerSchema.nullish(),
   seriesName: optionalText(100),
-  questions: QuestionsArraySchema.optional(),
+  questions: QuestionsSchema.optional(),
   surveyEnabled: z.boolean().optional(),
   guestCertificate: z.boolean().optional(),
 
@@ -988,13 +953,16 @@ export const cancelEventSchema = z.object({
   reason: z.string().trim().min(1).max(500),
 })
 
+const EVENT_VIEWS = ['upcoming', 'draft', 'done', 'cancelled', 'archived'] as const
+type EventView = (typeof EVENT_VIEWS)[number]
+
 export const adminEventListQuery = pageQuery.extend({
   status: z.enum(['DRAFT', 'PUBLISHED', 'CANCELLED', 'ENDED', 'ARCHIVED']).optional(),
   audience: z.enum(['PUBLIC', 'CLUB', 'DEPARTMENT']).optional(),
   departmentId: z.string().min(1).optional(),
   type: z.string().trim().min(1).max(50).optional(),
   /** bốn mục của trang danh sách; buổi đã công bố mà qua giờ kết thúc thì tính là đã xong, trừ khi đang hoãn */
-  view: z.enum(['upcoming', 'draft', 'done', 'cancelled', 'archived']).optional(),
+  view: z.enum(EVENT_VIEWS).optional(),
   /** tìm theo tên sự kiện */
   q: z.string().trim().max(100).optional(),
   /** năm học: 2026 là 2026-2027 */
@@ -1131,7 +1099,11 @@ export function uniqueSlug(title: string, client: Prisma.TransactionClient | Pri
 export async function listAdminEvents(request: FastifyRequest, rawQuery: unknown) {
   const user = currentUser(request)
   const query = adminEventListQuery.parse(rawQuery)
-  const year = query.year === undefined ? undefined : schoolYearRange(query.year)
+  const now = new Date()
+  const inYear = (year: number): Prisma.EventWhereInput => {
+    const { from, to } = schoolYearRange(year)
+    return { startAt: { gte: from, lt: to } }
+  }
   const filter: Prisma.EventWhereInput = {
     AND: [
       departmentScope(user),
@@ -1139,23 +1111,24 @@ export async function listAdminEvents(request: FastifyRequest, rawQuery: unknown
       ...(query.departmentId ? [{ departmentId: query.departmentId }] : []),
       ...(query.type ? [{ eventType: query.type }] : []),
       ...(query.q ? [{ title: { contains: query.q, mode: 'insensitive' as const } }] : []),
-      ...(year ? [{ startAt: { gte: year.from, lt: year.to } }] : []),
+      ...(query.year === undefined ? [] : [inYear(query.year)]),
     ],
   }
-  const now = new Date()
   const upcoming: Prisma.EventWhereInput = { status: 'PUBLISHED', OR: [{ endAt: { gte: now } }, { postponedAt: { not: null } }] }
+  // Không chọn năm thì Sắp tới và Nháp gồm mọi năm, vì tháng 8 đã phải thấy buổi của tháng 9; mục đã qua lấy năm học này.
+  const past = inYear(query.year ?? schoolYearOf(now))
   const views = {
     upcoming,
     draft: { status: 'DRAFT' },
-    done: { OR: [{ status: 'ENDED' }, { status: 'PUBLISHED', endAt: { lt: now }, postponedAt: null }] },
-    cancelled: { status: 'CANCELLED' },
-    archived: { status: 'ARCHIVED' },
-  } satisfies Record<string, Prisma.EventWhereInput>
+    done: { AND: [past, { OR: [{ status: 'ENDED' }, { status: 'PUBLISHED', endAt: { lt: now }, postponedAt: null }] }] },
+    cancelled: { AND: [past, { status: 'CANCELLED' }] },
+    archived: { AND: [past, { status: 'ARCHIVED' }] },
+  } satisfies Record<EventView, Prisma.EventWhereInput>
   const where: Prisma.EventWhereInput = {
     AND: [filter, ...(query.status ? [{ status: query.status }] : []), ...(query.view ? [views[query.view]] : [])],
   }
   // Sắp tới (kể cả đang diễn ra) lên trước, gần nhất ở trên; đã qua xuống sau, mới nhất ở trên.
-  const [result, groups, upcomingCount, members] = await Promise.all([
+  const [result, viewCounts, members] = await Promise.all([
     pageOfGroups(
       query,
       [
@@ -1164,21 +1137,11 @@ export async function listAdminEvents(request: FastifyRequest, rawQuery: unknown
       ],
       adminEventRowSelect,
     ),
-    db.event.groupBy({ by: ['status'], where: filter, _count: true }),
-    db.event.count({ where: { AND: [filter, upcoming] } }),
+    // Số trên các viên lọc: theo mọi bộ lọc khác, trừ chính mục đang chọn.
+    Promise.all(EVENT_VIEWS.map(async (view) => [view, await db.event.count({ where: { AND: [filter, views[view]] } })] as const)),
     // Buổi khỏi giữ chỗ hiện số bạn trong ban hoặc cả CLB.
     db.user.groupBy({ by: ['departmentId'], where: { memberStatus: 'ACTIVE', status: { not: 'INACTIVE' } }, _count: true }),
   ])
-  // Số trên các viên lọc: theo mọi bộ lọc khác, trừ chính mục đang chọn.
-  const counts: Record<EventStatus, number> = { DRAFT: 0, PUBLISHED: 0, CANCELLED: 0, ENDED: 0, ARCHIVED: 0 }
-  for (const group of groups) counts[group.status] = group._count
-  const viewCounts = {
-    upcoming: upcomingCount,
-    draft: counts.DRAFT,
-    done: counts.ENDED + counts.PUBLISHED - upcomingCount,
-    cancelled: counts.CANCELLED,
-    archived: counts.ARCHIVED,
-  }
   const items = result.items.map(({ papers, _count, onlineUrl, ...event }) => ({
     ...event,
     isOnline: onlineUrl !== null,
@@ -1188,18 +1151,24 @@ export async function listAdminEvents(request: FastifyRequest, rawQuery: unknown
       ? members.filter((group) => event.audience === 'CLUB' || group.departmentId === event.departmentId).reduce((sum, group) => sum + group._count, 0)
       : null,
   }))
-  return { ...result, items, counts, viewCounts }
+  return { ...result, items, viewCounts: Object.fromEntries(viewCounts) as Record<EventView, number> }
 }
 
 /** Chi tiết sự kiện cho trang quản trị. Phạm vi ban đã chặn ở route qua requireScope (404 nếu ngoài ban). */
 export async function getAdminEvent(id: string) {
   const event = await db.event.findUnique({
     where: { id },
-    select: { ...adminEventSelect, papers: { where: { status: 'RETURNED' }, orderBy: { statusDate: 'desc' }, select: { kind: true, statusDate: true, note: true } } },
+    select: { ...adminEventSelect, papers: { orderBy: { statusDate: 'desc' }, select: { kind: true, status: true, statusDate: true, note: true } } },
   })
   if (!event) throw notFound('Không tìm thấy sự kiện.')
   const { papers, ...rest } = event
-  return { ...toAdminEvent(rest), returnedPapers: papers, pendingNotices: event.noticeAt ? await db.eventRegistration.count({ where: guestsToNotify(id, event.noticeAt) }) : 0 }
+  return {
+    ...toAdminEvent(rest),
+    returnedPapers: papers.filter((paper) => paper.status === 'RETURNED').map(({ kind, statusDate, note }) => ({ kind, statusDate, note })),
+    /** tờ trình tới đâu, để hỏi lại trước khi công bố; null là chưa nộp */
+    proposalStatus: papers.find((paper) => paper.kind === 'PROPOSAL')?.status ?? null,
+    pendingNotices: event.noticeAt ? await db.eventRegistration.count({ where: guestsToNotify(id, event.noticeAt) }) : 0,
+  }
 }
 
 /** Khách giữ chỗ từ trước lần đổi giờ, hoãn, hủy gần nhất; ai giữ chỗ sau đó thì đã thấy thông tin mới. */
@@ -1389,6 +1358,8 @@ export async function updateEvent(request: FastifyRequest, id: string, rawBody: 
       data: { ...patch, ...jsonPartner(patch.partner), ...notice } as Prisma.EventUncheckedUpdateInput,
       select: adminEventSelect,
     })
+    // Bật hay tắt giấy cho khách sau khi đã chốt điểm danh thì giấy đổi theo ngay.
+    if (patch.guestCertificate !== undefined) await syncCertificates(tx, { eventId: id })
     if (rescheduled) {
       await audit(
         request,
@@ -1398,11 +1369,11 @@ export async function updateEvent(request: FastifyRequest, id: string, rawBody: 
           targetId: id,
           category: AuditCategory.BUSINESS,
           result: AuditResult.SUCCESS,
-          metadata: { previousStartAt: event.startAt, startAt: updated.startAt, endAt: updated.endAt, placeChanged: changed('location') || changed('onlineUrl') },
+          metadata: { previousStartAt: event.startAt, previousEndAt: event.endAt, startAt: updated.startAt, endAt: updated.endAt, placeChanged: changed('location') || changed('onlineUrl') },
         },
         tx,
       )
-    }
+    } else await auditEventEdit(tx, request, id, event, patch)
     if (shift !== 0 && rescheduled) await notifyMembers(tx, 'EVENT_TIME_CHANGED', id, user.id)
 
     // Hạ sự kiện khỏi PUBLIC (vd PUBLIC → DEPARTMENT nội bộ): trang công khai trả 404 trong khi
@@ -1437,6 +1408,30 @@ export async function updateEvent(request: FastifyRequest, id: string, rawBody: 
     // Timeout 30s như lúc hủy: luồng hạ PUBLIC cũng xếp email tuần tự cho từng người nhận.
     return toAdminEvent(updated)
   }, { timeout: 30_000 })
+}
+
+type Edited = Record<'title' | 'location' | 'capacity' | 'startAt' | 'endAt', unknown>
+
+/** Sửa không phải đổi giờ đã báo: ghi ô nào đổi để Nhật ký đọc được Trước/Sau. */
+async function auditEventEdit(tx: Prisma.TransactionClient, request: FastifyRequest, id: string, event: Edited, patch: Partial<Edited>) {
+  const same = (left: unknown, right: unknown) => (left instanceof Date && right instanceof Date ? left.getTime() === right.getTime() : left === right)
+  const fields = (['title', 'location', 'capacity', 'startAt', 'endAt'] as const).filter((field) => patch[field] !== undefined && !same(patch[field], event[field]))
+  if (fields.length === 0) return
+  // Giờ đổi thì ghi cả đầu lẫn cuối để câu Trước/Sau đủ khoảng.
+  const keys = fields.some((field) => field === 'startAt' || field === 'endAt') ? [...new Set([...fields, 'startAt' as const, 'endAt' as const])] : fields
+  const pick = (source: Partial<Edited>) => Object.fromEntries(keys.map((key) => [key, source[key] === undefined ? event[key] : source[key]]))
+  await audit(
+    request,
+    {
+      action: AUDIT_ACTIONS.EVENT_UPDATE,
+      targetType: 'EVENT',
+      targetId: id,
+      category: AuditCategory.BUSINESS,
+      result: AuditResult.SUCCESS,
+      metadata: { before: pick({}), after: pick(patch) },
+    },
+    tx,
+  )
 }
 
 // ─── QUẢN TRỊ: CHUYỂN TRẠNG THÁI (docs/01 §9.2) ────────────────────────────

@@ -35,7 +35,7 @@ async function createUser(name: string, data: { status?: 'ACTIVE' | 'LOCKED' | '
   return user
 }
 
-let deptA: { id: string }
+let deptA: { id: string; code: string }
 let deptB: { id: string }
 
 beforeAll(async () => {
@@ -68,7 +68,7 @@ describe('loadAuthUser', () => {
         { ...base, role: 'DEPARTMENT_MANAGER', departmentId: deptA.id, status: 'ACTIVE' },
         { ...base, role: 'DEPARTMENT_MANAGER', departmentId: deptB.id, status: 'REVOKED' },
         { ...base, role: 'BOARD', status: 'PENDING' }, // chưa cài 2 lớp (RP-13)
-        { ...base, role: 'TECH_ADMIN', status: 'ACTIVE', expiresAt: new Date(now.getTime() - 1000) }, // đã hết hạn
+        { ...base, role: 'DEPARTMENT_MANAGER', departmentId: deptB.id, status: 'ACTIVE', expiresAt: new Date(now.getTime() - 1000) }, // đã hết hạn; vai đặc quyền quá hạn: accounts/roleExpiry.test.ts
         { ...base, role: 'DEPARTMENT_MANAGER', departmentId: deptB.id, status: 'ACTIVE', startsAt: new Date(now.getTime() + DAY) }, // chưa tới ngày
       ],
     })
@@ -78,7 +78,7 @@ describe('loadAuthUser', () => {
       departmentId: deptA.id,
       roles: [
         { role: 'MEMBER', departmentId: deptA.id },
-        { role: 'DEPARTMENT_MANAGER', departmentId: deptA.id },
+        { role: 'DEPARTMENT_MANAGER', departmentId: deptA.id, departmentCode: deptA.code },
       ],
     })
   })

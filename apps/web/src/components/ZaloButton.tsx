@@ -2,7 +2,7 @@ import { useState } from 'react'
 
 import { copyText, zaloLink } from '../lib/zalo'
 import { AdminModal } from './AdminModal'
-import { buttonClass } from './buttonClass'
+import { buttonClass, type ButtonVariant } from './buttonClass'
 import { CopyMessage } from './CopyMessage'
 import { Icon } from './Icon'
 
@@ -14,13 +14,15 @@ type ZaloButtonProps = {
   onSent?: () => void
   /** nút vuông chỉ có icon, dùng trong danh sách người: tên để trình đọc màn hình biết nhắn ai */
   compactName?: string
+  /** mặc định xanh; viền trắng khi đã nhắn rồi hoặc cạnh đó có việc cần làm hơn */
+  variant?: ButtonVariant
 }
 
 /**
  * Nhắn một người: chép tin rồi mở khung chat Zalo của người đó ở tab mới. Web không tự gửi. Chưa có số Zalo đúng dạng thì
  * không hiện nút. Là link thật nên trình duyệt không chặn cửa sổ mới.
  */
-export function ZaloButton({ phone, text, onSent, compactName }: ZaloButtonProps) {
+export function ZaloButton({ phone, text, onSent, compactName, variant = 'blue' }: ZaloButtonProps) {
   const [failed, setFailed] = useState(false)
   const link = zaloLink(phone)
   if (!link) return null
@@ -30,7 +32,7 @@ export function ZaloButton({ phone, text, onSent, compactName }: ZaloButtonProps
         href={link}
         target="_blank"
         rel="noreferrer"
-        className={compactName ? 'grid h-11 w-11 shrink-0 place-items-center rounded-[9px] bg-soft text-apc-blue hover:bg-apc-blue-pale' : buttonClass('blue')}
+        className={compactName ? 'grid h-11 w-11 shrink-0 place-items-center rounded-[9px] bg-soft text-apc-blue hover:bg-apc-blue-pale' : buttonClass(variant)}
         title={compactName && `Nhắn Zalo cho ${compactName}`}
         onClick={() => {
           void copyText(text).then((copied) => setFailed(!copied))

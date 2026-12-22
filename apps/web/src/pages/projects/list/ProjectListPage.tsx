@@ -94,9 +94,11 @@ export function ProjectListPage() {
 
           <AsyncState
             loading={loading}
+            skeleton="cards"
             error={error}
             refreshing={refreshing}
             empty={items.length === 0}
+            filtered={filtered}
             emptyText={filtered ? 'Không có dự án khớp bộ lọc.' : 'Chưa có dự án nào.'}
             emptyAction={
               filtered ? (

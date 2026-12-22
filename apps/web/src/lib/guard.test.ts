@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 
-import { ADMIN_ROLES, guardRedirect, type Me, type RoleGrant } from './auth'
+import { ADMIN_ROLES, guardRedirect, type Me, ownersText, type RoleGrant, whoText } from './auth'
 
 const person = (overrides: Partial<Me> = {}, roles: RoleGrant[] = []): Me => ({
   id: 'u',
@@ -41,5 +41,23 @@ describe('guardRedirect — thứ tự kiểm tra Sitemap §11.1', () => {
     expect(guardRedirect(person(), { roles: ADMIN_ROLES })).toEqual({ action: 'forbidden' })
     expect(guardRedirect(person())).toEqual({ action: 'allow' })
     expect(guardRedirect(person({}, [{ role: 'DEPARTMENT_MANAGER', departmentId: 'a' }]), { roles: ADMIN_ROLES })).toEqual({ action: 'allow' })
+  })
+})
+
+describe('màn không vào được', () => {
+  it('nói trang của ai theo đúng các vai mở được', () => {
+    expect(ownersText(['BOARD'])).toBe('Ban Chủ nhiệm')
+    expect(ownersText(['DEPARTMENT_MANAGER', 'BOARD'])).toBe('Ban Chủ nhiệm và trưởng ban')
+    expect(ownersText(ADMIN_ROLES)).toBe('Ban Chủ nhiệm, trưởng ban và người phụ trách kỹ thuật')
+  })
+
+  it('nói bạn đang là ai, tên ban luôn có một chữ Ban', () => {
+    expect(whoText(null)).toBeUndefined()
+    expect(whoText(person())).toBe('Bạn đang là thành viên CLB.')
+    for (const departmentName of ['Chuyên môn', 'Ban Chuyên môn']) {
+      expect(whoText(person({ departmentName }))).toBe('Bạn đang là thành viên Ban Chuyên môn.')
+      expect(whoText(person({ departmentName }, [{ role: 'DEPARTMENT_MANAGER', departmentId: 'a' }]))).toBe('Bạn đang là trưởng ban Chuyên môn.')
+    }
+    expect(whoText(person({}, [{ role: 'TECH_ADMIN', departmentId: null }]))).toBe('Bạn đang là người phụ trách kỹ thuật.')
   })
 })

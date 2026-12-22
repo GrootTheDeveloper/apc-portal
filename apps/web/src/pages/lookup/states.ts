@@ -1,0 +1,66 @@
+import { formatTime } from '../../lib/format'
+import { formatDay } from '../../lib/when'
+import { daysUntil } from '../../lib/vnTime'
+import type { RegistrationLookupResult } from '../events/types'
+import type { ApplicationResult } from './types'
+
+export type ApplicationState =
+  | 'reading'
+  /** đã qua vòng đơn, chưa có giờ hẹn */
+  | 'invited'
+  | 'interview'
+  /** nói chuyện xong, chờ kết quả */
+  | 'interviewed'
+  | 'waitlisted'
+  | 'accepted'
+  | 'joined'
+  | 'declined'
+  /** được nhận nhưng quá hạn trả lời */
+  | 'expired'
+  | 'rejected'
+  | 'withdrawn'
+
+/** Màn hiện cho ứng viên. Quá giờ hẹn, quá hạn trả lời tính lúc xem, không cần API đổi trạng thái. */
+export function applicationState(app: Pick<ApplicationResult, 'status' | 'interview' | 'offerReply' | 'replyDueAt'>, now = new Date()): ApplicationState {
+  switch (app.status) {
+    case 'WAITLISTED':
+      return 'waitlisted'
+    case 'REJECTED':
+      return 'rejected'
+    case 'WITHDRAWN':
+      return 'withdrawn'
+    case 'ACCEPTED':
+      if (app.offerReply) return app.offerReply === 'JOIN' ? 'joined' : 'declined'
+      return app.replyDueAt && new Date(app.replyDueAt) < now ? 'expired' : 'accepted'
+    default:
+      if (app.interview) return new Date(app.interview.endAt) <= now ? 'interviewed' : 'interview'
+      return app.status === 'INTERVIEW' ? 'invited' : 'reading'
+  }
+}
+
+export type TicketState = 'seated' | 'cancelled' | 'eventCancelled' | 'past'
+
+export function ticketState(ticket: Pick<RegistrationLookupResult, 'status'> & { event: Pick<RegistrationLookupResult['event'], 'status' | 'endAt'> }, now = new Date()): TicketState {
+  if (ticket.event.status === 'CANCELLED') return 'eventCancelled'
+  if (ticket.status === 'CANCELLED') return 'cancelled'
+  return ticket.event.status !== 'PUBLISHED' || new Date(ticket.event.endAt) <= now ? 'past' : 'seated'
+}
+
+/** "Giờ mới là 19:00, trễ hơn 30 phút"; dời sang ngày khác thì ghi ngày. Không đổi giờ thì `null`. */
+export function timeChange(previousStartAt: string | null, startAt: string): string | null {
+  if (!previousStartAt) return null
+  const minutes = Math.round((new Date(startAt).getTime() - new Date(previousStartAt).getTime()) / 60_000)
+  if (minutes === 0) return null
+  if (daysUntil(startAt, new Date(previousStartAt)) !== 0) return `Buổi dời sang ${formatTime(startAt)} ${formatDay(startAt)}`
+  const [hours, rest] = [Math.floor(Math.abs(minutes) / 60), Math.abs(minutes) % 60]
+  const length = [hours && `${hours} giờ`, rest && `${rest} phút`].filter(Boolean).join(' ')
+  return `Giờ mới là ${formatTime(startAt)}, ${minutes > 0 ? 'trễ' : 'sớm'} hơn ${length}`
+}
+
+export const onCampus = (place: string) => /phòng|tòa|lầu|giảng đường|sân trường|hội trường/i.test(place)
+
+/** Bản đồ cho nơi hẹn. Phòng trong trường thì tìm trường, vì bản đồ không biết số phòng. */
+export function mapUrl(place: string): string {
+  const query = onCampus(place) ? 'Trường Đại học Quản lý và Công nghệ TP.HCM' : place
+  return `https://www.google.com/maps/search/?${new URLSearchParams({ api: '1', query })}`
+}

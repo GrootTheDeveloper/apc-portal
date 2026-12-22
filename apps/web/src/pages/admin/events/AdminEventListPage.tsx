@@ -68,7 +68,11 @@ export function AdminEventListPage() {
   const [restoring, setRestoring] = useState<AdminEventRow | null>(null)
   const published = (location.state as { published?: AdminEvent } | null)?.published
 
-  const query = new URLSearchParams({ view, year: String(year), page: String(page), pageSize: String(PAGE_SIZE) })
+  // Sắp tới và Nháp là việc còn phải lo nên gồm mọi năm học, trừ khi chọn hẳn một năm; API tính số trên các viên theo cùng luật.
+  const everyYear = (view === 'upcoming' || view === 'draft') && !searchParams.has('year')
+
+  const query = new URLSearchParams({ view, page: String(page), pageSize: String(PAGE_SIZE) })
+  if (searchParams.has('year')) query.set('year', String(year))
   if (q) query.set('q', q)
   if (type) query.set('type', type)
   const { data, loading, refreshing, error, reload } = useApi<AdminEventPage>(`/admin/events?${query}`, undefined, { keepPrevious: true })
@@ -106,7 +110,7 @@ export function AdminEventListPage() {
             ))}
           </div>
         }
-        extra={<YearSelect />}
+        extra={<YearSelect anyYear={view === 'upcoming' || view === 'draft'} />}
         action={
           <Link to="/admin/events/new" className={buttonClass()}>
             <Icon name="add" className="text-[20px]" />
@@ -130,7 +134,7 @@ export function AdminEventListPage() {
         empty={events.length === 0}
         filtered={filtered}
         emptyText={q ? `Không thấy buổi nào tên “${q}”` : filtered ? `Chưa có buổi ${type} nào ở mục này` : EMPTY[view]}
-        emptyNote={`Bạn đang xem mục ${label}, năm học ${yearLabel(year)}.`}
+        emptyNote={`Bạn đang xem mục ${label}, ${everyYear ? 'gồm mọi năm học' : `năm học ${yearLabel(year)}`}.`}
         emptyAction={
           filtered ? (
             <Button variant="blue" onClick={() => update({ q: '', type: '' })}>

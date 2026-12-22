@@ -13,7 +13,7 @@ import { useApi } from '../../../hooks/useApi'
 import { useAuth } from '../../../hooks/useAuth'
 import { useUnsaved } from '../../../hooks/useUnsaved'
 import { api } from '../../../lib/api'
-import type { AdminDataRequest } from '../../../lib/dataRequests'
+import { type AdminDataRequest, requesterName } from '../../../lib/dataRequests'
 
 /** PAGE-MGT-DATA-01 — yêu cầu dữ liệu của mọi thành viên (chỉ BOARD). */
 export function AdminDataRequestListPage() {
@@ -49,8 +49,10 @@ function Detail({ request, path, onChanged }: { request: AdminDataRequest; path:
   const [result, setResult] = useState('')
   useUnsaved(result !== '')
   const { requester, type, status, updatedAt } = request
-  const name = requester?.fullName ?? 'Người ngoài CLB'
+  const name = requesterName(request)
   const own = !!requester && requester.id === user?.id
+  // Hai loại này làm bằng tay rồi ghi kết quả; xuất và xóa có nút riêng.
+  const byHand = type === 'CORRECTION' || (type === 'PHOTO_REMOVAL' && !!requester)
 
   const dialogs: Record<Action, { title: string; description: string; confirmLabel: string; danger?: boolean }> = {
     start: {
@@ -70,7 +72,7 @@ function Detail({ request, path, onChanged }: { request: AdminDataRequest; path:
     },
     anonymize: {
       title: 'Ẩn danh hồ sơ?',
-      description: `Xóa vĩnh viễn ảnh đại diện, email liên hệ, số điện thoại, kỹ năng, lĩnh vực quan tâm của ${name} và thu hồi mọi đồng ý công khai. Họ tên, MSSV, lịch sử hoạt động giữ lại. Không hoàn tác được.`,
+      description: `Xóa vĩnh viễn ảnh đại diện, email liên hệ, số điện thoại, lớp, phần giới thiệu, link cá nhân, kỹ năng, lĩnh vực quan tâm của ${name} và thu hồi mọi đồng ý. Họ tên, MSSV, lịch sử hoạt động giữ lại. Không hoàn tác được.`,
       confirmLabel: 'Ẩn danh hồ sơ',
       danger: true,
     },
@@ -112,17 +114,17 @@ function Detail({ request, path, onChanged }: { request: AdminDataRequest; path:
       )}
           {!own && status === 'PROCESSING' && (
           <div className="admin-actions">
-            {type === 'CORRECTION' && (
+            {byHand && (
               <Button type="button" disabled={result.trim() === ''} onClick={() => setAction('complete')}>
                 Hoàn thành
               </Button>
             )}
-            {type === 'EXPORT' && (
+            {type === 'EXPORT' && requester && (
               <Button type="button" onClick={() => setAction('export')}>
                 Tạo file xuất
               </Button>
             )}
-            {type === 'DELETION' && (
+            {type === 'DELETION' && requester && (
               <Button type="button" onClick={() => setAction('anonymize')}>
                 Ẩn danh hồ sơ
               </Button>
@@ -142,6 +144,21 @@ function Detail({ request, path, onChanged }: { request: AdminDataRequest; path:
         {request.handledBy && <span className="text-muted">Người xử lý: {request.handledBy.fullName}</span>}
         </>}
       >
+      {!requester && (
+        <dl className="admin-body admin-fields">
+          {[
+            ['Người gửi', 'Người ngoài CLB, không có tài khoản'],
+            ['Email', request.subjectEmail],
+            ['Số Zalo', request.subjectPhone],
+            ['MSSV', request.subjectStudentId],
+          ].map(([label, value]) => value && (
+            <div key={label}>
+              <dt>{label}</dt>
+              <dd className="[overflow-wrap:anywhere]">{value}</dd>
+            </div>
+          ))}
+        </dl>
+      )}
       <DataRequestInfo request={request} downloadable={false} admin />
       </AdminPanel>
 
@@ -150,20 +167,22 @@ function Detail({ request, path, onChanged }: { request: AdminDataRequest; path:
           Đây là yêu cầu của chính bạn. Cần một thành viên Ban Chủ nhiệm khác xử lý.
         </p>
       )}
-      {!own && status === 'PROCESSING' && type === 'CORRECTION' && (
+      {!requester && type !== 'CORRECTION' && (status === 'NEW' || status === 'PROCESSING') && (
+        <p className="admin-note admin-note-gold">
+          Người gửi không có tài khoản nên web chưa tự làm được yêu cầu này. Bạn xử lý ngoài web rồi báo lại cho họ giúp tụi mình nhé.
+        </p>
+      )}
+      {!own && status === 'PROCESSING' && byHand && (
         <section className="admin-panel admin-body flex flex-col gap-3">
-          {type === 'CORRECTION' && (
-            <label className={labelClass}>
-              kết quả xử lý (sửa dữ liệu ở trang thành viên trước, rồi ghi đã sửa gì)
-              <textarea
-                className={`${inputClass} min-h-28 resize-y`}
-                value={result}
-                maxLength={1000}
-                onChange={(event) => setResult(event.target.value)}
-              />
-            </label>
-          )}
-
+          <label className={labelClass}>
+            {type === 'CORRECTION' ? 'kết quả xử lý (sửa dữ liệu ở trang thành viên trước, rồi ghi đã sửa gì)' : 'kết quả xử lý (gỡ ảnh trước, rồi ghi đã gỡ ở đâu)'}
+            <textarea
+              className={`${inputClass} min-h-28 resize-y`}
+              value={result}
+              maxLength={1000}
+              onChange={(event) => setResult(event.target.value)}
+            />
+          </label>
         </section>
       )}
 

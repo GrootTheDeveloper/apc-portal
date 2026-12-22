@@ -30,5 +30,30 @@ test.describe('Trang lỗi (C6)', () => {
     const shown = /kèm mã ([0-9a-f]{8}) /.exec(await alert.innerText())?.[1]
     expect(sent.map((id) => id?.slice(0, 8))).toContain(shown)
     await expect(alert.getByRole('button', { name: 'Thử lại' })).toBeVisible()
+    await expect(alert.getByRole('link', { name: /^Nhắn fanpage/ })).toHaveAttribute('href', /^https?:/)
+  })
+
+  test('máy chủ đang thay bản mới, thử nhiều lần quá, mất mạng: mỗi chuyện một màn riêng', async ({ page }) => {
+    let reply: 'updating' | 'busy' | 'offline' = 'updating'
+    await page.route('**/api/public/news*', (route) =>
+      reply === 'offline'
+        ? route.abort()
+        : reply === 'updating'
+          ? route.fulfill({ status: 503, contentType: 'text/html', body: '<h1>Bảo trì</h1>' })
+          : route.fulfill({ status: 429, json: { error: 'rate_limited', message: 'Bạn thao tác quá nhanh.', retryAfter: 870 } }),
+    )
+    await page.goto('/news')
+    const alert = page.getByRole('alert')
+    await expect(alert).toContainText('Tụi mình đang sửa nhà')
+    await expect(alert).not.toContainText('wifi')
+
+    reply = 'busy'
+    await alert.getByRole('button', { name: 'Thử lại' }).click()
+    await expect(alert).toContainText('Thử lại sau 15 phút nhé')
+    await expect(alert.getByRole('link', { name: /^Nhắn fanpage/ })).toHaveAttribute('href', /^https?:/)
+
+    reply = 'offline'
+    await alert.getByRole('button', { name: 'Thử lại' }).click()
+    await expect(alert).toContainText('Rớt mạng rồi')
   })
 })

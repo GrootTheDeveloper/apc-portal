@@ -642,6 +642,7 @@ describe('GET /portal/me/activity', () => {
         description: 'Mô tả',
         eventType: 'Workshop',
         location: 'Phòng 401',
+        onlineUrl: `https://hop.test/${tag}`,
         startAt: new Date(Date.now() + 86400000),
         endAt: new Date(Date.now() + 90000000),
         createdById: user1.id,
@@ -708,6 +709,9 @@ describe('GET /portal/me/activity', () => {
         title: `Workshop React ${tag}`,
         slug: `workshop-react-${tag}`,
         location: 'Phòng 401',
+        // chưa tới giờ mở họp
+        isOnline: true,
+        onlineUrl: null,
       },
     })
 

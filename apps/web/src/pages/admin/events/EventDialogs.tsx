@@ -13,12 +13,23 @@ import { hasRole } from '../../../lib/auth'
 import { affectsRegisteredUsers, type EventFormValues, needsNoSeat, toEventForm, toEventPayload } from './eventForm'
 import { EventForm } from './EventMainForm'
 import { inviteText } from './eventText'
-import type { AdminEvent } from './types'
+import type { AdminEvent, EventAudience } from './types'
 
 const SEEN_BY = {
   PUBLIC: 'Buổi này sẽ hiện ở Lịch và trang chủ, ai cũng giữ chỗ được.',
   CLUB: 'Cả CLB sẽ thấy buổi này trong khu thành viên.',
   DEPARTMENT: 'Các bạn trong ban sẽ thấy buổi này trong khu thành viên.',
+}
+
+/** Buổi mở cho sinh viên cần tờ trình. Chưa được duyệt thì nhắc một câu ngay trong hộp hỏi, vẫn công bố được. */
+export function ProposalNote({ event: { audience, proposalStatus } }: { event: { audience: EventAudience; proposalStatus?: AdminEvent['proposalStatus'] } }) {
+  if (audience !== 'PUBLIC' || proposalStatus === 'APPROVED') return null
+  return (
+    <p className="mt-2 flex items-center gap-2.5 rounded-xl bg-apc-gold-pale px-3.5 py-2.5 font-bold">
+      <Icon name="description" className="text-[22px] text-[#8A5B00]" />
+      Tờ trình của buổi này chưa được trường duyệt. Bạn vẫn muốn công bố chứ?
+    </p>
+  )
 }
 
 export function PublishConfirm({ event, open, onClose, onDone, onReload }: { event: AdminEvent; open: boolean; onClose: () => void; onDone: (event: AdminEvent) => void; onReload: () => void }) {
@@ -29,6 +40,7 @@ export function PublishConfirm({ event, open, onClose, onDone, onReload }: { eve
       description={
         <>
           <p>{SEEN_BY[event.audience]}</p>
+          <ProposalNote event={event} />
           {new Date(event.startAt) < new Date() && <p className="mt-2 font-bold text-apc-red-deep">Giờ bắt đầu của buổi này đã qua. Bạn xem lại ngày trước khi công bố nhé.</p>}
           {event.registeredCount > 0 && <p className="mt-2">Có {event.registeredCount} bạn đã giữ chỗ từ trước. Tụi mình không tự báo lại, bạn nhắn mọi người giúp nhé.</p>}
         </>

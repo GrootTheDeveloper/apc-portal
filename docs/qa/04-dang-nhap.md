@@ -89,10 +89,10 @@
 | # | Thao tác | Kết quả phải thấy |
 | --- | --- | --- |
 | 1 | Chưa đăng nhập, mở http://localhost:5173/admin | Chuyển tới trang đăng nhập |
-| 2 | Đăng nhập bằng `member.a` | Hiện trang "Không có quyền truy cập" |
+| 2 | Đăng nhập bằng `member.a` | Hiện trang "Trang này của Ban Chủ nhiệm…", kèm dòng "Bạn đang là thành viên…" và nút Về Bảng tin |
 | 3 | Bấm **Đăng xuất** trên thanh menu | Về trang chủ, thanh menu hiện lại nút **Đăng nhập** |
 | 4 | Mở lại http://localhost:5173/admin | Chuyển tới trang đăng nhập |
-| 5 | Đăng nhập bằng `board.pending` | Hiện trang "Không có quyền truy cập" (vai trò chưa thiết lập 2 lớp) |
+| 5 | Đăng nhập bằng `board.pending` | Hiện trang "Trang này của Ban Chủ nhiệm…" (vai trò chưa thiết lập 2 lớp) |
 
 | Ngày chạy | Người chạy | Kết quả | Issue |
 | --- | --- | --- | --- |

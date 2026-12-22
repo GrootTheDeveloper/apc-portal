@@ -25,9 +25,11 @@ export async function findExpired(now: Date, client: Prisma.TransactionClient = 
   const closedRound = { recruitmentRound: { closesAt: { lte: yearAgo } } }
   return {
     unsuccessfulApplications: await client.membershipApplication.count({
-      where: { status: { in: ['REJECTED', 'WITHDRAWN'] }, ...closedRound },
+      where: { status: { in: ['WAITLISTED', 'REJECTED', 'WITHDRAWN'] }, ...closedRound },
     }),
     acceptedApplications: await client.membershipApplication.count({ where: { status: 'ACCEPTED', ...closedRound } }),
+    // Người được mời mà không nộp đơn: hết hạn lời mời là hết lý do giữ tên và số.
+    unusedInvites: await client.recruitmentInvite.count({ where: { applicationId: null, expiresAt: { lte: now } } }),
     guestRegistrations: await client.eventRegistration.count({
       where: { userId: null, event: { endAt: { lte: yearAgo } } },
     }),

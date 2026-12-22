@@ -26,8 +26,9 @@ export const conflict = (
   message = 'Dữ liệu đã thay đổi hoặc bị trùng. Vui lòng tải lại.',
   details?: Record<string, unknown>,
 ) => new AppError(409, 'conflict', message, details)
-export const rateLimited = (message = 'Bạn thao tác quá nhanh. Vui lòng thử lại sau.') =>
-  new AppError(429, 'rate_limited', message)
+/** 429. `retryAfter`: số giây còn phải chờ, web đổi thành "Thử lại sau 15 phút". */
+export const rateLimited = (message = 'Bạn thao tác quá nhanh. Vui lòng thử lại sau.', retryAfter?: number) =>
+  new AppError(429, 'rate_limited', message, retryAfter === undefined ? undefined : { retryAfter: Math.max(1, Math.ceil(retryAfter)) })
 
 const FORMAT_MESSAGE: Record<string, string> = {
   email: 'Email chưa đúng, ví dụ ten@gmail.com.',
@@ -88,7 +89,9 @@ export function registerErrorHandler(app: FastifyInstance) {
     if (error.code === 'P2002') return reply.code(409).send({ error: 'conflict', message: 'Dữ liệu đã tồn tại.' })
     if (error.code === 'P2025') return reply.code(404).send({ error: 'not_found', message: 'Không tìm thấy dữ liệu.' })
     if (error.statusCode === 429) {
-      return reply.code(429).send({ error: 'rate_limited', message: 'Bạn thao tác quá nhanh. Vui lòng thử lại sau.' })
+      // @fastify/rate-limit đặt sẵn header này, tính bằng giây.
+      const retryAfter = Number(reply.getHeader('retry-after'))
+      return reply.code(429).send({ error: 'rate_limited', message: 'Bạn thao tác quá nhanh. Vui lòng thử lại sau.', ...(retryAfter > 0 ? { retryAfter } : {}) })
     }
     if (error.statusCode && error.statusCode < 500) {
       return reply.code(error.statusCode).send({ error: 'bad_request', message: 'Yêu cầu không hợp lệ.' })

@@ -38,6 +38,7 @@ sed -e "s/^COMPOSE_PROJECT_NAME=.*/COMPOSE_PROJECT_NAME=$project/" \
   -e 's/^WEB_PORT=.*/WEB_PORT=18180/' -e 's/^API_PORT=.*/API_PORT=13100/' -e 's/172\.30\.10\./172.30.99./g' \
   -e 's|^WEB_URL=.*|WEB_URL=https://portal.test|' -e 's/^POSTGRES_PASSWORD=.*/POSTGRES_PASSWORD=smoke_only/' \
   -e 's/^S3_\(ACCESS\|SECRET\)_KEY=.*/S3_\1_KEY=smoke_only/' -e "s/^TOTP_ENCRYPTION_KEY=.*/TOTP_ENCRYPTION_KEY=$(printf 'ab%.0s' $(seq 32))/" "$root/ops/env.example" > "$work/base/.env"
+printf 'BACKUP_STATUS_VOLUME=%s\n' "$project-backup-status" >> "$work/base/.env"
 printf 'LOG_DRIVER=%s\nALLOW_SEED=true\nSEED_PASSWORD=smoke_seed_only\nSEED_TOTP_SECRET=JBSWY3DPEHPK3PXPJBSWY3DPEHPK3PXP\n' \
   "${LOG_DRIVER:-json-file}" >> "$work/base/.env"
 for t in smoke-1 smoke-2; do docker tag "$api" "$project-api:$t"; docker tag "$web" "$project-web:$t"; docker tag "$media" "$project-media:$t"; done

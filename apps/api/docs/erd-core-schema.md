@@ -50,6 +50,7 @@ erDiagram
   event_prizes }o--|| events : "event"
   certificates }o--|o users : "user"
   certificates }o--|o event_registrations : "registration"
+  certificates |o--|o member_reviews : "review"
   certificates }o--|o users : "issuedBy"
   projects }o--|o departments : "department"
   projects }o--|| users : "createdBy"
@@ -465,7 +466,8 @@ erDiagram
     String code UK "publicCode(), in công khai trên giấy"
     CertificateKind kind
     String userId FK "tùy chọn. null khi là khách"
-    String registrationId FK "tùy chọn. null khi là giấy TENURE"
+    String registrationId FK "tùy chọn. null khi là giấy TENURE, PRAISE"
+    String reviewId UK, FK "tùy chọn. Chỉ giấy PRAISE: mỗi lượt đánh giá một giấy"
     String recipientName
     String roleLabel "tùy chọn"
     String signerName "tùy chọn"
@@ -1107,6 +1109,7 @@ erDiagram
   event_prizes }o--|| events : "event"
   certificates }o--|o users : "user"
   certificates }o--|o event_registrations : "registration"
+  certificates |o--|o member_reviews : "review"
   certificates }o--|o users : "issuedBy"
   projects }o--|o departments : "department"
   projects }o--|| users : "createdBy"

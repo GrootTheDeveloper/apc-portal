@@ -4,6 +4,7 @@ import { pageQuery } from '../../lib/pagination.js'
 import { currentUser, requireAuth } from '../auth/rbac.js'
 import { getDirectoryFilters, getDirectoryMember, listDirectoryMembers } from './directory.js'
 import { getHome, saveOnboarding } from './home.js'
+import { getJourney } from './journey.js'
 import { getActivity, getProfile, getRoles, updateProfile, updateProfileSchema } from './service.js'
 
 export async function portalRoutes(app: FastifyInstance) {
@@ -32,6 +33,9 @@ export async function portalRoutes(app: FastifyInstance) {
     const query = pageQuery.parse(request.query)
     return getActivity(user.id, query)
   })
+
+  /** Trang Hành trình: mọi buổi của mình, kèm giấy. */
+  app.get('/portal/me/journey', { preHandler: requireAuth }, async (request) => getJourney(currentUser(request).id))
 
   app.get('/portal/members', { preHandler: requireAuth }, async (request) => {
     return listDirectoryMembers(request.query)

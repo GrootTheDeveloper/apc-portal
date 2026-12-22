@@ -62,7 +62,7 @@ export function AdminEmailDeliveryDetailPage() {
         </IncidentGate>
       ) : (
         <div>
-          <AsyncState loading={delivery.loading} error={delivery.error} empty={!item} emptyText="Không tìm thấy email." onRetry={delivery.reload}>
+          <AsyncState loading={delivery.loading} skeleton="record" error={delivery.error} empty={!item} emptyText="Không tìm thấy email." onRetry={delivery.reload}>
             {item && (
               <>
                 <Seo title="Chi tiết email" description="Trạng thái gửi một email của hệ thống APC." path={`/admin/email-deliveries/${item.id}`} robots="noindex, nofollow" />

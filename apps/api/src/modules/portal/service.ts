@@ -4,7 +4,9 @@ import { db } from '../../db/client.js'
 import type { Prisma } from '../../db/generated/client.js'
 import { AppError, conflict, notFound } from '../../lib/errors.js'
 import { type PageQuery, pageArgs, toPage } from '../../lib/pagination.js'
+import { isZaloPhone, plainPhone, ZALO_RULE } from '../../lib/phone.js'
 import { hasActiveConsent } from '../consent/service.js'
+import { openMeetingUrl } from '../events/seats.js'
 import { memberProjects } from './directory.js'
 
 /** Ô chữ tùy chọn: xóa trắng là bỏ hẳn (null). */
@@ -31,10 +33,6 @@ const personalLink = z
   .transform((value) => value || null)
   .nullable()
   .optional()
-
-const ZALO_RULE = 'Số Zalo gồm 10 chữ số, bắt đầu bằng số 0.'
-const plainPhone = (value: string) => value.replace(/[\s.()-]/g, '').replace(/^\+?84/, '0')
-const isZaloPhone = (value: string) => /^0\d{9}$/.test(value)
 
 /** Số Zalo lưu gọn 10 chữ số: "0900 000 112" và "+84 900 000 112" đều thành "0900000112". */
 const zaloPhone = z
@@ -269,6 +267,8 @@ export async function getActivity(userId: string, query: PageQuery = { page: 1, 
             endAt: true,
             location: true,
             onlineUrl: true,
+            status: true,
+            postponedAt: true,
           },
         },
       },
@@ -292,7 +292,8 @@ export async function getActivity(userId: string, query: PageQuery = { page: 1, 
       startAt: r.event.startAt.toISOString(),
       endAt: r.event.endAt.toISOString(),
       location: r.event.location,
-      onlineUrl: r.status === 'REGISTERED' ? r.event.onlineUrl : null,
+      isOnline: r.event.onlineUrl !== null,
+      onlineUrl: openMeetingUrl(r.event, r.status === 'REGISTERED'),
     },
   }))
 

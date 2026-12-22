@@ -24,6 +24,6 @@ describe('noticeView', () => {
   it('yêu cầu dữ liệu: sửa xong thì mở hồ sơ, bị từ chối thì mở yêu cầu', () => {
     const data = { requestId: 'r', requestType: 'CORRECTION', status: 'COMPLETED', note: 'Đã sửa MSSV' } as const
     expect(view({ type: 'DATA_REQUEST_DONE', data })).toMatchObject({ title: 'Yêu cầu sửa thông tin đã được xử lý', to: '/portal/profile' })
-    expect(view({ type: 'DATA_REQUEST_DONE', data: { ...data, status: 'REJECTED' } })).toMatchObject({ title: 'Yêu cầu sửa thông tin chưa được chấp nhận', to: '/portal/data-requests/r' })
+    expect(view({ type: 'DATA_REQUEST_DONE', data: { ...data, status: 'REJECTED' } })).toMatchObject({ title: 'Yêu cầu sửa thông tin chưa được chấp nhận', to: '/portal/privacy#requests' })
   })
 })

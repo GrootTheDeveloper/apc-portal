@@ -1,20 +1,21 @@
 // Kiểu dữ liệu cho trang quản trị Sự kiện, khớp GET /admin/events (AdminEventRow) và GET /admin/events/:id (AdminEvent).
 
 import type { Page } from '../../../lib/api'
-import type { QuestionType, RecruitmentQuestion } from '../../recruitment/types'
+import type { Question } from '../../../lib/questions'
 
 export type AdminEventStatus = 'DRAFT' | 'PUBLISHED' | 'CANCELLED' | 'ENDED' | 'ARCHIVED'
 
 export type EventAudience = 'PUBLIC' | 'CLUB' | 'DEPARTMENT'
 
-export const CONTEST_TYPE = 'Cuộc thi'
+export { CONTEST_TYPE } from '../../events/types'
 
 /** Câu hỏi thêm lúc giữ chỗ. Câu "chọn nhiều" chỉ có một lựa chọn là ô tick. */
-export type EventQuestion = Omit<RecruitmentQuestion, 'type'> & { type: QuestionType | 'scale' | 'link' }
+export type EventQuestion = Question
 
 export type EventPartner = { name: string; contribution?: string | null; url?: string | null; logoUrl?: string | null }
 
 export type EventPaperKind = 'PLAN' | 'PROPOSAL' | 'ROOM' | 'BUDGET' | 'REPORT'
+export type EventPaperStatus = 'SUBMITTED' | 'APPROVED' | 'RETURNED'
 export const PAPER_LABELS: Record<EventPaperKind, string> = {
   PLAN: 'kế hoạch',
   PROPOSAL: 'tờ trình',
@@ -83,6 +84,8 @@ export type AdminEvent = {
   updatedAt: string
   /** Số đăng ký còn hiệu lực (REGISTERED) — đếm sẵn ở API (FLOW-15) */
   registeredCount: number
+  /** tờ trình tới đâu, null là chưa nộp; chỉ có ở GET /admin/events/:id */
+  proposalStatus?: EventPaperStatus | null
 }
 
 /** GET /admin/events/:id có thêm số khách chưa được báo và giấy tờ bị trường trả lại. */
@@ -130,21 +133,81 @@ export type EventRegistrationStatus = 'REGISTERED' | 'CANCELLED'
 
 export type AttendanceStatus = 'NOT_MARKED' | 'PRESENT' | 'EXCUSED' | 'ABSENT'
 
+/** Thành viên, khách học UMT, khách trường khác, khách còn lại (đi làm hoặc chưa rõ). */
+export type AttendeeKind = 'MEMBER' | 'UMT' | 'OTHER_SCHOOL' | 'GUEST'
+
 export type EventRegistrationItem = {
   id: string
   status: EventRegistrationStatus
   attendanceStatus: AttendanceStatus
   registeredAt: string
   cancelledAt: string | null
-  /** MEMBER lấy từ tài khoản, GUEST từ thông tin khách nhập lúc đăng ký (E3) */
-  attendeeType: 'MEMBER' | 'GUEST'
+  kind: AttendeeKind
   fullName: string | null
   email: string | null
   studentId: string | null
+  className: string | null
+  /** tên trường của khách trường khác */
+  school: string | null
+  avatarUrl: string | null
+  /** chỉ có khi người xem được thấy số của bạn ấy */
+  phone: string | null
 }
 
-/** `attendanceCounts`: tiến độ điểm danh của cả buổi, không theo trang hay từ khóa. */
-export type RegistrationSearchResult = Page<EventRegistrationItem> & { attendanceCounts: Record<AttendanceStatus, number> }
+/** Các số đếm tính cho cả buổi, không theo trang hay từ khóa. */
+export type RegistrationSearchResult = Page<EventRegistrationItem> & {
+  attendanceCounts: Record<AttendanceStatus, number>
+  kindCounts: Record<AttendeeKind, number>
+  cancelledCount: number
+}
+
+/** Một dòng điểm danh. `id` trống là thành viên của buổi khỏi giữ chỗ, chưa có dòng nào. */
+export type AttendanceRow = {
+  id: string | null
+  userId: string | null
+  kind: AttendeeKind
+  fullName: string
+  avatarUrl: string | null
+  department: string | null
+  school: string | null
+  studentId: string | null
+  attendanceStatus: AttendanceStatus
+  checkedInAt: string | null
+  noPhoto: boolean
+  busy: { reason: BusyReason; note: string | null } | null
+  /** lời báo "có đến mà bị ghi vắng" chưa được trả lời */
+  appeal: { note: string | null; at: string; witness: string | null } | null
+}
+
+export type BusyReason = 'EXAM' | 'STUDY' | 'HOMETOWN' | 'WORK' | 'OTHER'
+
+/** GET /admin/events/:id/attendance */
+export type AttendanceData = {
+  /** lúc API bắt đầu đọc, so với `asOf` của lượt lưu */
+  asOf: string
+  event: {
+    title: string
+    status: AdminEventStatus
+    startAt: string
+    postponedAt: string | null
+    guestCertificate: boolean
+    /** chốt xong là có giấy ngay; cuộc thi thì cấp sau khi có kết quả */
+    autoCertificate: boolean
+    /** buổi nội bộ khỏi giữ chỗ: không ghi vắng cho ai */
+    noSeat: boolean
+    finalizedAt: string | null
+    finalizedBy: string | null
+    /** khoảng thời gian chiếu mã được */
+    checkIn: { opensAt: string; closesAt: string }
+    /** có khảo sát cuối buổi để chiếu */
+    survey: boolean
+  }
+  certificateCount: number
+  items: AttendanceRow[]
+}
+
+/** POST /admin/events/:id/registrations */
+export type AddedPerson = { added: boolean; asOf: string; item: AttendanceRow & { id: string } }
 
 export type ExportCreated = {
   id: string

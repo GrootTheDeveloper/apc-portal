@@ -1,11 +1,12 @@
 import { useState } from 'react'
-import { Link } from 'react-router-dom'
+import { Link, useSearchParams } from 'react-router-dom'
 
 import { Icon } from '../../../../components/Icon'
 import { useToast } from '../../../../hooks/useToast'
 import { applyPath, shortDate, timeLeft } from '../../../../layouts/siteData'
 import { copyText } from '../../../../lib/zalo'
 import type { RecruitmentRound } from '../../../recruitment/types'
+import { roundDialogLink } from '../questions'
 
 function deadline({ status, opensAt, closesAt }: RecruitmentRound) {
   if (status === 'DRAFT') return 'Đợt này còn là bản nháp, chưa nhận đơn'
@@ -17,6 +18,7 @@ function deadline({ status, opensAt, closesAt }: RecruitmentRound) {
 /** Dải của đợt: hạn nhận đơn, đã nhận mấy bạn, link nộp đơn. Trưởng ban chỉ thấy số của ban mình, không kèm chỉ tiêu cả đợt. */
 export function RoundStrip({ round, accepted, wholeRound, canEdit }: { round: RecruitmentRound; accepted: number; wholeRound: boolean; canEdit: boolean }) {
   const toast = useToast()
+  const [params] = useSearchParams()
   const [manualLink, setManualLink] = useState<string | null>(null)
   const target = wholeRound && round.targetCount ? ` trên ${round.targetCount}` : ''
   const linkClass = 'inline-flex min-h-11 items-center gap-2 font-extrabold text-apc-blue hover:underline'
@@ -51,7 +53,7 @@ export function RoundStrip({ round, accepted, wholeRound, canEdit }: { round: Re
         </button>
       )}
       {canEdit && (
-        <Link to={`/admin/recruitment/${round.id}`} className={`${linkClass} md:ml-auto`}>
+        <Link to={roundDialogLink(round.id, null, params)} className={`${linkClass} md:ml-auto`}>
           <Icon name="edit" className="text-[20px]" />
           Sửa đợt tuyển
         </Link>

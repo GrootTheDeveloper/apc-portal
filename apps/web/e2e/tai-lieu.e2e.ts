@@ -6,7 +6,8 @@ import { loginAsAdmin, loginAsUser } from './helpers.js'
 
 const title = `Quy trình thử ${Date.now().toString(36)}`
 const pdf = (name: string) => ({ name, mimeType: 'application/pdf', buffer: Buffer.from(`%PDF-1.4\n% ${name}\n1 0 obj<<>>endobj\ntrailer<<>>\n%%EOF\n`) })
-const noOverflow = async (page: Page) => expect(await page.evaluate('document.documentElement.scrollWidth <= window.innerWidth')).toBe(true)
+/** Chờ trang vẽ xong: trước khi phông biểu tượng tải về, tên biểu tượng còn hiện thành chữ dài. */
+const noOverflow = (page: Page) => expect.poll(() => page.evaluate('document.fonts.ready.then(() => document.documentElement.scrollWidth <= window.innerWidth)')).toBe(true)
 
 test('quản lý tài liệu từ lúc tải lên tới lúc lấy lại', async ({ page, browser }) => {
   const errors: string[] = []
@@ -32,6 +33,7 @@ test('quản lý tài liệu từ lúc tải lên tới lúc lấy lại', async
   await detail.getByRole('button', { name: 'Đưa bản mới' }).click()
   const next = page.getByRole('dialog', { name: 'Đưa bản mới' })
   await next.locator('input[type="file"]').setInputFiles(pdf('quy-trinh-v2.pdf'))
+  await expect(next.getByText('đã tải xong')).toBeVisible()
   await next.getByLabel(/Bản này thay đổi gì/).fill('Thêm bước mượn phòng')
   await next.getByRole('button', { name: 'Đưa lên' }).click()
   await expect(detail.getByText('Thêm bước mượn phòng')).toBeVisible()

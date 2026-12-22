@@ -6,6 +6,7 @@ const VARIANTS = {
   outline:
     'bg-paper text-ink shadow-[inset_0_0_0_2px_#081F3D,0_5px_0_#081F3D] hover:text-apc-red active:shadow-[inset_0_0_0_2px_#081F3D,0_1px_0_#081F3D]',
   light: 'bg-paper text-ink shadow-[0_5px_0_#B87A00] hover:text-apc-red active:shadow-[0_1px_0_#B87A00]',
+  gold: 'bg-apc-gold text-ink shadow-[0_5px_0_#B87A00] hover:bg-apc-gold-soft active:shadow-[0_1px_0_#B87A00]',
   blue: 'bg-apc-blue text-paper shadow-[0_5px_0_#0F52A0] hover:bg-[#1259AD] active:shadow-[0_1px_0_#0F52A0]',
   text: 'bg-transparent text-apc-blue hover:underline',
   danger:

@@ -15,6 +15,8 @@ export class ApiError extends Error {
   readonly data?: Record<string, unknown>
   /** Mã tham chiếu của lỗi 500 (C6); API đã ghi sẵn mã này trong `message`. */
   readonly requestId?: string
+  /** 429: còn phải chờ bao nhiêu giây. */
+  readonly retryAfter?: number
   /** Lỗi lúc tải lại: dữ liệu tải lần trước vẫn còn và vẫn được hiện (useApi, AsyncState). */
   keptData = false
 
@@ -25,8 +27,14 @@ export class ApiError extends Error {
     this.issues = issues
     this.data = data
     this.requestId = typeof data?.requestId === 'string' ? data.requestId : undefined
+    this.retryAfter = typeof data?.retryAfter === 'number' ? data.retryAfter : undefined
   }
 }
+
+/** Máy người xem mất mạng: `fetch` không tới được máy chủ. */
+export const isOffline = (error: ApiError | undefined) => error?.code === 'network' && error.status === 0
+/** Mạng vẫn tốt, máy chủ đang tắt để thay bản mới hoặc bảo trì: Nginx trả 502, 503, 504 không phải JSON. */
+export const isUpdating = (error: ApiError | undefined) => error?.code === 'network' && error.status >= 502
 
 /** Chỉ 401 nghĩa là phiên đã hết hạn hoặc bị thu hồi; lỗi mạng hay 502/503 thì không đăng xuất người dùng. */
 export function endsSession(error: unknown): boolean {
@@ -48,9 +56,9 @@ export function onUnauthorized(handler: (() => void) | null) {
 }
 
 // Số lần ghi dữ liệu thành công trong phiên mở trang: khung quản trị so số này để biết danh sách cần tải lại hay không, form
-// đã lưu hay chưa. Không tính lệnh tìm, tra cứu (POST để không lộ mã trên URL) và tải tệp (form gắn tệp đó vẫn chưa lưu).
+// đã lưu hay chưa. Không tính lệnh tìm, tra cứu, kiểm thử (POST để không lộ mã trên URL) và tải tệp (form gắn tệp đó vẫn chưa lưu).
 let writes = 0
-const isWrite = (method: string | undefined, path: string) => method !== 'GET' && !/^\/portal\/files$|\/(search|lookup)$/.test(path)
+const isWrite = (method: string | undefined, path: string) => method !== 'GET' && !/^\/portal\/files$|\/(search|lookup|validate)$/.test(path)
 export const writeCount = () => writes
 
 // Quá hạn thì báo lỗi để nút không kẹt mãi ở "Đang xử lý"; tải tệp 20 MB bằng mạng chậm cần lâu hơn.

@@ -1,8 +1,10 @@
+import rateLimit from '@fastify/rate-limit'
 import Fastify from 'fastify'
 import { describe, expect, it } from 'vitest'
 import { z } from 'zod'
 
 import { registerErrorHandler } from './errors.js'
+import { createLookupAttemptLimiter, createSourceIpLimiter } from './rateLimit.js'
 
 const messages = (schema: z.ZodType, input: unknown) => schema.safeParse(input).error?.issues.map((issue) => issue.message)
 
@@ -37,4 +39,27 @@ describe('lỗi Zod bằng tiếng Việt', () => {
     expect(response.json().issues).toMatchObject([{ path: ['questions', 1, 'label'], message: 'Không được để trống.' }])
     await app.close()
   })
+})
+
+it('429 nói còn phải chờ bao nhiêu giây, dù chặn bằng cách nào', async () => {
+  const app = Fastify()
+  await app.register(rateLimit, { global: false })
+  registerErrorHandler(app)
+  const byIp = createSourceIpLimiter(app, { max: 1, timeWindow: '10 minutes' })
+  const lookup = createLookupAttemptLimiter({ prefix: 'thu', maxAttempts: 1 })
+  app.get('/route', { config: { rateLimit: { max: 1, timeWindow: '10 minutes' } } }, () => 'ok')
+  app.get('/ip', { preHandler: byIp }, () => 'ok')
+  app.get('/lookup', { preHandler: lookup.limit }, (request) => {
+    lookup.noteFailure(request)
+    return 'ok'
+  })
+  for (const [url, wait] of [['/route', 600], ['/ip', 600], ['/lookup', 900]] as const) {
+    expect((await app.inject(url)).statusCode).toBe(200)
+    const blocked = await app.inject(url)
+    expect(blocked.statusCode).toBe(429)
+    expect(blocked.json()).toMatchObject({ error: 'rate_limited', message: expect.any(String) })
+    expect(blocked.json().retryAfter).toBeGreaterThan(wait - 10)
+    expect(blocked.json().retryAfter).toBeLessThanOrEqual(wait)
+  }
+  await app.close()
 })

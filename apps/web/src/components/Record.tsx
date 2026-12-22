@@ -1,8 +1,9 @@
-import { Fragment, type ReactNode, useRef, useSyncExternalStore } from 'react'
+import { Fragment, type ReactNode, useEffect, useRef, useSyncExternalStore } from 'react'
 import { createPortal } from 'react-dom'
 import { Link } from 'react-router-dom'
 
 import { Icon } from './Icon'
+import { revealActiveTab } from './revealActiveTab'
 
 // Trang hồ sơ (thành viên, sự kiện, đợt tuyển): hàng trên cùng là nút về danh sách và tab của hồ sơ; dưới đó là đầu hồ sơ
 // (tên, một dòng thông tin, nút hay dùng, Thao tác), rồi tới nội dung. Quy tắc: DESIGN.md.
@@ -86,6 +87,8 @@ const noSubscribe = () => () => {}
 export function RecordBar({ tabs }: { tabs: readonly RecordTab[] }) {
   // useSyncExternalStore: lần vẽ đầu khung có thể chưa gắn xong, React tự đọc lại sau khi gắn.
   const slot = useSyncExternalStore(noSubscribe, () => document.getElementById('record-tabs'))
+  const active = tabs.find((tab) => tab.active)?.to
+  useEffect(revealActiveTab, [slot, active])
   if (!slot) return null
   return createPortal(
     tabs.map((tab) => (

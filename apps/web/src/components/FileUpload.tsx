@@ -1,6 +1,7 @@
 import { useEffect, useId, useRef, useState } from 'react'
 
-import { api, ApiError } from '../lib/api'
+import { ApiError } from '../lib/api'
+import { DOCUMENT_ACCEPT, type FilePurpose, IMAGE_ACCEPT, rejectReason, uploadFile } from '../lib/upload'
 import { buttonClass } from './buttonClass'
 import { Icon } from './Icon'
 
@@ -11,28 +12,6 @@ import { Icon } from './Icon'
 //   <FileUpload purpose="CONTENT_IMAGE" label="Ảnh bìa" onUploaded={(id) => setCoverId(id)} />
 //   Ảnh công khai hiển thị qua `/api/public/files/${id}`; ảnh đại diện qua `/api/portal/files/${id}`.
 
-export type FilePurpose = 'CONTENT_IMAGE' | 'AVATAR' | 'DOCUMENT' | 'COVER' | 'FEED_IMAGE' | 'EVENT_RULES'
-
-const MAX_SIZE = 20 * 1024 * 1024
-const IMAGE_ACCEPT = 'image/jpeg,image/png,image/webp,image/gif'
-const DOCUMENT_ACCEPT = [
-  IMAGE_ACCEPT,
-  'application/pdf',
-  'application/vnd.openxmlformats-officedocument.wordprocessingml.document',
-  'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
-  'application/vnd.openxmlformats-officedocument.presentationml.presentation',
-].join(',')
-
-/** Trình duyệt không lọc loại tệp khi kéo thả, dán. Tài liệu thì để API kiểm, vì máy không có Office gửi loại tệp trống. */
-function rejectReason(file: File, purpose: FilePurpose) {
-  if (/\.hei[cf]$/i.test(file.name)) return 'Tụi mình chưa đọc được loại ảnh này, bạn đổi sang JPG giúp nhé.'
-  if (purpose === 'EVENT_RULES') {
-    if (file.type !== 'application/pdf') return 'Thể lệ chỉ nhận tệp PDF. Bạn đổi sang PDF giúp nhé.'
-  } else if (purpose !== 'DOCUMENT' && !IMAGE_ACCEPT.split(',').includes(file.type)) return 'Tệp này không phải ảnh JPG, PNG, WebP hay GIF. Bạn chọn ảnh khác giúp nhé.'
-  if (file.size > MAX_SIZE) return 'Tệp này lớn hơn 20 MB. Bạn thu nhỏ lại rồi thử lần nữa nhé.'
-  return ''
-}
-
 type Status = 'idle' | 'uploading' | 'done' | 'error'
 
 type FileUploadProps = {
@@ -41,11 +20,13 @@ type FileUploadProps = {
   /** `file` để lấy tên, cỡ tệp khi cần ghi kèm */
   onUploaded: (id: string, file: File) => void
   disabled?: boolean
+  /** đang tải lên hay không, để form khóa nút Lưu cho tới khi có tệp */
+  onBusy?: (busy: boolean) => void
   /** chỉ là một nút bấm, trang tự hiện ảnh vừa chọn (ảnh đại diện) */
   compact?: boolean
 }
 
-export function FileUpload({ purpose, label = purpose === 'DOCUMENT' || purpose === 'EVENT_RULES' ? 'Thả tệp vào đây' : 'Thả ảnh vào đây', onUploaded, disabled = false, compact = false }: FileUploadProps) {
+export function FileUpload({ purpose, label = purpose === 'DOCUMENT' || purpose === 'EVENT_RULES' ? 'Thả tệp vào đây' : 'Thả ảnh vào đây', onUploaded, onBusy, disabled = false, compact = false }: FileUploadProps) {
   const isImage = purpose !== 'DOCUMENT' && purpose !== 'EVENT_RULES'
   const inputId = useId()
   const inputRef = useRef<HTMLInputElement>(null)
@@ -63,22 +44,24 @@ export function FileUpload({ purpose, label = purpose === 'DOCUMENT' || purpose 
   const [over, setOver] = useState(false)
 
   /** Tệp thả, dán đi cùng đường với tệp bấm chọn: gán vào ô rồi báo như vừa chọn, để form và hộp thoại biết có thay đổi. */
-  function take(files: FileList | undefined) {
+  function take(files: FileList) {
     const input = inputRef.current
-    if (!input || !files?.length) return false
+    if (!input || !files.length) return false
     input.files = files
     input.dispatchEvent(new Event('input', { bubbles: true }))
     input.dispatchEvent(new Event('change', { bubbles: true }))
     return true
   }
 
-  // Dán ở bất kỳ đâu trên trang, trừ khi hộp thoại khác đang nằm trên hoặc ô soạn thảo đã tự nhận ảnh.
+  // Dán ở bất kỳ đâu trên trang, trừ khi hộp thoại khác đang nằm trên hoặc ô soạn thảo đã tự nhận ảnh. Chép từ Excel, Word thì
+  // bộ nhớ tạm có cả chữ lẫn ảnh chụp đoạn đó: người dùng muốn dán chữ, và ảnh chụp có thể là dữ liệu không được công khai.
   useEffect(() => {
     if (locked) return
     function onPaste(event: ClipboardEvent) {
-      if (event.defaultPrevented) return
+      const data = event.clipboardData
+      if (event.defaultPrevented || !data || data.types.includes('text/plain')) return
       if ((inputRef.current?.closest('dialog') ?? undefined) !== [...document.querySelectorAll('dialog[open]')].at(-1)) return
-      if (take(event.clipboardData?.files)) event.preventDefault()
+      if (take(data.files)) event.preventDefault()
     }
     document.addEventListener('paste', onPaste)
     return () => document.removeEventListener('paste', onPaste)
@@ -98,18 +81,17 @@ export function FileUpload({ purpose, label = purpose === 'DOCUMENT' || purpose 
       return
     }
 
-    const form = new FormData()
-    form.append('purpose', purpose) // purpose phải đứng trước file (server đọc tuần tự)
-    form.append('file', file)
-
     setStatus('uploading')
+    onBusy?.(true)
     try {
-      const { id } = await api<{ id: string }>('/portal/files', { body: form })
+      const id = await uploadFile(file, purpose)
       setStatus('done')
       onUploaded(id, file)
     } catch (caught) {
       setStatus('error')
       setError(caught instanceof ApiError ? caught.message : 'Tụi mình chưa tải được tệp này lên. Bạn thử lại giúp nhé.')
+    } finally {
+      onBusy?.(false)
     }
   }
 

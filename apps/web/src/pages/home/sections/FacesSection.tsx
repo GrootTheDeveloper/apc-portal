@@ -1,10 +1,10 @@
-import { type CSSProperties, useEffect, useState } from 'react'
-import { Link, useLocation } from 'react-router-dom'
+import type { CSSProperties } from 'react'
+import { Link } from 'react-router-dom'
 
 import { Eyebrow } from '../../../components/Eyebrow'
+import { FacePhoto } from '../../../components/FacePhoto'
 import { Icon } from '../../../components/Icon'
 import { useApi } from '../../../hooks/useApi'
-import { uploadedImage } from '../../../lib/image'
 
 type Face = {
   fullName: string
@@ -17,15 +17,6 @@ type Face = {
   avatarUrl: string | null
 }
 
-// Người chưa có ảnh, hoặc chưa đồng ý hiện ảnh, thì một linh vật đứng thay.
-const MASCOTS = [
-  { file: 'nang_comat', width: 318, height: 420 },
-  { file: 'lua_viec', width: 276, height: 320 },
-  { file: 'song_ok', width: 387, height: 420 },
-  { file: 'lua_cup', width: 354, height: 420 },
-  { file: 'nang_ngu', width: 277, height: 320 },
-]
-
 /** Ban Chủ nhiệm giới thiệu khóa, ngành; các bạn khác thì câu nói của mình, chưa viết thì cũng khóa, ngành. */
 function faceNote({ isBoard, cohort, major, quote }: Face) {
   const study = [cohort, major].filter(Boolean).join(', ')
@@ -33,32 +24,11 @@ function faceNote({ isBoard, cohort, major, quote }: Face) {
 }
 
 function FaceCard({ face, index }: { face: Face; index: number }) {
-  const [photoFailed, setPhotoFailed] = useState(false)
-  const mascot = MASCOTS[index % MASCOTS.length]!
   const note = faceNote(face)
   return (
-    <Link to={`/m/${face.shareCode}`} className="group flex h-full flex-col overflow-hidden rounded-[20px] text-paper">
-      <span className={`grid h-[190px] place-items-end justify-center overflow-hidden lg:h-[clamp(190px,32vh,280px)] ${face.isBoard ? 'bg-apc-gold-pale' : 'bg-apc-blue-pale'}`}>
-        {face.avatarUrl && !photoFailed ? (
-          <img
-            alt=""
-            loading="lazy"
-            {...uploadedImage(face.avatarUrl, '320px')}
-            width={320}
-            height={280}
-            className="h-full w-full object-cover transition-[scale] duration-500 group-hover:scale-105"
-            onError={() => setPhotoFailed(true)}
-          />
-        ) : (
-          <img
-            alt=""
-            loading="lazy"
-            src={`/assets/mascot/${mascot.file}.webp`}
-            width={mascot.width}
-            height={mascot.height}
-            className="h-[92%] w-auto max-w-[94%] origin-bottom object-contain object-bottom transition-[scale] duration-500 group-hover:scale-105"
-          />
-        )}
+    <Link to={`/people/${face.shareCode}`} className="group flex h-full flex-col overflow-hidden rounded-[20px] text-paper">
+      <span className={`block h-[190px] overflow-hidden lg:h-[clamp(190px,32vh,280px)] ${face.isBoard ? 'bg-apc-gold-pale' : 'bg-apc-blue-pale'}`}>
+        <FacePhoto src={face.avatarUrl} sizes="(min-width: 1024px) 20vw, 50vw" seed={index} />
       </span>
       <span className="block flex-1 bg-ink px-[15px] pb-[15px] pt-3">
         <b className="block font-display text-[18px] font-bold leading-[1.12] lg:text-[21px]">{face.fullName}</b>
@@ -72,13 +42,7 @@ function FaceCard({ face, index }: { face: Face; index: number }) {
 /** Gương mặt APC: chỉ người đã đồng ý hiện tên. Chưa có ai (hoặc đang tải, lỗi) thì ẩn hẳn mục. */
 export function FacesSection() {
   const items = useApi<{ items: Face[] }>('/public/members/featured').data?.items ?? []
-  const { hash } = useLocation()
-  const shown = items.length > 0
-  // Mục này chỉ hiện sau khi tải xong, nên link /#faces phải tự cuộn tới đây.
-  useEffect(() => {
-    if (shown && hash === '#faces') document.getElementById('faces')?.scrollIntoView({ behavior: 'instant' })
-  }, [shown, hash])
-  if (!shown) return null
+  if (items.length === 0) return null
 
   return (
     <section id="faces" className="screen flex items-center bg-paper px-4 py-[clamp(40px,8vh,96px)] md:px-8">

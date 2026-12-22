@@ -93,7 +93,7 @@ afterAll(async () => {
   const userIds = Object.values(users).map((user) => user.id)
   const ids = (await db.membershipApplication.findMany({ where: { recruitmentRoundId: roundId }, select: { id: true } })).map(({ id }) => id)
   await db.auditLog.deleteMany({ where: { OR: [{ targetId: { in: ids } }, { actorId: { in: userIds } }] } })
-  await db.notificationDelivery.deleteMany({ where: { refType: 'APPLICATION', refId: { in: ids } } })
+  await db.notificationDelivery.deleteMany({ where: { recipient: { endsWith: `-${tag}@test.local` } } })
   await db.membershipApplication.deleteMany({ where: { recruitmentRoundId: roundId } })
   await db.recruitmentRound.delete({ where: { id: roundId } })
   await db.session.deleteMany({ where: { userId: { in: userIds } } })
@@ -139,6 +139,16 @@ describe('Phạm vi xem đơn', () => {
     expect((await move('peopleHead', id, 'WAITLISTED')).statusCode).toBe(403)
     expect((await move('peopleHead', id, 'INTERVIEW')).statusCode).toBe(200)
     expect(await db.membershipApplication.findUnique({ where: { id }, select: { status: true, decision: true } })).toEqual({ status: 'INTERVIEW', decision: null })
+  })
+
+  it('trưởng ban Nhân sự phỏng vấn được bạn vào ban khác', async () => {
+    const application = await apply({ desiredDepartmentId: deptB })
+    const url = `/admin/recruitment/${roundId}/interview`
+    const { items } = (await call('peopleHead', 'GET', `${url}ers`)).json()
+    expect(items.find((item: { id: string }) => item.id === users.peopleHead.id)).toMatchObject({ wholeRound: true })
+    const plan = { items: [{ applicationId: application.id, updatedAt: application.updatedAt.toISOString(), startAt: new Date(Date.now() + 100 * HOUR).toISOString() }], durationMinutes: 30, mode: 'IN_PERSON', location: `Phòng ${tag}` }
+    expect((await call('peopleHead', 'POST', `${url}s`, { ...plan, interviewerIds: [users.managerA.id] })).statusCode).toBe(422)
+    expect((await call('peopleHead', 'POST', `${url}s`, { ...plan, interviewerIds: [users.peopleHead.id] })).statusCode).toBe(201)
   })
 
   it('danh sách đợt lọc theo năm học, và chỉ đếm đơn trong phạm vi', async () => {

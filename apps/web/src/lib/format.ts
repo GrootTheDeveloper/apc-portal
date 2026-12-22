@@ -52,6 +52,13 @@ export function formatWeekday(value: string | Date) {
   return `${WEEKDAYS[new Date(Date.UTC(year, month - 1, day)).getUTCDay()]} ${formatDayMonth(value)}`
 }
 
+/** Tiêu đề khi bị chặn vì thử nhiều lần: 870 giây → "Thử lại sau 15 phút nhé". */
+export function waitText(seconds: number | undefined): string {
+  if (seconds === undefined) return 'Bạn chờ một lát rồi thử lại nhé'
+  const minutes = Math.max(1, Math.ceil(seconds / 60))
+  return `Thử lại sau ${minutes < 60 ? `${minutes} phút` : `${Math.ceil(minutes / 60)} giờ`} nhé`
+}
+
 export type VnParts = { year: number; month: number; day: number; hour: number; minute: number }
 
 /** Ngày giờ theo lịch Việt Nam dạng số, dùng khi cần so sánh ngày hoặc xếp vào lịch tháng. */
@@ -60,6 +67,13 @@ export function vnParts(value: string | Date): VnParts {
   const pick = (type: Intl.DateTimeFormatPartTypes) => Number(parts.find((part) => part.type === type)?.value)
   return { year: pick('year'), month: pick('month'), day: pick('day'), hour: pick('hour'), minute: pick('minute') }
 }
+
+/** "7k2f9mxd3hq8" → "7K2F 9MXD 3HQ8"; mã gõ tay kiểu gì cũng về một dạng, API nhận lại cả dạng có dấu cách. */
+export const formatCode = (code: string) =>
+  code
+    .replace(/[\s-]/g, '')
+    .toUpperCase()
+    .replace(/(.{4})(?=.)/g, '$1 ')
 
 /**
  * Đổi từ chuỗi ISO (UTC) từ DB sang dạng "YYYY-MM-DDTHH:mm" theo giờ Việt Nam (+07:00)

@@ -7,6 +7,7 @@ import { db } from '../../db/client.js'
 import type { Prisma } from '../../db/generated/client.js'
 import { conflict, notFound } from '../../lib/errors.js'
 import { pageArgs, pageQuery, toPage } from '../../lib/pagination.js'
+import { getClubContact } from '../about/service.js'
 import { incidentIdSchema, reasonSchema } from '../accounts/service.js'
 import { AUDIT_ACTIONS, audit, AuditCategory, AuditResult } from '../audit/service.js'
 import { type AuthUser, departmentScope, hasRole } from '../auth/rbac.js'
@@ -40,7 +41,7 @@ export async function enqueueEmail(tx: Prisma.TransactionClient, input: z.input<
   })
 }
 
-export type OutgoingEmail = Omit<RenderedEmail, 'zalo'> & { to: string; messageId: string }
+export type OutgoingEmail = Omit<RenderedEmail, 'zalo'> & { to: string; messageId: string; replyTo?: string | undefined }
 
 /** Lớp gửi SMTP; test truyền bản giả. `from` rỗng nghĩa là thiếu cấu hình SMTP_FROM. */
 export type Mailer = {
@@ -48,13 +49,20 @@ export type Mailer = {
   send: (email: OutgoingEmail) => Promise<{ messageId?: string }>
 }
 
+const smtpOptions = (config: AppConfig) => ({
+  host: config.SMTP_HOST,
+  port: config.SMTP_PORT,
+  secure: config.SMTP_SECURE,
+  ...(config.SMTP_USER ? { auth: { user: config.SMTP_USER, pass: config.SMTP_PASSWORD } } : {}),
+})
+
+/** Nối và đăng nhập thử tới máy gửi thư, không gửi thư nào; ném lỗi khi không được. */
+export async function verifyMailServer(config: AppConfig, timeoutMs: number) {
+  await nodemailer.createTransport({ ...smtpOptions(config), connectionTimeout: timeoutMs, greetingTimeout: timeoutMs, socketTimeout: timeoutMs }).verify()
+}
+
 export function createMailer(config: AppConfig): Mailer {
-  const transport = nodemailer.createTransport({
-    host: config.SMTP_HOST,
-    port: config.SMTP_PORT,
-    secure: config.SMTP_SECURE,
-    ...(config.SMTP_USER ? { auth: { user: config.SMTP_USER, pass: config.SMTP_PASSWORD } } : {}),
-  })
+  const transport = nodemailer.createTransport(smtpOptions(config))
   return {
     from: config.SMTP_FROM,
     send: async (email) => {
@@ -104,13 +112,16 @@ function claimDueDeliveries() {
 }
 
 /** Một lượt của worker email (`startJob('email', ...)`). Trả số email đã nhận xử lý. */
-export async function processEmailQueue(mailer: Mailer, log: FastifyBaseLogger) {
+export async function processEmailQueue(mailer: Mailer, log: FastifyBaseLogger, findContact = getClubContact) {
   const deliveries = await claimDueDeliveries()
-  for (const delivery of deliveries) await deliver(delivery, mailer, log)
+  if (deliveries.length === 0) return 0
+  // Người nhận bấm trả lời thì thư về hộp thư của CLB, không về địa chỉ gửi tự động.
+  const replyTo = (await findContact())?.contactEmail
+  for (const delivery of deliveries) await deliver(delivery, mailer, log, replyTo)
   return deliveries.length
 }
 
-async function deliver(delivery: ClaimedDelivery, mailer: Mailer, log: FastifyBaseLogger) {
+async function deliver(delivery: ClaimedDelivery, mailer: Mailer, log: FastifyBaseLogger, replyTo: string | undefined) {
   const template = templateFor(delivery.type)
   if (!template) return fail(delivery, `Không có mẫu email "${delivery.type}"`, log)
   if (!mailer.from) return fail(delivery, 'Thiếu cấu hình SMTP_FROM', log)
@@ -120,7 +131,7 @@ async function deliver(delivery: ClaimedDelivery, mailer: Mailer, log: FastifyBa
     if (!email) return await fail(delivery, 'Bản ghi gốc không còn', log)
     const { subject, text, html } = email
     // Message-ID cố định theo id dòng: gửi lại sau khi kẹt vẫn là cùng một thư.
-    const info = await mailer.send({ subject, text, html, to: delivery.recipient, messageId: `<${delivery.id}@apc-portal>` })
+    const info = await mailer.send({ subject, text, html, to: delivery.recipient, ...(replyTo ? { replyTo } : {}), messageId: `<${delivery.id}@apc-portal>` })
     await db.notificationDelivery.updateMany({
       where: { id: delivery.id },
       data: { status: 'SENT', messageId: cleanMessageId(info.messageId), lastError: null, lockedAt: null },

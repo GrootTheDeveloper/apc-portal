@@ -1,4 +1,4 @@
-import { type ReactNode, useState } from 'react'
+import { type ReactNode, useRef, useState } from 'react'
 import { useSearchParams } from 'react-router-dom'
 
 import { ActionMenu } from '../../../components/ActionMenu'
@@ -8,6 +8,7 @@ import { Button } from '../../../components/Button'
 import { pillClass } from '../../../components/buttonClass'
 import { ConfirmDialog } from '../../../components/ConfirmDialog'
 import { CopyMessage } from '../../../components/CopyMessage'
+import { DeniedState } from '../../../components/DeniedState'
 import { FieldError } from '../../../components/FieldError'
 import { FileUpload } from '../../../components/FileUpload'
 import { inputClass, labelClass } from '../../../components/formClass'
@@ -19,6 +20,7 @@ import { SelectBar } from '../../../components/SelectBar'
 import { Skeleton } from '../../../components/Skeleton'
 import { SubTabs } from '../../../components/SubTabs'
 import { Switch } from '../../../components/Switch'
+import { WaitState } from '../../../components/WaitState'
 import { YearSelect } from '../../../components/YearSelect'
 import { ZaloButton } from '../../../components/ZaloButton'
 import { useAutoSave } from '../../../hooks/useAutoSave'
@@ -32,9 +34,9 @@ const wait = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms))
 const kept = Object.assign(new ApiError(0, 'network', ''), { keptData: true })
 const noop = () => {}
 
-function Block({ title, children, wide = false }: { title: string; children: ReactNode; wide?: boolean }) {
+function Block({ title, children }: { title: string; children: ReactNode }) {
   return (
-    <section className={`min-w-0 ${wide ? 'lg:col-span-2' : ''}`}>
+    <section className="min-w-0">
       <h2 className="mb-2 font-display text-[22px] font-bold">{title}</h2>
       {children}
     </section>
@@ -83,10 +85,13 @@ function Composer() {
   const toast = useToast()
   const [text, setText] = useState('Tối thứ Sáu kín chỗ')
   const [published, setPublished] = useState('')
+  // Đóng vai máy chủ: đưa lên web là đưa bản lưu gần nhất, không phải chữ đang hiện trên màn.
+  const stored = useRef(text)
   const save = useAutoSave(text, async (value) => {
-    await wait(300)
+    await wait(value.includes('chậm') ? 1500 : 300)
     if (value.includes('lỗi')) throw new ApiError(500, 'internal', 'Lưu hỏng')
     if (value.includes('trùng')) throw new ApiError(409, 'conflict', 'Có người vừa sửa')
+    stored.current = value
   })
   return (
     <div className="grid gap-3">
@@ -99,8 +104,9 @@ function Composer() {
           { title: 'Câu hỏi hay gặp', note: 'Sửa câu 1' },
         ]}
         onPublish={async () => {
+          const version = stored.current
           await wait(300)
-          setPublished(text)
+          setPublished(version)
           toast('Đã đưa lên web')
         }}
       />
@@ -124,6 +130,15 @@ export function BlocksPage() {
   const people = PEOPLE.filter((person) => person.toLowerCase().includes(q.toLowerCase()))
   const selection = useSelection(people)
 
+  // Thanh của trang soạn cũng dính đáy điện thoại như nút chính của danh sách, nên để riêng một tab.
+  if (params.get('tab') === 'compose')
+    return (
+      <main>
+        <h1 className="mb-3 font-display text-[22px] font-bold">Trang soạn để đưa ra ngoài</h1>
+        <Composer />
+      </main>
+    )
+
   return (
     <main>
       <h1 className="sr-only">Khối dùng chung</h1>
@@ -135,15 +150,12 @@ export function BlocksPage() {
               { to: '/admin/ui', label: 'Xét đơn', count: 12 },
               { to: '/admin/ui?tab=interviews', label: 'Phỏng vấn' },
               { to: '/admin/ui?tab=results', label: 'Báo kết quả' },
+              { to: '/admin/ui?tab=compose', label: 'Trang soạn' },
             ]}
           />
         }
-        extra={
-          <>
-            <YearSelect />
-            <ActionMenu compact label="Việc khác với danh sách" items={[{ label: 'Tải danh sách', icon: 'download', onClick: () => toast('Đã tải danh sách') }]} />
-          </>
-        }
+        extra={<YearSelect />}
+        more={<ActionMenu compact label="Việc khác với danh sách" items={[{ label: 'Tải danh sách', icon: 'download', onClick: () => toast('Đã tải danh sách') }]} />}
         action={<Button onClick={() => setDialog('form')}>Thêm đơn</Button>}
       >
         <SearchField
@@ -239,7 +251,20 @@ export function BlocksPage() {
           </AsyncState>
         </Block>
         <Block title="Đang cập nhật">
-          <MascotState kind="updating" title="Tụi mình đang sửa nhà" text="Vé và đơn của bạn vẫn còn nguyên." action={<Button variant="outline">Thử lại</Button>} />
+          <AsyncState loading={false} error={new ApiError(503, 'network', '')} empty={false} onRetry={noop}>
+            {null}
+          </AsyncState>
+        </Block>
+        <Block title="Không vào được">
+          <DeniedState roles={['BOARD']} />
+        </Block>
+        <Block title="Thử nhiều lần quá">
+          <WaitState seconds={870} text="Bạn gõ sai mật khẩu 5 lần rồi." />
+        </Block>
+        <Block title="Chỗ nhúng nhỏ">
+          <AsyncState compact loading={false} empty emptyText="Không thấy ai tên “Hân”">
+            {null}
+          </AsyncState>
         </Block>
         <Block title="Tải ảnh lên">
           <FileUpload purpose="CONTENT_IMAGE" onUploaded={noop} />
@@ -254,9 +279,7 @@ export function BlocksPage() {
         </Block>
         <Block title="Công tắc">
           <Switch label="Đưa thẻ tin lên Bảng tin" checked={on} onChange={setOn} />
-        </Block>
-        <Block title="Trang soạn để đưa ra ngoài" wide>
-          <Composer />
+          <Switch label="Chia sẻ số Zalo" note="Nếu bạn tắt mục này, chỉ Ban Chủ nhiệm mới thấy số của bạn." checked={on} onChange={setOn} />
         </Block>
       </div>
 
@@ -300,7 +323,10 @@ export function BlocksPage() {
         reasonLabel="Lý do"
         cancelLabel="Giữ lại"
         confirmLabel="Hủy và báo 28 bạn"
-        onConfirm={async () => toast('Đã hủy buổi')}
+        onConfirm={async () => {
+          await wait(800)
+          toast('Đã hủy buổi')
+        }}
         onClose={() => setDialog(null)}
       />
     </main>

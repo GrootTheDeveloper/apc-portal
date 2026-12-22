@@ -161,6 +161,18 @@ describe('việc của ban', () => {
     expect((await call('managerA', 'POST', '/portal/department/tasks', { ...body, title: 'a'.repeat(201) })).statusCode).toBe(422)
   })
 
+  it('việc của một buổi không sửa được qua đường việc của ban (404)', async () => {
+    const startAt = new Date(Date.now() + 86_400_000)
+    const event = await db.event.create({
+      data: { title: 'Buổi', slug: `dep-task-${tag}`, description: '', eventType: 'Workshop', startAt, endAt: startAt, departmentId: deptA, createdById: users.board.id, tasks: { create: { title: 'Mượn ổ điện', createdById: users.board.id } } },
+      include: { tasks: true },
+    })
+    const id = event.tasks[0]!.id
+    expect((await call('managerA', 'POST', `/portal/department/tasks/${id}/done`, { done: true })).statusCode).toBe(404)
+    expect((await call('board', 'POST', `/portal/department/tasks/${id}/archive`)).statusCode).toBe(404)
+    expect(await db.departmentTask.findUniqueOrThrow({ where: { id } })).toMatchObject({ doneAt: null, archivedAt: null })
+  })
+
   it('từ chối done/archive: thành viên ban 403, ban khác 404, việc đã lưu trữ 404', async () => {
     const id = (await call('managerA', 'POST', '/portal/department/tasks', { departmentId: deptA, title: 'Việc 2' })).json().id as string
     expect((await call('memberA', 'POST', `/portal/department/tasks/${id}/done`, { done: true })).statusCode).toBe(403)

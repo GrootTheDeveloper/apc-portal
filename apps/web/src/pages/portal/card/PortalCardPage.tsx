@@ -1,95 +1,41 @@
-import { useState } from 'react'
+import { type ReactNode, useState } from 'react'
 import { Link } from 'react-router-dom'
 
 import { AsyncState } from '../../../components/AsyncState'
 import { Button } from '../../../components/Button'
 import { buttonClass } from '../../../components/buttonClass'
 import { ConfirmDialog } from '../../../components/ConfirmDialog'
-import { MemberPoster } from '../../../components/MemberPoster'
-import { MARK_PIECES } from '../../../components/posterData'
+import { FacePhoto } from '../../../components/FacePhoto'
+import { Icon } from '../../../components/Icon'
 import { Seo } from '../../../components/Seo'
 import { useApi } from '../../../hooks/useApi'
+import { useToast } from '../../../hooks/useToast'
 import { api } from '../../../lib/api'
-import { exportCardPng } from './exportCard'
+import { schoolYearOf, yearLabel } from '../../../lib/clubYear'
+import { PROFILE_EDIT } from '../../../lib/menu'
+import { copyText } from '../../../lib/zalo'
+import { shortName } from '../feed/text'
+import { cohortLabel } from '../members/types'
+import { exportCardPng, MARK_PIECES } from './exportCard'
+import type { MyCard } from './types'
 
-type Card = {
-  fullName: string
-  studentId: string | null
-  department: string | null
-  cohort: string | null
-  avatarUrl: string | null
-  shareUrl: string
-  qrSvg: string
-}
+// Khung portal làm phẳng nút; nút chính của trang này là phím bấm nên ép lại.
+const KEY_PRIMARY = 'max-sm:!min-h-[52px] sm:!min-h-[50px] sm:!rounded-xl sm:!px-5 sm:!text-[17px] sm:!shadow-[0_4px_0_#9A2A16]'
+const FACE = 'h-[430px] w-full overflow-hidden rounded-3xl text-paper sm:h-[560px] lg:h-[560px]'
 
-const STEPS = [
-  { title: 'Quét QR là vào hồ sơ công khai', text: 'Thẻ là danh thiếp: đưa cho người khác quét để xem hồ sơ của bạn.' },
-  { title: 'Bạn quyết định hiện gì', text: 'Tên, ảnh, kỹ năng chỉ hiện khi bạn bật trong ', link: true },
-  { title: 'Tải thẻ về', text: 'Xuất thành ảnh để đăng mạng xã hội hoặc làm ảnh nền.' },
-]
+const shortUrl = (url: string) => url.replace(/^https?:\/\//, '')
 
-// Khung portal làm phẳng nút (.portal-area .btn); trang này theo đúng kiểu phím bấm của thiết kế nên ép lại.
-const KEY_PRIMARY = 'mb-[5px] !min-h-12 !rounded-xl !px-5 !text-[17px] !shadow-[0_5px_0_#9A2A16] active:!shadow-[0_1px_0_#9A2A16]'
-const KEY_OUTLINE =
-  'mb-[5px] !min-h-12 !rounded-xl !px-5 !text-[17px] !shadow-[inset_0_0_0_2px_#081F3D,0_5px_0_#081F3D] active:!shadow-[inset_0_0_0_2px_#081F3D,0_1px_0_#081F3D]'
-
-const Logo = ({ width, height }: { width: number; height: number }) => (
-  <span aria-hidden style={{ width, height }} className="relative block flex-none">
-    {MARK_PIECES.map((src) => (
-      <img key={src} alt="" src={src} className="absolute inset-0 h-full w-full" />
-    ))}
-  </span>
-)
-
-/** Mặt sau 400×600: QR dẫn tới hồ sơ công khai và đường dẫn rút gọn. */
-function CardBack({ card }: { card: Card }) {
-  const [copied, setCopied] = useState(false)
-  const copy = async () => {
-    await navigator.clipboard.writeText(card.shareUrl)
-    setCopied(true)
-    setTimeout(() => setCopied(false), 2000)
-  }
-  return (
-    <article
-      aria-label="Mặt sau thẻ thành viên"
-      className="relative box-border flex h-[600px] w-[400px] max-w-full flex-none flex-col justify-between overflow-hidden rounded-[24px] bg-soft p-7 text-ink"
-    >
-      <div className="flex items-center justify-between">
-        <p className="font-code text-[14px] font-bold text-apc-blue">{'// chia sẻ hồ sơ'}</p>
-        <Logo width={30} height={37} />
-      </div>
-      <div className="text-center">
-        <div className="mx-auto w-[268px] max-w-full rounded-[20px] bg-paper p-3">
-          <img
-            alt="Mã QR tới hồ sơ công khai của bạn"
-            className="block aspect-square w-full"
-            src={`data:image/svg+xml;utf8,${encodeURIComponent(card.qrSvg)}`}
-          />
-        </div>
-        <p className="mt-4 font-display text-[26px] font-extrabold leading-[1.1]">Quét để xem hồ sơ của mình</p>
-        <p className="mt-1.5 text-[15px] text-muted">Mở trang công khai của bạn trên APC. Chỉ hiện những gì bạn cho phép.</p>
-      </div>
-      <div className="flex items-center justify-between gap-3 rounded-xl bg-paper px-4 py-3">
-        <span className="min-w-0 font-code text-[13px] font-bold [overflow-wrap:anywhere]">{card.shareUrl.replace(/^https?:\/\//, '')}</span>
-        <button type="button" className="whitespace-nowrap font-code text-[13px] font-bold text-apc-blue underline" onClick={() => void copy()}>
-          {copied ? 'Đã sao chép' : 'Sao chép'}
-        </button>
-      </div>
-    </article>
-  )
-}
-
-/** Thẻ thành viên của chính mình: mặt trước, mặt sau (QR), hướng dẫn, tải thẻ, đổi mã chia sẻ. */
+/** Thẻ thành viên của mình (PAGE-MEM-19): mặt mã QR, mặt ảnh, tải về, đổi mã chia sẻ. */
 export function PortalCardPage() {
-  const loaded = useApi<Card>('/portal/me/card')
-  const [rotated, setRotated] = useState<Card | null>(null)
+  const loaded = useApi<MyCard>('/portal/me/card')
+  const [rotated, setRotated] = useState<MyCard | null>(null)
   const [confirming, setConfirming] = useState(false)
   const [downloading, setDownloading] = useState(false)
   const [downloadError, setDownloadError] = useState(false)
   const card = rotated ?? loaded.data
 
   const download = async () => {
-    if (!card) return
+    if (!card || downloading) return
     setDownloading(true)
     setDownloadError(false)
     try {
@@ -106,60 +52,79 @@ export function PortalCardPage() {
     }
   }
 
+  const downloadButton = (
+    <Button type="button" className={KEY_PRIMARY} disabled={downloading} onClick={() => void download()}>
+      <Icon name="download" className="text-[21px]" />
+      {downloading ? 'Đang tạo ảnh' : 'Tải thẻ về'}
+    </Button>
+  )
+  const photoLink = (
+    <Link className={buttonClass('outline', 'sm:!min-h-[50px] sm:!rounded-xl')} to={PROFILE_EDIT}>
+      <Icon name="photo_camera" className="text-[21px]" />
+      Đổi ảnh
+    </Link>
+  )
+  const failed = downloadError && (
+    <p role="alert" className="mt-2 rounded-xl bg-apc-red-pale px-3.5 py-2.5 font-bold text-apc-red-deep">
+      Tụi mình chưa tạo được ảnh thẻ, bạn thử lại giúp nhé.
+    </p>
+  )
+
   return (
     <main>
-      <Seo title="Thẻ thành viên — APC Portal" robots="noindex, nofollow" path="/portal/card" />
-      <AsyncState loading={loaded.loading} error={loaded.error} empty={false} onRetry={loaded.reload}>
+      <Seo title="Thẻ của tôi" robots="noindex, nofollow" path="/portal/card" />
+      <h1 className="mb-2.5 font-display text-[29px] font-extrabold leading-[1.05] lg:sr-only">Thẻ của tôi</h1>
+      <AsyncState loading={loaded.loading} skeleton="cards" error={loaded.error} empty={false} onRetry={loaded.reload}>
         {card && (
-          <div className="flex flex-wrap items-start justify-center gap-8">
-            <div className="w-[400px] max-w-full flex-none">
-              <MemberPoster
-                fullName={card.fullName}
-                department={card.department}
-                cohort={card.cohort}
-                studentId={card.studentId}
-                avatarUrl={card.avatarUrl}
-              />
-            </div>
-            <CardBack card={card} />
-            <aside className="min-w-0 max-w-[420px] flex-[1_1_300px]">
-              <p className="font-code text-[15px] font-bold text-apc-blue">{'// thẻ của tôi'}</p>
-              <h1 className="mt-1.5 font-display text-[36px] font-extrabold leading-[1.05]">Thẻ thành viên APC</h1>
-              <ul className="mt-3.5">
-                {STEPS.map((step) => (
-                  <li key={step.title} className="border-b-2 border-ink py-3">
-                    <p className="font-extrabold">{step.title}</p>
-                    <p className="mt-0.5 text-[15px] text-muted">
-                      {step.text}
-                      {step.link && (
-                        <Link className="font-bold text-apc-blue underline" to="/portal/privacy">
-                          Quyền riêng tư
-                        </Link>
-                      )}
-                      {step.link && '.'}
-                    </p>
-                  </li>
-                ))}
-              </ul>
-              <div className="mt-5 flex flex-wrap gap-3">
-                <Button className={KEY_PRIMARY} disabled={downloading} onClick={() => void download()}>
-                  {downloading ? 'Đang xuất ảnh…' : 'Tải thẻ về'}
-                </Button>
-                <Link className={buttonClass('outline', KEY_OUTLINE)} to="/portal/profile/edit">
-                  Đổi ảnh chân dung
-                </Link>
+          <div className="grid items-start gap-x-6 sm:grid-cols-2 lg:grid-cols-[minmax(0,380px)_minmax(0,380px)_minmax(280px,1fr)]">
+            <div className="min-w-0">
+              <CardBack card={card} />
+              <div className="mt-3 grid sm:hidden">
+                {downloadButton}
+                {failed}
               </div>
-              {downloadError && (
-                <p role="alert" className="mt-2 text-[15px] font-bold text-apc-red">
-                  Không xuất được ảnh thẻ. Bạn thử lại nhé.
-                </p>
-              )}
-              <p className="mt-4 text-[14px] text-muted">
-                Lộ link hoặc in nhầm thẻ?{' '}
-                <button type="button" className="font-bold text-apc-blue underline" onClick={() => setConfirming(true)}>
-                  Đổi mã chia sẻ
-                </button>
+            </div>
+            <div className="min-w-0 max-sm:mt-6">
+              <h2 className="mb-2 font-extrabold sm:sr-only">Mặt ảnh</h2>
+              <CardFront card={card} />
+              <div className="mt-3 grid sm:hidden">{photoLink}</div>
+            </div>
+            <aside className="min-w-0 max-lg:mt-6 max-sm:mt-3 sm:max-lg:col-span-2">
+              <p className="font-code text-[15px] font-bold text-apc-blue max-lg:hidden">
+                <span aria-hidden className="opacity-60">
+                  {'// '}
+                </span>
+                thẻ của tôi
               </p>
+              <p aria-hidden className="mb-3 mt-1 font-display text-[clamp(32px,3.4vw,44px)] font-extrabold leading-[1.05] max-lg:hidden">
+                Thẻ thành viên APC
+              </p>
+              <div className="max-sm:hidden">
+                <Note title="Dùng như danh thiếp">Khi có người quét mã ở mặt sau thẻ, trang Gương mặt của bạn sẽ hiện ra.</Note>
+                <Note title="Bạn chọn thông tin hiển thị">
+                  Trang chỉ hiển thị khi bạn bật lên. {card.web.name ? 'Hiện tại trang đang mở và không hiện MSSV hay số điện thoại của bạn.' : 'Hiện tại trang đang ẩn, ai quét mã cũng chưa thấy gì.'}
+                </Note>
+                <div className="mt-4 flex flex-wrap items-center gap-2.5">
+                  {downloadButton}
+                  {photoLink}
+                </div>
+                {failed}
+                <p className="mt-3.5 text-[15px] text-muted">Khi tải về, bạn sẽ nhận một ảnh gồm cả hai mặt thẻ để đăng lên mạng xã hội.</p>
+              </div>
+              <p className="text-center text-[15.5px] sm:hidden">
+                Trang Gương mặt của bạn {card.web.name ? 'đang hiển thị' : 'đang ẩn'}. <PrivacyLink>Quyền riêng tư</PrivacyLink>
+              </p>
+              <div className="mt-4 grid gap-1 text-[15.5px] max-sm:mt-1 max-sm:text-center">
+                <p>
+                  Bạn lo đường dẫn bị lộ hay thẻ bị in nhầm?{' '}
+                  <button type="button" className="min-h-8 font-extrabold text-apc-blue underline" onClick={() => setConfirming(true)}>
+                    Đổi mã chia sẻ
+                  </button>
+                </p>
+                <p className="max-sm:hidden">
+                  {card.web.name ? 'Bạn muốn ẩn trang?' : 'Bạn muốn mở trang?'} <PrivacyLink>Vào Quyền riêng tư</PrivacyLink>
+                </p>
+              </div>
             </aside>
           </div>
         )}
@@ -167,15 +132,78 @@ export function PortalCardPage() {
       <ConfirmDialog
         open={confirming}
         title="Đổi mã chia sẻ?"
-        description="Link và mã QR cũ sẽ không mở được hồ sơ của bạn nữa. Thẻ đã in hay đã gửi cho ai cần cập nhật lại."
+        description="Link và mã QR cũ sẽ không mở được trang của bạn nữa. Thẻ đã in hay đã gửi cho ai thì bạn cần gửi lại bản mới."
         confirmLabel="Đổi mã"
         reason="none"
         onClose={() => setConfirming(false)}
-        onConfirm={async () => {
-          setRotated(await api<Card>('/portal/me/card/rotate', { method: 'POST' }))
-          setConfirming(false)
-        }}
+        onConfirm={async () => setRotated(await api<MyCard>('/portal/me/card/rotate', { method: 'POST' }))}
       />
     </main>
+  )
+}
+
+const PrivacyLink = ({ children }: { children: ReactNode }) => (
+  <Link to="/portal/privacy" className="font-extrabold text-apc-blue underline">
+    {children}
+  </Link>
+)
+
+const Note = ({ title, children }: { title: string; children: ReactNode }) => (
+  <section className="border-t-2 border-ink py-3.5">
+    <h2 className="font-display text-[20px] font-bold leading-[1.12]">{title}</h2>
+    <p className="mt-0.5 text-muted">{children}</p>
+  </section>
+)
+
+/** Mặt mã QR dẫn tới trang Gương mặt của mình. */
+function CardBack({ card }: { card: MyCard }) {
+  const toast = useToast()
+  return (
+    <article aria-label="Mặt sau thẻ thành viên" className={`${FACE} flex flex-col items-center justify-between gap-2 bg-apc-blue p-[22px] text-center`}>
+      <p className="self-start font-code text-[14.5px] font-bold text-apc-gold-soft">{'// quét để gặp mình'}</p>
+      <div className="w-[226px] rounded-[22px] bg-paper p-[18px] sm:w-[286px] sm:max-w-full">
+        <img alt="Mã QR tới trang Gương mặt của bạn" className="block aspect-square w-full [image-rendering:pixelated]" src={`data:image/svg+xml;utf8,${encodeURIComponent(card.qrSvg)}`} />
+      </div>
+      <div>
+        <p className="font-display text-[23px] font-bold leading-[1.12]">Gương mặt APC của {shortName(card.fullName)}</p>
+        <p className="mt-1 text-[15px] text-apc-blue-pale">{card.web.name ? 'Trang chỉ hiển thị những thông tin bạn cho phép' : 'Trang đang ẩn, bạn bật lên ở mục Quyền riêng tư'}</p>
+      </div>
+      <div className="flex w-full items-center gap-2 rounded-xl bg-paper/15 p-1.5 pl-3.5">
+        <span className="min-w-0 flex-1 overflow-hidden whitespace-nowrap text-left font-code text-[14px] font-bold">{shortUrl(card.shareUrl)}</span>
+        <button
+          type="button"
+          className="inline-flex min-h-10 shrink-0 items-center gap-1.5 rounded-[9px] bg-paper px-3 text-[15px] font-extrabold text-ink hover:bg-apc-blue-pale focus-visible:outline-paper"
+          onClick={() => void copyText(card.shareUrl).then((copied) => toast(copied ? 'Đã sao chép link trang của bạn' : `Trình duyệt chưa cho chép, link của bạn là ${shortUrl(card.shareUrl)}`))}
+        >
+          <Icon name="content_copy" className="text-[19px]" />
+          Sao chép
+        </button>
+      </div>
+    </article>
+  )
+}
+
+/** Mặt ảnh: ảnh tràn, tên, vai, khóa. Không có MSSV vì ảnh này được đăng lên mạng. */
+function CardFront({ card }: { card: MyCard }) {
+  return (
+    <article aria-label={`Thẻ thành viên ${card.fullName}`} className={`${FACE} relative flex flex-col bg-apc-blue-pale max-sm:!h-[500px]`}>
+      <div className="min-h-0 flex-1">
+        <FacePhoto key={card.avatarUrl} src={card.avatarUrl} sizes="380px" seed={card.fullName} alt={`Ảnh chân dung ${card.fullName}`} eager />
+      </div>
+      <p className="absolute left-3.5 top-3.5 flex items-center gap-2 rounded-[10px] bg-paper px-2 py-1.5 font-code text-[14px] font-bold text-ink">
+        <span aria-hidden className="mark-stack w-[22px]">
+          {MARK_PIECES.map((src) => (
+            <img key={src} alt="" src={src} />
+          ))}
+        </span>
+        APC · UMT
+      </p>
+      <p className="absolute right-3.5 top-3.5 rounded-full bg-apc-gold px-3 py-1 font-code text-[14px] font-bold text-ink">{yearLabel(schoolYearOf(new Date()))}</p>
+      <div className="min-h-[134px] bg-ink px-[22px] pb-5 pt-4">
+        <p className="font-display text-[clamp(25px,7vw,31px)] font-bold leading-[1.1] [overflow-wrap:anywhere]">{card.fullName}</p>
+        {card.title && <p className="mt-0.5 font-extrabold text-apc-gold-soft">{card.title}</p>}
+        {cohortLabel(card.cohort) && <p className="text-apc-blue-pale">{cohortLabel(card.cohort)}</p>}
+      </div>
+    </article>
   )
 }

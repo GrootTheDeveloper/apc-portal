@@ -31,9 +31,9 @@ export const yearLabel = (year: number) => `${year}-${year + 1}`
 /** `?year=2026` trên URL; trống hoặc sai dạng thì là năm học hiện tại. */
 export const parseSchoolYear = (value: string | null, now = new Date()) => (/^20\d{2}$/.test(value ?? '') ? Number(value) : schoolYearOf(now))
 
-/** Các năm trong ô chọn, mới nhất trước; năm đang xem luôn có mặt. */
+/** Các năm trong ô chọn, mới nhất trước: từ năm học kế tiếp (cuối năm đã phải lo buổi của năm sau) lùi về năm đầu. */
 export function schoolYearOptions(selected: number, now = new Date()) {
-  const current = schoolYearOf(now)
-  const years = Array.from({ length: Math.max(current - FIRST_SCHOOL_YEAR, 0) + 1 }, (_, index) => current - index)
+  const newest = schoolYearOf(now) + 1
+  const years = Array.from({ length: Math.max(newest - FIRST_SCHOOL_YEAR, 0) + 1 }, (_, index) => newest - index)
   return [...new Set([...years, selected])].sort((a, b) => b - a)
 }

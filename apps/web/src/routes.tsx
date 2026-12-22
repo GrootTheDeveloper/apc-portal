@@ -87,22 +87,31 @@ export const appRoutes: RouteObject[] = [
       { path: 'about', lazy: () => import('./pages/about/AboutPage').then((m) => ({ Component: m.AboutPage })) },
       { path: 'news', lazy: () => import('./pages/news/list/NewsListPage').then((m) => ({ Component: m.NewsListPage })) },
       { path: 'news/:slug', lazy: () => import('./pages/news/detail/NewsDetailPage').then((m) => ({ Component: m.NewsDetailPage })) },
-      // Route tĩnh khai báo trước route động /events/:slug (Sitemap §15.1).
-      { path: 'events/registration-lookup', lazy: () => import('./pages/events/lookup/RegistrationLookupPage').then((m) => ({ Component: m.RegistrationLookupPage })) },
+      // Hai địa chỉ tra cứu cũ đã nằm trong email gửi trước đây. Route tĩnh khai báo trước route động (Sitemap §15.1).
+      { path: 'events/registration-lookup', element: <Navigate to="/lookup" replace /> },
       { path: 'events/:slug/register', lazy: () => import('./pages/events/register/EventRegisterPage').then((m) => ({ Component: m.EventRegisterPage })) },
       { path: 'events', lazy: () => import('./pages/events/list/EventsListPage').then((m) => ({ Component: m.EventsListPage })) },
       { path: 'events/:slug', lazy: () => import('./pages/events/detail/EventDetailPage').then((m) => ({ Component: m.EventDetailPage })) },
       { path: 'projects', lazy: () => import('./pages/projects/list/ProjectListPage').then((m) => ({ Component: m.ProjectListPage })) },
       { path: 'projects/:slug', lazy: () => import('./pages/projects/detail/ProjectDetailPage').then((m) => ({ Component: m.ProjectDetailPage })) },
       { path: 'recruitment', lazy: () => import('./pages/recruitment/list/RecruitmentListPage').then((m) => ({ Component: m.RecruitmentListPage })) },
-      { path: 'recruitment/application-lookup', lazy: () => import('./pages/recruitment/lookup/RecruitmentLookupPage').then((m) => ({ Component: m.RecruitmentLookupPage })) },
+      { path: 'recruitment/application-lookup', element: <Navigate to="/lookup" replace /> },
+      { path: 'recruitment/remind', lazy: () => import('./pages/recruitment/remind/RemindPage').then((m) => ({ Component: m.RemindPage })) },
       { path: 'recruitment/:slug', lazy: () => import('./pages/recruitment/detail/RecruitmentDetailPage').then((m) => ({ Component: m.RecruitmentDetailPage })) },
       { path: 'recruitment/:slug/apply', lazy: () => import('./pages/recruitment/apply/RecruitmentApplyPage').then((m) => ({ Component: m.RecruitmentApplyPage })) },
       { path: 'privacy', lazy: () => import('./pages/privacy/PrivacyPage').then((m) => ({ Component: m.PrivacyPage })) },
-      // Hai địa chỉ mà menu và chân trang đã dùng; làm xong trang thì thay `Navigate` bằng trang thật.
-      { path: 'lookup', element: <Navigate to="/recruitment/application-lookup" replace /> },
-      { path: 'people', element: <Navigate to="/#faces" replace /> },
-      { path: 'm/:code', lazy: () => import('./pages/member/PublicMemberPage').then((m) => ({ Component: m.PublicMemberPage })) },
+      { path: 'lookup', lazy: () => import('./pages/lookup/LookupPage').then((m) => ({ Component: m.LookupPage })) },
+      { path: 'check-in', lazy: () => import('./pages/checkIn/CheckInPage').then((m) => ({ Component: m.CheckInPage })) },
+      // Địa chỉ gõ tay trên màn chiếu, và link có sẵn mã: cất mã rồi về /check-in, không để mã lại trên thanh địa chỉ.
+      { path: 'vao', lazy: () => import('./pages/checkIn/CheckInRedirect').then((m) => ({ Component: m.CheckInRedirect })) },
+      { path: 'check-in/:code', lazy: () => import('./pages/checkIn/CheckInRedirect').then((m) => ({ Component: m.CheckInRedirect })) },
+      { path: 'people', lazy: () => import('./pages/people/PeoplePage').then((m) => ({ Component: m.PeoplePage })) },
+      { path: 'people/:code', lazy: () => import('./pages/people/PersonPage').then((m) => ({ Component: m.PersonPage })) },
+      // Link ngắn trong mã QR của thẻ thành viên.
+      { path: 'm/:code', lazy: () => import('./pages/people/ShortLink').then((m) => ({ Component: m.ShortLink })) },
+      // Mở từ mã QR trên màn chiếu, trên giấy, hoặc từ vé của khách.
+      { path: 'survey', lazy: () => import('./pages/survey/SurveyPage').then((m) => ({ Component: m.SurveyPage })) },
+      { path: 'certificates/:code?', lazy: () => import('./pages/certificates/CertificatePage').then((m) => ({ Component: m.CertificatePage })) },
       { path: 'search', lazy: () => import('./pages/search/SearchPage').then((m) => ({ Component: m.SearchPage })) },
       { path: 'login', lazy: () => import('./pages/auth/login/LoginPage').then((m) => ({ Component: m.LoginPage })) },
       { path: 'forgot-password', lazy: () => import('./pages/auth/forgotPassword/ForgotPasswordPage').then((m) => ({ Component: m.ForgotPasswordPage })) },
@@ -154,7 +163,15 @@ export const appRoutes: RouteObject[] = [
             <PortalLayout />
           </RequireAuth>
         ),
-        children: [{ index: true, element: <Navigate to="/portal/feed" replace /> }, ...modalRoutes(PORTAL_MENU.flatMap((group) => group.items), '/portal'), { path: '*', element: <NotFound compact home="/portal" /> }],
+        children: [
+          { index: true, element: <Navigate to="/portal/feed" replace /> },
+          ...modalRoutes(PORTAL_MENU.flatMap((group) => group.items), '/portal'),
+          // Lịch sử hoạt động đã gộp vào Hành trình.
+          { path: 'activity-history', element: <Navigate to="/portal/journey" replace /> },
+          // Yêu cầu dữ liệu đã gộp vào trang Quyền riêng tư; link cũ còn trong thông báo.
+          { path: 'data-requests/*', element: <Navigate to="/portal/privacy#requests" replace /> },
+          { path: '*', element: <NotFound compact home="/portal" /> },
+        ],
       },
       {
         path: 'admin',

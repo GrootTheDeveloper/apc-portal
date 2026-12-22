@@ -15,7 +15,8 @@ type NoticeData = {
   EVENT_CANCELLED: { eventId: string; title: string; reason: string | null }
   FEATURE_INVITE: Record<string, never>
   CERTIFICATE_READY: { certificateId: string; title: string | null; startAt: string | null }
-  DATA_REQUEST_DONE: { requestId: string; requestType: 'EXPORT' | 'CORRECTION' | 'DELETION'; status: 'COMPLETED' | 'REJECTED'; note: string | null }
+  DATA_REQUEST_DONE: { requestId: string; requestType: 'EXPORT' | 'CORRECTION' | 'DELETION' | 'PHOTO_REMOVAL'; status: 'COMPLETED' | 'REJECTED'; note: string | null }
+  APPEAL_ANSWERED: { eventId: string; title: string; accepted: boolean }
   TASK_ASSIGNED: { title: string; dueAt: string | null; eventTitle: string | null }
 }
 
@@ -26,7 +27,7 @@ export type Notice = {
 
 type NoticeView = { icon: string; tone: 'gold' | 'blue' | 'red' | 'ink'; title: string; text: string; action: string; to: string }
 
-const REQUEST_NAMES = { EXPORT: 'Yêu cầu xuất dữ liệu', CORRECTION: 'Yêu cầu sửa thông tin', DELETION: 'Yêu cầu xóa dữ liệu' }
+const REQUEST_NAMES = { EXPORT: 'Yêu cầu xuất dữ liệu', CORRECTION: 'Yêu cầu sửa thông tin', DELETION: 'Yêu cầu xóa dữ liệu', PHOTO_REMOVAL: 'Yêu cầu gỡ ảnh' }
 
 /** "19:00 thứ Sáu, trễ 30 phút so với giờ cũ" */
 function newTimeText({ startAt, previousStartAt }: NoticeData['EVENT_TIME_CHANGED'], now: Date): string {
@@ -85,9 +86,18 @@ export function noticeView(notice: Notice, now = new Date()): NoticeView {
         title: `${REQUEST_NAMES[notice.data.requestType]} ${notice.data.status === 'COMPLETED' ? 'đã được xử lý' : 'chưa được chấp nhận'}`,
         text: notice.data.note ?? '',
         action: fixed ? 'Xem hồ sơ' : 'Xem yêu cầu',
-        to: fixed ? '/portal/profile' : `/portal/data-requests/${notice.data.requestId}`,
+        to: fixed ? '/portal/profile' : '/portal/privacy#requests',
       }
     }
+    case 'APPEAL_ANSWERED':
+      return {
+        icon: 'how_to_reg',
+        tone: notice.data.accepted ? 'blue' : 'ink',
+        title: notice.data.accepted ? 'Bạn đã được ghi có mặt' : 'Lời báo của bạn đã có kết quả',
+        text: notice.data.title,
+        action: 'Xem kết quả',
+        to: `/portal/events/${notice.data.eventId}/appeal`,
+      }
     case 'TASK_ASSIGNED':
       return {
         icon: 'assignment_ind',

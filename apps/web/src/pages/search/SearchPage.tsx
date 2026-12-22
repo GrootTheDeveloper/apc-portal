@@ -57,8 +57,10 @@ export function SearchPage() {
           <SearchForm key={query} query={query} onSearch={(value) => setSearchParams(value ? { q: value } : {})} />
           <AsyncState
             loading={loading}
+            skeleton="cards"
             error={error}
             empty={isEmpty}
+            filtered
             emptyText="Không tìm thấy nội dung phù hợp."
             emptyAction={query ? <Button variant="outline" onClick={clear}>Xóa từ khóa</Button> : undefined}
             onRetry={reload}
@@ -75,7 +77,7 @@ export function SearchPage() {
               <section aria-labelledby="search-events-heading" className="mb-16">
                 <h2 id="search-events-heading" className="mb-8 font-display text-2xl font-extrabold">Sự kiện</h2>
                 <div className="grid gap-x-8 gap-y-14 md:grid-cols-2 lg:grid-cols-3">
-                  {events.map((item) => <EventCard key={item.slug} {...item} linkState={{ from }} />)}
+                  {events.map((item) => <EventCard key={item.slug} event={item} linkState={{ from }} />)}
                 </div>
               </section>
             )}

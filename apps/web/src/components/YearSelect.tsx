@@ -10,10 +10,12 @@ type YearSelectProps = {
   onChange?: (year: number) => void
   /** các năm để chọn kèm tình trạng, vd "đã chốt"; trống thì tự liệt kê từ năm hiện tại lùi về */
   options?: readonly { year: number; note?: string }[]
+  /** danh sách mặc định gồm mọi năm: chưa có `?year=` thì ô ghi "Mọi năm học", chọn lại dòng này là bỏ lọc năm */
+  anyYear?: boolean
 }
 
 /** Ô chọn năm học, tự ghi `?year=` và đưa danh sách về trang 1. Trang đọc năm bằng `useSchoolYear()`. */
-export function YearSelect({ value, onChange, options }: YearSelectProps) {
+export function YearSelect({ value, onChange, options, anyYear = false }: YearSelectProps) {
   const [params, setParams] = useSearchParams()
   const urlYear = useSchoolYear()
   const year = value ?? urlYear
@@ -24,15 +26,17 @@ export function YearSelect({ value, onChange, options }: YearSelectProps) {
       {/* Lựa chọn có kèm tình trạng dài hơn chữ trên ô, nên giữ ô vừa đúng "Năm học 2026-2027". */}
       <select
         className="w-[188px]"
-        value={year}
+        value={anyYear && !params.has('year') ? '' : year}
         onChange={(event) => {
           if (onChange) return onChange(Number(event.target.value))
           const next = new URLSearchParams(params)
-          next.set('year', event.target.value)
+          if (event.target.value) next.set('year', event.target.value)
+          else next.delete('year')
           next.delete('page')
           setParams(next)
         }}
       >
+        {anyYear && <option value="">Mọi năm học</option>}
         {(options ?? schoolYearOptions(year).map((option) => ({ year: option, note: undefined }))).map((option) => (
           <option key={option.year} value={option.year}>
             Năm học {yearLabel(option.year)}

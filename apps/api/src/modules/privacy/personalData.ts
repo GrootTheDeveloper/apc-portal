@@ -1,7 +1,6 @@
 import { db } from '../../db/client.js'
 import type { DataScope } from '../../db/generated/client.js'
-
-type Question = { id?: string; label?: string; options?: { id?: string; label?: string }[] }
+import { answerText, type Question } from '../../lib/questions.js'
 
 /**
  * Dữ liệu cá nhân của một thành viên dạng dọc (nhóm, mục, trường, giá trị) cho `createExport`.
@@ -95,6 +94,10 @@ export async function personalDataRows(userId: string, scopes: readonly DataScop
         attendanceStatus: true,
         registeredAt: true,
         cancelledAt: true,
+        checkedInAt: true,
+        busyReason: true,
+        busyNote: true,
+        appealNote: true,
         event: { select: { title: true, startAt: true } },
       },
     })
@@ -105,6 +108,24 @@ export async function personalDataRows(userId: string, scopes: readonly DataScop
         'Điểm danh': item.attendanceStatus,
         'Đăng ký lúc': item.registeredAt,
         'Hủy lúc': item.cancelledAt,
+        'Giờ vào': item.checkedInAt,
+        'Lý do báo bận': item.busyReason,
+        'Lời nhắn báo bận': item.busyNote,
+        'Lời báo bị ghi vắng': item.appealNote,
+      })
+    }
+    const certificates = await db.certificate.findMany({
+      where: { userId },
+      orderBy: { issuedAt: 'asc' },
+      select: { code: true, recipientName: true, roleLabel: true, issuedAt: true, revokedAt: true, registration: { select: { event: { select: { title: true } } } } },
+    })
+    for (const item of certificates) {
+      add('Giấy xác nhận', item.registration?.event.title ?? 'Thời gian và vai trò', {
+        'Mã kiểm tra': item.code,
+        'Tên in trên giấy': item.recipientName,
+        'Vai trò': item.roleLabel,
+        'Ngày cấp': item.issuedAt,
+        'Thu hồi lúc': item.revokedAt,
       })
     }
     const projects = await db.projectMember.findMany({
@@ -126,6 +147,7 @@ export async function personalDataRows(userId: string, scopes: readonly DataScop
       faculty: true,
       major: true,
       cohort: true,
+      phoneNumber: true,
       skills: true,
       experience: true,
       answers: true,
@@ -145,6 +167,7 @@ export async function personalDataRows(userId: string, scopes: readonly DataScop
       'Khoa': application.faculty,
       'Ngành': application.major,
       'Niên khóa': application.cohort,
+      'Số Zalo': application.phoneNumber,
       'Ban mong muốn': application.desiredDepartment?.name,
       'Kỹ năng': application.skills,
       'Kinh nghiệm': application.experience,
@@ -154,9 +177,8 @@ export async function personalDataRows(userId: string, scopes: readonly DataScop
     const questions = (Array.isArray(round.questions) ? round.questions : []) as Question[]
     for (const [questionId, answer] of Object.entries((application.answers ?? {}) as Record<string, unknown>)) {
       const question = questions.find((item) => item.id === questionId)
-      const label = (value: unknown) => question?.options?.find((option) => option.id === value)?.label ?? value
       add('Câu trả lời ứng tuyển', round.title, {
-        [question?.label ?? questionId]: Array.isArray(answer) ? answer.map(label) : label(answer),
+        [question?.label ?? questionId]: answerText(question, answer),
       })
     }
   }

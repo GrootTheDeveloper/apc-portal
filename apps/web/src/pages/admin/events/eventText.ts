@@ -27,7 +27,7 @@ export function sublineText(event: Placed & Timed & Pick<AdminEventRow, 'eventTy
   return `Sơ loại ${formatDayMonth(event.qualifierStartAt)}, chung kết ${lowerFirst(formatWeekday(event.startAt))}, ${event.location ? `tại ${event.location}` : placeText(event)}`
 }
 
-type Moment = Pick<AdminEventRow, 'status' | 'startAt' | 'endAt' | 'postponedAt' | 'publishRequestedAt' | 'eventType' | 'registrationOpensAt' | 'registrationClosesAt'>
+type Moment = Pick<AdminEventRow, 'status' | 'startAt' | 'endAt' | 'postponedAt' | 'publishRequestedAt' | 'eventType' | 'registrationOpensAt' | 'registrationClosesAt'> & Partial<Pick<AdminEvent, 'attendanceFinalizedAt'>>
 export type Tone = 'red' | 'gold' | 'blue' | 'plain'
 
 /** Nhãn thời điểm: "Hôm nay", "Còn 3 ngày", "Đang hoãn"... */
@@ -36,6 +36,7 @@ export function momentLabel(event: Moment, now = new Date()): { text: string; to
   if (event.status === 'CANCELLED') return { text: 'Đã hủy', tone: 'red' }
   if (event.status === 'ARCHIVED') return { text: 'Đã lưu trữ', tone: 'plain' }
   if (event.postponedAt) return { text: 'Đang hoãn', tone: 'gold' }
+  if (event.attendanceFinalizedAt) return { text: 'Đã chốt', tone: 'blue' }
   if (event.status === 'ENDED' || new Date(event.endAt) < now) return { text: 'Đã xong', tone: 'plain' }
   if (new Date(event.startAt) <= now) return { text: 'Đang diễn ra', tone: 'red' }
   const days = daysUntil(event.startAt, now)

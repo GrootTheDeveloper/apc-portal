@@ -10,7 +10,7 @@ import { hashPassword } from '../../lib/password.js'
 import type { AuthUser } from '../auth/rbac.js'
 import { SESSION_COOKIE } from '../auth/session.js'
 import { lockPrivilegedRoles } from './privileged.js'
-import { cancelDecisionInTx, changeDepartmentInTx, executeDecisionInTx, grantRoleInTx, hasTwoFactorEnrolled, revokeRoleInTx } from './roles.js'
+import { cancelDecisionInTx, changeDepartmentInTx, changeExpiryInTx, executeDecisionInTx, grantRoleInTx, hasTwoFactorEnrolled, revokeRoleInTx } from './roles.js'
 import { passTwoFactor } from '../../../test/twoFactor.js'
 
 // A6 — vai trò & phạm vi. Test API cho quyền và các thao tác không cần ngày nhiệm kỳ;
@@ -342,7 +342,7 @@ describe('góp ý review A6 — lần 2', () => {
     for (const token of [tokens.board, tokens.tech]) {
       const response = await call('GET', '/admin/access-control', token)
       expect(response.statusCode).toBe(200)
-      expect(response.json()).toMatchObject({ pending: expect.any(Array), recent: expect.any(Array) })
+      expect(response.json()).toMatchObject({ pending: expect.any(Array) })
     }
     for (const token of [tokens.manager, tokens.member]) expect((await call('GET', '/admin/access-control', token)).statusCode).toBe(403)
   })
@@ -472,5 +472,127 @@ describe('góp ý review A6 — lần 2', () => {
     const byTech = (await call('GET', `/admin/accounts/${target.id}/roles`, tokens.tech)).json()
     expect(byBoard.roles.map((role: { role: string }) => role.role).sort()).toEqual(['DEPARTMENT_MANAGER', 'TECH_ADMIN'])
     expect(byTech.roles.map((role: { role: string }) => role.role)).toEqual(['TECH_ADMIN'])
+  })
+})
+
+describe('giao vai thay người, sửa hạn, danh sách người giữ vai', () => {
+  const until = () => new Date(Date.now() + 90 * DAY)
+  const body = (position: string, expiresAt: Date, extra: object = {}) => ({ role: 'BOARD', position, expiresAt: expiresAt.toISOString(), reason: 'Bầu nhiệm kỳ mới', ...extra })
+  const liveRow = (tx: Tx, userId: string) => tx.userRole.findFirstOrThrow({ where: { userId, status: { in: ['PENDING', 'ACTIVE'] } } })
+
+  it('một ghế một người: thiếu người đang giữ thì 409, gửi đúng dòng thì người cũ thôi vai trong cùng lúc', async () => {
+    const end = until()
+    await isolated(end, async (tx) => {
+      const board = await userIn(tx, 'seat-board', 'BOARD')
+      const old = await userIn(tx, 'seat-old', 'BOARD')
+      const next = await userIn(tx, 'seat-next')
+      const late = await userIn(tx, 'seat-late')
+      const row = await liveRow(tx, old.id)
+      // Bỏ người giữ ghế này của dữ liệu khác trong database để chỉ còn đúng người test tạo.
+      await tx.userRole.updateMany({ where: { role: 'BOARD', position: 'VICE_STANDING' }, data: { status: 'REVOKED' } })
+      await tx.userRole.update({ where: { id: row.id }, data: { position: 'VICE_STANDING' } })
+      const by = actor(board.id, 'BOARD')
+
+      await expect(grantRoleInTx(tx, by, next.id, body('VICE_STANDING', end), OPTIONS)).rejects.toMatchObject({ statusCode: 409 })
+      // Dòng của ghế khác không dùng để thay được.
+      await expect(grantRoleInTx(tx, by, next.id, body('CHAIR', end, { replaceRoleId: row.id }), OPTIONS)).rejects.toMatchObject({ statusCode: 409 })
+      await tx.userRole.updateMany({ where: { userId: next.id }, data: { status: 'REVOKED' } })
+
+      const granted = await grantRoleInTx(tx, by, next.id, body('VICE_STANDING', end, { replaceRoleId: row.id }), OPTIONS)
+      expect(await tx.userRole.findUniqueOrThrow({ where: { id: granted.id } })).toMatchObject({ position: 'VICE_STANDING', status: 'PENDING' })
+      expect(await tx.userRole.findUniqueOrThrow({ where: { id: row.id } })).toMatchObject({ status: 'REVOKED', revokedById: board.id })
+      // Hộp giao vai mở từ trước, người trong đó đã đổi.
+      await expect(grantRoleInTx(tx, by, late.id, body('VICE_STANDING', end, { replaceRoleId: row.id }), OPTIONS)).rejects.toMatchObject({ statusCode: 409 })
+    })
+  })
+
+  it('không tự nhường ghế của mình (403)', async () => {
+    const end = until()
+    await isolated(end, async (tx) => {
+      const board = await userIn(tx, 'own-board', 'BOARD')
+      const next = await userIn(tx, 'own-next')
+      const row = await liveRow(tx, board.id)
+      await tx.userRole.updateMany({ where: { role: 'BOARD', position: 'CHAIR' }, data: { status: 'REVOKED' } })
+      await tx.userRole.update({ where: { id: row.id }, data: { position: 'CHAIR' } })
+      await expect(grantRoleInTx(tx, actor(board.id, 'BOARD'), next.id, body('CHAIR', end, { replaceRoleId: row.id }), OPTIONS)).rejects.toMatchObject({ statusCode: 403 })
+    })
+  })
+
+  it('trưởng ban: thay người đang giữ và có ngày hết hạn, qua API', async () => {
+    const old = await createUser('head-old', 'DEPARTMENT_MANAGER', deptB.id)
+    const next = await createUser('head-next')
+    const row = await db.userRole.findFirstOrThrow({ where: { userId: old.id } })
+    const expiresAt = new Date(Date.now() + 10 * DAY).toISOString()
+    const response = await call('POST', `/admin/accounts/${next.id}/roles`, tokens.board, { role: 'DEPARTMENT_MANAGER', departmentId: deptB.id, replaceRoleId: row.id, expiresAt, reason: 'Đổi trưởng ban' })
+    expect(response.statusCode).toBe(201)
+    expect((await db.userRole.findUniqueOrThrow({ where: { id: row.id } })).status).toBe('REVOKED')
+    expect((await db.userRole.findUniqueOrThrow({ where: { id: response.json().id } })).expiresAt?.toISOString()).toBe(expiresAt)
+  })
+
+  it('sửa hạn: BOARD đổi ngay; quá nhiệm kỳ, ngày cũ thì 422; vai đã gỡ thì 409; của chính mình thì 403', async () => {
+    const end = until()
+    await isolated(end, async (tx) => {
+      const board = await userIn(tx, 'exp-board', 'BOARD')
+      const target = await userIn(tx, 'exp-target', 'BOARD')
+      const row = await liveRow(tx, target.id)
+      const by = actor(board.id, 'BOARD')
+      const change = (days: number) => changeExpiryInTx(tx, by, target.id, row.id, { expiresAt: new Date(end.getTime() + days * DAY).toISOString(), reason: 'Kéo dài tới hết kỳ' }, OPTIONS)
+
+      expect(await change(-5)).toMatchObject({ kind: 'role' })
+      expect((await tx.userRole.findUniqueOrThrow({ where: { id: row.id } })).expiresAt).toEqual(new Date(end.getTime() - 5 * DAY))
+      for (const days of [1, -5, -100]) await expect(change(days)).rejects.toMatchObject({ issues: [expect.objectContaining({ path: ['expiresAt'] })] })
+      const own = await liveRow(tx, board.id)
+      await expect(changeExpiryInTx(tx, by, board.id, own.id, { expiresAt: end.toISOString(), reason: 'Tự kéo dài' }, OPTIONS)).rejects.toMatchObject({ statusCode: 403 })
+      await tx.userRole.update({ where: { id: row.id }, data: { status: 'REVOKED' } })
+      await expect(change(-3)).rejects.toMatchObject({ statusCode: 409 })
+    })
+  })
+
+  it('sửa hạn quyền kỹ thuật cần người thứ hai duyệt; đang chờ thì không gửi thêm yêu cầu khác (409); người gửi không tự duyệt (403)', async () => {
+    const end = until()
+    await isolated(end, async (tx) => {
+      const board = await userIn(tx, 'ext-board', 'BOARD')
+      const executor = await userIn(tx, 'ext-tech', 'TECH_ADMIN')
+      const target = await userIn(tx, 'ext-target', 'TECH_ADMIN')
+      const row = await liveRow(tx, target.id)
+      const by = actor(board.id, 'BOARD')
+      const decided = await changeExpiryInTx(tx, by, target.id, row.id, { expiresAt: end.toISOString(), reason: 'Giữ thêm một kỳ' }, OPTIONS)
+      expect(decided.kind).toBe('decision')
+      expect((await tx.userRole.findUniqueOrThrow({ where: { id: row.id } })).expiresAt).toBeNull()
+      await expect(revokeRoleInTx(tx, by, target.id, row.id, { reason: 'Gỡ luôn' }, OPTIONS)).rejects.toMatchObject({ statusCode: 409 })
+
+      await expect(executeDecisionInTx(tx, actor(board.id, 'TECH_ADMIN'), decided.id, OPTIONS)).rejects.toMatchObject({ statusCode: 403 })
+      await executeDecisionInTx(tx, actor(executor.id, 'TECH_ADMIN'), decided.id, OPTIONS)
+      expect(await tx.userRole.findUniqueOrThrow({ where: { id: row.id } })).toMatchObject({ status: 'ACTIVE', expiresAt: end })
+      expect(await tx.auditLog.count({ where: { targetId: target.id, action: 'role.extend' } })).toBe(2)
+    })
+  })
+
+  it('POST …/expiry: chỉ BOARD (403), vai không tồn tại thì 404', async () => {
+    const target = await createUser('exp-http', 'DEPARTMENT_MANAGER', deptA.id)
+    const row = await db.userRole.findFirstOrThrow({ where: { userId: target.id } })
+    const url = `/admin/accounts/${target.id}/roles/${row.id}/expiry`
+    const payload = { expiresAt: new Date(Date.now() + 5 * DAY).toISOString(), reason: 'Đổi hạn' }
+    for (const token of [tokens.tech, tokens.manager, tokens.member]) expect((await call('POST', url, token, payload)).statusCode).toBe(403)
+    expect((await call('POST', `/admin/accounts/${target.id}/roles/khong-co/expiry`, tokens.board, payload)).statusCode).toBe(404)
+    expect((await call('POST', url, tokens.board, payload)).statusCode).toBe(200)
+  })
+
+  it('GET /admin/access-control/roles: BOARD thấy đủ vai kèm số, TECH_ADMIN chỉ thấy quyền kỹ thuật và không có số; người khác 403', async () => {
+    const byBoard = await call('GET', '/admin/access-control/roles', tokens.board)
+    expect(byBoard.statusCode).toBe(200)
+    const holders = byBoard.json().holders as { role: string; userId: string; phoneNumber?: string | null }[]
+    expect(new Set(holders.map((holder) => holder.role))).toEqual(new Set(['BOARD', 'DEPARTMENT_MANAGER', 'TECH_ADMIN']))
+    expect(holders.find((holder) => holder.userId === boardUser.id)).toMatchObject({ role: 'BOARD', position: null, warning: null })
+    expect(holders[0]).toHaveProperty('phoneNumber')
+
+    const byTech = (await call('GET', '/admin/access-control/roles', tokens.tech)).json()
+    expect(byTech.holders.length).toBeGreaterThan(0)
+    expect(byTech.departments).toEqual([])
+    for (const holder of byTech.holders) {
+      expect(holder.role).toBe('TECH_ADMIN')
+      expect(holder).not.toHaveProperty('phoneNumber')
+    }
+    for (const token of [tokens.manager, tokens.member]) expect((await call('GET', '/admin/access-control/roles', token)).statusCode).toBe(403)
   })
 })

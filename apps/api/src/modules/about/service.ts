@@ -66,6 +66,13 @@ export async function getAbout() {
   }
 }
 
+/** Cách liên hệ CLB, để thư ghi đúng địa chỉ nhận trả lời và link fanpage. Chưa nhập thông tin CLB thì `null`. */
+export async function getClubContact() {
+  const setting = await db.siteSetting.findUnique({ where: { id: 'singleton' }, select: { info: true } })
+  const info = aboutInfo.pick({ contactEmail: true, fanpage: true }).safeParse(setting?.info)
+  return info.success ? info.data : null
+}
+
 /** Người phụ trách dữ liệu cá nhân: chỉ kèm tên khi người đó còn đồng ý công khai tên, không thì web hiện vai. */
 async function publicContacts(contacts: { userId: string; label: string }[]) {
   if (contacts.length === 0) return []

@@ -11,8 +11,10 @@ test.describe('Quản trị & Phân quyền (docs/qa/06-quan-tri.md)', () => {
     // Thử truy cập thẳng /admin
     await page.goto('/admin');
 
-    // RequireAuth hiện màn Forbidden tại chỗ với tiêu đề "Không có quyền truy cập"
-    await expect(page.getByText('Không có quyền truy cập')).toBeVisible();
+    // RequireAuth hiện màn Forbidden tại chỗ với lời nói rõ trang của ai, bạn đang là ai
+    await expect(page.getByRole('heading', { name: 'Trang này của Ban Chủ nhiệm, trưởng ban và người phụ trách kỹ thuật' })).toBeVisible();
+    await expect(page.getByText('Bạn đang là thành viên Ban A.')).toBeVisible();
+    await expect(page.getByRole('link', { name: 'Về Bảng tin' })).toBeVisible();
 
     // Không có mục menu/nút Quản trị trên thanh điều hướng
     await expect(page.getByRole('button', { name: 'Quản trị' })).toHaveCount(0);
@@ -25,7 +27,7 @@ test.describe('Quản trị & Phân quyền (docs/qa/06-quan-tri.md)', () => {
     // Truy cập trang quản trị
     await page.goto('/admin');
     await expect(page).toHaveURL(/\/admin/);
-    await expect(page.getByText('Không có quyền truy cập')).toHaveCount(0);
+    await expect(page.getByText('Trang này của')).toHaveCount(0);
 
     // Mở trang quản lý tuyển thành viên (/admin/recruitment)
     await page.goto('/admin/recruitment');
@@ -40,7 +42,7 @@ test.describe('Quản trị & Phân quyền (docs/qa/06-quan-tri.md)', () => {
     await expect(page.getByRole('button', { name: /sửa|xóa nhật ký/i })).toHaveCount(0);
     expect(await page.evaluate('document.documentElement.scrollWidth <= window.innerWidth')).toBe(true);
 
-    await page.getByRole('button', { name: 'Theo mã sự cố' }).click();
+    await page.getByRole('button', { name: 'Xem theo mã sự cố' }).click();
     await page.getByLabel('mã sự cố').fill('INC-sai');
     await page.getByLabel('lý do').fill('Kiểm tra đăng nhập bất thường');
     await page.getByRole('button', { name: 'Xem nhật ký' }).click();
@@ -49,8 +51,9 @@ test.describe('Quản trị & Phân quyền (docs/qa/06-quan-tri.md)', () => {
     await page.getByLabel('mã sự cố').fill('INC-20261112-01');
     await page.getByRole('button', { name: 'Xem nhật ký' }).click();
 
-    // Vừa đăng nhập 2 lớp nên chắc chắn có dòng bảo mật trong ngày.
-    await page.getByRole('link', { name: /^auth\./ }).first().click();
+    // Vừa đăng nhập 2 lớp nên chắc chắn có dòng đăng nhập trong ngày.
+    await page.getByRole('button', { name: /đã (đăng nhập|nhập mã 2 bước)/ }).first().click();
+    await page.getByRole('link', { name: /^Xem chi tiết/ }).click();
     await expect(page.getByRole('heading', { name: 'Thay đổi' })).toBeVisible();
     expect(page.url()).not.toContain('INC-');
 

@@ -1,83 +1,102 @@
-import { calendarCells, monthKeyLabel, parseMonthKey, vnTodayParts } from '../../../../lib/vnTime'
-import { vnParts } from '../../../../lib/format'
+import { formatDayMonth, formatTime, vnParts } from '../../../../lib/format'
+import { calendarCells, monthKeyLabel, parseMonthKey } from '../../../../lib/vnTime'
+import { eventLook, isComing } from '../eventLook'
 import type { PortalEventListItem } from '../types'
-
-// Màu nhãn theo loại sự kiện (class literal để Tailwind nhận diện).
-const TYPE_CHIP: Record<string, string> = {
-  Workshop: 'bg-apc-blue text-paper',
-  Hackathon: 'bg-apc-red text-paper',
-  'Tech Talk': 'bg-apc-gold text-ink',
-  Training: 'bg-apc-gold text-ink',
-}
-const DEFAULT_CHIP = 'bg-apc-blue-pale text-apc-blue-deep'
 
 const WEEKDAYS = ['T2', 'T3', 'T4', 'T5', 'T6', 'T7', 'CN']
 
 type Props = {
   monthKey: string
   events: readonly PortalEventListItem[]
-  selectedId: string | null
+  selected: PortalEventListItem | null
+  now: Date
   onSelect: (id: string) => void
 }
 
 /**
- * Lưới tháng của portal (khớp Lich.dc.html): 7 cột, thứ Hai đầu tuần, ô ngoài tháng để trống nền nhạt, hôm nay viền xanh.
- * Bấm nhãn sự kiện là chọn sự kiện (đổi khung chi tiết bên phải), không điều hướng. Màn hẹp: nhãn rút thành chấm màu.
+ * Lưới tháng, thứ Hai đầu tuần, theo ngày Việt Nam. Bấm một sự kiện là chọn, không chuyển trang. Dưới 640px mỗi ngày là
+ * một nút kèm chấm, bấm lại thì chuyển sang sự kiện kế tiếp cùng ngày.
  */
-export function PortalEventCalendar({ monthKey, events, selectedId, onSelect }: Props) {
+export function PortalEventCalendar({ monthKey, events, selected, now, onSelect }: Props) {
   const parsed = parseMonthKey(monthKey)
   if (!parsed) return null
   const { year, month } = parsed
 
   const byDay = new Map<number, PortalEventListItem[]>()
   for (const event of events) {
-    const parts = vnParts(event.startAt)
-    if (parts.year !== year || parts.month !== month) continue
-    byDay.set(parts.day, [...(byDay.get(parts.day) ?? []), event])
+    const { day } = vnParts(event.startAt)
+    byDay.set(day, [...(byDay.get(day) ?? []), event])
   }
 
-  const today = vnTodayParts()
+  const today = vnParts(now)
   const all = calendarCells(year, month)
-  // Bỏ hàng cuối nếu toàn ô ngoài tháng (tháng chỉ cần 5 hàng).
-  const cells = all.slice(0, all.slice(35).some((cell) => cell.inMonth) ? 42 : 35)
+  // Bỏ các hàng cuối toàn ô ngoài tháng.
+  const cells = all.slice(0, Math.ceil((all.findLastIndex((cell) => cell.inMonth) + 1) / 7) * 7)
 
   return (
-    <div>
-      <div className="mb-1 grid grid-cols-7 gap-1 text-center text-[13px] font-extrabold text-[#4F6178]" aria-hidden>
+    <div role="group" aria-label={monthKeyLabel(monthKey)}>
+      <div className="mb-1.5 grid grid-cols-7 gap-1 text-center text-[14.5px] font-extrabold text-muted sm:gap-1.5 sm:text-[16px]" aria-hidden>
         {WEEKDAYS.map((weekday) => (
           <span key={weekday}>{weekday}</span>
         ))}
       </div>
-      <div className="grid grid-cols-7 gap-1" role="grid" aria-label={monthKeyLabel(monthKey)}>
+      <div className="grid grid-cols-7 gap-1 sm:gap-1.5">
         {cells.map((cell, index) => {
-          if (!cell.inMonth) return <div key={index} className="min-h-[84px] rounded-md bg-[#F7F9FC] max-sm:min-h-14" />
+          if (!cell.inMonth) return <span key={index} className="min-h-[54px] rounded-[9px] bg-soft sm:min-h-24 sm:rounded-xl" />
+          const dayEvents = byDay.get(cell.day) ?? []
           const isToday = today.year === year && today.month === month && today.day === cell.day
+          const picked = dayEvents.findIndex((event) => event.id === selected?.id)
+          const active = picked >= 0
           return (
             <div
               key={index}
-              className={`flex min-h-[98px] min-w-0 flex-col rounded-md border border-[#D5DDE8] px-2 py-1.5 max-sm:min-h-14 max-sm:px-1 ${
-                isToday ? 'shadow-[inset_0_0_0_2px_#1568C9]' : ''
+              className={`relative flex min-h-[54px] min-w-0 flex-col items-center justify-center gap-1 rounded-[9px] sm:min-h-24 sm:items-stretch sm:justify-between sm:rounded-xl sm:px-1.5 sm:pb-1.5 sm:pt-[7px] ${
+                active ? 'bg-apc-blue text-paper' : 'shadow-[inset_0_0_0_1px_#D5DDE8]'
               }`}
             >
-              <span className={`text-[15px] ${isToday ? 'font-extrabold' : 'font-semibold'}`}>{cell.day}</span>
-              <div className="flex flex-col gap-1 pt-1 max-sm:flex-row max-sm:flex-wrap max-sm:gap-0.5">
-                {(byDay.get(cell.day) ?? []).map((event) => (
+              <span
+                className={`grid min-w-[30px] place-items-center self-center text-[16px] font-bold leading-none sm:h-[30px] sm:self-start sm:rounded-full ${
+                  isToday ? (active ? 'sm:bg-apc-red' : 'text-apc-red-deep sm:bg-apc-red sm:text-paper') : ''
+                }`}
+              >
+                {cell.day}
+                {isToday && <span className="sr-only"> (hôm nay)</span>}
+              </span>
+              {dayEvents.length > 0 && (
+                <>
+                  <span aria-hidden className="flex gap-1 sm:hidden">
+                    {dayEvents.slice(0, 3).map((event) => (
+                      <span key={event.id} className={`h-[9px] w-[9px] rounded-full ${active ? 'bg-apc-gold' : 'bg-apc-red'}`} />
+                    ))}
+                  </span>
                   <button
-                    key={event.id}
                     type="button"
-                    title={event.title}
-                    aria-pressed={event.id === selectedId}
-                    onClick={() => onSelect(event.id)}
-                    className={`block truncate rounded px-1.5 py-0.5 text-left text-[12px] font-bold max-sm:h-2.5 max-sm:w-2.5 max-sm:rounded-full max-sm:p-0 max-sm:text-[0px] ${
-                      TYPE_CHIP[event.eventType] ?? DEFAULT_CHIP
-                    } ${event.status === 'CANCELLED' ? 'line-through opacity-50' : ''} ${
-                      event.id === selectedId ? 'outline outline-2 outline-offset-1 outline-ink' : ''
-                    }`}
-                  >
-                    {event.title}
-                  </button>
-                ))}
-              </div>
+                    aria-pressed={active}
+                    aria-label={`${formatDayMonth(dayEvents[0]!.startAt)}: ${dayEvents.map((event) => event.title).join(', ')}`}
+                    onClick={() => onSelect(dayEvents[(picked + 1) % dayEvents.length]!.id)}
+                    className="absolute inset-0 rounded-[9px] sm:hidden"
+                  />
+                  <div className="grid gap-1 max-sm:hidden">
+                    {dayEvents.map((event) => {
+                      const coming = isComing(event, now)
+                      const tone = event.id === selected?.id ? 'bg-paper text-apc-red-deep' : coming ? eventLook(event.eventType).chip : 'bg-soft text-muted'
+                      return (
+                        <button
+                          key={event.id}
+                          type="button"
+                          title={event.title}
+                          aria-pressed={event.id === selected?.id}
+                          onClick={() => onSelect(event.id)}
+                          className={`block w-full rounded-lg px-2 py-1 text-left text-[14px] font-extrabold leading-tight hover:underline ${tone} ${event.status === 'CANCELLED' ? 'line-through' : ''}`}
+                        >
+                          {coming && <span className="block font-bold">{formatTime(event.startAt)}</span>}
+                          <span className="line-clamp-2 [overflow-wrap:anywhere]">{event.title}</span>
+                        </button>
+                      )
+                    })}
+                  </div>
+                </>
+              )}
             </div>
           )
         })}

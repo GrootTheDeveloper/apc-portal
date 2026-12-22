@@ -1,18 +1,16 @@
 import type { ReactNode } from 'react'
 
 import { safeHttpUrl } from '../../../../lib/content'
+import { OTHER_PREFIX, SCALE } from '../../../../lib/questions'
 import type { ApplicationDetail, RecruitmentQuestion } from '../../../recruitment/types'
 
 // Đọc mềm: câu hỏi là JSON theo từng đợt, đợt cũ có thể thiếu trường.
 type Question = Omit<RecruitmentQuestion, 'type'> & { type: string; departmentId?: string | null }
 
-const SCALE = [1, 2, 3, 4, 5]
-const OTHER = 'other:'
-
 /** Id lựa chọn đổi ra nhãn; ý tự gõ lưu dạng `other:<chữ>`. */
 function choiceLabel(question: Question, value: unknown) {
   const text = String(value)
-  return question.options?.find(({ id }) => id === text)?.label ?? (text.startsWith(OTHER) ? `Khác: ${text.slice(OTHER.length)}` : text)
+  return question.options?.find(({ id }) => id === text)?.label ?? (text.startsWith(OTHER_PREFIX) ? `Khác: ${text.slice(OTHER_PREFIX.length)}` : text)
 }
 
 function Answer({ question, value }: { question: Question; value: unknown }): ReactNode {

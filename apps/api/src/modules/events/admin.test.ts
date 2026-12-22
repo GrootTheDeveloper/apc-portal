@@ -1,6 +1,6 @@
 import { randomUUID } from 'node:crypto'
 
-import { afterAll, beforeAll, describe, expect, it } from 'vitest'
+import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest'
 
 import { buildApp } from '../../app.js'
 import { loadConfig } from '../../config.js'
@@ -240,7 +240,7 @@ describe('GET /admin/events', () => {
     }
   })
 
-  it('lọc theo tên, loại, năm học; số theo trạng thái không phụ thuộc trạng thái đang chọn', async () => {
+  it('lọc theo tên, loại, năm học; số trên các mục không phụ thuộc mục đang chọn', async () => {
     const dept = await db.department.create({ data: { name: `Ban lọc ${tag}`, code: `evt4-loc-${tag}` } })
     departmentIds.push(dept.id)
     const add = async (title: string, startAt: string, data: { eventType?: string; status?: 'DRAFT' } = {}) => {
@@ -256,20 +256,20 @@ describe('GET /admin/events', () => {
     const list = async (query: string) => {
       const response = await get('board', `/admin/events?departmentId=${dept.id}&${query}`)
       expect(response.statusCode).toBe(200)
-      const body = response.json() as { items: { id: string }[]; counts: Record<string, number> }
-      return { ids: body.items.map((item) => item.id).sort(), counts: body.counts }
+      const body = response.json() as { items: { id: string }[]; viewCounts: Record<string, number> }
+      return { ids: body.items.map((item) => item.id).sort(), viewCounts: body.viewCounts }
     }
     expect((await list('q=git')).ids).toEqual([before, after].sort())
     expect((await list('type=Training')).ids).toEqual([after])
     expect((await list('year=2023')).ids).toEqual([before])
-    const drafts = await list('year=2024&status=DRAFT')
+    const drafts = await list('year=2024&view=draft')
     expect(drafts.ids).toEqual([draft])
-    expect(drafts.counts).toEqual({ DRAFT: 1, PUBLISHED: 1, CANCELLED: 0, ENDED: 0, ARCHIVED: 0 })
+    expect(drafts.viewCounts).toEqual({ upcoming: 0, draft: 1, done: 1, cancelled: 0, archived: 0 })
 
     // Ban khác: không thấy dòng nào, số đếm cũng không để lộ.
     const other = (await get('manager', `/admin/events?departmentId=${dept.id}`)).json()
     expect(other.items).toEqual([])
-    expect(Object.values(other.counts as Record<string, number>).every((count) => count === 0)).toBe(true)
+    expect(Object.values(other.viewCounts as Record<string, number>).every((count) => count === 0)).toBe(true)
     expect((await get('board', '/admin/events?year=abc')).statusCode).toBe(422)
   })
 
@@ -731,6 +731,43 @@ describe('GET /admin/events?view=', () => {
     expect(ids(await view('draft'))).toEqual([draft.id])
     expect(ids(await view('cancelled'))).toEqual([cancelled.id])
     expect((await get('board', '/admin/events?view=khac')).statusCode).toBe(422)
+  })
+
+  it('tháng 8 vẫn thấy buổi tháng 9: Sắp tới và Nháp gồm mọi năm, mục đã qua lấy năm học này; chọn năm thì lọc đúng năm đó', async () => {
+    const dept = await db.department.create({ data: { name: `Ban giao năm ${tag}`, code: `evt4-giao-${tag}` } })
+    departmentIds.push(dept.id)
+    const make = async (startAt: string, status: 'DRAFT' | 'PUBLISHED' | 'ENDED' | 'CANCELLED') =>
+      (await createEventFixture({ departmentId: dept.id, startAt: new Date(startAt), status })).id
+    const welcome = await make('2027-09-05T01:00:00Z', 'PUBLISHED')
+    const nextDraft = await make('2027-09-20T01:00:00Z', 'DRAFT')
+    const oldDraft = await make('2026-05-10T01:00:00Z', 'DRAFT')
+    const thisYear = await make('2027-03-10T01:00:00Z', 'ENDED')
+    const lastYear = await make('2026-03-10T01:00:00Z', 'ENDED')
+    const lastCancelled = await make('2026-04-10T01:00:00Z', 'CANCELLED')
+
+    // Chỉ giả đồng hồ, không giả bộ đếm giờ mà kết nối database cần.
+    vi.useFakeTimers({ toFake: ['Date'], now: new Date('2027-08-10T03:00:00Z') })
+    try {
+      const list = async (query: string) => {
+        const response = await get('board', `/admin/events?departmentId=${dept.id}&${query}`)
+        expect(response.statusCode).toBe(200)
+        const body = response.json() as { items: { id: string }[]; viewCounts: Record<string, number> }
+        return { ids: body.items.map((item) => item.id), viewCounts: body.viewCounts }
+      }
+      const upcoming = await list('view=upcoming')
+      expect(upcoming.ids).toEqual([welcome])
+      expect(upcoming.viewCounts).toEqual({ upcoming: 1, draft: 2, done: 1, cancelled: 0, archived: 0 })
+      expect((await list('view=draft')).ids.sort()).toEqual([nextDraft, oldDraft].sort())
+      expect((await list('view=done')).ids).toEqual([thisYear])
+
+      const nextYear = await list('view=draft&year=2027')
+      expect(nextYear.ids).toEqual([nextDraft])
+      expect(nextYear.viewCounts).toEqual({ upcoming: 1, draft: 1, done: 0, cancelled: 0, archived: 0 })
+      expect((await list('view=done&year=2025')).ids).toEqual([lastYear])
+      expect((await list('view=cancelled&year=2025')).ids).toEqual([lastCancelled])
+    } finally {
+      vi.useRealTimers()
+    }
   })
 })
 

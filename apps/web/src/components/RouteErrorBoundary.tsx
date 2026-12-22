@@ -3,6 +3,7 @@ import { Link, useRouteError } from 'react-router-dom'
 
 import { Button } from './Button'
 import { buttonClass } from './buttonClass'
+import { AskFanpage } from './FanpageButton'
 import { MascotState } from './MascotState'
 import { PageTitle } from './Seo'
 
@@ -16,12 +17,14 @@ export function RouteErrorBoundary() {
       <PageTitle title="Không mở được trang này" />
       <MascotState
         kind="broken"
+        heading="h1"
         title="Không mở được trang này"
         text="Lỗi này do tụi mình. Bạn tải lại trang giúp tụi mình nhé. Nếu vẫn chưa được, bạn nhắn fanpage kèm đường dẫn đang mở."
         action={
           <div className="flex flex-wrap justify-center gap-3">
             <Button onClick={() => window.location.reload()}>Tải lại trang</Button>
-            <Link to="/" className={buttonClass('outline')}>
+            <AskFanpage />
+            <Link to="/" className={buttonClass('text')}>
               Về trang chủ
             </Link>
           </div>

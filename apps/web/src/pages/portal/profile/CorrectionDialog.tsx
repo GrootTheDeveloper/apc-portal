@@ -36,7 +36,7 @@ export function CorrectionDialog({ onClose }: { onClose: () => void }) {
   }
 
   return (
-    <AdminModal narrow title="Yêu cầu sửa thông tin" onClose={onClose}>
+    <AdminModal small title="Yêu cầu sửa thông tin" onClose={onClose}>
       <form {...errors.form} onSubmit={submit} noValidate>
         <div className="grid gap-3.5 pb-3.5">
           {errors.message && (
@@ -44,6 +44,7 @@ export function CorrectionDialog({ onClose }: { onClose: () => void }) {
               {errors.message}
             </p>
           )}
+          <p className="text-muted">Ban Chủ nhiệm sẽ xác minh rồi sửa giúp bạn, thường trong vài ngày.</p>
           <label className={labelClass}>
             Mục cần sửa
             <select name="target" value={target} onChange={(event) => setTarget(event.target.value)} className={inputClass}>
@@ -61,7 +62,7 @@ export function CorrectionDialog({ onClose }: { onClose: () => void }) {
             <span>
               Ghi chú <span className="text-[14.5px] font-semibold text-muted">(nếu có)</span>
             </span>
-            <textarea name="note" rows={3} maxLength={500} value={note} onChange={(event) => setNote(event.target.value)} className={inputClass} />
+            <textarea name="note" rows={3} maxLength={500} placeholder="Ví dụ: mình nhập nhầm lúc đăng ký" value={note} onChange={(event) => setNote(event.target.value)} className={inputClass} />
           </label>
         </div>
         <div className="admin-actions">

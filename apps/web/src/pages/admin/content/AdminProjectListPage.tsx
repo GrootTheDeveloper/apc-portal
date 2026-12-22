@@ -140,6 +140,7 @@ export function AdminProjectListPage() {
           error={projects.error}
           refreshing={projects.refreshing}
           empty={items.length === 0}
+          filtered={filtered}
           emptyText={filtered ? 'Không có dự án khớp bộ lọc.' : 'Chưa có dự án nào.'}
           onRetry={projects.reload}
         >

@@ -1,13 +1,16 @@
 import { type ReactNode, useEffect, useRef } from 'react'
 import { Link } from 'react-router-dom'
 
-import type { ApiError } from '../lib/api'
+import { type ApiError, isOffline, isUpdating } from '../lib/api'
 import { Button } from './Button'
 import { buttonClass } from './buttonClass'
+import { DeniedState } from './DeniedState'
+import { AskFanpage } from './FanpageButton'
 import { Icon } from './Icon'
 import { MascotState } from './MascotState'
 import { PageTitle } from './Seo'
 import { Skeleton, type SkeletonShape } from './Skeleton'
+import { WaitState } from './WaitState'
 
 type AsyncStateProps = {
   loading: boolean
@@ -23,6 +26,8 @@ type AsyncStateProps = {
   filtered?: boolean
   /** danh sách giữ dữ liệu cũ khi đổi bộ lọc, đổi trang (`keepPrevious`): truyền `refreshing` để làm mờ trong lúc chờ */
   refreshing?: boolean
+  /** chỗ nhúng nhỏ trong form, trong thẻ: mỗi trạng thái chỉ là một dòng chữ */
+  compact?: boolean
   onRetry?: () => void
   children: ReactNode
 }
@@ -35,7 +40,8 @@ type AsyncStateProps = {
  *     {news.data?.items.map(...)}
  *   </AsyncState>
  * Lỗi khi tải lại mà dữ liệu cũ vẫn còn (`error.keptData`) hiện thành một dòng phía trên, không xóa nội dung đang xem.
- * Lỗi 403 hiện màn "không có quyền", 404 (gồm dữ liệu ngoài phạm vi ban, docs/02 §12) hiện "không tìm thấy".
+ * Lỗi 403 hiện màn "không vào được", 404 (gồm dữ liệu ngoài phạm vi ban, docs/02 §12) hiện "không tìm thấy", 429 nói còn phải
+ * chờ bao lâu, 502 tới 504 là máy chủ đang thay bản mới.
  * Rớt mạng thì tự gọi `onRetry` khi máy có mạng lại.
  */
 export function AsyncState({
@@ -48,10 +54,11 @@ export function AsyncState({
   emptyAction,
   filtered = false,
   refreshing,
+  compact = false,
   onRetry,
   children,
 }: AsyncStateProps) {
-  const offline = error?.code === 'network'
+  const offline = isOffline(error)
   const retry = useRef(onRetry)
   useEffect(() => {
     retry.current = onRetry
@@ -63,20 +70,21 @@ export function AsyncState({
     return () => window.removeEventListener('online', handler)
   }, [offline])
 
+  if (compact && (loading || empty || (error && !error.keptData))) return <CompactState loading={loading} error={error} text={emptyText} onRetry={onRetry} />
   if (loading) return <Skeleton shape={skeleton} />
-  if (error?.status === 403 || error?.status === 404) {
-    const forbidden = error.status === 403
-    const title = forbidden ? 'Bạn chưa mở được phần này' : 'Không tìm thấy nội dung này'
+  if (error?.status === 403) return <DeniedState />
+  if (error?.status === 404) {
+    const title = 'Không tìm thấy nội dung này'
     return (
       <>
         <PageTitle title={title} />
         <MascotState
-          kind={forbidden ? 'denied' : 'search'}
+          kind="search"
           title={title}
-          text={forbidden ? 'Tài khoản của bạn chưa có quyền xem nội dung ở đây.' : 'Nội dung có thể đã được gỡ, hoặc tài khoản của bạn chưa xem được.'}
+          text="Nội dung có thể đã được gỡ, hoặc tài khoản của bạn chưa xem được."
           action={
-            <Link className={buttonClass('outline')} to={forbidden ? '/portal' : '/'}>
-              {forbidden ? 'Về Bảng tin' : 'Về trang chủ'}
+            <Link className={buttonClass('outline')} to="/">
+              Về trang chủ
             </Link>
           }
         />
@@ -86,17 +94,18 @@ export function AsyncState({
   if (error && !error.keptData) {
     return (
       <div role="alert">
-        <ErrorState error={error} offline={offline} onRetry={onRetry} />
+        <ErrorState error={error} onRetry={onRetry} />
       </div>
     )
   }
-  const content = empty ? <MascotState kind={filtered ? 'search' : 'empty'} title={emptyText} text={emptyNote} action={emptyAction} /> : children
+  // Câu này là tiêu đề nên không có dấu chấm cuối.
+  const content = empty ? <MascotState kind={filtered ? 'search' : 'empty'} title={emptyText.replace(/\.$/, '')} text={emptyNote} action={emptyAction} /> : children
   return (
     <>
       {error && (
         <div role="alert" className="stale-note">
           <Icon name={offline ? 'wifi_off' : 'error'} className="text-[22px]" />
-          <p>{offline ? 'Mạng đang chập chờn, bạn đang xem bản tải lần trước.' : `Tụi mình chưa tải được bản mới nhất. ${error.message}`}</p>
+          <p>{offline ? 'Mạng đang chập chờn, bạn đang xem bản tải lần trước.' : isUpdating(error) ? 'Tụi mình đang thay bản mới, bạn đang xem bản tải lần trước.' : `Tụi mình chưa tải được bản mới nhất. ${error.message}`}</p>
           {onRetry && (
             <button type="button" onClick={onRetry}>
               Thử lại
@@ -116,38 +125,52 @@ export function AsyncState({
   )
 }
 
-function ErrorState({ error, offline, onRetry }: { error: ApiError; offline: boolean; onRetry?: (() => void) | undefined }) {
-  if (offline) {
+function CompactState({ loading, error, text, onRetry }: { loading: boolean; error: ApiError | undefined; text: string; onRetry?: (() => void) | undefined }) {
+  if (!error || loading)
+    return (
+      <p role="status" className="py-1 text-muted">
+        {loading ? 'Đang tải…' : text}
+      </p>
+    )
+  return (
+    <p role="alert" className="py-1 font-bold text-apc-red-deep">
+      {error.message}{' '}
+      {onRetry && (
+        <button type="button" className="underline" onClick={onRetry}>
+          Thử lại
+        </button>
+      )}
+    </p>
+  )
+}
+
+function ErrorState({ error, onRetry }: { error: ApiError; onRetry?: (() => void) | undefined }) {
+  const retry = (label: string, variant: 'blue' | 'outline' | 'text') =>
+    onRetry && (
+      <Button type="button" variant={variant} onClick={onRetry}>
+        {label}
+      </Button>
+    )
+  if (isOffline(error))
+    return <MascotState kind="offline" title="Rớt mạng rồi" text="Bạn kiểm tra wifi giúp tụi mình nhé. Khi có mạng lại, trang sẽ tự tải tiếp." action={retry('Thử lại ngay', 'blue')} />
+  if (isUpdating(error)) return <MascotState kind="updating" title="Tụi mình đang sửa nhà" text="Vé và đơn của bạn vẫn còn nguyên. Bạn quay lại sau vài phút nhé." action={retry('Thử lại', 'outline')} />
+  if (error.status === 429) return <WaitState seconds={error.retryAfter} text={error.message} action={retry('Thử lại', 'text')} />
+  if (error.status >= 500)
     return (
       <MascotState
-        kind="offline"
-        title="Rớt mạng rồi"
-        text="Bạn kiểm tra wifi giúp tụi mình nhé. Khi có mạng lại, trang sẽ tự tải tiếp."
+        kind="broken"
+        title="Lỗi này do tụi mình"
+        text={
+          // 8 ký tự đầu của mã là đủ để tìm đúng dòng log.
+          `Tụi mình đang sửa. Nếu bạn cần gấp, bạn nhắn fanpage${error.requestId ? ` kèm mã ${error.requestId.slice(0, 8)}` : ''} giúp tụi mình nhé.`
+        }
         action={
-          onRetry && (
-            <Button type="button" variant="blue" onClick={onRetry}>
-              Thử lại ngay
-            </Button>
-          )
+          <div className="flex flex-wrap justify-center gap-2">
+            {retry('Thử lại', 'text')}
+            <AskFanpage />
+          </div>
         }
       />
     )
-  }
-  return (
-    <MascotState
-      kind="broken"
-      title={error.status >= 500 ? 'Lỗi này do tụi mình' : 'Phần này chưa mở được'}
-      text={
-        // 8 ký tự đầu của mã là đủ để tìm đúng dòng log.
-        error.requestId ? `Tụi mình đang sửa. Nếu bạn cần gấp, bạn nhắn fanpage kèm mã ${error.requestId.slice(0, 8)} giúp tụi mình nhé.` : error.message
-      }
-      action={
-        onRetry && (
-          <Button type="button" variant="outline" onClick={onRetry}>
-            Thử lại
-          </Button>
-        )
-      }
-    />
-  )
+  return <MascotState kind="broken" title="Phần này chưa mở được" text={error.message} action={retry('Thử lại', 'outline')} />
 }

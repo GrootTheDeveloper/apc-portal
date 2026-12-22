@@ -9,6 +9,7 @@ export const SEAT_LABELS: Record<SeatState, string> = {
   closed: 'Đã hết hạn giữ chỗ',
   ended: 'Đã xong',
   cancelled: 'Đã hủy',
+  postponed: 'Đang tạm hoãn',
 }
 
 /** "Còn 6 chỗ", hoặc nhãn theo tình trạng. */

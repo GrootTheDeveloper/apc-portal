@@ -7,6 +7,9 @@ import { Icon } from './Icon'
 export function Toaster() {
   const toast = useCurrentToast()
   const box = useRef<HTMLDivElement>(null)
+  const button = useRef<HTMLButtonElement>(null)
+  /** chỗ con trỏ đứng trước khi sang nút phụ, để quay về */
+  const origin = useRef<HTMLElement | null>(null)
   // Đang trỏ chuột hoặc đứng ở nút phụ thì chưa ẩn, để kịp đọc và bấm.
   const [held, setHeld] = useState(false)
 
@@ -20,14 +23,33 @@ export function Toaster() {
 
   useEffect(() => {
     if (!toast || held) return
-    const timer = setTimeout(hideToast, 5000)
+    const timer = setTimeout(hideToast, toast.action ? 10_000 : 5000)
     return () => clearTimeout(timer)
   }, [toast, held])
+
+  // Lời báo nằm cuối trang, Tab tới đó thì đã ẩn mất: phím Tab đầu tiên sau khi có lời báo đi thẳng tới nút phụ.
+  useEffect(() => {
+    if (!toast?.action) return
+    function onKeyDown(event: KeyboardEvent) {
+      if (event.key !== 'Tab' || event.shiftKey || document.querySelector('dialog[open]')) return
+      document.removeEventListener('keydown', onKeyDown)
+      origin.current = document.activeElement as HTMLElement | null
+      event.preventDefault()
+      button.current?.focus()
+    }
+    document.addEventListener('keydown', onKeyDown)
+    return () => document.removeEventListener('keydown', onKeyDown)
+  }, [toast])
 
   return (
     <>
       <p role="status" className="sr-only">
-        {toast && <span key={toast.id}>{toast.text}</span>}
+        {toast && (
+          <span key={toast.id}>
+            {toast.text}
+            {toast.action && `. Bấm Tab để tới nút ${toast.action.label}.`}
+          </span>
+        )}
       </p>
       {toast && (
         <div
@@ -44,10 +66,19 @@ export function Toaster() {
             <b aria-hidden>{toast.text}</b>
             {toast.action && (
               <button
+                ref={button}
                 type="button"
+                onKeyDown={(event) => {
+                  if (event.key !== 'Tab' || !origin.current?.isConnected) return
+                  // Tab: về chỗ cũ rồi để trình duyệt đi tiếp từ đó. Shift Tab: dừng ở chỗ cũ.
+                  if (event.shiftKey) event.preventDefault()
+                  origin.current.focus()
+                }}
                 onClick={() => {
                   setHeld(false)
                   hideToast()
+                  if (origin.current?.isConnected) origin.current.focus()
+                  origin.current = null
                   toast.action?.onClick()
                 }}
               >

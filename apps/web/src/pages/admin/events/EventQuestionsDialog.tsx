@@ -11,12 +11,11 @@ import { useFormErrors } from '../../../hooks/useFormErrors'
 import { useUnsaved } from '../../../hooks/useUnsaved'
 import { api, ApiError } from '../../../lib/api'
 import { formatDate, formatWeekday } from '../../../lib/format'
-import type { RecruitmentQuestion } from '../../recruitment/types'
-import { QuestionOptions } from '../recruitment/QuestionOptions'
 import { type EventFormValues, eventTimes, isContest } from './eventForm'
 import { copyQuestions, isTick, moveQuestion, newEventQuestion, QUESTION_KINDS, questionKind, questionProblems, readyToSave } from './eventQuestions'
 import { lowerFirst } from './eventText'
 import { Optional } from './fields'
+import { QuestionOptions } from './QuestionOptions'
 import type { AdminEvent, AdminEventPage, EventQuestion } from './types'
 
 type Props = {
@@ -246,7 +245,7 @@ function QuestionRow({ question, index, open, errors, onToggle, onDrag, onMove, 
           </label>
           {question.type === 'scale' && <p className="text-[14.5px] text-muted">Mọi người chọn một số từ 1 tới 5.</p>}
           {isTick(question) && <p className="text-[14.5px] text-muted">Chỉ có một lựa chọn thì câu này là một ô tick.</p>}
-          <QuestionOptions question={question as RecruitmentQuestion} index={index} errors={errors} onChange={(options) => onChange({ options })} />
+          <QuestionOptions question={question} index={index} errors={errors} onChange={(options) => onChange({ options })} />
           <label className="flex min-h-11 cursor-pointer items-center gap-2.5 font-bold">
             <input type="checkbox" className="h-5 w-5 accent-apc-blue" checked={!!question.required} onChange={(event) => onChange({ required: event.target.checked })} />
             Bắt buộc trả lời

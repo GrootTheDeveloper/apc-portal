@@ -58,7 +58,7 @@ export const PROJECT_STAGES: Record<ProjectStage, { label: string; className: st
 
 export function safeAvatarSrc(avatarUrl: string | null): string | null {
   if (!avatarUrl) return null
-  if (avatarUrl.startsWith('/api/portal/files/') || avatarUrl.startsWith('/api/public/files/')) {
+  if (/^\/api\/(portal\/files|public\/files|public\/members)\//.test(avatarUrl)) {
     return avatarUrl
   }
   return null

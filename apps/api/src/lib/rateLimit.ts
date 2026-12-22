@@ -13,6 +13,16 @@ export function createBodyEmailRateLimitKey(prefix: string) {
   }
 }
 
+/** Khóa giới hạn theo mã 6 số trong body, tức là theo từng buổi điểm danh. Mã sai dạng thì tính theo địa chỉ nguồn. */
+export function createBodyCodeRateLimitKey(prefix: string) {
+  return (request: FastifyRequest) => {
+    const raw = (request.body as { code?: unknown } | null | undefined)?.code
+    // Bỏ dấu cách như lúc kiểm mã, để "482 917" và "482917" chung một ô đếm.
+    const code = typeof raw === 'string' ? raw.replace(/\s/g, '') : ''
+    return `${prefix}:${/^\d{6}$/.test(code) ? code : request.ip}`
+  }
+}
+
 export type SourceIpLimiterOptions = {
   prefix?: string
   max?: number
@@ -40,7 +50,7 @@ export function createSourceIpLimiter(app: FastifyInstance, options?: SourceIpLi
   return async (request: FastifyRequest) => {
     const result = await limiter(request)
     if (!result.isAllowed && result.isExceeded) {
-      throw rateLimited(message)
+      throw rateLimited(message, result.ttlInSeconds)
     }
   }
 }
@@ -51,6 +61,8 @@ export type LookupAttemptLimiterOptions = {
   windowMs?: number
   message?: string
   extractEmail?: (request: FastifyRequest) => string
+  /** `false`: lượt đúng không xóa ô đếm, dùng khi một người có thể biết sẵn một mã đúng */
+  clearOnSuccess?: boolean
 }
 
 /**
@@ -69,6 +81,7 @@ export function createLookupAttemptLimiter(options: LookupAttemptLimiterOptions)
       const body = request.body && typeof request.body === 'object' ? (request.body as Record<string, unknown>) : {}
       return String(body.email ?? body.applicantEmail ?? '')
     },
+    clearOnSuccess = true,
   } = options
 
   const failureBuckets = new Map<string, { count: number; resetAt: number }>()
@@ -82,7 +95,7 @@ export function createLookupAttemptLimiter(options: LookupAttemptLimiterOptions)
     const now = Date.now()
     const bucket = failureBuckets.get(keyOf(request))
     if (bucket && bucket.resetAt > now && bucket.count >= maxAttempts) {
-      throw rateLimited(message)
+      throw rateLimited(message, (bucket.resetAt - now) / 1000)
     }
   }
 
@@ -110,7 +123,7 @@ export function createLookupAttemptLimiter(options: LookupAttemptLimiterOptions)
     return async (request: FastifyRequest): Promise<T> => {
       try {
         const result = await handler(request)
-        clear(request)
+        if (clearOnSuccess) clear(request)
         return result
       } catch (error) {
         if (error instanceof AppError && error.statusCode === 404) {

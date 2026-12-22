@@ -1,4 +1,5 @@
 import type { Page } from '../../lib/api'
+import type { InterviewQuestion, Question } from '../../lib/questions'
 
 export type RecruitmentDepartment = {
   id: string
@@ -9,21 +10,9 @@ export type RecruitmentDepartment = {
 
 export type RecruitmentRoundStatus = 'DRAFT' | 'OPEN' | 'CLOSED' | 'ARCHIVED'
 
-export type QuestionType = 'short_text' | 'long_text' | 'single_choice' | 'multiple_choice'
+export type RecruitmentQuestion = Question
 
-export type QuestionOption = {
-  id: string
-  label: string
-}
-
-export type RecruitmentQuestion = {
-  id: string
-  type: QuestionType
-  label: string
-  required?: boolean
-  options?: QuestionOption[]
-  hidden?: boolean
-}
+export type InterviewMode = 'IN_PERSON' | 'ONLINE'
 
 export type RecruitmentRound = {
   id: string
@@ -35,14 +24,37 @@ export type RecruitmentRound = {
   status: RecruitmentRoundStatus
   opensAt: string
   closesAt: string
+  /** null là tùy từng bạn */
+  interviewMode: InterviewMode | null
+  allowUndecided: boolean
+  interviewFrom: string | null
+  interviewTo: string | null
+  resultsBy: string | null
+  firstMeetingAt: string | null
   questions: RecruitmentQuestion[]
   departments: RecruitmentDepartment[]
+  /** năm học của đợt */
   clubYear?: number | null
   targetCount?: number | null
+  /** chỉ API quản trị trả */
+  replyDueAt?: string | null
   _count?: { applications: number }
   createdAt: string
   updatedAt: string
 }
+
+/** Đợt tuyển ở khu quản trị (`GET /admin/recruitment/:id`). */
+export type AdminRecruitmentRound = RecruitmentRound & {
+  replyDueAt: string | null
+  interviewQuestions: InterviewQuestion[]
+  _count: { applications: number }
+  /** các trường dưới chỉ Ban Chủ nhiệm nhận được */
+  questionsDraft?: RecruitmentQuestion[] | null
+  previousRound?: { id: string; title: string } | null
+  /** số bạn ghi tên chờ đợt tuyển mà chưa được nhắn */
+  waitingCount?: number
+}
+
 export type ApplicationStatus =
   | 'NEW'
   | 'REVIEWING'
@@ -51,18 +63,6 @@ export type ApplicationStatus =
   | 'ACCEPTED'
   | 'REJECTED'
   | 'WITHDRAWN'
-
-export type LookupApplicationResult = {
-  profileCode: string
-  applicantName: string
-  roundTitle: string
-  roundSlug: string
-  desiredDepartmentName: string
-  status: ApplicationStatus
-  submittedAt: string
-  updatedAt: string
-  canWithdraw: boolean
-}
 
 type Person = { id: string; fullName: string }
 type DepartmentRef = { id: string; name: string; code: string }
@@ -82,7 +82,7 @@ export type ApplicationInterview<Sheet = InterviewSheet> = {
   id: string
   startAt: string
   endAt: string
-  mode: 'IN_PERSON' | 'ONLINE'
+  mode: InterviewMode
   location: string | null
   onlineUrl: string | null
   status: 'SCHEDULED' | 'NO_SHOW'
@@ -91,6 +91,26 @@ export type ApplicationInterview<Sheet = InterviewSheet> = {
   invitedAt: string | null
   updatedAt: string
   assessments: Sheet[]
+}
+
+type InterviewComment = { comment: string | null }
+
+/** Một ca trong tab Phỏng vấn, kèm tin để nhắn bạn ấy và phần trùng lịch. */
+export type InterviewItem = ApplicationInterview<InterviewSheet & InterviewComment> & {
+  application: Pick<ApplicationCore, 'id' | 'applicantName' | 'applicantEmail' | 'phoneNumber' | 'cohort' | 'desiredDepartment' | 'updatedAt'>
+  /** tin hẹn đã điền sẵn; trống khi ca đã qua hoặc thiếu dữ liệu */
+  message: string | null
+  /** trùng người phỏng vấn hoặc trùng chỗ. `with`: id các ca trùng mà người xem thấy được; `freeAt`: lúc cả người lẫn chỗ rảnh */
+  clash: { with: string[]; people: string[]; place: boolean; freeAt: string } | null
+}
+
+export type Interviewer = Person & { avatarUrl: string | null; wholeRound: boolean; departmentIds: string[] }
+
+/** Dữ liệu điền sẵn cho hộp hẹn phỏng vấn. */
+export type InterviewSetup = {
+  items: Interviewer[]
+  invite: { subject: string; body: string; updatedAt: string | null }
+  place: Pick<ApplicationInterview, 'mode' | 'location' | 'onlineUrl'>
 }
 
 type ApplicationCore = {
@@ -112,9 +132,12 @@ type ApplicationCore = {
   decidedAt: string | null
   decidedDepartment: DepartmentRef | null
   resultNotifiedAt: string | null
+  resultNotifiedBy: Person | null
   replyDueAt: string | null
   offerReply: 'JOIN' | 'DECLINE' | null
   offerRepliedAt: string | null
+  /** người ghi hộ; null là bạn ấy tự bấm */
+  offerRepliedBy: Person | null
   convertedUserId: string | null
   submittedAt: string
   updatedAt: string
@@ -146,7 +169,10 @@ export type ApplicationDetail = ApplicationCore & {
     title: string
     slug: string
     questions: RecruitmentQuestion[]
-    interviewQuestions: { id: string; label: string; hidden?: boolean }[]
+    interviewQuestions: InterviewQuestion[]
+    firstMeetingAt: string | null
+    replyDueAt: string | null
+    departments: DepartmentRef[]
   }
   skills: string | null
   experience: string | null
@@ -158,5 +184,5 @@ export type ApplicationDetail = ApplicationCore & {
   convertedUser: (Person & { username: string }) | null
   convertedAt: string | null
   statusHistories: ApplicationStatusHistoryItem[]
-  interviews: ApplicationInterview<InterviewSheet & { answers: Record<string, unknown> | null; comment: string | null }>[]
+  interviews: (ApplicationInterview<InterviewSheet & InterviewComment & { answers: Record<string, unknown> | null }> & { message: string | null })[]
 }

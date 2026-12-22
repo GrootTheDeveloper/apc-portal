@@ -1,12 +1,12 @@
 import { Link } from 'react-router-dom'
 
 import { buttonClass } from '../../../components/buttonClass'
+import { FanpageLink } from '../../../components/FanpageLink'
 import { Icon } from '../../../components/Icon'
 import { Seo } from '../../../components/Seo'
+import { useFanpage } from '../../../hooks/useFanpage'
 import { authLinkClass, authTitleClass } from '../authClass'
 import { AuthScreen } from '../AuthScreen'
-import { FanpageLink } from '../FanpageLink'
-import { useFanpage } from '../useFanpage'
 
 /** Quên mật khẩu: web không tự gửi mật khẩu qua email, CLB xác nhận người rồi cấp mật khẩu tạm. */
 export function ForgotPasswordPage() {

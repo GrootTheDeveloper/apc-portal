@@ -161,7 +161,7 @@ export function AdminDocumentDetailPage() {
       </AsyncState>
 
       {document && current && dialog === 'version' && (
-        <AdminModal narrow title="Đưa bản mới" onClose={() => setDialog(null)}>
+        <AdminModal small title="Đưa bản mới" onClose={() => setDialog(null)}>
           <NewVersionForm
             document={document}
             next={current.versionNumber + 1}
@@ -174,7 +174,7 @@ export function AdminDocumentDetailPage() {
         </AdminModal>
       )}
       {document && dialog === 'edit' && (
-        <AdminModal narrow title="Đổi tên hoặc quyền xem" onClose={() => setDialog(null)}>
+        <AdminModal small title="Đổi tên hoặc quyền xem" onClose={() => setDialog(null)}>
           <EditForm
             document={document}
             onSaved={() => {

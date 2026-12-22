@@ -1,333 +1,238 @@
 import { type FormEvent, useState } from 'react'
 import { Link, useParams } from 'react-router-dom'
 
-import { AdminPanel } from '../../../../components/AdminPanel'
-import { buttonClass } from '../../../../components/buttonClass'
+import { ModalCloseButton } from '../../../../components/AdminModal'
 import { AsyncState } from '../../../../components/AsyncState'
 import { Button } from '../../../../components/Button'
-import { ConfirmDialog, type ConfirmValues } from '../../../../components/ConfirmDialog'
+import { buttonClass } from '../../../../components/buttonClass'
+import { FieldError } from '../../../../components/FieldError'
 import { inputClass, labelClass } from '../../../../components/formClass'
+import { Icon } from '../../../../components/Icon'
+import { PersonAvatar } from '../../../../components/PersonAvatar'
 import { useApi } from '../../../../hooks/useApi'
 import { useAuth } from '../../../../hooks/useAuth'
-import { api, ApiError } from '../../../../lib/api'
+import { useFormErrors } from '../../../../hooks/useFormErrors'
+import { useToast } from '../../../../hooks/useToast'
+import { api } from '../../../../lib/api'
 import { hasRole } from '../../../../lib/auth'
-import { formatDate, formatDateTime, vnParts } from '../../../../lib/format'
-import { fieldErrors } from '../../../../lib/formErrors'
-import { type AccountRoles, type ManagedRole, ROLE_LABEL, ROLE_STATUS_LABEL, type RoleRow } from '../accountTypes'
+import { formatDate } from '../../../../lib/format'
+import { type AccountRoles, bareDepartment, expiryFor, givenName, type RoleHolders, type RoleRow, roleTitle, vnDate } from '../accountTypes'
 
-const ROLES = Object.keys(ROLE_LABEL) as ManagedRole[]
+const DECISION_NOTE = { GRANT: 'nhận quyền kỹ thuật', REVOKE: 'gỡ vai này', EXTEND: 'đổi hạn của vai này' } as const
 
-/** yyyy-mm-dd theo giờ Việt Nam, dùng cho ô chọn ngày. */
-const vnDate = (value: string | Date) => {
-  const { year, month, day } = vnParts(value)
-  return `${year}-${String(month).padStart(2, '0')}-${String(day).padStart(2, '0')}`
-}
-/**
- * Ngày hết hạn gửi lên API: hết ngày đã chọn theo giờ Việt Nam (23:59:59 +07:00), nhưng không muộn hơn
- * `termEndsAt` (RP-03). Chọn đúng ngày kết thúc nhiệm kỳ thì gửi chính `termEndsAt`, API không báo 422.
- */
-const expiryFor = (date: string, termEndsAt: string | null) => {
-  const endOfDay = new Date(`${date}T23:59:59+07:00`)
-  return termEndsAt && endOfDay > new Date(termEndsAt) ? new Date(termEndsAt).toISOString() : endOfDay.toISOString()
+/** Vai trống ra sao nếu gỡ, để người gỡ biết trước. */
+function removalNote(row: RoleRow) {
+  if (row.role === 'DEPARTMENT_MANAGER') return `Nếu gỡ, Ban ${bareDepartment(row.department?.name ?? '')} sẽ tạm thời chưa có trưởng ban.`
+  if (row.role === 'TECH_ADMIN') return 'Yêu cầu này cần một bạn khác đang giữ quyền kỹ thuật duyệt.'
+  return 'Nếu gỡ, bạn ấy bị đăng xuất ngay và không vào được khu quản trị nữa.'
 }
 
-function ErrorList({ messages }: { messages?: string[] | undefined }) {
-  return messages?.map((message) => (
-    <span key={message} className="font-body text-[15px] text-apc-red">
-      {message}
-    </span>
-  ))
-}
+type RoleBoxProps = { row: RoleRow; userId: string; termEndsAt: string | null; editable: boolean; pendingAction?: 'GRANT' | 'REVOKE' | 'EXTEND' | undefined; /** số người đang giữ vai này, khi gỡ thêm một người thì không đủ hai */ shortOf: number | null; onChanged: () => void }
 
-/** Form gán vai trò (BOARD). TECH_ADMIN chỉ tạo quyết định, chờ TECH_ADMIN khác thực hiện. */
-function GrantForm({ data, accountId, onDone }: { data: AccountRoles; accountId: string; onDone: (message: string) => void }) {
-  const [role, setRole] = useState<ManagedRole>('DEPARTMENT_MANAGER')
-  const [departmentId, setDepartmentId] = useState('')
-  const [expiresOn, setExpiresOn] = useState('')
+/** Một vai: hạn, gỡ vai (hỏi lại ngay tại chỗ, kèm lý do), giao cho người khác. */
+function RoleBox({ row, userId, termEndsAt, editable, pendingAction, shortOf, onChanged }: RoleBoxProps) {
+  const toast = useToast()
+  const saved = row.expiresAt ? vnDate(row.expiresAt) : ''
+  const [removing, setRemoving] = useState(false)
+  const [expiresOn, setExpiresOn] = useState(saved)
   const [reason, setReason] = useState('')
   const [pending, setPending] = useState(false)
-  const [error, setError] = useState<{ message: string; fields: Record<string, string[]> } | null>(null)
-  const privileged = role !== 'DEPARTMENT_MANAGER'
+  const errors = useFormErrors()
+  const overdue = !!row.expiresAt && new Date(row.expiresAt) <= new Date()
+  const moved = expiresOn !== saved
+  const grantTo = `/admin/access-control?grant=${row.role}${row.position ? `&at=${row.position}` : row.department ? `&at=${row.department.id}` : ''}`
 
-  async function handleSubmit(event: FormEvent<HTMLFormElement>) {
-    event.preventDefault()
+  async function send(path: 'revoke' | 'expiry', body: object, done: string) {
     setPending(true)
-    setError(null)
     try {
-      const body = {
-        role,
-        reason,
-        ...(privileged ? { expiresAt: expiresOn ? expiryFor(expiresOn, data.termEndsAt) : null } : { departmentId: departmentId || null }),
-      }
-      const result = await api<{ kind: 'role' | 'decision'; status: string }>(`/admin/accounts/${accountId}/roles`, { body })
-      onDone(
-        result.kind === 'decision'
-          ? 'Đã ghi quyết định gán Quản trị viên kỹ thuật. Quyết định có hiệu lực khi một quản trị viên kỹ thuật khác thực hiện ở trang Phân quyền.'
-          : result.status === 'PENDING'
-            ? 'Đã gán vai trò ở trạng thái Chờ kích hoạt: người nhận phải thiết lập xác thực hai bước.'
-            : 'Đã gán vai trò.',
-      )
-      setDepartmentId('')
-      setExpiresOn('')
-      setReason('')
+      const result = await api<{ kind: 'role' | 'decision' }>(`/admin/accounts/${userId}/roles/${row.id}/${path}`, { body })
+      toast(result.kind === 'decision' ? 'Đã gửi yêu cầu, đang chờ người thứ hai duyệt' : done)
+      setRemoving(false)
+      onChanged()
     } catch (caught) {
-      const message = caught instanceof ApiError && caught.status !== 422 ? caught.message : 'Kiểm tra lại các ô được đánh dấu.'
-      setError({ message, fields: fieldErrors(caught) })
+      errors.fail(caught)
     } finally {
       setPending(false)
     }
   }
+  function handleSubmit(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault()
+    if (removing) void send('revoke', { reason }, 'Đã gỡ vai')
+    else void send('expiry', { reason, expiresAt: expiryFor(expiresOn, termEndsAt) }, 'Đã lưu hạn mới')
+  }
 
-  const fields = error?.fields ?? {}
-  return (
-    <AdminPanel>
-    <form onSubmit={handleSubmit} noValidate>
-      <h2 className="admin-h2">Gán vai trò</h2>
-      <div className="admin-body admin-form">
-      <label className={labelClass}>
-        vai trò
-        <select className={inputClass} value={role} onChange={(event) => setRole(event.target.value as ManagedRole)} disabled={pending}>
-          {ROLES.map((value) => (
-            <option key={value} value={value}>
-              {ROLE_LABEL[value]}
-            </option>
-          ))}
-        </select>
-      </label>
-      {privileged ? (
-        <label className={labelClass}>
-          ngày hết hạn
-          <input
-            type="date"
-            className={inputClass}
-            value={expiresOn}
-            min={vnDate(new Date())}
-            {...(data.termEndsAt ? { max: vnDate(data.termEndsAt) } : {})}
-            onChange={(event) => setExpiresOn(event.target.value)}
-            aria-invalid={!!fields.expiresAt}
-            disabled={pending}
-          />
-          <span className="font-body text-[14px] font-normal text-muted">
-            {data.termEndsAt ? `Không muộn hơn ngày kết thúc nhiệm kỳ ${formatDate(data.termEndsAt)}.` : 'Chưa cấu hình ngày kết thúc nhiệm kỳ (trang Thông tin APC).'}
-          </span>
-          <ErrorList messages={fields.expiresAt} />
-        </label>
-      ) : (
-        <label className={labelClass}>
-          ban
-          <select className={inputClass} value={departmentId} onChange={(event) => setDepartmentId(event.target.value)} aria-invalid={!!fields.departmentId} disabled={pending}>
-            <option value="">Chọn ban</option>
-            {data.departments.map((department) => (
-              <option key={department.id} value={department.id}>
-                {department.name}
-              </option>
-            ))}
-          </select>
-          <ErrorList messages={fields.departmentId} />
-        </label>
-      )}
-      <label className={`${labelClass} admin-wide`}>
-        lý do
-        <textarea className={`${inputClass} min-h-20`} value={reason} maxLength={500} onChange={(event) => setReason(event.target.value)} aria-invalid={!!fields.reason} disabled={pending} />
-        <ErrorList messages={fields.reason} />
-      </label>
-      {role === 'TECH_ADMIN' && (
-        <p className="text-[15px] text-muted admin-wide">
-          Gán Quản trị viên kỹ thuật cần hai người: bạn ghi quyết định, một quản trị viên kỹ thuật khác đang hoạt động thực hiện.
-        </p>
-      )}
-      {error && (
-        <p role="alert" className="admin-note admin-note-red admin-wide">
-          {error.message}
-        </p>
-      )}
-      </div>
-      <div className="admin-actions">
-        <Button type="submit" disabled={pending || !reason.trim()}>
-          {pending ? 'Đang lưu…' : role === 'TECH_ADMIN' ? 'Ghi quyết định' : 'Gán vai trò'}
+  const head = (
+    <div className="flex min-h-9 items-center justify-between gap-3">
+      <h2 className="min-w-0 text-[17px] font-extrabold">{roleTitle(row)}</h2>
+      {editable && !removing ? (
+        <Button type="button" variant="outline" disabled={shortOf !== null || !!pendingAction} onClick={() => { setReason(''); errors.reset(); setRemoving(true) }}>
+          Gỡ vai
         </Button>
-      </div>
+      ) : (
+        <span className={overdue ? 'font-extrabold text-apc-red-deep' : 'text-muted'}>{row.expiresAt ? `${overdue ? 'quá hạn từ' : 'tới'} ${formatDate(row.expiresAt)}` : 'không có hạn'}</span>
+      )}
+    </div>
+  )
+  const box = `mt-3 rounded-[14px] border p-4 ${removing ? 'border-apc-red shadow-[inset_0_0_0_1px_#C23B22]' : 'border-[#d5dde8]'}`
+  const waiting = row.status === 'PENDING' && <p className="admin-note mt-2.5 !mb-0">Vai này có hiệu lực khi bạn ấy bật xác minh 2 bước.</p>
+  if (!editable) {
+    return (
+      <section className={box}>
+        {head}
+        {waiting}
+      </section>
+    )
+  }
+
+  return (
+    <form {...errors.form} onSubmit={handleSubmit} noValidate className={box}>
+      {head}
+      {waiting}
+      {errors.message && (
+        <p role="alert" className="admin-note admin-note-red mt-2.5 !mb-0">
+          {errors.message}
+        </p>
+      )}
+      {pendingAction && (
+        <p className="admin-note admin-note-gold mt-2.5 !mb-0">
+          Đang có yêu cầu {DECISION_NOTE[pendingAction]} chờ người thứ hai duyệt. Muốn đổi khác thì bạn{' '}
+          <Link className="underline" to="/admin/access-control">
+            rút yêu cầu đó
+          </Link>{' '}
+          trước nhé.
+        </p>
+      )}
+
+      {removing ? (
+        <>
+          <p className="my-2.5 font-bold text-apc-red-deep">Bạn muốn gỡ vai này không? {removalNote(row)}</p>
+          <label className={labelClass}>
+            Lý do
+            <input name="reason" autoFocus className={inputClass} value={reason} maxLength={500} onChange={(event) => setReason(event.target.value)} aria-invalid={!!errors.fields.reason} disabled={pending} />
+            <FieldError messages={errors.fields.reason} />
+          </label>
+          <div className="mt-3 flex flex-wrap items-center justify-end gap-2">
+            {!reason.trim() && <p className="mr-auto text-muted">Bạn điền lý do để tiếp tục nhé.</p>}
+            <Button type="button" variant="outline" disabled={pending} onClick={() => { errors.reset(); setRemoving(false) }}>
+              Giữ lại
+            </Button>
+            <Button type="submit" variant="danger" disabled={pending || !reason.trim()}>
+              {pending ? 'Đang gửi…' : row.role === 'TECH_ADMIN' ? 'Gửi duyệt gỡ vai' : 'Gỡ vai'}
+            </Button>
+          </div>
+        </>
+      ) : (
+        <>
+          <label className={`${labelClass} mt-2`}>
+            Hết hạn ngày
+            <input
+              type="date"
+              name="expiresAt"
+              className={inputClass}
+              value={expiresOn}
+              min={vnDate(new Date())}
+              {...(termEndsAt ? { max: vnDate(termEndsAt) } : {})}
+              onChange={(event) => {
+                setExpiresOn(event.target.value)
+                if (!reason) setReason('Đổi hạn theo nhiệm kỳ')
+              }}
+              aria-invalid={!!errors.fields.expiresAt}
+              disabled={pending || !!pendingAction}
+            />
+            <FieldError messages={errors.fields.expiresAt} />
+          </label>
+          {moved && (
+            <label className={`${labelClass} mt-2.5`}>
+              Lý do
+              <input name="reason" className={inputClass} value={reason} maxLength={500} onChange={(event) => setReason(event.target.value)} aria-invalid={!!errors.fields.reason} disabled={pending} />
+              <FieldError messages={errors.fields.reason} />
+            </label>
+          )}
+          {shortOf !== null && (
+            <p className="admin-note admin-note-gold mt-3 !mb-0 flex gap-2.5">
+              <Icon name="warning" className="text-[21px]" />
+              <span>
+                Hiện chỉ còn {shortOf} người {row.role === 'BOARD' ? 'trong Ban Chủ nhiệm' : 'giữ quyền kỹ thuật'}, nếu gỡ thêm sẽ bị thiếu. Bạn hãy giao cho người mới trước khi gỡ.
+              </span>
+            </p>
+          )}
+          <div className="mt-3 flex flex-wrap items-center justify-between gap-2">
+            <Link className={buttonClass('text', '!px-0')} to={grantTo}>
+              <Icon name="person_add" className="text-[20px]" />
+              Giao cho người khác
+            </Link>
+            <Button type="submit" variant="blue" className="ml-auto" disabled={pending || !moved || !expiresOn || !!pendingAction}>
+              <Icon name="check" className="text-[20px]" />
+              {pending ? 'Đang lưu…' : row.role === 'TECH_ADMIN' ? 'Gửi duyệt hạn mới' : 'Lưu hạn mới'}
+            </Button>
+          </div>
+        </>
+      )}
     </form>
-    </AdminPanel>
   )
 }
 
-function roleLine(row: RoleRow) {
-  return `${ROLE_LABEL[row.role]}${row.department ? ` — ${row.department.name}` : ''}`
-}
-
-/** PAGE-MGT-MEM-06 — vai trò, phạm vi, ngày hiệu lực/hết hạn, lý do và lịch sử của một tài khoản. */
+/** PAGE-MGT-MEM-06: các vai một bạn đang giữ. BOARD gỡ, đổi hạn, giao cho người khác; TECH_ADMIN chỉ xem phần quyền kỹ thuật. */
 export function AccountRolesPage() {
   const { id = '' } = useParams()
   const { user } = useAuth()
   const board = hasRole(user, 'BOARD')
   const roles = useApi<AccountRoles>(`/admin/accounts/${encodeURIComponent(id)}/roles`)
-  const [done, setDone] = useState<string | null>(null)
-  const [action, setAction] = useState<{ kind: 'revoke' | 'move'; row: RoleRow } | null>(null)
-  const [moveTo, setMoveTo] = useState('')
+  const holders = useApi<RoleHolders>('/admin/access-control/roles')
+  const reload = () => {
+    roles.reload()
+    holders.reload()
+  }
 
   const data = roles.data
   const self = data?.user.id === user?.id
   const current = data?.roles.filter((row) => row.status === 'PENDING' || row.status === 'ACTIVE') ?? []
-  const history = data?.roles.filter((row) => row.status === 'EXPIRED' || row.status === 'REVOKED') ?? []
-  const pendingDecisions = data?.decisions.filter((decision) => decision.status === 'PENDING') ?? []
-
-  async function confirm(values: ConfirmValues) {
-    if (!action) return
-    const base = `/admin/accounts/${id}/roles/${action.row.id}`
-    if (action.kind === 'revoke') {
-      const result = await api<{ kind: string }>(`${base}/revoke`, { body: { reason: values.reason } })
-      setDone(result.kind === 'decision' ? 'Đã ghi quyết định thu hồi. Chờ một quản trị viên kỹ thuật khác thực hiện.' : 'Đã thu hồi vai trò.')
-    } else {
-      await api(`${base}/change-department`, { body: { departmentId: moveTo, reason: values.reason } })
-      setDone('Đã chuyển ban quản lý.')
-    }
-    setAction(null)
-    roles.reload()
+  const pending = data?.decisions.filter((decision) => decision.status === 'PENDING') ?? []
+  /** Gỡ xong phải còn ít nhất hai người khác giữ vai đặc quyền này (RP-06, RP-07). */
+  const shortOf = (row: RoleRow) => {
+    if (row.role === 'DEPARTMENT_MANAGER' || row.status !== 'ACTIVE') return null
+    const holding = (holders.data?.holders ?? []).filter((holder) => holder.role === row.role && holder.status === 'ACTIVE' && holder.accountStatus === 'ACTIVE')
+    return holding.filter((holder) => holder.userId !== id).length < 2 ? holding.length : null
   }
 
   return (
-    <main>
-      <AsyncState loading={roles.loading} error={roles.error} empty={false} onRetry={roles.reload}>
+    <main className="person-box">
+      <AsyncState loading={roles.loading || holders.loading} error={roles.error ?? holders.error} empty={false} skeleton="record" onRetry={reload}>
         {data && (
           <>
-            {done && (
-              <p role="status" className="mb-2 rounded-md bg-apc-blue-pale px-3 py-2 font-bold text-apc-blue-deep">
-                {done}
-              </p>
+            <div className="person-row">
+              <PersonAvatar name={data.user.fullName} src={data.user.avatarUrl} size={52} />
+              <div className="min-w-0 flex-1 leading-tight">
+                <h1 className="admin-title">{data.user.fullName}</h1>
+                <p className="text-muted">{[data.user.department ? `Ban ${bareDepartment(data.user.department.name)}` : 'Chưa có ban', data.user.cohort].filter(Boolean).join(', ')}</p>
+              </div>
+            </div>
+            {self && <p className="admin-note mt-3 !mb-0">Đây là vai của bạn. Bạn nhờ một bạn khác trong Ban Chủ nhiệm khi cần đổi nhé.</p>}
+            {pending.some((decision) => decision.action === 'GRANT') && (
+              <p className="admin-note admin-note-gold mt-3 !mb-0">{givenName(data.user.fullName)} đang chờ người thứ hai duyệt để nhận quyền kỹ thuật.</p>
             )}
-            {self && <p className="mb-2 text-muted">Đây là tài khoản của bạn: không ai tự thay đổi vai trò của chính mình.</p>}
-
-            <AdminPanel
-              filters={
-                <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
-                  <h1 className="admin-title">{data.user.fullName}</h1>
-                  <span className="text-muted">{data.user.username}</span>
-                </div>
-              }
-              actions={
-                <Link className={buttonClass('outline')} relative="path" to="..">
-                  Thông tin tài khoản
-                </Link>
-              }
-            >
-              <h2 className="sr-only">Đang có</h2>
-              {current.length === 0 ? (
-                <p className="admin-body text-muted">Chỉ có vai trò Thành viên.</p>
-              ) : (
-                <ul className="divide-y divide-[#d5dde8]">
-                  {current.map((row) => (
-                    <li key={row.id} className="flex flex-wrap items-center justify-between gap-3 px-3 py-2">
-                      <span className="min-w-0">
-                        <span className="block font-bold">{roleLine(row)}</span>
-                        <span className="block text-[14px] text-muted">
-                          {ROLE_STATUS_LABEL[row.status]} · từ {formatDate(row.startsAt)}
-                          {row.expiresAt ? ` đến ${formatDate(row.expiresAt)}` : ''} · {row.reason}
-                        </span>
-                      </span>
-                      {board && !self && (
-                        <span className="flex flex-wrap gap-2">
-                          {row.role === 'DEPARTMENT_MANAGER' && row.status === 'ACTIVE' && (
-                            <Button variant="outline" onClick={() => {
-                              setMoveTo('') // mở lại hộp "Đổi ban" không giữ lựa chọn cũ
-                              setAction({ kind: 'move', row })
-                            }}>
-                              Đổi ban
-                            </Button>
-                          )}
-                          <Button onClick={() => setAction({ kind: 'revoke', row })}>Thu hồi</Button>
-                        </span>
-                      )}
-                    </li>
-                  ))}
-                </ul>
-              )}
-            </AdminPanel>
-
-            {pendingDecisions.length > 0 && (
-              <section aria-labelledby="pending-decisions" className="admin-panel mt-2">
-                <h2 id="pending-decisions" className="admin-h2">Quyết định đang chờ thực hiện</h2>
-                <ul className="admin-body flex flex-col gap-2">
-                  {pendingDecisions.map((decision) => (
-                    <li key={decision.id} className="rounded-md bg-apc-gold-pale px-3 py-2">
-                      {decision.action === 'GRANT' ? 'Gán' : 'Thu hồi'} {ROLE_LABEL[decision.role]} — {decision.decidedBy?.fullName} quyết định lúc{' '}
-                      {formatDateTime(decision.createdAt)}.{' '}
-                      <Link className="font-bold underline" to="/admin/access-control">
-                        Xem hàng đợi
-                      </Link>
-                    </li>
-                  ))}
-                </ul>
-              </section>
-            )}
-
-            {board && !self && data.user.status === 'ACTIVE' && <GrantForm data={data} accountId={data.user.id} onDone={(message) => { setDone(message); roles.reload() }} />}
-
-            <section aria-labelledby="role-history" className="admin-panel mt-2">
-              <h2 id="role-history" className="admin-h2">Lịch sử</h2>
-              {history.length === 0 ? (
-                <p className="admin-body text-muted">Chưa có vai trò nào hết hạn hoặc bị thu hồi.</p>
-              ) : (
-                <ul className="divide-y divide-[#d5dde8]">
-                  {history.map((row) => (
-                    <li key={row.id} className="px-3 py-2">
-                      <span className="font-bold">{roleLine(row)}</span>
-                      <span className="block text-muted">
-                        {ROLE_STATUS_LABEL[row.status]} · cấp {formatDate(row.startsAt)}
-                        {row.grantedBy ? ` bởi ${row.grantedBy.fullName}` : ''}
-                        {row.revokedAt ? ` · thu hồi ${formatDate(row.revokedAt)}` : ''}
-                        {row.revokedBy ? ` bởi ${row.revokedBy.fullName}` : ''}
-                      </span>
-                      <span className="block text-muted">
-                        Lý do cấp: {row.reason}
-                        {row.revokeReason ? ` · lý do thu hồi: ${row.revokeReason}` : ''}
-                      </span>
-                    </li>
-                  ))}
-                </ul>
-              )}
-            </section>
-
-            <ConfirmDialog
-              open={!!action}
-              title={action?.kind === 'move' ? 'Đổi ban quản lý?' : 'Thu hồi vai trò?'}
-              description={
-                action?.kind === 'move' ? (
-                  <div className="flex flex-col gap-3">
-                    <span>
-                      Phạm vi ban <strong className="text-ink">{action.row.department?.name}</strong> bị thu hồi và ban mới được cấp cùng lúc.
-                    </span>
-                    <label className={labelClass}>
-                      ban mới
-                      <select className={inputClass} value={moveTo} onChange={(event) => setMoveTo(event.target.value)}>
-                        <option value="">Chọn ban</option>
-                        {data.departments
-                          .filter((department) => department.id !== action.row.department?.id)
-                          .map((department) => (
-                            <option key={department.id} value={department.id}>
-                              {department.name}
-                            </option>
-                          ))}
-                      </select>
-                    </label>
-                  </div>
-                ) : (
-                  <>
-                    <strong className="text-ink">{action ? roleLine(action.row) : ''}</strong> của {data.user.fullName}.{' '}
-                    {action?.row.role === 'TECH_ADMIN'
-                      ? 'Thu hồi Quản trị viên kỹ thuật cần một quản trị viên kỹ thuật khác thực hiện.'
-                      : 'Người dùng bị đăng xuất để quyền mới có hiệu lực ngay.'}
-                  </>
-                )
-              }
-              confirmLabel={action?.kind === 'move' ? 'Đổi ban' : 'Thu hồi'}
-              danger={action?.kind === 'revoke'}
-              onConfirm={confirm}
-              onClose={() => setAction(null)}
-            />
+            {current.length === 0 && <p className="mt-3 text-muted">{board ? 'Bạn này chỉ có vai Thành viên.' : 'Bạn này không giữ quyền kỹ thuật.'}</p>}
+            {current.map((row) => (
+              <RoleBox
+                // Hạn đã lưu đổi thì ô ngày lấy lại giá trị mới.
+                key={`${row.id}:${row.expiresAt}`}
+                row={row}
+                userId={data.user.id}
+                termEndsAt={data.termEndsAt}
+                editable={board && !self}
+                pendingAction={pending.find((decision) => decision.userRoleId === row.id)?.action}
+                shortOf={shortOf(row)}
+                onChanged={reload}
+              />
+            ))}
           </>
         )}
       </AsyncState>
+      {(!board || self || current.length === 0) && (
+        <div className="admin-actions">
+          <ModalCloseButton>Đóng</ModalCloseButton>
+        </div>
+      )}
     </main>
   )
 }

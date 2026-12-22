@@ -15,7 +15,8 @@ loadEnvFile({ path: fileURLToPath(new URL('../../../../.env', import.meta.url)),
 try {
   const counts = await runRetentionDryRun()
   console.table({
-    'Hồ sơ không trúng tuyển hoặc đã rút': counts.unsuccessfulApplications,
+    'Hồ sơ dự bị, không trúng tuyển hoặc đã rút': counts.unsuccessfulApplications,
+    'Lời mời nộp đơn hết hạn chưa dùng': counts.unusedInvites,
     'Câu trả lời của hồ sơ được chấp nhận': counts.acceptedApplications,
     'Đăng ký sự kiện của khách': counts.guestRegistrations,
     'Liên hệ của tài khoản ngừng hoạt động': counts.inactiveAccounts,

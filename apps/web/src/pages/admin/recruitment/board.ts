@@ -27,7 +27,7 @@ export function columnOf({ status, decision, offerReply }: Pick<ApplicationListI
   return status === 'INTERVIEW' ? 'interview' : null
 }
 
-const capitalize = (text: string) => text.charAt(0).toUpperCase() + text.slice(1)
+export const capitalize = (text: string) => text.charAt(0).toUpperCase() + text.slice(1)
 
 const plain = (text: string) =>
   text
@@ -82,7 +82,7 @@ const VOTES: readonly { key: InterviewRecommendation; label: string }[] = [
   { key: 'NO', label: 'không nhận' },
 ]
 const NUMBERS = ['không', 'một', 'hai', 'ba', 'bốn', 'năm']
-const inWords = (count: number) => NUMBERS[count] ?? String(count)
+export const inWords = (count: number) => NUMBERS[count] ?? String(count)
 
 export type CardNote = { text: string; tone: 'plain' | 'good' | 'todo' }
 

@@ -1,0 +1,325 @@
+import { randomBytes } from 'node:crypto'
+
+import type { FastifyReply } from 'fastify'
+import { z } from 'zod'
+
+import { db } from '../../db/client.js'
+import type { OfficerPosition, Prisma } from '../../db/generated/client.js'
+import { notFound } from '../../lib/errors.js'
+import { activeRoleWhere } from '../accounts/privileged.js'
+import { consentedSubjects, hasActiveConsent } from '../consent/service.js'
+import { type FilesContext, sendStoredFile } from '../files/service.js'
+import { normalizeStringList } from '../portal/directory.js'
+
+// Những gương mặt khách xem được. Đồng ý được hỏi lại ở mỗi lần gọi, không lưu đệm: tắt là mất ngay (BR-20).
+
+export const byCodeSchema = z.strictObject({ code: z.string().min(1).max(64) })
+
+/** Chưa rời CLB, tài khoản chưa ngừng; gồm cả cựu thành viên. */
+const reachable: Prisma.UserWhereInput = { memberStatus: { not: 'LEFT' }, status: { not: 'INACTIVE' } }
+
+/** Mã chia sẻ ngẫu nhiên, không tuần tự (10 ký tự base64url ~ 60 bit). */
+export const newShareCode = () => randomBytes(8).toString('base64url').slice(0, 10)
+
+/** Sinh mã lần đầu; hai request song song thì chỉ một bên ghi, bên kia đọc lại mã đã có. */
+export async function ensureShareCode(userId: string) {
+  const user = await db.user.findUniqueOrThrow({ where: { id: userId }, select: { shareCode: true } })
+  if (user.shareCode) return user.shareCode
+  await db.user.updateMany({ where: { id: userId, shareCode: null }, data: { shareCode: newShareCode() } })
+  return (await db.user.findUniqueOrThrow({ where: { id: userId }, select: { shareCode: true } })).shareCode!
+}
+
+export const avatarPath = (code: string) => `/api/public/members/${code}/avatar`
+export const alumniPhotoPath = (cardId: string) => `/api/public/members/alumni/${cardId}/photo`
+
+export const POSITION_LABEL: Partial<Record<OfficerPosition, string>> = {
+  CHAIR: 'Chủ nhiệm',
+  VICE_STANDING: 'Phó Chủ nhiệm thường trực',
+  VICE_ACADEMIC: 'Phó Chủ nhiệm chuyên môn',
+}
+const POSITION_ORDER = Object.keys(POSITION_LABEL)
+
+/** Tên ban có nơi lưu "Chuyên môn", có nơi lưu "Ban Chuyên môn". */
+export const departmentTitle = (name: string) => (/^ban /i.test(name) ? name : `Ban ${name}`)
+
+/** Phần của một người cần để ra vai hiện trên thẻ. */
+export const titleSelect = (now: Date) =>
+  ({
+    departmentId: true,
+    department: { select: { name: true } },
+    roles: { where: { role: { in: ['BOARD', 'DEPARTMENT_MANAGER'] }, ...activeRoleWhere(now) }, select: { role: true, position: true, departmentId: true, department: { select: { name: true } } } },
+  }) satisfies Prisma.UserSelect
+
+type Titled = Prisma.UserGetPayload<{ select: ReturnType<typeof titleSelect> }>
+
+/** Vai lấy từ phân quyền: chức danh Ban Chủ nhiệm, hoặc "Trưởng ban". Thành viên thường là null. */
+export function lockedTitle({ roles }: Pick<Titled, 'roles'>): string | null {
+  const board = roles.find((grant) => grant.role === 'BOARD')
+  if (board) return POSITION_LABEL[board.position ?? 'DEPARTMENT_HEAD'] ?? 'Ban Chủ nhiệm'
+  return roles.length > 0 ? 'Trưởng ban' : null
+}
+
+/** Vai viết đủ, dùng khi đứng một mình: "Trưởng ban Truyền thông", "Tiểu ban Nội dung", "Ban Sự kiện". */
+export function memberTitle(user: Titled & { faceCard?: { label: string | null } | null }): string | null {
+  const locked = lockedTitle(user)
+  if (locked === 'Trưởng ban') return `Trưởng ban ${(user.roles[0]!.department?.name ?? '').replace(/^ban /i, '')}`.trim()
+  return locked ?? user.faceCard?.label ?? (user.department ? departmentTitle(user.department.name) : null)
+}
+
+/** Hàng Ban Chủ nhiệm theo chức danh, rồi thứ tự quản trị xếp, rồi trưởng ban trước. */
+export function faceRank(user: Pick<Titled, 'roles'> & { faceCard: { order: number } | null }): [number, number, number] {
+  const board = user.roles.find((grant) => grant.role === 'BOARD')
+  const position = POSITION_ORDER.indexOf(board?.position ?? '')
+  return [
+    !board ? POSITION_ORDER.length + 1 : position < 0 ? POSITION_ORDER.length : position,
+    user.faceCard?.order ?? Number.MAX_SAFE_INTEGER,
+    user.roles.length > 0 ? 0 : 1,
+  ]
+}
+export const compareRank = (a: readonly number[], b: readonly number[]) => a.map((value, index) => value - b[index]!).find((diff) => diff !== 0) ?? 0
+
+/**
+ * Thành viên và cựu thành viên có tài khoản đang đồng ý hiện tên, đã xếp thứ tự. Ảnh cần đồng ý ảnh; khóa, ngành, câu nói,
+ * việc đang làm cần đồng ý hồ sơ. Không bao giờ lấy MSSV, email, số điện thoại.
+ */
+async function consentedMembers(extra: Prisma.UserWhereInput = {}, now = new Date()) {
+  const names = await db.consentRecord.findMany({
+    where: { subjectType: 'USER', purpose: 'PUBLIC_NAME', targetType: null, targetId: null, revokedAt: null },
+    orderBy: [{ grantedAt: 'asc' }, { id: 'asc' }],
+    select: { subjectId: true },
+  })
+  const ids = [...new Set(names.map((row) => row.subjectId))]
+  if (ids.length === 0) return []
+
+  const rows = await db.user.findMany({
+    where: { AND: [reachable, { id: { in: ids } }, extra] },
+    select: {
+      ...titleSelect(now),
+      id: true,
+      fullName: true,
+      memberStatus: true,
+      shareCode: true,
+      avatarUrl: true,
+      cohort: true,
+      major: true,
+      tagline: true,
+      faceCard: { select: { order: true, label: true, link: true } },
+    },
+  })
+  const consentedAt = new Map(ids.map((id, index) => [id, index]))
+  const shown = rows.map((row) => row.id)
+  const [photos, profiles] = await Promise.all([consentedSubjects('PUBLIC_PHOTO', shown), consentedSubjects('PUBLIC_PROFILE', shown)])
+  return Promise.all(
+    rows
+      .map((row) => ({ row, rank: [...faceRank(row), consentedAt.get(row.id)!] }))
+      .sort((a, b) => compareRank(a.rank, b.rank))
+      .map(async ({ row }) => {
+        const shareCode = row.shareCode ?? (await ensureShareCode(row.id))
+        return { ...row, shareCode, photo: row.avatarUrl && photos.has(row.id) ? avatarPath(shareCode) : null, hasProfile: profiles.has(row.id) }
+      }),
+  )
+}
+type Consented = Awaited<ReturnType<typeof consentedMembers>>[number]
+
+/** Phần trong dự án đang làm, thay cho câu nói khi bạn ấy chưa viết gì. */
+async function partsOf(userIds: string[]) {
+  const rows = await db.projectMember.findMany({
+    where: { userId: { in: userIds }, leftAt: null, part: { not: null }, project: { status: 'PUBLISHED', stage: { not: 'DONE' } } },
+    select: { userId: true, part: true, project: { select: { title: true } } },
+    orderBy: [{ project: { publishedAt: 'desc' } }, { projectId: 'asc' }],
+  })
+  // Dòng đầu của mỗi người là dự án mới nhất.
+  return new Map(rows.reverse().map((row) => [row.userId, `${row.part}, ${row.project.title}`]))
+}
+
+const toFace = (row: Consented, work: string | null = null) => ({
+  shareCode: row.shareCode,
+  fullName: row.fullName,
+  title: lockedTitle(row) ?? row.faceCard?.label ?? null,
+  cohort: row.hasProfile ? row.cohort : null,
+  major: row.hasProfile ? row.major : null,
+  quote: row.hasProfile ? row.tagline : null,
+  work: row.hasProfile ? work : null,
+  avatarUrl: row.photo,
+})
+
+const isBoard = (row: Consented) => row.roles.some((grant) => grant.role === 'BOARD')
+const FEATURED_MAX = 5
+
+/** Hàng gương mặt ở trang chủ: Ban Chủ nhiệm đứng đầu. */
+export async function listFeaturedMembers() {
+  const rows = await consentedMembers({ memberStatus: { not: 'ALUMNI' } })
+  return {
+    items: rows.slice(0, FEATURED_MAX).map((row) => {
+      const { work: _work, ...face } = toFace(row)
+      return { ...face, title: memberTitle(row), isBoard: isBoard(row) }
+    }),
+  }
+}
+
+/** Trang Gương mặt: Ban Chủ nhiệm, từng ban, rồi những người đi trước. `memberCount` là số gộp, đếm cả người chưa đồng ý. */
+export async function listPublicPeople() {
+  const [rows, departments, counts, contacts] = await Promise.all([
+    consentedMembers(),
+    db.department.findMany({ where: { status: 'ACTIVE' }, select: { id: true, code: true, name: true, description: true }, orderBy: [{ order: 'asc' }, { name: 'asc' }] }),
+    db.user.groupBy({ by: ['departmentId'], where: { memberStatus: 'ACTIVE' }, _count: true }),
+    consentedContacts(),
+  ])
+  const current = rows.filter((row) => row.memberStatus !== 'ALUMNI')
+  const parts = await partsOf(current.filter((row) => !row.tagline).map((row) => row.id))
+  const face = (row: Consented) => toFace(row, parts.get(row.id))
+  const others = current.filter((row) => !isBoard(row))
+  const known = new Set(departments.map((department) => department.id))
+  const unplaced = others.filter((row) => !row.departmentId || !known.has(row.departmentId))
+
+  return {
+    memberCount: counts.reduce((sum, row) => sum + row._count, 0),
+    board: current.filter(isBoard).map(face),
+    departments: [
+      ...departments.map(({ id, code, name, description }) => ({
+        code,
+        name,
+        description: description ?? '',
+        memberCount: counts.find((row) => row.departmentId === id)?._count ?? 0,
+        items: others.filter((row) => row.departmentId === id).map(face),
+      })),
+      // Đã đồng ý mà chưa vào ban nào thì vẫn phải có mặt.
+      ...(unplaced.length > 0 ? [{ code: 'chua-vao-ban', name: 'Cả nhà APC', description: 'Các bạn chưa vào ban nào.', memberCount: unplaced.length, items: unplaced.map(face) }] : []),
+    ],
+    alumni: [...(await alumniMembers(rows.filter((row) => row.memberStatus === 'ALUMNI'))), ...contacts]
+      .sort((a, b) => a.order - b.order || a.fullName.localeCompare(b.fullName, 'vi'))
+      .map(({ order: _order, ...item }) => item),
+  }
+}
+
+/** Cựu thành viên có tài khoản: đồng ý và ảnh ở tài khoản, chuyện ngày trước và việc bây giờ ở bảng liên hệ. */
+async function alumniMembers(rows: Consented[]) {
+  const contacts = await db.contact.findMany({
+    where: { userId: { in: rows.map((row) => row.id) } },
+    select: { userId: true, pastRole: true, currentJob: true, quote: true },
+  })
+  return rows.map((row) => {
+    const contact = contacts.find((item) => item.userId === row.id)
+    return {
+      ...toAlumnus({
+        fullName: row.fullName,
+        pastRole: row.faceCard?.label ?? contact?.pastRole ?? null,
+        currentJob: contact?.currentJob ?? null,
+        quote: row.tagline ?? contact?.quote ?? null,
+        cohort: row.cohort,
+        major: row.major,
+        link: row.faceCard?.link ?? null,
+      }, row.hasProfile),
+      order: row.faceCard?.order ?? Number.MAX_SAFE_INTEGER,
+      shareCode: row.shareCode as string | null,
+      avatarUrl: row.photo,
+    }
+  })
+}
+
+type AlumnusInfo = Record<'pastRole' | 'currentJob' | 'quote' | 'cohort' | 'major' | 'link', string | null> & { fullName: string }
+
+/** Tên và vai ngày trước đi cùng đồng ý tên; phần còn lại cần đồng ý hồ sơ. */
+const toAlumnus = ({ fullName, pastRole, ...profile }: AlumnusInfo, hasProfile: boolean) => ({
+  fullName,
+  title: pastRole,
+  ...(hasProfile ? profile : { currentJob: null, quote: null, cohort: null, major: null, link: null }),
+})
+
+/** Đồng ý ghi hộ chỉ dùng cho trang Gương mặt, nên có đối tượng riêng và không lan sang trang khác. */
+export const FACES_TARGET = { targetType: 'FACES' } as const
+
+/** Cựu thành viên không có tài khoản, đã trả lời đồng ý khi được hỏi. */
+async function consentedContacts() {
+  const consents = await db.consentRecord.findMany({
+    where: { subjectType: 'CONTACT', ...FACES_TARGET, revokedAt: null, purpose: { in: ['PUBLIC_NAME', 'PUBLIC_PHOTO', 'PUBLIC_PROFILE'] } },
+    select: { subjectId: true, purpose: true },
+  })
+  const has = (id: string, purpose: string) => consents.some((row) => row.subjectId === id && row.purpose === purpose)
+  const rows = await db.contact.findMany({
+    where: {
+      id: { in: consents.filter((row) => row.purpose === 'PUBLIC_NAME').map((row) => row.subjectId) },
+      userId: null,
+      mergedIntoId: null,
+      groups: { has: 'ALUMNI' },
+      faceCard: { isNot: null },
+    },
+    select: { id: true, fullName: true, pastRole: true, currentJob: true, quote: true, cohort: true, major: true, faceCard: { select: { id: true, order: true, label: true, link: true, photoFileId: true } } },
+  })
+  return rows.map(({ id, faceCard, ...contact }) => ({
+    ...toAlumnus({ ...contact, pastRole: faceCard!.label ?? contact.pastRole, link: faceCard!.link }, has(id, 'PUBLIC_PROFILE')),
+    order: faceCard!.order,
+    shareCode: null as string | null,
+    avatarUrl: faceCard!.photoFileId && has(id, 'PUBLIC_PHOTO') ? alumniPhotoPath(faceCard!.id) : null,
+  }))
+}
+
+const PEERS_SHOWN = 3
+
+/** Trang của một người theo mã chia sẻ. Mọi trường hợp không hiện được đều là cùng một 404. */
+export async function getPublicProfile(rawInput: unknown) {
+  const { code } = byCodeSchema.parse(rawInput)
+  const [person] = await consentedMembers({ shareCode: code })
+  if (!person) throw notFound('Không tìm thấy hồ sơ.')
+
+  const alumnus = person.memberStatus === 'ALUMNI'
+  const departmentId = person.departmentId ?? ''
+  const [profile, department, peers, projects] = await Promise.all([
+    person.hasProfile ? db.user.findUniqueOrThrow({ where: { id: person.id }, select: { skills: true } }) : null,
+    alumnus ? null : db.department.findFirst({ where: { id: departmentId, status: 'ACTIVE' }, select: { code: true, name: true, description: true } }),
+    alumnus ? [] : consentedMembers({ departmentId, id: { not: person.id }, memberStatus: { not: 'ALUMNI' } }),
+    person.hasProfile
+      ? db.projectMember.findMany({
+          where: { userId: person.id, project: { status: 'PUBLISHED' } },
+          select: { part: true, doneItems: true, leftAt: true, project: { select: { title: true, slug: true, stage: true, thumbnailUrl: true } } },
+          orderBy: [{ project: { publishedAt: 'desc' } }, { projectId: 'asc' }],
+        })
+      : [],
+  ])
+  const { work: _work, ...face } = toFace(person)
+  const [former] = alumnus ? await alumniMembers([person]) : []
+  return {
+    ...face,
+    title: former ? former.title : memberTitle(person),
+    isAlumnus: alumnus,
+    department: department && { ...department, description: department.description ?? '' },
+    skills: normalizeStringList(profile?.skills),
+    projects: projects.flatMap(({ part, leftAt, project }) => (leftAt || project.stage === 'DONE' ? [] : [{ ...project, part }])),
+    doneItems: projects.flatMap((row) => row.doneItems),
+    peers: peers.slice(0, PEERS_SHOWN).map((row) => {
+      const { work: _unused, quote: _quote, ...peer } = toFace(row)
+      return peer
+    }),
+  }
+}
+
+const imageCache = 'private, no-store'
+
+/** Ảnh công khai theo mã; 404 khi thiếu đồng ý ảnh hoặc tên. */
+export async function publicMemberAvatar(context: FilesContext, reply: FastifyReply, code: string) {
+  const user = await db.user.findFirst({ where: { shareCode: code, ...reachable }, select: { id: true, avatarUrl: true } })
+  const key = (purpose: 'PUBLIC_NAME' | 'PUBLIC_PHOTO') => ({ subjectType: 'USER', subjectId: user?.id ?? '', purpose }) as const
+  if (!user?.avatarUrl || !(await hasActiveConsent(key('PUBLIC_NAME'))) || !(await hasActiveConsent(key('PUBLIC_PHOTO')))) {
+    throw notFound('Không tìm thấy ảnh.')
+  }
+  // avatarUrl lưu dạng `/api/portal/files/<id>`; id tệp là đoạn cuối.
+  const id = user.avatarUrl.split('/').pop() ?? ''
+  return sendStoredFile(context, reply, { id, purpose: 'AVATAR', visibility: 'INTERNAL', scanStatus: 'CLEAN' }, imageCache)
+}
+
+/** Ảnh cựu thành viên không có tài khoản, do Ban Chủ nhiệm tải lên hộ. */
+export async function publicAlumniPhoto(context: FilesContext, reply: FastifyReply, cardId: string) {
+  const card = await db.faceCard.findFirst({
+    where: { id: cardId, photoFileId: { not: null }, contact: { userId: null, mergedIntoId: null, groups: { has: 'ALUMNI' } } },
+    select: { photoFileId: true, contactId: true },
+  })
+  const granted = card
+    ? await db.consentRecord.findMany({
+        where: { subjectType: 'CONTACT', subjectId: card.contactId!, ...FACES_TARGET, revokedAt: null, purpose: { in: ['PUBLIC_NAME', 'PUBLIC_PHOTO'] } },
+        distinct: ['purpose'],
+        select: { purpose: true },
+      })
+    : []
+  if (!card || granted.length < 2) throw notFound('Không tìm thấy ảnh.')
+  return sendStoredFile(context, reply, { id: card.photoFileId!, purpose: 'AVATAR', visibility: 'INTERNAL' }, imageCache)
+}

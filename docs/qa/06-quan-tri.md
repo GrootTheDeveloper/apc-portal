@@ -53,7 +53,7 @@
 | --- | --- | --- |
 | 1 | Đăng nhập bằng tài khoản `member.a` | Đăng nhập thành công vào trang `/portal` |
 | 2 | Kiểm tra thanh điều hướng (Navbar / Sidebar) | Không hiển thị menu hoặc liên kết **Quản trị (/admin)** |
-| 3 | Cố tình gõ trực tiếp URL http://localhost:5173/admin | Màn hình hiển thị "Không có quyền truy cập" (Forbidden) tại chỗ, giữ nguyên URL hoặc chuyển hướng phù hợp |
+| 3 | Cố tình gõ trực tiếp URL http://localhost:5173/admin | Hiện tại chỗ trang "Trang này của Ban Chủ nhiệm, trưởng ban và người phụ trách kỹ thuật", giữ nguyên URL hoặc chuyển hướng phù hợp |
 
 | Ngày chạy | Người chạy | Kết quả | Issue |
 | --- | --- | --- | --- |

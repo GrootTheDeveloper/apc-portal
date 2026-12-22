@@ -31,7 +31,7 @@ export function AdminListShell({ item, children }: { item: MenuItem; children: R
   const [openedAt, setOpenedAt] = useState<number | null>(() => (!isList && navigationType === 'PUSH' ? historyIndex() : null))
   if (isList && openedAt !== null) setOpenedAt(null)
   const close = () => {
-    if (openedAt === null) navigate({ pathname: listPath, search: listLocation.search })
+    if (openedAt === null) navigate({ pathname: listPath, search: listLocation.search }, { state: listLocation.state })
     else navigate(openedAt - 1 - historyIndex())
   }
 

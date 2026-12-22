@@ -8,16 +8,26 @@ export function publicCode(length = 12) {
   return Array.from({ length }, () => CODE_ALPHABET[randomInt(CODE_ALPHABET.length)]).join('')
 }
 
+/** Mã gõ lại từ màn hình hay thư: bỏ dấu cách, dấu gạch, không phân biệt hoa thường. */
+export const cleanCode = (value: string) => value.replace(/[\s-]/g, '').toUpperCase()
+
+/** "7K2F9MXD3HQ8" → "7K2F 9MXD 3HQ8" cho dễ đọc, dễ chép tay. */
+export const formatCode = (code: string) => code.replace(/(.{4})(?=.)/g, '$1 ')
+
+/** Bỏ dấu, chữ thường: "Hội xuân" → "hoi xuan". */
+export const foldVi = (text: string) =>
+  text
+    .normalize('NFD')
+    .replace(/[\u0300-\u036f]/g, '')
+    .replace(/[đĐ]/g, 'd')
+    .toLowerCase()
+
 /**
  * "Workshop Git & GitHub cơ bản" → "workshop-git-github-co-ban".
  * Trùng slug thì service tự thêm hậu tố; không dùng từ dành riêng như `registration-lookup` (docs/04 mục 15).
  */
 export function slugify(text: string) {
-  return text
-    .normalize('NFD')
-    .replace(/[̀-ͯ]/g, '')
-    .replace(/[đĐ]/g, 'd')
-    .toLowerCase()
+  return foldVi(text)
     .replace(/[^a-z0-9]+/g, '-')
     .replace(/^-+|-+$/g, '')
 }

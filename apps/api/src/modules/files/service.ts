@@ -233,7 +233,7 @@ export async function rescanPendingFiles(
  * `?w=` của request chọn bản ảnh nhỏ nhất rộng từ `w` trở lên; tệp không có bản nhỏ thì trả bản chính.
  */
 export async function sendStoredFile(
-  context: FilesContext,
+  context: Pick<FilesContext, 'storage'>,
   reply: FastifyReply,
   where: Prisma.StoredFileWhereInput & { id: string },
   cacheControl: string,

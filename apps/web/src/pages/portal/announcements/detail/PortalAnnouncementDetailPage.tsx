@@ -2,6 +2,7 @@ import { useParams } from 'react-router-dom'
 
 import { AdminPanel } from '../../../../components/AdminPanel'
 import { AsyncState } from '../../../../components/AsyncState'
+import { PostContent } from '../../../../components/PostContent'
 import { Seo } from '../../../../components/Seo'
 import { useApi } from '../../../../hooks/useApi'
 import { formatDate } from '../../../../lib/format'
@@ -40,12 +41,7 @@ export function PortalAnnouncementDetailPage() {
               <div className="admin-body flex flex-col gap-3 leading-relaxed">
                 <p className="font-bold">{item.summary}</p>
                 {thumbnail && <img alt="" width={426} height={240} className="aspect-video w-full max-w-[426px] rounded-md object-contain object-left" {...uploadedImage(thumbnail, '426px')} />}
-                {/* Tách đoạn theo dòng trống; giữ nguyên văn bản, không render HTML (chống XSS). */}
-                {item.content.split('\n\n').map((paragraph, index) => (
-                  <p key={index} className="whitespace-pre-line [overflow-wrap:anywhere]">
-                    {paragraph}
-                  </p>
-                ))}
+                <PostContent content={item.content} />
               </div>
             </AdminPanel>
           </article>

@@ -112,7 +112,7 @@ function toDirectoryMember(row: DirectoryRow, now: Date) {
 }
 
 /** Chữ thường không dấu, để gõ "thiet ke" vẫn ra "Thiết kế". */
-const plain = (text: string) =>
+export const plain = (text: string) =>
   text
     .normalize('NFD')
     .replace(/[\u0300-\u036f]/g, '')

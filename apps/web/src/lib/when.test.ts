@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 
-import { dayLabel, eventLine, timeAndDay, weekdayDate } from './when'
+import { dayLabel, eventLine, formatDay, timeAndDay, weekdayDate } from './when'
 
 // 22/12/2026 là thứ Ba; mọi giờ dưới đây ghi theo UTC.
 const NOW = new Date('2026-12-22T03:00:00Z') // 10:00 giờ Việt Nam
@@ -17,6 +17,7 @@ describe('ngày giờ như lời nói', () => {
     // 17:30Z là 00:30 hôm sau ở Việt Nam.
     expect(dayLabel('2026-12-22T17:30:00Z', NOW)).toBe('sáng mai')
     expect(weekdayDate('2026-12-26T17:30:00Z')).toBe('chủ nhật 27/12')
+    expect(formatDay('2027-01-07T17:30:00Z')).toBe('thứ Sáu 08/01')
   })
 
   it('dòng ngày giờ và nơi của sự kiện', () => {

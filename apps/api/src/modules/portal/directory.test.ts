@@ -207,8 +207,8 @@ beforeAll(async () => {
       },
       {
         userId: memberAId,
-        role: 'TECH_ADMIN',
-        departmentId: null,
+        role: 'DEPARTMENT_MANAGER',
+        departmentId: deptBId,
         status: 'ACTIVE',
         startsAt: new Date(Date.now() - 120_000),
         expiresAt: new Date(Date.now() - 10_000),
@@ -282,7 +282,7 @@ describe('T6: Danh bạ thành viên (/portal/members)', () => {
       expect(roleNames).toContain('MEMBER')
       expect(roleNames).toContain('DEPARTMENT_MANAGER')
       expect(roleNames).not.toContain('BOARD')
-      expect(roleNames).not.toContain('TECH_ADMIN')
+      expect(roleNames.filter((role: string) => role === 'DEPARTMENT_MANAGER')).toHaveLength(1) // vai ở ban B đã hết hạn
 
       // Thành viên LEFT và INACTIVE không xuất hiện trong danh bạ
       const ids = body.items.map((item: { id: string }) => item.id)

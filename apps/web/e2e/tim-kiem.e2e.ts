@@ -18,7 +18,12 @@ const detailCases = [
     title: 'sự kiện',
     href: '/events/d3-search-event',
     apiPath: '**/api/public/events/d3-search-event',
-    detail: { id: 'event-id', ...searchResults.events[0], description: 'Mô tả', departmentName: null, contactPoint: null, registrationOpensAt: null, registrationClosesAt: null, capacity: null, cancelReason: null },
+    detail: {
+      id: 'event-id', ...searchResults.events[0], description: 'Mô tả', departmentName: null, departmentDescription: null, contactPoint: null,
+      registrationOpensAt: null, registrationClosesAt: null, capacity: null, registeredCount: 0, needsSeat: true, isOnline: false, allowGuestRegistration: true,
+      cancelReason: null, isPostponed: false, postponeReason: null, agenda: [], questions: [], partner: null, speaker: null, speakerNote: null,
+      arriveAt: null, bringNote: null, mapUrl: null, recapSlug: null, publicNote: null, summary: null,
+    },
   },
   {
     title: 'dự án',
@@ -29,8 +34,6 @@ const detailCases = [
 ]
 
 for (const { pagePath, resource } of [
-  { pagePath: '/news', resource: 'news' },
-  { pagePath: '/events', resource: 'events' },
   { pagePath: '/projects', resource: 'projects' },
 ]) {
   test(`ô tìm kiếm tại ${pagePath} chuyển từ khóa sang /search`, async ({ page }) => {
@@ -79,7 +82,7 @@ test.describe('Tìm kiếm công khai (D3)', () => {
 
     await page.goto('/search?q=khong-co-ket-qua')
 
-    await expect(page.getByText('Không tìm thấy nội dung phù hợp.')).toBeVisible()
+    await expect(page.getByText('Không tìm thấy nội dung phù hợp')).toBeVisible()
     await page.getByRole('button', { name: 'Xóa từ khóa' }).click()
 
     await expect(page).toHaveURL(/\/search$/)
@@ -97,7 +100,7 @@ test.describe('Tìm kiếm công khai (D3)', () => {
 
     await page.goto('/search?q=tu-khoa-can-giu')
 
-    await expect(page.getByRole('alert')).toContainText('Không thể tải kết quả tìm kiếm.')
+    await expect(page.getByRole('alert')).toContainText('Lỗi này do tụi mình')
     await expect(page).toHaveURL(/\/search\?q=tu-khoa-can-giu$/)
     await expect(page.getByLabel('Từ khóa')).toHaveValue('tu-khoa-can-giu')
     await expect(page.locator('meta[name="robots"]')).toHaveAttribute('content', 'noindex, follow')

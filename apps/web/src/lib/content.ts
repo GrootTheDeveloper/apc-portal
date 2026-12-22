@@ -9,15 +9,21 @@ export type NewsItem = {
   thumbnailUrl: string | null
   category: string
   publishedAt: string | null
+  /** ban viết bài; null là bài của Ban Chủ nhiệm */
+  departmentName?: string | null
+  /** số phút đọc; kết quả tìm kiếm không có */
+  readMinutes?: number
 }
 
 export type NewsDetailItem = NewsItem & {
   content: string
+  /** buổi mà bài kể về */
+  event?: { slug: string; title: string; startAt: string } | null
   metaTitle: string | null
   metaDescription: string | null
 }
 
-export const NEWS_CATEGORIES = ['Chuyên môn', 'Thông báo', 'Chia sẻ'] as const
+export const NEWS_CATEGORIES = ['Tin CLB', 'Chuyên môn', 'Chia sẻ'] as const
 
 export type ProjectItem = {
   id: string
@@ -32,27 +38,28 @@ export type ProjectItem = {
 }
 
 type CategoryStyle = {
-  /** Mảng màu nhạt thay ảnh bìa khi bài chưa có ảnh */
-  field: string
-  /** Chữ chuyên mục */
+  /** nhãn nền nhạt trên thẻ bài */
+  chip: string
+  /** chữ chuyên mục */
   label: string
-  /** Chấm màu (dòng thời gian ở trang chủ) */
+  /** chấm màu (dòng thời gian ở trang chủ) */
   dot: string
-  /** Biểu tượng Material Symbols trên mảng màu */
-  icon: string
 }
 
 // Mỗi chuyên mục một màu logo (class literal để Tailwind JIT nhận diện).
 const CATEGORY_STYLES: Record<string, CategoryStyle> = {
-  'Chuyên môn': { field: 'bg-apc-blue-pale text-apc-blue', label: 'text-apc-blue', dot: 'bg-apc-blue', icon: 'database' },
-  'Thông báo': { field: 'bg-apc-gold-pale text-apc-gold-deep', label: 'text-apc-gold-deep', dot: 'bg-apc-gold', icon: 'campaign' },
-  'Chia sẻ': { field: 'bg-apc-red-pale text-apc-red', label: 'text-apc-red', dot: 'bg-apc-red', icon: 'lightbulb' },
+  'Tin CLB': { chip: 'bg-apc-blue-pale text-[#0B4A94]', label: 'text-apc-blue', dot: 'bg-apc-blue' },
+  'Chuyên môn': { chip: 'bg-apc-gold-pale text-[#6B4700]', label: 'text-apc-gold-deep', dot: 'bg-apc-gold' },
+  'Chia sẻ': { chip: 'bg-apc-red-pale text-apc-red-deep', label: 'text-apc-red', dot: 'bg-apc-red' },
 }
-const FALLBACK_STYLE: CategoryStyle = { field: 'bg-soft text-muted', label: 'text-muted', dot: 'bg-ink', icon: 'article' }
+const FALLBACK_STYLE: CategoryStyle = { chip: 'bg-soft text-muted', label: 'text-muted', dot: 'bg-ink' }
 
 export function newsCategoryStyle(category: string): CategoryStyle {
   return CATEGORY_STYLES[category] ?? FALLBACK_STYLE
 }
+
+/** Ai viết bài này: tên ban, hoặc Ban Chủ nhiệm khi bài không gắn với ban nào. */
+export const newsTeam = ({ departmentName }: { departmentName?: string | null }) => (departmentName ? `Ban ${departmentName.replace(/^Ban\s+/i, '')}` : 'Ban Chủ nhiệm')
 
 /** Chỉ nhận link http(s) từ dữ liệu nhập tay; chặn `javascript:` và scheme lạ. */
 export function safeHttpUrl(url?: string | null): string | undefined {

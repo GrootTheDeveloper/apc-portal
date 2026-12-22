@@ -10,6 +10,7 @@ import { inputClass } from '../../../components/formClass'
 import { Icon } from '../../../components/Icon'
 import { PersonAvatar } from '../../../components/PersonAvatar'
 import { StickyAction } from '../../../components/StickyAction'
+import { Switch } from '../../../components/Switch'
 import { useApi } from '../../../hooks/useApi'
 import { useFormErrors } from '../../../hooks/useFormErrors'
 import { useToast } from '../../../hooks/useToast'
@@ -236,30 +237,15 @@ function Editor({ profile, onReload }: { profile: ProfileData; onReload: () => v
             <input {...field('phoneNumber')} type="tel" inputMode="tel" autoComplete="tel" maxLength={30} />
           </Field>
 
-          <div className="flex items-center gap-3 rounded-xl bg-soft px-3.5 py-3">
-            <div className="min-w-0 flex-1">
-              <p id="show-zalo" className="font-extrabold">
-                Chia sẻ số Zalo với cả CLB
-              </p>
-              <p id="show-zalo-note" className="text-[14.5px] text-muted">
-                Nếu bạn tắt mục này, chỉ Ban Chủ nhiệm mới thấy số của bạn.
-              </p>
-            </div>
-            <button
-              type="button"
-              role="switch"
-              aria-checked={form.showZalo}
-              aria-labelledby="show-zalo"
-              aria-describedby="show-zalo-note"
-              onClick={() => {
-                set({ showZalo: !form.showZalo })
-                errors.edited('phoneNumber')
-              }}
-              className="switch"
-            >
-              <span aria-hidden />
-            </button>
-          </div>
+          <Switch
+            label="Chia sẻ số Zalo với cả CLB"
+            note="Nếu bạn tắt mục này, chỉ Ban Chủ nhiệm mới thấy số của bạn."
+            checked={form.showZalo}
+            onChange={(showZalo) => {
+              set({ showZalo })
+              errors.edited('phoneNumber')
+            }}
+          />
 
           <Extra open={!!errors.fields.contactEmail || !!errors.fields.interestAreas}>
             <Field name="contactEmail" label="Email liên hệ" optional errors={errors.fields.contactEmail}>

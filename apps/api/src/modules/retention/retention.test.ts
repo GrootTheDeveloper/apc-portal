@@ -29,6 +29,8 @@ const YEAR = { expired: new Date('2027-03-14T05:00:00Z'), notYet: new Date('2027
 // Hạn 90 ngày rơi vào 14/03/2028 và 16/03/2028.
 const EMAIL = { expired: new Date('2027-12-15T05:00:00Z'), notYet: new Date('2027-12-17T05:00:00Z') }
 
+const INVITE = { expired: new Date('2028-03-14T05:00:00Z'), notYet: new Date('2028-03-16T05:00:00Z') }
+
 const uid = () => randomUUID()
 
 function createUser(tx: Prisma.TransactionClient, data: Partial<Prisma.UserUncheckedCreateInput> = {}) {
@@ -36,7 +38,7 @@ function createUser(tx: Prisma.TransactionClient, data: Partial<Prisma.UserUnche
   return tx.user.create({ data: { username: id, email: `${id}@test.local`, passwordHash: 'x', fullName: 'Test', ...data } })
 }
 
-async function createApplication(tx: Prisma.TransactionClient, closesAt: Date, status: 'NEW' | 'REJECTED' | 'WITHDRAWN' | 'ACCEPTED') {
+async function createApplication(tx: Prisma.TransactionClient, closesAt: Date, status: 'NEW' | 'WAITLISTED' | 'REJECTED' | 'WITHDRAWN' | 'ACCEPTED') {
   const { id: createdById } = await createUser(tx)
   await tx.recruitmentRound.create({
     data: {
@@ -59,11 +61,23 @@ async function createRegistration(tx: Prisma.TransactionClient, endAt: Date, gue
 const createDelivery = (tx: Prisma.TransactionClient, createdAt: Date) =>
   tx.notificationDelivery.create({ data: { type: 'TEST', recipient: 'a@test.local', refType: 'TEST', refId: uid(), status: 'SENT', createdAt } })
 
+async function createInvite(tx: Prisma.TransactionClient, expiresAt: Date) {
+  const { id: createdById } = await createUser(tx)
+  await tx.recruitmentRound.create({
+    data: {
+      title: 'Test', slug: uid(), description: '', opensAt: expiresAt, closesAt: expiresAt, createdById,
+      invites: { create: { fullName: 'Test', phoneNumber: '0900', tokenHash: uid(), expiresAt, createdById } },
+    },
+  })
+}
+
 type Group = keyof Awaited<ReturnType<typeof findExpired>>
 type Create = (tx: Prisma.TransactionClient, at: Date) => Promise<unknown>
 
 const cases: { name: string; group: Group; dates: typeof YEAR; create: Create }[] = [
   { name: 'hồ sơ không trúng tuyển', group: 'unsuccessfulApplications', dates: YEAR, create: (tx, at) => createApplication(tx, at, 'REJECTED') },
+  { name: 'hồ sơ dự bị không được gọi', group: 'unsuccessfulApplications', dates: YEAR, create: (tx, at) => createApplication(tx, at, 'WAITLISTED') },
+  { name: 'lời mời nộp đơn chưa dùng', group: 'unusedInvites', dates: INVITE, create: createInvite },
   { name: 'hồ sơ đã rút', group: 'unsuccessfulApplications', dates: YEAR, create: (tx, at) => createApplication(tx, at, 'WITHDRAWN') },
   { name: 'hồ sơ được chấp nhận', group: 'acceptedApplications', dates: YEAR, create: (tx, at) => createApplication(tx, at, 'ACCEPTED') },
   { name: 'đăng ký sự kiện của khách', group: 'guestRegistrations', dates: YEAR, create: (tx, at) => createRegistration(tx, at, true) },

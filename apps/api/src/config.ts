@@ -55,6 +55,10 @@ const environmentSchema = z.object({
   CLAMAV_PORT: z.coerce.number().int().positive().default(3310),
   // Dịch vụ thu nhỏ ảnh (apps/media). Trống thì ảnh tải lên được lưu nguyên bản.
   MEDIA_URL: z.union([z.literal(''), z.url()]).default(''),
+  // Tệp mà tác vụ sao lưu ghi tên bản đã xác minh. Trống thì trang Hệ thống báo chưa nối.
+  BACKUP_STATUS_FILE: z.string().default(''),
+  // Bản đang chạy, chỉ người giữ quyền kỹ thuật thấy.
+  IMAGE_TAG: z.string().default(''),
   // Khóa mã hóa secret TOTP và băm mã khôi phục (B3, SEC-16): hex 64 ký tự (32 byte). Giá trị mặc định chỉ dùng
   // local/CI; production dùng khóa này thì API không khởi động (refine bên dưới).
   TOTP_ENCRYPTION_KEY: z
@@ -64,6 +68,8 @@ const environmentSchema = z.object({
   // Ngưỡng chặn dò mã của khách (SEC-05, cùng quy tắc R4): sai email/mã quá N lần trong 15 phút
   // thì chặn 15 phút (429). Nâng số này khi chạy e2e để luồng test không dính 429.
   LOOKUP_MAX_ATTEMPTS: z.coerce.number().int().positive().default(5),
+  // Số lượt nộp đơn, ghi tên chờ nhắc từ một địa chỉ mạng trong 15 phút. Cả phòng Ngày hội dùng chung wifi thì nâng lên.
+  APPLY_MAX_PER_IP: z.coerce.number().int().positive().default(30),
   // RP-06, RP-07: không khóa/ngừng hoạt động/thu hồi làm số BOARD hoặc TECH_ADMIN đang hoạt động dưới 2.
   // Chỉ bật sau khi production phát hành (giai đoạn bootstrap trước đó được ngoại lệ, RP-15). A5, A6.
   ENFORCE_PRIVILEGED_MINIMUM: z.stringbool().default(false),

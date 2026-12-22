@@ -1,0 +1,17 @@
+import type { ReactNode } from 'react'
+
+type MascotScreenProps = { image: string; width: number; height: number; imageClass: string; title: string; text: ReactNode; children?: ReactNode }
+
+/** Màn một cột có linh vật của trang tuyển: chưa mở đợt, đợt đã đóng, đã là thành viên. */
+export function MascotScreen({ image, width, height, imageClass, title, text, children }: MascotScreenProps) {
+  return (
+    <main className="mx-auto w-full max-w-[430px] px-5 pb-16 pt-1 sm:pt-8">
+      <img src={`/assets/mascot/${image}.webp`} alt="" width={width} height={height} className={`mx-auto w-auto ${imageClass}`} />
+      <div className="text-center">
+        <h1 className="mx-auto max-w-[300px] text-balance font-display text-[33px] font-extrabold leading-[1.05]">{title}</h1>
+        <p className="mt-1.5">{text}</p>
+      </div>
+      {children}
+    </main>
+  )
+}

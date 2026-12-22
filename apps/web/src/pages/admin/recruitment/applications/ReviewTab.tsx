@@ -16,6 +16,7 @@ import { api, ApiError } from '../../../../lib/api'
 import { hasRole } from '../../../../lib/auth'
 import { applicationSummary, columnLinkClass, columnOf, type ColumnKey, COLUMNS, dayLabel, departmentLabel, matches } from '../board'
 import { DecisionDialog } from '../DecisionDialog'
+import { roundDialogLink } from '../questions'
 import { RecruitmentHead } from '../RecruitmentHead'
 import { recruitmentPath, type RecruitmentTabProps } from '../recruitmentPath'
 import { ScheduleDialog } from '../ScheduleDialog'
@@ -77,7 +78,8 @@ export function ReviewTab({ round, list, reload }: RecruitmentTabProps) {
   const actions: ActionItem[] = [
     { label: 'Tải danh sách', icon: 'download', onClick: () => void download() },
     ...(withdrawn.length > 0 ? [{ label: `Đơn đã rút (${withdrawn.length})`, icon: 'undo', onClick: () => setDialog('withdrawn') }] : []),
-    ...(isBoard && round.status !== 'OPEN' ? [{ label: 'Mở đợt tuyển mới', icon: 'add', to: '/admin/recruitment/new' }] : []),
+    ...(isBoard ? [{ label: 'Sửa câu hỏi', icon: 'quiz', to: `/admin/recruitment/${round.id}/questions` }] : []),
+    ...(isBoard && round.status !== 'OPEN' ? [{ label: 'Mở đợt tuyển mới', icon: 'add', to: roundDialogLink('new', null, params) }] : []),
   ]
   const menu = <ActionMenu compact label="Việc khác với đợt tuyển" items={actions} />
   const moveProps = { roundId: round.id, applications: chosen, onDone: done, onClose: () => setDialog(null), onReload: reload }
@@ -198,8 +200,17 @@ export function ReviewTab({ round, list, reload }: RecruitmentTabProps) {
       )}
 
       {dialog === 'schedule' && <ScheduleDialog {...moveProps} />}
-      {dialog === 'reject' && <DecisionDialog {...moveProps} decision="REJECT" />}
-      {dialog === 'decide' && <DecisionDialog {...moveProps} />}
+      {(dialog === 'reject' || dialog === 'decide') && (
+        <DecisionDialog
+          round={round}
+          applications={chosen}
+          decision={dialog === 'reject' ? 'REJECT' : undefined}
+          resultsTo={recruitmentPath(params, 'results')}
+          onDone={() => done([])}
+          onClose={() => setDialog(null)}
+          onReload={reload}
+        />
+      )}
       {dialog === 'withdrawn' && (
         <AdminModal narrow title="Đơn đã rút" onClose={() => setDialog(null)}>
           <ul className="divide-y divide-[#d5dde8] px-1">

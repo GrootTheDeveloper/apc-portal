@@ -22,6 +22,7 @@ export function DataRequestInfo({ request, downloadable, admin = false }: { requ
   const rows: [string, string | null][] = [
     ['Loại yêu cầu', TYPE_LABEL[request.type]],
     ['Phạm vi dữ liệu', request.scopes.map((scope) => SCOPE_LABEL[scope]).join(' · ')],
+    ['Link ảnh', request.imageUrl],
     ['Lý do', request.reason],
     ['Gửi lúc', formatDateTime(request.createdAt)],
     ['Bắt đầu xử lý', request.processingAt && formatDateTime(request.processingAt)],

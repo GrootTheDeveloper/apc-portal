@@ -66,5 +66,5 @@ test('quản lý ban chỉ xem kế hoạch, không vào được Các năm', as
   await expect(page.getByLabel('Năm học')).toBeVisible()
   await expect(page.getByRole('button', { name: 'Thêm việc' })).toHaveCount(0)
   await page.goto('/admin/years')
-  await expect(page.getByText('Không có quyền truy cập')).toBeVisible()
+  await expect(page.getByRole('heading', { name: 'Trang này của Ban Chủ nhiệm' })).toBeVisible()
 })

@@ -3,7 +3,7 @@ import { Link, useSearchParams } from 'react-router-dom'
 
 import { useApi } from '../hooks/useApi'
 import type { Page } from '../lib/api'
-import { type AdminDataRequest, type DataRequest, STATUS_LABEL, TYPE_LABEL } from '../lib/dataRequests'
+import { type AdminDataRequest, type DataRequest, requesterName, STATUS_LABEL, TYPE_LABEL } from '../lib/dataRequests'
 import { formatDateTime } from '../lib/format'
 import { AdminPanel } from './AdminPanel'
 import { AsyncState } from './AsyncState'
@@ -105,9 +105,9 @@ export function DataRequestList({ base, emptyText, actions }: Props) {
                 <tr key={item.id}>
                   <td>
                     <Link to={{ pathname: `${base}/${item.id}`, search: params.toString() }}>
-                      {'requester' in item ? (item.requester?.fullName ?? 'Người ngoài CLB') : TYPE_LABEL[item.type]}
+                      {'requester' in item ? requesterName(item) : TYPE_LABEL[item.type]}
                     </Link>
-                    {'requester' in item && item.requester?.studentId && <div className="text-[13px] text-muted">{item.requester.studentId}</div>}
+                    {'requester' in item && <div className="text-[13px] text-muted">{item.requester ? item.requester.studentId : 'Người ngoài CLB'}</div>}
                   </td>
                   {admin && <td>{TYPE_LABEL[item.type]}</td>}
                   <td><DataRequestBadge status={item.status} admin /></td>

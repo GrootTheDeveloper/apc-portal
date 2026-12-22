@@ -13,8 +13,10 @@ import { schoolYearOf, yearLabel } from '../../../lib/clubYear'
 import type { ApplicationList, RecruitmentRound } from '../../recruitment/types'
 import { ReviewTab } from './applications/ReviewTab'
 import { InterviewsTab } from './InterviewsTab'
+import { roundDialogLink } from './questions'
 import { RecruitmentHead } from './RecruitmentHead'
 import { ResultsTab } from './ResultsTab'
+import { RoundDialog } from './RoundDialog'
 
 const EVERY_APPLICATION: ApiOptions = { method: 'POST', body: { pageSize: 200 } }
 
@@ -69,7 +71,7 @@ export function AdminRecruitmentPage() {
             }
             emptyAction={
               canOpenRound && (
-                <Link to="/admin/recruitment/new" className={buttonClass()}>
+                <Link to={roundDialogLink('new', null, params)} className={buttonClass()}>
                   <Icon name="add" className="text-[20px]" />
                   Mở đợt tuyển
                 </Link>
@@ -81,6 +83,7 @@ export function AdminRecruitmentPage() {
           </AsyncState>
         </>
       )}
+      <RoundDialog onChanged={reload} />
     </main>
   )
 }

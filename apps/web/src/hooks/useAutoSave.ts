@@ -1,7 +1,7 @@
-import { useEffect, useRef, useState } from 'react'
+import { useContext, useEffect, useRef, useState } from 'react'
 
-import { ApiError } from '../lib/api'
-import { useUnsaved } from './useUnsaved'
+import { ApiError, isOffline } from '../lib/api'
+import { UnsavedContext, useUnsavedCheck } from './useUnsaved'
 
 export type AutoSave = {
   /** lần lưu gần nhất kể từ khi mở trang */
@@ -16,7 +16,8 @@ export type AutoSave = {
 
 /**
  * Tự lưu nháp của trang soạn: ngừng sửa 1 giây thì lưu, mỗi lúc chỉ một lần gửi, đang gửi mà sửa tiếp thì lưu thêm lần nữa.
- * Người khác vừa sửa (409) thì dừng hẳn, chờ tải lại trang. Rời trang khi chưa kịp lưu thì hộp hỏi có nút Lưu nháp.
+ * Người khác vừa sửa (409) thì dừng hẳn, chờ tải lại trang; mất mạng thì có mạng lại là lưu tiếp. Sai ô (422) thì trang tự gắn
+ * `fieldErrors(save.error)` vào đúng ô. Rời trang khi chưa kịp lưu thì hộp hỏi có nút Lưu nháp.
  *   const save = useAutoSave(form, async (value) => {
  *     const saved = await api<Post>(`/admin/content/posts/${id}`, { method: 'PATCH', body: { ...value, updatedAt: updatedAt.current } })
  *     updatedAt.current = saved.updatedAt
@@ -73,6 +74,20 @@ export function useAutoSave<T>(value: T, save: (value: T) => Promise<unknown>, r
     return () => clearTimeout(timer)
   }, [dirty, key, ready, stale])
 
-  useUnsaved(dirty, ready && !stale ? flush : undefined)
+  // So thẳng với bản vừa lưu, không chờ vẽ lại: `await flush()` rồi chuyển trang ngay thì không bị hỏi.
+  useUnsavedCheck(
+    useContext(UnsavedContext),
+    () => latest.current.key !== savedKey.current,
+    () => (ready && !stale ? flush : undefined),
+  )
+
+  const offline = isOffline(error ?? undefined)
+  useEffect(() => {
+    if (!offline) return
+    const again = () => void flushRef.current().catch(() => {})
+    window.addEventListener('online', again)
+    return () => window.removeEventListener('online', again)
+  }, [offline])
+
   return { savedAt: saved.at, saving, dirty, error, flush }
 }

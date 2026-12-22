@@ -17,6 +17,7 @@ async function openRound(page: Page) {
     opensAt: inDays(-1),
     closesAt: inDays(5),
     questions: [],
+    allowUndecided: true,
     departments: [{ id: 'd1', name: 'Ban Kỹ thuật', code: 'ky-thuat' }],
     createdAt: inDays(-2),
     updatedAt: inDays(-2),
@@ -54,11 +55,11 @@ test('đơn ứng tuyển: bỏ trống thì con trỏ tới ô sai đầu tiên
   const name = page.getByLabel('Họ và tên')
   await page.getByRole('button', { name: /Tiếp tục/ }).click()
   await expect(name).toBeFocused()
-  await expect(name).toHaveAccessibleDescription('Vui lòng nhập họ và tên')
+  await expect(name).toHaveAccessibleDescription('Bạn ghi đủ họ và tên giúp tụi mình nhé.')
 
   await name.fill('Nguyễn Văn Thử')
   await expect(name).not.toHaveAttribute('aria-invalid', 'true')
-  await page.getByRole('link', { name: 'tuyển thành viên', exact: true }).first().click()
+  await page.getByRole('link', { name: 'Về trang chủ' }).click()
   const dialog = page.getByRole('alertdialog', { name: 'Bạn chưa lưu phần này' })
   await dialog.getByRole('button', { name: 'Viết tiếp' }).click()
   await expect(name).toHaveValue('Nguyễn Văn Thử')

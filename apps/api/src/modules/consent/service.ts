@@ -5,7 +5,7 @@ import type { ConsentPurpose, ConsentSubjectType, Prisma } from '../../db/genera
  * Phiên bản chính sách quyền riêng tư hiện hành, lưu kèm mọi lần đồng ý (DATA-07).
  * Đổi nội dung trang /privacy thì tăng ở đây và ở `POLICY_VERSION` trong apps/web/src/pages/privacy/PrivacyPage.tsx.
  */
-export const PRIVACY_POLICY_VERSION = '2026-10'
+export const PRIVACY_POLICY_VERSION = '2026-12'
 
 /** Các mục đích công khai thành viên tự bật/tắt (MEM-12). */
 export const PUBLIC_PURPOSES = ['PUBLIC_NAME', 'PUBLIC_PHOTO', 'PUBLIC_PROFILE'] as const satisfies readonly ConsentPurpose[]
@@ -30,8 +30,10 @@ function sameTarget(key: ConsentKey) {
  *     const app = await tx.membershipApplication.create({ ... })
  *     await recordConsent(tx, { subjectType: 'APPLICATION', subjectId: app.id, purpose: 'RECRUITMENT_PROCESSING' })
  *   })
+ * `asked`: ghi hộ người không có tài khoản để tự bấm, kèm ai hỏi, hỏi ngày nào, qua đâu (MEM-12). Người đó tự bấm thì chỉ
+ * truyền `evidence` là câu đã hiện trên màn.
  */
-export function recordConsent(tx: Prisma.TransactionClient, key: ConsentKey) {
+export function recordConsent(tx: Prisma.TransactionClient, key: ConsentKey, asked?: { askedById?: string; askedAt?: Date; evidence: string }) {
   return tx.consentRecord.create({
     data: {
       subjectType: key.subjectType,
@@ -39,6 +41,7 @@ export function recordConsent(tx: Prisma.TransactionClient, key: ConsentKey) {
       purpose: key.purpose,
       ...sameTarget(key),
       policyVersion: PRIVACY_POLICY_VERSION,
+      ...asked,
     },
   })
 }
@@ -52,10 +55,10 @@ export async function revokeConsent(tx: Prisma.TransactionClient, key: ConsentKe
   return count
 }
 
-/** Thu hồi mọi đồng ý công khai của một thành viên, gồm cả đăng ảnh sự kiện, chung lẫn theo từng đối tượng (B5: ẩn danh hồ sơ). */
-export async function revokeAllPublicConsents(tx: Prisma.TransactionClient, userId: string) {
+/** Thu hồi mọi đồng ý của một thành viên, mọi mục đích, chung lẫn theo từng đối tượng (B5: ẩn danh hồ sơ). */
+export async function revokeAllConsents(tx: Prisma.TransactionClient, userId: string) {
   const { count } = await tx.consentRecord.updateMany({
-    where: { subjectType: 'USER', subjectId: userId, purpose: { in: [...PUBLIC_PURPOSES, 'EVENT_MEDIA'] }, revokedAt: null },
+    where: { subjectType: 'USER', subjectId: userId, revokedAt: null },
     data: { revokedAt: new Date() },
   })
   return count

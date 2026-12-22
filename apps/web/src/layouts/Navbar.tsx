@@ -1,9 +1,10 @@
 import { useEffect, useRef, useState } from 'react'
-import { Link, NavLink } from 'react-router-dom'
+import { Link, NavLink, useLocation } from 'react-router-dom'
 
 import { buttonClass } from '../components/buttonClass'
 import { Icon } from '../components/Icon'
 import { useAuth } from '../hooks/useAuth'
+import { useMediaMatch } from '../hooks/useMediaMatch'
 import { useNavScroll } from '../hooks/useNavScroll'
 import { applyPath, type OpenRound, timeLeft } from './siteData'
 import { SiteSearch } from './SiteSearch'
@@ -37,9 +38,13 @@ function AccountButton({ className = '', onNavigate }: { className?: string; onN
 
 export function Navbar({ round, fanpage }: { round: OpenRound; fanpage: string | undefined }) {
   const { scrolled, down } = useNavScroll()
-  const [menuOpen, setMenuOpen] = useState(false)
+  const { key } = useLocation()
+  // Nhớ menu mở ở trang nào: sang trang khác bằng cách nào (kể cả nút Lùi) thì cũng tự đóng.
+  const [openedAt, setOpenedAt] = useState<string | null>(null)
+  const menuOpen = openedAt === key
   const toggle = useRef<HTMLButtonElement>(null)
-  const closeMenu = () => setMenuOpen(false)
+  const closeMenu = () => setOpenedAt(null)
+  useMediaMatch('(min-width: 1280px)', closeMenu)
 
   // Menu phủ kín màn: khóa cuộn trang phía sau, Esc thì đóng và trả tiêu điểm về nút Menu.
   useEffect(() => {
@@ -48,7 +53,7 @@ export function Navbar({ round, fanpage }: { round: OpenRound; fanpage: string |
     document.body.style.overflow = 'hidden'
     const onKeyDown = (event: KeyboardEvent) => {
       if (event.key !== 'Escape') return
-      setMenuOpen(false)
+      setOpenedAt(null)
       toggle.current?.focus()
     }
     window.addEventListener('keydown', onKeyDown)
@@ -102,7 +107,7 @@ export function Navbar({ round, fanpage }: { round: OpenRound; fanpage: string |
           className="-mr-1.5 inline-flex min-h-11 items-center gap-2 px-1.5 text-[15.5px] font-extrabold text-apc-blue xl:hidden"
           aria-expanded={menuOpen}
           aria-controls="mobile-menu"
-          onClick={() => setMenuOpen((open) => !open)}
+          onClick={() => setOpenedAt(menuOpen ? null : key)}
         >
           <Icon name={menuOpen ? 'close' : 'menu'} className="text-[20px]" />
           {menuOpen ? 'Đóng' : 'Menu'}

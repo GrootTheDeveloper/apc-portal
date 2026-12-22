@@ -1,6 +1,6 @@
 import { expect, it, vi } from 'vitest'
 
-import { api, ApiError, endsSession, writeCount } from './api'
+import { api, ApiError, endsSession, isOffline, isUpdating, writeCount } from './api'
 
 it('signs the user out only on 401, not on network errors or 502/503 while the server restarts', () => {
   expect(endsSession(new ApiError(401, 'unauthenticated', 'Hết phiên'))).toBe(true)
@@ -31,10 +31,27 @@ it('counts only real writes: a search finishing while someone types must not mar
   const before = writeCount()
   await api('/admin/members')
   await api('/admin/events/1/registrations/search', { body: {} })
-  await api('/public/applications/lookup', { body: {} })
+  await api('/public/lookup', { body: {} })
   await api('/portal/files', { body: new FormData() })
   expect(writeCount()).toBe(before)
   await api('/admin/members/1', { method: 'PATCH', body: {} })
   expect(writeCount()).toBe(before + 1)
+  vi.unstubAllGlobals()
+})
+
+it('phân biệt máy mất mạng với máy chủ đang thay bản mới; 429 đọc được số giây phải chờ', async () => {
+  const fail = async (reply: () => Promise<Response>) => {
+    vi.stubGlobal('fetch', reply)
+    return (await api('/public/news').catch((error: unknown) => error)) as ApiError
+  }
+  const offline = await fail(() => Promise.reject(new TypeError('Failed to fetch')))
+  expect([isOffline(offline), isUpdating(offline)]).toEqual([true, false])
+  for (const status of [502, 503, 504]) {
+    const updating = await fail(async () => new Response('<html>', { status }))
+    expect([isOffline(updating), isUpdating(updating)]).toEqual([false, true])
+  }
+  const broken = await fail(async () => Response.json({ error: 'internal', message: 'x' }, { status: 500 }))
+  expect([isOffline(broken), isUpdating(broken)]).toEqual([false, false])
+  expect((await fail(async () => Response.json({ error: 'rate_limited', message: 'x', retryAfter: 870 }, { status: 429 }))).retryAfter).toBe(870)
   vi.unstubAllGlobals()
 })

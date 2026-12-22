@@ -88,7 +88,7 @@ async function seedPost(opts: {
       slug: `ann-${suffix}-${tag}`,
       summary: 'Tóm tắt thông báo',
       content: 'Nội dung thông báo.',
-      category: 'Thông báo',
+      category: 'Tin CLB',
       status: opts.status,
       scope: 'INTERNAL',
       audience: opts.audience ?? 'ALL',

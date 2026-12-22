@@ -15,6 +15,7 @@ import {
   listMyDataRequests,
   processDataRequest,
 } from './dataRequests.service.js'
+import { exportMyData } from './selfExport.js'
 
 type IdParams = { Params: { id: string } }
 
@@ -41,6 +42,13 @@ export function privacyRoutes(context: ExportsContext) {
     app.put<IdParams>('/admin/members/:id/consents', { preHandler: MEMBER_IN_SCOPE }, async () => {
       throw forbidden('Chỉ thành viên được tự bật hoặc tắt đồng ý công khai của mình.')
     })
+
+    // Mật khẩu nằm trong body nên là POST; số lần trong ngày đếm theo nhật ký, xem selfExport.ts.
+    app.post(
+      '/portal/me/data-export',
+      { preHandler: requireAuth, config: { rateLimit: { max: 10, timeWindow: '1 minute' } } },
+      async (request, reply) => reply.header('Cache-Control', 'no-store').send(await exportMyData(request)),
+    )
 
     app.get('/portal/data-requests', { preHandler: requireAuth }, async (request) =>
       listMyDataRequests(currentUser(request).id, request.query),

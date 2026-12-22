@@ -393,7 +393,7 @@ describe('T4 - API GET /public/home & QĐ-4, BR-11', () => {
         slug: `post-a-${tag}`,
         summary: 'Tóm tắt bài A',
         content: 'Nội dung bài A',
-        category: 'Thông báo',
+        category: 'Tin CLB',
         status: 'PUBLISHED',
         scope: 'PUBLIC',
         authorId: users.board.id,

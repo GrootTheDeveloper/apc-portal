@@ -4,17 +4,20 @@ import { expect, type Page, test } from '@playwright/test'
 import { loginAsAdmin } from './helpers.js'
 
 // Trang /admin/ui chỉ có ở bản phát triển. Cả tệp đăng nhập `board` một lần vì mã 2 lớp không dùng lại được.
-test.skip(!!process.env.E2E_BASE_URL, 'Bản staging không có trang xem thử')
 test.describe.configure({ mode: 'serial' })
 
 let page: Page
+let available = false
 test.beforeAll(async ({ browser, baseURL }) => {
   test.setTimeout(180_000)
   const context = await browser.newContext({ baseURL, permissions: ['clipboard-read', 'clipboard-write'] })
   page = await context.newPage()
   await loginAsAdmin(page, 'board')
+  await page.goto('/admin/ui')
+  available = await page.getByRole('heading', { name: 'Khối dùng chung' }).waitFor({ state: 'attached', timeout: 15_000 }).then(() => true, () => false)
 })
 test.beforeEach(async () => {
+  test.skip(!available, 'Bản build không có trang xem thử')
   await page.setViewportSize({ width: 1280, height: 800 })
   await page.goto('/admin/ui')
 })
@@ -72,6 +75,34 @@ test('lời báo có nút phụ, tự ẩn sau 5 giây', async () => {
   await expect(toast).toHaveCount(0, { timeout: 7000 })
 })
 
+test('lời báo có nút phụ: phím Tab tới thẳng nút, Shift Tab về chỗ cũ, trình đọc màn hình biết có nút', async () => {
+  const source = page.getByRole('button', { name: 'Cất bài' })
+  await source.press('Enter')
+  await expect(page.getByRole('status').filter({ hasText: 'Bấm Tab để tới nút Hoàn tác' })).toBeAttached()
+  await page.keyboard.press('Tab')
+  await expect(page.getByRole('button', { name: 'Hoàn tác' })).toBeFocused()
+  await page.keyboard.press('Shift+Tab')
+  await expect(source).toBeFocused()
+  await source.press('Enter')
+  await page.keyboard.press('Tab')
+  await page.keyboard.press('Enter')
+  await expect(page.locator('.toast')).toContainText('Đã lấy lại bài viết')
+  await expect(source).toBeFocused()
+})
+
+test('đang gửi thì Esc không đóng hộp xác nhận, xong mới tự đóng', async () => {
+  await page.getByRole('button', { name: 'Hủy buổi' }).first().click()
+  const dialog = page.getByRole('alertdialog', { name: 'Hủy buổi Workshop Git?' })
+  await dialog.getByLabel('Lý do').fill('Phòng bị trùng lịch')
+  await dialog.getByRole('button', { name: 'Hủy và báo 28 bạn' }).click()
+  await expect(dialog.getByRole('button', { name: 'Đang xử lý…' })).toBeVisible()
+  await page.keyboard.press('Escape')
+  await page.keyboard.press('Escape')
+  await expect(dialog.getByRole('button', { name: 'Đang xử lý…' })).toBeVisible()
+  await expect(dialog).toBeHidden()
+  await expect(page.locator('.toast')).toContainText('Đã hủy buổi')
+})
+
 test('chép tin đã sửa; Nhắn Zalo chép tin rồi mở khung chat', async () => {
   const text = page.getByLabel('Tin cho nhóm Zalo')
   await text.fill('Tin đã sửa')
@@ -94,7 +125,8 @@ test('không chép được thì chỉ cách chép tay, không báo nhầm là �
   await expect(page.getByLabel('Tin cho nhóm Zalo')).toBeFocused()
 })
 
-test('tự lưu: đưa lên web luôn gồm chữ vừa gõ; lưu hỏng có Thử lại; trùng thì dừng', async () => {
+test('tự lưu: đưa lên web luôn gồm chữ vừa gõ; lưu hỏng thì nói vì sao; trùng thì dừng', async () => {
+  await page.goto('/admin/ui?tab=compose')
   const text = page.getByLabel('Câu mở đầu')
   await text.fill('Bản mới')
   await expect(page.getByText(/Đã lưu \d\d:\d\d$/)).toBeVisible()
@@ -109,7 +141,7 @@ test('tự lưu: đưa lên web luôn gồm chữ vừa gõ; lưu hỏng có Th�
 
   await text.fill('có lỗi')
   const alert = page.getByRole('alert')
-  await expect(alert.filter({ hasText: 'Chưa lưu được.' })).toBeVisible()
+  await expect(alert.filter({ hasText: 'Chưa lưu được. Lưu hỏng' }).getByRole('button', { name: 'Thử lại' })).toBeVisible()
   await text.fill('hết hỏng')
   await expect(page.getByText(/Đã lưu \d\d:\d\d$/)).toBeVisible()
   await text.fill('bị trùng')
@@ -117,14 +149,29 @@ test('tự lưu: đưa lên web luôn gồm chữ vừa gõ; lưu hỏng có Th�
   await text.fill('hết hỏng')
 })
 
+test('gõ rồi trả về chữ cũ khi lần tự lưu đang gửi dở: bản đưa lên là bản đang thấy', async () => {
+  await page.goto('/admin/ui?tab=compose')
+  const text = page.getByLabel('Câu mở đầu')
+  const original = await text.inputValue()
+  await text.fill('Bản gửi chậm đã bỏ')
+  await expect(page.getByText('Đang lưu…')).toBeVisible()
+  await text.fill(original)
+  await page.getByRole('button', { name: 'Đưa lên web' }).click()
+  await page.getByRole('dialog', { name: 'Đưa lên web' }).getByRole('button', { name: 'Đưa lên web' }).click()
+  await expect(page.getByText(`Bản trên web: ${original}`)).toBeVisible()
+})
+
 test('rời trang khi chưa kịp lưu: có nút Lưu nháp, lưu xong mới đi', async () => {
+  await page.goto('/admin/ui?tab=compose')
   // Bấm ngay sau khi gõ, trước khi hết 1 giây chờ tự lưu.
-  const events = page.locator('#area-menu').getByRole('link', { name: 'Sự kiện' })
+  const events = page.getByRole('navigation', { name: 'Menu quản trị' }).getByRole('link', { name: 'Sự kiện' })
   await page.getByLabel('Câu mở đầu').fill('Đang viết dở')
   await events.click()
   const leave = page.getByRole('dialog', { name: 'Bạn chưa lưu bài này' })
   await leave.getByRole('button', { name: 'Viết tiếp' }).click()
-  await expect(page).toHaveURL(/\/admin\/ui$/)
+  await expect(page).toHaveURL(/\/admin\/ui\?tab=compose$/)
+  // Chờ lượt tự lưu đang chạy xong, nếu không nó lưu luôn chữ sắp gõ và chẳng còn gì để hỏi.
+  await expect(page.getByText(/Đã lưu \d\d:\d\d$/)).toBeVisible()
 
   await page.getByLabel('Câu mở đầu').fill('Đang viết dở nữa')
   await events.click()
@@ -161,6 +208,26 @@ test('dán ảnh vào trang là tải lên', async () => {
   await expect(page.getByText('Đã tải lên dan.png')).toBeVisible()
 })
 
+test('dán bảng chép từ Excel (có cả chữ lẫn ảnh chụp) vào ô chữ: chữ vào ô, không tải ảnh nào lên', async () => {
+  const uploads: string[] = []
+  page.on('request', (request) => request.url().includes('/portal/files') && uploads.push(request.url()))
+  await page.evaluate(async () => {
+    const canvas = Object.assign(document.createElement('canvas'), { width: 40, height: 30 })
+    const image = await new Promise<Blob>((resolve) => canvas.toBlob((value) => resolve(value!), 'image/png'))
+    await navigator.clipboard.write([new ClipboardItem({ 'text/plain': new Blob(['Hồ Gia Long\t20220150'], { type: 'text/plain' }), 'image/png': image })])
+  })
+  const text = page.getByLabel('Tin cho nhóm Zalo')
+  await text.fill('')
+  await text.press('ControlOrMeta+v')
+  await expect(text).toHaveValue('Hồ Gia Long\t20220150')
+  // Dán khi con trỏ ở ngoài ô chữ cũng không lấy ảnh chụp đó.
+  await page.getByRole('button', { name: 'Cất bài' }).focus()
+  await page.keyboard.press('ControlOrMeta+v')
+  await page.waitForTimeout(300)
+  expect(uploads).toEqual([])
+  await expect(page.getByText('Đang tải lên')).toHaveCount(0)
+})
+
 test('điện thoại: nút chính dính đáy, có dòng được chọn thì thanh việc thay chỗ, hộp thoại phủ kín màn', async () => {
   await page.setViewportSize({ width: 390, height: 844 })
   const bottom = async (locator: ReturnType<Page['locator']>) => {
@@ -178,5 +245,10 @@ test('điện thoại: nút chính dính đáy, có dòng được chọn thì t
   expect(await modal.boundingBox()).toEqual({ x: 0, y: 0, width: 390, height: 844 })
   expect(Math.round(await bottom(modal.locator('.admin-actions')))).toBeGreaterThan(830)
   await modal.getByRole('button', { name: 'Đóng' }).click()
+  expect(await page.evaluate('document.documentElement.scrollWidth <= window.innerWidth')).toBe(true)
+
+  // Trang soạn: nút đưa lên web luôn trong tầm tay.
+  await page.goto('/admin/ui?tab=compose')
+  await expect.poll(() => bottom(page.locator('.publish-bar'))).toBe(844)
   expect(await page.evaluate('document.documentElement.scrollWidth <= window.innerWidth')).toBe(true)
 })

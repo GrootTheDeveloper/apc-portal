@@ -75,7 +75,7 @@ async function findTasks(user: AuthUser) {
 }
 
 /** Người giữ chỗ đã dặn không lên ảnh, và thành viên chưa đồng ý (chưa trả lời cũng là không). */
-async function findNoPhoto(eventIds: string[]) {
+export async function findNoPhoto(eventIds: string[]) {
   if (eventIds.length === 0) return []
   const rows = await db.eventRegistration.findMany({
     where: { eventId: { in: eventIds }, status: 'REGISTERED', OR: [{ noPhoto: true }, { userId: { not: null } }] },

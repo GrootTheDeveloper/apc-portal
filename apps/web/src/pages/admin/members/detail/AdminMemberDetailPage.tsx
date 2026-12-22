@@ -1,20 +1,19 @@
-import { type FormEvent, useState } from 'react'
+import { useState } from 'react'
 import { Link, useParams, useSearchParams } from 'react-router-dom'
 
 import { AdminModal } from '../../../../components/AdminModal'
 import { ROLE_STATUS_LABEL, type RoleStatus } from '../../accounts/accountTypes'
+import { AccountAction } from '../../accounts/shared'
 import { AsyncState } from '../../../../components/AsyncState'
 import { Button } from '../../../../components/Button'
 import { ConfirmDialog } from '../../../../components/ConfirmDialog'
-import { FieldError } from '../../../../components/FieldError'
-import { inputClass, labelClass } from '../../../../components/formClass'
 import { Icon } from '../../../../components/Icon'
 import { PersonAvatar } from '../../../../components/PersonAvatar'
 import { RecordBar, RecordFrame, RecordHead, RecordRow, RecordSection, RecordTimeline } from '../../../../components/Record'
 import { PageTitle } from '../../../../components/Seo'
 import { useApi } from '../../../../hooks/useApi'
 import { useAuth } from '../../../../hooks/useAuth'
-import { useFormErrors } from '../../../../hooks/useFormErrors'
+import { useToast } from '../../../../hooks/useToast'
 import { api, type Page } from '../../../../lib/api'
 import { hasRole } from '../../../../lib/auth'
 import { type ConsentPurpose, PURPOSE_LABEL } from '../../../../lib/dataRequests'
@@ -31,263 +30,35 @@ import {
   type MemberStatus,
   ROLE_LABEL,
 } from '../members.types'
-
-
-function MemberEditForm({
-  detail,
-  departments,
-  onSaved,
-}: {
-  detail: MemberDetail
-  departments: { id: string; name: string }[]
-  onSaved: () => void
-}) {
-  const [formDraft, setFormDraft] = useState({
-    studentId: detail.profile.studentId ?? '',
-    email: detail.profile.email,
-    departmentId: detail.organization.department?.id ?? '',
-    memberStatus: detail.organization.memberStatus,
-    reason: '',
-  })
-
-  const [pending, setPending] = useState(false)
-  const errors = useFormErrors()
-  const [confirmLeftOpen, setConfirmLeftOpen] = useState(false)
-
-  function resetForm() {
-    setFormDraft({
-      studentId: detail.profile.studentId ?? '',
-      email: detail.profile.email,
-      departmentId: detail.organization.department?.id ?? '',
-      memberStatus: detail.organization.memberStatus,
-      reason: '',
-    })
-    errors.reset()
-  }
-
-  const save = (memberStatus: MemberStatus, reason: string) =>
-    api(`/admin/members/${detail.profile.id}`, {
-      method: 'PATCH',
-      body: {
-        studentId: formDraft.studentId.trim() || null,
-        email: formDraft.email.trim(),
-        departmentId: formDraft.departmentId || null,
-        memberStatus,
-        reason,
-        updatedAt: detail.profile.updatedAt,
-      },
-    })
-
-  async function handleFormSubmit(e: FormEvent) {
-    e.preventDefault()
-    setPending(true)
-    try {
-      await save(formDraft.memberStatus, formDraft.reason.trim())
-      onSaved()
-    } catch (caught) {
-      errors.fail(caught)
-    } finally {
-      setPending(false)
-    }
-  }
-
-  const { profile } = detail
-  const left = detail.organization.memberStatus === 'LEFT'
-  const readOnly: [string, string | null][] = [
-    ['Họ tên', profile.fullName],
-    ['Số điện thoại', profile.phoneNumber],
-    ['Email liên hệ', profile.contactEmail],
-    ['Khoa', profile.faculty],
-    ['Ngành', profile.major],
-    ['Niên khóa', profile.cohort],
-  ]
-
-  return (
-    <>
-      <form {...errors.form} onSubmit={handleFormSubmit} noValidate>
-        <h1 className="sr-only">Sửa thành viên</h1>
-        <div className="grid items-start gap-3 p-3 lg:grid-cols-[280px_minmax(0,1fr)]">
-          <section className="admin-panel">
-            <h2 className="admin-h2">Ảnh đại diện</h2>
-            <div className="admin-body flex flex-col items-center gap-2 text-center">
-              {profile.avatarUrl ? (
-                <img {...uploadedImage(profile.avatarUrl, '112px')} alt="" width={112} height={112} className="h-28 w-28 rounded-full object-cover" />
-              ) : (
-                <span aria-hidden className="grid h-28 w-28 place-items-center rounded-full bg-apc-blue-pale text-[40px] font-bold text-apc-blue-deep">
-                  {profile.fullName.trim().split(' ').at(-1)?.charAt(0).toUpperCase()}
-                </span>
-              )}
-              <p className="font-bold [overflow-wrap:anywhere]">{profile.fullName}</p>
-              <p className="text-[13px] text-muted">Ảnh và các thông tin cá nhân do thành viên tự cập nhật, hoặc gửi yêu cầu chỉnh sửa dữ liệu.</p>
-            </div>
-          </section>
-
-          <div className="grid min-w-0 gap-3">
-            {errors.message && <div role="alert" className="admin-note admin-note-red">{errors.message}</div>}
-
-            <section className="admin-panel">
-              <h2 className="admin-h2">Thông tin tài khoản</h2>
-              <div className="admin-body admin-form">
-                <div>
-                  <label htmlFor="member-studentId" className={labelClass}>Mã số sinh viên (MSSV)</label>
-                  <input
-                    id="member-studentId"
-                    type="text"
-                    className={inputClass}
-                    name="studentId"
-                    aria-invalid={!!errors.fields.studentId}
-                    aria-describedby="member-studentId-error"
-                    value={formDraft.studentId}
-                    onChange={(e) => setFormDraft({ ...formDraft, studentId: e.target.value })}
-                    placeholder="SV123456"
-                    disabled={pending}
-                  />
-                  <FieldError id="member-studentId-error" messages={errors.fields.studentId} />
-                </div>
-                <div>
-                  <label htmlFor="member-email" className={labelClass}>Email tài khoản</label>
-                  <input
-                    id="member-email"
-                    type="email"
-                    className={inputClass}
-                    name="email"
-                    aria-invalid={!!errors.fields.email}
-                    aria-describedby="member-email-error"
-                    value={formDraft.email}
-                    onChange={(e) => setFormDraft({ ...formDraft, email: e.target.value })}
-                    required
-                    disabled={pending}
-                  />
-                  <FieldError id="member-email-error" messages={errors.fields.email} />
-                </div>
-                <div>
-                  <label htmlFor="member-department" className={labelClass}>Ban chuyên môn</label>
-                  <select
-                    id="member-department"
-                    className={inputClass}
-                    name="departmentId"
-                    aria-invalid={!!errors.fields.departmentId}
-                    value={formDraft.departmentId}
-                    onChange={(e) => setFormDraft({ ...formDraft, departmentId: e.target.value })}
-                    disabled={pending}
-                  >
-                    <option value="">Chưa gán ban</option>
-                    {departments.map((dept) => (
-                      <option key={dept.id} value={dept.id}>
-                        {dept.name}
-                      </option>
-                    ))}
-                  </select>
-                  <p className="mt-1 text-[13px] text-muted">Đổi sang ban khác sẽ tự thu hồi vai trò Quản lý ban cũ nếu có.</p>
-                </div>
-                <fieldset disabled={pending || left}>
-                  <legend className={labelClass}>Trạng thái thành viên</legend>
-                  <div className="mt-2 flex flex-wrap gap-x-5 gap-y-1">
-                    {left ? (
-                      <span>{MEMBER_STATUS_LABEL.LEFT}</span>
-                    ) : (
-                      (['ACTIVE', 'PAUSED'] as const).map((status) => (
-                        <label key={status} className="flex items-center gap-2">
-                          <input type="radio" name="memberStatus" checked={formDraft.memberStatus === status} onChange={() => setFormDraft({ ...formDraft, memberStatus: status })} />
-                          {MEMBER_STATUS_LABEL[status]}
-                        </label>
-                      ))
-                    )}
-                  </div>
-                  <p className="mt-1 text-[13px] text-muted">{left ? 'Thành viên đã ngừng tham gia không thể kích hoạt lại.' : 'Ngừng tham gia là bước không đảo ngược, dùng nút Ngừng tham gia ở góc dưới.'}</p>
-                </fieldset>
-              </div>
-            </section>
-
-            <section className="admin-panel">
-              <h2 className="admin-h2">Thông tin cá nhân</h2>
-              <dl className="admin-body admin-fields">
-                {readOnly.map(([label, value]) => (
-                  <div key={label}>
-                    <dt>{label}</dt>
-                    <dd>{value || <i className="text-[14px] text-muted">Chưa có thông tin</i>}</dd>
-                  </div>
-                ))}
-              </dl>
-            </section>
-
-            <section className="admin-panel">
-              <h2 className="admin-h2">Lý do thay đổi</h2>
-              <div className="admin-body">
-                <label htmlFor="member-reason" className="sr-only">Lý do thay đổi</label>
-                <textarea
-                  id="member-reason"
-                  className={inputClass}
-                  rows={2}
-                  maxLength={500}
-                  placeholder="Bắt buộc, được ghi vào nhật ký thao tác"
-                  name="reason"
-                  aria-invalid={!!errors.fields.reason}
-                  aria-describedby="member-reason-error"
-                  value={formDraft.reason}
-                  onChange={(e) => setFormDraft({ ...formDraft, reason: e.target.value })}
-                  required
-                  disabled={pending}
-                />
-                <FieldError id="member-reason-error" messages={errors.fields.reason} />
-              </div>
-            </section>
-          </div>
-        </div>
-
-        <div className="admin-actions !justify-between">
-          <Button type="button" variant="outline" className="!text-apc-red" onClick={() => setConfirmLeftOpen(true)} disabled={pending || left}>
-            Ngừng tham gia
-          </Button>
-          <div className="flex gap-2">
-            <Button type="button" variant="outline" onClick={resetForm} disabled={pending}>
-              Khôi phục
-            </Button>
-            <Button type="submit" variant="primary" disabled={pending}>
-              {pending ? 'Đang lưu...' : 'Lưu thành viên'}
-            </Button>
-          </div>
-        </div>
-      </form>
-
-      <ConfirmDialog
-        open={confirmLeftOpen}
-        title="Xác nhận chuyển sang Ngừng tham gia"
-        description={
-          <div className="space-y-2 text-sm text-muted">
-            <p className="font-semibold text-apc-red">
-              Cảnh báo: Hành động này có tính chất vĩnh viễn và không thể hoàn tác!
-            </p>
-            <p>
-              Khi thành viên chuyển sang <strong>Ngừng tham gia</strong>:
-            </p>
-            <ul className="list-disc pl-5 space-y-1">
-              <li>Tài khoản sẽ lập tức chuyển sang trạng thái <strong>Ngừng hoạt động</strong>.</li>
-              <li>Toàn bộ phiên đăng nhập trên mọi thiết bị sẽ bị thu hồi ngay lập tức (đăng xuất).</li>
-              <li>Mọi vai trò quản lý và đặc quyền của người này sẽ bị thu hồi vĩnh viễn.</li>
-              <li>Hồ sơ lịch sử tham gia sự kiện vẫn được giữ lại.</li>
-            </ul>
-          </div>
-        }
-        confirmLabel="Xác nhận Ngừng tham gia"
-        danger
-        reason="required"
-        onConfirm={async ({ reason }) => {
-          // QĐ-3: ngừng tham gia là bước không đảo ngược, chỉ đi qua hộp này; lỗi hiện ngay trong hộp.
-          await save('LEFT', reason)
-          onSaved()
-        }}
-        onClose={() => setConfirmLeftOpen(false)}
-      />
-    </>
-  )
-}
+import { MemberEditForm } from '../MemberEditForm'
 
 const DAY_MS = 86_400_000
 const MEMBER_STATUS_BADGE: Record<MemberStatus, string> = { ACTIVE: 'admin-badge-blue', PAUSED: 'admin-badge-gold', LEFT: '', ALUMNI: '' }
 const ACCOUNT_STATUS_BADGE: Record<AccountStatus, string> = { ACTIVE: 'admin-badge-blue', PENDING_ACTIVATION: 'admin-badge-gold', LOCKED: 'admin-badge-red', INACTIVE: '' }
 const ATTENDANCE_BADGE: Record<AttendanceStatus, string> = { PRESENT: 'admin-badge-blue', EXCUSED: 'admin-badge-blue', ABSENT: 'admin-badge-red', NOT_MARKED: '' }
 const PURPOSES = ['PUBLIC_NAME', 'PUBLIC_PHOTO', 'PUBLIC_PROFILE'] as const
+
+/** Các bước đổi tình trạng, mở từ nút Thao tác. */
+const STATUS_CHANGES = {
+  PAUSED: {
+    title: (name: string) => `Cho ${name} tạm nghỉ?`,
+    effect: 'Bạn ấy vẫn đăng nhập được và vẫn ở trong ban. Những buổi trong lúc nghỉ không tính là vắng.',
+    confirm: 'Cho tạm nghỉ',
+    done: (name: string) => `Đã cho ${name} tạm nghỉ`,
+  },
+  ACTIVE: {
+    title: (name: string) => `${name} đi lại rồi?`,
+    effect: 'Từ buổi tới, bạn ấy được tính có mặt và vắng như mọi người.',
+    confirm: 'Đi lại rồi',
+    done: (name: string) => `${name} đã đi lại`,
+  },
+  LEFT: {
+    title: (name: string) => `${name} rời CLB?`,
+    effect: 'Việc này không lấy lại được. Bạn ấy bị đăng xuất khỏi mọi máy, không đăng nhập được nữa và thôi mọi vai đang giữ. Tên, ban và các buổi đã tới vẫn còn.',
+    confirm: 'Cho rời CLB',
+    done: (name: string) => `${name} đã rời CLB`,
+  },
+} as const
 
 type Consents = { targets: { project: { id: string; title: string } | null; consents: { purpose: ConsentPurpose; effective: boolean }[] }[] }
 
@@ -360,18 +131,17 @@ function MemberRecord({ detail, onReload }: { detail: MemberDetail; onReload: ()
   const { user } = useAuth()
   const isBoard = hasRole(user, 'BOARD')
   const [searchParams] = useSearchParams()
-  const [editing, setEditing] = useState(false)
-  // Lưu xong form đóng lại, nên lời báo nằm ở trang hồ sơ.
-  const [saved, setSaved] = useState(false)
-  const startEditing = () => {
-    setSaved(false)
-    setEditing(true)
-  }
+  const toast = useToast()
+  const [dialog, setDialog] = useState<'edit' | 'password' | keyof typeof STATUS_CHANGES | null>(null)
+  const change = dialog === 'PAUSED' || dialog === 'ACTIVE' || dialog === 'LEFT' ? { status: dialog, ...STATUS_CHANGES[dialog] } : null
   const [now] = useState(() => Date.now())
   const consentsApi = useApi<Consents>(`/admin/members/${detail.profile.id}/consents`)
   const departmentsApi = useApi<{ id: string; name: string }[]>(isBoard ? '/admin/accounts/departments' : null)
   const { profile, organization } = detail
   const base = `/admin/members/${profile.id}`
+  // Không ai tự sửa hồ sơ, tình trạng của chính mình ở đây.
+  const canManage = isBoard && user?.id !== profile.id
+  const inClub = organization.memberStatus === 'ACTIVE' || organization.memberStatus === 'PAUSED'
   const registrations = detail.activity.eventRegistrations
   const registered = registrations.filter((item) => item.status === 'REGISTERED')
   const upcoming = registered.filter((item) => item.event.status === 'PUBLISHED' && Date.parse(item.event.endAt) > now).sort((a, b) => a.event.startAt.localeCompare(b.event.startAt))
@@ -384,7 +154,7 @@ function MemberRecord({ detail, onReload }: { detail: MemberDetail; onReload: ()
 
   const tabs = [
     { key: '', label: 'Hồ sơ', icon: 'person' },
-    { key: 'events', label: 'Buổi đã tham gia', icon: 'event', count: registrations.length },
+    { key: 'events', label: 'Sự kiện', icon: 'event', count: registrations.length },
     { key: 'roles', label: 'Vai trò', icon: 'key', count: organization.roles.length },
     { key: 'privacy', label: 'Quyền riêng tư', icon: 'shield_person' },
     ...(isBoard ? [{ key: 'logs', label: 'Nhật ký', icon: 'history' }] : []),
@@ -395,11 +165,6 @@ function MemberRecord({ detail, onReload }: { detail: MemberDetail; onReload: ()
   return (
     <>
       <PageTitle title={profile.fullName} />
-      {saved && (
-        <p role="status" className="admin-note">
-          Cập nhật thông tin thành viên thành công.
-        </p>
-      )}
       <RecordBar tabs={tabs.map(({ key, ...item }) => ({ ...item, to: key ? `${base}?tab=${key}` : base, active: key === tab }))} />
       <RecordHead
         boxed
@@ -417,13 +182,17 @@ function MemberRecord({ detail, onReload }: { detail: MemberDetail; onReload: ()
           isBoard
             ? [
                 { group: 'Tài khoản', label: 'Tài khoản đăng nhập', icon: 'manage_accounts', to: `${base}/account` },
-                { group: 'Tài khoản', label: 'Vai trò và phạm vi', icon: 'key', to: `${base}/account/roles` },
+                ...(canManage && profile.accountStatus !== 'INACTIVE' ? [{ group: 'Tài khoản', label: 'Cấp lại mật khẩu', icon: 'key', onClick: () => setDialog('password') }] : []),
+                { group: 'Tài khoản', label: 'Vai trò và phạm vi', icon: 'badge', to: `${base}/account/roles` },
+                ...(canManage && organization.memberStatus === 'ACTIVE' ? [{ group: 'Nghỉ hay rời', label: 'Cho tạm nghỉ', icon: 'pause_circle', onClick: () => setDialog('PAUSED') }] : []),
+                ...(canManage && organization.memberStatus === 'PAUSED' ? [{ group: 'Nghỉ hay rời', label: 'Đi lại rồi', icon: 'play_circle', onClick: () => setDialog('ACTIVE') }] : []),
+                ...(canManage && inClub ? [{ group: 'Nghỉ hay rời', label: 'Rời CLB', icon: 'logout', danger: true, onClick: () => setDialog('LEFT') }] : []),
               ]
             : []
         }
       >
-        {isBoard && (
-          <Button variant="outline" onClick={startEditing}>
+        {canManage && (
+          <Button variant="outline" onClick={() => setDialog('edit')}>
             <Icon name="edit" className="text-[20px]" />
             Sửa hồ sơ
           </Button>
@@ -463,7 +232,9 @@ function MemberRecord({ detail, onReload }: { detail: MemberDetail; onReload: ()
             <dl className="record-group">
               <RecordRow label="Khoa">{profile.faculty}</RecordRow>
               <RecordRow label="Ngành">{profile.major}</RecordRow>
-              <RecordRow label="Niên khóa">{profile.cohort}</RecordRow>
+              <RecordRow label="Lớp">{profile.className}</RecordRow>
+              <RecordRow label="Khóa">{profile.cohort}</RecordRow>
+              <RecordRow label="Người kèm">{profile.mentor?.fullName}</RecordRow>
             </dl>
             <dl className="record-group">
               <RecordRow label="Kỹ năng">{toList(profile.skills).length > 0 && <Tags items={toList(profile.skills)} />}</RecordRow>
@@ -662,19 +433,42 @@ function MemberRecord({ detail, onReload }: { detail: MemberDetail; onReload: ()
         {tab === 'logs' && <MemberLogs id={profile.id} />}
       </RecordFrame>
 
-      {editing && (
-        <AdminModal title="Thông tin thành viên" onClose={() => setEditing(false)}>
+      {dialog === 'edit' && (
+        <AdminModal narrow title={`Sửa hồ sơ ${profile.fullName}`} onClose={() => setDialog(null)}>
           <MemberEditForm
             detail={detail}
             departments={departmentsApi.data ?? []}
             onSaved={() => {
-              setEditing(false)
-              setSaved(true)
+              setDialog(null)
+              toast(`Đã lưu hồ sơ ${profile.fullName}`)
+              onReload()
+            }}
+            onReload={() => {
+              setDialog(null)
               onReload()
             }}
           />
         </AdminModal>
       )}
+      <AccountAction
+        target={dialog === 'password' ? { key: 'reset-password', account: { ...profile, department: organization.department } } : null}
+        onClose={() => setDialog(null)}
+        onChanged={onReload}
+      />
+      <ConfirmDialog
+        open={!!change}
+        danger={dialog === 'LEFT'}
+        title={change?.title(profile.fullName) ?? ''}
+        description={change?.effect}
+        confirmLabel={change?.confirm ?? ''}
+        onConfirm={async ({ reason }) => {
+          await api(base, { method: 'PATCH', body: { memberStatus: change!.status, reason, updatedAt: profile.updatedAt } })
+          toast(change!.done(profile.fullName))
+          onReload()
+        }}
+        onClose={() => setDialog(null)}
+        onReload={onReload}
+      />
     </>
   )
 }

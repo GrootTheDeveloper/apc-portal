@@ -11,6 +11,7 @@ import type { Me } from '../lib/auth'
 export function AuthProvider({ children }: { children: ReactNode }) {
   const [user, setUser] = useState<Me | null>(null)
   const [status, setStatus] = useState<AuthState['status']>('loading')
+  const [error, setError] = useState<ApiError>()
   const statusRef = useRef(status)
   useEffect(() => {
     statusRef.current = status
@@ -25,11 +26,12 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     setStatus((current) => (current === 'error' ? 'loading' : current))
     try {
       setMe(await api<Me>('/auth/me'))
-    } catch (error) {
+    } catch (caught) {
       // Chỉ 401 mới là hết phiên. Lỗi mạng, 502/503 lúc máy chủ khởi động lại… thì giữ nguyên người dùng, lần sau hỏi lại.
       // Chưa biết là ai thì báo lỗi chứ không coi là khách, để người đang đăng nhập không bị đẩy ra trang đăng nhập.
-      if (endsSession(error)) setMe(null)
-      else setStatus((current) => (current === 'loading' ? 'error' : current))
+      if (endsSession(caught)) return setMe(null)
+      setError(caught instanceof ApiError ? caught : new ApiError(0, 'unknown', 'Tụi mình chưa mở được trang. Bạn thử lại giúp nhé.'))
+      setStatus((current) => (current === 'loading' ? 'error' : current))
     }
   }, [setMe])
 
@@ -62,19 +64,20 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     [setMe],
   )
 
-  const logout = useCallback(async () => {
+  const logout = useCallback(async (leave?: () => Promise<void> | void) => {
     try {
       await api('/auth/logout', { method: 'POST' })
     } catch (error) {
       // Phiên đã hết hạn thì coi như đã đăng xuất.
       if (!(error instanceof ApiError && error.status === 401)) throw error
     }
+    await leave?.()
     setMe(null)
   }, [setMe])
 
   const value = useMemo<AuthState>(
-    () => ({ status, user, login, logout, refresh, setMe }),
-    [status, user, login, logout, refresh, setMe],
+    () => ({ status, user, error, login, logout, refresh, setMe }),
+    [status, user, error, login, logout, refresh, setMe],
   )
   return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>
 }

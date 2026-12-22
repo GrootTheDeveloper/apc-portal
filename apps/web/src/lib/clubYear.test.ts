@@ -32,9 +32,11 @@ describe('ô chọn năm', () => {
     for (const bad of [null, '', '24', 'abc', '2024-2025']) expect(parseSchoolYear(bad, now)).toBe(2026)
   })
 
-  it('liệt kê từ năm hiện tại lùi về năm đầu, giữ cả năm đang xem', () => {
-    expect(schoolYearOptions(2026, now)).toEqual([2026, 2025, 2024, 2023])
-    expect(schoolYearOptions(2027, now)).toEqual([2027, 2026, 2025, 2024, 2023])
+  it('liệt kê từ năm kế tiếp lùi về năm đầu, giữ cả năm đang xem', () => {
+    expect(schoolYearOptions(2026, now)).toEqual([2027, 2026, 2025, 2024, 2023])
+    expect(schoolYearOptions(2030, now)).toEqual([2030, 2027, 2026, 2025, 2024, 2023])
+    // Tháng 8 chọn được năm học bắt đầu tháng 9.
+    expect(schoolYearOptions(2026, new Date('2027-08-10T03:00:00Z'))).toContain(schoolYearOf('2027-09-05T01:00:00Z'))
     expect(yearLabel(2026)).toBe('2026-2027')
   })
 })

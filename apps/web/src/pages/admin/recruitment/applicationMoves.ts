@@ -2,7 +2,7 @@ import { api } from '../../../lib/api'
 import type { ApplicationListItem, ApplicationStatus } from '../../recruitment/types'
 
 /** Phần của đơn mà các hộp hẹn, chốt cần; `updatedAt` để máy chủ biết đơn vừa có người khác sửa. */
-export type MovableApplication = Pick<ApplicationListItem, 'id' | 'applicantName' | 'updatedAt'>
+export type MovableApplication = Pick<ApplicationListItem, 'id' | 'applicantName' | 'updatedAt' | 'desiredDepartmentId' | 'desiredDepartment' | 'replyDueAt'>
 
 export type MoveDialogProps = {
   roundId: string

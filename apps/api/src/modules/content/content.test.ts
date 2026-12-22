@@ -59,7 +59,7 @@ async function createPost(
       slug: `bai-viet-${suffix}-${tag}`,
       summary: 'Tóm tắt bài viết test',
       content: 'Nội dung đầy đủ của bài viết test.',
-      category: opts.category ?? 'Thông báo',
+      category: opts.category ?? 'Tin CLB',
       status: opts.status ?? 'PUBLISHED',
       scope: opts.scope ?? 'PUBLIC',
       publishedAt: opts.status === 'PUBLISHED' ? new Date() : null,
@@ -233,6 +233,9 @@ describe('GET /public/news', () => {
       expect(item).not.toHaveProperty('authorId')
       expect(item).not.toHaveProperty('publishedById')
       expect(item).not.toHaveProperty('departmentId')
+      expect(item).not.toHaveProperty('department')
+      expect(item).toHaveProperty('departmentName')
+      expect(item.readMinutes).toBeGreaterThanOrEqual(1)
       // Trường `content` chỉ có ở detail, không có ở list
       expect(item).not.toHaveProperty('content')
       // status và scope không nên lộ ra ngoài
@@ -378,6 +381,24 @@ describe('GET /public/news/:slug', () => {
     expect(body).not.toHaveProperty('departmentId')
     expect(body).not.toHaveProperty('status')
     expect(body).not.toHaveProperty('scope')
+  })
+
+  it('kèm tên ban, số phút đọc và buổi bài kể về; buổi không còn công khai thì không lộ ra', async () => {
+    const department = await db.department.create({ data: { name: `Ban viết ${tag}`, code: `ban-viet-${tag}` } })
+    const event = await createEvent({ suffix: 'of-post', createdById: authorId })
+    const post = await createPost({ suffix: 'with-event', authorId, status: 'PUBLISHED' })
+    await db.post.update({ where: { id: post.id }, data: { eventId: event.id, departmentId: department.id, content: 'từ '.repeat(660) } })
+
+    const shown = (await app.inject({ method: 'GET', url: `/public/news/${post.slug}` })).json()
+    expect(shown.departmentName).toBe(department.name)
+    expect(shown.readMinutes).toBe(3)
+    expect(shown.event).toEqual({ slug: event.slug, title: event.title, startAt: event.startAt.toISOString() })
+    expect(shown).not.toHaveProperty('eventId')
+
+    await db.event.update({ where: { id: event.id }, data: { audience: 'CLUB' } })
+    expect((await app.inject({ method: 'GET', url: `/public/news/${post.slug}` })).json().event).toBeNull()
+    await db.post.update({ where: { id: post.id }, data: { departmentId: null } })
+    await db.department.delete({ where: { id: department.id } })
   })
 
   it('trả về 404 với bài DRAFT', async () => {

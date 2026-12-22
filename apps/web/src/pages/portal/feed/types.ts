@@ -22,7 +22,7 @@ export type FeedComment = {
   canHide: boolean
 }
 
-export type SeatState = 'registered' | 'open' | 'full' | 'free' | 'not_open' | 'closed' | 'ended' | 'cancelled'
+export type SeatState = 'registered' | 'open' | 'full' | 'free' | 'not_open' | 'closed' | 'ended' | 'cancelled' | 'postponed'
 /** Sự kiện rút gọn kèm tình trạng chỗ của người xem. */
 export type SeatEvent = {
   id: string

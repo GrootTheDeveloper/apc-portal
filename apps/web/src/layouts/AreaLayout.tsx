@@ -5,28 +5,59 @@ import { AreaSwitch } from '../components/AreaSwitch'
 import { inputClass } from '../components/formClass'
 import { Icon } from '../components/Icon'
 import { PersonAvatar } from '../components/PersonAvatar'
+import { revealActiveTab } from '../components/revealActiveTab'
 import { useApi } from '../hooks/useApi'
 import { useAuth } from '../hooks/useAuth'
+import { useMediaMatch } from '../hooks/useMediaMatch'
 import { hasAnyRole } from '../lib/auth'
 import { isUnder, type MenuGroup, type MenuItem, menuPages, visibleMenu } from '../lib/menu'
 import { AccountMenu } from './AccountMenu'
 import { type MyProfile, myTitle, useMyProfile } from './myProfile'
 
-/** Tìm nhanh ở mọi trang (nút kính lúp hoặc Ctrl K), mở danh sách `target` với từ khóa. */
-function QuickSearch({ target, hint }: { target: string; hint: string }) {
-  const navigate = useNavigate()
-  const [open, setOpen] = useState(false)
-  const button = useRef<HTMLButtonElement>(null)
+const SEARCH_BUTTON = 'grid h-11 w-11 shrink-0 place-items-center rounded-[7px] max-lg:ml-auto lg:h-10 lg:w-10'
 
+/** Ctrl K ở bất cứ trang nào. Đang mở hộp thoại thì thôi, vì hộp che mất ô tìm. */
+function useSearchKey(open: () => void) {
+  const latest = useRef(open)
+  useEffect(() => {
+    latest.current = open
+  })
   useEffect(() => {
     function onKeyDown(event: KeyboardEvent) {
       if (!(event.ctrlKey || event.metaKey) || event.key.toLowerCase() !== 'k') return
       event.preventDefault()
-      setOpen(true)
+      if (!document.querySelector('dialog[open]')) latest.current()
     }
     window.addEventListener('keydown', onKeyDown)
     return () => window.removeEventListener('keydown', onKeyDown)
   }, [])
+}
+
+/** Kính lúp mở trang tìm toàn CLB; đang ở trang đó thì đưa con trỏ về ô tìm. */
+function SearchLink({ active }: { active: boolean }) {
+  const navigate = useNavigate()
+  function open() {
+    if (!active) return navigate('/admin/search')
+    const input = document.querySelector<HTMLInputElement>('#admin-search')
+    input?.focus()
+    input?.select()
+  }
+  useSearchKey(open)
+  return (
+    <button type="button" className={`${SEARCH_BUTTON} ${active ? 'bg-ink text-paper' : 'bg-soft text-ink hover:bg-apc-blue-pale'}`} aria-label="Tìm toàn CLB" aria-current={active ? 'page' : undefined} title="Tìm toàn CLB (Ctrl K)" onClick={open}>
+      <Icon name="search" />
+    </button>
+  )
+}
+
+/** Tài khoản chỉ có quyền kỹ thuật không xem được dữ liệu của CLB, nên kính lúp chỉ tìm tài khoản. */
+function QuickSearch() {
+  const target = '/admin/accounts'
+  const hint = 'Tìm tài khoản theo tên'
+  const navigate = useNavigate()
+  const [open, setOpen] = useState(false)
+  const button = useRef<HTMLButtonElement>(null)
+  useSearchKey(() => setOpen(true))
 
   function handleSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault()
@@ -40,7 +71,7 @@ function QuickSearch({ target, hint }: { target: string; hint: string }) {
       <button
         ref={button}
         type="button"
-        className="grid h-11 w-11 shrink-0 place-items-center rounded-[7px] bg-soft text-ink hover:bg-apc-blue-pale max-lg:ml-auto lg:h-10 lg:w-10"
+        className={`${SEARCH_BUTTON} bg-soft text-ink hover:bg-apc-blue-pale`}
         aria-label={hint}
         title={`${hint} (Ctrl K)`}
         onClick={() => setOpen(true)}
@@ -97,12 +128,19 @@ function RecordTabs({ record, tabs, params, pathname }: { record: MenuItem; tabs
   })
 }
 
-type PhoneMenuProps = { dialog: RefObject<HTMLDialogElement | null>; title: string; sections: MenuGroup[]; current: MenuGroup | undefined; root: string; profile: MyProfile | undefined; onClose: () => void }
+type PhoneMenuProps = { dialog: RefObject<HTMLDialogElement | null>; title: string; sections: MenuGroup[]; current: MenuGroup | undefined; root: string; profile: MyProfile | undefined; open: boolean; onClose: () => void }
 
 /** Menu trên điện thoại: phủ kín màn, mục đang mở xổ sẵn các trang con. Là <dialog> nên Esc đóng được và Tab không ra ngoài. */
-function PhoneMenu({ dialog, title, sections, current, root, profile, onClose }: PhoneMenuProps) {
+function PhoneMenu({ dialog, title, sections, current, root, profile, open, onClose }: PhoneMenuProps) {
   const { user } = useAuth()
+  // Chỉ hỏi khi mở menu, để các trang khác không gọi thêm.
+  const today = useApi<{ tasks: { kind: string; count: number }[] }>(open ? '/admin/today' : null).data
+  const newApplications = today?.tasks.find((task) => task.kind === 'APPLICATIONS')?.count ?? 0
+  const { key } = useLocation()
   const close = () => dialog.current?.close()
+  // Bấm Lùi thì trang phía sau đã đổi; xoay ngang thì thanh trái hiện ra. Cả hai lúc đó menu không được khóa trang nữa.
+  useEffect(() => dialog.current?.close(), [dialog, key])
+  useMediaMatch('(min-width: 1024px)', close)
   const rowClass = 'flex min-h-[50px] w-full items-center gap-3 rounded-[11px] px-3 text-[16.5px] font-extrabold'
   return (
     <dialog ref={dialog} aria-label={`Menu ${title.toLowerCase()}`} className="area-drawer" onClose={onClose}>
@@ -121,7 +159,13 @@ function PhoneMenu({ dialog, title, sections, current, root, profile, onClose }:
           const content = (
             <>
               <Icon name={section.icon ?? 'chevron_right'} className="text-[24px]" />
-              {section.label}
+              <span className="flex-1">{section.label}</span>
+              {newApplications > 0 && section.items.some((item) => item.to === '/admin/recruitment') && (
+                <span>
+                  {newApplications}
+                  <span className="sr-only"> đơn mới</span>
+                </span>
+              )}
             </>
           )
           if (section !== current || section.items.length === 1)
@@ -134,7 +178,7 @@ function PhoneMenu({ dialog, title, sections, current, root, profile, onClose }:
             <details key={section.label} open className="group">
               <summary className={`${rowClass} cursor-pointer list-none bg-apc-gold text-ink [&::-webkit-details-marker]:hidden`}>
                 {content}
-                <Icon name="expand_more" className="ml-auto text-[24px] group-open:rotate-180" />
+                <Icon name="expand_more" className="text-[24px] group-open:rotate-180" />
               </summary>
               <ul className="mb-1.5 mt-[3px]">
                 {section.items.map((item) => (
@@ -179,13 +223,13 @@ type AreaLayoutProps = {
  */
 export function AreaLayout({ title, root, menu }: AreaLayoutProps) {
   const { user } = useAuth()
-  const { pathname, search: query } = useLocation()
+  const { pathname, search: query, state } = useLocation()
   const profile = useMyProfile()
   const drawer = useRef<HTMLDialogElement>(null)
   const [open, setOpen] = useState(false)
   // Bộ lọc đang dùng của từng danh sách: từ hồ sơ bấm nút về thì còn nguyên.
-  const [filters, setFilters] = useState<Record<string, string>>({})
-  if (filters[pathname] !== query) setFilters({ ...filters, [pathname]: query })
+  const [filters, setFilters] = useState<Record<string, { search: string; state: unknown }>>({})
+  if (filters[pathname]?.search !== query || filters[pathname]?.state !== state) setFilters({ ...filters, [pathname]: { search: query, state } })
 
   const sections = visibleMenu(menu, user)
   const pages = menuPages(menu)
@@ -200,11 +244,15 @@ export function AreaLayout({ title, root, menu }: AreaLayoutProps) {
     .flatMap((section) => section.items)
     .filter((item) => pathname === item.to || (item.to !== root && isUnder(pathname, item.to)))
     .sort((a, b) => b.to.length - a.to.length)[0]
-  const current = sections.find((section) => openItem && section.items.includes(openItem))
-  // Quản trị chỉ có quyền kỹ thuật thì không xem được danh sách thành viên, nên tìm tài khoản.
-  const search = hasAnyRole(user, ['DEPARTMENT_MANAGER', 'BOARD'])
-    ? { target: '/admin/members', hint: 'Tìm thành viên theo tên, MSSV' }
-    : { target: '/admin/accounts', hint: 'Tìm tài khoản theo tên' }
+  const current = sections.find((section) => (openItem ? section.items.includes(openItem) : section.label === hit?.group.label))
+  const groupTabs = current?.items.map((item) => (
+    <NavLink key={item.to} to={item.to} end={item.to === root}>
+      {item.icon && <Icon name={item.icon} className="text-[19px]" />}
+      {item.label}
+    </NavLink>
+  ))
+
+  useEffect(revealActiveTab, [pathname])
 
   return (
     <div className="admin-area flex min-h-screen bg-paper">
@@ -231,7 +279,7 @@ export function AreaLayout({ title, root, menu }: AreaLayoutProps) {
           </Link>
         ))}
       </nav>
-      <PhoneMenu dialog={drawer} title={title} sections={sections} current={current} root={root} profile={profile} onClose={() => setOpen(false)} />
+      <PhoneMenu dialog={drawer} title={title} sections={sections} current={current} root={root} profile={profile} open={open} onClose={() => setOpen(false)} />
 
       <div className="min-w-0 flex-1">
         <header className="sticky top-0 z-20 bg-paper">
@@ -249,26 +297,22 @@ export function AreaLayout({ title, root, menu }: AreaLayoutProps) {
             >
               <Icon name="menu" />
             </button>
-            <QuickSearch {...search} />
+            {hasAnyRole(user, ['DEPARTMENT_MANAGER', 'BOARD']) ? <SearchLink active={pathname === '/admin/search'} /> : <QuickSearch />}
             {record?.parent ? (
               <nav aria-label={record.page.title ?? record.page.label} className="area-tabs">
-                <Link to={{ pathname: record.parent.to, search: filters[record.parent.to] ?? '' }} className="area-back">
+                <Link to={{ pathname: record.parent.to, search: filters[record.parent.to]?.search ?? '' }} state={filters[record.parent.to]?.state} className="area-back">
                   <Icon name="arrow_back" className="text-[20px]" />
                   <span className="sr-only">Về </span>
                   {backLabel}
                 </Link>
                 <RecordTabs record={record.page} tabs={recordTabs} params={params} pathname={pathname} />
+                {record.page.keepTabs && groupTabs}
                 <div id="record-tabs" className="contents" />
               </nav>
             ) : (
               current && (
                 <nav aria-label={current.label} className="area-tabs">
-                  {current.items.map((item) => (
-                    <NavLink key={item.to} to={item.to} end={item.to === root}>
-                      {item.icon && <Icon name={item.icon} className="text-[19px]" />}
-                      {item.label}
-                    </NavLink>
-                  ))}
+                  {groupTabs}
                 </nav>
               )
             )}

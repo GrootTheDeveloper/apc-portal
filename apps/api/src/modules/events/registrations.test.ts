@@ -162,6 +162,7 @@ afterAll(async () => {
   await db.exportFile.deleteMany({
     where: { OR: [{ id: { in: exportIds } }, { createdById: { in: userIds } }, { downloaderId: { in: userIds } }] },
   })
+  await db.certificate.deleteMany({ where: { registration: { eventId: { in: eventIds } } } })
   await db.eventRegistration.deleteMany({ where: { eventId: { in: eventIds } } })
   await db.event.deleteMany({ where: { id: { in: eventIds } } })
   await db.user.deleteMany({ where: { id: { in: userIds } } })

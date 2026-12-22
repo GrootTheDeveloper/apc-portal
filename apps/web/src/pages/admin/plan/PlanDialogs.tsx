@@ -348,10 +348,20 @@ export function CopyDialog({ year, onClose, onDone }: DialogProps & { year: numb
   )
 }
 
-/** Tải tệp kế hoạch lên: lưu thành tài liệu của CLB cho quản lý ban và Ban Chủ nhiệm, rồi gắn vào năm. */
-export function PlanFileDialog({ year, onClose, onDone }: DialogProps & { year: number }) {
+type YearFileDialogProps = DialogProps & {
+  title: string
+  note: string
+  /** lời báo khi xong */
+  success: string
+  /** cất vào mục Tài liệu với loại, người được xem và lý do này */
+  document: { category: string; allowedRoles: readonly string[]; reason: string }
+  attach: (documentId: string) => Promise<unknown>
+}
+
+/** Tải một tệp lên, lưu thành tài liệu của CLB rồi gắn vào năm hoặc báo cáo. */
+export function YearFileDialog({ title, note, success, document, attach, onClose, onDone }: YearFileDialogProps) {
   const [file, setFile] = useState<{ id: string; name: string }>()
-  /** tài liệu đã tạo: gắn vào năm bị lỗi thì lần thử sau không tạo thêm bản nữa */
+  /** tài liệu đã tạo: gắn bị lỗi thì lần thử sau không tạo thêm bản nữa */
   const [documentId, setDocumentId] = useState<string>()
   const [saving, setSaving] = useState(false)
   const errors = useFormErrors()
@@ -362,16 +372,14 @@ export function PlanFileDialog({ year, onClose, onDone }: DialogProps & { year: 
     setSaving(true)
     errors.reset()
     try {
-      let planDocumentId = documentId
-      if (!planDocumentId) {
-        const document = await api<{ id: string }>('/admin/documents', {
-          body: { title: file.name, category: 'Biên bản và văn bản', scope: 'CLUB', allowedRoles: ['DEPARTMENT_MANAGER', 'BOARD'], storedFileId: file.id, reason: `Kế hoạch năm học ${yearLabel(year)}` },
-        })
-        planDocumentId = document.id
-        setDocumentId(planDocumentId)
+      let id = documentId
+      if (!id) {
+        const created = await api<{ id: string }>('/admin/documents', { body: { title: file.name, scope: 'CLUB', storedFileId: file.id, ...document } })
+        id = created.id
+        setDocumentId(id)
       }
-      await api(`/admin/years/${year}`, { method: 'PATCH', body: { planDocumentId } })
-      onDone('Đã thêm tệp kế hoạch')
+      await attach(id)
+      onDone(success)
     } catch (caught) {
       errors.fail(caught)
       setSaving(false)
@@ -379,10 +387,10 @@ export function PlanFileDialog({ year, onClose, onDone }: DialogProps & { year: 
   }
 
   return (
-    <AdminModal narrow title="Thêm tệp kế hoạch" onClose={onClose}>
+    <AdminModal narrow title={title} onClose={onClose}>
       <form {...errors.form} noValidate onSubmit={handleSubmit}>
         <FormMessage errors={errors} />
-        <p className="mb-3">Tệp được cất ở mục Tài liệu, quản lý ban và Ban Chủ nhiệm mở được. Khi có bản mới, bạn cập nhật ở đó nhé.</p>
+        <p className="mb-3">{note}</p>
         <FileUpload
           purpose="DOCUMENT"
           disabled={saving}
@@ -400,5 +408,18 @@ export function PlanFileDialog({ year, onClose, onDone }: DialogProps & { year: 
         </div>
       </form>
     </AdminModal>
+  )
+}
+
+export function PlanFileDialog({ year, ...props }: DialogProps & { year: number }) {
+  return (
+    <YearFileDialog
+      {...props}
+      title="Thêm tệp kế hoạch"
+      note="Tệp được cất ở mục Tài liệu, quản lý ban và Ban Chủ nhiệm mở được. Khi có bản mới, bạn cập nhật ở đó nhé."
+      success="Đã thêm tệp kế hoạch"
+      document={{ category: 'Biên bản và văn bản', allowedRoles: ['DEPARTMENT_MANAGER', 'BOARD'], reason: `Kế hoạch năm học ${yearLabel(year)}` }}
+      attach={(planDocumentId) => api(`/admin/years/${year}`, { method: 'PATCH', body: { planDocumentId } })}
+    />
   )
 }

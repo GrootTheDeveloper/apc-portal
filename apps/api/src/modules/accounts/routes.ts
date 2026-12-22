@@ -12,11 +12,13 @@ import {
   listActiveDepartments,
   lockAccount,
   resetTemporaryPassword,
+  revokeEverySession,
   revokeSessionsFromAdmin,
   unlockAccount,
 } from './service.js'
 import { listExpiringRoles } from './roleExpiry.js'
-import { cancelDecision, changeDepartment, executeDecision, getAccountRoles, grantRole, listDecisions, revokeRole } from './roles.js'
+import { PERMISSIONS } from './permissions.js'
+import { cancelDecision, changeDepartment, changeExpiry, executeDecision, getAccountRoles, grantRole, listDecisions, listRoleHolders, revokeRole } from './roles.js'
 import { cancelTwoFactorReset, executeTwoFactorReset, listPendingTwoFactorResets, requestTwoFactorReset } from './twoFactorReset.js'
 
 // Quyền theo Vai trò & quyền §8.2 (phiếu A5):
@@ -74,6 +76,8 @@ export function accountRoutes(config: AppConfig) {
       return reply.code(204).send()
     })
 
+    app.post('/admin/accounts/revoke-all-sessions', { preHandler: BOARD_OR_TECH }, async (request) => revokeEverySession(request, request.body))
+
     app.post<IdParams>('/admin/accounts/:id/revoke-sessions', { preHandler: BOARD_OR_TECH }, async (request) =>
       revokeSessionsFromAdmin(request, request.params.id, request.body),
     )
@@ -99,6 +103,15 @@ export function accountRoutes(config: AppConfig) {
     app.post<RoleParams>('/admin/accounts/:id/roles/:roleId/change-department', { preHandler: BOARD }, async (request) =>
       changeDepartment(request, request.params.id, request.params.roleId, request.body, options()),
     )
+
+    app.post<RoleParams>('/admin/accounts/:id/roles/:roleId/expiry', { preHandler: BOARD }, async (request, reply) => {
+      const result = await changeExpiry(request, request.params.id, request.params.roleId, request.body, options())
+      return reply.code(result.kind === 'decision' ? 202 : 200).send(result)
+    })
+
+    app.get('/admin/access-control/roles', { preHandler: BOARD_OR_TECH }, async (request) => listRoleHolders(currentUser(request)))
+
+    app.get('/admin/access-control/permissions', { preHandler: BOARD_OR_TECH }, async () => ({ groups: PERMISSIONS }))
 
     app.get('/admin/access-control', { preHandler: BOARD_OR_TECH }, async () => listDecisions())
 

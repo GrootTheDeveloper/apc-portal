@@ -7,6 +7,7 @@ import { loadConfig } from '../../config.js'
 import { db } from '../../db/client.js'
 import { hashPassword } from '../../lib/password.js'
 import { SESSION_COOKIE } from '../auth/session.js'
+import { loadAuthUser } from '../auth/service.js'
 import { runRoleExpiry } from './roleExpiry.js'
 import { passTwoFactor } from '../../../test/twoFactor.js'
 
@@ -78,11 +79,61 @@ afterAll(async () => {
 })
 
 describe('role-expiry job', () => {
-  it('moves an overdue ACTIVE role to EXPIRED with one SERVICE audit row, once', async () => {
-    const { row } = await createExpiring('overdue', -1 / 24) // hết hạn 1 giờ trước
+  // Mỗi test dùng một ghế riêng của Ban Chủ nhiệm để người giữ vai do tệp test khác tạo không bị tính là người nhận.
+  type Seat = 'CHAIR' | 'VICE_STANDING' | 'VICE_ACADEMIC'
+  const holdSeat = async (name: string, position: Seat, hours: number, status: 'ACTIVE' | 'PENDING' = 'ACTIVE') => {
+    const holder = await createUser(name)
+    const row = await db.userRole.create({
+      data: { userId: holder.id, role: 'BOARD', position, status, startsAt: new Date(Date.now() - DAY), expiresAt: new Date(Date.now() + hours * 3600 * 1000), reason: 'test' },
+    })
+    roleIds.push(row.id)
+    return { holder, row }
+  }
+  const statusOf = async (id: string) => (await db.userRole.findUniqueOrThrow({ where: { id } })).status
+  const isBoard = async (userId: string) => (await loadAuthUser(userId, { twoFactorVerified: true }))!.roles.some((grant) => grant.role === 'BOARD')
+
+  it('trưởng ban quá hạn thì tắt đúng hạn: hết quyền ngay, tác vụ chuyển EXPIRED và ghi nhật ký một lần', async () => {
+    const department = await db.department.create({ data: { name: 'Ban O6', code: `o6-${tag}` } })
+    const holder = await createUser('head')
+    const row = await db.userRole.create({
+      data: { userId: holder.id, role: 'DEPARTMENT_MANAGER', departmentId: department.id, status: 'ACTIVE', startsAt: new Date(Date.now() - DAY), expiresAt: new Date(Date.now() - 3600 * 1000), reason: 'test' },
+    })
+    roleIds.push(row.id)
+    expect((await loadAuthUser(holder.id, { twoFactorVerified: true }))!.roles.map((grant) => grant.role)).toEqual(['MEMBER'])
     await runRoleExpiry(undefined, [row.id])
     await runRoleExpiry(undefined, [row.id])
-    expect((await db.userRole.findUniqueOrThrow({ where: { id: row.id } })).status).toBe('EXPIRED')
+    expect(await statusOf(row.id)).toBe('EXPIRED')
+    expect(await db.auditLog.count({ where: { targetId: row.id, action: 'role.expire' } })).toBe(1)
+    await db.userRole.delete({ where: { id: row.id } })
+    await db.department.delete({ where: { id: department.id } })
+  })
+
+  it('Ban Chủ nhiệm quá hạn mà chưa ai nhận thì vẫn còn quyền, danh sách báo quá hạn', async () => {
+    const { holder, row } = await holdSeat('stay', 'CHAIR', -1)
+    // Đã giao nhưng người mới chưa bật 2 bước thì chưa tính là đã nhận; người nhận ghế khác cũng không tính.
+    await holdSeat('waiting', 'CHAIR', 24 * 200, 'PENDING')
+    await holdSeat('other-seat', 'VICE_STANDING', 24 * 200)
+    await runRoleExpiry(undefined, [row.id])
+    expect(await statusOf(row.id)).toBe('ACTIVE')
+    expect(await isBoard(holder.id)).toBe(true)
+    const listed = (await get('/admin/accounts/expiring-roles', tokens.board)).json().items
+    expect(listed).toContainEqual(expect.objectContaining({ id: row.id, overdue: true }))
+  })
+
+  it('có người nhận cùng ghế rồi thì mới tắt, và một người nhận chỉ thay một người', async () => {
+    const first = await holdSeat('two-a', 'VICE_ACADEMIC', -2)
+    const second = await holdSeat('two-b', 'VICE_ACADEMIC', -1)
+    const both = [first.row.id, second.row.id]
+    await holdSeat('two-next', 'VICE_ACADEMIC', 24 * 200)
+    await runRoleExpiry(undefined, both)
+    await runRoleExpiry(undefined, both)
+    expect([await statusOf(first.row.id), await statusOf(second.row.id)]).toEqual(['EXPIRED', 'ACTIVE'])
+    expect([await isBoard(first.holder.id), await isBoard(second.holder.id)]).toEqual([false, true])
+
+    await holdSeat('two-last', 'VICE_ACADEMIC', 24 * 200)
+    await runRoleExpiry(undefined, both)
+    expect(await statusOf(second.row.id)).toBe('EXPIRED')
+    const row = first.row
     const logs = await db.auditLog.findMany({ where: { targetId: row.id, action: 'role.expire' } })
     expect(logs).toHaveLength(1)
     expect(logs[0]).toMatchObject({ actorType: 'SERVICE', serviceName: 'role-expiry', actorId: null })

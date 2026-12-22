@@ -1,4 +1,4 @@
-import { randomUUID } from 'node:crypto'
+import { randomInt, randomUUID } from 'node:crypto'
 
 import { afterAll, beforeAll, describe, expect, it } from 'vitest'
 
@@ -34,13 +34,13 @@ const inHours = (hours: number) => new Date(Date.now() + hours * HOUR_MS)
 async function get(user: UserKey | null, url: string) {
   return app.inject({ method: 'GET', url, headers: user ? { 'x-test-user': user } : {} })
 }
-async function post(user: UserKey | null, url: string) {
-  return app.inject({ method: 'POST', url, headers: { origin: ORIGIN, ...(user ? { 'x-test-user': user } : {}) } })
+async function post(user: UserKey | null, url: string, payload?: object) {
+  return app.inject({ method: 'POST', url, ...(payload ? { payload } : {}), headers: { origin: ORIGIN, ...(user ? { 'x-test-user': user } : {}) } })
 }
 const postRegister = (user: UserKey | null, eventId: string) => post(user, `/portal/events/${eventId}/registrations`)
 const postCancel = (user: UserKey | null, eventId: string) => post(user, `/portal/events/${eventId}/registrations/cancel`)
 
-/** Tạo sự kiện trực tiếp trong DB; mặc định PUBLISHED, bắt đầu sau 48h. */
+/** Tạo sự kiện trực tiếp trong DB; mặc định PUBLISHED, bắt đầu sau 48h, có số chỗ (`capacity: null` là khỏi giữ chỗ khi nội bộ). */
 async function createEventFixture(opts: {
   suffix?: string
   status?: 'DRAFT' | 'PUBLISHED' | 'CANCELLED' | 'ENDED' | 'ARCHIVED'
@@ -67,7 +67,7 @@ async function createEventFixture(opts: {
       createdById: userIds[0]!,
       startAt,
       endAt: new Date(startAt.getTime() + (opts.durationHours ?? 2) * HOUR_MS),
-      capacity: opts.capacity ?? null,
+      capacity: opts.capacity === undefined ? 100 : opts.capacity,
       allowGuestRegistration: opts.allowGuestRegistration ?? false,
       registrationOpensAt: opts.registrationOpensAt ?? null,
       registrationClosesAt: opts.registrationClosesAt ?? null,
@@ -140,6 +140,7 @@ afterAll(async () => {
   await db.notificationDelivery.deleteMany({ where: { refType: 'EVENT_REGISTRATION', refId: { in: [...registrationIds, ...createdRegistrationIds] } } })
   await db.eventRegistration.deleteMany({ where: { eventId: { in: eventIds } } })
   await db.consentRecord.deleteMany({ where: { subjectType: 'USER', subjectId: { in: userIds } } })
+  await db.auditLog.deleteMany({ where: { actorId: { in: userIds } } })
   await db.event.deleteMany({ where: { id: { in: eventIds } } })
   await db.department.deleteMany({ where: { id: { in: departmentIds } } })
   await db.user.deleteMany({ where: { id: { in: userIds } } })
@@ -246,20 +247,91 @@ describe('GET /portal/events/:id', () => {
     }
   })
 
-  it('link họp chỉ hiện khi đã giữ chỗ; buổi trong ban khỏi giữ chỗ thì hiện luôn', async () => {
+  it('link họp chỉ trả từ 15 phút trước giờ bắt đầu tới lúc kết thúc, và chỉ cho người có chỗ', async () => {
     const onlineUrl = `https://hop.test/${tag}`
-    const open = await createEventFixture({ suffix: 'online-open', capacity: 5 })
-    const inside = await createEventFixture({ suffix: 'online-ban', audience: 'DEPARTMENT', departmentId: deptA })
-    await db.event.updateMany({ where: { id: { in: [open.id, inside.id] } }, data: { onlineUrl } })
+    const soon = await createEventFixture({ suffix: 'online-soon', startInHours: 0.2 })
+    const later = await createEventFixture({ suffix: 'online-later', startInHours: 0.3 })
+    const inside = await createEventFixture({ suffix: 'online-ban', audience: 'DEPARTMENT', departmentId: deptA, capacity: null, startInHours: 0.2 })
+    const over = await createEventFixture({ suffix: 'online-over', startInHours: -3, durationHours: 1 })
+    const postponed = await createEventFixture({ suffix: 'online-postponed', startInHours: 0.2 })
+    await db.event.updateMany({ where: { id: { in: [soon.id, later.id, inside.id, over.id, postponed.id] } }, data: { onlineUrl } })
+    await db.event.update({ where: { id: postponed.id }, data: { postponedAt: new Date() } })
     const detail = async (id: string) => (await get('memberA', `/portal/events/${id}`)).json()
 
-    expect(await detail(open.id)).toMatchObject({ onlineUrl: null, isOnline: true })
+    expect(await detail(soon.id)).toMatchObject({ onlineUrl: null, isOnline: true })
+    for (const { id } of [soon, later, over, postponed]) await createMemberRegistration(id, users.memberA.id)
+    expect((await detail(soon.id)).onlineUrl).toBe(onlineUrl)
+    expect(await detail(later.id)).toMatchObject({ onlineUrl: null, onlineOpensAt: new Date(later.startAt.getTime() - 15 * 60_000).toISOString() })
+    expect((await detail(over.id)).onlineUrl).toBeNull()
+    expect(await detail(postponed.id)).toMatchObject({ onlineUrl: null, state: 'postponed' })
+    // Buổi trong ban không ghi số chỗ thì ai trong ban cũng có chỗ.
+    expect(await detail(inside.id)).toMatchObject({ onlineUrl, needsSeat: false, state: 'free' })
     expect((await get('memberA', '/portal/events?pageSize=100')).body).not.toContain(onlineUrl)
-    const registration = await createMemberRegistration(open.id, users.memberA.id)
-    expect((await detail(open.id)).onlineUrl).toBe(onlineUrl)
-    await db.eventRegistration.update({ where: { id: registration.id }, data: { status: 'CANCELLED' } })
-    expect((await detail(open.id)).onlineUrl).toBeNull()
-    expect((await detail(inside.id)).onlineUrl).toBe(onlineUrl)
+
+    await db.eventRegistration.updateMany({ where: { eventId: soon.id }, data: { status: 'CANCELLED' } })
+    expect((await detail(soon.id)).onlineUrl).toBeNull()
+  })
+
+  it('vé có mã giữ chỗ và người phụ trách; giờ cũ chỉ nhắc cho người giữ chỗ trước khi đổi giờ', async () => {
+    const event = await createEventFixture({ suffix: 'ticket' })
+    const registration = await createMemberRegistration(event.id, users.memberA.id)
+    const previousStartAt = new Date(event.startAt.getTime() - HOUR_MS / 2)
+    await db.user.update({ where: { id: users.memberB.id }, data: { status: 'ACTIVE' } })
+    await db.eventOrganizer.create({ data: { eventId: event.id, userId: users.memberB.id, label: 'Phụ trách', isLead: true } })
+    await db.event.update({ where: { id: event.id }, data: { previousStartAt, noticeAt: new Date(Date.now() + 1000) } })
+
+    const mine = (await get('memberA', `/portal/events/${event.id}`)).json()
+    expect(mine).toMatchObject({
+      state: 'registered',
+      previousStartAt: previousStartAt.toISOString(),
+      host: { name: 'Thành viên member-b', departmentName: `Ban B ${tag}` },
+      myRegistration: { status: 'REGISTERED', registrationCode: registration.registrationCode },
+      myAttendance: 'NOT_MARKED',
+      presentCount: null,
+    })
+    const others = await get('memberB', `/portal/events/${event.id}`)
+    expect(others.json()).toMatchObject({ previousStartAt: null, myRegistration: null, myAttendance: 'NONE' })
+    expect(others.body).not.toContain(registration.registrationCode)
+    expect(others.body).not.toContain('checkInCode')
+  })
+
+  it('tài liệu của buổi chỉ trả bản người xem mở được', async () => {
+    const event = await createEventFixture({ suffix: 'documents' })
+    const make = (title: string, departmentId: string | null) =>
+      db.document.create({ data: { title, category: 'Slide', eventId: event.id, createdById: users.memberB.id, linkUrl: 'https://tai-lieu.test/a', scope: departmentId ? 'DEPARTMENT' : 'CLUB', departmentId } })
+    const documents = await Promise.all([make('Cả CLB', null), make('Của ban A', deptA), make('Của ban B', deptB)])
+    try {
+      const { documents: shown } = (await get('memberA', `/portal/events/${event.id}`)).json()
+      expect(shown.map((item: { title: string }) => item.title).sort()).toEqual(['Cả CLB', 'Của ban A'])
+      expect(shown[0]).toMatchObject({ linkUrl: 'https://tai-lieu.test/a', versionId: null, sharedBy: 'Thành viên member-b' })
+    } finally {
+      await db.document.deleteMany({ where: { id: { in: documents.map((item) => item.id) } } })
+    }
+  })
+
+  it('buổi đã chốt: người giữ chỗ mà không được ghi là vắng; buổi đã qua kể cả lưu trữ có trong tab Đã qua', async () => {
+    const ended = await createEventFixture({ suffix: 'past-ended', status: 'ENDED', startInHours: -30 })
+    const archived = await createEventFixture({ suffix: 'past-archived', audience: 'CLUB', status: 'ARCHIVED', startInHours: -60 })
+    const dropped = await createEventFixture({ suffix: 'past-dropped', audience: 'CLUB', status: 'ARCHIVED', startInHours: -60 })
+    const foreign = await createEventFixture({ suffix: 'past-foreign', audience: 'DEPARTMENT', departmentId: deptB, status: 'ENDED', startInHours: -30 })
+    const coming = await createEventFixture({ suffix: 'past-coming' })
+    await db.event.update({ where: { id: dropped.id }, data: { cancelReason: 'Bận' } })
+    await db.event.updateMany({ where: { id: { in: [ended.id, archived.id] } }, data: { attendanceFinalizedAt: new Date() } })
+    await createMemberRegistration(ended.id, users.memberA.id)
+    const seat = await createMemberRegistration(archived.id, users.memberA.id)
+    await db.eventRegistration.update({ where: { id: seat.id }, data: { attendanceStatus: 'PRESENT' } })
+
+    const past = await get('memberA', '/portal/events?when=past&pageSize=100')
+    const items = new Map((past.json().items as { id: string; myAttendance: string }[]).map((item) => [item.id, item.myAttendance]))
+    expect(items.get(ended.id)).toBe('ABSENT')
+    expect(items.get(archived.id)).toBe('PRESENT')
+    for (const event of [dropped, foreign, coming]) expect(items.has(event.id)).toBe(false)
+    expect((await get('memberA', `/portal/events/${archived.id}`)).json()).toMatchObject({ myAttendance: 'PRESENT', presentCount: 1 })
+    expect((await get('memberA', `/portal/events/${dropped.id}`)).statusCode).toBe(404)
+
+    const upcoming = (await get('memberA', '/portal/events?when=upcoming&pageSize=100')).json().items as { id: string }[]
+    expect(upcoming.some((item) => item.id === ended.id)).toBe(false)
+    expect((await get('memberA', '/portal/events?when=hom-qua')).statusCode).toBe(422)
   })
 
   it('attendees chỉ gồm người khác đã đăng ký VÀ đồng ý công khai tên; người chưa đồng ý không lộ tên', async () => {
@@ -287,12 +359,13 @@ describe('GET /portal/events/:id', () => {
     expect(response.json().error).toBe('not_found')
   })
 
-  it('sự kiện CLUB hiện cho thành viên mọi ban; DRAFT, ARCHIVED và id lạ nhận 404', async () => {
+  it('sự kiện CLUB hiện cho thành viên mọi ban; DRAFT, đã hủy rồi lưu trữ và id lạ nhận 404', async () => {
     const clubEvent = await createEventFixture({ suffix: 'club-open', audience: 'CLUB' })
     expect((await get('memberB', `/portal/events/${clubEvent.id}`)).statusCode).toBe(200)
 
     const draft = await createEventFixture({ suffix: 'draft-x', audience: 'CLUB', status: 'DRAFT' })
     const archived = await createEventFixture({ suffix: 'archived-x', audience: 'CLUB', status: 'ARCHIVED' })
+    await db.event.update({ where: { id: archived.id }, data: { cancelReason: 'Bận' } })
     expect((await get('memberA', `/portal/events/${draft.id}`)).statusCode).toBe(404)
     expect((await get('memberA', `/portal/events/${archived.id}`)).statusCode).toBe(404)
     expect((await get('memberA', `/portal/events/${randomUUID()}`)).statusCode).toBe(404)
@@ -347,6 +420,14 @@ describe('POST /portal/events/:id/registrations', () => {
       where: { refType: 'EVENT_REGISTRATION', refId: rows[0]!.id, type: 'EVENT_REGISTRATION_CONFIRMED_MEMBER' },
     })
     expect(deliveries).toHaveLength(1)
+  })
+
+  it('buổi nội bộ không ghi số chỗ thì khỏi giữ chỗ: 409, không tạo lượt', async () => {
+    const event = await createEventFixture({ suffix: 'reg-free', audience: 'CLUB', capacity: null })
+    const response = await postRegister('memberA', event.id)
+    expect(response.statusCode).toBe(409)
+    expect(response.json().message).toContain('không cần giữ chỗ')
+    expect(await db.eventRegistration.count({ where: { eventId: event.id } })).toBe(0)
   })
 
   it('không áp dụng allowGuestRegistration cho thành viên: sự kiện công khai không nhận khách thì thành viên vẫn đăng ký được', async () => {
@@ -551,5 +632,70 @@ describe('POST /portal/events/:id/registrations/cancel', () => {
     const event = await createEventFixture({ suffix: 'cancel-401', audience: 'CLUB' })
     const response = await postCancel(null, event.id)
     expect(response.statusCode).toBe(401)
+  })
+})
+
+// ─── POST /portal/check-in ────────────────────────────────────────────────
+
+describe('POST /portal/check-in', () => {
+  const sixDigits = () => String(randomInt(0, 1_000_000)).padStart(6, '0')
+  async function openEvent(opts: Parameters<typeof createEventFixture>[0]) {
+    const event = await createEventFixture({ startInHours: -0.5, ...opts })
+    const code = sixDigits()
+    await db.event.update({ where: { id: event.id }, data: { checkInCode: code, checkInOpenedAt: new Date() } })
+    return { ...event, code }
+  }
+  const checkIn = (user: UserKey | null, payload: object) => post(user, '/portal/check-in', payload)
+
+  it('đúng mã thì ghi có mặt; bấm hai lần cùng lúc vẫn một lượt, một giờ', async () => {
+    const event = await openEvent({ suffix: 'check-ok' })
+    const registration = await createMemberRegistration(event.id, users.memberA.id)
+    const [first, second] = await Promise.all([1, 2].map(() => checkIn('memberA', { code: event.code, eventId: event.id })))
+    expect([first!.statusCode, second!.statusCode]).toEqual([200, 200])
+    expect([first!.json().first, second!.json().first].sort()).toEqual([false, true])
+    expect(first!.json().checkedInAt).toBe(second!.json().checkedInAt)
+    expect(first!.json()).toMatchObject({ event: { id: event.id }, checkedInAt: expect.any(String) })
+    expect((await get('memberA', `/portal/events/${event.id}`)).json()).toMatchObject({ myAttendance: 'PRESENT', canCheckIn: false })
+
+    const logs = await db.auditLog.findMany({ where: { targetId: registration.id } })
+    expect(logs).toHaveLength(1)
+    expect(JSON.stringify(logs)).not.toContain(event.code)
+  })
+
+  it('chưa giữ chỗ hoặc đã hủy chỗ mà tới tận nơi thì vẫn ghi được, kể cả khi hết chỗ', async () => {
+    const event = await openEvent({ suffix: 'check-walkin', capacity: 1 })
+    await createMemberRegistration(event.id, users.memberB.id)
+    const cancelled = await createMemberRegistration(event.id, users.memberA.id)
+    await db.eventRegistration.update({ where: { id: cancelled.id }, data: { status: 'CANCELLED', cancelledAt: new Date() } })
+
+    expect((await checkIn('memberA', { code: `${event.code.slice(0, 3)} ${event.code.slice(3)}` })).statusCode).toBe(200)
+    expect((await checkIn('memberNoDept', { code: event.code })).statusCode).toBe(200)
+    const row = await db.eventRegistration.findUniqueOrThrow({ where: { id: cancelled.id } })
+    expect(row).toMatchObject({ status: 'REGISTERED', attendanceStatus: 'PRESENT', cancelledAt: null })
+    expect(row.registrationCode).not.toBe(cancelled.registrationCode)
+  })
+
+  it('từ chối: chưa đăng nhập 401, sai dạng 422, mã của buổi ngoài ban 404, chưa tới giờ và đã chốt 409', async () => {
+    const early = await openEvent({ suffix: 'check-early', startInHours: 3 })
+    const closed = await openEvent({ suffix: 'check-closed' })
+    await db.event.update({ where: { id: closed.id }, data: { attendanceFinalizedAt: new Date() } })
+    const foreign = await openEvent({ suffix: 'check-foreign', audience: 'DEPARTMENT', departmentId: deptB })
+
+    expect((await checkIn(null, { code: early.code })).statusCode).toBe(401)
+    expect((await checkIn('memberA', { code: '12ab' })).statusCode).toBe(422)
+    expect((await checkIn('memberA', { code: foreign.code })).statusCode).toBe(404)
+    expect((await checkIn('memberA', { code: early.code })).statusCode).toBe(409)
+    expect((await checkIn('memberA', { code: closed.code, eventId: closed.id })).statusCode).toBe(409)
+    expect(await db.eventRegistration.count({ where: { eventId: { in: [early.id, closed.id, foreign.id] } } })).toBe(0)
+  })
+
+  it('gõ sai quá số lần cho phép thì phải chờ, đếm riêng từng tài khoản', async () => {
+    const event = await openEvent({ suffix: 'check-guess' })
+    const wrong = event.code === '000000' ? '000001' : '000000'
+    for (let attempt = 0; attempt < config.LOOKUP_MAX_ATTEMPTS; attempt += 1) {
+      expect((await checkIn('board', { code: wrong, eventId: event.id })).statusCode).toBe(404)
+    }
+    expect((await checkIn('board', { code: event.code, eventId: event.id })).statusCode).toBe(429)
+    expect((await checkIn('memberB', { code: event.code, eventId: event.id })).statusCode).toBe(200)
   })
 })

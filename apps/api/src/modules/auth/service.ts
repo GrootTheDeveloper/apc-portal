@@ -6,7 +6,7 @@ import { hashPassword, verifyPassword } from '../../lib/password.js'
 import { activeRoleWhere, effectiveRoleWindow } from '../accounts/privileged.js'
 import { AUDIT_ACTIONS, audit, AuditCategory, type AuditRequestLike, AuditResult } from '../audit/service.js'
 import { fieldError, newPasswordSchema, PASSWORD_MAX, passwordString } from './password-policy.js'
-import type { AuthUser, RoleGrant } from './rbac.js'
+import { type AuthUser, canPublishWeb, type RoleGrant } from './rbac.js'
 
 /** Vai trò đặc quyền chỉ có hiệu lực khi phiên đã nhập mã 2 lớp (RP-13, BR-19). */
 const PRIVILEGED_ROLES = new Set(['BOARD', 'TECH_ADMIN'])
@@ -32,7 +32,7 @@ export async function loadAuthUser(
       departmentId: true,
       roles: {
         where: activeRoleWhere(now),
-        select: { role: true, departmentId: true },
+        select: { role: true, departmentId: true, department: { select: { code: true } } },
       },
     },
   })
@@ -43,7 +43,11 @@ export async function loadAuthUser(
   )
   const roles: RoleGrant[] = [
     { role: 'MEMBER', departmentId: user.departmentId },
-    ...stored.map((grant) => ({ role: grant.role, departmentId: grant.departmentId })),
+    ...stored.map((grant) => ({
+      role: grant.role,
+      departmentId: grant.departmentId,
+      ...(grant.department ? { departmentCode: grant.department.code } : {}),
+    })),
   ]
   // Chờ kích hoạt hoặc đang dùng mật khẩu tạm (kể cả tài khoản ACTIVE vừa được cấp lại mật khẩu tạm ở A5):
   // chỉ được gọi /auth/me, /auth/logout, /auth/activate (FLOW-09 bước 2).
@@ -72,7 +76,7 @@ const invalidCredentials = () =>
 const TEMPORARY_PASSWORD_EXPIRED = 'Mật khẩu tạm này đã quá 72 giờ nên hết hạn rồi. Bạn nhắn CLB để tụi mình gửi mật khẩu mới nhé.'
 
 /** Câu 429 khi đang bị chặn; chỉ dùng ở những nơi người gọi đã đăng nhập. */
-export const lockedOut = () => rateLimited('Bạn nhập sai nhiều lần quá rồi. Bạn đợi 15 phút rồi thử lại nhé.')
+export const lockedOut = () => rateLimited('Bạn nhập sai nhiều lần quá rồi. Bạn đợi 15 phút rồi thử lại nhé.', LOCKOUT_MS / 1000)
 
 /**
  * Cộng một lần nhập sai mật khẩu hoặc mã 2 lớp và trả về đây là lần thứ mấy (Infinity: một lượt chạy song song vừa làm
@@ -233,6 +237,7 @@ export async function getMe(user: AuthUser, session: { twoFactorVerified: boolea
     id: user.id,
     departmentId: user.departmentId,
     roles: user.roles,
+    canPublishWeb: canPublishWeb(user),
     username: profile.username,
     email: profile.email,
     fullName: profile.fullName,

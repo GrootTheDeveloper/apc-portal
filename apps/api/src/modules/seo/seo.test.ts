@@ -41,7 +41,7 @@ async function createPost(slug: string, status: 'PUBLISHED' | 'DRAFT' | 'ARCHIVE
       slug,
       summary: 'Tóm tắt test sitemap.',
       content: 'Nội dung test sitemap.',
-      category: 'Thông báo',
+      category: 'Tin CLB',
       status,
       scope,
       publishedAt: status === 'PUBLISHED' ? new Date() : null,
@@ -181,9 +181,8 @@ describe('GET /public/robots.txt', () => {
       'Disallow: /portal',
       'Disallow: /admin',
       'Disallow: /recruitment/*/apply',
-      'Disallow: /recruitment/application-lookup',
       'Disallow: /events/*/register',
-      'Disallow: /events/registration-lookup',
+      'Disallow: /lookup',
       `Sitemap: ${expectedBase}/sitemap.xml`,
     ]) {
       expect(body).toContain(line)

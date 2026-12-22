@@ -2,7 +2,7 @@ import type { FastifyReply } from 'fastify'
 import { z } from 'zod'
 
 import { db } from '../../db/client.js'
-import { ProjectType } from '../../db/generated/client.js'
+import { type Prisma, ProjectType } from '../../db/generated/client.js'
 import { notFound } from '../../lib/errors.js'
 import { pageArgs, pageQuery, toPage } from '../../lib/pagination.js'
 import { consentedSubjects, hasActiveConsent } from '../consent/service.js'
@@ -37,7 +37,7 @@ const newestFirst = [{ publishedAt: { sort: 'desc', nulls: 'last' } }, { id: 'de
 const publicPost = { status: 'PUBLISHED', scope: 'PUBLIC' } as const
 
 /** Chỉ select các trường cần hiển thị — KHÔNG lấy authorId, publishedById, departmentId. */
-const newsListSelect = {
+const newsSearchSelect = {
   id: true,
   title: true,
   slug: true,
@@ -47,31 +47,54 @@ const newsListSelect = {
   publishedAt: true,
 } as const
 
-/** Trang chi tiết thêm nội dung và thẻ SEO. */
+/** Trang tin thêm tên ban viết; nội dung chỉ để tính số phút đọc, danh sách không trả ra. */
+const newsListSelect = { ...newsSearchSelect, content: true, department: { select: { name: true } } } as const
+
+/** Trang chi tiết thêm thẻ SEO và buổi mà bài kể về. */
 const newsDetailSelect = {
   ...newsListSelect,
-  content: true,
   metaTitle: true,
   metaDescription: true,
+  eventId: true,
 } as const
 
-/** Danh sách tin tức công khai, mới nhất trước. */
+/** Số phút đọc, khoảng 220 từ một phút, ít nhất 1. */
+export const readMinutes = (content: string) => Math.max(1, Math.round(content.split(/\s+/).length / 220))
+
+type NewsRow = Prisma.PostGetPayload<{ select: typeof newsListSelect }>
+const toNewsItem = <T extends NewsRow>({ content, department, ...post }: T) => ({
+  ...post,
+  departmentName: department?.name ?? null,
+  readMinutes: readMinutes(content),
+})
+
+/** Danh sách tin tức công khai, mới nhất trước. Bài đang ghim trả riêng ở `pinned`, không lặp lại trong `items`. */
 export async function listPublicNews(rawQuery: unknown) {
   const query = newsListQuery.parse(rawQuery)
-  const where = { ...publicPost, ...(query.category ? { category: query.category } : {}) }
+  const pinned = await db.post.findFirst({
+    where: { ...publicPost, pinnedAt: { not: null } },
+    orderBy: [{ pinnedAt: 'desc' }, { id: 'desc' }],
+    select: newsListSelect,
+  })
+  const where = { ...publicPost, ...(query.category ? { category: query.category } : {}), ...(pinned ? { id: { not: pinned.id } } : {}) }
 
   const [items, total] = await db.$transaction([
     db.post.findMany({ where, orderBy: [...newestFirst], select: newsListSelect, ...pageArgs(query) }),
     db.post.count({ where }),
   ])
-  return toPage(items, total, query)
+  return { ...toPage(items.map(toNewsItem), total, query), pinned: pinned && toNewsItem(pinned) }
 }
 
 /** Chi tiết tin tức công khai theo slug; không có hoặc chưa công khai thì 404. */
 export async function getPublicNewsBySlug(slug: string) {
   const post = await db.post.findFirst({ where: { slug, ...publicPost }, select: newsDetailSelect })
   if (!post) throw notFound('Không tìm thấy bài viết.')
-  return post
+  const { eventId, ...row } = post
+  // Buổi có thể đã chuyển sang nội bộ hoặc cất đi sau khi bài đăng.
+  const event = eventId
+    ? await db.event.findFirst({ where: { id: eventId, ...publicVisible }, select: { slug: true, title: true, startAt: true } })
+    : null
+  return { ...toNewsItem(row), content: row.content, event }
 }
 
 // ─── PROJECTS ─────────────────────────────────────────────────────────────────
@@ -185,7 +208,7 @@ export async function searchPublicContent(rawQuery: unknown) {
       where: { ...publicPost, ...titleFilter },
       orderBy: [...newestFirst],
       take: 10,
-      select: newsListSelect,
+      select: newsSearchSelect,
     }),
     db.event.findMany({
       where: { ...publicVisible, ...titleFilter },

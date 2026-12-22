@@ -6,7 +6,7 @@ import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from 'vites
 import { buildApp } from '../../app.js'
 import { loadConfig } from '../../config.js'
 import { db } from '../../db/client.js'
-import { publicCode } from '../../lib/ids.js'
+import { formatCode, publicCode } from '../../lib/ids.js'
 import type { AuthUser } from '../auth/rbac.js'
 import { describeError, enqueueEmail, type Mailer, type OutgoingEmail, processEmailQueue } from './service.js'
 import { EMAIL_TEMPLATES } from './templates.js'
@@ -105,12 +105,13 @@ describe('processEmailQueue', () => {
   it('gửi email đến hạn, chuyển SENT, Message-ID sinh từ id dòng, tên người dùng được escape', async () => {
     const id = await enqueue('ok')
     const { mailer, sent } = fakeMailer()
-    await processEmailQueue(mailer, log)
+    await processEmailQueue(mailer, log, async () => ({ contactEmail: 'clb@example.com', fanpage: 'https://example.com' }))
 
     const email = sent.find((item) => item.to === recipient('ok'))
     expect(email?.messageId).toBe(`<${id}@apc-portal>`)
     expect(email?.html).toContain('&#60;script&#62;')
     expect(email?.html).not.toContain('<script>')
+    expect(email?.replyTo).toBe('clb@example.com')
     expect(await delivery(id)).toMatchObject({ status: 'SENT', attempts: 1, messageId: `${id}@apc-portal`, lastError: null })
   })
 
@@ -230,17 +231,17 @@ describe('mẫu EVENT_REGISTRATION_* của mảng sự kiện (email tạm trư�
 
     // Mã đăng ký nằm trong cả hai bản văn bản và HTML (STATE-02: khách cần mã để tra cứu/hủy)
     expect(email.subject).toContain('Workshop kiểm thử email')
-    expect(email.text).toContain(guestCode)
-    expect(email.html).toContain(guestCode)
+    expect(email.text).toContain(formatCode(guestCode))
+    expect(email.html).toContain(formatCode(guestCode))
     // Dữ liệu người dùng nhập (họ tên) được escape trong HTML, giữ nguyên dạng chữ trong bản thuần
     expect(email.html).toContain('&#60;script&#62;alert(1)&#60;/script&#62;')
     expect(email.html).not.toContain('<script>')
     expect(email.text).toContain('<script>')
     // Link tra cứu/hủy có trong email nhưng không kèm mã hay email trên URL (OPS-11)
-    expect(email.html).toMatch(/href="[^"]*\/events\/registration-lookup"/)
-    expect(email.text).toContain('/events/registration-lookup')
-    expect(email.html).not.toContain('registration-lookup?')
-    expect(email.text).not.toContain('registration-lookup?')
+    expect(email.html).toMatch(/href="[^"]*\/lookup"/)
+    expect(email.text).toContain('/lookup')
+    expect(email.html).not.toContain('/lookup?')
+    expect(email.text).not.toContain('/lookup?')
   })
 
   it('email hủy chứa tiêu đề sự kiện và cùng quy tắc escape', async () => {

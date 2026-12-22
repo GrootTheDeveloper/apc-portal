@@ -54,7 +54,7 @@ describe('admin menu by role (Sitemap mục 10)', () => {
 
   it('shows department managers their scoped pages, not BOARD-only ones, and no Email group', () => {
     expect(tabs(manager)).toEqual({
-      'Tổng quan': ['Hôm nay', 'Kế hoạch năm'],
+      'Tổng quan': ['Hôm nay', 'Kế hoạch năm', 'Đánh giá'],
       'Thành viên': ['Danh sách', 'Tuyển'],
       'Sự kiện': ['Sự kiện'],
       Website: ['Bài viết', 'Dự án'],
@@ -66,7 +66,7 @@ describe('admin menu by role (Sitemap mục 10)', () => {
   })
 
   it('shows TECH_ADMIN only technical pages', () => {
-    expect(tabs(tech)).toEqual({ 'Tổng quan': ['Hôm nay'], Email: ['Đã gửi'], 'Tài khoản': ['Tài khoản', 'Phân quyền', 'Nhật ký'] })
+    expect(tabs(tech)).toEqual({ 'Tổng quan': ['Hôm nay'], Email: ['Đã gửi'], 'Tài khoản': ['Tài khoản', 'Phân quyền', 'Nhật ký', 'Hệ thống'] })
   })
 
   it('shows the board every page that is built', () => {

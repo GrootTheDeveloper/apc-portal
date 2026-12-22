@@ -1,29 +1,32 @@
 import { createContext, type FormEvent, type MouseEvent, type ReactNode, useContext, useEffect, useLayoutEffect, useRef, useState } from 'react'
 
-import { anyUnsaved, draftSaver, UnsavedContext, type SaveDraft, type UnsavedScope, useUnsavedCheck } from '../hooks/useUnsaved'
+import { anyUnsaved, draftSaver, leaveText, UnsavedContext, type LeaveText, type SaveDraft, type UnsavedScope, useUnsavedCheck } from '../hooks/useUnsaved'
 import { writeCount } from '../lib/api'
 import { Button } from './Button'
+import type { ButtonVariant } from './buttonClass'
 import { LeaveDialog } from './UnsavedGuard'
 
-type AdminModalProps = { title: string; onClose: () => void; children: ReactNode; narrow?: boolean; /** hộp nhỏ cho một việc ngắn: hỏi lại, đổi vài ô */ small?: boolean }
+type AdminModalProps = { title: string; onClose: () => void; children: ReactNode; narrow?: boolean; /** hộp nhỏ cho một việc ngắn: hỏi lại, đổi vài ô */ small?: boolean; /** hộp nhỏ, trên điện thoại trượt lên từ đáy thay vì phủ kín màn */ sheet?: boolean }
+
+type Head = { title: string; note?: string | undefined }
 
 const CloseContext = createContext<() => void>(() => {})
-const TitleContext = createContext<(title: string | null) => void>(() => {})
+const HeadContext = createContext<(head: Head | null) => void>(() => {})
 
-/** Đổi tên hộp theo bản ghi đang mở, vd tên ứng viên thay cho "Chi tiết hồ sơ ứng tuyển". */
-export function ModalTitle({ children }: { children: string }) {
-  const setTitle = useContext(TitleContext)
+/** Đổi tên hộp theo bản ghi hay bước đang mở, vd tên ứng viên, "Đã thêm 5 bạn"; `note` là một dòng ghi chú dưới tên. */
+export function ModalTitle({ children, note }: { children: string; note?: string }) {
+  const setHead = useContext(HeadContext)
   useLayoutEffect(() => {
-    setTitle(children)
-    return () => setTitle(null)
-  }, [children, setTitle])
+    setHead({ title: children, note })
+    return () => setHead(null)
+  }, [children, note, setHead])
   return null
 }
 
 /** Nút Quay lại, Đóng đặt trong form của modal: đi cùng đường với ×, nên cũng hỏi khi còn dữ liệu chưa lưu. */
-export function ModalCloseButton({ disabled = false, children }: { disabled?: boolean; children: ReactNode }) {
+export function ModalCloseButton({ disabled = false, variant = 'outline', className = '', children }: { disabled?: boolean; variant?: ButtonVariant; className?: string; children: ReactNode }) {
   return (
-    <Button type="button" variant="outline" disabled={disabled} onClick={useContext(CloseContext)}>
+    <Button type="button" variant={variant} className={className} disabled={disabled} onClick={useContext(CloseContext)}>
       {children}
     </Button>
   )
@@ -34,9 +37,7 @@ export function ModalCloseButton({ disabled = false, children }: { disabled?: bo
  * ngoài hoặc `ModalCloseButton`. Đã nhập dở mà chưa lưu thì mọi cách đóng đều hỏi lại (STATE-08), kể cả link và nút Lùi
  * (UnsavedGuard); lưu thành công (API ghi dữ liệu) thì thôi hỏi. Là form thì con trỏ vào sẵn ô đầu tiên.
  */
-export function AdminModal({ title: defaultTitle, onClose, children, narrow = false, small = false }: AdminModalProps) {
-  const [ownTitle, setOwnTitle] = useState<string | null>(null)
-  const title = ownTitle ?? defaultTitle
+export function AdminModal({ title, onClose, children, narrow = false, small = false, sheet = false }: AdminModalProps) {
   const ref = useRef<HTMLDialogElement>(null)
   const closeButton = useRef<HTMLButtonElement>(null)
   /** form vừa gõ và số lần ghi lúc đó: có lần ghi mới (đã lưu) hoặc form đã biến mất thì không còn gì để mất */
@@ -45,9 +46,12 @@ export function AdminModal({ title: defaultTitle, onClose, children, narrow = fa
   const [scope] = useState<UnsavedScope>(() => new Set())
   const [asking, setAsking] = useState(false)
   const [saveDraft, setSaveDraft] = useState<SaveDraft>()
+  const [ask, setAsk] = useState<LeaveText>()
+  const [head, setHead] = useState<Head | null>(null)
+  const name = head?.title ?? title
 
   const isUnsaved = () => !discarded.current && ((!!edited.current?.form.isConnected && edited.current.at === writeCount()) || anyUnsaved(scope))
-  useUnsavedCheck(useContext(UnsavedContext), isUnsaved, () => draftSaver(scope))
+  useUnsavedCheck(useContext(UnsavedContext), isUnsaved, () => draftSaver(scope), () => leaveText(scope))
 
   // useLayoutEffect: lúc dọn, hộp còn trên trang nên trình duyệt trả được con trỏ về chỗ đã mở modal.
   useLayoutEffect(() => {
@@ -89,6 +93,7 @@ export function AdminModal({ title: defaultTitle, onClose, children, narrow = fa
   function requestClose() {
     if (!isUnsaved()) return onClose()
     setSaveDraft(() => draftSaver(scope))
+    setAsk(leaveText(scope))
     setAsking(true)
   }
 
@@ -120,8 +125,8 @@ export function AdminModal({ title: defaultTitle, onClose, children, narrow = fa
   return (
     <dialog
       ref={ref}
-      aria-label={title}
-      className={`admin-modal ${small ? 'admin-modal-small' : narrow ? 'admin-modal-narrow' : ''}`}
+      aria-label={name}
+      className={`admin-modal ${sheet ? 'admin-modal-small admin-modal-sheet' : small ? 'admin-modal-small' : narrow ? 'admin-modal-narrow' : ''}`}
       onInput={handleInput}
       onCancel={(event) => {
         if (event.target !== ref.current) return
@@ -140,7 +145,10 @@ export function AdminModal({ title: defaultTitle, onClose, children, narrow = fa
     >
       <div className="admin-modal-frame">
         <header className="flex items-center justify-between gap-3 border-b border-[#d5dde8] py-2.5 pl-4 pr-2.5">
-          <p className="min-w-0 font-display text-[22px] font-bold leading-tight">{title}</p>
+          <div className="min-w-0">
+            <p className="font-display text-[22px] font-bold leading-tight">{name}</p>
+            {head?.note && <p className="text-[15px] text-muted">{head.note}</p>}
+          </div>
           <button ref={closeButton} type="button" onClick={requestClose} aria-label="Đóng" className="grid h-11 w-11 shrink-0 place-items-center rounded-[9px] bg-soft text-ink hover:bg-apc-blue-pale">
             <span aria-hidden className="material-symbols-outlined">close</span>
           </button>
@@ -148,7 +156,7 @@ export function AdminModal({ title: defaultTitle, onClose, children, narrow = fa
         <div className="admin-modal-body">
           <UnsavedContext.Provider value={scope}>
             <CloseContext.Provider value={requestClose}>
-              <TitleContext.Provider value={setOwnTitle}>{children}</TitleContext.Provider>
+              <HeadContext.Provider value={setHead}>{children}</HeadContext.Provider>
             </CloseContext.Provider>
           </UnsavedContext.Provider>
         </div>
@@ -156,6 +164,7 @@ export function AdminModal({ title: defaultTitle, onClose, children, narrow = fa
       <LeaveDialog
         open={asking}
         onSaveDraft={saveDraft}
+        ask={ask}
         onLeave={() => {
           discarded.current = true
           setAsking(false)

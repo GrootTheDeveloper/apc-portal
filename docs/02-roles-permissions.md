@@ -207,7 +207,8 @@ Mỗi cột vai trò thể hiện quyền mà chính vai trò đó đóng góp. 
 | Tự đăng xuất máy khác của mình (Trưởng dự án duyệt 22/12/2026) | - | - | OWN | OWN | OWN | OWN |
 | Thu hồi toàn bộ phiên đăng nhập | - | - | - | - | ALL | ALL |
 | Ngừng hoạt động tài khoản | - | - | - | - | ALL | - |
-| Xem trạng thái kỹ thuật của tài khoản | - | - | - | - | - | ALL |
+| Xem lần cuối đăng nhập và đã bật xác thực hai bước hay chưa (Trưởng dự án duyệt 22/12/2026) | - | - | - | - | ALL | ALL |
+| Xem trạng thái kỹ thuật khác của tài khoản: phiên, IP, trình duyệt, số lần nhập sai | - | - | - | - | - | ALL |
 | Nhập thành viên hiện hữu từ CSV | - | - | - | - | ALL | - |
 | Xuất danh sách thành viên | - | - | - | - | ALL | - |
 | Thiết lập TOTP cho chính mình | - | - | - | - | OWN | OWN |
@@ -303,6 +304,7 @@ Xóa vật lý tệp yêu cầu quyết định của `BOARD` và thao tác kỹ
 | Tự thay đổi vai trò của chính mình | - | - | - | - |
 | Xem audit log nghiệp vụ | - | - | ALL | INCIDENT |
 | Xem log bảo mật và vận hành | - | - | INCIDENT | ALL |
+| Xem nhật ký tài khoản và vai trò, không kèm IP và trình duyệt | - | - | ALL | ALL |
 | Thay đổi cấu hình nghiệp vụ | - | - | ALL | - |
 | Thay đổi cấu hình kỹ thuật | - | - | - | ALL |
 | Triển khai staging/production | - | - | - | ALL |
@@ -373,7 +375,7 @@ Trưởng dự án duyệt 22/12/2026. Người có trạng thái Cựu thành v
 | --- | --- |
 | RP-01 | Tài khoản mới luôn bắt đầu với vai trò `MEMBER` |
 | RP-02 | Vai trò quản lý phải gắn với phạm vi và ngày bắt đầu |
-| RP-03 | Vai trò đặc quyền có ngày hết hạn không muộn hơn ngày kết thúc nhiệm kỳ hiện tại, lưu trong cấu hình thông tin APC và do `BOARD` cập nhật; hệ thống cảnh báo `BOARD` và người giữ vai trò trước 30 ngày và 7 ngày. Vai trò `BOARD` và `TECH_ADMIN` quá hạn mà chưa có người nhận thì chưa tắt, chỉ báo đỏ; có người nhận rồi mới chuyển Hết hạn. Vai trò `DEPARTMENT_MANAGER` có ngày hết hạn thì tắt đúng hạn (Trưởng dự án duyệt 22/12/2026) |
+| RP-03 | Vai trò đặc quyền có ngày hết hạn không muộn hơn ngày kết thúc nhiệm kỳ hiện tại, lưu trong cấu hình thông tin APC và do `BOARD` cập nhật; hệ thống cảnh báo `BOARD` và người giữ vai trò trước 30 ngày và 7 ngày. Vai trò `BOARD` và `TECH_ADMIN` quá hạn mà chưa có người nhận thì chưa tắt, chỉ báo đỏ; có người nhận rồi mới chuyển Hết hạn. Người nhận là tài khoản khác đang hoạt động, giữ cùng vai (cùng chức danh nếu có), được giao sau, còn hạn lâu hơn và đã bật xác thực hai bước; mỗi người nhận chỉ thay một người. Vai trò `DEPARTMENT_MANAGER` có ngày hết hạn thì tắt đúng hạn (Trưởng dự án duyệt 22/12/2026) |
 | RP-04 | Chỉ `BOARD` được gán hoặc thu hồi vai trò nghiệp vụ và phạm vi ban chuyên môn |
 | RP-05 | Không ai được tự thay đổi vai trò hoặc phạm vi của chính mình |
 | RP-06 | Sau khi production được phát hành, không được khóa, thu hồi hoặc ngừng hoạt động tài khoản nếu thao tác làm số `BOARD` đang hoạt động thấp hơn hai; giai đoạn bootstrap trước production được áp dụng ngoại lệ theo `RP-15` |
@@ -561,7 +563,6 @@ Các điểm dưới đây chưa được duyệt. Hệ thống làm theo cột 
 | Điểm đang chờ | Hiện áp dụng |
 | --- | --- |
 | Thành viên xem các buổi người khác đã tham gia | Mỗi người chỉ xem lịch sử của chính mình; danh bạ không có khối này |
-| Ban Chủ nhiệm xem lần cuối đăng nhập, trạng thái xác thực hai bước, nhật ký tài khoản và vai trò khi không có sự cố | Không hiện cho `BOARD`; nhật ký bảo mật cần quyền `INCIDENT` |
 | Thành viên tự tải dữ liệu của mình ngay | Thành viên tạo yêu cầu, `BOARD` xử lý |
 | Phiếu phỏng vấn để chung hay kín, ứng viên tự chọn ca phỏng vấn | Phiếu kín cho tới khi người chấm lưu phiếu của mình; ứng viên không tự chọn ca |
 | Thu thêm ngày sinh, giới tính, địa chỉ | Không thu |

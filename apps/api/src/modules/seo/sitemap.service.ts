@@ -4,7 +4,7 @@ import { publicVisible } from '../events/service.js'
 
 // Trang tĩnh luôn có trong sitemap; không đưa tìm kiếm, biểu mẫu, tra cứu, đăng nhập, portal, admin
 // (docs/04-sitemap.md §16, PAGE-SYS-05).
-const STATIC_PATHS = ['/', '/about', '/news', '/events', '/projects', '/recruitment', '/privacy']
+const STATIC_PATHS = ['/', '/about', '/people', '/news', '/events', '/projects', '/recruitment', '/privacy']
 
 function escapeXml(value: string): string {
   return value.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;')

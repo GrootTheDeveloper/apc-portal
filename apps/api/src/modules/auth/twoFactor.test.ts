@@ -169,6 +169,10 @@ describe('B3: Xác thực 2 lớp (TOTP & Recovery Codes)', () => {
     })
     expect(failRes.statusCode).toBe(422)
 
+    // Lời giao vai của nhiệm kỳ trước, đã quá hạn mà chưa bật 2 bước lần nào: không được bật lên theo.
+    const yesterday = new Date(Date.now() - 24 * 3600 * 1000)
+    const outdated = await db.userRole.create({ data: { userId: boardUserId, role: 'TECH_ADMIN', status: 'PENDING', startsAt: yesterday, expiresAt: yesterday, reason: 'Nhiệm kỳ cũ' } })
+
     // Nhập đúng mã 6 số -> 200, trả về 10 mã khôi phục
     const res = await app.inject({
       method: 'POST',
@@ -193,6 +197,7 @@ describe('B3: Xác thực 2 lớp (TOTP & Recovery Codes)', () => {
       where: { userId: boardUserId, role: 'BOARD' },
     })
     expect(roleInDb.status).toBe('ACTIVE')
+    expect((await db.userRole.delete({ where: { id: outdated.id } })).status).toBe('PENDING')
 
     // Bảng mã khôi phục có đúng 10 dòng đã băm (không lưu dạng rõ)
     const recoveryRows = await db.twoFactorRecoveryCode.findMany({ where: { userId: boardUserId } })

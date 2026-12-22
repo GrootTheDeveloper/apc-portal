@@ -23,7 +23,12 @@ import { SESSION_COOKIE } from './session.js'
  * `roles` luôn có `{ role: 'MEMBER', departmentId: <ban của người dùng> }` (RP-01, MEMBER không lưu trong database),
  * cộng các dòng user_roles đang hiệu lực. Cách tính nằm ở `loadAuthUser` (service.ts).
  */
-export type RoleGrant = { role: Role; departmentId: string | null }
+export type RoleGrant = {
+  role: Role
+  departmentId: string | null
+  /** mã ban của vai có phạm vi, để nhận ra ban có thêm quyền (`canPublishWeb`) */
+  departmentCode?: string
+}
 export type AuthUser = {
   id: string
   departmentId: string | null
@@ -97,6 +102,15 @@ export function canAccessDepartment(user: AuthUser, departmentId: string | null)
   if (hasRole(user, 'BOARD')) return true
   if (departmentId === null) return false
   return user.roles.some((grant) => grant.role === 'DEPARTMENT_MANAGER' && grant.departmentId === departmentId)
+}
+
+const MEDIA_DEPARTMENT = 'truyen-thong'
+
+/** Tự đăng bài công khai và sửa website, không chờ duyệt (quyền WEB, docs/02 mục 7): BOARD và Trưởng ban Truyền thông. */
+export function canPublishWeb(user: AuthUser): boolean {
+  return user.roles.some(
+    (grant) => grant.role === 'BOARD' || (grant.role === 'DEPARTMENT_MANAGER' && grant.departmentCode === MEDIA_DEPARTMENT),
+  )
 }
 
 /** Bộ lọc Prisma cho danh sách theo phạm vi ban — lọc ngay ở database (docs/02 mục 12.2). */

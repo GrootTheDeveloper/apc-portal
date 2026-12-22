@@ -1,7 +1,8 @@
 import { type ReactNode, useState } from 'react'
 
 import type { AutoSave } from '../hooks/useAutoSave'
-import { formatTime } from '../lib/format'
+import { isOffline } from '../lib/api'
+import { formatDate, formatTime } from '../lib/format'
 import { Button } from './Button'
 import { buttonClass } from './buttonClass'
 import { ConfirmDialog } from './ConfirmDialog'
@@ -16,7 +17,15 @@ type PublishBarProps = {
   label: string
   /** những chỗ sẽ đổi khi đưa ra ngoài, liệt kê trong hộp hỏi lại */
   changes: readonly { title: string; note?: string }[]
+  /** câu đứng trước danh sách, khi "với N chỗ mới" không hợp nghĩa (đăng lần đầu, gửi duyệt) */
+  intro?: string
+  /** icon của nút đỏ, mặc định `publish`, bản `direct` là mũi tên quay lại */
+  icon?: string
+  /** phần hỏi thêm trong hộp, dưới danh sách */
+  extra?: ReactNode
   onPublish: () => Promise<void>
+  /** bản chưa công khai: bấm là lưu nốt rồi đi tiếp, không hỏi lại */
+  direct?: boolean
   /** vì sao chưa đưa ra được; có thì nút đỏ xám đi và câu này hiện bên dưới */
   blocked?: string | undefined
   /** nút phụ đứng trước nút đỏ, vd "Trả lại" của người duyệt */
@@ -24,8 +33,13 @@ type PublishBarProps = {
 }
 
 /** Thanh của trang soạn để đưa ra ngoài: "Đã lưu 14:02", Xem như khách, một nút đỏ mở hộp kể những chỗ sẽ đổi. */
-export function PublishBar({ save, previewTo, label, changes, onPublish, blocked, children }: PublishBarProps) {
+export function PublishBar({ save, previewTo, label, changes, intro, extra, onPublish, direct = false, icon = direct ? 'arrow_back' : 'publish', blocked, children }: PublishBarProps) {
   const [asking, setAsking] = useState(false)
+  async function publish() {
+    // Luôn chờ lưu: phần vừa gõ, và cả lần tự lưu đang gửi dở, phải xong trước khi đưa ra. Không còn gì thì không gửi.
+    await save.flush()
+    await onPublish()
+  }
   return (
     <div className="publish-bar">
       <SaveNote save={save} />
@@ -37,8 +51,8 @@ export function PublishBar({ save, previewTo, label, changes, onPublish, blocked
         </a>
       )}
       {children}
-      <Button type="button" disabled={!!blocked} aria-describedby={blocked ? 'publish-blocked' : undefined} onClick={() => setAsking(true)}>
-        <Icon name="publish" className="text-[20px]" />
+      <Button type="button" disabled={!!blocked} aria-describedby={blocked ? 'publish-blocked' : undefined} onClick={() => (direct ? void publish().catch(() => {}) : setAsking(true))}>
+        <Icon name={icon} className="text-[20px]" />
         {label}
       </Button>
       {blocked && (
@@ -52,7 +66,7 @@ export function PublishBar({ save, previewTo, label, changes, onPublish, blocked
         description={
           <>
             <p>
-              Bạn sắp {label.charAt(0).toLowerCase() + label.slice(1)} với {changes.length} chỗ mới:
+              {intro ?? `Bạn sắp ${label.charAt(0).toLowerCase() + label.slice(1)} với ${changes.length} chỗ mới:`}
             </p>
             <ul className="mt-3 grid gap-3">
               {changes.map((change) => (
@@ -65,28 +79,30 @@ export function PublishBar({ save, previewTo, label, changes, onPublish, blocked
                 </li>
               ))}
             </ul>
+            {extra}
           </>
         }
         confirmLabel={label}
         reason="none"
-        onConfirm={async () => {
-          // Phần vừa gõ chưa kịp tự lưu cũng phải có trong bản đưa ra.
-          if (save.dirty) await save.flush()
-          await onPublish()
-        }}
+        onConfirm={publish}
         onClose={() => setAsking(false)}
+        onReload={() => window.location.reload()}
       />
     </div>
   )
 }
 
-function SaveNote({ save }: { save: AutoSave }) {
+/** Tình trạng tự lưu của trang soạn. `since`: lần lưu trước khi mở trang, để mở ra đã biết bản đang xem lưu lúc nào. */
+export function SaveNote({ save, since }: { save: AutoSave; since?: string | null | undefined }) {
+  const savedAt = save.savedAt ?? since
   if (save.error) {
     const stale = save.error.status === 409
     return (
-      <p role="alert" className="save-note text-apc-red-deep">
+      <p role="alert" className="save-note !text-apc-red-deep">
         <Icon name="cloud_off" className="text-[20px]" />
-        {stale ? 'Có người vừa sửa bản này.' : 'Chưa lưu được.'}
+        <span className="min-w-0">
+          {stale ? 'Có người vừa sửa bản này.' : isOffline(save.error) ? 'Mất mạng nên chưa lưu được, có mạng lại tụi mình sẽ lưu tiếp.' : `Chưa lưu được. ${save.error.message}`}
+        </span>
         <button type="button" className="font-bold underline" onClick={() => (stale ? window.location.reload() : void save.flush().catch(() => {}))}>
           {stale ? 'Tải lại' : 'Thử lại'}
         </button>
@@ -100,10 +116,10 @@ function SaveNote({ save }: { save: AutoSave }) {
       ) : save.dirty ? (
         'Chưa lưu'
       ) : (
-        save.savedAt && (
+        savedAt && (
           <>
             <Icon name="cloud_done" className="text-[20px] text-apc-blue" />
-            Đã lưu {formatTime(save.savedAt)}
+            Đã lưu {formatDate(savedAt) === formatDate(new Date()) ? formatTime(savedAt) : formatDate(savedAt)}
           </>
         )
       )}

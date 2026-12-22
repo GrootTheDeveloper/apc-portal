@@ -74,6 +74,26 @@ export function clamdScan(host: string, port: number, content: Buffer, timeoutMs
   })
 }
 
+/** clamd còn trả lời không, cho trang Hệ thống. */
+export function pingClamd(host: string, port: number, timeoutMs: number) {
+  return new Promise<void>((resolve, reject) => {
+    const socket = connect({ host, port })
+    const fail = () => {
+      socket.destroy()
+      reject(new ScanUnavailableError('clamd không phản hồi'))
+    }
+    socket.setTimeout(timeoutMs, fail)
+    socket.on('error', fail)
+    socket.on('end', fail)
+    socket.on('connect', () => socket.write('zPING\0'))
+    socket.on('data', (data) => {
+      if (!data.toString('utf8').startsWith('PONG')) return fail()
+      socket.destroy()
+      resolve()
+    })
+  })
+}
+
 function parseReply(reply: string): ScanResult | Error {
   const text = reply.trim()
   if (text.endsWith(' OK')) return { status: 'clean' }

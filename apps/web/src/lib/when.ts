@@ -1,4 +1,4 @@
-import { formatTime, vnParts } from './format'
+import { formatDayMonth, formatTime, vnParts } from './format'
 import { daysUntil } from './vnTime'
 
 // Ngày giờ viết như lời nói, theo lịch Việt Nam: "18:30 tối nay", "tối mai", "thứ Hai 28/12".
@@ -19,6 +19,9 @@ export function dayMonth(value: string | Date): string {
 
 /** "thứ Hai 28/12" */
 export const weekdayDate = (value: string | Date) => `${weekday(value)} ${dayMonth(value)}`
+
+/** "thứ Sáu 08/01", ngày tháng đủ hai chữ số như trong thư và trên giấy hẹn */
+export const formatDay = (value: string | Date) => `${weekday(value)} ${formatDayMonth(value)}`
 
 const partOfDay = (hour: number) => (hour < 11 ? 'sáng' : hour < 13 ? 'trưa' : hour < 18 ? 'chiều' : 'tối')
 

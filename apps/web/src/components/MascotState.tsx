@@ -19,13 +19,22 @@ const MASCOTS = {
 
 export type MascotKind = keyof typeof MASCOTS
 
+type MascotStateProps = {
+  kind: MascotKind
+  title: string
+  text?: ReactNode
+  action?: ReactNode
+  /** `h1` khi màn này là cả trang */
+  heading?: 'h1' | 'h2'
+}
+
 /** Màn trống, lỗi, hết việc: linh vật, một câu tiêu đề, một câu giải thích và nút đi tiếp. */
-export function MascotState({ kind, title, text, action }: { kind: MascotKind; title: string; text?: ReactNode; action?: ReactNode }) {
+export function MascotState({ kind, title, text, action, heading: Heading = 'h2' }: MascotStateProps) {
   const [file, width] = MASCOTS[kind]
   return (
     <div className="mascot-state">
       <img src={`/assets/mascot/${file}.webp`} alt="" width={width} height={320} />
-      <h2>{title}</h2>
+      <Heading>{title}</Heading>
       {text && <p>{text}</p>}
       {action && <div>{action}</div>}
     </div>

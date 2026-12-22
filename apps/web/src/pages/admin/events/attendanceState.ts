@@ -1,50 +1,96 @@
-// Hàm thuần và nhãn dùng chung của trang Điểm danh (PAGE-MGT-EVT-06, FLOW-16) và cột điểm danh
-// ở trang Danh sách đăng ký. Tách khỏi component để test vitest được như eventForm.ts (E4).
+// Hàm thuần và nhãn của trang Điểm danh, tách khỏi component để test được.
+import { shortName } from '../recruitment/board'
+import { departmentText } from './eventText'
+import type { AttendanceData, AttendanceRow, AttendanceStatus, AttendeeKind, BusyReason } from './types'
 
-import type { AttendanceStatus } from './types'
-
-/** Nhãn tiếng Việt của kết quả điểm danh (EVT-13) — trùng ATTENDANCE_LABELS phía API. */
 export const ATTENDANCE_LABELS: Record<AttendanceStatus, string> = {
   NOT_MARKED: 'Chưa điểm danh',
   PRESENT: 'Có mặt',
   EXCUSED: 'Vắng có phép',
-  ABSENT: 'Vắng mặt',
+  ABSENT: 'Vắng',
 }
 
-/** Màu pill theo kết quả — khối màu đặc, không viền mảnh (DESIGN.md). */
-export const ATTENDANCE_STYLES: Record<AttendanceStatus, string> = {
-  NOT_MARKED: 'bg-soft text-muted',
-  PRESENT: 'bg-emerald-600 text-paper font-bold',
-  EXCUSED: 'bg-apc-gold text-ink font-bold',
-  ABSENT: 'bg-apc-red text-paper font-bold',
+export const BUSY_LABELS: Record<BusyReason, string> = {
+  EXAM: 'có lịch thi',
+  STUDY: 'bận học',
+  HOMETOWN: 'về quê',
+  WORK: 'bận làm',
+  OTHER: 'có lý do khác',
 }
 
-/** Bốn nút điểm danh theo thứ tự FLOW-16 bước 3; người chưa đánh dấu giữ NOT_MARKED. */
-export const ATTENDANCE_OPTIONS: AttendanceStatus[] = ['NOT_MARKED', 'PRESENT', 'EXCUSED', 'ABSENT']
+/** Một người chỉ có một dòng trong buổi; thành viên có thể chưa có mã dòng nên lấy mã người. */
+export const rowKey = (row: Pick<AttendanceRow, 'id' | 'userId'>) => row.userId ?? row.id!
 
-export type AttendanceSummary = Record<AttendanceStatus, number>
+/** Một lượt bấm đang chờ gửi. `from` là kết quả máy chủ lúc bấm, để không ghi đè lên người khác. */
+export type Mark = { from?: AttendanceStatus; to?: AttendanceStatus; noPhoto?: boolean; at: string }
+export type Queue = Record<string, Mark>
+/** Các dòng máy chủ vừa trả sau khi lưu, kèm lúc trả. */
+export type Saved = Record<string, { row: AttendanceRow; asOf: string }>
 
-/**
- * Tiến độ của cả buổi: số API đếm (`attendanceCounts`) cộng những lượt vừa bấm (`overrides`) mà dữ liệu đang hiện chưa có.
- * `items` là các dòng đúng như API trả về.
- */
-export function attendanceSummary(
-  counts: AttendanceSummary | undefined,
-  items: { id: string; attendanceStatus: AttendanceStatus }[],
-  overrides: Record<string, AttendanceStatus>,
-): AttendanceSummary {
-  const summary = { NOT_MARKED: 0, PRESENT: 0, EXCUSED: 0, ABSENT: 0, ...counts }
-  for (const { id, attendanceStatus } of items) {
-    summary[attendanceStatus] -= 1
-    summary[overrides[id] ?? attendanceStatus] += 1
-  }
-  return summary
+/** Danh sách máy chủ biết: bản tải gần nhất, cộng các dòng lưu sau lúc bản đó được đọc. */
+export function serverRows(data: Pick<AttendanceData, 'asOf' | 'items'>, saved: Saved): AttendanceRow[] {
+  const newer = new Map(Object.entries(saved).flatMap(([key, item]) => (item.asOf >= data.asOf ? [[key, item.row] as const] : [])))
+  const rows = data.items.map((row) => {
+    const key = rowKey(row)
+    const fresh = newer.get(key)
+    newer.delete(key)
+    return fresh ?? row
+  })
+  return [...rows, ...newer.values()]
 }
 
-/**
- * Ai được sửa điểm danh lúc này (docs/02 mục 8.3): trước khi chốt cả quản lý ban lẫn BOARD;
- * SAU khi chốt chỉ BOARD (kèm lý do, hỏi ở hộp riêng) — quản lý ban chỉ còn xem.
- */
-export function canEditAttendance(isBoard: boolean, finalized: boolean): boolean {
-  return finalized ? isBoard : true
+/** Đặt các lượt bấm chưa gửi xong lên trên, để chạm là thấy ngay. */
+export const withQueue = (rows: AttendanceRow[], queue: Queue): AttendanceRow[] =>
+  rows.map((row) => {
+    const mark = queue[rowKey(row)]
+    if (!mark) return row
+    const attendanceStatus = mark.to ?? row.attendanceStatus
+    return { ...row, attendanceStatus, noPhoto: mark.noPhoto ?? row.noPhoto, checkedInAt: attendanceStatus === 'PRESENT' ? (row.checkedInAt ?? mark.at) : null }
+  })
+
+/** Xếp theo tên gọi như danh sách lớp, để chạm xong dòng không nhảy chỗ. */
+export const byGivenName = (a: AttendanceRow, b: AttendanceRow) => {
+  const given = (row: AttendanceRow) => row.fullName.trim().split(/\s+/).at(-1) ?? ''
+  return given(a).localeCompare(given(b), 'vi') || a.fullName.localeCompare(b.fullName, 'vi') || rowKey(a).localeCompare(rowKey(b))
+}
+
+export type View = 'waiting' | 'present' | 'excused' | 'absent' | 'all'
+
+/** Trước khi chốt, người bị ghi vắng vẫn nằm trong Chưa tới: tới trễ thì còn ghi lại được. */
+export const inView = (view: View, status: AttendanceStatus) =>
+  view === 'all' ||
+  (view === 'waiting' && (status === 'NOT_MARKED' || status === 'ABSENT')) ||
+  (view === 'present' && status === 'PRESENT') ||
+  (view === 'excused' && status === 'EXCUSED') ||
+  (view === 'absent' && status === 'ABSENT')
+
+export const countView = (view: View, rows: AttendanceRow[]) => rows.filter((row) => inView(view, row.attendanceStatus)).length
+
+type Place = { kind: AttendeeKind; department: string | null; school: string | null }
+
+/** "Ban Chuyên môn", "Khách, UMT", "Khách, Đại học Sài Gòn" */
+export function placeOf({ kind, department, school }: Place) {
+  if (kind === 'MEMBER') return department ? departmentText(department) : 'Thành viên'
+  return ['Khách', kind === 'UMT' ? 'UMT' : school].filter(Boolean).join(', ')
+}
+
+/** "Gia Long, Hữu Phước" */
+export const noPhotoNames = (rows: AttendanceRow[]) =>
+  rows
+    .filter((row) => row.noPhoto)
+    .map((row) => shortName(row.fullName))
+    .join(', ')
+
+/** Sau khi chốt: vắng lên trước vì là chỗ hay cần sửa, rồi có phép, rồi có mặt theo giờ vào. */
+export function byResult(a: AttendanceRow, b: AttendanceRow) {
+  const order: AttendanceStatus[] = ['ABSENT', 'NOT_MARKED', 'EXCUSED', 'PRESENT']
+  return order.indexOf(a.attendanceStatus) - order.indexOf(b.attendanceStatus) || (a.checkedInAt ?? '9').localeCompare(b.checkedInAt ?? '9') || byGivenName(a, b)
+}
+
+/** Vì sao buổi này không điểm danh được; null là được. */
+export function closedReason({ status, postponedAt }: Pick<AttendanceData['event'], 'status' | 'postponedAt'>) {
+  if (status === 'DRAFT') return 'Buổi này còn là bản nháp. Bạn công bố trước rồi điểm danh nhé.'
+  if (status === 'CANCELLED') return 'Buổi này đã hủy nên không điểm danh được.'
+  if (status === 'ARCHIVED') return 'Buổi này đã lưu trữ nên không điểm danh được nữa.'
+  return postponedAt ? 'Buổi này đang hoãn. Khi có ngày mới, bạn quay lại điểm danh nhé.' : null
 }

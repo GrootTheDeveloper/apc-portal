@@ -17,6 +17,8 @@ export type Me = {
   departmentId: string | null
   roles: RoleGrant[]
   mustChangePassword: boolean
+  /** đăng được bài công khai và sửa website: Ban Chủ nhiệm, Trưởng ban Truyền thông */
+  canPublishWeb?: boolean
   twoFactorEnabled?: boolean
   twoFactorVerified?: boolean
   hasPrivilegedRole?: boolean
@@ -46,6 +48,25 @@ export function roleTitle(user: Me | null, managedDepartment?: string | null): s
   if (hasRole(user, 'DEPARTMENT_MANAGER')) return managedDepartment ? `Trưởng ban ${managedDepartment.replace(/^Ban /, '')}` : 'Trưởng ban'
   if (hasRole(user, 'TECH_ADMIN')) return 'Phụ trách kỹ thuật'
   return 'Thành viên'
+}
+
+const OWNER_NAMES: readonly [Role, string][] = [
+  ['BOARD', 'Ban Chủ nhiệm'],
+  ['DEPARTMENT_MANAGER', 'trưởng ban'],
+  ['TECH_ADMIN', 'người phụ trách kỹ thuật'],
+  ['MEMBER', 'thành viên CLB'],
+]
+/** Các vai mở được một trang, để nói "Trang này của Ban Chủ nhiệm và trưởng ban". */
+export const ownersText = (roles: readonly Role[]) => new Intl.ListFormat('vi').format(OWNER_NAMES.filter(([role]) => roles.includes(role)).map(([, name]) => name))
+
+/** "Bạn đang là thành viên Ban Chuyên môn." Khách thì trả undefined. */
+export function whoText(user: Me | null): string | undefined {
+  if (!user) return undefined
+  const department = user.departmentName && `Ban ${user.departmentName.replace(/^Ban /, '')}`
+  if (hasRole(user, 'BOARD')) return 'Bạn đang là thành viên Ban Chủ nhiệm.'
+  if (hasRole(user, 'DEPARTMENT_MANAGER')) return `Bạn đang là ${roleTitle(user, department).replace(/^T/, 't')}.`
+  if (hasRole(user, 'TECH_ADMIN')) return 'Bạn đang là người phụ trách kỹ thuật.'
+  return `Bạn đang là thành viên ${department || 'CLB'}.`
 }
 
 // Các "cửa" trong chuỗi kiểm tra của route guard (Sitemap mục 6.2, 11.1).

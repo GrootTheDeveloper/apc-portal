@@ -12,8 +12,8 @@ export const ROLE_LABEL: Record<RoleName, string> = {
 
 export const MEMBER_STATUS_LABEL: Record<MemberStatus, string> = {
   ACTIVE: 'Đang hoạt động',
-  PAUSED: 'Tạm ngưng',
-  LEFT: 'Ngừng tham gia',
+  PAUSED: 'Tạm nghỉ',
+  LEFT: 'Đã rời CLB',
   ALUMNI: 'Cựu thành viên',
 }
 
@@ -35,15 +35,27 @@ export type MemberListItem = {
   id: string
   fullName: string
   studentId: string | null
-  email: string
+  className: string | null
   avatarUrl: string | null
   memberStatus: MemberStatus
   accountStatus: AccountStatus
-  createdAt: string
   /** gửi lại khi sửa, để API báo 409 nếu người khác vừa sửa */
   updatedAt: string
-  department: { id: string; name: string; code: string } | null
+  department: { id: string; name: string } | null
   roles: { role: RoleName; departmentId: string | null }[]
+  /** trong năm học đang xem; null là chưa có buổi nào được tính */
+  attendance: { present: number; held: number } | null
+}
+
+/** Điều cần để ý ở một người, cho cột Tình trạng; đang hoạt động bình thường thì trống. */
+export function memberNotes({ memberStatus, accountStatus }: Pick<MemberListItem, 'memberStatus' | 'accountStatus'>): { text: string; className: string }[] {
+  return [
+    ...(memberStatus === 'ACTIVE' ? [] : [{ text: MEMBER_STATUS_LABEL[memberStatus], className: '' }]),
+    ...(accountStatus === 'PENDING_ACTIVATION' ? [{ text: 'Chưa đăng nhập lần nào', className: 'admin-badge-gold' }] : []),
+    ...(accountStatus === 'LOCKED' ? [{ text: 'Tài khoản bị khóa', className: 'admin-badge-red' }] : []),
+    // Rời CLB thì tài khoản luôn ngừng theo, không cần nói hai lần.
+    ...(accountStatus === 'INACTIVE' && memberStatus !== 'LEFT' ? [{ text: 'Tài khoản ngừng hoạt động', className: 'admin-badge-red' }] : []),
+  ]
 }
 
 export type MemberDetail = {
@@ -56,6 +68,8 @@ export type MemberDetail = {
     faculty: string | null
     major: string | null
     cohort: string | null
+    className: string | null
+    mentor: { id: string; fullName: string } | null
     avatarUrl: string | null
     phoneNumber: string | null
     skills: unknown

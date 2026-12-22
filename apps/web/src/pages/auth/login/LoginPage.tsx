@@ -3,12 +3,15 @@ import { Link, Navigate, useSearchParams } from 'react-router-dom'
 
 import { AsyncState } from '../../../components/AsyncState'
 import { Button } from '../../../components/Button'
+import { FanpageLink } from '../../../components/FanpageLink'
 import { FieldError } from '../../../components/FieldError'
 import { inputClass } from '../../../components/formClass'
 import { Icon } from '../../../components/Icon'
 import { PasswordField } from '../../../components/PasswordField'
 import { Seo } from '../../../components/Seo'
+import { WaitState } from '../../../components/WaitState'
 import { useAuth } from '../../../hooks/useAuth'
+import { useFanpage } from '../../../hooks/useFanpage'
 import { useFormErrors } from '../../../hooks/useFormErrors'
 import { ApiError, endsSession } from '../../../lib/api'
 import { ACTIVATE_PATH, guardRedirect, needsActivation } from '../../../lib/auth'
@@ -16,8 +19,6 @@ import { safeReturnTo } from '../../../lib/returnTo'
 import { isAppPath } from '../../../routes'
 import { authLinkClass, authTitleClass } from '../authClass'
 import { AuthScreen, FormAlert } from '../AuthScreen'
-import { FanpageLink } from '../FanpageLink'
-import { useFanpage } from '../useFanpage'
 
 /** PAGE-AUTH-01 — FLOW-09, FLOW-10. Không tự đăng ký; quên mật khẩu thì nhắn CLB cấp mật khẩu tạm. */
 export function LoginPage() {
@@ -29,6 +30,8 @@ export function LoginPage() {
   const [password, setPassword] = useState('')
   const [submitting, setSubmitting] = useState(false)
   const [expired, setExpired] = useState(false)
+  /** bị chặn tạm vì thử nhiều lần quá (429) */
+  const [blocked, setBlocked] = useState<ApiError | null>(null)
 
   // Đã đăng nhập (kể cả ngay sau khi bấm Đăng nhập): qua các bước còn thiếu hoặc về trang đang định vào.
   if (status === 'authenticated' && user) {
@@ -52,6 +55,7 @@ export function LoginPage() {
     }
     setSubmitting(true)
     setExpired(false)
+    setBlocked(null)
     errors.reset()
     try {
       await login(username.trim(), password)
@@ -59,6 +63,7 @@ export function LoginPage() {
       if (caught instanceof ApiError && caught.code === 'temporary_password_expired') setExpired(true)
       // 401 không nói sai ô nào; đặt dưới ô mật khẩu vì đó là ô hay sai nhất.
       else if (endsSession(caught) && caught instanceof ApiError) errors.reject({ password: [caught.message] })
+      else if (caught instanceof ApiError && caught.status === 429) setBlocked(caught)
       else errors.fail(caught)
       setSubmitting(false)
     }
@@ -83,7 +88,7 @@ export function LoginPage() {
               <Icon name="schedule" className="text-[22px] text-apc-red-deep" />
               <p>
                 <b className="block text-apc-red-deep">Mật khẩu tạm này đã quá 72 giờ nên hết hạn rồi.</b>
-                Bạn nhắn CLB để tụi mình gửi mật khẩu mới. <FanpageLink url={fanpage} />
+                Bạn nhắn CLB để tụi mình gửi mật khẩu mới. <FanpageLink url={fanpage} className={authLinkClass} />
               </p>
             </div>
           )}
@@ -129,6 +134,11 @@ export function LoginPage() {
             }
           />
           {errors.message && Object.keys(errors.fields).length === 0 && <FormAlert message={errors.message} />}
+          {blocked && (
+            <div role="alert">
+              <WaitState seconds={blocked.retryAfter} text={blocked.message} />
+            </div>
+          )}
           <Button type="submit" className="mt-1 w-full" disabled={submitting}>
             {submitting ? 'Đang đăng nhập…' : 'Đăng nhập'}
           </Button>
@@ -141,7 +151,7 @@ export function LoginPage() {
           </Link>
         </p>
         <p className="mt-2 text-center">
-          Bạn vẫn chưa vào được? <FanpageLink url={fanpage} />
+          Bạn vẫn chưa vào được? <FanpageLink url={fanpage} className={authLinkClass} />
         </p>
       </AsyncState>
     </AuthScreen>

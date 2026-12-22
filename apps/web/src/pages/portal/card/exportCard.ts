@@ -1,11 +1,20 @@
-import { accentOf, idLine, MARK_PIECES, nameFontSize, posterName, schoolYear, SILHOUETTE } from '../../../components/posterData'
+import { schoolYearOf, yearLabel } from '../../../lib/clubYear'
+import { mascotOf } from '../../../lib/mascots'
+import { shortName } from '../feed/text'
+import { cohortLabel } from '../members/types'
+import type { MyCard } from './types'
 
-type CardData = { fullName: string; studentId: string | null; department: string | null; cohort: string | null; avatarUrl: string | null }
+export const MARK_PIECES = ['/assets/home/mark/mark-red.png', '/assets/home/mark/mark-gold.png', '/assets/home/mark/mark-blue.png']
 
-// Số liệu lấy từ thẻ rộng 400px trong thiết kế; vẽ ở khổ 800×1200 nên nhân đôi.
+// Số đo lấy theo thẻ 380×560 trên trang, vẽ gấp đôi cho nét.
 const S = 2
+const W = 380
+const H = 560
+const GAP = 24
 const DISPLAY = '"Baloo 2"'
+const BODY = 'Nunito'
 const MONO = '"JetBrains Mono"'
+const INK = '#081F3D'
 
 const loadImage = (src: string) =>
   new Promise<HTMLImageElement>((resolve, reject) => {
@@ -15,145 +24,95 @@ const loadImage = (src: string) =>
     img.src = src
   })
 
-function roundRect(ctx: CanvasRenderingContext2D, x: number, y: number, w: number, h: number, r: number | [number, number, number, number]) {
+function box(ctx: CanvasRenderingContext2D, x: number, y: number, w: number, h: number, r: number, fill: string) {
+  ctx.fillStyle = fill
   ctx.beginPath()
-  ctx.roundRect(x * S, y * S, w * S, h * S, typeof r === 'number' ? r * S : r.map((n) => n * S))
+  ctx.roundRect(x, y, w, h, r)
+  ctx.fill()
 }
 
-/** Vẽ một dòng chữ theo hộp dòng của CSS (lineHeight cho trước) để chữ nằm đúng chỗ như trên màn hình. */
-function line(ctx: CanvasRenderingContext2D, text: string, x: number, boxTop: number, lineHeight: number, align: CanvasTextAlign = 'left') {
-  const m = ctx.measureText(text)
-  const baseline = boxTop + (lineHeight - (m.fontBoundingBoxAscent + m.fontBoundingBoxDescent) / S) / 2 + m.fontBoundingBoxAscent / S
+/** Một dòng chữ; dài quá `max` thì thu nhỏ cho vừa. */
+function text(ctx: CanvasRenderingContext2D, value: string, x: number, y: number, font: string, size: number, fill: string, { align = 'left' as CanvasTextAlign, max = W - 44 } = {}) {
+  ctx.font = font.replace('$', `${size}px`)
+  const width = ctx.measureText(value).width
+  if (width > max) ctx.font = font.replace('$', `${(size * max) / width}px`)
+  ctx.fillStyle = fill
   ctx.textAlign = align
-  ctx.textBaseline = 'alphabetic'
-  ctx.fillText(text, x * S, baseline * S)
+  ctx.fillText(value, x, y)
 }
 
-/** Chữ dọc mờ hai bên (writing-mode: vertical-rl): `up` = đọc từ dưới lên (chữ UMT bên trái). */
-function sideWord(ctx: CanvasRenderingContext2D, text: string, columnLeft: number, top: number, up: boolean) {
-  const size = 132
-  const column = size * 0.85
-  ctx.font = `800 ${size * S}px ${DISPLAY}`
-  ctx.letterSpacing = `${-0.03 * size * S}px`
-  const length = ctx.measureText(text).width / S
-  const m = ctx.measureText(text)
-  const centerX = columnLeft + column / 2
-  // Chữ nằm ngang rồi xoay; đường cơ sở đặt sao cho hộp em nằm giữa cột như trình duyệt làm.
-  const shift = (m.fontBoundingBoxAscent - m.fontBoundingBoxDescent) / S / 2
-  ctx.save()
-  ctx.globalAlpha = 0.22
-  ctx.fillStyle = '#ffffff'
-  ctx.textAlign = 'left'
-  ctx.textBaseline = 'alphabetic'
-  if (up) {
-    ctx.translate(centerX * S, (top + length) * S)
-    ctx.rotate(-Math.PI / 2)
-  } else {
-    ctx.translate(centerX * S, top * S)
-    ctx.rotate(Math.PI / 2)
-  }
-  ctx.fillText(text, 0, shift * S)
-  ctx.restore()
-  ctx.letterSpacing = '0px'
+/** Vẽ ảnh phủ kín khung, giữ phần trên của ảnh như trên trang (object-position 50% 20%). */
+function cover(ctx: CanvasRenderingContext2D, img: HTMLImageElement, w: number, h: number) {
+  const scale = Math.max(w / img.naturalWidth, h / img.naturalHeight)
+  const [iw, ih] = [img.naturalWidth * scale, img.naturalHeight * scale]
+  ctx.drawImage(img, (w - iw) / 2, (h - ih) * 0.2, iw, ih)
 }
 
-/** Xuất mặt trước thẻ thành PNG 800×1200, vẽ lại đúng bố cục của MemberPoster bằng Canvas 2D. */
-export async function exportCardPng(card: CardData): Promise<Blob> {
-  await document.fonts.ready
-  await Promise.all([document.fonts.load(`800 40px ${DISPLAY}`), document.fonts.load(`700 14px ${MONO}`)])
-  const [marks, avatar] = await Promise.all([
+/** Một ảnh PNG gồm hai mặt thẻ đứng cạnh nhau. */
+export async function exportCardPng(card: MyCard): Promise<Blob> {
+  await Promise.all([document.fonts.load(`700 31px ${DISPLAY}`), document.fonts.load(`800 16px ${BODY}`), document.fonts.load(`700 14px ${MONO}`)])
+  const [qr, marks, avatar, mascot] = await Promise.all([
+    loadImage(`data:image/svg+xml;utf8,${encodeURIComponent(card.qrSvg)}`),
     Promise.all(MARK_PIECES.map(loadImage)),
-    card.avatarUrl ? loadImage(card.avatarUrl).catch(() => null) : Promise.resolve(null),
+    card.avatarUrl ? loadImage(card.avatarUrl).catch(() => null) : null,
+    loadImage(`/assets/mascot/${mascotOf(card.fullName).file}.webp`),
   ])
 
   const canvas = document.createElement('canvas')
-  canvas.width = 400 * S
-  canvas.height = 600 * S
+  canvas.width = (W * 2 + GAP * 3) * S
+  canvas.height = (H + GAP * 2) * S
   const ctx = canvas.getContext('2d')!
-
-  roundRect(ctx, 0, 0, 400, 600, 24)
-  ctx.clip()
-  ctx.fillStyle = '#1568C9'
+  ctx.scale(S, S)
+  ctx.fillStyle = '#FFFFFF'
   ctx.fillRect(0, 0, canvas.width, canvas.height)
 
-  ctx.fillStyle = '#0F52A0'
-  ctx.beginPath()
-  ctx.arc(50 * S, 180 * S, 120 * S, 0, Math.PI * 2)
-  ctx.fill()
-  ctx.fillStyle = accentOf(card.fullName)
-  ctx.beginPath()
-  ctx.arc(365 * S, 345 * S, 95 * S, 0, Math.PI * 2)
-  ctx.fill()
-
-  sideWord(ctx, 'UMT', 6, 60, true)
-  sideWord(ctx, 'APC', 396 - 132 * 0.85, 60, false)
-
-  ctx.fillStyle = '#ffffff'
-  ctx.font = `700 ${12 * S}px ${MONO}`
-  line(ctx, '// apc · umt', 22, 20, 18)
-  line(ctx, schoolYear(), 378, 20, 18, 'right')
-
-  // Ảnh chân dung hoặc bóng người, trong khung 260×330 tại (70, 70).
+  // Mặt mã QR
   ctx.save()
-  roundRect(ctx, 70, 70, 260, 330, [28, 28, 0, 0])
-  ctx.clip()
-  if (avatar) {
-    const scale = Math.max(260 / avatar.naturalWidth, 330 / avatar.naturalHeight)
-    const w = avatar.naturalWidth * scale
-    const h = avatar.naturalHeight * scale
-    ctx.drawImage(avatar, (70 + (260 - w) / 2) * S, (70 + (330 - h) / 2) * S, w * S, h * S)
-  } else {
-    ctx.translate(70 * S, 70 * S)
-    ctx.scale(S, S)
-    for (const p of SILHOUETTE) {
-      const path = new Path2D(p.d)
-      if (p.fill !== 'none') {
-        ctx.fillStyle = p.fill
-        ctx.fill(path)
-      }
-      if ('stroke' in p) {
-        ctx.strokeStyle = p.stroke
-        ctx.lineWidth = p.strokeWidth
-        ctx.lineJoin = 'round'
-        ctx.stroke(path)
-      }
-    }
-  }
+  ctx.translate(GAP, GAP)
+  box(ctx, 0, 0, W, H, 24, '#1568C9')
+  text(ctx, '// quét để gặp mình', 22, 37, `700 $ ${MONO}`, 14.5, '#FFD36B')
+  box(ctx, 47, 78, 286, 286, 22, '#FFFFFF')
+  ctx.imageSmoothingEnabled = false
+  ctx.drawImage(qr, 65, 96, 250, 250)
+  ctx.imageSmoothingEnabled = true
+  text(ctx, `Gương mặt APC của ${shortName(card.fullName)}`, W / 2, 420, `700 $ ${DISPLAY}`, 23, '#FFFFFF', { align: 'center' })
+  text(ctx, 'Quét mã để mở trang của mình trên web APC', W / 2, 445, `400 $ ${BODY}`, 15, '#DCEAFB', { align: 'center' })
+  box(ctx, 22, 486, W - 44, 52, 12, 'rgb(255 255 255 / 0.15)')
+  text(ctx, card.shareUrl.replace(/^https?:\/\//, ''), W / 2, 517, `700 $ ${MONO}`, 14, '#FFFFFF', { align: 'center', max: W - 76 })
   ctx.restore()
 
-  ctx.fillStyle = '#081F3D'
-  ctx.fillRect(0, 404 * S, canvas.width, 196 * S)
-
-  // Khối chữ góc trái dưới, tính từ đáy lên (đáy cách mép 22px): dòng MSSV, dòng ban, rồi khung tên.
-  const name = posterName(card.fullName)
-  const id = idLine(card.studentId, card.cohort)
-  let bottom = 578
-  ctx.fillStyle = '#ffffff'
-  ctx.font = `700 ${14 * S}px ${MONO}`
-  if (id) {
-    line(ctx, id, 22, bottom - 21, 21)
-    bottom -= 21 + 2
+  // Mặt ảnh
+  ctx.translate(GAP * 2 + W, GAP)
+  ctx.beginPath()
+  ctx.roundRect(0, 0, W, H, 24)
+  ctx.clip()
+  ctx.fillStyle = '#DCEAFB'
+  ctx.fillRect(0, 0, W, H)
+  const photoHeight = 426
+  ctx.save()
+  ctx.beginPath()
+  ctx.rect(0, 0, W, photoHeight)
+  ctx.clip()
+  if (avatar) cover(ctx, avatar, W, photoHeight)
+  else {
+    const scale = Math.min((W * 0.94) / mascot.naturalWidth, (photoHeight * 0.92) / mascot.naturalHeight)
+    const [w, h] = [mascot.naturalWidth * scale, mascot.naturalHeight * scale]
+    ctx.drawImage(mascot, (W - w) / 2, photoHeight - h, w, h)
   }
-  if (card.department) {
-    ctx.fillStyle = '#FFD36B'
-    line(ctx, card.department, 22, bottom - 21, 21)
-    bottom -= 21 + 10
-  }
-  const fontSize = nameFontSize(name)
-  ctx.font = `800 ${fontSize * S}px ${DISPLAY}`
-  const nameWidth = ctx.measureText(name).width / S
-  const boxHeight = fontSize + 12
-  ctx.fillStyle = '#1568C9'
-  roundRect(ctx, 22, bottom - boxHeight, nameWidth + 28, boxHeight, 6)
-  ctx.fill()
-  ctx.fillStyle = '#ffffff'
-  line(ctx, name, 36, bottom - boxHeight + 8, fontSize)
+  ctx.restore()
+  ctx.fillStyle = INK
+  ctx.fillRect(0, photoHeight, W, H - photoHeight)
 
-  // Ô trắng chứa logo ba mảnh, góc phải dưới.
-  ctx.fillStyle = '#ffffff'
-  roundRect(ctx, 320, 510, 58, 68, 14)
-  ctx.fill()
-  for (const img of marks) ctx.drawImage(img, 328 * S, 518 * S, 42 * S, 52 * S)
+  box(ctx, 14, 14, 122, 38, 10, '#FFFFFF')
+  for (const img of marks) ctx.drawImage(img, 23, 19, 22, 28)
+  text(ctx, 'APC · UMT', 53, 38, `700 $ ${MONO}`, 14, INK)
+  box(ctx, W - 14 - 98, 14, 98, 27, 13.5, '#F0A202')
+  text(ctx, yearLabel(schoolYearOf(new Date())), W - 63, 32, `700 $ ${MONO}`, 14, INK, { align: 'center' })
+
+  text(ctx, card.fullName, 22, 470, `700 $ ${DISPLAY}`, 31, '#FFFFFF')
+  if (card.title) text(ctx, card.title, 22, 497, `800 $ ${BODY}`, 16, '#FFD36B')
+  const cohort = cohortLabel(card.cohort)
+  if (cohort) text(ctx, cohort, 22, 521, `400 $ ${BODY}`, 16, '#DCEAFB')
 
   return new Promise((resolve, reject) => canvas.toBlob((blob) => (blob ? resolve(blob) : reject(new Error('Không xuất được ảnh'))), 'image/png'))
 }

@@ -62,17 +62,18 @@ Trưởng dự án duyệt 22/12/2026. Các mục dưới đây chưa hoàn thà
 | Chức năng | Yêu cầu | Trạng thái |
 | --- | --- | --- |
 | Đăng nhập bằng email, trang Quên mật khẩu, tự đăng xuất máy khác | `AUTH-02`, `AUTH-04`, `AUTH-08`, `AUTH-10` | Đã duyệt, chưa xong |
-| Tuyển thành viên một trang ba tab: xét đơn, phỏng vấn, chốt và báo kết quả; Dự bị, nộp lại sau khi rút, ứng viên trả lời | `REC-03`, `REC-08`, `REC-13`, `REC-14`, `REC-16` đến `REC-18` | Đã duyệt, chưa xong |
-| Sửa kết quả đã báo, nhắc khi mở đợt, nhập đơn từ tệp, mời phỏng vấn thẳng | `REC-19` đến `REC-22` | Đã duyệt, chưa xong |
+| Tuyển thành viên một trang ba tab: xét đơn, phỏng vấn, chốt và báo kết quả; Dự bị, nộp lại sau khi rút, ứng viên trả lời | `REC-03`, `REC-08`, `REC-13`, `REC-14`, `REC-16` đến `REC-18` | Xong |
+| Sửa kết quả đã báo, nhắc khi mở đợt, nhập đơn từ tệp, mời phỏng vấn thẳng | `REC-19` đến `REC-22` | Xong sửa kết quả đã báo và ghi tên chờ nhắc; còn nhập đơn từ tệp, mời phỏng vấn thẳng |
 | Trang Xem lại đơn, vé | `PUB-10` | Đã duyệt, chưa xong |
 | Gương mặt APC và trang Các năm công khai | `PUB-09`, `MEM-12` | Đã duyệt, chưa xong |
 | Hồ sơ và danh bạ mới, bật tắt hiện số Zalo | `MEM-01` đến `MEM-04`, `MEM-10` | Đã duyệt, chưa xong |
 | Cựu thành viên, tạm nghỉ, ra trường, rời CLB; hỏi thăm; khách quen và đối tác | `MEM-11`, `MEM-13` đến `MEM-16` | Đã duyệt, chưa xong |
-| Giấy xác nhận thời gian và vai trò; cần ngày vào câu lạc bộ và lịch sử vai trò theo năm | `MEM-17`, `YEAR-05` | Đã duyệt, chưa xong |
-| Báo bận trước buổi và rút lại | `EVT-22` | Đã duyệt, chưa xong |
+| Giấy xác nhận thời gian và vai trò; cần ngày vào câu lạc bộ và lịch sử vai trò theo năm | `MEM-17`, `YEAR-05` | Xong; năm chưa ghi lại ban thì giấy chỉ ghi “Thành viên” |
+| Báo bận trước buổi và rút lại | `EVT-22` | Xong |
 | Trang Hệ thống: phần nào đang chạy, phần nào hỏng, cần làm gì | `OPS-06`, `OPS-09`, `PAGE-OPS-01` | Đã duyệt, chưa xong |
-| Đổi giờ, hoãn, lấy lại sự kiện; phần Chuẩn bị | `EVT-15`, `EVT-20`, `BR-23` | Đã duyệt, chưa xong |
-| Điểm danh bằng mã, báo ghi vắng sai, khảo sát, giấy xác nhận | `EVT-07`, `EVT-16` đến `EVT-19` | Đã duyệt, chưa xong |
+| Đổi giờ, hoãn, lấy lại sự kiện; phần Chuẩn bị | `EVT-15`, `EVT-20`, `BR-23` | Xong |
+| Điểm danh bằng mã, báo ghi vắng sai | `EVT-07`, `EVT-16`, `EVT-17` | Xong |
+| Khảo sát ẩn danh, giấy xác nhận tham gia và trang kiểm giấy | `EVT-18`, `EVT-19` | Xong |
 | Cuộc thi lập trình cỡ nhỏ, thi cá nhân | `EVT-21` | Đã duyệt, chưa xong |
 | Trưởng ban Truyền thông tự đăng bài; quản lý website có bản nháp và bản trước | `CMS-07`, `CMS-08`, `ORG-04`, `ORG-07` | Đã duyệt, chưa xong |
 | Phần Trong nhà của dự án | `PRT-05` | Đã duyệt, chưa xong |

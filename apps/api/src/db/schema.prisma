@@ -230,6 +230,7 @@ enum CertificateKind {
   ATTENDANCE // Có mặt ở một buổi
   CONTEST // Dự thi hoặc đạt giải
   TENURE // Thời gian và vai ở CLB
+  PRAISE // Giấy khen theo đánh giá học kỳ
 }
 
 enum RecruitmentRoundStatus {
@@ -1008,6 +1009,7 @@ model EventPrize {
   @@map("event_prizes")
 }
 
+// Mỗi người tối đa một dòng TENURE: index "certificates_one_tenure" viết tay trong migration.
 // Giấy xác nhận. Nội dung chép lại lúc cấp nên in lại không đổi. Thu hồi rồi cấp lại thì xóa revokedAt, không tạo dòng mới.
 model Certificate {
   id             String             @id @default(cuid())
@@ -1015,8 +1017,10 @@ model Certificate {
   kind           CertificateKind
   userId         String? // null khi là khách
   user           User?              @relation("CertificateHolder", fields: [userId], references: [id], onDelete: Restrict)
-  registrationId String? // null khi là giấy TENURE
+  registrationId String? // null khi là giấy TENURE, PRAISE
   registration   EventRegistration? @relation(fields: [registrationId], references: [id], onDelete: Restrict)
+  reviewId       String?            @unique // Chỉ giấy PRAISE: mỗi lượt đánh giá một giấy
+  review         MemberReview?      @relation(fields: [reviewId], references: [id], onDelete: SetNull)
   recipientName  String
   roleLabel      String?
   signerName     String?
@@ -2089,6 +2093,8 @@ model MemberReview {
   reviewerId String
   reviewer   User        @relation("MemberReviewer", fields: [reviewerId], references: [id], onDelete: Restrict)
   updatedAt  DateTime    @updatedAt
+
+  certificate Certificate?
 
   @@unique([year, term, userId])
   @@index([userId])

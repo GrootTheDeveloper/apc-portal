@@ -20,7 +20,7 @@ const tileClass = 'flex min-h-[140px] flex-col justify-between rounded-2xl p-3.5
 export function MePage() {
   const { user } = useAuth()
   const profile = useContext(MyProfileContext)
-  const logout = useLogout()
+  const { logout, leaveDialog } = useLogout()
   const { data } = useApi<ActivityResponse>('/portal/me/activity?page=1&pageSize=100')
   const canManage = hasAnyRole(user, ['DEPARTMENT_MANAGER', 'BOARD'])
   const about = profile && [profile.department?.name ?? 'Chưa vào ban', profile.studentId && `MSSV ${profile.studentId}`].filter(Boolean).join(', ')
@@ -79,6 +79,7 @@ export function MePage() {
           </button>
         </li>
       </ul>
+      {leaveDialog}
     </main>
   )
 }

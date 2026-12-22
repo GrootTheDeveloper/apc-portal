@@ -259,7 +259,7 @@ flowchart TB
 
 1. Ứng viên nhập email và mã hồ sơ.
 2. Hệ thống giới hạn tần suất và xác minh cặp thông tin.
-3. Hệ thống hiển thị mã hồ sơ, đợt tuyển, ban đăng ký, trạng thái công khai, lịch hẹn phỏng vấn nếu có và thời điểm cập nhật.
+3. Hệ thống hiển thị mã hồ sơ, bước đang tới, ngày có kết quả và lịch hẹn phỏng vấn đã nhắn cho ứng viên nếu có.
 4. Khi được nhận, ứng viên trả lời đồng ý hoặc từ chối trong hạn; hệ thống ghi câu trả lời một lần.
 5. Nếu hồ sơ chưa có kết quả cuối, kể cả khi Dự bị, hệ thống hiển thị tùy chọn Rút đơn.
 6. Ứng viên xác nhận rút đơn.
@@ -672,8 +672,10 @@ flowchart TD
 - Mã sai, mã hết hiệu lực, sự kiện đã chốt, đã hủy hoặc còn hơn 60 phút mới bắt đầu: không ghi có mặt và nêu rõ lý do; gõ sai nhiều lần thì trả `429`.
 - Khách chỉ nhập email: không trả mã đăng ký, chỉ báo đã ghi có mặt và dẫn tới trang Xem lại đơn, vé.
 - Ghi tên hộ khách: người ghi nhập họ tên và mã số sinh viên (nếu có), xác nhận bạn ấy đã đồng ý; hệ thống lưu người ghi và thời điểm.
+- Hết chỗ: không giữ chỗ hộ thêm được cho tới khi tăng số chỗ; người đã tới buổi thì vẫn ghi có mặt được.
+- Hai người cùng điểm danh: lượt sau không ghi đè kết quả người kia vừa ghi, giao diện báo để xem lại.
 - Giấy cho khách chỉ có khi sự kiện bật công tắc này; mặc định là tắt.
-- Giấy thời gian và vai trò: thành viên tự lấy ở Hành trình. Thiếu ngày vào câu lạc bộ hoặc lịch sử vai trò thì không cấp và nói rõ còn thiếu gì.
+- Giấy thời gian và vai trò: thành viên tự lấy ở Hành trình. Thiếu ngày vào câu lạc bộ, hoặc cựu thành viên thiếu ngày rời câu lạc bộ, thì không cấp và nói rõ còn thiếu gì. Năm chưa ghi lại ban thì giấy chỉ ghi “Thành viên” cho năm đó, không đoán ban.
 - Trang kiểm giấy nhận mã trên giấy, hiển thị tên, sự kiện hoặc thời gian và vai trò, ngày cấp và tình trạng thu hồi; không hiển thị mã số sinh viên hoặc email.
 - Mất kết nối khi đang nhập: dữ liệu đã lưu không bị mất và giao diện chỉ gửi phần thay đổi.
 - Người đăng ký công khai không tạo hồ sơ thành viên; kết quả chỉ lưu trong sự kiện.

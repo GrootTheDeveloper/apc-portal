@@ -183,7 +183,7 @@ Logo APC dẫn về trang chủ. Các mục theo thứ tự (khớp `apps/web/sr
 **Dải đợt tuyển**
 
 - Khi có đợt đang nhận đơn: dải mảnh dưới header ghi hạn chót, số ngày còn lại và link Nộp đơn. Trang chủ dùng dải lớn dưới ảnh đầu trang. Không hiện ở trang tuyển thành viên, đăng nhập, tài khoản và trang không tìm thấy.
-- Trang chủ, Giới thiệu, Sự kiện, Tin tức, Dự án có dải mời gia nhập ở cuối. Hết đợt thì nút Nộp đơn đổi thành Xem đợt sau → `/recruitment`.
+- Trang chủ, Giới thiệu, Sự kiện, Tin tức, Dự án có dải mời gia nhập ở cuối. Hết đợt thì nút Nộp đơn đổi thành Nhắc mình đợt sau → `/recruitment/remind`.
 
 **Footer**
 
@@ -191,7 +191,7 @@ Logo APC dẫn về trang chủ. Các mục theo thứ tự (khớp `apps/web/sr
 - Tham gia: Gia nhập APC, Xem lại đơn, vé → `/lookup`, UMTOJ.
 - Liên hệ: Nhắn fanpage, Gửi email (cả hai lấy từ thông tin CLB do Ban Chủ nhiệm nhập), Quyền riêng tư.
 
-`/lookup` là link duy nhất để xem lại đơn vào CLB, vé sự kiện và đăng ký thi. Trong lúc trang này chưa có, `/lookup` dẫn về trang tra cứu đơn cũ (`/recruitment/application-lookup`) và `/people` dẫn về khối Gương mặt trên trang chủ.
+`/lookup` là link duy nhất để xem lại đơn vào CLB, vé sự kiện và đăng ký thi.
 
 ### 5.2. Danh mục trang công khai
 
@@ -278,7 +278,7 @@ flowchart TB
 
 - `PAGE-PUB-07` và `PAGE-PUB-15` hiển thị kết quả thành công trong cùng wizard; mã đăng ký hoặc mã hồ sơ chỉ hiển thị một lần trong `STATE-01` hoặc `STATE-02`.
 - `PAGE-PUB-21` nhận mọi loại mã trong một ô, luôn dùng thông báo lỗi chung, rate limit và không tiết lộ email hoặc mã nào sai.
-- Mã điểm danh và mã khảo sát trong link QR đặt sau dấu `#` để không vào log: `/check-in#<mã>` và `/survey#<mã>`. Không có route `/check-in/[code]` hay `/survey/[code]`. `/vao` chuyển sang `/check-in` và giữ nguyên phần sau dấu `#`; mã trên giấy xác nhận được phép nằm trên URL web vì đã in công khai, còn API nhận mã qua body.
+- Mã điểm danh và mã khảo sát trong link QR đặt sau dấu `#` để không vào log: `/check-in#<mã>` và `/survey#<mã>`. Hệ thống không phát link `/check-in/[code]` hay `/survey/[code]`. `/vao` chuyển sang `/check-in` và giữ mã sau dấu `#`; ai tự gõ `/check-in/[code]` thì web cất mã rồi chuyển ngay về `/check-in`. Mã trên giấy xác nhận được phép nằm trên URL web vì đã in công khai, còn API nhận mã qua body.
 - Thành viên đã đăng nhập vẫn xem được thông tin đợt tuyển nhưng không thể nộp đơn ở `PAGE-PUB-15`; backend từ chối thao tác theo ma trận quyền.
 - Một đợt tuyển chưa mở hoặc đã đóng vẫn có thể có trang thông tin, nhưng nút ứng tuyển bị thay bằng trạng thái và thời điểm phù hợp.
 - Nội dung đã bị gỡ, lưu trữ hoặc không còn công khai trả về `PAGE-SYS-01`, không render dữ liệu cũ từ cache.
@@ -351,7 +351,7 @@ Bên phải là nút chuyển khu (Của tôi, Quản trị) với người có 
 
 Thanh dưới có Bảng tin, Sự kiện, Ban, Tôi. Mục Tôi mở `/portal/me`: hai ô Hành trình và Thẻ của tôi, lối vào quản trị khi có vai, các mục còn lại của menu dưới tên và Đăng xuất. Trang riêng của mình có link "← Tôi" ở đầu.
 
-Các trang không có mục riêng vào từ trang liên quan: Lịch sử hoạt động từ Hành trình, Dữ liệu cá nhân từ Quyền riêng tư, Vai trò và phạm vi từ Hồ sơ, Thông báo từ chuông. Lối vào quản trị không xuất hiện với `MEMBER` thông thường.
+Các trang không có mục riêng vào từ trang liên quan: Giấy xác nhận và Bản tóm tắt hoạt động từ Hành trình, Dữ liệu cá nhân từ Quyền riêng tư, Vai trò và phạm vi từ Hồ sơ, Thông báo từ chuông. Lối vào quản trị không xuất hiện với `MEMBER` thông thường.
 
 ### 7.2. Danh mục trang thành viên
 
@@ -368,13 +368,13 @@ Các trang không có mục riêng vào từ trang liên quan: Lịch sử hoạ
 | `PAGE-MEM-09` | Danh bạ thành viên | `/portal/members` | Thông tin nội bộ cơ bản | `FLOW-12`, `MEM-06`, `MEM-10` |
 | `PAGE-MEM-10` | Hồ sơ danh bạ thành viên | `/portal/members/[id]` | Các trường được phép trong danh bạ | `MEM-06`, `MEM-10`, `DATA-02` |
 | `PAGE-MEM-11` | Hồ sơ của tôi | `/portal/profile` | `OWN` | `FLOW-12`, `MEM-02`, `MEM-03` |
-| `PAGE-MEM-12` | Quyền riêng tư và đồng ý công khai | `/portal/privacy` | `OWN` | `FLOW-12`, `FLOW-28`, `MEM-12`, `DATA-07` |
+| `PAGE-MEM-12` | Quyền riêng tư của tôi: hiện gì trên web, dùng ảnh trên fanpage, tự tải dữ liệu, gửi và theo dõi yêu cầu sửa, xóa, gỡ ảnh | `/portal/privacy` | `OWN` | `FLOW-12`, `FLOW-28`, `MEM-12`, `DATA-07` |
 | `PAGE-MEM-19` | Thẻ của tôi: mặt trước, QR, đổi mã chia sẻ | `/portal/card` | `OWN` | `MEM-12` |
-| `PAGE-MEM-20` | Hành trình: buổi đã đi, mốc và giấy của tôi | `/portal/journey`, `/portal/journey?tab=certificates` | `OWN` | `FLOW-16`, `MEM-05`, `MEM-17`, `EVT-08`, `EVT-19` |
+| `PAGE-MEM-20` | Hành trình: buổi đã đi, mốc, giấy của tôi và bản tóm tắt để in | `/portal/journey`, `/portal/journey?tab=certificates`, `/portal/journey/summary` | `OWN` | `FLOW-16`, `MEM-05`, `MEM-17`, `EVT-08`, `EVT-19` |
 | `PAGE-MEM-21` | Ban của tôi: bài của ban, họp sắp tới, tài liệu, người trong ban | `/portal/department` | Ban của mình; BOARD xem mọi ban | Quyết định của trưởng dự án |
-| `PAGE-MEM-13` | Yêu cầu dữ liệu cá nhân | `/portal/data-requests` | `OWN` | `FLOW-28`, `DATA-06`, `DATA-10` |
-| `PAGE-MEM-14` | Tạo yêu cầu dữ liệu cá nhân | `/portal/data-requests/new` | `OWN` | `FLOW-28`, `DATA-06`, `DATA-09` |
-| `PAGE-MEM-15` | Chi tiết yêu cầu dữ liệu | `/portal/data-requests/[id]` | `OWN` | `FLOW-28`, `DATA-09`, `DATA-10` |
+| `PAGE-MEM-13` | Yêu cầu dữ liệu cá nhân: mục "Yêu cầu của bạn" trong `PAGE-MEM-12` | `/portal/privacy#requests`; `/portal/data-requests` chuyển về đây | `OWN` | `FLOW-28`, `DATA-06`, `DATA-10` |
+| `PAGE-MEM-14` | Tạo yêu cầu dữ liệu cá nhân: hộp thoại trong `PAGE-MEM-12` | `/portal/privacy` | `OWN` | `FLOW-28`, `DATA-06`, `DATA-09` |
+| `PAGE-MEM-15` | Chi tiết yêu cầu dữ liệu: thẻ ba bước trong `PAGE-MEM-12` | `/portal/privacy#requests` | `OWN` | `FLOW-28`, `DATA-09`, `DATA-10` |
 | `PAGE-MEM-16` | Bảo mật tài khoản | `/portal/account/security` | `OWN` | `FLOW-10`, `FLOW-27`, `AUTH-05`, `AUTH-11`, `AUTH-12` |
 | `PAGE-MEM-17` | Vai trò và phạm vi của tôi | `/portal/account/roles` | `OWN` | `FLOW-12`, `FLOW-20`, `ADM-08`, `RP-02`, `RP-03` |
 | `PAGE-MEM-18` | Bảng tin | `/portal/feed` | Bài Toàn CLB và bài ban của mình (BOARD thấy mọi ban) | Quyết định của trưởng dự án, xem `09-feed.md` |
@@ -453,13 +453,15 @@ flowchart TB
 | Mã trang | Tên trang | Route chuẩn | Quyền | Nội dung |
 | --- | --- | --- | --- | --- |
 | `PAGE-MGT-01` | Dashboard quản trị: việc hôm nay | `/admin` | `DEPARTMENT_MANAGER`, `BOARD`, `TECH_ADMIN` | Khối thông tin và lối tắt theo đúng vai trò; không tổng hợp dữ liệu ngoài phạm vi |
-| `PAGE-MGT-02` | Tìm trong quản trị | `/admin/search` | `DEPARTMENT_MANAGER`, `BOARD` | Thành viên, đơn, sự kiện, bài viết, tài liệu trong phạm vi; từ khóa gửi qua body, không nằm trên URL |
+| `PAGE-MGT-02` | Tìm trong quản trị | `/admin/search` | `DEPARTMENT_MANAGER`, `BOARD` | Buổi, người, giấy tờ, bài viết trong phạm vi, thêm đối tác với `BOARD`; từ khóa gửi qua body, không nằm trên URL |
 
 `PAGE-MGT-01` không dùng một dashboard giống nhau cho mọi vai trò:
 
-- `DEPARTMENT_MANAGER` thấy hồ sơ tuyển, sự kiện, nội dung, tài liệu và email trong ban.
-- `BOARD` thấy số liệu toàn câu lạc bộ, cảnh báo nghiệp vụ, vai trò sắp hết hạn và yêu cầu cần quyết định.
-- `TECH_ADMIN` thấy health, cảnh báo, backup, email worker, phiên bản và incident; không thấy số liệu nghiệp vụ nhạy cảm.
+- `DEPARTMENT_MANAGER` thấy việc của ban mình: điểm danh hôm nay, đơn mới, lịch phỏng vấn của mình, bài chờ đọc, tờ trình và bản nháp sự kiện, đánh giá học kỳ, bạn chưa đăng nhập; kèm lịch sắp tới và thành viên trong ban.
+- `BOARD` thấy sự kiện hôm nay và việc toàn câu lạc bộ xếp theo hạn: điểm danh chưa chốt, đơn mới, yêu cầu về dữ liệu cá nhân, tờ trình, bài và sự kiện chờ duyệt, bạn cần hỏi thăm, vai trò sắp hết hạn, thư lỗi và đồ chung sắp hết hạn. Buổi nội bộ của một ban là việc của ban đó.
+- `TECH_ADMIN` thấy quyết định phân quyền, khôi phục 2 lớp đang chờ và tài khoản bị khóa; không thấy số liệu nghiệp vụ. Tình trạng máy chủ nằm ở trang Hệ thống.
+
+Mọi loại việc lấy từ một API `GET /admin/today`; hết việc thì dòng tự mất.
 
 ### 8.2. Tuyển thành viên
 
@@ -706,8 +708,8 @@ Bảng này khớp `ADMIN_MENU` trong `apps/web/src/lib/menu.ts`. Mục ghi *(s�
 | Nhóm | Trang trong nhóm | `DEPARTMENT_MANAGER` | `BOARD` | `TECH_ADMIN` |
 | --- | --- | --- | --- | --- |
 | Tổng quan | Hôm nay | Việc của ban | Việc toàn CLB | Việc kỹ thuật |
-| Tổng quan | Kế hoạch năm, Đánh giá *(sắp có)* | Có | Có | - |
-| Tổng quan | Các năm, Sơ kết *(sắp có)* | - | Có | - |
+| Tổng quan | Kế hoạch năm, Đánh giá | Có | Có | - |
+| Tổng quan | Các năm, Sơ kết | - | Có | - |
 | Thành viên | Danh sách | Thành viên trong ban | Toàn bộ, import và export | - |
 | Thành viên | Tuyển | Hồ sơ trong ban | Đợt tuyển và toàn bộ hồ sơ | - |
 | Thành viên | Ban, Dữ liệu cá nhân | - | Có | - |

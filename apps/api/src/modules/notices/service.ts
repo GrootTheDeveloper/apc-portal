@@ -26,7 +26,7 @@ const excerpt = (text: string) => (text.length > EXCERPT ? `${text.slice(0, EXCE
 async function loadTargets(user: AuthUser, rows: { type: string; refId: string }[]) {
   const ids = (...types: NoticeType[]) => rows.filter((row) => types.includes(row.type as NoticeType)).map((row) => row.refId)
   const eventIds = ids('EVENT_TIME_CHANGED', 'EVENT_CANCELLED')
-  const [comments, posts, events, invite, certificates, requests, tasks] = await Promise.all([
+  const [comments, posts, events, invite, certificates, requests, tasks, appeals] = await Promise.all([
     db.feedComment.findMany({
       where: { id: { in: ids('COMMENT_REPLY') }, ...VISIBLE_COMMENT, post: visibleWhere(user) },
       select: { id: true, body: true, postId: true },
@@ -54,6 +54,10 @@ async function loadTargets(user: AuthUser, rows: { type: string; refId: string }
       where: { id: { in: ids('TASK_ASSIGNED') }, assigneeId: user.id, archivedAt: null },
       select: { id: true, title: true, dueAt: true, event: { select: { title: true } } },
     }),
+    db.eventRegistration.findMany({
+      where: { userId: user.id, eventId: { in: ids('APPEAL_ANSWERED') }, appealResolvedAt: { not: null }, event: memberVisibleWhere(user) },
+      select: { eventId: true, attendanceStatus: true, event: { select: { title: true } } },
+    }),
   ])
 
   const targets = new Map<string, Record<string, unknown>>()
@@ -72,6 +76,7 @@ async function loadTargets(user: AuthUser, rows: { type: string; refId: string }
     put('DATA_REQUEST_DONE', row.id, { requestId: row.id, requestType: row.type, status: row.status, note: row.status === 'REJECTED' ? row.rejectReason : row.result })
   }
   for (const row of tasks) put('TASK_ASSIGNED', row.id, { title: row.title, dueAt: row.dueAt, eventTitle: row.event?.title ?? null })
+  for (const row of appeals) put('APPEAL_ANSWERED', row.eventId, { eventId: row.eventId, title: row.event.title, accepted: row.attendanceStatus === 'PRESENT' })
   return targets
 }
 

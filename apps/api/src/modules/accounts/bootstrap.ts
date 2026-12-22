@@ -13,7 +13,7 @@ type Tx = Prisma.TransactionClient
 const SERVICE = { service: 'bootstrap' } as const
 export const BOOTSTRAP_REASON = 'bootstrap'
 
-const person = createAccountSchema.pick({ username: true, email: true, fullName: true })
+const person = createAccountSchema.pick({ username: true, email: true, fullName: true }).required({ username: true })
 
 export const bootstrapInputSchema = z
   .object({

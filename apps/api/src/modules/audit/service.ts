@@ -29,20 +29,28 @@ export const AUDIT_ACTIONS = {
   ROLE_GRANT: 'role.grant',
   ROLE_REVOKE: 'role.revoke',
   ROLE_UPDATE_SCOPE: 'role.update_scope',
+  ROLE_EXTEND: 'role.extend', // đổi ngày hết hạn của một vai
   ROLE_EXPIRE: 'role.expire', // O6: tác vụ role-expiry chuyển ACTIVE quá hạn sang EXPIRED
   // Tuyển thành viên
   RECRUITMENT_CREATE_ROUND: 'recruitment.create_round',
   RECRUITMENT_UPDATE_ROUND: 'recruitment.update_round',
   RECRUITMENT_OPEN_ROUND: 'recruitment.open_round',
   RECRUITMENT_CLOSE_ROUND: 'recruitment.close_round',
+  RECRUITMENT_REOPEN_ROUND: 'recruitment.reopen_round',
+  RECRUITMENT_PUBLISH_QUESTIONS: 'recruitment.publish_questions',
   RECRUITMENT_ARCHIVE_ROUND: 'recruitment.archive_round',
   RECRUITMENT_AUTO_CLOSE: 'recruitment.auto_close',
   APPLICATION_STATUS_CHANGE: 'application.status_change',
   APPLICATION_REVIEW: 'application.review',
   RECRUITMENT_FINALIZE: 'recruitment.finalize',
+  APPLICATION_CORRECT_RESULT: 'application.correct_result',
+  APPLICATION_OFFER_REPLY: 'application.offer_reply',
   APPLICATION_CONVERT_USER: 'application.convert_user',
   RECRUITMENT_EXPORT: 'recruitment.export',
   APPLICATION_WITHDRAW: 'application.withdraw',
+  APPLICATION_REPLY: 'application.reply', // Bạn được nhận trả lời lời mời
+  INTERVIEW_SCHEDULE: 'interview.schedule',
+  INTERVIEW_ASSESS: 'interview.assess',
   // Thành viên
   MEMBER_IMPORT: 'member.import',
   MEMBER_EXPORT: 'member.export',
@@ -58,16 +66,25 @@ export const AUDIT_ACTIONS = {
   EVENT_END: 'event.end', // Tác vụ nền event-end (E2) chuyển PUBLISHED quá endAt sang ENDED
   EVENT_CANCEL: 'event.cancel',
   EVENT_ARCHIVE: 'event.archive', // E4: lưu trữ sự kiện từ CANCELLED/ENDED (docs/01 §9.2)
+  EVENT_UPDATE: 'event.update', // Sửa nội dung buổi mà không đổi giờ, chỗ đã báo
   EVENT_RESCHEDULE: 'event.reschedule',
   EVENT_POSTPONE: 'event.postpone',
   EVENT_RESTORE: 'event.restore', // Lấy lại buổi đã hủy trong 30 ngày
+  EVENT_PAPER: 'event.paper', // Giấy tờ với trường: nộp, được duyệt, bị trả lại
   EVENT_EXPORT: 'event.export',
   EVENT_CHECKIN: 'event.checkin',
   EVENT_EDIT_CHECKIN: 'event.edit_checkin',
+  CERTIFICATE_ISSUE: 'certificate.issue', // Giấy thời gian và vai trò, người giữ tự lấy
   // Nội dung & dự án
   POST_PUBLISH: 'post.publish',
+  POST_UPDATE: 'post.update',
   POST_UNPUBLISH: 'post.unpublish',
   POST_ARCHIVE: 'post.archive',
+  POST_RESTORE: 'post.restore',
+  POST_SUBMIT: 'post.submit',
+  POST_RETURN: 'post.return',
+  POST_PIN: 'post.pin',
+  POST_UNPIN: 'post.unpin',
   PROJECT_PUBLISH: 'project.publish',
   PROJECT_UNPUBLISH: 'project.unpublish',
   PROJECT_ARCHIVE: 'project.archive',
@@ -102,6 +119,13 @@ export const AUDIT_ACTIONS = {
   ORG_UPDATE_INFO: 'org.update_info',
   ORG_UPDATE_DEPARTMENTS: 'org.update_departments',
   ORG_UPDATE_FEATURED: 'org.update_featured',
+  // Gương mặt trên web
+  FACE_UPDATE: 'face.update',
+  FACE_REORDER: 'face.reorder',
+  FACE_INVITE: 'face.invite',
+  FACE_ADD: 'face.add',
+  CONSENT_RECORD: 'consent.record', // Ghi hộ cựu thành viên không có tài khoản (MEM-12)
+  CONSENT_WITHDRAW: 'consent.withdraw',
   // Email
   EMAIL_RESEND: 'email.resend',
   EMAIL_UPDATE_CONFIG: 'email.update_config',
@@ -113,6 +137,7 @@ export const AUDIT_ACTIONS = {
   DATA_REQUEST_UPDATE: 'data_request.update',
   DATA_REQUEST_ANONYMIZE: 'data_request.anonymize',
   DATA_REQUEST_DELETE: 'data_request.delete',
+  DATA_SELF_EXPORT: 'data.self_export', // Chính chủ tự tải dữ liệu của mình
   MEMBER_CARD_ROTATE: 'member.card_rotate',
   RETENTION_RUN: 'retention.run',
   RETENTION_DRY_RUN: 'retention.dry_run',

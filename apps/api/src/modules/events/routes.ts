@@ -10,11 +10,12 @@ import {
 import { requireAuth, requireRole, requireScope, currentUser } from '../auth/rbac.js'
 import type { FileStorage } from '../files/storage.js'
 import { registerAttendanceRoutes } from './attendance.routes.js'
-import { finalizeAttendance, updateAttendance } from './attendance.service.js'
+import { registerCheckInRoutes } from './checkIn.routes.js'
 import { registerContestRoutes } from './contest.routes.js'
 import { getEventNotices, markNoticed, postponeEvent, repeatEvent, requestPublish, restoreEvent } from './lifecycle.service.js'
+import { getPortalEvent, listPortalEvents } from './member-events.service.js'
 import { registerPrepRoutes } from './prep.routes.js'
-import { answerSurvey } from './survey.service.js'
+import { registerSurveyRoutes } from './survey.routes.js'
 import {
   archiveEvent,
   cancelEvent,
@@ -22,18 +23,15 @@ import {
   cancelMemberRegistration,
   createEvent,
   getAdminEvent,
-  getPortalEvent,
   getPublicEventBySlug,
   listAdminEvents,
-  listPortalEvents,
   listPublicEvents,
-  lookupGuestRegistration,
   publishEvent,
   registerGuest,
   registerMember,
   updateEvent,
 } from './service.js'
-import { exportEventRegistrations, listEventRegistrations } from './registrations.service.js'
+import { exportEventRegistrations, listEventRegistrations, listRegistrationEmails } from './registrations.service.js'
 
 export function eventsRoutes(config: AppConfig, deps: { storage: FileStorage }) {
   return async function registerEventsRoutes(app: FastifyInstance) {
@@ -56,7 +54,7 @@ export function eventsRoutes(config: AppConfig, deps: { storage: FileStorage }) 
     /**
      * Danh sách sự kiện công khai (E2). Không yêu cầu đăng nhập (public/*).
      * Query: page, pageSize, type (tùy chọn), month=YYYY-MM (chế độ lịch, theo ngày Việt Nam),
-     * upcoming=1 (chỉ sự kiện sắp diễn ra — khối trang chủ, FLOW-01; T4 sẽ thay bằng GET /public/home).
+     * when=upcoming|past (tab Sắp tới, Đã qua).
      * Chỉ trả sự kiện audience = PUBLIC ở trạng thái PUBLISHED, CANCELLED, ENDED.
      */
     app.get('/public/events', async (request) => {
@@ -97,16 +95,6 @@ export function eventsRoutes(config: AppConfig, deps: { storage: FileStorage }) 
       },
     )
 
-    /**
-     * Tra cứu đăng ký của khách bằng email + mã (E3, PAGE-PUB-08). Sai email hay sai mã đều một lỗi chung;
-     * chỉ lượt sai mới đếm vào ngưỡng chặn dò mã `LOOKUP_MAX_ATTEMPTS` trong 15 phút (SEC-05, cùng quy tắc R4).
-     */
-    app.post(
-      '/public/event-registrations/lookup',
-      { preHandler: [limitPerSourceIp, guestAttempts.limit] },
-      guestAttempts.wrap(async (request) => lookupGuestRegistration(request.body)),
-    )
-
     /** Hủy đăng ký của khách (E3, AC-09): trả về bản ghi vừa cập nhật; quy tắc chặn dò mã như tra cứu. */
     app.post(
       '/public/event-registrations/cancel',
@@ -120,7 +108,7 @@ export function eventsRoutes(config: AppConfig, deps: { storage: FileStorage }) 
     // ngoài phạm vi trả 404, không trả 403 (docs/02 mục 12). Không cần giới hạn tần suất như các
     // route công khai: mỗi lượt đều gắn tài khoản, lạm dụng truy được về người.
 
-    /** Danh sách sự kiện cho thành viên (PAGE-MEM-04). Query: page, pageSize, type (tùy chọn), month=YYYY-MM (chế độ lịch). */
+    /** Danh sách sự kiện cho thành viên (PAGE-MEM-04). Query: page, pageSize, type (tùy chọn), month=YYYY-MM (chế độ lịch), when=upcoming|past. */
     app.get('/portal/events', { preHandler: requireAuth }, async (request) =>
       listPortalEvents(request, request.query),
     )
@@ -146,6 +134,8 @@ export function eventsRoutes(config: AppConfig, deps: { storage: FileStorage }) 
       const { id } = request.params as { id: string }
       return cancelMemberRegistration(request, id)
     })
+
+    registerCheckInRoutes(app, config)
 
     // ─── QUẢN TRỊ (E4) ─────────────────────────────────────────────────────
     // Vai trò theo docs/02 §8.3: DEPARTMENT_MANAGER làm được với sự kiện ban mình (requireScope → 404
@@ -231,28 +221,23 @@ export function eventsRoutes(config: AppConfig, deps: { storage: FileStorage }) 
       return markNoticed(id, registrationId)
     })
 
-    registerAttendanceRoutes(app, adminPreHandler)
-    registerPrepRoutes(app, adminPreHandler)
+    registerAttendanceRoutes(app, config, adminPreHandler)
+    registerPrepRoutes(app, adminPreHandler, deps)
     registerContestRoutes(app, adminPreHandler)
 
-    /** Chấm cảm nhận sau buổi, mỗi người một lần. */
-    app.post('/portal/events/:id/survey', { preHandler: requireAuth }, async (request, reply) => {
-      const { id } = request.params as { id: string }
-      reply.code(201)
-      return answerSurvey(request, id, request.body)
-    })
+    registerSurveyRoutes(app, config, adminPreHandler)
 
-    // ─── QUẢN TRỊ: ĐĂNG KÝ & ĐIỂM DANH (E6, FLOW-16) ────────────────────────
+    // ─── QUẢN TRỊ: DANH SÁCH ĐĂNG KÝ (E6, FLOW-16) ────────────────────────
     // Cùng adminPreHandler (requireRole + requireScope theo :id sự kiện): quản lý ban mở sự kiện
     // ban khác nhận 404 ở preHandler, BOARD làm được với tất cả (docs/02 mục 8.3).
 
     /**
      * Tìm danh sách đăng ký (PAGE-MGT-EVT-05). Body POST vì ô tìm kiếm chứa tên/email (OPS-11),
-     * cùng cách làm của danh sách hồ sơ ứng tuyển (R5). Query: page, pageSize, status, search.
+     * cùng cách làm của danh sách hồ sơ ứng tuyển (R5). Body: page, pageSize, status, who, attendanceStatus, search.
      */
     app.post('/admin/events/:id/registrations/search', { preHandler: adminPreHandler }, async (request) => {
       const { id } = request.params as { id: string }
-      return listEventRegistrations(id, request.body)
+      return listEventRegistrations(id, request.body, currentUser(request))
     })
 
     /**
@@ -265,23 +250,10 @@ export function eventsRoutes(config: AppConfig, deps: { storage: FileStorage }) 
       return exportEventRegistrations(request, id, request.body, currentUser(request), { storage: deps.storage })
     })
 
-    /**
-     * Điểm danh từng người (PAGE-MGT-EVT-06, FLOW-16 bước 3): lưu ngay mỗi lượt bấm. Chưa chốt cả
-     * DEPARTMENT_MANAGER lẫn BOARD sửa được; đã chốt chỉ BOARD kèm lý do (403/422 — xem service).
-     */
-    app.patch(
-      '/admin/events/:id/registrations/:registrationId/attendance',
-      { preHandler: adminPreHandler },
-      async (request) => {
-        const { id, registrationId } = request.params as { id: string; registrationId: string }
-        return updateAttendance(request, id, registrationId, request.body)
-      },
-    )
-
-    /** Chốt điểm danh (FLOW-16 bước 4); chốt hai lần trả 409, sau chốt chỉ BOARD sửa kèm lý do. */
-    app.post('/admin/events/:id/attendance/finalize', { preHandler: adminPreHandler }, async (request) => {
+    /** Email của danh sách đang lọc, để dán vào ô Bcc. */
+    app.post('/admin/events/:id/registrations/emails', { preHandler: adminPreHandler }, async (request) => {
       const { id } = request.params as { id: string }
-      return finalizeAttendance(request, id)
+      return listRegistrationEmails(request, id, request.body)
     })
   }
 }

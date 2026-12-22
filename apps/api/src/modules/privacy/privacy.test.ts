@@ -5,6 +5,7 @@ import { afterAll, beforeAll, describe, expect, it } from 'vitest'
 import { buildApp } from '../../app.js'
 import { loadConfig } from '../../config.js'
 import { db } from '../../db/client.js'
+import { hashPassword } from '../../lib/password.js'
 import type { Role } from '../../db/generated/client.js'
 import type { AuthUser } from '../auth/rbac.js'
 import { hasActiveConsent } from '../consent/service.js'
@@ -21,7 +22,8 @@ app.addHook('onRequest', async (request) => {
   request.user = key ? users[key] : null
 })
 
-const SECRET_HASH = `hash-${tag}-khong-duoc-lo`
+const PASSWORD = `mat-khau-${tag}`
+let SECRET_HASH = ''
 const SECRET_TOTP = `totp-${tag}-khong-duoc-lo`
 const departmentIds: string[] = []
 const projectIds: string[] = []
@@ -59,6 +61,7 @@ async function processing(user: UserKey, payload: object) {
 
 beforeAll(async () => {
   await app.ready()
+  SECRET_HASH = await hashPassword(PASSWORD)
   for (const code of ['a', 'b']) {
     const row = await db.department.create({ data: { name: `Ban B5 ${code} ${tag}`, code: `b5-${code}-${tag}` } })
     departmentIds.push(row.id)
@@ -141,9 +144,11 @@ afterAll(async () => {
   await app.close()
   const ids = Object.values(users).map((user) => user.id)
   await db.auditLog.deleteMany({ where: { actorId: { in: ids } } })
-  await db.dataRequest.deleteMany({ where: { requesterId: { in: ids } } })
+  await db.dataRequest.deleteMany({ where: { OR: [{ requesterId: { in: ids } }, { subjectName: { contains: tag } }] } })
+  await db.contact.deleteMany({ where: { userId: { in: ids } } })
   await db.exportFile.deleteMany({ where: { downloaderId: { in: ids } } })
   await db.consentRecord.deleteMany({ where: { subjectId: { in: ids } } })
+  await db.memberNotice.deleteMany({ where: { userId: { in: ids } } })
   await db.membershipApplication.deleteMany({ where: { recruitmentRoundId: roundId } })
   await db.recruitmentRound.deleteMany({ where: { id: roundId } })
   await db.project.deleteMany({ where: { id: { in: projectIds } } })
@@ -206,6 +211,27 @@ describe('đồng ý công khai của chính mình', () => {
     expect((await setConsent('memberA', { purpose: 'RECRUITMENT_PROCESSING', granted: true })).statusCode).toBe(422)
     // Không nhận id người khác trong body.
     expect((await setConsent('memberA', { purpose: 'PUBLIC_NAME', granted: true, userId: users.memberB.id })).statusCode).toBe(422)
+  })
+
+  it('đổi cả cụm một lần; tắt chung thì tắt luôn đồng ý riêng từng dự án', async () => {
+    const levels = async () => {
+      const { targets, eventMedia } = (await call('memberA', 'GET', '/portal/privacy/consents')).json<{ targets: { consents: { active: boolean }[] }[]; eventMedia: boolean }>()
+      return { general: targets[0]!.consents.map((item) => item.active), projects: targets.slice(1).some((item) => item.consents.some(({ active }) => active)), eventMedia }
+    }
+    await setConsent('memberA', { level: 'FULL' })
+    await setConsent('memberA', { level: 'NAME_PHOTO', projectId: projectA.id })
+    await setConsent('memberA', { purpose: 'EVENT_MEDIA', granted: true })
+    expect(await levels()).toEqual({ general: [true, true, true], projects: true, eventMedia: true })
+    await setConsent('memberA', { level: 'NAME_PHOTO' })
+    expect(await levels()).toMatchObject({ general: [true, true, false], projects: true })
+    expect((await setConsent('memberA', { level: 'OFF' })).statusCode).toBe(200)
+    expect(await levels()).toEqual({ general: [false, false, false], projects: false, eventMedia: true })
+    // Tự gạt công tắc cũng là đã trả lời lời mời lên trang Gương mặt.
+    expect((await db.faceCard.findUniqueOrThrow({ where: { userId: users.memberA.id } })).answeredAt).not.toBeNull()
+
+    expect((await setConsent(null, { level: 'FULL' })).statusCode).toBe(401)
+    expect((await setConsent('memberB', { level: 'NAME_PHOTO', projectId: projectA.id })).statusCode).toBe(404)
+    expect((await setConsent('memberA', { purpose: 'EVENT_MEDIA', projectId: projectA.id, granted: true })).statusCode).toBe(422)
   })
 
   it('quản lý Ban A chỉ đọc đồng ý của thành viên Ban A và dự án của ban mình', async () => {
@@ -368,13 +394,41 @@ describe('yêu cầu dữ liệu cá nhân', () => {
     expect(csv.body).not.toContain(`B5-memberA2-${tag}`)
   })
 
-  it('ẩn danh hồ sơ: trường tùy chọn trống, mọi đồng ý công khai hết hiệu lực, audit chỉ có tên trường', async () => {
+  it('Ban Chủ nhiệm lọc được mọi loại yêu cầu; thành viên không gửi được loại ghi giúp người ngoài', async () => {
+    for (const type of ['EXPORT', 'CORRECTION', 'DELETION', 'STOP_CONTACT', 'PHOTO_REMOVAL']) {
+      expect((await call('board', 'GET', `/admin/data-requests?type=${type}`)).statusCode, type).toBe(200)
+    }
+    const response = await call('memberA', 'POST', '/portal/data-requests', { type: 'STOP_CONTACT', reason: 'x', scopes: ['PROFILE'] })
+    expect(response.statusCode).toBe(422)
+    expect(response.json().issues[0].path).toEqual(['type'])
+  })
+
+  it('yêu cầu của người ngoài CLB: thấy tên, chưa xuất, ẩn danh hay hoàn thành được (409)', async () => {
+    const outside = (type: 'EXPORT' | 'DELETION' | 'PHOTO_REMOVAL' | 'STOP_CONTACT') =>
+      db.dataRequest.create({ data: { subjectName: `Khách ${tag}`, subjectEmail: 'khach@test.local', type, reason: 'Nhắn Zalo', scopes: [], status: 'PROCESSING' } })
+    for (const [type, action] of [['EXPORT', 'export'], ['DELETION', 'anonymize']] as const) {
+      const row = await outside(type)
+      expect((await call('board', 'GET', `/admin/data-requests/${row.id}`)).json()).toMatchObject({ requester: null, subjectName: `Khách ${tag}`, subjectEmail: 'khach@test.local' })
+      expect((await call('board', 'POST', `/admin/data-requests/${row.id}/${action}`, { updatedAt: row.updatedAt })).statusCode).toBe(409)
+    }
+    for (const type of ['PHOTO_REMOVAL', 'STOP_CONTACT'] as const) {
+      const row = await outside(type)
+      const response = await call('board', 'PATCH', `/admin/data-requests/${row.id}`, { status: 'COMPLETED', result: 'Xong', updatedAt: row.updatedAt })
+      expect(response.statusCode).toBe(409)
+      expect(response.json().message).not.toContain('ẩn danh')
+      expect((await db.dataRequest.findUniqueOrThrow({ where: { id: row.id } })).status).toBe('PROCESSING')
+    }
+  })
+
+  it('ẩn danh hồ sơ: trường tùy chọn trống, mọi đồng ý hết hiệu lực, audit chỉ có tên trường', async () => {
     const purposes = ['PUBLIC_NAME', 'PUBLIC_PHOTO', 'PUBLIC_PROFILE'] as const
     const { id: userId } = users.memberA
     for (const purpose of purposes) await call('memberA', 'PUT', '/portal/privacy/consents', { purpose, granted: true })
     await call('memberA', 'PUT', '/portal/privacy/consents', { purpose: 'PUBLIC_PHOTO', projectId: projectA.id, granted: true })
 
-    await db.user.update({ where: { id: userId }, data: { coverUrl: '/api/portal/files/anh-bia', showZalo: true, tagline: 'Mê poster', bio: 'Kể thêm', linkUrl: 'https://example.com', className: 'SE23A' } })
+    await db.user.update({ where: { id: userId }, data: { coverUrl: '/api/portal/files/anh-bia', tagline: 'Câu cũ', bio: 'Kể cũ', linkUrl: 'https://cu.test', showZalo: true, className: 'SE23A' } })
+    await db.contact.create({ data: { userId, fullName: 'x', groups: ['ALUMNI'], phoneNumber: '0900', quote: 'Câu nói cũ' } })
+    for (const purpose of ['EVENT_MEDIA', 'CONTACT_KEEP'] as const) await db.consentRecord.create({ data: { subjectType: 'USER', subjectId: userId, purpose, policyVersion: 'x' } })
     const row = await processing('memberA', { type: 'DELETION', reason: 'Không muốn lưu nữa' })
     const url = `/admin/data-requests/${row.id}/anonymize`
     expect((await call('board', 'POST', url, { updatedAt: new Date(0).toISOString() })).statusCode).toBe(409)
@@ -403,6 +457,9 @@ describe('yêu cầu dữ liệu cá nhân', () => {
       expect(await hasActiveConsent({ ...key, targetType: 'PROJECT', targetId: projectA.id })).toBe(false)
     }
 
+    expect(await db.consentRecord.count({ where: { subjectType: 'USER', subjectId: userId, revokedAt: null } })).toBe(0)
+    expect(await db.contact.findUniqueOrThrow({ where: { userId } })).toMatchObject({ phoneNumber: null, quote: null })
+
     const log = await db.auditLog.findFirstOrThrow({ where: { targetId: row.id, action: 'data_request.anonymize' } })
     expect((log.metadata as { fields: string[] }).fields).toEqual([
       'avatarUrl',
@@ -417,9 +474,41 @@ describe('yêu cầu dữ liệu cá nhân', () => {
       'className',
     ])
     const text = JSON.stringify(log)
-    for (const old of ['0900-memberA', 'lien-he-memberA', 'skill-memberA', 'area-memberA', '/api/portal/files/']) {
+    for (const old of ['0900-memberA', 'lien-he-memberA', 'skill-memberA', 'area-memberA', '/api/portal/files/', 'Câu cũ', 'Kể cũ']) {
       expect(text).not.toContain(old)
     }
     expect((await call('board', 'POST', url, { updatedAt: done.json().updatedAt })).statusCode).toBe(409)
+  })
+})
+
+describe('báo ảnh cần gỡ và tự tải dữ liệu', () => {
+  it('báo ảnh cần link; Ban Chủ nhiệm gỡ xong thì đóng bằng tay; yêu cầu xóa chỉ có một cái đang mở', async () => {
+    const send = (body: object) => call('memberB', 'POST', '/portal/data-requests', body)
+    expect((await send({ type: 'PHOTO_REMOVAL', reason: 'Ảnh ngoài cùng bên trái' })).statusCode).toBe(422)
+    expect((await send({ type: 'PHOTO_REMOVAL', reason: 'x', imageUrl: 'javascript:alert(1)' })).statusCode).toBe(422)
+    const row = await processing('memberB', { type: 'PHOTO_REMOVAL', reason: 'Ảnh ngoài cùng bên trái', imageUrl: 'facebook.com/apc/photos/1' })
+    const done = await call('board', 'PATCH', `/admin/data-requests/${row.id}`, { status: 'COMPLETED', result: 'Đã gỡ', updatedAt: row.updatedAt })
+    expect(done.json()).toMatchObject({ status: 'COMPLETED', imageUrl: 'https://facebook.com/apc/photos/1' })
+
+    const deletion = await send({ type: 'DELETION', reason: 'Gửi từ trang Quyền riêng tư' })
+    expect(deletion.statusCode).toBe(201)
+    const { createdAt, dueAt } = deletion.json<{ createdAt: string; dueAt: string }>()
+    expect(Date.parse(dueAt) - Date.parse(createdAt)).toBe(20 * 86_400_000)
+    expect((await send({ type: 'DELETION', reason: 'Gửi lần hai' })).statusCode).toBe(409)
+  })
+
+  it('tự tải dữ liệu: đúng mật khẩu mới được, chỉ dữ liệu của mình, tối đa 3 lần một ngày kể cả bấm cùng lúc', async () => {
+    const load = (user: UserKey | null, password: string) => call(user, 'POST', '/portal/me/data-export', { password })
+    expect((await load(null, PASSWORD)).statusCode).toBe(401)
+    expect((await load('memberB', 'sai-mat-khau')).statusCode).toBe(422)
+
+    const results = await Promise.all([1, 2, 3, 4].map(() => load('memberB', PASSWORD)))
+    expect(results.map((item) => item.statusCode).sort()).toEqual([200, 200, 200, 429])
+    const response = results.find((item) => item.statusCode === 200)!
+    expect(response.headers['cache-control']).toBe('no-store')
+    expect(response.json()).toMatchObject({ filename: expect.stringMatching(/^du-lieu-cua-toi-\d{4}-\d{2}-\d{2}\.csv$/) })
+    expect(response.json().csv).toContain(`B5-memberB-${tag}`)
+    for (const text of [SECRET_HASH, SECRET_TOTP, 'memberA']) expect(response.body).not.toContain(text)
+    expect(await db.auditLog.count({ where: { actorId: users.memberB.id, action: 'data.self_export' } })).toBe(3)
   })
 })

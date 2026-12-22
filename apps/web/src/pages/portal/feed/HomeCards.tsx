@@ -1,11 +1,13 @@
 import { type ReactNode, useState } from 'react'
 import { Link } from 'react-router-dom'
 
+import { DateBox } from '../../../components/DateBox'
+import { FaceRating } from '../../../components/FaceRating'
 import { Icon } from '../../../components/Icon'
 import { PersonAvatar } from '../../../components/PersonAvatar'
 import { useToast } from '../../../hooks/useToast'
 import { api, ApiError } from '../../../lib/api'
-import { formatTime, vnParts } from '../../../lib/format'
+import { formatTime } from '../../../lib/format'
 import { daysUntil } from '../../../lib/vnTime'
 import { capitalize, dayLabel, timeAndDay, weekdayDate } from '../../../lib/when'
 import { seatNote } from './seats'
@@ -74,49 +76,12 @@ export function TicketCard({ event, className }: Card<{ event: NonNullable<HomeD
   )
 }
 
-const FACES = [
-  { rating: 1, icon: 'sentiment_extremely_dissatisfied', label: 'Chưa ổn' },
-  { rating: 2, icon: 'sentiment_dissatisfied', label: 'Tạm được' },
-  { rating: 3, icon: 'sentiment_neutral', label: 'Ổn' },
-  { rating: 4, icon: 'sentiment_satisfied', label: 'Vui' },
-  { rating: 5, icon: 'sentiment_very_satisfied', label: 'Rất vui' },
-]
-
 export function SurveyCard({ event, onAnswered, className }: Card<{ event: NonNullable<HomeData['survey']>; onAnswered: () => void }>) {
-  const toast = useToast()
-  const [pending, setPending] = useState(false)
-  const [error, setError] = useState('')
-  async function answer(rating: number) {
-    setPending(true)
-    setError('')
-    try {
-      await api(`/portal/events/${event.id}/survey`, { body: { rating } })
-      toast('Tụi mình ghi lại rồi, cảm ơn bạn nhé')
-      onAnswered()
-    } catch (caught) {
-      setError(errorText(caught))
-      setPending(false)
-    }
-  }
   return (
     <section className={`${className} rounded-[14px] bg-apc-gold-pale px-3.5 py-3.5`}>
       <h2 className="font-display text-[21px] font-bold leading-[1.15] [overflow-wrap:anywhere]">Bạn thấy buổi {event.title} thế nào?</h2>
       <p className="mt-0.5">Bạn chạm một biểu tượng là đủ, không ai biết bạn chọn mức nào.</p>
-      <div role="group" aria-label="Mức cảm nhận" className="mt-2.5 grid grid-cols-5 gap-1.5">
-        {FACES.map((face) => (
-          <button
-            key={face.rating}
-            type="button"
-            disabled={pending}
-            onClick={() => answer(face.rating)}
-            className="grid min-h-[84px] content-center justify-items-center gap-1 rounded-[14px] bg-soft px-0.5 text-[14.5px] font-extrabold leading-tight hover:bg-paper disabled:opacity-60"
-          >
-            <Icon name={face.icon} className="text-[32px]" />
-            {face.label}
-          </button>
-        ))}
-      </div>
-      <CardError text={error} />
+      <FaceRating eventId={event.id} title={event.title} onAnswered={onAnswered} />
     </section>
   )
 }
@@ -203,23 +168,17 @@ const DATE_TONES = ['bg-[#FCE7C4] text-[#6B4700]', 'bg-[#DCE9FA] text-[#0B4A94]'
 export function UpcomingCard({ events, className }: Card<{ events: SeatEvent[] | undefined }>) {
   return (
     <ListCard title="Sự kiện sắp tới" count={events?.length} empty="Chưa có buổi nào sắp tới, bạn ghé lại sau nhé." className={className}>
-      {events?.map((event, index) => {
-        const start = vnParts(event.startAt)
-        return (
-          <li key={event.id}>
-            <Link to={`/portal/events/${event.id}`} className="group flex items-center gap-3 text-ink no-underline hover:text-ink">
-              <span className={`w-[52px] shrink-0 rounded-[9px] py-[5px] text-center ${DATE_TONES[index % 2]}`}>
-                <b className="block font-display text-[22px] font-bold leading-none">{start.day}</b>
-                <span className="text-[14px] font-extrabold">Th{start.month}</span>
-              </span>
-              <span className="min-w-0">
-                <b className="block text-[15.5px] font-extrabold [overflow-wrap:anywhere] group-hover:underline">{event.title}</b>
-                <span className="text-[14.5px] text-muted">{seatNote(event)}</span>
-              </span>
-            </Link>
-          </li>
-        )
-      })}
+      {events?.map((event, index) => (
+        <li key={event.id}>
+          <Link to={`/portal/events/${event.id}`} className="group flex items-center gap-3 text-ink no-underline hover:text-ink">
+            <DateBox date={event.startAt} className={DATE_TONES[index % 2]!} />
+            <span className="min-w-0">
+              <b className="block text-[15.5px] font-extrabold [overflow-wrap:anywhere] group-hover:underline">{event.title}</b>
+              <span className="text-[14.5px] text-muted">{seatNote(event)}</span>
+            </span>
+          </Link>
+        </li>
+      ))}
     </ListCard>
   )
 }

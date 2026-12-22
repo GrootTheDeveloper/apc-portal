@@ -107,7 +107,7 @@ function Profile({ profile }: { profile: ProfileData }) {
               <p className="min-w-0 flex-1 font-bold">
                 Trên web: <b className={profile.web.visible ? 'text-apc-blue' : 'text-muted'}>{profile.web.visible ? 'đang hiển thị' : 'chưa hiển thị'}</b>
               </p>
-              {profile.web.shareCode && <RowLink to={`/m/${profile.web.shareCode}`}>Xem trang</RowLink>}
+              {profile.web.shareCode && <RowLink to={`/people/${profile.web.shareCode}`}>Xem trang</RowLink>}
               <RowLink to="/portal/privacy">Thay đổi</RowLink>
             </div>
           </div>

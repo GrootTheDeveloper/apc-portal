@@ -51,7 +51,7 @@ export function seatsLabel({ capacity, registeredCount, status, endAt }: Seats, 
   return { label: `Còn ${left} chỗ`, className: left <= 5 ? 'bg-apc-red-pale text-apc-red-deep' : 'bg-apc-gold-pale text-[#6B4700]' }
 }
 
-const partOfDay = (hour: number) => (hour < 11 ? 'sáng' : hour < 13 ? 'trưa' : hour < 18 ? 'chiều' : 'tối')
+export const partOfDay = (hour: number) => (hour < 11 ? 'sáng' : hour < 13 ? 'trưa' : hour < 18 ? 'chiều' : 'tối')
 
 /** "18:30 tối nay", "19:00 – 21:00", hoặc cả ngày giờ hai đầu khi sự kiện kéo qua ngày khác. Theo giờ Việt Nam. */
 export function eventWhen({ startAt, endAt }: { startAt: string; endAt: string }, now = new Date()): string {
