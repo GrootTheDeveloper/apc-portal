@@ -14,7 +14,7 @@ import type { OrganizationProfile } from '../organization/types'
 const API = '/admin/organization/profile'
 
 /** Ngày hết nhiệm kỳ: vai Ban Chủ nhiệm và kỹ thuật không được sống quá ngày này. Lưu là có hiệu lực ngay, không qua bản nháp. */
-export function TermCard() {
+export function TermCard({ onSaved }: { onSaved: () => Promise<void> }) {
   const profile = useApi<OrganizationProfile>(API)
   const [editing, setEditing] = useState(false)
   if (!profile.data) return null
@@ -28,13 +28,22 @@ export function TermCard() {
       <Button type="button" variant="outline" onClick={() => setEditing(true)}>
         {termEndsAt ? 'Đổi ngày' : 'Đặt ngày'}
       </Button>
-      {editing && <TermDialog profile={profile.data} onClose={() => setEditing(false)} onSaved={profile.reload} />}
+      {editing && (
+        <TermDialog
+          termEndsAt={termEndsAt}
+          onClose={() => setEditing(false)}
+          onSaved={() => {
+            profile.reload()
+            return onSaved()
+          }}
+        />
+      )}
     </section>
   )
 }
 
-function TermDialog({ profile, onClose, onSaved }: { profile: OrganizationProfile; onClose: () => void; onSaved: () => void }) {
-  const [day, setDay] = useState(toVnDatetimeInput(profile.termEndsAt).slice(0, 10))
+function TermDialog({ termEndsAt, onClose, onSaved }: { termEndsAt: string | null; onClose: () => void; onSaved: () => Promise<void> }) {
+  const [day, setDay] = useState(toVnDatetimeInput(termEndsAt).slice(0, 10))
   const [pending, setPending] = useState(false)
   const errors = useFormErrors()
   const toast = useToast()
@@ -44,8 +53,10 @@ function TermDialog({ profile, onClose, onSaved }: { profile: OrganizationProfil
     if (pending) return
     setPending(true)
     try {
+      // Tên, liên hệ có thể vừa được đưa lên web ngay trên trang này: lấy bản mới nhất rồi chỉ đổi ngày.
+      const profile = await api<OrganizationProfile>(API)
       await api(API, { method: 'PUT', body: { ...profile, termEndsAt: day ? fromVnDatetimeInput(`${day}T23:59`) : null } })
-      onSaved()
+      await onSaved()
       onClose()
       toast('Đã lưu ngày hết nhiệm kỳ')
     } catch (caught) {
