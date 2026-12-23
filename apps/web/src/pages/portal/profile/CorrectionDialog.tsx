@@ -62,7 +62,7 @@ export function CorrectionDialog({ onClose }: { onClose: () => void }) {
             <span>
               Ghi chú <span className="text-[14.5px] font-semibold text-muted">(nếu có)</span>
             </span>
-            <textarea name="note" rows={3} maxLength={500} placeholder="Ví dụ: mình nhập nhầm lúc đăng ký" value={note} onChange={(event) => setNote(event.target.value)} className={inputClass} />
+            <input name="note" autoComplete="off" maxLength={500} placeholder="Ví dụ: mình nhập nhầm lúc đăng ký" value={note} onChange={(event) => setNote(event.target.value)} className={inputClass} />
           </label>
         </div>
         <div className="admin-actions">

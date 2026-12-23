@@ -11,14 +11,14 @@ import { useAuth } from '../../../hooks/useAuth'
 import { useFormErrors } from '../../../hooks/useFormErrors'
 import { useToast } from '../../../hooks/useToast'
 import { api } from '../../../lib/api'
-import type { RecruitmentInvite, RecruitmentRound } from '../../recruitment/types'
+import type { AdminRoundRow, RecruitmentInvite } from '../../recruitment/types'
 import { departmentLabel } from './board'
 import { invitableDepartments, inviteLink, inviteMessage } from './inviteText'
 
 const UNDECIDED = 'chua-ro'
 
 type InviteDialogProps = {
-  round: RecruitmentRound
+  round: AdminRoundRow
   wholeRound: boolean
   /** lời mời đang chờ, mở lại để đổi link hoặc bỏ; trống là mời bạn mới */
   invite?: RecruitmentInvite | undefined

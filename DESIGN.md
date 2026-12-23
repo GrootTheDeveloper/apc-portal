@@ -354,6 +354,8 @@ Trong danh sách người thì thêm `compactName={member.fullName}`: nút vuôn
 
 **`FileUpload`**: bấm chọn, kéo thả hoặc dán. Bộ nhớ tạm có cả chữ (chép từ Excel, Word) thì để ô chữ nhận, không lấy ảnh.
 `<FileUpload purpose="CONTENT_IMAGE" onUploaded={(id, file) => setCover(id)} />`
+Ảnh bìa thì thêm `crop`: chọn ảnh xong là mở hộp Chỉnh khung (`CropDialog`), bấm Dùng khung này mới tải lên. Phần tính khung ở `lib/crop.ts`.
+`<FileUpload purpose="CONTENT_IMAGE" crop={{ card: { label: 'Trên thẻ sự kiện', title, note }, link: { title, note } }} onUploaded={setCover} />`
 Thêm `compact` khi trang tự hiện ảnh vừa chọn và chỉ cần một nút, như ảnh đại diện.
 
 **`TicketCard`**: vé của một buổi (ảnh, ngày giờ, nơi, mã kèm nút chép). Buổi đổi giờ thì truyền `previousStartAt`, vé tự gạch giờ cũ. Nút bấm đặt bên dưới vé, không nằm trong vé.

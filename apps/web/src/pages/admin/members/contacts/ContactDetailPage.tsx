@@ -25,7 +25,7 @@ function CopyRow({ label, value, shown = value }: { label: string; value: string
   const toast = useToast()
   return (
     <div className="flex min-h-[45px] items-center gap-3 border-b border-[#d5dde8]">
-      <dt className="w-[86px] shrink-0 text-muted">{label}</dt>
+      <dt className="w-[86px] shrink-0 text-muted max-sm:w-[62px]">{label}</dt>
       <dd className="flex min-w-0 flex-1 items-center justify-between gap-2">
         {value ? <b className="[overflow-wrap:anywhere]">{shown}</b> : <span className="text-muted">Chưa có</span>}
         {value && (
@@ -127,7 +127,7 @@ function ContactBox({ person, onEdit, onReload }: { person: ContactDetail; onEdi
               {person.note && <p className="whitespace-pre-line rounded-[10px] bg-soft px-3.5 py-2.5">{person.note}</p>}
               {person.keeper && (
                 <p className="mt-1 text-[15px] text-muted">
-                  {shortName(person.keeper.fullName)} giữ liên lạc{person.updatedAt && `, cập nhật ngày ${formatDate(person.updatedAt).slice(0, 5)}`}.
+                  {shortName(person.keeper.fullName)} giữ liên lạc{person.updatedAt && `, ghi nhận ngày ${formatDate(person.updatedAt).slice(0, 5)}`}.
                 </p>
               )}
             </Section>

@@ -174,10 +174,11 @@ const PROBES: Record<string, { act: Probe; weaker?: { level: Level; act: Probe }
   },
   'project.internal': { act: async (as, dept) => call(as, 'POST', `/admin/content/projects/${(await project(dept)).id}/milestones`, { title: 'Mốc', date: new Date().toISOString() }) },
   'project.log': { act: async (as, dept) => call(as, 'POST', `/portal/projects/${(await project(dept)).id}/logs`, { body: 'Tuần này' }) },
-  // Thiếu dữ liệu có chủ ý: người có quyền dừng ở bước kiểm dữ liệu, năm học và đồ chung thật không bị đổi.
+  // Thiếu dữ liệu có chủ ý: người có quyền dừng ở bước kiểm dữ liệu, năm học, đồ chung và sổ thu chi thật không bị đổi.
   'year.rollover': { act: (as) => call(as, 'POST', '/admin/years/2093/rollover', {}) },
   'handover.update': { act: (as) => call(as, 'PATCH', '/admin/years/2093/handover', {}) },
   'shared_asset.update': { act: (as) => call(as, 'POST', '/admin/shared-assets', {}) },
+  'ledger.update': { act: (as) => call(as, 'POST', '/admin/ledger', {}) },
   'data_request.process': {
     act: async (as) => {
       const { id } = await db.dataRequest.create({ data: { requesterId: boardId, type: 'EXPORT', reason: 'Kiểm quyền', scopes: ['PROFILE'] } })

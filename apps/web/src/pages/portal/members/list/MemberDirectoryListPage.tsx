@@ -1,3 +1,4 @@
+import { useState } from 'react'
 import { Link, useSearchParams } from 'react-router-dom'
 
 import { AsyncState } from '../../../../components/AsyncState'
@@ -23,6 +24,7 @@ const SEARCH_LABEL = 'Tìm bạn biết Figma hoặc nhập tên thành viên'
 /** Danh bạ (PAGE-MEM-09, MEM-10): tìm theo tên hoặc kỹ năng, lọc theo ban; số Zalo chỉ có khi chính chủ chia sẻ. */
 export function MemberDirectoryListPage() {
   const [params, setParams] = useSearchParams()
+  const [narrow] = useState(() => window.matchMedia('(max-width: 639px)').matches)
   const q = params.get('q') ?? ''
   const departmentId = params.get('departmentId') ?? ''
   const board = params.get('board') === '1'
@@ -67,7 +69,7 @@ export function MemberDirectoryListPage() {
       <div className="mb-2 mt-3 flex sm:mb-3.5 flex-wrap items-center justify-between gap-x-6 gap-y-3 sm:mt-2">
         <h1 className="font-display text-[46px] font-extrabold leading-[1.05] max-lg:text-[36px] max-sm:sr-only">Tìm bạn hỗ trợ trong CLB</h1>
         <div className="flex w-full sm:w-[430px] [&>.search-field]:!max-w-none [&>.search-field]:!flex-1 [&_.field:not(:focus)]:!shadow-none [&_.field]:!min-h-[52px] [&_.field]:!text-ellipsis [&_.field]:!rounded-[14px] [&_.field]:!bg-soft [&_.field]:!font-semibold [&_.field]:!pl-12 [&_.material-symbols-outlined]:!left-4 [&_.material-symbols-outlined]:!top-[15px]">
-          <SearchField label={SEARCH_LABEL} value={q} onSearch={(value) => update({ q: value || null }, true)} />
+          <SearchField label={SEARCH_LABEL} placeholder={narrow ? 'Tìm bạn biết Figma' : SEARCH_LABEL} value={q} onSearch={(value) => update({ q: value || null }, true)} />
         </div>
       </div>
 

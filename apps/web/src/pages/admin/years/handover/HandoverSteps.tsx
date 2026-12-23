@@ -150,7 +150,7 @@ export function TasksStep({ chair, ...props }: StepProps & { chair: Line['to'] }
           <div className="flex flex-wrap gap-2">
             <input
               aria-label="Tên việc khác"
-              className={`${inputClass} !w-auto min-w-0 flex-1 basis-[220px]`}
+              className={`${inputClass} !w-auto min-w-0 flex-1 basis-full sm:basis-[220px]`}
               placeholder="Ví dụ: Trả lại loa mượn của Khoa"
               maxLength={160}
               value={title}
@@ -162,7 +162,7 @@ export function TasksStep({ chair, ...props }: StepProps & { chair: Line['to'] }
               }}
             />
             <Button variant="outline" onClick={() => setAdding(false)}>
-              Thôi
+              Quay lại
             </Button>
             <Button variant="blue" disabled={!title.trim()} onClick={add}>
               Thêm
@@ -204,7 +204,7 @@ export function AssetsStep(props: StepProps) {
     <Panel title="Đồ dùng chung" footer="Tụi mình gợi ý sẵn người nhận vai của bạn đang giữ, bạn đổi người khác cũng được. Với tiền quỹ, bạn thêm một việc ở bước 2 rồi ghi số dư, đường dẫn bảng tính và ghi rõ nếu còn nợ ai nhé.">
       {lines.length === 0 && <li className="border-t border-[#d5dde8] px-4 py-3 text-muted">CLB chưa ghi món đồ chung nào. Bạn thêm ở Tài khoản, mục Đồ dùng chung nhé.</li>}
       {lines.map((line) => (
-        <li key={line.key} className={`${rowClass(!line.to)} grid items-center gap-x-3 gap-y-2 md:grid-cols-[1fr_minmax(230px,1.3fr)_1.2fr]`}>
+        <li key={line.key} className={`${rowClass(!line.to)} grid items-center gap-x-3 gap-y-2 md:grid-cols-[170px_minmax(0,1fr)_250px]`}>
           <b className="[overflow-wrap:anywhere]">{line.title}</b>
           <div className="flex min-w-0 items-center gap-2">
             <span className="shrink-0">{line.from ? shortName(line.from.fullName) : 'Chưa có ai'}</span>

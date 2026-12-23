@@ -66,7 +66,8 @@ async function main() {
       info: {
         name: 'Câu lạc bộ Lập trình ứng dụng (APC)',
         description:
-          'APC – Applied Programming Club – là câu lạc bộ học thuật trực thuộc Khoa Công Nghệ, Trường Đại học Quản lý và Công nghệ TP.HCM (UMT). Thành lập năm 2022, APC quy tụ sinh viên đam mê công nghệ cùng học, cùng làm và cùng trưởng thành qua các dự án thực tế.',
+          'CLB lập trình của Khoa Công nghệ, Trường Đại học Quản lý và Công nghệ TP.HCM (UMT), tiếp nối GDSC-UMT từ năm 2023.',
+        foundedYear: 2023,
         mission:
           'Xây dựng cộng đồng sinh viên công nghệ nơi mỗi thành viên được rèn luyện kỹ năng lập trình, phát triển tư duy giải quyết vấn đề và chuyển hóa ý tưởng thành sản phẩm có giá trị thực tiễn.',
         contactEmail: 'apc.sot@umt.edu.vn',

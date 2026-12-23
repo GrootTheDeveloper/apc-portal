@@ -1,4 +1,4 @@
-import { type FormEvent, type ReactNode, useState } from 'react'
+import { type FormEvent, type ReactNode, useEffect, useRef, useState } from 'react'
 import { Link } from 'react-router-dom'
 
 import { AdminModal } from '../../../../components/AdminModal'
@@ -92,6 +92,9 @@ function BusyDialog({ mine: { event, host }, onClose, onSent }: { mine: MyAttend
   const [note, setNote] = useState('')
   const [error, setError] = useState('')
   const [pending, setPending] = useState(false)
+  // Con trỏ vào hàng lý do trước, để bàn phím điện thoại không bật lên che tấm trượt.
+  const reasons = useRef<HTMLDivElement>(null)
+  useEffect(() => reasons.current?.querySelector('button')?.focus(), [])
 
   async function handleSubmit(submit: FormEvent) {
     submit.preventDefault()
@@ -113,7 +116,7 @@ function BusyDialog({ mine: { event, host }, onClose, onSent }: { mine: MyAttend
         <p className="-mt-1 text-muted">
           {event.title}, {dayMonth(event.startAt)}
         </p>
-        <div role="group" aria-label="Lý do" className="grid grid-cols-2 gap-2">
+        <div ref={reasons} role="group" aria-label="Lý do" className="grid grid-cols-2 gap-2">
           {BUSY_REASONS.map(({ value, label }) => (
             <button
               key={value}

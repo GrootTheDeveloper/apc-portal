@@ -22,7 +22,7 @@ import { schoolYearOf, yearLabel } from '../../../lib/clubYear'
 import { formatWeekday, fromVnDatetimeInput, toVnDatetimeInput } from '../../../lib/format'
 import { moveItem } from '../../../lib/moveItem'
 import { copyText } from '../../../lib/zalo'
-import type { AdminRecruitmentRound, RecruitmentRound } from '../../recruitment/types'
+import type { AdminRecruitmentRound, AdminRoundRow } from '../../recruitment/types'
 import { fullDepartmentName, type RoundStep } from './questions'
 import { useQuestionsDraft } from './useQuestionsDraft'
 import { WaitingList } from './WaitingList'
@@ -145,7 +145,7 @@ type Department = { id: string; name: string }
 
 function RoundForm({ round, go, onChanged }: { round?: AdminRecruitmentRound; go: Go; onChanged: () => void }) {
   const about = useApi<{ departments: Department[] }>('/public/about')
-  const drafts = useApi<Page<RecruitmentRound>>(round ? null : '/admin/recruitment?status=DRAFT&pageSize=1')
+  const drafts = useApi<Page<AdminRoundRow>>(round ? null : '/admin/recruitment?status=DRAFT&pageSize=1')
   const pending = drafts.data?.items[0]
   // Ban đã ngừng hoạt động nhưng đợt này vẫn mở tuyển thì còn trong danh sách.
   const departments = [...(about.data?.departments ?? []), ...(round?.departments ?? []).filter((own) => !about.data?.departments.some((department) => department.id === own.id))]

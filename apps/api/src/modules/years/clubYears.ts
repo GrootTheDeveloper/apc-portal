@@ -22,6 +22,8 @@ export async function currentYear(client: Client = db, now = new Date()) {
   return running?.startYear ?? schoolYearOf(now)
 }
 
+export const YEAR_LOCKED = 'Năm học này đã chốt nên bạn chỉ có thể xem lại. Ban Chủ nhiệm mở lại năm học rồi sửa nhé.'
+
 /**
  * Gọi đầu mỗi transaction ghi vào một năm: tạo dòng năm nếu chưa có, giữ khóa dòng tới hết transaction, và chặn năm đã chốt.
  */
@@ -30,7 +32,17 @@ export async function lockYear(tx: Prisma.TransactionClient, year: number, now =
   await tx.clubYear.createMany({ data: { startYear: year, status: first ? 'RUNNING' : 'PLANNED' }, skipDuplicates: true })
   const [row] = await tx.$queryRaw<{ lockedAt: Date | null }[]>`SELECT "lockedAt" FROM club_years WHERE "startYear" = ${year} FOR UPDATE`
   if (!row) throw conflict()
-  if (row.lockedAt) throw conflict('Năm học này đã chốt nên bạn chỉ có thể xem lại. Ban Chủ nhiệm mở lại năm học rồi sửa nhé.')
+  if (row.lockedAt) throw conflict(YEAR_LOCKED)
+}
+
+/**
+ * Trong các năm này, năm nào đã chốt. Giữ khóa đọc tới hết transaction để không ai chốt năm giữa chừng; khác `lockYear` ở chỗ
+ * không tạo dòng cho năm chưa có. Khóa theo thứ tự năm tăng dần, cùng chiều với lúc sang năm.
+ */
+export async function lockedYearsAmong(tx: Prisma.TransactionClient, years: number[]) {
+  const rows = await tx.$queryRaw<{ startYear: number; lockedAt: Date | null }[]>`
+    SELECT "startYear", "lockedAt" FROM club_years WHERE "startYear" = ANY(${years}::int[]) ORDER BY "startYear" FOR SHARE`
+  return rows.flatMap((row) => (row.lockedAt ? row.startYear : []))
 }
 
 /** Buổi của cả CLB tính là chương trình của năm: không tính họp nội bộ ban, buổi nháp, buổi đã hủy. */

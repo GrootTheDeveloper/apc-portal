@@ -66,3 +66,7 @@ export function mapUrl(place: string): string {
   const query = onCampus(place) ? 'Trường Đại học Quản lý và Công nghệ TP.HCM' : place
   return `https://www.google.com/maps/search/?${new URLSearchParams({ api: '1', query })}`
 }
+
+/** Ở màn vé và màn đơn chỉ nút đỏ có mép nổi, các nút phụ phẳng và nhỏ chữ hơn. */
+export const flatButtons =
+  '[&_:is(.btn-outline,.btn-blue,.btn-danger)]:!rounded-[9px] [&_:is(.btn-outline,.btn-blue,.btn-danger)]:!text-[15.5px] [&_.btn-outline]:!shadow-[inset_0_0_0_1.5px_#9FB0C6] [&_.btn-blue]:!shadow-none [&_.btn-danger]:!shadow-[inset_0_0_0_2px_#C23B22]'

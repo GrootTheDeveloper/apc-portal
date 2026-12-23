@@ -255,7 +255,7 @@ function Results({ results, twoRounds }: { results: NonNullable<PublicContest['r
   const cards = results.flatMap(({ name, winners }, index) => winners.map((winner, order) => ({ ...winner, name, key: `${name}-${order}`, color: RESULT_COLORS[index] ?? 'bg-soft' })))
   return (
     <section aria-label="Kết quả" className="mt-3.5 lg:mt-6">
-      <ul className="grid gap-2.5 md:grid-cols-3 lg:gap-[22px]">
+      <ul className={`grid gap-2.5 lg:gap-[22px] ${cards.length === 4 ? 'md:grid-cols-4' : 'md:grid-cols-3'}`}>
         {cards.map(({ key, name, fullName, cohort, points, color }) => (
           <li key={key} className={`rounded-[20px] px-[22px] py-[18px] ${color}`}>
             <h2 className="font-display text-[22px] font-extrabold leading-[1.05] lg:text-[26px]">Giải {name}</h2>

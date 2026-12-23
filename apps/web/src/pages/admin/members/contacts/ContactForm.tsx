@@ -10,6 +10,7 @@ import { useApi } from '../../../../hooks/useApi'
 import { useFormErrors } from '../../../../hooks/useFormErrors'
 import { useUnsaved } from '../../../../hooks/useUnsaved'
 import { api, type Page } from '../../../../lib/api'
+import { phoneText } from '../../../portal/members/types'
 import type { MemberListItem } from '../members.types'
 import { type ContactDetail, type ContactGroup, type ContactHelp, GROUP_LABEL, HELP_LABEL, PARTNER_LABEL, type PartnerKind } from './contactText'
 
@@ -63,7 +64,7 @@ export function ContactForm({ group = 'PARTNER', person, onSaved, onBack, onRelo
     fullName: person?.fullName ?? '',
     groups: person?.groups ?? [group],
     partnerKind: person?.partnerKind ?? null,
-    phoneNumber: person?.phoneNumber ?? '',
+    phoneNumber: phoneText(person?.phoneNumber ?? ''),
     email: person?.email ?? '',
     affiliation: person?.place ?? '',
     cohort: person?.cohort ?? '',

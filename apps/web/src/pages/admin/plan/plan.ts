@@ -43,7 +43,12 @@ export const planMonths = (year: number) =>
 /** "2026-12" → "Tháng 12/2026" */
 export const monthLabel = (month: string) => `Tháng ${Number(month.slice(5))}/${month.slice(0, 4)}`
 
-export type MonthRow = { month: string; planned: PlanProgram[]; extra: PlanProgram[]; outside: OutsideEvent[]; markers: PlanProgram[] }
+export type MonthRow = { month: string; planned: PlanProgram[]; unplanned: (PlanProgram | OutsideEvent)[]; markers: PlanProgram[] }
+
+const cancelled = (item: PlanProgram | OutsideEvent) => 'state' in item && item.state === 'CANCELLED'
+/** Theo ngày của buổi; việc chưa có buổi đứng sau, việc đã hủy đứng cuối. */
+const byDate = (a: PlanProgram | OutsideEvent, b: PlanProgram | OutsideEvent) =>
+  Number(cancelled(a)) - Number(cancelled(b)) || (a.event?.startAt ?? '9').localeCompare(b.event?.startAt ?? '9')
 
 /** Xếp việc theo tháng, tháng trống thì bỏ qua. Việc đã hủy xuống cuối tháng, mốc đã bỏ thì không hiện. */
 export function groupByMonth({ programs, outside }: Pick<Plan, 'programs' | 'outside'>): MonthRow[] {
@@ -54,8 +59,7 @@ export function groupByMonth({ programs, outside }: Pick<Plan, 'programs' | 'out
     return {
       month,
       planned: here.filter((program) => program.inPlan),
-      extra: here.filter((program) => !program.inPlan),
-      outside: outside.filter((event) => event.month === month),
+      unplanned: [...here.filter((program) => !program.inPlan), ...outside.filter((event) => event.month === month)].sort(byDate),
       markers: shown.filter((program) => program.kind === 'MARKER' && program.month === month),
     }
   })

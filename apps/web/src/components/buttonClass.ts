@@ -2,7 +2,7 @@
 
 // Nút kiểu phím bàn phím: mép dưới đậm màu, rê chuột thì nhô lên, bấm thì lún xuống mất mép.
 const VARIANTS = {
-  primary: 'bg-apc-red text-paper shadow-[0_5px_0_#9A2A16] hover:bg-[#cf4429] active:shadow-[0_1px_0_#9A2A16]',
+  primary: 'bg-apc-red text-paper shadow-[0_5px_0_#9A2A16] hover:bg-[#cf4429] active:shadow-[0_1px_0_#9A2A16] disabled:bg-[#DDE4EE] disabled:text-muted disabled:!opacity-100 disabled:shadow-none',
   outline:
     'bg-paper text-ink shadow-[inset_0_0_0_2px_#081F3D,0_5px_0_#081F3D] hover:text-apc-red active:shadow-[inset_0_0_0_2px_#081F3D,0_1px_0_#081F3D]',
   light: 'bg-paper text-ink shadow-[0_5px_0_#B87A00] hover:text-apc-red active:shadow-[0_1px_0_#B87A00]',

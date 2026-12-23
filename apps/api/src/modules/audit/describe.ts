@@ -72,6 +72,7 @@ const PHRASES: Record<AuditActionName, string> = {
   'event.reschedule': 'đã đổi giờ hoặc chỗ của {name}|một buổi',
   'event.postpone': 'đã hoãn buổi {name}|',
   'event.restore': 'đã lấy lại buổi {name}|',
+  'event.budget': 'đã sửa dự trù chi của {name}|một buổi',
   'event.paper': 'đã cập nhật giấy tờ của {name}|một buổi',
   'event.export': 'đã tải danh sách của {name}|một buổi',
   'event.checkin': 'đã điểm danh ở {name}|một buổi',
@@ -121,6 +122,11 @@ const PHRASES: Record<AuditActionName, string> = {
   'shared_asset.create': 'đã thêm đồ chung {name}|',
   'shared_asset.update': 'đã sửa đồ chung {name}|',
   'shared_asset.archive': 'đã cất đồ chung {name}|',
+  'ledger.create': 'đã ghi khoản {name}|mới| vào sổ thu chi',
+  'ledger.update': 'đã sửa khoản {name}|| trong sổ thu chi',
+  'ledger.archive': 'đã bỏ khoản {name}|| khỏi sổ thu chi',
+  'ledger.restore': 'đã đưa khoản {name}|| trở lại sổ thu chi',
+  'ledger.export': 'đã tải sổ thu chi',
   'document.upload': 'đã tải lên tài liệu {name}|mới',
   'document.replace': 'đã đưa bản mới của tài liệu {name}|',
   'document.update_permission': 'đã đổi tên hoặc người xem của tài liệu {name}|',
@@ -173,7 +179,7 @@ const ALL_ACTIONS: AuditActionName[] = Object.values(AUDIT_ACTIONS)
 
 /** Xem hoặc tải dữ liệu đứng riêng một nhóm, dù tên action thuộc mảng khác. */
 const DATA_ACTIONS: readonly AuditActionName[] = [
-  'member.export', 'recruitment.export', 'event.export', 'year.export', 'export.download', 'export.expire',
+  'member.export', 'recruitment.export', 'event.export', 'year.export', 'ledger.export', 'export.download', 'export.expire',
   'data.self_export', 'data_request.export', 'system.incident_access',
 ]
 
@@ -186,7 +192,7 @@ const AREA_BY_PREFIX: Record<string, Area> = {
   document: 'documents',
   email: 'email',
   feed_post: 'feed', feed_comment: 'feed',
-  year: 'plan', department_task: 'plan', handover: 'plan', shared_asset: 'plan',
+  year: 'plan', department_task: 'plan', handover: 'plan', shared_asset: 'plan', ledger: 'plan',
   data_request: 'data', data: 'data',
 }
 
@@ -260,6 +266,7 @@ export async function resolveNames(rows: LogRow[], board: boolean): Promise<Name
     load('DOCUMENT', true, async (ids) => titles(await db.document.findMany({ ...byId(ids), select: titleOf }))),
     load('DEPARTMENT_TASK', true, async (ids) => titles(await db.departmentTask.findMany({ ...byId(ids), select: titleOf }))),
     load('SHARED_ASSET', true, async (ids) => (await db.sharedAsset.findMany({ ...byId(ids), select: { id: true, name: true } })).map((item) => [item.id, item.name])),
+    load('LEDGER_ENTRY', true, async (ids) => titles(await db.ledgerEntry.findMany({ ...byId(ids), select: titleOf }))),
     load('RecruitmentRound', true, async (ids) => titles(await db.recruitmentRound.findMany({ ...byId(ids), select: titleOf }))),
     load('APPLICATION', true, async (ids) =>
       (await db.membershipApplication.findMany({ ...byId(ids), select: { id: true, applicantName: true } })).map((item) => [item.id, item.applicantName])),
@@ -333,7 +340,7 @@ function timeRange(start: unknown, end: unknown) {
   return formatVnDay(from) === formatVnDay(to) ? `${day} đến ${formatVnTime(to)}` : `${day} đến ${formatVnTime(to)} ${formatVnDay(to)}`
 }
 
-const FIELD_LABEL: Record<string, string> = { title: 'Tên', location: 'Chỗ', capacity: 'Số chỗ', category: 'Mục' }
+const FIELD_LABEL: Record<string, string> = { title: 'Tên', location: 'Chỗ', capacity: 'Số chỗ', category: 'Mục', kind: 'Loại', amount: 'Số tiền', date: 'Ngày', event: 'Buổi', receiptId: 'Mã ảnh hóa đơn' }
 
 function fieldLines(value: unknown): string[] {
   if (!value || typeof value !== 'object') return []

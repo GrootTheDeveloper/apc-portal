@@ -11,6 +11,7 @@ import { yearLabel } from '../../../lib/clubYear'
 import { formatDate } from '../../../lib/format'
 import { monthYear, studentLine } from '../../certificates/paper'
 import '../../certificates/paper.css'
+import { departmentLabel } from '../feed/text'
 import { type JourneyData, yearStats } from './journey'
 
 type Profile = MyProfile & { fullName: string; className: string | null; memberStatus: string; skills: string[]; projects: { id: string; title: string; part: string | null }[] }
@@ -45,7 +46,7 @@ function Summary({ profile, journey }: { profile: Profile; journey: JourneyData 
   const years = [...new Set(present.map((item) => item.year))]
   const { rate } = yearStats(journey.items)
   const title = profile.memberStatus === 'ALUMNI' ? 'Cựu thành viên' : myTitle(user, profile)
-  const line = [studentLine({ studentId: profile.studentId, className: profile.className }), title, title.includes('ban ') ? null : profile.department?.name].filter(Boolean).join(', ')
+  const line = [studentLine({ studentId: profile.studentId, className: profile.className }), title, title.includes('ban ') || !profile.department ? null : departmentLabel(profile.department.name)].filter(Boolean).join(', ')
   return (
     <>
       <div className="mb-3.5 flex flex-wrap items-end justify-between gap-x-6 gap-y-3">

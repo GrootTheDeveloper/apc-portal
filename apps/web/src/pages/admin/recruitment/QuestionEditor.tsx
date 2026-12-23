@@ -43,7 +43,7 @@ export function QuestionEditor(props: QuestionEditorProps) {
     )
   const removeLabel = !locked ? 'Xóa' : question.hidden ? 'Hiện lại' : 'Ẩn'
   return (
-    <li className={`flex items-center rounded-[10px] border border-[var(--line)] pr-1.5 data-[dragging]:bg-apc-blue-pale max-sm:flex-wrap ${question.hidden ? 'bg-soft' : 'bg-paper'}`}>
+    <li className={`flex items-center rounded-[10px] border border-[var(--line)] pr-1.5 data-[dragging]:bg-apc-blue-pale max-sm:flex-wrap max-sm:pb-1.5 ${question.hidden ? 'bg-soft' : 'bg-paper'}`}>
       {handle}
       <button type="button" onClick={onOpen} className="flex min-h-14 min-w-0 flex-1 basis-[200px] items-center gap-3 rounded-md px-1 py-1.5 text-left">
         <Icon name={icon} className="text-[22px] text-apc-blue" />

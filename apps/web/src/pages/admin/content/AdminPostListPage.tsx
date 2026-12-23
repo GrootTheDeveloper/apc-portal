@@ -79,7 +79,7 @@ function PostRow({ post, board, busy, onAct, onArchive }: RowProps) {
       )}
       <div className="min-w-0">
         <h2 className="font-display text-[18px] font-bold leading-[1.2] [overflow-wrap:anywhere] md:text-[20px]">
-          <Link to={archived || !editable ? `${edit}/preview` : edit} className="tap hover:text-apc-blue hover:underline">
+          <Link to={archived || !editable ? `${edit}/preview` : edit} className="tap mr-2 hover:text-apc-blue hover:underline">
             {post.title}
           </Link>
           {post.pinned && <Mark className="bg-apc-gold text-ink">Đang ghim</Mark>}
@@ -126,7 +126,7 @@ function PostRow({ post, board, busy, onAct, onArchive }: RowProps) {
 }
 
 const Mark = ({ className, children }: { className: string; children: string }) => (
-  <span className={`ml-2 inline-block whitespace-nowrap rounded-[7px] px-[9px] py-0.5 align-middle font-body text-[14px] font-extrabold ${className}`}>{children}</span>
+  <span className={`mr-2 inline-block whitespace-nowrap rounded-[7px] px-[9px] py-0.5 align-middle font-body text-[14px] font-extrabold ${className}`}>{children}</span>
 )
 
 /** PAGE-MGT-CMS-01: mọi bài viết và thông báo theo năm học. API tự thu hẹp theo quyền: trưởng ban thấy bài của ban mình. */

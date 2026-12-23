@@ -393,6 +393,7 @@ export function AdminReviewsPage() {
         title="Chốt đánh giá?"
         description={`${leftInClub > 0 ? `Hiện vẫn còn ${leftInClub} bạn chưa được chọn mức.` : 'Mọi bạn đều đã có mức.'} Sau khi chốt, Ban Chủ nhiệm vẫn có thể chỉnh sửa lại.`}
         confirmLabel="Chốt đánh giá"
+        confirmIcon="lock"
         reason="none"
         onConfirm={async () => {
           await api(`${path}/finalize`, { method: 'POST' })

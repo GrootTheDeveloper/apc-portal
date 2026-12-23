@@ -28,7 +28,7 @@ export function registerPrepRoutes(app: FastifyInstance, preHandler: preHandlerA
   app.get<Paper>('/admin/events/:id/papers/:kind/file', { preHandler }, async (request, reply) => sendPaperFile(context, reply, request.params.id, request.params.kind))
 
   app.get<Event>('/admin/events/:id/summary', { preHandler }, async (request) => getEventSummary(request, request.params.id))
-  app.patch<Event>('/admin/events/:id/wrap-up', { preHandler }, async (request) => saveWrapUp(request.params.id, request.body))
+  app.patch<Event>('/admin/events/:id/wrap-up', { preHandler }, async (request) => saveWrapUp(request, request.params.id, request.body))
   app.post<Event>('/admin/events/:id/recap', { preHandler }, async (request) => openRecap(request, request.params.id))
   app.post<Event>('/admin/events/:id/summary/export', { preHandler }, async (request) => exportPresent(request, request.params.id, context))
 }

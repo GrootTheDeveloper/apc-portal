@@ -317,6 +317,7 @@ enum FilePurpose {
   COVER // Ảnh bìa hồ sơ thành viên — luôn INTERNAL
   FEED_IMAGE // Ảnh trong bài Bảng tin — luôn INTERNAL, tải qua bài để kiểm tra phạm vi ban
   EVENT_RULES // Thể lệ cuộc thi, PDF công khai
+  RECEIPT // Ảnh hóa đơn của sổ thu chi, luôn INTERNAL, chỉ tải qua sổ
 }
 
 // Server quyết định, không nhận từ client (D2)
@@ -544,6 +545,7 @@ model User {
   publishedPageVersions SitePageVersion[]
   heldAssets            SharedAsset[]     @relation("AssetHolder")
   backupAssets          SharedAsset[]     @relation("AssetBackup")
+  ledgerEntries         LedgerEntry[]
 
   ownedPrograms  YearProgram[]
   yearOffices    ClubYearOfficer[]
@@ -830,6 +832,7 @@ model Event {
   handoverNote String? // Dặn người làm sau
   albumUrl     String? // Link ảnh buổi
   dossierUrl   String? // Link hồ sơ
+  budget       Int? // Dự trù chi, nguyên đồng
 
   // Cuộc thi: startAt, endAt là chung kết
   qualifierStartAt   DateTime?
@@ -850,6 +853,7 @@ model Event {
   feedPosts       FeedPost[]
   documents       Document[]
   yearProgram     YearProgram?
+  ledgerEntries   LedgerEntry[]
 
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
@@ -1499,6 +1503,7 @@ model StoredFile {
   eventRules       Event[]      @relation("EventRulesFile")
   eventPapers      EventPaper[] @relation("EventPaperFile")
   faceCards        FaceCard[]
+  ledgerEntry      LedgerEntry?
 
   @@index([scanStatus, createdAt])
   @@index([uploadedById])
@@ -2220,4 +2225,31 @@ model SitePageVersion {
   @@index([pageKey, publishedAt])
   @@index([publishedById])
   @@map("site_page_versions")
+}
+
+enum LedgerKind {
+  INCOME
+  EXPENSE
+}
+
+/// Một khoản thu hoặc chi của CLB. Năm học tính từ `occurredOn`.
+model LedgerEntry {
+  id          String      @id @default(cuid())
+  kind        LedgerKind
+  amount      Int // Nguyên đồng, luôn lớn hơn 0
+  title       String
+  occurredOn  DateTime // 0 giờ Việt Nam của ngày thu, chi
+  eventId     String?
+  event       Event?      @relation(fields: [eventId], references: [id], onDelete: SetNull)
+  receiptId   String?     @unique
+  receipt     StoredFile? @relation(fields: [receiptId], references: [id], onDelete: SetNull)
+  createdById String
+  createdBy   User        @relation(fields: [createdById], references: [id])
+  archivedAt  DateTime? // Đã bỏ khỏi sổ, không tính vào tổng
+  createdAt   DateTime    @default(now())
+  updatedAt   DateTime    @updatedAt
+
+  @@index([occurredOn])
+  @@index([eventId])
+  @@map("ledger_entries")
 }

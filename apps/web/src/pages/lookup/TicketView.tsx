@@ -19,7 +19,7 @@ import { formatDay } from '../../lib/when'
 import { copyText } from '../../lib/zalo'
 import { ContestTicket } from '../contests/ContestTicket'
 import { cancellationOpen, type RegistrationLookupResult } from '../events/types'
-import { ticketState, timeChange } from './states'
+import { flatButtons, ticketState, timeChange } from './states'
 import type { Credentials } from './types'
 
 const titleClass = 'text-balance font-display text-[32px] font-extrabold leading-[1.05] [overflow-wrap:anywhere]'
@@ -71,7 +71,7 @@ type TicketEvent = RegistrationLookupResult['event']
 
 function Cancelled({ event }: { event: TicketEvent }) {
   return (
-    <div className="pt-2 text-center">
+    <div className="pt-4 text-center">
       <img src="/assets/mascot/song_vay.webp" alt="" width={316} height={420} className="mx-auto h-[220px] w-auto" />
       <h1 className={`${titleClass} mx-auto mt-4 max-w-[8em]`}>Chỗ của bạn đã được hủy</h1>
       <p className="mb-5 mt-2">
@@ -161,7 +161,7 @@ function Seated({ ticket, credentials, fanpage, onChange, onReload, fresh }: Tic
   }
 
   return (
-    <>
+    <div className={flatButtons}>
       {fresh ? (
         <div className="mb-2 flex items-center gap-3.5">
           <img src="/assets/mascot/nang_ve.webp" alt="" width={406} height={420} className="h-[138px] w-auto shrink-0" />
@@ -203,17 +203,17 @@ function Seated({ ticket, credentials, fanpage, onChange, onReload, fresh }: Tic
           </>
         )}
         <div className="grid grid-cols-2 gap-3">
-          <Button type="button" variant="outline" className="!px-2 !text-[15.5px]" onClick={() => void invite()}>
+          <Button type="button" variant="outline" className="!px-2" onClick={() => void invite()}>
             <Icon name="share" className="text-[20px]" />
             Rủ bạn đi cùng
           </Button>
           {cancellable ? (
-            <Button type="button" variant="danger" className="!px-2 !text-[15.5px]" onClick={() => setAsking(true)}>
+            <Button type="button" variant="danger" className="!px-2" onClick={() => setAsking(true)}>
               <Icon name="event_busy" className="text-[20px]" />
               Hủy giữ chỗ
             </Button>
           ) : (
-            <FanpageButton href={fanpage} className="!px-2 !text-[15.5px]" />
+            <FanpageButton href={fanpage} className="!px-2" />
           )}
         </div>
         {!cancellable && <p className="text-balance text-center text-[14.5px] text-muted">Hạn tự hủy chỗ của buổi này đã qua. Nếu không đi được, bạn nhắn fanpage giúp tụi mình nhé.</p>}
@@ -241,6 +241,6 @@ function Seated({ ticket, credentials, fanpage, onChange, onReload, fresh }: Tic
         onClose={() => setAsking(false)}
         onReload={onReload}
       />
-    </>
+    </div>
   )
 }

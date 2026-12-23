@@ -80,7 +80,7 @@ function Profile({ profile }: { profile: ProfileData }) {
             {profile.skills.length > 0 ? <SkillPills items={profile.skills} /> : <p className="text-muted">Bạn chưa chọn kỹ năng nào. Khi bạn chọn vài kỹ năng, mọi người trong CLB sẽ dễ tìm thấy bạn hơn.</p>}
           </Block>
           <Block title="Dự án" className="min-w-0 max-lg:order-2">
-            {profile.projects.length > 0 ? <ProjectRows projects={profile.projects} linked /> : <p className="text-muted">Khi bạn tham gia một dự án của CLB, dự án sẽ hiện ở đây.</p>}
+            {profile.projects.length > 0 ? <ProjectRows projects={profile.projects} linked={!user?.alumni} /> : <p className="text-muted">Khi bạn tham gia một dự án của CLB, dự án sẽ hiện ở đây.</p>}
           </Block>
         </div>
         <div className="contents lg:grid lg:gap-[18px]">
@@ -140,13 +140,14 @@ function ContactRow({ icon, title, note, href }: { icon: string; title: string; 
   )
 }
 
-/** Số buổi có mặt trong năm học; đang tải hoặc lỗi thì vẫn còn đường sang Hành trình. */
+/** Số buổi có mặt trong năm học; đang tải, lỗi hoặc là cựu thành viên thì vẫn còn đường sang Hành trình. */
 function YearCount() {
   const present = usePresentThisYear()
+  const alumni = useAuth().user?.alumni
   return (
     <div className={`${ROW} !py-2`}>
       <Icon name="route" className="text-[24px] text-apc-blue" />
-      <p className="min-w-0 flex-1 font-bold">{present !== undefined ? `${present} buổi năm nay` : 'Các buổi đã tham gia'}</p>
+      <p className="min-w-0 flex-1 font-bold">{present !== undefined && !alumni ? `${present} buổi năm nay` : 'Các buổi đã tham gia'}</p>
       <RowLink to="/portal/journey">Xem Hành trình</RowLink>
     </div>
   )

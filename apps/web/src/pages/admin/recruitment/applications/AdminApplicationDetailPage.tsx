@@ -30,6 +30,7 @@ import type { Decision } from '../results'
 import { type MovableApplication, ScheduleDialog } from '../ScheduleDialog'
 import { Answers } from './Answers'
 import { getConvertActionState } from './applicationConvertState'
+import { DuplicateNote } from './DuplicateNote'
 import { InterviewPanel } from './InterviewPanel'
 
 const STATUS: Record<ApplicationStatus, { label: string; badge: string }> = {
@@ -190,6 +191,7 @@ function ApplicationRecord({ app, path, onReload, onNoteChanged }: ApplicationRe
             {app.source !== 'WEB' && <span className="admin-badge !text-ink">{app.source === 'INVITE' ? 'Được mời' : 'Từ Microsoft Forms'}</span>}
           </p>
           {interviewing && interview && <div className="mb-4 grid gap-2 lg:hidden">{contactButtons}</div>}
+          {isBoard && !app.convertedUserId && app.status !== 'WITHDRAWN' && <DuplicateNote app={app} />}
           <Answers application={app} />
         </div>
 
@@ -266,13 +268,13 @@ function ApplicationRecord({ app, path, onReload, onNoteChanged }: ApplicationRe
           <ApplicationMenu app={app} onHistory={() => setDialog({ kind: 'history' })} onNoShow={canNoShow ? () => setDialog({ kind: 'no-show' }) : undefined} onWithdraw={canClose ? () => void open({ kind: 'withdraw' }) : undefined} />
         </div>
         {mustAssess && canNoShow && (
-          <Button variant="text" className="lg:hidden" onClick={() => setDialog({ kind: 'no-show' })}>
+          <Button variant="text" className="max-sm:order-1 max-sm:!basis-full lg:hidden" onClick={() => setDialog({ kind: 'no-show' })}>
             <Icon name="person_off" className="text-[20px]" />
             Bạn ấy không tới
           </Button>
         )}
         {mustAssess && (
-          <Button className="lg:hidden" onClick={() => setDialog({ kind: 'assess' })}>
+          <Button className="max-sm:!basis-full lg:hidden" onClick={() => setDialog({ kind: 'assess' })}>
             <Icon name="edit_note" className="text-[20px]" />
             Ghi phiếu
           </Button>
@@ -326,8 +328,7 @@ function ApplicationRecord({ app, path, onReload, onNoteChanged }: ApplicationRe
       {dialog?.kind === 'assess' && interview && user && (
         <AdminModal small title="Phiếu của bạn" onClose={close}>
           <div className="px-1 pb-2">
-            <h2 className="mb-1 max-w-[14ch] font-display text-[26px] font-bold leading-tight">Ghi chép trong lúc phỏng vấn</h2>
-            <p className="mb-3 text-muted">Câu nào chưa hỏi thì bạn cứ bỏ trống nhé.</p>
+            <h2 className="mb-3 max-w-[14ch] font-display text-[26px] font-bold leading-tight">Ghi chép trong lúc phỏng vấn</h2>
             <AssessmentForm
               primary
               app={app}

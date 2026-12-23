@@ -51,6 +51,7 @@ export function SitePreviewBar({ preview: { mode, version, error } }: { preview:
             </>
           }
           confirmLabel="Dùng lại bản này"
+          confirmIcon="history"
           danger
           reason="none"
           onConfirm={async () => {

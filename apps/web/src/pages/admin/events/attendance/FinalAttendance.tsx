@@ -101,7 +101,7 @@ export function FinalAttendance({ eventId, data, onChanged }: FinalProps) {
               <thead>
                 <tr>
                   <th>Ai</th>
-                  <th>Trạng thái</th>
+                  <th className="max-sm:whitespace-nowrap max-sm:!px-2">Trạng thái</th>
                   <th className="max-sm:hidden">Giờ vào</th>
                   {isBoard && (
                     <th>
@@ -137,16 +137,16 @@ export function FinalAttendance({ eventId, data, onChanged }: FinalProps) {
                       <td>
                         <Person row={row} sub={placeOf(row)} />
                       </td>
-                      <td>
+                      <td className="max-sm:w-[1%] max-sm:whitespace-nowrap max-sm:!px-2">
                         <span className={`admin-badge !px-3 !py-1 !text-[15px] ${result.badge}`}>{result.label}</span>
                         {row.checkedInAt && <span className="block pt-1 text-[14px] text-muted sm:hidden">{formatTime(row.checkedInAt)}</span>}
                       </td>
                       <td className="text-muted max-sm:hidden">{row.checkedInAt && formatTime(row.checkedInAt)}</td>
                       {isBoard && (
-                        <td className="text-right">
-                          <button type="button" autoFocus={edited === key} onClick={() => edit(key)} className="inline-flex min-h-11 items-center gap-2 font-extrabold text-apc-blue hover:underline">
+                        <td className="text-right max-sm:w-[1%] max-sm:!pl-0 max-sm:!pr-1.5">
+                          <button type="button" autoFocus={edited === key} onClick={() => edit(key)} className="inline-flex min-h-11 items-center justify-center gap-2 font-extrabold max-sm:w-11 text-apc-blue hover:underline">
                             <Icon name="edit" className="text-[20px]" />
-                            Sửa
+                            <span className="max-sm:sr-only">Sửa</span>
                             <span className="sr-only"> kết quả của {row.fullName}</span>
                           </button>
                         </td>

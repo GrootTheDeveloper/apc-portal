@@ -16,7 +16,7 @@ import { api, ApiError } from '../../../lib/api'
 import { hasRole } from '../../../lib/auth'
 import { formatDayMonth } from '../../../lib/format'
 import { zaloLink } from '../../../lib/zalo'
-import type { ApplicationListItem, RecruitmentRound } from '../../recruitment/types'
+import type { AdminRoundRow, ApplicationListItem } from '../../recruitment/types'
 import { RoundStrip } from './applications/RoundStrip'
 import { AccountPanel } from './AccountPanel'
 import { cohortLabel, columnOf, departmentLabel, outlinedSelect, shortName } from './board'
@@ -224,7 +224,7 @@ const REPLY_TONES = { JOIN: '!bg-apc-blue !text-paper', DECLINE: '!bg-apc-red-pa
 const ROW_SELECT = 'md:!min-h-[38px] !rounded-lg !pl-3 !pr-2 md:[&>select]:!min-h-[38px] [&>select]:[field-sizing:content]'
 
 type ResultRowProps = {
-  round: RecruitmentRound
+  round: AdminRoundRow
   app: ApplicationListItem
   /** dòng nhỏ dưới tên */
   note: string | null

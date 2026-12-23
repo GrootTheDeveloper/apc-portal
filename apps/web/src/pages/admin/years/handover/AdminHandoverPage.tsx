@@ -185,7 +185,7 @@ function HandoverForm({ data, reload }: { data: Handover; reload: () => void }) 
           <aside className="rounded-[14px] bg-ink px-4 py-3.5 text-paper max-xl:hidden">
             <h2 className="font-display text-[21px] font-bold text-apc-gold-soft">Ngày {formatDate(data.effectiveAt)}</h2>
             <p className="font-bold">Ban cũ chỉ thôi quyền khi người mới đã bấm Đã nhận.</p>
-            <img src="/assets/mascot/nhom_daptay.webp" alt="" className="mx-auto mt-3 w-full max-w-[240px]" />
+            <img src="/assets/mascot/nhom_bangiao.webp" alt="" className="mx-auto mt-3 w-full max-w-[240px]" />
           </aside>
         )}
         {step === 4 && (

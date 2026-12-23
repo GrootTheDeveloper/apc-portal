@@ -363,7 +363,7 @@ function Rejected({ fanpage }: { fanpage: string | undefined }) {
 
 function Withdrawn({ app, fanpage }: { app: ApplicationResult; fanpage: string | undefined }) {
   return (
-    <div className="pt-4 text-center">
+    <div className="pt-6 text-center">
       <Mascot file="song_vay" className="h-[220px]" />
       <h1 className={`${titleClass} mt-4`}>{TITLES.withdrawn}</h1>
       <p className="mb-5 mt-2">

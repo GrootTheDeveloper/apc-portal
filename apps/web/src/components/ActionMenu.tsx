@@ -1,4 +1,4 @@
-import { type CSSProperties, useEffect, useId, useRef, useState } from 'react'
+import { type CSSProperties, useCallback, useEffect, useId, useRef, useState } from 'react'
 import { Link } from 'react-router-dom'
 
 import { buttonClass } from './buttonClass'
@@ -30,27 +30,27 @@ export function ActionMenu({ label, items, compact = false }: ActionMenuProps) {
     button.current?.focus()
   }
 
-  // Danh sách đứng yên theo cửa sổ, nên trang cuộn thì đóng lại thay vì trôi khỏi nút.
-  useEffect(() => {
-    if (!open) return
-    const hide = () => menu.current?.hidePopover()
-    window.addEventListener('scroll', hide, { capture: true, passive: true })
-    window.addEventListener('resize', hide)
-    return () => {
-      window.removeEventListener('scroll', hide, { capture: true })
-      window.removeEventListener('resize', hide)
-    }
-  }, [open])
-
   /** Mở xuống dưới, gần đáy cửa sổ thì mở lên; canh theo mép nút gần cạnh màn hình hơn. */
-  function placeMenu() {
-    const box = button.current!.getBoundingClientRect()
+  const placeMenu = useCallback(() => {
+    if (!button.current) return
+    const box = button.current.getBoundingClientRect()
     const { clientWidth, clientHeight } = document.documentElement
     setPlace({
       ...(box.bottom > clientHeight * 0.6 ? { bottom: clientHeight - box.top + 6 } : { top: box.bottom + 6 }),
       ...(box.left > clientWidth / 2 ? { right: clientWidth - box.right } : { left: box.left }),
     })
-  }
+  }, [])
+
+  // Danh sách đứng yên theo cửa sổ, nên trang cuộn thì đặt lại cho dính vào nút. Không đóng: bàn phím vừa tới nút là trang còn cuộn mượt.
+  useEffect(() => {
+    if (!open) return
+    window.addEventListener('scroll', placeMenu, { capture: true, passive: true })
+    window.addEventListener('resize', placeMenu)
+    return () => {
+      window.removeEventListener('scroll', placeMenu, { capture: true })
+      window.removeEventListener('resize', placeMenu)
+    }
+  }, [open, placeMenu])
 
   return (
     <>

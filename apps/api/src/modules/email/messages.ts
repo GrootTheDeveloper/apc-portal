@@ -34,7 +34,7 @@ export const MESSAGES = {
   APPLICATION_SUBMITTED: {
     group: 'RECRUITMENT', label: 'Đã nhận đơn', sentWhen: 'Tự gửi sau khi nộp đơn', channel: 'EMAIL',
     subject: '[APC] Tụi mình đã nhận được đơn của bạn',
-    body: `Thân chào bạn {Tên},\nTụi mình đã nhận được đơn của bạn cho đợt {Đợt tuyển}. Khi có tin mới, tụi mình sẽ báo cho bạn ngay.`,
+    body: `Thân chào bạn {Tên},\nTụi mình đã nhận được đơn của bạn. Khi có tin mới, tụi mình sẽ báo cho bạn ngay.`,
     samples: { 'Tên': 'Hân', 'Đợt tuyển': 'Tuyển thành viên học kỳ 2' },
     note: `Mã đơn của bạn: 7K2F 9MXD 3HQ8\n${PROFILE_CODE_NOTE}`, button: 'Xem đơn của mình', image: 'nang_thu',
   },
@@ -86,7 +86,7 @@ export const MESSAGES = {
   EVENT_CANCELLED: {
     group: 'EVENT', label: 'Hủy buổi', sentWhen: 'Gửi khi bạn bấm Hủy buổi', channel: 'EMAIL',
     subject: '[APC] Thông báo hủy {Tên buổi}',
-    body: 'Chào bạn,\nTụi mình đành hủy {Tên buổi} dự kiến lúc {Thời gian}, rất xin lỗi bạn.\nLý do: {Lý do}\n\nChỗ bạn đã giữ không cần làm gì thêm nhé.',
+    body: 'Chào bạn,\nTụi mình đành hủy {Tên buổi} dự kiến lúc {Thời gian}, rất xin lỗi bạn.\nLý do: {Lý do}\n\nBạn không cần làm gì thêm với chỗ đã giữ. Khi có ngày mới, tụi mình sẽ cập nhật lên lịch ngay.',
     samples: { ...EVENT_SAMPLES, 'Lý do': 'diễn giả có việc bận đột xuất' },
     button: 'Xem buổi khác', image: 'song_vay',
   },
@@ -151,9 +151,12 @@ export async function compose(key: MessageKey, values: Values, { lines = [], but
   const saved = await db.messageTemplate.findUnique({ where: { key }, select: { subject: true, body: true } })
   const subject = fill((saved ?? message).subject, values).replace(/[\r\n]+/g, ' ')
   const body = (ownBody && tryFill(ownBody, values)) || fill((saved ?? message).body, values)
+  const paragraphs = body.split(/\n{2,}/)
+  // Mã đơn đứng trên lời ký, không rơi xuống dưới tên người gửi.
+  const end = paragraphs.length - (paragraphs.at(-1)?.startsWith('Thân mến') ? 1 : 0)
   const email = emailLayout({
     subject,
-    paragraphs: [...body.split(/\n{2,}/), ...lines],
+    paragraphs: [...paragraphs.slice(0, end), ...lines, ...paragraphs.slice(end)],
     actions: [...(button ? [{ ...button, label: button.label ?? message.button! }] : []), ...links],
     ...(message.image ? { image: message.image } : {}),
   })

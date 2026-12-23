@@ -47,6 +47,7 @@ export function PublishDialog({ open, pages, prepare, onClose, onDone, onReload 
         </>
       }
       confirmLabel="Đưa lên web"
+      confirmIcon="publish"
       reason="none"
       onConfirm={async () => {
         const sending = prepare ? await prepare() : pages

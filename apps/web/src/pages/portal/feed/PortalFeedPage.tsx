@@ -25,7 +25,7 @@ export function PortalFeedPage() {
   const [params] = useSearchParams()
   const postId = params.get('post')
   return (
-    <main className="pt-1 lg:pt-1.5">
+    <main className="pt-1 lg:pt-0">
       <Seo title="Bảng tin — APC Portal" robots="noindex, nofollow" path="/portal/feed" />
       {postId ? <SinglePost key={postId} id={postId} /> : <Feed />}
     </main>

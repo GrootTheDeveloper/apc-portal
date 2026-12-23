@@ -118,12 +118,12 @@ export function AddPersonDialog({ eventId, mode, name, onClose, onAdded }: AddPe
 
   if (target)
     return (
-      <AdminModal key="form" small title={`Thêm ${target.name}`} onClose={onClose}>
+      <AdminModal key="form" sheet title={`Thêm ${target.name}`} onClose={onClose}>
         <PersonForm eventId={eventId} mode={mode} {...target} onBack={name === undefined ? () => setTarget(null) : undefined} onAdded={onAdded} />
       </AdminModal>
     )
   return (
-    <AdminModal key="search" small title={mode === 'correct' ? 'Thêm người có đến' : 'Thêm bạn chưa giữ chỗ'} onClose={onClose}>
+    <AdminModal key="search" sheet title={mode === 'correct' ? 'Thêm người có đến' : 'Thêm bạn chưa giữ chỗ'} onClose={onClose}>
       <div className="grid gap-3 px-1 pb-4 sm:px-2 [&_.search-field]:max-w-none">
         <SearchField label="Tên hoặc MSSV" value={q} onSearch={setQ} />
         {q ? (
@@ -221,7 +221,7 @@ function PersonForm({ eventId, mode, name, person, onBack, onAdded }: { eventId:
               : 'Bạn ấy sẽ được ghi Có mặt, và lý do được lưu vào nhật ký.'}
         </p>
       </div>
-      <div className="admin-actions">
+      <div className="admin-actions max-sm:flex-col-reverse">
         {onBack ? (
           <Button type="button" variant="outline" disabled={pending} onClick={onBack}>
             Quay lại

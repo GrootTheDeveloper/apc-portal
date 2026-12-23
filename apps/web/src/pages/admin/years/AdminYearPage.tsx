@@ -93,7 +93,7 @@ function ProgramModal({ program, copyTo, onClose, onCopied }: { program: YearPro
   }
   const papers = program.papers.length + program.documents.length
   return (
-    <AdminModal narrow title={program.title} onClose={onClose}>
+    <AdminModal small title={program.title} onClose={onClose}>
       {copyTo !== null && <p className="text-muted">Khi bạn chép sang năm nay, tụi mình chép tên và mô tả, còn người phụ trách sẽ để trống.</p>}
       <p className="mt-2 text-muted">{timeOf(program)}</p>
       {program.description && <p className="mt-1">{program.description}</p>}
@@ -260,10 +260,10 @@ export function AdminYearPage() {
         </p>
       ) : (
         <div className="admin-scroll">
-          <table className="admin-table [&_td]:!py-3.5 [&_td]:align-middle">
+          <table className="admin-table year-table [&_td]:!py-3.5 [&_td]:align-middle">
             <thead>
               <tr>
-                <th className="max-sm:hidden">Thời gian</th>
+                <th className="max-sm:hidden sm:w-[180px]">Thời gian</th>
                 <th>Chương trình</th>
                 <th>Người tới</th>
                 <th>
