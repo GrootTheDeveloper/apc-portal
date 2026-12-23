@@ -4,6 +4,7 @@ import { ConfirmDialog } from '../../../components/ConfirmDialog'
 import { useToast } from '../../../hooks/useToast'
 import { api } from '../../../lib/api'
 import { ArchiveNote, CancelDialog, NoticeDialog, PostponeDialog, RescheduleDialog } from './ChangeDialogs'
+import { needsNoSeat } from './eventForm'
 import { EditDialog, PublishConfirm, PublishedDialog, RestoreConfirm } from './EventDialogs'
 import { RepeatDialog } from './RepeatDialog'
 import type { AdminEvent } from './types'
@@ -12,7 +13,7 @@ export type EventDialog = 'reschedule' | 'postpone' | 'cancel' | 'notice' | 'rep
 
 /**
  * Các hộp thoại của một buổi, dùng chung cho mọi tab: `open('reschedule')` mở hộp, `dialogs` đặt ở cuối trang. Đổi giờ, hoãn, hủy
- * xong mà có người đã giữ chỗ thì tự mở tiếp hộp báo cho mọi người. `onChanged` để trang đọc lại dữ liệu.
+ * xong mà có người đã giữ chỗ, hoặc buổi khỏi giữ chỗ, thì tự mở tiếp hộp báo cho mọi người. `onChanged` để trang đọc lại dữ liệu.
  * Trả về `event` mới nhất: vừa lưu xong là trang hiện ngay bản API trả, lần sửa kế tiếp cũng gửi đúng `updatedAt` mới.
  */
 export function useEventDialogs<T extends AdminEvent>(loaded: T, onChanged: () => void) {
@@ -28,7 +29,7 @@ export function useEventDialogs<T extends AdminEvent>(loaded: T, onChanged: () =
   }
   function changed(updated: AdminEvent, notice: string) {
     saved(updated)
-    if (updated.noticeAt !== event.noticeAt && updated.registeredCount > 0) return setDialog('notice')
+    if (updated.noticeAt !== event.noticeAt && (updated.registeredCount > 0 || needsNoSeat(updated))) return setDialog('notice')
     close()
     toast(notice)
   }

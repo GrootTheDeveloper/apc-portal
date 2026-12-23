@@ -14,7 +14,7 @@ import { plain } from '../portal/directory.js'
 import { CONTEST_TYPE, syncCertificates } from './certificates.js'
 import { checkInWindow } from './checkIn.service.js'
 import { attendeeKind } from './registrations.service.js'
-import { invalidInput, needsNoSeat } from './service.js'
+import { expectedWhere, invalidInput, needsNoSeat } from './service.js'
 import { asksSurvey } from './survey.service.js'
 
 // Điểm danh và chốt điểm danh (FLOW-16, EVT-07, EVT-08, EVT-14, EVT-17). Phạm vi ban chặn ở route qua requireScope.
@@ -175,11 +175,6 @@ const toExpectedRow = (person: Person): AttendanceRow => ({
 })
 
 /** Ai được mong đợi ở buổi khỏi giữ chỗ: cả CLB, hoặc các bạn trong ban. */
-const expectedWhere = (event: Pick<LockedEvent, 'audience' | 'departmentId'>): Prisma.UserWhereInput => ({
-  memberStatus: 'ACTIVE',
-  status: { not: 'INACTIVE' },
-  ...(event.audience === 'DEPARTMENT' ? { departmentId: event.departmentId } : {}),
-})
 /** Ai thêm tay vào buổi được: mọi người còn ở CLB, kể cả bạn đang nghỉ và cựu thành viên. */
 const addableWhere = { memberStatus: { not: 'LEFT' }, status: { not: 'INACTIVE' } } satisfies Prisma.UserWhereInput
 

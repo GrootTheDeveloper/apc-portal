@@ -1172,7 +1172,8 @@ type AdminEventRow = Prisma.EventGetPayload<{ select: typeof adminEventSelect }>
 
 export function toAdminEvent(event: AdminEventRow) {
   const { _count, ...rest } = event
-  return { ...rest, registeredCount: _count.registrations }
+  // Buổi khỏi giữ chỗ: dòng có sẵn là lời báo bận hay lượt điểm danh, không phải người giữ chỗ.
+  return { ...rest, registeredCount: needsNoSeat(event) ? 0 : _count.registrations }
 }
 
 /** Trường của một dòng ở trang danh sách, không kéo mô tả và câu hỏi. */
@@ -1423,10 +1424,20 @@ async function mailRescheduled(tx: Prisma.TransactionClient, eventId: string, de
   await enqueueEmails(tx, holders.filter(({ registrationId }) => !skip.has(registrationId)).map(({ to, registrationId }) => ({ to, type, refType, refId: registrationId, departmentId: departmentId ?? undefined })))
 }
 
-/** Báo ở chuông cho thành viên đang giữ chỗ. */
+/** Thành viên được mời tới buổi khỏi giữ chỗ: người đang sinh hoạt, buổi trong ban thì chỉ ban đó. */
+export const expectedWhere = (event: { audience: string; departmentId: string | null }): Prisma.UserWhereInput => ({
+  memberStatus: 'ACTIVE',
+  status: { not: 'INACTIVE' },
+  ...(event.audience === 'DEPARTMENT' ? { departmentId: event.departmentId } : {}),
+})
+
+/** Báo ở chuông cho thành viên đang giữ chỗ; buổi khỏi giữ chỗ thì cho mọi người được mời. */
 export async function notifyMembers(tx: Prisma.TransactionClient, type: 'EVENT_TIME_CHANGED' | 'EVENT_CANCELLED', eventId: string, actorId: string) {
-  const rows = await tx.eventRegistration.findMany({ where: { eventId, status: 'REGISTERED', userId: { not: null } }, select: { userId: true } })
-  await notify(tx, { type, refId: eventId, userIds: rows.map((row) => row.userId), actorId })
+  const event = await tx.event.findUniqueOrThrow({ where: { id: eventId }, select: { audience: true, capacity: true, departmentId: true } })
+  const userIds = needsNoSeat(event)
+    ? (await tx.user.findMany({ where: expectedWhere(event), select: { id: true } })).map(({ id }) => id)
+    : (await tx.eventRegistration.findMany({ where: { eventId, status: 'REGISTERED', userId: { not: null } }, select: { userId: true } })).map(({ userId }) => userId)
+  await notify(tx, { type, refId: eventId, userIds, actorId })
 }
 
 /**
@@ -1577,7 +1588,7 @@ export async function updateEvent(request: FastifyRequest, id: string, rawBody: 
     // nguyên dữ liệu đăng ký, và ghi audit để truy vết vì đây là hành động thu hồi công khai.
     const withdrawn = event.audience === 'PUBLIC' && patch.audience !== undefined && patch.audience !== 'PUBLIC'
     // Buổi còn hoãn thì chưa có lịch mới để báo.
-    if (rescheduled && !withdrawn && updated.postponedAt === null) await mailRescheduled(tx, id, updated.departmentId)
+    if (rescheduled && !withdrawn && updated.postponedAt === null && !needsNoSeat(updated)) await mailRescheduled(tx, id, updated.departmentId)
     if (withdrawn) {
       const notified = await mailCancelled(tx, id, updated.departmentId)
       await audit(
@@ -1727,7 +1738,7 @@ export async function cancelEvent(request: FastifyRequest, id: string, rawBody: 
   return db.$transaction(async (tx) => {
     // Khóa trước rồi mới lấy giờ báo, để ai giữ chỗ ngay trước đó cũng nằm trong danh sách cần báo.
     await tx.$queryRaw`SELECT id FROM events WHERE id = ${id} FOR UPDATE`
-    const event = await tx.event.findUnique({ where: { id }, select: { status: true, departmentId: true } })
+    const event = await tx.event.findUnique({ where: { id }, select: { status: true, departmentId: true, audience: true, capacity: true } })
     if (!event) throw notFound('Tụi mình không tìm thấy buổi này.')
     if (event.status !== 'PUBLISHED') {
       // Chặn cả DRAFT → CANCELLED lẫn hủy hai lần (docs/01 §9.2, BR-16).
@@ -1742,7 +1753,7 @@ export async function cancelEvent(request: FastifyRequest, id: string, rawBody: 
     if (result.count === 0) throw conflict('Buổi này vừa có thay đổi. Bạn tải lại trang rồi thử lại nhé.')
 
     // EVT-09: không đụng các dòng đăng ký; chỉ thông báo người còn REGISTERED.
-    const notified = await mailCancelled(tx, id, event.departmentId)
+    const notified = needsNoSeat(event) ? 0 : await mailCancelled(tx, id, event.departmentId)
     await notifyMembers(tx, 'EVENT_CANCELLED', id, user.id)
 
     await audit(

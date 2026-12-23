@@ -404,7 +404,7 @@ describe('POST /admin/events', () => {
 
 describe('GET /admin/events/:id', () => {
   it('manager xem chi tiết sự kiện ban mình, có registeredCount', async () => {
-    const event = await createEventFixture({ departmentId: deptA })
+    const event = await createEventFixture({ departmentId: deptA, capacity: 40 })
     await createGuestRegistration(event.id, `khach-${randomUUID().slice(0, 6)}@test.local`)
 
     const response = await get('manager', `/admin/events/${event.id}`)
@@ -619,7 +619,7 @@ describe('POST /admin/events/:id/publish', () => {
 
 describe('POST /admin/events/:id/cancel', () => {
   it('hủy có lý do: cancelReason lưu, đăng ký giữ nguyên, email + audit SUCCESS', async () => {
-    const event = await createEventFixture({ departmentId: deptA })
+    const event = await createEventFixture({ departmentId: deptA, capacity: 40 })
     const guestEmail = `khach-huy-${randomUUID().slice(0, 6)}@test.local`
     await createGuestRegistration(event.id, guestEmail)
     await db.eventRegistration.create({
@@ -884,6 +884,19 @@ describe('các trường thêm của buổi', () => {
 // ─── Đổi giờ, báo cho khách ─────────────────────────────────────────────────
 
 describe('đổi giờ hoặc địa điểm', () => {
+  it('buổi khỏi giữ chỗ: lời báo bận không tính là giữ chỗ; đổi giờ thì cả ban thấy ở chuông, không gửi thư riêng cho bạn báo bận', async () => {
+    const event = await createEventFixture({ departmentId: deptA })
+    const [busy, coming] = await Promise.all(
+      ['ban', 'di'].map((name) => db.user.create({ data: { username: `${name}-${tag}`, fullName: name, email: `${name}-${tag}@test.local`, passwordHash: 'x', departmentId: deptA } })),
+    )
+    userIds.push(busy!.id, coming!.id)
+    await db.eventRegistration.create({ data: { eventId: event.id, userId: busy!.id, registrationCode: randomUUID(), busyReason: 'EXAM' } })
+    const response = await patchReq('manager', `/admin/events/${event.id}`, { startAt: inHours(72).toISOString(), endAt: inHours(74).toISOString() })
+    expect(response.json()).toMatchObject({ registeredCount: 0, noticeAt: expect.any(String) })
+    expect(await db.memberNotice.count({ where: { refId: event.id, type: 'EVENT_TIME_CHANGED', userId: { in: [busy!.id, coming!.id] } } })).toBe(2)
+    expect(await db.notificationDelivery.count({ where: { type: 'EVENT_RESCHEDULED', recipient: busy!.email! } })).toBe(0)
+  })
+
   it('buổi đã công bố: giữ giờ cũ, hết hoãn, kéo hạn nhận theo giờ mới và liệt kê khách chưa báo', async () => {
     const event = await createEventFixture({ departmentId: deptA, audience: 'PUBLIC' })
     await db.event.update({
@@ -1117,7 +1130,7 @@ describe('POST /admin/events/:id/postpone', () => {
 
 describe('POST /admin/events/:id/restore', () => {
   it('buổi vừa hủy về bản nháp, giữ chỗ, không gửi thêm thư nào', async () => {
-    const event = await createEventFixture({ departmentId: deptA })
+    const event = await createEventFixture({ departmentId: deptA, capacity: 40 })
     await createGuestRegistration(event.id, `lay-lai-${randomUUID().slice(0, 6)}@test.local`)
     expect((await post('manager', `/admin/events/${event.id}/cancel`, { reason: 'Người đứng lớp bận' })).json().cancelledAt).toEqual(expect.any(String))
     const mails = await db.notificationDelivery.count({ where: { refId: event.id } })
