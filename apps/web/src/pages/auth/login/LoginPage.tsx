@@ -96,7 +96,7 @@ export function LoginPage() {
               autoCapitalize="none"
               autoCorrect="off"
               spellCheck={false}
-              maxLength={254}
+              maxLength={1000}
               value={username}
               onChange={(event) => {
                 edit(event.target.value, setUsername)
