@@ -67,7 +67,7 @@ function EventInfo({ event: loaded, reload }: { event: AdminEventDetail; reload:
       <div className="grid items-start gap-[18px] lg:grid-cols-[minmax(0,1fr)_330px]">
         <div className="min-w-0">
           <div className="mb-2 flex flex-wrap items-center justify-between gap-2">
-            <p className="font-bold text-muted">{!editable ? 'Buổi này không sửa được nữa' : event.status === 'DRAFT' ? 'Bản nháp, khách chưa thấy' : 'Sửa tại chỗ, trang khách cập nhật ngay'}</p>
+            <p className="min-w-0 flex-1 font-bold text-muted max-sm:basis-[150px] max-sm:text-[15px] max-sm:leading-snug">{!editable ? 'Buổi này không sửa được nữa' : event.status === 'DRAFT' ? 'Bản nháp, khách chưa thấy' : 'Sửa tại chỗ, trang khách cập nhật ngay'}</p>
             <Link to={`/admin/events/${event.id}/preview`} className={buttonClass('outline')}>
               <Icon name="visibility" className="text-[20px]" />
               Xem như khách
@@ -225,7 +225,8 @@ function Notices({ event, onNotice, onReschedule }: { event: AdminEventDetail; o
   const { user } = useAuth()
   const daysLeft = restoreDaysLeft(event)
   return (
-    <>
+    // Điện thoại: các dải liền thành một khối, mỗi việc một hàng với nút ở bên phải.
+    <div className="max-sm:mb-3 max-sm:divide-y-2 max-sm:divide-paper max-sm:overflow-hidden max-sm:rounded-xl max-sm:empty:hidden">
       {event.status === 'CANCELLED' && (
         <Strip icon="event_busy" red>
           Buổi này đã hủy{event.cancelledAt && ` ngày ${formatDayMonth(event.cancelledAt)}`}
@@ -269,15 +270,15 @@ function Notices({ event, onNotice, onReschedule }: { event: AdminEventDetail; o
           )}
         </Strip>
       ))}
-    </>
+    </div>
   )
 }
 
 function Strip({ icon, red = false, action, children }: { icon: string; red?: boolean; action?: ReactNode; children: ReactNode }) {
   return (
-    <div className={`mb-3 flex min-h-[50px] flex-wrap items-center gap-x-3 gap-y-2 rounded-xl py-1.5 pl-4 pr-2 ${red ? 'bg-apc-red-pale text-apc-red-deep' : 'bg-apc-gold-pale'}`}>
+    <div className={`mb-3 flex min-h-[50px] flex-wrap items-center gap-x-3 gap-y-2 rounded-xl py-1.5 pl-4 pr-2 max-sm:mb-0 max-sm:gap-x-2.5 max-sm:rounded-none max-sm:pl-3 ${red ? 'bg-apc-red-pale text-apc-red-deep' : 'bg-apc-gold-pale'}`}>
       <Icon name={icon} className={`text-[24px] ${red ? '' : 'text-[#8A5B00]'}`} />
-      <p className="min-w-0 flex-1 basis-[200px] py-1 font-bold [overflow-wrap:anywhere]">{children}</p>
+      <p className="min-w-0 flex-1 basis-[200px] py-1 font-bold max-sm:basis-[150px] max-sm:text-[15px] max-sm:leading-snug [overflow-wrap:anywhere]">{children}</p>
       {action}
     </div>
   )
