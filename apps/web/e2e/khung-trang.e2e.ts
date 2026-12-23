@@ -37,7 +37,7 @@ test('mọi lượt gọi early.js mở sẵn đều được trang dùng: đổ
     await page.goto(path)
     await expect.poll(unused, path).toEqual([])
   }
-  await loginAsUser(page, 'gia.minh')
+  await loginAsUser(page, 'member.a')
   await expect(page).toHaveURL(/\/portal/)
   await page.goto('/portal/feed')
   await expect.poll(unused, 'bảng tin').toEqual([])
