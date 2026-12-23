@@ -9,7 +9,7 @@ import { choiceClass } from '../../../components/formClass'
 import { Icon } from '../../../components/Icon'
 import { QuestionField } from '../../../components/QuestionField'
 import { useFormErrors } from '../../../hooks/useFormErrors'
-import { useUnsaved } from '../../../hooks/useUnsaved'
+import { type LeaveText, useUnsaved } from '../../../hooks/useUnsaved'
 import { shortDate, timeLeft, useSiteContext } from '../../../layouts/siteData'
 import { api, ApiError } from '../../../lib/api'
 import { departmentLabel } from '../../../lib/documents'
@@ -25,6 +25,8 @@ import { answerErrors, type ApplyValues, clearDraft, cohortFromStudentId, cohort
 import { ApplyFrame } from './ApplyFrame'
 
 const isDuplicate = (error: unknown) => error instanceof ApiError && error.status === 409 && error.data?.reason === 'duplicate'
+
+const LEAVE: LeaveText = { title: 'Đơn của bạn chưa gửi', text: 'Nếu bạn rời trang bây giờ, những gì vừa điền sẽ mất.', leave: 'Rời trang', stay: 'Điền tiếp' }
 
 type ApplyFormProps = {
   round: RecruitmentRound
@@ -54,7 +56,7 @@ export function ApplyForm({ round, invite, deadInvite }: ApplyFormProps) {
 
   const dirty = JSON.stringify(values) !== JSON.stringify(start)
   // Đang gửi vẫn hỏi: rời trang lúc này mà lần gửi hỏng thì mất cả đơn. Gửi xong ở nguyên đường dẫn nên không bị hỏi.
-  useUnsaved(dirty)
+  useUnsaved(dirty, undefined, LEAVE)
   useEffect(() => {
     if (dirty) saveDraft(round.slug, draft)
   }, [round.slug, dirty, draft])
@@ -228,11 +230,11 @@ export function ApplyForm({ round, invite, deadInvite }: ApplyFormProps) {
                 <Icon name="error" className="mt-0.5 text-[22px] text-apc-red-deep" />
                 <p>
                   <b className="block text-apc-red-deep">Không tạo thêm đơn mới</b>
-                  Nếu đã nộp, bạn có thể chọn{' '}
+                  Có thể bạn đã nộp đơn trong đợt này rồi. Bạn dùng mã đơn và email để mở lại ở{' '}
                   <Link to="/lookup" target="_blank" className={authLinkClass}>
                     Xem lại đơn, vé
-                  </Link>{' '}
-                  hoặc <FanpageLink url={fanpage} className={authLinkClass}>nhắn fanpage</FanpageLink>.
+                  </Link>
+                  . Nếu bạn mất mã hoặc chưa nộp lần nào, bạn <FanpageLink url={fanpage} className={authLinkClass}>nhắn fanpage</FanpageLink> giúp tụi mình nhé.
                 </p>
               </div>
             )}
