@@ -7,6 +7,7 @@ import { z } from 'zod'
 import { db } from '../../db/client.js'
 import type { ExportFileStatus } from '../../db/generated/client.js'
 import { notFound } from '../../lib/errors.js'
+import { formatVnDateTime } from '../../lib/vnTime.js'
 import { AUDIT_ACTIONS, audit, AuditCategory, AuditResult } from '../audit/service.js'
 import { type AuthUser, currentUser, hasRole, requireAuth, requireRole } from '../auth/rbac.js'
 import { contentDisposition } from '../files/service.js'
@@ -73,7 +74,7 @@ function cleanFilename(value: string) {
 
 function toCsvValue(value: unknown): string {
   if (value === null || value === undefined) return ''
-  if (value instanceof Date) return value.toISOString()
+  if (value instanceof Date) return formatVnDateTime(value)
   if (typeof value === 'string') return value
   if (typeof value === 'number' || typeof value === 'boolean') return String(value)
   return JSON.stringify(value) ?? String(value)
