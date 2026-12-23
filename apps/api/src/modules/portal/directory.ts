@@ -166,6 +166,7 @@ export async function getDirectoryMember(rawParams: unknown, now = new Date()) {
       ...directorySelect(now),
       className: true,
       tagline: true,
+      coverUrl: true,
     },
   })
   if (!row) throw notFound('Tụi mình không tìm thấy bạn này trong danh bạ.')
@@ -187,6 +188,7 @@ export async function getDirectoryMember(rawParams: unknown, now = new Date()) {
     ...toDirectoryMember(row, now),
     className: row.className,
     tagline: row.tagline,
+    coverUrl: row.coverUrl,
     jobDescriptionUrl: department?.jobDescriptionUrl ?? null,
     projects,
     teammates: { total: teammateTotal, items: teammates },

@@ -43,7 +43,7 @@ const ALLOWED_MEMBER_KEYS = [
   'skills',
   'zaloPhone',
 ].sort()
-const DETAIL_KEYS = [...ALLOWED_MEMBER_KEYS, 'className', 'jobDescriptionUrl', 'projects', 'tagline', 'teammates'].sort()
+const DETAIL_KEYS = [...ALLOWED_MEMBER_KEYS, 'className', 'coverUrl', 'jobDescriptionUrl', 'projects', 'tagline', 'teammates'].sort()
 
 const FORBIDDEN_MEMBER_KEYS = [
   'studentId',

@@ -96,6 +96,7 @@ function Profile({ member }: { member: DirectoryProfile }) {
       </aside>
 
       <div className="grid w-full min-w-0 flex-1 gap-6">
+        {member.coverUrl && <img {...uploadedImage(member.coverUrl, '(min-width: 1024px) 700px, 100vw')} alt={`Ảnh bìa của ${member.fullName}`} className="block aspect-[4/1] w-full rounded-[20px] object-cover" />}
         {member.tagline && (
           <div className="flex items-center gap-3 rounded-[14px] bg-apc-gold-pale px-4 py-3.5">
             <Icon name="format_quote" className="text-[28px] text-[#8A5B00]" />

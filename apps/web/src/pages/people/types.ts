@@ -33,6 +33,8 @@ export type Person = Omit<Face, 'work'> & {
   // Các trường dưới có thể vắng: trang vẫn phải dựng được.
   /** ảnh đại diện đã tách nền */
   avatarCutout?: boolean
+  /** chỉ có khi bạn ấy đồng ý hiện ảnh */
+  coverUrl?: string | null
   office?: { title: string; year: number } | null
   joinedAt?: string | null
   journey?: Journey

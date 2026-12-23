@@ -18,6 +18,8 @@ export type CropOptions = {
   card: { label: string } & Partial<Caption>
   /** khung xem trước khi dán link; ảnh không dùng để chia sẻ link thì để trống, khung thứ hai là trên điện thoại */
   link?: Caption
+  /** tỉ lệ khi xem trên điện thoại, dùng khi không có `link` */
+  phoneRatio?: number
 }
 
 type CropDialogProps = {
@@ -152,7 +154,7 @@ function CropForm({ file, src, options, pending, error, onPickAnother, onUse }: 
             onPointerCancel={release}
             onKeyDown={onKeyDown}
           >
-            <div ref={frame} className="absolute left-1/2 top-1/2 h-[78.3%] -translate-x-1/2 -translate-y-1/2" style={{ aspectRatio: ratio }}>
+            <div ref={frame} className={`absolute left-1/2 top-1/2 -translate-x-1/2 -translate-y-1/2 ${ratio > 2 ? 'w-[92%]' : 'h-[78.3%]'}`} style={{ aspectRatio: ratio }}>
               <CropImage
                 ref={image}
                 src={src}
@@ -232,7 +234,7 @@ function CropForm({ file, src, options, pending, error, onPickAnother, onUse }: 
                 </div>
               </Preview>
             ) : (
-              <Preview label="Trên điện thoại">{view(5 / 4, 'w-[150px] rounded-[14px]')}</Preview>
+              <Preview label="Trên điện thoại">{view(options.phoneRatio ?? 5 / 4, `${options.phoneRatio ? 'w-[180px]' : 'w-[150px]'} rounded-[14px]`)}</Preview>
             )}
           </div>
         )}

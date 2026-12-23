@@ -61,11 +61,11 @@ async function makeUser(name: string, extra: Partial<Prisma.UserUncheckedCreateI
 const giveRole = (userId: string, role: Role, extra: Partial<Prisma.UserRoleUncheckedCreateInput> = {}) =>
   db.userRole.create({ data: { userId, role, status: 'ACTIVE', startsAt: new Date(0), expiresAt: new Date(Date.now() + 86_400_000), reason: 'test', ...extra } })
 
-async function makeAvatar(uploadedById: string) {
+async function makeFile(uploadedById: string, purpose: 'AVATAR' | 'COVER' = 'AVATAR') {
   const storageKey = `files/${randomUUID()}`
   await storage.put(storageKey, Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]), 'image/png')
   const file = await db.storedFile.create({
-    data: { storageKey, originalName: 'a.png', mimeType: 'image/png', size: 8, purpose: 'AVATAR', visibility: 'INTERNAL', scanStatus: 'CLEAN', uploadedById },
+    data: { storageKey, originalName: 'a.png', mimeType: 'image/png', size: 8, purpose, visibility: 'INTERNAL', scanStatus: 'CLEAN', uploadedById },
   })
   return file.id
 }
@@ -131,7 +131,7 @@ describe('khách xem', () => {
     expect((await myDepartment()).items).toEqual([])
     expect((await myDepartment()).memberCount).toBe(4)
 
-    await db.user.update({ where: { id }, data: { tagline: 'Câu nói thử', avatarUrl: `/api/portal/files/${await makeAvatar(id)}` } })
+    await db.user.update({ where: { id }, data: { tagline: 'Câu nói thử', avatarUrl: `/api/portal/files/${await makeFile(id)}` } })
     await consent(id, 'PUBLIC_NAME')
     expect((await myDepartment()).items).toEqual([{ shareCode: code, fullName: `Người me ${tag}`, title: null, cohort: null, major: null, quote: null, work: null, avatarUrl: null }])
     expect((await call(null, 'GET', `/public/members/${code}/avatar`)).statusCode).toBe(404)
@@ -149,6 +149,29 @@ describe('khách xem', () => {
     expect((await call(null, 'GET', `/public/members/${code}/avatar`)).statusCode).toBe(404)
     expect((await lookup(code)).statusCode).toBe(404)
     await consent(id, 'PUBLIC_NAME')
+  })
+
+  it('ảnh bìa chỉ hiện khi đồng ý ảnh; thiếu đồng ý hay chưa có ảnh đều là cùng một 404', async () => {
+    const id = users.me.id
+    const code = `me-${tag}`
+    const cover = () => call(null, 'GET', `/public/members/${code}/cover`)
+    const shown = async () => (await lookup(code)).json<{ coverUrl: string | null }>().coverUrl
+    await db.user.update({ where: { id }, data: { coverUrl: null } })
+    await consent(id, 'PUBLIC_NAME', 'PUBLIC_PHOTO')
+    const none = await cover()
+    expect(none.statusCode).toBe(404)
+    expect(await shown()).toBeNull()
+
+    await db.user.update({ where: { id }, data: { coverUrl: `/api/portal/files/${await makeFile(id, 'COVER')}` } })
+    expect(await shown()).toBe(`/api/public/members/${code}/cover`)
+    const ok = await cover()
+    expect(ok.statusCode).toBe(200)
+    expect(ok.headers['cache-control']).toContain('no-store')
+
+    await revoke(id, 'PUBLIC_PHOTO')
+    expect(await shown()).toBeNull()
+    expect((await cover()).json()).toEqual(none.json())
+    await consent(id, 'PUBLIC_PHOTO')
   })
 
   it('cố vấn có mục riêng, không lẫn vào ban; chưa ai nhận ghế thì lấy Ban Chủ nhiệm gần nhất', async () => {
@@ -305,8 +328,8 @@ describe('Ban Chủ nhiệm', () => {
     expect(await row()).toMatchObject({ status: 'WAITING' })
     expect(await shown()).toBeUndefined()
 
-    const photoFileId = await makeAvatar(users.board.id)
-    const strange = await makeAvatar(users.me.id)
+    const photoFileId = await makeFile(users.board.id)
+    const strange = await makeFile(users.me.id)
     expect((await patch({ photoFileId: strange })).statusCode).toBe(422)
     const before = (await row())!.updatedAt
     expect((await patch({ currentJob: 'Lập trình viên', link: 'linkedin.com/in/ai-do', photoFileId })).statusCode).toBe(200)

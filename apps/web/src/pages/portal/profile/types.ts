@@ -6,6 +6,7 @@ export type ProfileData = {
   fullName: string
   contactEmail: string | null
   avatarUrl: string | null
+  coverUrl: string | null
   studentId: string | null
   faculty: string | null
   major: string | null

@@ -77,6 +77,7 @@ const ACCESS: Record<Level, string> = {
     POST /public/lookup
     GET /public/members
     GET /public/members/:code/avatar
+    GET /public/members/:code/cover
     GET /public/members/alumni/:id/photo
     POST /public/members/by-code
     GET /public/members/featured

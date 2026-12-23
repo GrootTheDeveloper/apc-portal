@@ -5,7 +5,7 @@ import { currentUser, requireAuth, requireRole } from '../auth/rbac.js'
 import type { FilesContext } from '../files/service.js'
 import { addAlumni, inviteMembers, listAdminFaces, reorderFaces, updateAlumnus, updateMemberLabel, withdrawAlumnus } from './admin.js'
 import { answerInvite } from './invite.js'
-import { getPublicProfile, listFeaturedMembers, listPublicPeople, publicAlumniPhoto, publicMemberAvatar } from './people.js'
+import { getPublicProfile, listFeaturedMembers, listPublicPeople, publicAlumniPhoto, publicMemberImage } from './people.js'
 
 type IdParams = { Params: { id: string } }
 
@@ -21,7 +21,10 @@ export function facesRoutes(context: FilesContext) {
       getPublicProfile(request.body),
     )
     app.get<{ Params: { code: string } }>('/public/members/:code/avatar', IMAGE_LIMIT, async (request, reply) =>
-      publicMemberAvatar(context, reply, request.params.code),
+      publicMemberImage(context, reply, request.params.code, 'AVATAR'),
+    )
+    app.get<{ Params: { code: string } }>('/public/members/:code/cover', IMAGE_LIMIT, async (request, reply) =>
+      publicMemberImage(context, reply, request.params.code, 'COVER'),
     )
     app.get<IdParams>('/public/members/alumni/:id/photo', IMAGE_LIMIT, async (request, reply) =>
       publicAlumniPhoto(context, reply, request.params.id),

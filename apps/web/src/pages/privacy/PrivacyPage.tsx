@@ -44,7 +44,7 @@ const KEEP = [
 const RIGHTS = [
   { icon: 'visibility', text: 'Xem lại và tải về những thông tin mà tụi mình đang lưu về bạn. Thành viên tải được ngay ở mục Quyền riêng tư trong Portal' },
   { icon: 'edit', text: 'Yêu cầu sửa thông tin bị sai, hạn xử lý là 10 ngày' },
-  { icon: 'undo', text: 'Rút lại sự đồng ý. Tên và ảnh của bạn mất khỏi web ngay, còn ảnh đã đăng ở nơi khác thì hạn gỡ là 15 ngày' },
+  { icon: 'undo', text: 'Rút lại sự đồng ý. Tên, ảnh đại diện và ảnh bìa của bạn mất khỏi web ngay, còn ảnh đã đăng ở nơi khác thì hạn gỡ là 15 ngày' },
   { icon: 'delete', text: 'Yêu cầu xóa thông tin liên lạc, ảnh và phần tự giới thiệu, hạn xử lý là 20 ngày' },
 ]
 
