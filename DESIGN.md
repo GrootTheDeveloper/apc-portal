@@ -210,7 +210,7 @@ Don't
 
 Khu này là công cụ làm việc: dày thông tin, vào thẳng việc. Phần này **thay** các quy tắc tiêu đề lớn, mảng màu, phím bấm nổi ở trên.
 
-**Khung** (`AreaLayout`): không có header và footer của trang web. Thanh trái 84px theo nhóm (Tổng quan, Thành viên, Sự kiện, Website, Email, Tài liệu, Tài khoản); một hàng trên cùng gồm nút tìm, tab các trang của nhóm, nút chuyển khu `AreaSwitch` (Của tôi, Quản trị), tên và ảnh mở `AccountMenu`. Dưới 1024px: thanh dưới bốn trang hay mở (`ADMIN_BOTTOM`) và nút Thêm, tự ẩn khi đang chọn dòng, soạn bài hay điền form dài; thanh trái thành menu phủ kín màn (`<dialog>`, mục đang mở xổ sẵn trang con, cuối menu là "Về trang của tôi"), hàng tab xuống dòng riêng, gạch chân đỏ, cuộn ngang. Nội dung rộng hết màn hình. Trang con **không** tự đặt breadcrumb, link "← Quay lại", `max-w-*`, `mx-auto`, `px-gutter`, `py-*` ở `<main>`.
+**Khung** (`AreaLayout`): không có header và footer của trang web. Thanh trái 84px theo nhóm (Tổng quan, Thành viên, Sự kiện, Website, Email, Tài liệu, Tài khoản); một hàng trên cùng gồm nút tìm, tab các trang của nhóm, nút chuyển khu `AreaSwitch` (Của tôi, Quản trị), tên và ảnh mở `AccountMenu`. Dưới 1024px: thanh dưới bốn trang hay mở (`ADMIN_BOTTOM`) và nút Thêm, tự ẩn khi đang chọn dòng, soạn bài hay điền form dài; thanh trái thành menu phủ kín màn (`<dialog>`, mục đang mở xổ sẵn trang con, cuối menu là "Về trang của tôi"), hàng trên có tên trang (hoặc nút về danh sách), kính lúp và nút sang khu kia; hàng tab xuống dòng riêng, gạch chân đỏ, cuộn ngang, nhóm chỉ có một trang thì không vẽ hàng tab. Nội dung rộng hết màn hình. Trang con **không** tự đặt breadcrumb, link "← Quay lại", `max-w-*`, `mx-auto`, `px-gutter`, `py-*` ở `<main>`.
 
 **Thêm trang**: mọi mục của menu đã khai sẵn trong `ADMIN_MENU`; mục chưa có `page` thì chưa hiện và mở thẳng ra 404. Làm xong trang chỉ thêm dòng `page:`. Trang vẫn cho một vai mở qua link nhưng không muốn hiện trên menu của vai đó thì khai `menuRoles`.
 
@@ -227,7 +227,7 @@ Khu này là công cụ làm việc: dày thông tin, vào thẳng việc. Phầ
 
 **Trang hồ sơ** (`src/components/Record.tsx`):
 - Hàng trên cùng là của hồ sơ đó: nút tìm, nút về danh sách có chữ ("← Sự kiện"), rồi các tab kèm số đếm. Tab là route riêng thì khai báo `tab`, `icon`, `count` trong menu; tab cùng trang thì truyền `tabs` cho `RecordBar` và giữ trên URL bằng `?tab=`.
-- Dưới đó là `RecordHead`: ảnh, tên, một dòng thông tin, nhãn tình trạng, tối đa hai nút hay dùng, rồi nút **Thao tác** viền trắng. Đầu hồ sơ đứng yên khi đổi tab: tab là route riêng thì trang đó cũng đặt đầu hồ sơ (sự kiện dùng `EventTabHead`). Hồ sơ người thì thêm `boxed`.
+- Dưới đó là `RecordHead`: ảnh, tên, một dòng thông tin, nhãn tình trạng, tối đa hai nút hay dùng, rồi nút **Thao tác** viền trắng (điện thoại chỉ còn ba chấm). Đầu hồ sơ đứng yên khi đổi tab: tab là route riêng thì trang đó cũng đặt đầu hồ sơ (sự kiện dùng `EventTabHead`). Hồ sơ người thì thêm `boxed`.
 - Mọi việc còn lại nằm trong nút Thao tác (`RecordHead actions`), mỗi mục có icon, việc khó gỡ để cuối và khai `danger`. Từ hai nhóm trở lên mới hiện tên nhóm. Không rải nút trong nội dung.
 - Nội dung là một khung liền hai cột (`RecordFrame`): trái là thông tin nền chia nhóm; phải là các mục tóm tắt `RecordSection` (icon, tên mục viết hoa, thao tác của mục) gồm các dòng `RecordRow` (nhãn, giá trị, thao tác của dòng). Bảng để ở tab riêng, không để ở tab Thông tin.
 - Giá trị trống ghi nghiêng "Chưa có thông tin", không dùng dấu gạch.
@@ -244,9 +244,9 @@ Nút, ô nhập, nhãn, pill chung tự thu gọn trong `.admin-area` (`src/inde
 
 Chỗ của từng thành viên, không phải công cụ quản lý: thoáng, có hình, có dấu ấn cá nhân. Dùng chung nút, ô nhập, bảng, modal với khu quản trị; khác ở khung và nhịp.
 
-**Khung** (`PortalLayout`): từ 1024px là logo, năm mục (Bảng tin, Sự kiện, Hành trình, Ban, Thẻ của tôi), nút chuyển khu `AreaSwitch` (chỉ người có vai quản trị), chuông, tên và ảnh mở `AccountMenu`. Danh bạ cả CLB thuộc mục Ban. Dưới 1024px: logo, chuông, ảnh ở trên và thanh dưới bốn mục (Bảng tin, Sự kiện, Ban, Tôi); mục Tôi là trang `/portal/me`, gom mọi trang riêng của mình, và các trang đó tự có link "← Tôi" ở đầu. Không có cột mục bên trái. Nội dung rộng tối đa 1280px, trang không tự đặt lề. Thêm trang: khai báo ở `PORTAL_MENU`, muốn có mục thì thêm vào `PORTAL_TABS` hoặc `PORTAL_ACCOUNT`; trang phụ thì đặt link ở trang liên quan.
+**Khung** (`PortalLayout`): từ 1024px là logo, năm mục (Bảng tin, Sự kiện, Hành trình, Ban, Thẻ của tôi), nút chuyển khu `AreaSwitch` (chỉ người có vai quản trị), chuông, tên và ảnh mở `AccountMenu`. Danh bạ cả CLB thuộc mục Ban. Dưới 1024px: logo, chuông, ảnh ở trên và thanh dưới bốn mục (Bảng tin, Sự kiện, Ban, Tôi); mục Tôi là trang `/portal/me`, gom mọi trang riêng của mình, và các trang đó tự có đường về "← Tôi". Đường quay lại của mọi trang con là `<PortalBack to="…">`: điện thoại thì đứng thay logo trên thanh đầu trang, màn rộng hơn thì ở đầu nội dung. Không có cột mục bên trái. Nội dung rộng tối đa 1280px, trang không tự đặt lề. Thêm trang: khai báo ở `PORTAL_MENU`, muốn có mục thì thêm vào `PORTAL_TABS` hoặc `PORTAL_ACCOUNT`; trang phụ thì đặt link ở trang liên quan.
 
-**Khối**: `.portal-card` (nền trắng, viền 1px, bo 8px), cách nhau 16px; tiêu đề khối `.portal-h2` (14px, đậm, in hoa, chữ phụ). Bố cục thường là cột chính co giãn và cột phải tối đa 320 đến 380px.
+**Khối**: `.portal-card` (nền trắng, viền 1px, bo 8px), cách nhau 16px; tiêu đề khối `.portal-h2` (14px, đậm, in hoa, chữ phụ). Bài trên Bảng tin thêm `.edge-card`: điện thoại chạy sát hai mép màn, ngăn nhau bằng một vạch. Bố cục thường là cột chính co giãn và cột phải tối đa 320 đến 380px.
 
 **Màu len lỏi, không tràn**: nền luôn trắng. Mảng đặc chỉ dùng cho điểm nhấn của trang: khối sự kiện tiếp theo (navy), ô số liệu (xanh, vàng), đầu trang ban (xanh), thẻ thành viên. Mỗi màn một nút đỏ.
 
