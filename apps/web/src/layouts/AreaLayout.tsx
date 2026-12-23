@@ -14,7 +14,7 @@ import { ADMIN_BOTTOM, isUnder, type MenuGroup, type MenuItem, menuPages, visibl
 import { AccountMenu } from './AccountMenu'
 import { type MyProfile, myTitle, useMyProfile } from './myProfile'
 
-const SEARCH_BUTTON = 'grid h-11 w-11 shrink-0 place-items-center rounded-[7px] max-lg:ml-auto lg:h-10 lg:w-10'
+const SEARCH_BUTTON = 'grid h-11 w-11 shrink-0 place-items-center rounded-[7px] max-lg:order-1 max-lg:ml-auto lg:h-10 lg:w-10'
 const BOTTOM_ITEM = 'grid min-h-[59px] place-items-center content-center gap-0.5 whitespace-nowrap text-[12.5px] font-bold focus-visible:outline-apc-gold-soft focus-visible:outline-offset-[-3px] min-[360px]:text-[13.5px]'
 
 /** Ctrl K ở bất cứ trang nào. Đang mở hộp thoại thì thôi, vì hộp che mất ô tìm. */
@@ -309,25 +309,30 @@ export function AreaLayout({ title, root, menu }: AreaLayoutProps) {
               <Icon name="menu" />
             </button>
             {hasAnyRole(user, ['DEPARTMENT_MANAGER', 'BOARD']) ? <SearchLink active={pathname === '/admin/search'} /> : <QuickSearch />}
+            {/* Điện thoại: hàng trên là tên trang hoặc nút về danh sách, các tab xuống hàng dưới. */}
+            {record?.parent ? (
+              <Link to={{ pathname: record.parent.to, search: filters[record.parent.to]?.search ?? '' }} state={filters[record.parent.to]?.state} data-back className="area-back">
+                <Icon name="arrow_back" className="text-[20px]" />
+                <span className="sr-only">Về </span>
+                {backLabel}
+              </Link>
+            ) : (
+              <b className="min-w-0 truncate font-display text-[21px] font-bold lg:hidden">{openItem && openItem !== current?.items[0] ? openItem.label : current?.label}</b>
+            )}
             {record?.parent ? (
               <nav aria-label={record.page.title ?? record.page.label} className="area-tabs">
-                <Link to={{ pathname: record.parent.to, search: filters[record.parent.to]?.search ?? '' }} state={filters[record.parent.to]?.state} data-back className="area-back">
-                  <Icon name="arrow_back" className="text-[20px]" />
-                  <span className="sr-only">Về </span>
-                  {backLabel}
-                </Link>
                 <RecordTabs record={record.page} tabs={recordTabs} params={params} pathname={pathname} />
                 {record.page.keepTabs && groupTabs}
                 <div id="record-tabs" className="contents" />
               </nav>
             ) : (
               current && (
-                <nav aria-label={current.label} className="area-tabs">
+                <nav aria-label={current.label} className={`area-tabs ${current.items.length === 1 ? 'max-lg:hidden' : ''}`}>
                   {groupTabs}
                 </nav>
               )
             )}
-            <div className="flex shrink-0 items-center gap-1 lg:ml-auto">
+            <div className="flex shrink-0 items-center gap-1 max-lg:order-2 lg:ml-auto">
               <AreaSwitch current="admin" />
               <AccountMenu profile={profile} showName={!record} className="max-lg:hidden" />
             </div>
