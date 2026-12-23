@@ -375,7 +375,7 @@ export function PostCard({ post, onChanged, expanded = false }: { post: FeedPost
                     value={replyDraft}
                     busy={busy}
                     onChange={setReplyDraft}
-                    onSubmit={(event) => void send(event, replyDraft, comment.id)}
+                    onSubmit={(event) => void send(event, replyDraft, replyTo.id)}
                     onCancel={() => setReplyTo(null)}
                   />
                 </li>
