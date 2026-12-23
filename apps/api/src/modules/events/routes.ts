@@ -6,6 +6,7 @@ import {
   createBodyEmailRateLimitKey,
   createLookupAttemptLimiter,
   createSourceIpLimiter,
+  READ_LIMIT,
 } from '../../lib/rateLimit.js'
 import { requireAuth, requireRole, requireScope, currentUser } from '../auth/rbac.js'
 import type { FileStorage } from '../files/storage.js'
@@ -35,14 +36,11 @@ import {
 } from './service.js'
 import { exportEventRegistrations, listEventRegistrations, listRegistrationEmails } from './registrations.service.js'
 
-// Cả phòng máy hay cả trường có thể đi chung một địa chỉ mạng.
-const readLimit = { config: { rateLimit: { max: 300, timeWindow: '1 minute' } } }
-
 export function eventsRoutes(config: AppConfig, deps: { storage: FileStorage }) {
   return async function registerEventsRoutes(app: FastifyInstance) {
     /**
      * Lớp 2 của chặn lạm dụng (SEC-05): bên cạnh các giới hạn theo route, giới hạn theo mỗi địa chỉ nguồn —
-     * một IP xoay email vẫn chỉ gửi được tối đa 30 lượt/15 phút trên cả ba route công khai của mảng sự kiện.
+     * một IP xoay email vẫn chỉ gửi được tối đa `SOURCE_IP_MAX` lượt/15 phút trên cả ba route công khai của mảng sự kiện.
      */
     const limitPerSourceIp = createSourceIpLimiter(app, { prefix: 'event-public' })
 
@@ -62,7 +60,7 @@ export function eventsRoutes(config: AppConfig, deps: { storage: FileStorage }) 
      * when=upcoming|past (tab Sắp tới, Đã qua).
      * Chỉ trả sự kiện audience = PUBLIC ở trạng thái PUBLISHED, CANCELLED, ENDED.
      */
-    app.get('/public/events', readLimit, async (request) => {
+    app.get('/public/events', READ_LIMIT, async (request) => {
       return listPublicEvents(request.query)
     })
 
@@ -70,14 +68,14 @@ export function eventsRoutes(config: AppConfig, deps: { storage: FileStorage }) 
      * Chi tiết sự kiện công khai theo slug. Không yêu cầu đăng nhập (public/*).
      * 404 nếu không tồn tại, DRAFT, ARCHIVED, hoặc audience nội bộ (CLUB/DEPARTMENT).
      */
-    app.get('/public/events/:slug', readLimit, async (request) => {
+    app.get('/public/events/:slug', READ_LIMIT, async (request) => {
       const { slug } = request.params as { slug: string }
       return getPublicEventBySlug(slug)
     })
 
     /**
      * Khách đăng ký sự kiện công khai (E3, FLOW-14). Mã điều kiện gửi qua body, không đặt trên URL (OPS-11).
-     * Tạo dữ liệu mới nên đếm MỌI lượt (cả lượt thành công) theo hai lớp: mỗi IP tối đa 30 lượt/15 phút
+     * Tạo dữ liệu mới nên đếm MỌI lượt (cả lượt thành công) theo hai lớp: mỗi IP tối đa `SOURCE_IP_MAX` lượt/15 phút
      * (preHandler bên dưới) và mỗi cặp (IP, email) tối đa 10 lượt/15 phút (config.rateLimit), vượt trả 429 (SEC-05).
      */
     app.post(
@@ -118,7 +116,7 @@ export function eventsRoutes(config: AppConfig, deps: { storage: FileStorage }) 
       { preHandler: [limitPerSourceIp, guestAttempts.limit] },
       guestAttempts.wrap(async (request) => setContestPublicName(request.body)),
     )
-    registerPublicContestRoutes(app, readLimit)
+    registerPublicContestRoutes(app, READ_LIMIT)
 
     // ─── PORTAL: THÀNH VIÊN (E5) ───────────────────────────────────────────
     // Thành viên đã đăng nhập (requireAuth — tài khoản chờ kích hoạt bị chặn 403). Phạm vi xem lọc
