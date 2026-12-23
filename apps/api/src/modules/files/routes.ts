@@ -3,6 +3,7 @@ import type { FastifyInstance } from 'fastify'
 
 import type { FilePurpose } from '../../db/generated/client.js'
 import { forbidden } from '../../lib/errors.js'
+import { IMAGE_LIMIT } from '../../lib/rateLimit.js'
 import { currentUser, requireSelf } from '../auth/rbac.js'
 import {
   type FilesContext,
@@ -69,13 +70,11 @@ export function filesRoutes(context: FilesContext) {
     )
 
     // Tệp công khai (ảnh bài viết, dự án, sự kiện): chỉ PUBLIC + CLEAN.
-    // 300 lượt/phút mỗi IP: rộng hơn các route khác vì một trang có hơn chục ảnh và cả lớp có thể chung một mạng.
-    const manyImages = { config: { rateLimit: { max: 300, timeWindow: '1 minute' } } }
-    app.get('/public/files/:id', manyImages, async (request, reply) => {
+    app.get('/public/files/:id', IMAGE_LIMIT, async (request, reply) => {
       const { id } = fileParamsSchema.parse(request.params)
       return sendStoredFile(context, reply, { id, visibility: 'PUBLIC' }, 'public, max-age=86400')
     })
-    app.get('/public/files/:id/share.jpg', manyImages, async (request, reply) => {
+    app.get('/public/files/:id/share.jpg', IMAGE_LIMIT, async (request, reply) => {
       const { id } = fileParamsSchema.parse(request.params)
       return sendShareImage(context, reply, id, 'public, max-age=86400')
     })

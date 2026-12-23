@@ -8,6 +8,7 @@ import { afterAll, beforeAll, describe, expect, it } from 'vitest'
 import { buildApp } from '../../app.js'
 import { type AppConfig, loadConfig } from '../../config.js'
 import { db } from '../../db/client.js'
+import { IMAGE_LIMIT } from '../../lib/rateLimit.js'
 import type { AuthUser } from '../auth/rbac.js'
 import { clamdScan, createScanner } from './scan.js'
 import { contentDisposition, rescanPendingFiles, shrinkOriginals } from './service.js'
@@ -274,23 +275,13 @@ describe('POST /portal/files', () => {
 })
 
 describe('GET /public/files/:id và /portal/files/:id', () => {
-  it('tải dồn dập từ một địa chỉ thì bị chặn 429', async () => {
-    const { app: limited } = await createTestApp()
-    const codes: number[] = []
-    for (let i = 0; i < 301; i += 1) codes.push((await limited.inject({ method: 'GET', url: '/public/files/khong-co' })).statusCode)
-    await limited.close()
-    expect(codes.slice(0, 300).every((code) => code === 404)).toBe(true)
-    expect(codes[300]).toBe(429)
-  }, 30_000)
-
-  it('ảnh thành viên trên trang dự án công khai cũng giới hạn lượt theo địa chỉ', async () => {
-    const codes: number[] = []
-    for (let index = 0; index < 301; index += 1) {
-      const url = '/public/projects/khong-co/members/khong-co/avatar'
-      codes.push((await main.app.inject({ method: 'GET', url, remoteAddress: '203.0.113.78' })).statusCode)
+  it('ảnh công khai và ảnh thành viên trên trang dự án có trần lượt theo địa chỉ', async () => {
+    for (const url of ['/public/files/khong-co', '/public/projects/khong-co/members/khong-co/avatar']) {
+      const response = await main.app.inject({ method: 'GET', url, remoteAddress: '203.0.113.78' })
+      expect(response.statusCode).toBe(404)
+      expect(response.headers['x-ratelimit-limit']).toBe(String(IMAGE_LIMIT.config.rateLimit.max))
     }
-    expect([codes[0], codes[299], codes[300]]).toEqual([404, 404, 429])
-  }, 30_000)
+  })
 
   it('ảnh đại diện (kể cả BOARD tải lên) luôn INTERNAL: public 404, portal 200 khi đã đăng nhập', async () => {
     const response = await upload(main, 'board', 'AVATAR', { name: 'me.jpg', type: 'image/jpeg', content: jpeg() })

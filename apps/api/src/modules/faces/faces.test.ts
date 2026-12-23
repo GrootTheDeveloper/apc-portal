@@ -160,7 +160,7 @@ describe('khách xem', () => {
 
     const { items } = (await call(null, 'GET', '/public/members/featured')).json<{ items: (Face & { isBoard: boolean })[] }>()
     expect(items.length).toBeLessThanOrEqual(5)
-    for (const url of ['/public/members', '/public/members/featured']) expect((await call(null, 'GET', url)).headers['x-ratelimit-limit']).toBe('300')
+    for (const url of ['/public/members', '/public/members/featured']) expect((await call(null, 'GET', url)).headers['x-ratelimit-limit']).toBe('600')
     const flags = items.map((face) => face.isBoard)
     expect(flags.lastIndexOf(true)).toBe(flags.filter(Boolean).length - 1)
   })

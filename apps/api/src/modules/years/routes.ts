@@ -1,5 +1,6 @@
 import type { FastifyInstance } from 'fastify'
 
+import { READ_LIMIT } from '../../lib/rateLimit.js'
 import { requireRole } from '../auth/rbac.js'
 import type { ExportsContext } from '../exports/service.js'
 import { importYear, inspectYearImport, yearCsvTemplate } from './import.js'
@@ -14,7 +15,7 @@ const idOf = (request: { params: unknown }) => (request.params as { id: string }
 
 export const yearRoutes = (context: ExportsContext) =>
   async function register(app: FastifyInstance) {
-    app.get('/public/years', { config: { rateLimit: { max: 120, timeWindow: '1 minute' } } }, () => listPublicYears())
+    app.get('/public/years', READ_LIMIT, () => listPublicYears())
 
     const board = { preHandler: requireRole('BOARD') }
 

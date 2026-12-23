@@ -30,14 +30,22 @@ export type SourceIpLimiterOptions = {
   message?: string
 }
 
+// Cả hội trường dùng chung wifi trường là một địa chỉ, nên các mức theo địa chỉ dưới đây đủ cho khoảng 100 người cùng lúc.
+
+/** Biểu mẫu công khai: lượt mỗi 15 phút. */
+export const SOURCE_IP_MAX = 150
+/** Đọc trang công khai. */
+export const READ_LIMIT = { config: { rateLimit: { max: 600, timeWindow: '1 minute' } } }
+/** Ảnh công khai: một trang có vài chục ảnh. */
+export const IMAGE_LIMIT = { config: { rateLimit: { max: 3000, timeWindow: '1 minute' } } }
+
 /**
- * Lớp 2 của chặn lạm dụng (SEC-05): Giới hạn theo mỗi địa chỉ nguồn (IP) —
- * Một IP xoay nhiều email vẫn chỉ gửi được tối đa số lượt cấu hình (mặc định 30 lượt/15 phút)
- * trên toàn bộ các route công khai của mảng.
+ * Lớp 2 của chặn lạm dụng (SEC-05): một IP xoay nhiều email vẫn chỉ gửi được tối đa số lượt cấu hình trên toàn bộ các route
+ * công khai của mảng. Dò mã đã có lớp 1 chặn theo từng email.
  */
 export function createSourceIpLimiter(app: FastifyInstance, options?: SourceIpLimiterOptions) {
   const prefix = options?.prefix ?? 'public'
-  const max = options?.max ?? 30
+  const max = options?.max ?? SOURCE_IP_MAX
   const timeWindow = options?.timeWindow ?? '15 minutes'
   const message = options?.message ?? 'Mạng bạn đang dùng vừa gửi nhiều lần liên tiếp. Bạn đợi một lát rồi thử lại nhé.'
 
