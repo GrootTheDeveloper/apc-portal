@@ -131,7 +131,7 @@ export function OnboardingCard({ onboarding, next, upcoming, onChanged, classNam
       <div className="rounded-[22px] bg-apc-blue px-3 pb-3 pt-3.5 text-paper">
         <div className="flex items-center justify-between px-1 pb-2.5">
           <h3 className="font-display text-[24px] font-bold leading-[1.12]">Vài bước bắt đầu</h3>
-          <span className="inline-flex items-center gap-1.5 font-extrabold">
+          <span className="inline-flex shrink-0 items-center gap-1.5 font-extrabold">
             <Icon name="push_pin" className="text-[19px] text-apc-gold-soft" />
             {steps.filter((step) => step.done).length} trên {steps.length}
           </span>
