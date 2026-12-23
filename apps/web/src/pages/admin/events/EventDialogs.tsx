@@ -155,7 +155,7 @@ export function EditDialog({ event: opened, onClose, onDone }: { event: AdminEve
         description={
           event.audience === 'PUBLIC' && asking && asking.audience !== 'PUBLIC' ? (
             <p>
-              Buổi này sẽ rời khỏi trang sự kiện công khai. <b>{event.registeredCount} bạn đã giữ chỗ</b> sẽ nhận email báo hủy.
+              Buổi này sẽ rời khỏi trang sự kiện công khai. Nếu đã kết nối hộp thư, <b>{event.registeredCount} bạn đã giữ chỗ</b> sẽ nhận email báo hủy.
             </p>
           ) : quiet ? (
             <p>
@@ -163,7 +163,7 @@ export function EditDialog({ event: opened, onClose, onDone }: { event: AdminEve
             </p>
           ) : (
             <p>
-              <b>{event.registeredCount} bạn đã giữ chỗ</b> sẽ thấy lịch mới trên vé, và tụi mình gửi email báo mọi người ngay khi bạn lưu.
+              <b>{event.registeredCount} bạn đã giữ chỗ</b> sẽ thấy lịch mới trên vé. Nếu đã kết nối hộp thư, web cũng gửi email báo mọi người ngay khi bạn lưu.
             </p>
           )
         }

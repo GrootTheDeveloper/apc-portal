@@ -187,7 +187,7 @@ export function ResultsTab({ round, list, reload, accounts, setAccounts }: Recru
       <ConfirmDialog
         open={dialog?.kind === 'mark'}
         title={dialog?.kind === 'mark' ? `Đánh dấu đã báo cho ${dialog.app.applicantName}?` : ''}
-        description={dialog?.kind === 'mark' ? `Kết quả ${resultLabel(dialog.app)} sẽ khóa lại, và bạn ấy nhận thêm một email báo kết quả.` : ''}
+        description={dialog?.kind === 'mark' ? `Kết quả ${resultLabel(dialog.app)} sẽ khóa lại. Nếu đã kết nối hộp thư, bạn ấy nhận thêm một email báo kết quả.` : ''}
         confirmLabel="Đánh dấu đã báo"
         reason="none"
         onConfirm={async () => {

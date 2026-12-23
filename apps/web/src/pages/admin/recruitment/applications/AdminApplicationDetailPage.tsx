@@ -363,7 +363,7 @@ function ApplicationRecord({ app, path, onReload }: ApplicationRecordProps) {
         open={dialog?.kind === 'withdraw'}
         danger
         title={`Rút đơn của ${app.applicantName}?`}
-        description="Bạn ấy sẽ nhận email báo đơn đã rút, và đơn dừng lại ở đây."
+        description="Đơn sẽ dừng lại ở đây. Nếu đã kết nối hộp thư, bạn ấy nhận email báo đơn đã rút."
         cancelLabel="Giữ lại"
         confirmLabel="Rút đơn"
         onConfirm={async ({ reason }) => {

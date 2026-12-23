@@ -269,7 +269,7 @@ export function CancelDialog({ event, onClose, onDone, onReload }: DialogProps) 
           <p>
             {event.registeredCount > 0 ? (
               <>
-                <b>{event.registeredCount} người đã giữ chỗ</b> sẽ thấy buổi này đã hủy và nhận email báo hủy, kèm theo lý do bạn ghi.
+                <b>{event.registeredCount} người đã giữ chỗ</b> sẽ thấy buổi này đã hủy, kèm theo lý do bạn ghi. Nếu đã kết nối hộp thư, mọi người cũng nhận email báo hủy.
               </>
             ) : needsNoSeat(event) ? (
               'Các bạn được mời sẽ thấy ở chuông là buổi này đã hủy, kèm theo lý do bạn ghi.'
