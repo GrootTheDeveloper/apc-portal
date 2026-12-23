@@ -19,7 +19,7 @@ import { notify } from '../notices/notify.js'
 import { CONTEST_TYPE, syncCertificates } from './certificates.js'
 import { contestResultOf, judgeAccount, publicRulesId, publicRulesSelect, releaseJudgeAccounts } from './contest.js'
 import { CONTACT_CONSENT, CONTEST_CONSENT, CONTEST_NAME_CONSENT, CONTEST_PHOTO_CONSENT, guestConsent } from './guestConsent.js'
-import { lastChange } from './scheduleChange.js'
+import { type ScheduleChange, scheduleChange } from './scheduleChange.js'
 
 // ─── SCHEMA VALIDATION ───────────────────────────────────────────────────────
 
@@ -1312,6 +1312,12 @@ export async function getAdminEvent(id: string) {
   }
 }
 
+/** Lần đổi lịch gần nhất đổi những gì, để tin nhắn cho khách nói đúng việc. */
+async function lastChange(id: string): Promise<ScheduleChange | null> {
+  const change = await scheduleChange(id)
+  return change && { startAt: change.startAt, endAt: change.endAt, place: change.place, link: change.link, qualifier: change.qualifier }
+}
+
 /** Khách giữ chỗ từ trước lần đổi giờ, hoãn, hủy gần nhất; ai giữ chỗ sau đó thì đã thấy thông tin mới. */
 export const guestsBefore = (eventId: string, noticeAt: Date): Prisma.EventRegistrationWhereInput => ({
   eventId,
@@ -1393,6 +1399,19 @@ async function mailCancelled(tx: Prisma.TransactionClient, eventId: string, depa
   const holders = await seatHolders(tx, eventId)
   await enqueueEmails(tx, holders.map(({ to }) => ({ to, type: 'EVENT_CANCELLED', refType: 'EVENT', refId: eventId, departmentId: departmentId ?? undefined })))
   return holders.length
+}
+
+/** Xếp thư báo lịch mới. Bạn nào còn thư báo lịch chưa kịp đi thì thôi, vì thư đó kể gộp mọi thay đổi tới lúc gửi. */
+async function mailRescheduled(tx: Prisma.TransactionClient, eventId: string, departmentId: string | null) {
+  const holders = await seatHolders(tx, eventId)
+  const type = 'EVENT_RESCHEDULED' as const
+  const refType = 'EVENT_REGISTRATION'
+  const waiting = await tx.notificationDelivery.findMany({
+    where: { type, refType, refId: { in: holders.map(({ registrationId }) => registrationId) }, status: { in: ['PENDING', 'RETRY'] } },
+    select: { refId: true },
+  })
+  const skip = new Set(waiting.map(({ refId }) => refId))
+  await enqueueEmails(tx, holders.filter(({ registrationId }) => !skip.has(registrationId)).map(({ to, registrationId }) => ({ to, type, refType, refId: registrationId, departmentId: departmentId ?? undefined })))
 }
 
 /** Báo ở chuông cho thành viên đang giữ chỗ. */
@@ -1494,14 +1513,18 @@ export async function updateEvent(request: FastifyRequest, id: string, rawBody: 
 
     // Buổi đã công bố mà đổi giờ hoặc chỗ thì phải báo cho người đã giữ chỗ.
     const changed = (field: 'location' | 'onlineUrl') => patch[field] !== undefined && patch[field] !== event[field]
-    const placeChanged = changed('location') || changed('onlineUrl')
+    const moved = (field: 'qualifierStartAt' | 'qualifierEndAt') => patch[field] !== undefined && patch[field]?.getTime() !== event[field]?.getTime()
+    // Buổi có phòng thì đổi link họp không phải là đổi chỗ.
+    const placeChanged = changed('location') || (changed('onlineUrl') && !merged.location)
+    const linkChanged = changed('onlineUrl') && !placeChanged
+    const qualifierChanged = (moved('qualifierStartAt') || moved('qualifierEndAt')) && (merged.qualifierEndAt ?? event.qualifierEndAt ?? startAt) > new Date()
     const over = endAt < new Date()
     // Có lịch mới, chỗ mới hoặc nói rõ là giữ lịch cũ thì hết hoãn; giờ cũ đã qua mà chỉ đổi chỗ thì vẫn chờ ngày mới.
-    const resumed = event.postponedAt !== null && (shift !== 0 || reopen === true || (placeChanged && !over))
+    const resumed = event.postponedAt !== null && (shift !== 0 || reopen === true || ((placeChanged || linkChanged) && !over))
     if (event.status === 'PUBLISHED' && over && (retimed || resumed)) {
       throw new z.ZodError([{ code: 'custom', path: ['endAt'], message: 'Giờ này đã qua rồi. Bạn chọn ngày giờ sắp tới giúp tụi mình nhé.' }])
     }
-    const rescheduled = event.status === 'PUBLISHED' && (retimed || placeChanged || resumed)
+    const rescheduled = event.status === 'PUBLISHED' && (retimed || placeChanged || linkChanged || qualifierChanged || resumed)
     const notice: Prisma.EventUncheckedUpdateInput = {
       ...(rescheduled && { noticeAt: new Date() }),
       ...(rescheduled && shift !== 0 && { previousStartAt: event.startAt }),
@@ -1533,7 +1556,7 @@ export async function updateEvent(request: FastifyRequest, id: string, rawBody: 
           targetId: id,
           category: AuditCategory.BUSINESS,
           result: AuditResult.SUCCESS,
-          metadata: { previousStartAt: event.startAt, previousEndAt: event.endAt, startAt: updated.startAt, endAt: updated.endAt, placeChanged },
+          metadata: { previousStartAt: event.startAt, previousEndAt: event.endAt, startAt: updated.startAt, endAt: updated.endAt, placeChanged, linkChanged, qualifierChanged },
         },
         tx,
       )
@@ -1544,10 +1567,8 @@ export async function updateEvent(request: FastifyRequest, id: string, rawBody: 
     // khách vẫn REGISTERED — chạy luồng email báo hủy như khi hủy sự kiện (NTF-01, EVT-09), giữ
     // nguyên dữ liệu đăng ký, và ghi audit để truy vết vì đây là hành động thu hồi công khai.
     const withdrawn = event.audience === 'PUBLIC' && patch.audience !== undefined && patch.audience !== 'PUBLIC'
-    if (rescheduled && !withdrawn) {
-      const holders = await seatHolders(tx, id)
-      await enqueueEmails(tx, holders.map(({ to, registrationId }) => ({ to, type: 'EVENT_RESCHEDULED', refType: 'EVENT_REGISTRATION', refId: registrationId, departmentId: updated.departmentId ?? undefined })))
-    }
+    // Buổi còn hoãn thì chưa có lịch mới để báo.
+    if (rescheduled && !withdrawn && updated.postponedAt === null) await mailRescheduled(tx, id, updated.departmentId)
     if (withdrawn) {
       const notified = await mailCancelled(tx, id, updated.departmentId)
       await audit(
@@ -1564,7 +1585,7 @@ export async function updateEvent(request: FastifyRequest, id: string, rawBody: 
       )
     }
 
-    return { ...toAdminEvent(updated), ...(rescheduled && { lastChange: { startAt: shift !== 0, endAt: endAt.getTime() !== event.endAt.getTime(), place: placeChanged } }) }
+    return { ...toAdminEvent(updated), ...(rescheduled && { lastChange: { startAt: shift !== 0, endAt: endAt.getTime() !== event.endAt.getTime(), place: placeChanged, link: linkChanged, qualifier: qualifierChanged } satisfies ScheduleChange }) }
   }, { timeout: 30_000 })
 }
 

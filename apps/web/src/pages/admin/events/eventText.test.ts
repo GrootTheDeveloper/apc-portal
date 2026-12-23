@@ -52,13 +52,13 @@ it('tin soạn sẵn', () => {
 })
 
 it('tin báo nói đúng việc vừa đổi, đủ giờ và chỗ hiện tại', () => {
-  const none = { startAt: false, endAt: false, place: false }
+  const none = { startAt: false, endAt: false, place: false, link: false, qualifier: false }
   const all = (extra: object) => {
     const changed = { ...event, previousStartAt: '2026-12-25T11:30:00Z', ...extra }
     return [changeTitle(changed), changeText(changed), changeNews(changed)]
   }
-  expect(all({ lastChange: { startAt: true, endAt: true, place: false } })).toEqual(['Đã đổi sang 19:00', 'Workshop Git đổi sang 19:00 thứ Sáu 25/12, vẫn diễn ra ở Phòng 502 nhé.', 'giờ mới'])
-  expect(all({ previousStartAt: '2026-12-24T11:30:00Z', lastChange: { startAt: true, endAt: true, place: true } })).toEqual(['Đã đổi sang thứ Sáu 25/12', 'Workshop Git đổi sang 19:00 thứ Sáu 25/12 và chuyển sang Phòng 502 nhé.', 'giờ và chỗ mới'])
+  expect(all({ lastChange: { ...none, startAt: true, endAt: true } })).toEqual(['Đã đổi sang 19:00', 'Workshop Git đổi sang 19:00 thứ Sáu 25/12, vẫn diễn ra ở Phòng 502 nhé.', 'giờ mới'])
+  expect(all({ previousStartAt: '2026-12-24T11:30:00Z', lastChange: { ...none, startAt: true, endAt: true, place: true } })).toEqual(['Đã đổi sang thứ Sáu 25/12', 'Workshop Git đổi sang 19:00 thứ Sáu 25/12 và chuyển sang Phòng 502 nhé.', 'giờ và chỗ mới'])
   // Chỉ đổi giờ kết thúc
   expect(all({ previousStartAt: null, lastChange: { ...none, endAt: true } })).toEqual(['Đã đổi giờ kết thúc', 'Workshop Git đổi giờ kết thúc sang 21:00, vẫn bắt đầu lúc 19:00 thứ Sáu 25/12 ở Phòng 502 nhé.', 'giờ kết thúc mới'])
   expect(all({ lastChange: { ...none, endAt: true, place: true } })).toEqual(['Đã đổi giờ kết thúc và địa điểm', 'Workshop Git đổi giờ kết thúc sang 21:00 và chuyển sang Phòng 502, vẫn bắt đầu lúc 19:00 thứ Sáu 25/12 nhé.', 'giờ kết thúc và chỗ mới'])
@@ -70,6 +70,9 @@ it('tin báo nói đúng việc vừa đổi, đủ giờ và chỗ hiện tại
   expect(all({ previousStartAt: null, lastChange: null })[0]).toBe('Đã đổi địa điểm')
   expect(all({ location: null, onlineUrl: 'https://a.test', lastChange: { ...none, place: true } })[1]).toBe('Workshop Git thứ Sáu 25/12 lúc 19:00 chuyển sang online nhé.')
   expect(all({ qualifierStartAt: '2026-12-10T01:00:00Z', lastChange: { ...none, startAt: true } })[1]).toContain('Chung kết Workshop Git đổi sang')
+  // Có phòng mà chỉ đổi link họp; cuộc thi chỉ đổi giờ sơ loại
+  expect(all({ onlineUrl: 'https://a.test', lastChange: { ...none, link: true } })).toEqual(['Đã đổi link họp', 'Workshop Git thứ Sáu 25/12 lúc 19:00 có link họp mới nhé.', 'link họp mới'])
+  expect(all({ qualifierStartAt: '2026-12-10T01:00:00Z', lastChange: { ...none, qualifier: true } })).toEqual(['Đã đổi giờ sơ loại', 'Sơ loại Workshop Git diễn ra lúc 08:00 thứ Năm 10/12 nhé.', 'giờ sơ loại mới'])
   expect(changeNews({ ...event, status: 'CANCELLED' })).toBe('là buổi này đã hủy')
 })
 

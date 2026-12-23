@@ -920,11 +920,11 @@ describe('đổi giờ hoặc địa điểm', () => {
     expect((await post('manager', `/admin/events/${event.id}/notices/${guestId}`, { noticeAt })).statusCode).toBe(200)
     expect((await get('manager', `/admin/events/${event.id}`)).json().pendingNotices).toBe(0)
 
-    expect((await get('manager', `/admin/events/${event.id}`)).json().lastChange).toEqual({ startAt: true, endAt: true, place: false })
+    expect((await get('manager', `/admin/events/${event.id}`)).json().lastChange).toEqual({ startAt: true, endAt: true, place: false, link: false, qualifier: false })
 
     // Đổi phòng: báo lại từ đầu, giờ cũ không đổi.
     const room = await patchReq('manager', `/admin/events/${event.id}`, { location: 'Phòng 402' })
-    expect(room.json().lastChange).toEqual({ startAt: false, endAt: false, place: true })
+    expect(room.json().lastChange).toEqual({ startAt: false, endAt: false, place: true, link: false, qualifier: false })
     expect(room.json().previousStartAt).toBe(event.startAt.toISOString())
     expect((await get('manager', `/admin/events/${event.id}`)).json().pendingNotices).toBe(1)
   })
@@ -952,12 +952,39 @@ describe('đổi giờ hoặc địa điểm', () => {
     expect(mail?.text).toContain('/lookup')
     expect((await EMAIL_TEMPLATES.EVENT_RESCHEDULED(member))?.text).toContain(`/portal/events/${event.id}`)
 
+    // Đổi tiếp khi thư trước chưa đi: không thêm thư, thư đang chờ kể gộp cả hai lần.
     await patchReq('manager', url, { location: 'Phòng 402' })
+    expect(await mails()).toHaveLength(2)
+    expect((await EMAIL_TEMPLATES.EVENT_RESCHEDULED(guest))?.text).toContain('trễ hơn 30 phút và chuyển sang Phòng 402')
+
+    // Thư trước đã đi thì lần sau chỉ kể chuyện mới.
+    const markSent = () => db.notificationDelivery.updateMany({ where: { refId: { in: [guest, member] } }, data: { status: 'SENT', lockedAt: new Date(Date.now() + 2_000) } })
+    await markSent()
+    await patchReq('manager', url, { onlineUrl: 'https://meet.example.com/moi' })
     expect(await mails()).toHaveLength(4)
-    expect((await EMAIL_TEMPLATES.EVENT_RESCHEDULED(guest))?.subject).toBe(`[APC] Đổi địa điểm: ${event.title} sang Phòng 402`)
+    expect((await EMAIL_TEMPLATES.EVENT_RESCHEDULED(guest))?.subject).toBe(`[APC] Đổi link họp: ${event.title}`)
 
     expect((await post('manager', `${url}/postpone`, {})).statusCode).toBe(200)
     expect(await EMAIL_TEMPLATES.EVENT_RESCHEDULED(guest)).toBeNull()
+    // Còn hoãn mà chỉ đổi giờ kết thúc thì chưa có lịch mới để báo.
+    await markSent()
+    const later = await patchReq('manager', url, { endAt: new Date(event.endAt.getTime() + HOUR_MS).toISOString() })
+    expect(later.json().postponedAt).not.toBeNull()
+    expect(await mails()).toHaveLength(4)
+  })
+
+  it('cuộc thi chỉ đổi giờ sơ loại: thí sinh vẫn được báo giờ mới, chung kết giữ nguyên', async () => {
+    const contest = await createEventFixture({ departmentId: deptA, audience: 'PUBLIC', startAt: inHours(240) })
+    await db.event.update({ where: { id: contest.id }, data: { eventType: 'Cuộc thi', qualifierStartAt: inHours(120), qualifierEndAt: inHours(122), registrationClosesAt: inHours(100) } })
+    const email = `so-loai-${randomUUID().slice(0, 6)}@test.local`
+    await createGuestRegistration(contest.id, email)
+    const qualifierStartAt = inHours(144)
+    const response = await patchReq('manager', `/admin/events/${contest.id}`, { qualifierStartAt: qualifierStartAt.toISOString(), qualifierEndAt: inHours(146).toISOString() })
+    expect(response.json()).toMatchObject({ previousStartAt: null, lastChange: { startAt: false, endAt: false, place: false, link: false, qualifier: true } })
+    const [mail] = await db.notificationDelivery.findMany({ where: { type: 'EVENT_RESCHEDULED', recipient: email } })
+    const text = (await EMAIL_TEMPLATES.EVENT_RESCHEDULED(mail!.refId))?.text
+    expect(text).toContain(`Vòng sơ loại diễn ra ${formatVnTime(qualifierStartAt)}`)
+    expect(text).toContain('chung kết')
   })
 
   it('hạn nhận riêng dời theo số ngày: hoãn quá hạn rồi đặt ngày mới thì khách giữ chỗ và hủy được', async () => {

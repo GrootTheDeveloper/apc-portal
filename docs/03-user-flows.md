@@ -624,7 +624,7 @@ flowchart TD
 - Quản lý ban soạn sự kiện toàn câu lạc bộ hoặc công khai: chọn Gửi duyệt, sự kiện vẫn là Bản nháp cho tới khi `BOARD` công bố.
 - Lặp nhiều ngày: tạo mỗi ngày một Bản nháp trong cùng chuỗi; bấm lại không tạo trùng ngày.
 - Giấy tờ với trường chưa duyệt mà công bố: hệ thống hỏi lại một lần, không chặn.
-- Đổi giờ hoặc địa điểm của sự kiện đã công bố: hệ thống giữ giờ cũ để hiển thị, đưa email báo lịch mới cho người đang giữ chỗ vào hàng đợi và liệt kê khách chưa được báo để nhắn Zalo. Hạn nhận đăng ký dời theo số ngày nếu người sửa không tự đặt; không đổi về giờ đã qua được.
+- Đổi giờ, địa điểm, link họp hoặc giờ sơ loại của sự kiện đã công bố: hệ thống giữ giờ cũ để hiển thị, đưa email báo lịch mới cho người đang giữ chỗ vào hàng đợi và liệt kê khách chưa được báo để nhắn Zalo. Đổi nhiều lần trước khi thư đi thì mỗi người chỉ nhận một thư kể gộp; sự kiện còn hoãn thì chưa gửi. Hạn nhận đăng ký dời theo số ngày nếu người sửa không tự đặt; không đổi về giờ đã qua được.
 - Hoãn: chỉ từ Đã công bố. Sự kiện giữ trạng thái Đã công bố kèm dấu Đang hoãn, không tự chuyển Đã kết thúc và không nhận đăng ký mới; đặt giờ mới, đổi địa điểm hoặc xác nhận giữ lịch cũ thì hết hoãn.
 - Hủy sự kiện: yêu cầu lý do, giữ đăng ký và hiển thị trạng thái Đã hủy.
 - Lấy lại sự kiện đã hủy trong 30 ngày: sự kiện về Bản nháp. Hệ thống không tự báo cho người đã giữ chỗ, và hộp xác nhận nói rõ điều này. Quá 30 ngày thì không còn nút Lấy lại, API trả 409, dữ liệu vẫn được giữ.

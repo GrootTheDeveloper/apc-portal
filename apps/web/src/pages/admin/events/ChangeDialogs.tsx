@@ -155,7 +155,7 @@ export function RescheduleDialog({ event, onClose, onDone, onReload }: DialogPro
               <Icon name="confirmation_number" className="text-[23px] text-[#8A5B00]" />
               <span>
                 {event.registeredCount} vé đã giữ sẽ tự cập nhật giờ mới. Sau khi lưu, tụi mình gửi email báo mọi người, rồi bạn nhắn thêm qua Zalo ở bước tiếp theo nhé.
-                {contest && ' Nếu chỉ đổi sơ loại hoặc hạn đăng ký thì bạn tự nhắn các thí sinh giúp nhé.'}
+                {contest && ' Nếu chỉ đổi hạn đăng ký thì bạn tự nhắn các thí sinh giúp nhé.'}
               </span>
             </p>
           )}

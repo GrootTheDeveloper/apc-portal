@@ -143,9 +143,10 @@ async function deliver(delivery: ClaimedDelivery, mailer: Mailer, log: FastifyBa
     const { subject, text, html } = email
     // Message-ID cố định theo id dòng: gửi lại sau khi kẹt vẫn là cùng một thư.
     const info = await mailer.send({ subject, text, html, to: delivery.recipient, ...(replyTo ? { replyTo } : {}), messageId: `<${delivery.id}@apc-portal>` })
+    // Giữ `lockedAt`, tức lúc soạn thư, để thư báo lịch sau biết bạn ấy đã được kể tới đâu.
     await db.notificationDelivery.updateMany({
       where: { id: delivery.id },
-      data: { status: 'SENT', messageId: cleanMessageId(info.messageId), lastError: null, lockedAt: null },
+      data: { status: 'SENT', messageId: cleanMessageId(info.messageId), lastError: null },
     })
   } catch (error) {
     const reason = describeError(error)

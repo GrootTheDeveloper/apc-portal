@@ -1,21 +1,45 @@
 import { db } from '../../db/client.js'
-import { formatVnDay, formatVnTime, vnDay } from '../../lib/vnTime.js'
+import { formatVnTime, vnDay } from '../../lib/vnTime.js'
 import { AUDIT_ACTIONS } from '../audit/service.js'
+import { vnMoment } from '../email/messages.js'
 
-export type ScheduleChange = { startAt: boolean; endAt: boolean; place: boolean }
+/** Lịch đổi những gì. `link`: phòng giữ nguyên, chỉ link họp online đổi. `qualifier`: giờ sơ loại của cuộc thi. */
+export type ScheduleChange = { startAt: boolean; endAt: boolean; place: boolean; link: boolean; qualifier: boolean }
 
-/** Lần đổi lịch gần nhất đổi những gì, để tin nhắn nói đúng việc; đọc lại từ nhật ký của chính lần đó. */
-export async function lastChange(eventId: string): Promise<ScheduleChange | null> {
-  const row = await db.auditLog.findFirst({
-    where: { targetType: 'EVENT', targetId: eventId, action: AUDIT_ACTIONS.EVENT_RESCHEDULE, result: 'SUCCESS' },
+type Metadata = { startAt?: string; previousStartAt?: string; endAt?: string; previousEndAt?: string; placeChanged?: boolean; linkChanged?: boolean; qualifierChanged?: boolean }
+
+/**
+ * Lịch đã đổi những gì kể từ `since`, gộp mọi lần đổi; đọc lại từ nhật ký của chính các lần đó. Không có `since` thì chỉ xét lần
+ * gần nhất. `previousStartAt` là giờ trước lần đổi đầu tiên được xét.
+ */
+export async function scheduleChange(eventId: string, since?: Date): Promise<(ScheduleChange & { previousStartAt: Date | null }) | null> {
+  const rows = await db.auditLog.findMany({
+    where: { targetType: 'EVENT', targetId: eventId, action: AUDIT_ACTIONS.EVENT_RESCHEDULE, result: 'SUCCESS', ...(since ? { createdAt: { gt: since } } : {}) },
     orderBy: { createdAt: 'desc' },
+    ...(since ? {} : { take: 1 }),
     select: { metadata: true },
   })
-  const change = row?.metadata as { startAt?: string; previousStartAt?: string; endAt?: string; previousEndAt?: string; placeChanged?: boolean } | null | undefined
-  return change ? { startAt: change.startAt !== change.previousStartAt, endAt: change.endAt !== change.previousEndAt, place: change.placeChanged === true } : null
+  const changes = rows.map(({ metadata }) => (metadata ?? {}) as Metadata)
+  const [last, first] = [changes[0], changes.at(-1)]
+  if (!last || !first) return null
+  const any = (key: 'placeChanged' | 'linkChanged' | 'qualifierChanged') => changes.some((change) => change[key] === true)
+  return {
+    startAt: last.startAt !== first.previousStartAt,
+    endAt: last.endAt !== first.previousEndAt,
+    place: any('placeChanged'),
+    link: any('linkChanged'),
+    qualifier: any('qualifierChanged'),
+    previousStartAt: first.previousStartAt ? new Date(first.previousStartAt) : null,
+  }
 }
 
-type Schedule = { title: string; startAt: Date; endAt: Date; previousStartAt: Date | null; qualifierStartAt: Date | null; location: string | null; onlineUrl: string | null }
+type Schedule = {
+  title: string; startAt: Date; endAt: Date; location: string | null; onlineUrl: string | null
+  qualifierStartAt: Date | null; qualifierEndAt: Date | null
+}
+
+/** "18:00 đến 20:00 thứ Sáu 08/01"; qua ngày khác thì ghi đủ cả hai ngày. */
+export const timeRange = (startAt: Date, endAt: Date) => (vnDay(startAt) === vnDay(endAt) ? `${formatVnTime(startAt)} đến ${vnMoment(endAt)}` : `${vnMoment(startAt)} đến ${vnMoment(endAt)}`)
 
 /** "30 phút", "1 giờ", "1 giờ 30 phút". */
 function duration(ms: number) {
@@ -24,28 +48,29 @@ function duration(ms: number) {
 }
 
 /** Lời kể lần đổi lịch: `headline` cho tiêu đề thư, `news` là câu đầu của thư (chưa có dấu chấm). */
-export function changeWords(event: Schedule, change: ScheduleChange) {
-  const { title, startAt, endAt, previousStartAt } = event
+export function changeWords(event: Schedule, change: ScheduleChange & { previousStartAt: Date | null }) {
+  const { title, startAt, endAt, onlineUrl, qualifierStartAt, qualifierEndAt } = event
+  const { previousStartAt } = change
   // Cuộc thi có hai vòng thì giờ của buổi là giờ chung kết.
-  const who = event.qualifierStartAt ? 'Vòng chung kết' : 'Buổi này'
-  const start = `${formatVnTime(startAt)} ${formatVnDay(startAt)}`
+  const who = qualifierStartAt ? 'Vòng chung kết' : 'Buổi này'
+  const start = vnMoment(startAt)
   const room = event.location?.trim()
-  const same = room ? `, vẫn ở ${room}` : event.onlineUrl ? ', vẫn họp online' : ''
-  const moved = room ? ` và chuyển sang ${room}` : event.onlineUrl ? ' và họp online ở link mới' : ' và sẽ báo chỗ mới sau'
-  const place = change.place ? moved : same
+  const newPlace = room ? `chuyển sang ${room}` : onlineUrl ? 'họp online ở link mới' : 'sẽ báo chỗ mới sau'
+  const place = change.place ? ` và ${newPlace}` : room ? `, vẫn ở ${room}` : onlineUrl ? ', vẫn họp online' : ''
+  const qualifier = !change.qualifier ? '' : qualifierStartAt && qualifierEndAt ? `Vòng sơ loại diễn ra ${timeRange(qualifierStartAt, qualifierEndAt)}` : 'Cuộc thi không còn vòng sơ loại'
+  const told = (headline: string, news: string) => ({ headline, news: qualifier ? `${news}. ${qualifier}` : news })
 
   if (change.startAt && previousStartAt && vnDay(previousStartAt) === vnDay(startAt)) {
     const shift = startAt.getTime() - previousStartAt.getTime()
-    return { headline: `Đổi giờ: ${title} sang ${formatVnTime(startAt)}`, news: `${who} sẽ bắt đầu ${shift > 0 ? 'trễ' : 'sớm'} hơn ${duration(shift)}${place}` }
+    return told(`Đổi giờ: ${title} sang ${formatVnTime(startAt)}`, `${who} sẽ bắt đầu ${shift > 0 ? 'trễ' : 'sớm'} hơn ${duration(shift)}${place}`)
   }
-  if (change.startAt) return { headline: `Đổi ngày: ${title} sang ${start}`, news: `${who} sẽ dời sang ${start}${place}` }
+  if (change.startAt) return told(`Đổi ngày: ${title} sang ${start}`, `${who} sẽ dời sang ${start}${place}`)
   if (change.endAt) {
-    const end = vnDay(endAt) === vnDay(startAt) ? formatVnTime(endAt) : `${formatVnTime(endAt)} ${formatVnDay(endAt)}`
-    return { headline: `Đổi giờ kết thúc: ${title} tới ${end}`, news: `${who} vẫn bắt đầu lúc ${start}, kết thúc lúc ${end}${place}` }
+    const end = vnDay(endAt) === vnDay(startAt) ? formatVnTime(endAt) : vnMoment(endAt)
+    return told(`Đổi giờ kết thúc: ${title} tới ${end}`, `${who} vẫn bắt đầu lúc ${start}, kết thúc lúc ${end}${place}`)
   }
-  if (change.place) {
-    const at = room ? `chuyển sang ${room}` : event.onlineUrl ? 'họp online ở link mới' : 'đổi chỗ, tụi mình sẽ báo bạn sau'
-    return { headline: room ? `Đổi địa điểm: ${title} sang ${room}` : `Đổi địa điểm: ${title}`, news: `${who} vẫn bắt đầu lúc ${start}, ${at}` }
-  }
+  if (change.place) return told(room ? `Đổi địa điểm: ${title} sang ${room}` : `Đổi địa điểm: ${title}`, `${who} vẫn bắt đầu lúc ${start}, ${newPlace}`)
+  if (qualifier) return { headline: `Đổi giờ sơ loại: ${title}`, news: qualifier }
+  if (change.link) return { headline: `Đổi link họp: ${title}`, news: `${who} vẫn bắt đầu lúc ${start}${place}, ${onlineUrl ? 'link họp online đã đổi' : 'không còn họp online'}` }
   return { headline: `${title} vẫn diễn ra`, news: `${who} vẫn diễn ra như lịch cũ, lúc ${start}${room ? ` ở ${room}` : ''}` }
 }
