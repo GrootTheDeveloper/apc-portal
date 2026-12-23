@@ -7,6 +7,7 @@ import { buttonClass } from '../../../../components/buttonClass'
 import { ConfirmDialog } from '../../../../components/ConfirmDialog'
 import { Icon } from '../../../../components/Icon'
 import { MascotState } from '../../../../components/MascotState'
+import { PortalBack } from '../../../../components/PortalBack'
 import { PageTitle } from '../../../../components/Seo'
 import { StickyAction } from '../../../../components/StickyAction'
 import { WithSite } from '../../../../components/WithSite'
@@ -58,10 +59,7 @@ function EventPage({ eventId }: { eventId: string }) {
   const view = event && sessionView(event, now)
   return (
     <main>
-      <Link data-back to={view?.state === 'past' ? '/portal/events?tab=past' : '/portal/events'} className="mb-1 inline-flex min-h-11 items-center gap-1.5 font-extrabold text-apc-blue hover:underline">
-        <Icon name="arrow_back" className="text-[20px]" />
-        Sự kiện
-      </Link>
+      <PortalBack to={view?.state === 'past' ? '/portal/events?tab=past' : '/portal/events'}>Sự kiện</PortalBack>
       {error?.status === 404 ? (
         <>
           <PageTitle title="Không tìm thấy buổi này" />

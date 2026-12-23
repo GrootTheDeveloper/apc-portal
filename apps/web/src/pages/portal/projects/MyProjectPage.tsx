@@ -1,7 +1,7 @@
 import { Link, useParams } from 'react-router-dom'
 
 import { AsyncState } from '../../../components/AsyncState'
-import { Icon } from '../../../components/Icon'
+import { PortalBack } from '../../../components/PortalBack'
 import { type ProjectLog, ProjectLogBox } from '../../../components/ProjectLogBox'
 import { PageTitle } from '../../../components/Seo'
 import { useApi } from '../../../hooks/useApi'
@@ -25,10 +25,7 @@ export function MyProjectPage() {
   const { data: project, loading, error, reload } = useApi<MyProject>(id ? `/portal/projects/${id}` : null)
   return (
     <main className="max-lg:max-w-[806px]">
-      <Link data-back to="/portal/profile" className="mb-1 inline-flex min-h-11 items-center gap-1.5 font-extrabold text-apc-blue hover:underline">
-        <Icon name="arrow_back" className="text-[20px]" />
-        Hồ sơ của tôi
-      </Link>
+      <PortalBack to="/portal/profile">Hồ sơ của tôi</PortalBack>
       <AsyncState loading={loading} error={error} empty={false} onRetry={reload}>
         {project && (
           <>

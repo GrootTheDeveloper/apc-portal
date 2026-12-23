@@ -1,8 +1,7 @@
-import { Link } from 'react-router-dom'
-
 import { AsyncState } from '../../../components/AsyncState'
 import { Button } from '../../../components/Button'
 import { Icon } from '../../../components/Icon'
+import { PortalBack } from '../../../components/PortalBack'
 import { useApi } from '../../../hooks/useApi'
 import { useAuth } from '../../../hooks/useAuth'
 import { usePrint } from '../../../hooks/usePrint'
@@ -23,10 +22,7 @@ export function SummaryPage() {
   const ready = !!profile.data && !!journey.data
   return (
     <main className="mx-auto max-w-[800px]">
-      <Link data-back to="/portal/journey?tab=certificates" className="mb-1 inline-flex min-h-11 items-center gap-1.5 font-extrabold text-apc-blue hover:underline">
-        <Icon name="arrow_back" className="text-[20px]" />
-        Giấy của bạn
-      </Link>
+      <PortalBack to="/portal/journey?tab=certificates">Giấy của bạn</PortalBack>
       <AsyncState
         loading={profile.loading || journey.loading}
         error={profile.error ?? journey.error}

@@ -1,7 +1,7 @@
-import { Link, useParams } from 'react-router-dom'
+import { useParams } from 'react-router-dom'
 
 import { AsyncState } from '../../../components/AsyncState'
-import { Icon } from '../../../components/Icon'
+import { PortalBack } from '../../../components/PortalBack'
 import { PageTitle } from '../../../components/Seo'
 import { useApi } from '../../../hooks/useApi'
 import { type PaperData, paperTitle } from '../../certificates/paper'
@@ -12,10 +12,7 @@ export function PortalCertificatePage() {
   const { id = '' } = useParams()
   const { data, loading, error, reload } = useApi<PaperData>(`/portal/certificates/${encodeURIComponent(id)}`)
   const back = (
-    <Link data-back to="/portal/journey?tab=certificates" className="inline-flex min-h-11 items-center gap-1.5 font-extrabold text-apc-blue hover:underline">
-      <Icon name="arrow_back" className="text-[20px]" />
-      Giấy của bạn
-    </Link>
+    <PortalBack to="/portal/journey?tab=certificates">Giấy của bạn</PortalBack>
   )
   return (
     <main className="mx-auto max-w-[1000px]">

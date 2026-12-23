@@ -4,6 +4,7 @@ import { Link, useSearchParams } from 'react-router-dom'
 import { AsyncState } from '../../../components/AsyncState'
 import { Icon } from '../../../components/Icon'
 import { PersonAvatar } from '../../../components/PersonAvatar'
+import { PortalBack } from '../../../components/PortalBack'
 import { Seo } from '../../../components/Seo'
 import { RefreshContext, useApi } from '../../../hooks/useApi'
 import { useAuth } from '../../../hooks/useAuth'
@@ -183,10 +184,7 @@ function SinglePost({ id }: { id: string }) {
   return (
     <div className="max-w-[760px]">
       <h1 className="sr-only">Bài viết</h1>
-      <Link data-back to="/portal/feed" className="mb-1.5 inline-flex min-h-11 items-center gap-1.5 font-extrabold text-apc-blue">
-        <Icon name="arrow_back" className="text-[20px]" />
-        Bảng tin
-      </Link>
+      <PortalBack to="/portal/feed">Bảng tin</PortalBack>
       <AsyncState
         loading={post.loading}
         error={post.error}

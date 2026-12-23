@@ -29,7 +29,7 @@ test('quay lại bằng nút Lùi hay mũi tên trên trang đều về đúng c
   await page.goto('/portal/members?more=1&skill=Figma')
   const person = page.getByRole('link', { name: 'Bạn 12' })
   await expect(person).toBeVisible()
-  for (const back of [() => page.goBack(), () => page.getByRole('main').getByRole('link', { name: 'Cả CLB' }).tap()]) {
+  for (const back of [() => page.goBack(), () => page.getByRole('banner').getByRole('link', { name: 'Cả CLB' }).tap()]) {
     await scrollTo(page, 640)
     await person.tap()
     await expect(page).toHaveURL(/\/ban-12$/)
@@ -49,12 +49,12 @@ test('quay lại bằng nút Lùi hay mũi tên trên trang đều về đúng c
   })
   await page.goto('/portal/privacy')
   await expect(page.getByRole('switch').first()).toBeVisible()
-  await scrollTo(page, 150)
+  await scrollTo(page, 100)
   await page.getByRole('navigation', { name: 'Menu dưới' }).getByRole('link', { name: 'Tôi' }).tap()
   await expect(page).toHaveURL(/\/portal\/me$/)
   await page.goBack()
   await expect(page.getByRole('switch').first()).toBeVisible()
-  await expect.poll(() => scrollY(page)).toBe(150)
+  await expect.poll(() => scrollY(page)).toBe(100)
 })
 
 test('đang mở tấm trượt thì nút Lùi chỉ đóng tấm, Lùi lần nữa mới rời trang', async ({ page }) => {

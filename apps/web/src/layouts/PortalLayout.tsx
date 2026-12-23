@@ -4,6 +4,7 @@ import { Link, Outlet, useLocation } from 'react-router-dom'
 import { AreaSwitch } from '../components/AreaSwitch'
 import { Icon } from '../components/Icon'
 import { PersonAvatar } from '../components/PersonAvatar'
+import { PortalBack } from '../components/PortalBack'
 import { useAuth } from '../hooks/useAuth'
 import { portalHome } from '../lib/auth'
 import { isPortalLinkActive, isUnder, PORTAL_BOTTOM, portalTabs, PROFILE_EDIT } from '../lib/menu'
@@ -24,7 +25,6 @@ export function PortalLayout() {
   const alumni = user?.alumni === true
   const notices = useLoadNotices(!alumni)
   const onMe = pathname === '/portal/me' || pathname === '/portal/alumni'
-  const onProfile = pathname === '/portal/profile'
   // Đang điền form dài: điện thoại nhường cả màn cho form, trang tự có nút quay lại và nút lưu dính đáy.
   const focused = pathname === PROFILE_EDIT
   // Trang riêng của mình: không thuộc ba mục đầu của thanh dưới, cũng không phải thông báo (vào từ chuông).
@@ -43,7 +43,9 @@ export function PortalLayout() {
         </a>
         <header className={`sticky top-0 z-20 bg-paper max-sm:h-[var(--portal-header)] ${focused ? 'max-lg:hidden' : ''}`}>
           <div className="mx-auto flex max-w-[1520px] items-center gap-3 px-4 py-2 lg:box-content lg:px-8 lg:pb-3 lg:pt-5 2xl:px-10">
-            <Link to={portalHome(user)} className="flex min-h-11 min-w-11 shrink-0 items-center lg:-mr-2.5" aria-label={alumni ? 'Về trang của bạn' : 'Về Bảng tin'}>
+            {/* PortalBack đặt đường quay lại của trang con vào đây trên điện thoại, logo nhường chỗ. */}
+            <div id="portal-back" className="flex min-w-0 empty:hidden" />
+            <Link to={portalHome(user)} className="portal-logo flex min-h-11 min-w-11 shrink-0 items-center lg:-mr-2.5" aria-label={alumni ? 'Về trang của bạn' : 'Về Bảng tin'}>
               <span className="mark-stack block w-7 lg:w-8">
                 {['red', 'gold', 'blue'].map((color) => (
                   <img key={color} src={`/assets/home/mark/mark-${color}.png`} alt="" />
@@ -77,16 +79,9 @@ export function PortalLayout() {
             </div>
           </div>
         </header>
-        <div id="area-content" tabIndex={-1} className={`mx-auto max-w-[1520px] px-4 pb-24 pt-1.5 outline-none lg:box-content lg:px-8 lg:pb-10 2xl:px-10 ${onProfile ? 'max-sm:relative' : ''}`}>
+        <div id="area-content" tabIndex={-1} className="mx-auto max-w-[1520px] px-4 pb-24 pt-1.5 outline-none lg:box-content lg:px-8 lg:pb-10 2xl:px-10">
           {mine && !onMe && !focused && !ownBack && (
-            <Link
-              data-back
-              to="/portal/me"
-              className={`mb-1 inline-flex items-center gap-1.5 font-extrabold text-apc-blue lg:hidden ${onProfile ? 'max-sm:absolute max-sm:left-2 max-sm:top-2 max-sm:z-10 max-sm:size-[44px] max-sm:justify-center max-sm:rounded-full max-sm:bg-paper sm:min-h-11' : 'min-h-11'}`}
-            >
-              <Icon name="arrow_back" className="text-[20px]" />
-              <span className={onProfile ? 'max-sm:sr-only' : ''}>Tôi</span>
-            </Link>
+            <PortalBack to="/portal/me" className="lg:hidden">Tôi</PortalBack>
           )}
           <MyProfileReloadContext.Provider value={reload}>
             <Outlet />

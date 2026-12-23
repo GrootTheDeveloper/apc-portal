@@ -1,7 +1,7 @@
 import { Link } from 'react-router-dom'
 
 import { AsyncState } from '../../../components/AsyncState'
-import { Icon } from '../../../components/Icon'
+import { PortalBack } from '../../../components/PortalBack'
 import { Seo } from '../../../components/Seo'
 import { MarkAllRead, NoticeList } from '../../../layouts/NoticeList'
 import { useNotices } from '../../../layouts/notices'
@@ -12,10 +12,7 @@ export function NotificationsPage() {
   return (
     <main className="mx-auto max-w-[640px] lg:grid lg:max-w-none lg:grid-cols-[320px_minmax(0,1fr)] lg:grid-rows-[auto_1fr] lg:gap-x-12 lg:pt-2">
       <Seo title="Thông báo — APC Portal" robots="noindex, nofollow" path="/portal/notifications" />
-      <Link data-back to="/portal/feed" className="mb-1 inline-flex min-h-11 items-center gap-1.5 font-extrabold text-apc-blue hover:underline lg:hidden">
-        <Icon name="arrow_back" className="text-[20px]" />
-        Bảng tin
-      </Link>
+      <PortalBack to="/portal/feed" className="lg:hidden">Bảng tin</PortalBack>
       <div className="flex flex-wrap items-center justify-between gap-x-3 lg:block">
         <h1 className="font-display text-[31px] font-extrabold leading-[1.05] lg:mb-2 lg:text-[44px]">Thông báo</h1>
         <div className="max-lg:w-full">

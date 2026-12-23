@@ -7,6 +7,7 @@ import { buttonClass, pillClass } from '../../../../components/buttonClass'
 import { FieldError } from '../../../../components/FieldError'
 import { inputClass } from '../../../../components/formClass'
 import { Icon } from '../../../../components/Icon'
+import { PortalBack } from '../../../../components/PortalBack'
 import { useApi } from '../../../../hooks/useApi'
 import { useFormErrors } from '../../../../hooks/useFormErrors'
 import { useToast } from '../../../../hooks/useToast'
@@ -29,10 +30,7 @@ export function AppealPage() {
   const { data, error, loading, reload } = useApi<MyAttendance>(`/portal/events/${id}/my-attendance`)
   return (
     <main className="mx-auto max-w-[520px]">
-      <Link data-back to="/portal/journey" className="mb-1 inline-flex min-h-11 items-center gap-1.5 font-extrabold text-apc-blue">
-        <Icon name="arrow_back" className="text-[20px]" />
-        Buổi đã tham gia
-      </Link>
+      <PortalBack to="/portal/journey">Buổi đã tham gia</PortalBack>
       <AsyncState loading={loading} error={error} empty={false} onRetry={reload}>
         {data && <Content key={data.appeal?.state ?? 'none'} mine={data} onChanged={reload} />}
       </AsyncState>

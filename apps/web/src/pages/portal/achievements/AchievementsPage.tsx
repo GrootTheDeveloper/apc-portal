@@ -6,6 +6,7 @@ import { Button } from '../../../components/Button'
 import { buttonClass } from '../../../components/buttonClass'
 import { ConfirmDialog } from '../../../components/ConfirmDialog'
 import { Icon } from '../../../components/Icon'
+import { PortalBack } from '../../../components/PortalBack'
 import { Switch } from '../../../components/Switch'
 import { useApi } from '../../../hooks/useApi'
 import { api, ApiError } from '../../../lib/api'
@@ -27,10 +28,7 @@ export function AchievementsPage() {
 
   return (
     <main>
-      <Link data-back to="/portal/profile" className="inline-flex min-h-11 items-center gap-1.5 font-extrabold text-apc-blue">
-        <Icon name="arrow_back" className="text-[20px]" />
-        Hồ sơ của tôi
-      </Link>
+      <PortalBack to="/portal/profile">Hồ sơ của tôi</PortalBack>
       <div className="flex flex-wrap items-center justify-between gap-3">
         <h1 className="font-display text-[42px] font-extrabold leading-[1.05] max-sm:text-[31px]">Thành tích của tôi</h1>
         {data && (

@@ -5,6 +5,7 @@ import { AsyncState } from '../../../../components/AsyncState'
 import { buttonClass } from '../../../../components/buttonClass'
 import { Icon } from '../../../../components/Icon'
 import { PersonAvatar } from '../../../../components/PersonAvatar'
+import { PortalBack } from '../../../../components/PortalBack'
 import { Seo } from '../../../../components/Seo'
 import { useApi } from '../../../../hooks/useApi'
 import { safeHttpUrl } from '../../../../lib/content'
@@ -25,18 +26,10 @@ export function MemberDirectoryDetailPage() {
 
   if (error?.status === 404) return <NotFound compact home="/portal/members" />
 
-  const overlay = member && !loading && !error
   return (
-    <main className="max-sm:relative max-sm:-mt-1.5">
+    <main className="max-sm:-mt-1.5">
       {/* Về lại danh bạ đúng bộ lọc lúc nãy. */}
-      <Link
-        data-back
-        to={`/portal/members${state?.search ? `?${state.search}` : ''}`}
-        className={`mb-1 inline-flex items-center gap-1.5 font-extrabold text-apc-blue ${overlay ? 'max-sm:absolute max-sm:-left-2 max-sm:top-2 max-sm:z-10 max-sm:size-[44px] max-sm:justify-center max-sm:rounded-full max-sm:bg-paper sm:min-h-11' : 'min-h-11'}`}
-      >
-        <Icon name="arrow_back" className="text-[21px]" />
-        <span className={overlay ? 'max-sm:sr-only' : ''}>Cả CLB</span>
-      </Link>
+      <PortalBack to={`/portal/members${state?.search ? `?${state.search}` : ''}`}>Cả CLB</PortalBack>
       <AsyncState loading={loading} error={error} empty={!member} onRetry={reload}>
         {member && <Profile member={member} />}
       </AsyncState>
