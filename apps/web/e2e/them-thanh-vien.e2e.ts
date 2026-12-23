@@ -89,9 +89,10 @@ test('nhiều bạn: dán từ Excel, sửa ngay trong bảng, nhập rồi tả
   // Tệp CSV có một dòng đã có trong CLB: bỏ dòng đó đi.
   await page.goto('/admin/members/new')
   await modal.getByRole('button', { name: 'Nhiều bạn từ Excel' }).click()
-  const csv = `Họ và tên;MSSV;Lớp;Email;Ban\nTô Gia Huy;N1${tag};SE26C;n1.${tag}@example.com;Ban A\nHứa Bảo Châu;N3${tag};SE26A;n3.${tag}@example.com;Ban A\n`
+  const csv = `Họ và tên;MSSV;Lớp;Email;Ban;Facebook\nTô Gia Huy;N1${tag};SE26C;n1.${tag}@example.com;Ban A;\nHứa Bảo Châu;N3${tag};SE26A;n3.${tag}@example.com;Ban A;fb.com/chau\n`
   await modal.getByLabel('Chọn tệp CSV').setInputFiles({ name: 'thanh-vien-moi.csv', mimeType: 'text/csv', buffer: Buffer.from(csv) })
   await expect(modal.getByText('MSSV này đã có trong CLB.')).toBeVisible()
+  await expect(modal.getByText('Tụi mình chưa nhận ra cột Facebook')).toBeVisible()
   await modal.getByRole('button', { name: 'Bỏ dòng 1' }).click()
   await expect(modal.getByRole('button', { name: 'Nhập 1 bạn' })).toBeEnabled()
 })

@@ -10,7 +10,7 @@ import { api, ApiError } from '../../../../lib/api'
 import { type Line, type Row, type RowError, withFixes } from './importLines'
 import { ImportTable } from './ImportTable'
 
-type Table = { name: string; lines: Line[]; errors: RowError[] }
+type Table = { name: string; lines: Line[]; errors: RowError[]; /** cột có dữ liệu mà web không nhận ra tên */ ignored: string[] }
 
 const messageOf = (caught: unknown) => (caught instanceof ApiError ? caught.message : 'Tụi mình chưa làm được việc này. Bạn thử lại giúp nhé.')
 
@@ -33,9 +33,9 @@ export function ImportForm({ hidden, departments, modes, onDone }: Props) {
     setBusy('reading')
     setError('')
     try {
-      const { rows, errors } = await api<{ rows: Row[]; errors: RowError[] }>('/admin/members/import/validate', { body: { text } })
+      const { rows, errors, ignored } = await api<{ rows: Row[]; errors: RowError[]; ignored: string[] }>('/admin/members/import/validate', { body: { text } })
       if (current !== turn.current) return
-      setTable({ name, errors, lines: withFixes(rows.map((values, key) => ({ key, values, fix: [] })), errors) })
+      setTable({ name, errors, ignored, lines: withFixes(rows.map((values, key) => ({ key, values, fix: [] })), errors) })
     } catch (caught) {
       if (current === turn.current) setError(messageOf(caught))
     }
@@ -118,6 +118,11 @@ export function ImportForm({ hidden, departments, modes, onDone }: Props) {
         {table && (
           <>
             <TableCard name={table.name} note={`Đã đọc xong ${total} dòng`} disabled={busy === 'saving'} onChange={restart} />
+            {table.ignored.length > 0 && (
+              <p className="admin-note admin-note-gold !mb-0">
+                Tụi mình chưa nhận ra cột {table.ignored.join(', ')} nên không nhập phần đó. Nếu cần, bạn đổi tên cột theo tệp mẫu rồi thêm lại bảng nhé.
+              </p>
+            )}
             <div role="status" className="flex flex-wrap items-center gap-2 text-[14.5px]">
               {total > wrong && <span className="admin-badge admin-badge-blue">{total - wrong} dòng đã đúng</span>}
               {wrong > 0 && <span className="admin-badge admin-badge-red">{wrong} dòng cần sửa</span>}
