@@ -110,7 +110,7 @@ export async function searchPeople(rawInput: unknown) {
     guests: [...registrations.map((row) => ({ ref: row.id, email: row.guestEmail!.toLowerCase() })), ...applications.map((row) => ({ ref: row.id, email: row.applicantEmail.toLowerCase() }))],
   })
   const found = people.filter((person) => !samePerson(person, self) && (q || (!saidDifferent(self, person) && Object.values(sameSigns(self, person)).some(Boolean))))
-  return { items: found.slice(0, FOUND).map(summaryOf) }
+  return { items: found.slice(0, FOUND).map((person) => ({ ...summaryOf(person), same: sameSigns(self, person) })) }
 }
 
 /** Phần của một hồ sơ để đặt cạnh hồ sơ kia. */
