@@ -181,7 +181,7 @@ function Departments({ departments }: { departments: StyledDepartment[] }) {
             >
               <img
                 alt=""
-                loading="lazy"
+                loading={index === 0 ? 'eager' : 'lazy'}
                 src={`/assets/mascot/${department.look.image}.webp`}
                 width={department.look.width}
                 height={380}

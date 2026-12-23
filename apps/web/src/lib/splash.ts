@@ -1,8 +1,10 @@
 const LONGEST = 3000
 
+/** Phần nằm sau thanh dưới của điện thoại thì không tính. */
 const onScreen = (element: Element) => {
   const { top, bottom, width } = element.getBoundingClientRect()
-  return width > 0 && bottom > 0 && top < window.innerHeight
+  const bar = document.querySelector<HTMLElement>('[aria-label="Menu dưới"]')?.offsetHeight ?? 0
+  return width > 0 && bottom > 0 && top < window.innerHeight - bar
 }
 
 /** Trang đã đủ để xem: có nội dung, hết chỗ đang tải, phông và ảnh trong màn hình đầu đã về. */
