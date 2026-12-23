@@ -64,16 +64,10 @@ export function LoginPage() {
     <AuthScreen>
       <Seo title="Đăng nhập" path="/login" robots="noindex, nofollow" />
       <AsyncState loading={status === 'loading'} empty={false}>
-        <div className="mb-3 flex items-end justify-between">
-          <h1 className={`${authTitleClass} text-[36px]`}>
-            Mừng bạn
-            <br />
-            quay lại!
-          </h1>
-          <img src="/assets/mascot/song_vay_b.webp" alt="" width={134} height={156} />
-        </div>
+        <h1 className={`${authTitleClass} text-[34px]`}>Đăng nhập</h1>
+        <p className="mb-7 mt-1.5 text-muted">Dành cho thành viên CLB APC.</p>
 
-        <form className="flex flex-col gap-4" onSubmit={handleSubmit} {...errors.form} noValidate aria-busy={submitting}>
+        <form className="flex flex-col gap-[18px]" onSubmit={handleSubmit} {...errors.form} noValidate aria-busy={submitting}>
           {errors.expired}
           <div className="flex flex-col gap-1.5">
             <label htmlFor="username" className="font-extrabold">
@@ -109,7 +103,7 @@ export function LoginPage() {
             onChange={setPassword}
             errors={errors.fields.password}
             action={
-              <Link to={`/forgot-password${search}`} className={`${authLinkClass} inline-flex min-h-11 items-center`}>
+              <Link to={`/forgot-password${search}`} className={`${authLinkClass} inline-flex min-h-11 items-end`}>
                 Quên mật khẩu?
               </Link>
             }
@@ -120,14 +114,14 @@ export function LoginPage() {
           </Button>
         </form>
 
-        <p className="mt-5 text-center">
-          Bạn chưa tham gia CLB?{' '}
+        <p className="mt-7 border-t border-outline-variant pt-5">
+          Bạn chưa vào CLB?{' '}
           <Link to="/recruitment" className={authLinkClass}>
-            Nộp đơn gia nhập APC
+            Nộp đơn
           </Link>
         </p>
-        <p className="mt-2 text-center">
-          Bạn vẫn chưa vào được? <FanpageLink url={fanpage} className={authLinkClass} />
+        <p className="mt-2">
+          Không đăng nhập được? <FanpageLink url={fanpage} className={authLinkClass} />
         </p>
       </AsyncState>
     </AuthScreen>

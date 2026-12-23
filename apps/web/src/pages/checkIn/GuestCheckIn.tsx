@@ -16,7 +16,7 @@ import { api, ApiError } from '../../lib/api'
 import { formatCode, formatTime } from '../../lib/format'
 import { loginUrl } from '../../lib/returnTo'
 import { authLinkClass } from '../auth/authClass'
-import { AuthScreen, FormAlert } from '../auth/AuthScreen'
+import { CardScreen, FormAlert } from '../auth/AuthScreen'
 import { type CheckInEvent, type GuestResult, isCodeError, keepCode, keepEvent, keptCode, lookupBody } from './checkIn'
 import { Blocked, BlueScreen, CodeEntry, Offline, StepTitle } from './screens'
 
@@ -105,7 +105,7 @@ export function GuestCheckIn() {
   return (
     <div className="min-h-svh md:bg-soft">
       <Navbar round={null} fanpage={fanpage} />
-      <AuthScreen>{step()}</AuthScreen>
+      <CardScreen>{step()}</CardScreen>
     </div>
   )
 }

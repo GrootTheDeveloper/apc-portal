@@ -13,7 +13,7 @@ import { useApi } from '../../hooks/useApi'
 import { useAuth } from '../../hooks/useAuth'
 import { api, ApiError } from '../../lib/api'
 import { needsActivation } from '../../lib/auth'
-import { AuthScreen } from '../auth/AuthScreen'
+import { CardScreen } from '../auth/AuthScreen'
 
 type Answer = { responseId: string; title: string; rating: number }
 
@@ -50,7 +50,7 @@ export function SurveyPage() {
   return (
     <div className="min-h-svh md:bg-soft">
       <Seo title="Buổi này thế nào?" path="/survey" robots="noindex, nofollow" />
-      <AuthScreen>
+      <CardScreen>
         {answer ? (
           <Survey key={key} title={answer.title} initial={answer} />
         ) : token ? (
@@ -58,7 +58,7 @@ export function SurveyPage() {
         ) : (
           <MascotState heading="h1" kind="search" title="Bạn quét mã khảo sát giúp tụi mình nhé" text="Mã nằm trên màn chiếu lúc cuối buổi." action={<Leave />} />
         )}
-      </AuthScreen>
+      </CardScreen>
     </div>
   )
 }

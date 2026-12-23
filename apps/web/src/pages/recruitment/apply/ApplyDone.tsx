@@ -24,15 +24,9 @@ export function ApplyDone({ receipt }: { receipt: ApplyReceipt }) {
   useEffect(() => title.current?.focus({ preventScroll: true }), [])
 
   return (
-    <ApplyFrame
-      phoneNav={false}
-      top={
-        <div className="h-[150px] rounded-b-[30px] bg-apc-gold-pale pt-3.5 lg:max-w-[540px] lg:rounded-[30px]">
-          <img src="/assets/mascot/nang_thu.webp" alt="" width={293} height={420} className="mx-auto h-[136px] w-auto" />
-        </div>
-      }
-    >
-      <div className="text-center lg:pt-4">
+    <ApplyFrame>
+      <img src="/assets/mascot/nang_thu.webp" alt="" width={293} height={420} className="mx-auto mb-4 h-[136px] w-auto" />
+      <div className="text-center">
         <h1 ref={title} tabIndex={-1} className="mx-auto max-w-[320px] text-balance font-display text-[36px] font-extrabold leading-[1.05] outline-none">
           Tụi mình đã nhận đơn của bạn!
         </h1>

@@ -82,7 +82,7 @@ components:
   page-hero:        { background: "one of ink | red | blue | gold field", title: "{typography.display}" }
   photo:            { rounded: "{rounded.photo}", overflow: hidden, hover: "image scales to 1.05 inside the frame" }
   row-list:         { rule: "2px {colors.ink} between rows", hover: "title turns red, arrow nudges right" }
-  input:            { background: "{colors.paper}", border: "inset 2px {colors.ink}", focus: "inset 2px {colors.blue} + 4px blue halo", rounded: "{rounded.key}" }
+  input:            { background: "{colors.paper}", border: "inset 1.5px #8093AD", focus: "inset 2px {colors.blue} + 4px blue halo", rounded: 10px }
 ---
 
 ## 1. Idea
@@ -160,7 +160,7 @@ Rules:
 | `.mark-stack` (+ `.spread`) | `index.css` | The three logo pieces stacked; `spread` splits them on hover. |
 | Ruled rows | recruitment list | `border-b-2 border-ink` rows; the title is the link with `after:absolute after:inset-0` so the whole row is clickable. |
 
-Forms: inputs are white with a 2px ink inset border; focus switches to a blue border plus a soft blue halo (the only focus signal in forms). Labels are lowercase mono. Global keyboard focus is a 3px blue outline (`index.css`).
+Forms: inputs are white with a thin grey inset border (`inputClass`); options to pick use `choiceClass`: same thin border, pale blue with a blue border when chosen. Sign-in and application pages drop the menu and footer (`.calm-form`: flat buttons, logo only), group their fields under short headings and put no picture between the fields. In every form, focus switches to a blue border plus a soft blue halo (the only focus signal in forms). Labels are lowercase mono. Global keyboard focus is a 3px blue outline (`index.css`).
 
 ## 7. Imagery
 

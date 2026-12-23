@@ -53,6 +53,9 @@ button, a { -webkit-tap-highlight-color: transparent; }
 .site-body:has(.no-banner) :is(.round-banner, .join-band) { display: none; }
 /* màn làm một việc cho xong (nộp đơn, ghi tên chờ nhắc) tự bỏ chân trang, menu */
 .site-body:has(.no-footer) ~ footer { display: none; }
+/* biểu mẫu yên tĩnh (đăng nhập, nộp đơn): nút phẳng, không nhấc lên khi rê chuột */
+.calm-form .btn { border-radius: 10px; box-shadow: none; translate: none; transform: none; }
+.calm-form .btn-outline { box-shadow: inset 0 0 0 1.5px #8093ad; }
 @media (max-width: 1023px) { .site-body:has(.no-nav) .site-nav { display: none; } }
 @media (min-width: 1024px) { .site-body:has(.no-nav-lg) .site-nav { display: none; } }
 

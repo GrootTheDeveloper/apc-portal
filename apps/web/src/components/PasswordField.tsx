@@ -24,8 +24,8 @@ export function PasswordField({ label, name, value, onChange, autoComplete, erro
   const [shown, setShown] = useState(shownAtFirst)
   const errorId = `${name}-errors`
   return (
-    <div className="relative flex flex-col gap-1.5">
-      <label htmlFor={name} className={`font-extrabold ${action ? 'flex min-h-11 items-center' : ''}`}>
+    <div className={`relative flex flex-col gap-1.5 ${action ? '-mt-3' : ''}`}>
+      <label htmlFor={name} className={`font-extrabold ${action ? 'flex min-h-11 items-end' : ''}`}>
         {label}
       </label>
       <div className="relative">
@@ -55,7 +55,7 @@ export function PasswordField({ label, name, value, onChange, autoComplete, erro
         </button>
       </div>
       {/* Đứng sau ô trong mã để phím Tab từ ô trước vào thẳng ô mật khẩu. */}
-      {action && <div className="absolute right-0 top-0 flex min-h-11 items-center">{action}</div>}
+      {action && <div className="absolute right-0 top-0 flex min-h-11 items-end">{action}</div>}
       <FieldErrorList id={errorId} messages={errors} />
     </div>
   )

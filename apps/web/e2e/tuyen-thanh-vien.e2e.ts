@@ -67,7 +67,7 @@ for (const width of [1280, 390]) {
     await expect(page.getByLabel('Họ và tên')).toHaveValue('Bạn Thử Nộp Đơn')
 
     await page.getByRole('button', { name: 'Tiếp tục' }).click()
-    await expect(page.getByRole('heading', { name: 'Kể tụi mình nghe đôi chút về bạn' })).toBeFocused()
+    await expect(page.getByRole('heading', { name: 'Vài câu hỏi cho bạn' })).toBeFocused()
     await answerAll(page)
     const send = page.getByRole('button', { name: 'Gửi đơn' })
     await expect(send).toBeDisabled()
