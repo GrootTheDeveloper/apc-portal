@@ -137,6 +137,8 @@ erDiagram
   face_cards }o--|o stored_files : "photoFile"
   achievements }o--|| users : "user"
   achievements }o--|o users : "reviewedBy"
+  achievement_proofs }o--|| achievements : "achievement"
+  achievement_proofs }o--|| stored_files : "storedFile"
   club_years }o--|o documents : "planDocument"
   year_programs }o--|| club_years : "clubYear"
   year_programs }o--|o users : "owner"
@@ -766,7 +768,7 @@ erDiagram
     Int height "tùy chọn"
     Boolean transparent "Ảnh có nền trong, như ảnh chân dung đã tách nền"
     Int smallWidths "Các bản nhỏ hơn, tăng dần; khóa kho là `<storageKey>-<rộng>`"
-    FilePurpose purpose "CONTENT_IMAGE / AVATAR / DOCUMENT / COVER / FEED_IMAGE / EVENT_RULES / RECEIPT"
+    FilePurpose purpose "CONTENT_IMAGE / AVATAR / DOCUMENT / COVER / FEED_IMAGE / EVENT_RULES / RECEIPT / ACHIEVEMENT_PROOF"
     FileVisibility visibility "PUBLIC / INTERNAL"
     FileScanStatus scanStatus "PENDING / CLEAN / REJECTED"
     DateTime scannedAt "tùy chọn"
@@ -971,6 +973,12 @@ erDiagram
     DateTime reviewedAt "tùy chọn"
     DateTime createdAt
     DateTime updatedAt
+  }
+  achievement_proofs {
+    String id PK
+    String achievementId FK
+    String storedFileId FK "StoredFile purpose ACHIEVEMENT_PROOF"
+    Int order
   }
   club_years {
     Int startYear PK "2026 là 2026-2027"
@@ -1257,6 +1265,8 @@ erDiagram
   face_cards }o--|o stored_files : "photoFile"
   achievements }o--|| users : "user"
   achievements }o--|o users : "reviewedBy"
+  achievement_proofs }o--|| achievements : "achievement"
+  achievement_proofs }o--|| stored_files : "storedFile"
   club_years }o--|o documents : "planDocument"
   year_programs }o--|| club_years : "clubYear"
   year_programs }o--|o users : "owner"
@@ -1340,7 +1350,7 @@ erDiagram
 | `DataRequestType` | `EXPORT`, `CORRECTION`, `DELETION`, `STOP_CONTACT`, `PHOTO_REMOVAL` |
 | `DataRequestStatus` | `NEW`, `PROCESSING`, `COMPLETED`, `REJECTED` |
 | `DataScope` | `PROFILE`, `ACTIVITY`, `RECRUITMENT`, `CONSENT` |
-| `FilePurpose` | `CONTENT_IMAGE`, `AVATAR`, `DOCUMENT`, `COVER`, `FEED_IMAGE`, `EVENT_RULES`, `RECEIPT` |
+| `FilePurpose` | `CONTENT_IMAGE`, `AVATAR`, `DOCUMENT`, `COVER`, `FEED_IMAGE`, `EVENT_RULES`, `RECEIPT`, `ACHIEVEMENT_PROOF` |
 | `FileVisibility` | `PUBLIC`, `INTERNAL` |
 | `FileScanStatus` | `PENDING`, `CLEAN`, `REJECTED` |
 | `ExportFileStatus` | `CREATING`, `READY`, `EXPIRED` |

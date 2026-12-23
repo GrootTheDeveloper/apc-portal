@@ -195,6 +195,7 @@ Mỗi cột vai trò thể hiện quyền mà chính vai trò đó đóng góp. 
 | Cấp hoặc thu hồi đồng ý công khai của chính mình | - | - | OWN | OWN | OWN | OWN |
 | Thêm, sửa, xóa giải của mình; ghim, ẩn mục trên trang cá nhân (`MEM-18`) | - | - | OWN | OWN | OWN | OWN |
 | Xem, xác nhận hoặc trả lại giải thành viên tự thêm, trừ giải của chính mình (`MEM-18`) | - | - | - | - | ALL | - |
+| Xem ảnh minh chứng của một giải (`MEM-18`) | - | - | OWN | OWN | ALL | OWN |
 | Ghi lại câu trả lời đồng ý của cựu thành viên chưa từng có tài khoản (`MEM-12`) | - | - | - | - | ALL | - |
 | Xem danh bạ thành viên cơ bản | - | - | ✓ | ✓ | ✓ | - |
 | Bật hoặc tắt hiện số Zalo của mình trong danh bạ, mặc định tắt (Trưởng dự án duyệt 22/12/2026) | - | - | OWN | OWN | OWN | OWN |

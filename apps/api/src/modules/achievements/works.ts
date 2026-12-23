@@ -14,7 +14,7 @@ export async function loadWorks(userId: string) {
   const [own, prizes, projects, organizing] = await Promise.all([
     db.achievement.findMany({
       where: { userId, status: { not: 'ARCHIVED' } },
-      select: { id: true, title: true, organizer: true, year: true, status: true, proofUrl: true, reviewNote: true, reviewedAt: true, createdAt: true },
+      select: { id: true, title: true, organizer: true, year: true, status: true, proofUrl: true, proofs: { select: { id: true, storedFileId: true }, orderBy: { order: 'asc' } }, reviewNote: true, reviewedAt: true, createdAt: true },
     }),
     db.eventRegistration.findMany({
       where: {
@@ -62,6 +62,7 @@ export async function loadWorks(userId: string) {
         year: yearOf(event.endAt),
         status: 'APPROVED' as const,
         proofUrl: null,
+        proofs: [],
         reviewNote: null,
         fromClub: true,
         at: event.resultsPublishedAt!,

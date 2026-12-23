@@ -113,7 +113,7 @@ export function buildApp(config: AppConfig, deps: AppDeps = {}) {
   app.register(mailingRoutes(config))
   app.register(portalRoutes)
   app.register(feedRoutes({ storage, scanner }))
-  app.register(achievementRoutes)
+  app.register(achievementRoutes({ storage }))
   app.register(noticeRoutes)
   app.register(departmentRoutes)
   app.register(contentRoutes({ storage, scanner: createScanner(config) }))

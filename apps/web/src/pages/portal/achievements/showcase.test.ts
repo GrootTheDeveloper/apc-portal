@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest'
 
 import { awardYears, pinFirst, pinnedItems, setShown, type ShowcaseItem, togglePin } from './showcase'
 
-const item = (key: string, status: ShowcaseItem['status'] = 'APPROVED'): ShowcaseItem => ({ key, kind: 'AWARD', id: null, title: key, detail: '', year: 2025, source: 'SELF', status, proofUrl: null, reviewNote: null })
+const item = (key: string, status: ShowcaseItem['status'] = 'APPROVED'): ShowcaseItem => ({ key, kind: 'AWARD', id: null, title: key, detail: '', year: 2025, source: 'SELF', status, proofUrl: null, proofs: [], reviewNote: null })
 
 describe('ghim và ẩn', () => {
   it('ghim tối đa 3 mục, bỏ ghim được, mục đang ẩn không ghim được', () => {

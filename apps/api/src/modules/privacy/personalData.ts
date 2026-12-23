@@ -350,7 +350,7 @@ export async function personalDataRows(userId: string, scopes: readonly DataScop
       db.projectMember.findMany({ where: { userId }, orderBy: { createdAt: 'asc' }, select: { createdAt: true, part: true, doneItems: true, since: true, leftAt: true, project: { select: { title: true } } } }),
       db.certificate.findMany({ where: { userId }, orderBy: { issuedAt: 'asc' }, select: certificateSelect }),
       db.clubYearMember.findMany({ where: { userId }, orderBy: { year: 'asc' }, select: { year: true, department: { select: { name: true } } } }),
-      db.achievement.findMany({ where: { userId }, orderBy: [{ year: 'asc' }, { createdAt: 'asc' }], select: { title: true, organizer: true, year: true, proofUrl: true, status: true, reviewNote: true, reviewedAt: true, createdAt: true } }),
+      db.achievement.findMany({ where: { userId }, orderBy: [{ year: 'asc' }, { createdAt: 'asc' }], select: { id: true, title: true, organizer: true, year: true, proofUrl: true, proofs: { select: { id: true }, orderBy: { order: 'asc' } }, status: true, reviewNote: true, reviewedAt: true, createdAt: true } }),
     ])
     for (const item of registrations) addRegistration(add, item)
     for (const item of projects) {
@@ -364,7 +364,7 @@ export async function personalDataRows(userId: string, scopes: readonly DataScop
         'Năm': item.year,
         'Trạng thái': item.status,
         'Thêm lúc': item.createdAt,
-        ...filled({ 'Link minh chứng': item.proofUrl, 'Lời nhắn khi trả lại': item.reviewNote, 'Xem xét lúc': item.reviewedAt }),
+        ...filled({ 'Link minh chứng': item.proofUrl, 'Ảnh minh chứng': item.proofs.map((proof) => `/api/portal/me/achievements/${item.id}/proofs/${proof.id}`).join(' '), 'Lời nhắn khi trả lại': item.reviewNote, 'Xem xét lúc': item.reviewedAt }),
       })
     }
   }

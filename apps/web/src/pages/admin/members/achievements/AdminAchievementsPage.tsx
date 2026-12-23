@@ -6,6 +6,7 @@ import { Button } from '../../../../components/Button'
 import { Icon } from '../../../../components/Icon'
 import { Pagination } from '../../../../components/Pagination'
 import { PersonAvatar } from '../../../../components/PersonAvatar'
+import { PhotoViewer } from '../../../../components/PhotoViewer'
 import { SubTabs } from '../../../../components/SubTabs'
 import { useApi } from '../../../../hooks/useApi'
 import { useAuth } from '../../../../hooks/useAuth'
@@ -26,6 +27,7 @@ type Row = {
   organizer: string
   year: number
   proofUrl: string | null
+  proofs: { id: string }[]
   status: Status
   reviewNote: string | null
   updatedAt: string
@@ -37,6 +39,8 @@ type Data = Page<Row> & { counts: { pending: number; approved: number; returned:
 
 const EMPTY: Record<Status, string> = { PENDING: 'Không có giải nào đang chờ xác nhận', APPROVED: 'Chưa có giải nào được xác nhận', RETURNED: 'Chưa có giải nào bị trả lại' }
 
+const proofSrc = (row: Row, proofId: string) => `/api/admin/achievements/${row.id}/proofs/${proofId}`
+
 /** Giải thành viên tự thêm: Ban Chủ nhiệm xác nhận hoặc trả lại kèm lời nhắn. */
 export function AdminAchievementsPage() {
   const [params, setParams] = useSearchParams()
@@ -47,6 +51,8 @@ export function AdminAchievementsPage() {
   const toast = useToast()
   /** dòng đang mở ô lời nhắn */
   const [returning, setReturning] = useState<string | null>(null)
+  /** dòng và ảnh đang xem to */
+  const [viewing, setViewing] = useState<{ row: Row; index: number } | null>(null)
   const [note, setNote] = useState('')
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState('')
@@ -96,7 +102,7 @@ export function AdminAchievementsPage() {
                 <tr>
                   <th className="w-[23%]">Thành viên</th>
                   <th>Thành tích</th>
-                  <th className="w-[13%]">Minh chứng</th>
+                  <th className="w-[260px]">Minh chứng</th>
                   <th className="w-[250px]">
                     <span className="sr-only">Thao tác</span>
                   </th>
@@ -126,14 +132,29 @@ export function AdminAchievementsPage() {
                           </span>
                         </td>
                         <td>
-                          {link ? (
-                            <a href={link} target="_blank" rel="noreferrer" className="inline-flex min-h-11 items-center gap-1.5 whitespace-nowrap !font-extrabold">
-                              <Icon name="open_in_new" className="text-[19px]" />
-                              Mở link
-                            </a>
-                          ) : (
-                            <span className="inline-flex min-h-11 items-center text-muted">Không kèm</span>
-                          )}
+                          <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
+                            {row.proofs.length > 0 && (
+                              <div className="flex gap-1.5">
+                                {row.proofs.slice(0, 3).map((proof, index) => (
+                                  <button key={proof.id} type="button" aria-label={`Xem ảnh ${index + 1} của ${row.title}`} onClick={() => setViewing({ row, index })} className="h-14 w-14 shrink-0 overflow-hidden rounded-[9px] bg-soft">
+                                    <img src={`${proofSrc(row, proof.id)}?w=200`} alt="" className="h-full w-full object-cover" />
+                                  </button>
+                                ))}
+                                {row.proofs.length > 3 && (
+                                  <button type="button" aria-label={`Xem thêm ${row.proofs.length - 3} ảnh của ${row.title}`} onClick={() => setViewing({ row, index: 3 })} className="h-14 min-w-11 rounded-[9px] bg-soft px-2 font-extrabold">
+                                    +{row.proofs.length - 3}
+                                  </button>
+                                )}
+                              </div>
+                            )}
+                            {link && (
+                              <a href={link} target="_blank" rel="noreferrer" className="inline-flex min-h-11 items-center gap-1.5 whitespace-nowrap !font-extrabold">
+                                <Icon name="open_in_new" className="text-[19px]" />
+                                Mở link
+                              </a>
+                            )}
+                            {!link && row.proofs.length === 0 && <span className="inline-flex min-h-11 items-center text-muted">Không kèm</span>}
+                          </div>
                         </td>
                         <td>
                           {row.status === 'PENDING' ? (
@@ -228,6 +249,14 @@ export function AdminAchievementsPage() {
           </div>
         )}
       </AsyncState>
+      {viewing && (
+        <PhotoViewer
+          photos={viewing.row.proofs.map((proof) => proofSrc(viewing.row, proof.id))}
+          start={viewing.index}
+          alt={`Minh chứng ${viewing.row.title} của ${viewing.row.person.fullName}`}
+          onClose={() => setViewing(null)}
+        />
+      )}
       <p className="mt-3 text-muted">Giải từ cuộc thi của CLB được ghi sẵn, không cần duyệt ở đây.</p>
     </main>
   )

@@ -20,6 +20,7 @@ const OWN = [
   'GET /portal/data-requests/:id',
   'GET /portal/exports/:id/download',
   'GET /portal/files/:id',
+  'GET /portal/me/achievements/:id/proofs/:proofId',
   'GET /portal/me/activity',
   'GET /portal/me/alumni',
   'GET /portal/me/card',

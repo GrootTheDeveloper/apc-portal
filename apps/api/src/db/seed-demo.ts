@@ -1391,6 +1391,11 @@ async function seedAchievements(projects: Record<string, string>) {
   const approved = (who: string, title: string, organizer: string, year: number, days: number) => ({
     userId: u(who), title, organizer, year, proofUrl, status: 'APPROVED' as const, reviewedById: who === 'board' ? u('thu.ha') : board, reviewedAt: ago(days * DAY), createdAt: ago((days + 2) * DAY),
   })
+  const proofs: { storedFileId: string; order: number }[] = []
+  for (const [order, name] of ['contest.jpg', 'award.jpg', 'demoday.jpg', 'hackathon.jpg'].entries()) {
+    const photo = await readFile(path.resolve(import.meta.dirname, '../../../web/public/assets/home/photos', name))
+    proofs.push({ storedFileId: await storeFile(`minh-chung-${name}`, photo, 'image/jpeg', 'ACHIEVEMENT_PROOF', u('gia.long')), order })
+  }
   const [olympic] = await db.achievement.createManyAndReturn({
     data: [
       approved('gia.long', 'Giải Ba khối chuyên Tin', 'Olympic Tin học Sinh viên miền Nam', YEAR - 1, 20),
@@ -1403,7 +1408,11 @@ async function seedAchievements(projects: Record<string, string>) {
       { userId: u('mai.chi'), title: 'Giải Ba Phim ngắn học đường', organizer: 'Hội Sinh viên trường', year: YEAR, createdAt: ago(DAY) },
       { userId: u('gia.long'), title: 'Top 10 Thử thách thuật toán', organizer: 'Câu lạc bộ Toán Tin', year: YEAR - 1, status: 'RETURNED', reviewNote: 'Bạn thêm giúp link bảng kết quả nhé.', reviewedById: board, reviewedAt: ago(5 * DAY), createdAt: ago(7 * DAY) },
     ],
-    select: { id: true },
+    select: { id: true, title: true },
+  }).then(async (rows) => {
+    const pending = rows.find((row) => row.title === 'Giải Ba Đêm lập trình 24 giờ')!
+    await db.achievementProof.createMany({ data: proofs.map((proof) => ({ ...proof, achievementId: pending.id })) })
+    return rows
   })
   // Mã cố định để mở thẳng /people/demo-long1.
   await db.user.update({ where: { id: u('gia.long') }, data: { shareCode: 'demo-long1', showcasePins: [`achievement:${olympic!.id}`, `project:${need(projects, 'umtoj')}`, `event:${e('contest-1')}`] } })

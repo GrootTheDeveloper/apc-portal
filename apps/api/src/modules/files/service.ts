@@ -43,9 +43,10 @@ const ALLOWED_TYPES: Record<FilePurpose, readonly string[]> = {
   FEED_IMAGE: IMAGE_TYPES,
   EVENT_RULES: ['application/pdf'],
   RECEIPT: IMAGE_TYPES,
+  ACHIEVEMENT_PROOF: IMAGE_TYPES,
 }
 
-export const uploadPurposeSchema = z.enum(['CONTENT_IMAGE', 'AVATAR', 'DOCUMENT', 'COVER', 'FEED_IMAGE', 'EVENT_RULES', 'RECEIPT'])
+export const uploadPurposeSchema = z.enum(['CONTENT_IMAGE', 'AVATAR', 'DOCUMENT', 'COVER', 'FEED_IMAGE', 'EVENT_RULES', 'RECEIPT', 'ACHIEVEMENT_PROOF'])
 export const fileParamsSchema = z.object({ id: z.string().max(64).regex(/^[\w-]+$/, 'Mã tệp không đúng.') })
 const imageQuerySchema = z.object({ w: z.coerce.number().int().min(1).max(4096).optional() })
 
@@ -56,7 +57,7 @@ export const invalidFile = (message: string) => new AppError(422, 'validation', 
 
 /**
  * Server quyết định phạm vi, không nhận từ client. Chỉ ảnh nội dung và thể lệ do DEPARTMENT_MANAGER/BOARD tải lên mới PUBLIC;
- * AVATAR luôn INTERNAL (MEM-10); DOCUMENT, COVER, FEED_IMAGE, RECEIPT luôn INTERNAL.
+ * AVATAR luôn INTERNAL (MEM-10); DOCUMENT, COVER, FEED_IMAGE, RECEIPT, ACHIEVEMENT_PROOF luôn INTERNAL.
  */
 export function decideVisibility(user: AuthUser, purpose: FilePurpose): FileVisibility {
   const canPublish = hasRole(user, 'DEPARTMENT_MANAGER') || hasRole(user, 'BOARD')
