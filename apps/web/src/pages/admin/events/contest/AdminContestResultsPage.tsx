@@ -160,6 +160,8 @@ function StepButton({ icon, label, enabled, main = false, onClick }: { icon: str
 const note = 'text-[14.5px] text-muted'
 
 type StepProps = { results: Results; isBoard: boolean; alive: boolean; ready: boolean; onOpen: () => void }
+/** Có điểm sơ loại rồi thì nói rõ là còn chờ điểm chung kết. */
+const waiting = ({ hasQualifier, standings }: Results, first: string) => (hasQualifier && standings.length > 0 ? 'Khi đã có điểm chung kết' : first)
 const NOT_ALIVE = 'Cuộc thi đang là bản nháp, đã hủy hoặc đã lưu trữ nên chưa làm được bước này.'
 
 function PublishStep({ results, isBoard, alive, ready, onOpen }: StepProps) {
@@ -177,7 +179,7 @@ function PublishStep({ results, isBoard, alive, ready, onOpen }: StepProps) {
     <Step title="3. Báo kết quả">
       {enabled && <p className={`mb-2.5 ${note}`}>{open > 0 ? `Hiện còn ${open} giải chưa chọn đủ, hộp báo kết quả sẽ nhắc bạn.` : 'Các giải đã chọn đủ, bạn có thể báo kết quả rồi.'}</p>}
       <StepButton icon="campaign" label="Báo kết quả" main enabled={enabled} onClick={onOpen} />
-      {!enabled && <p className={`mt-1.5 ${note}`}>{!alive ? NOT_ALIVE : ready && picked ? 'Ban Chủ nhiệm sẽ báo kết quả. Bạn nhắn các bạn ấy khi đã chọn giải xong nhé.' : 'Khi đã có điểm và chọn giải, bạn có thể báo kết quả.'}</p>}
+      {!enabled && <p className={`mt-1.5 ${note}`}>{!alive ? NOT_ALIVE : ready && picked ? 'Ban Chủ nhiệm sẽ báo kết quả. Bạn nhắn các bạn ấy khi đã chọn giải xong nhé.' : `${ready ? 'Khi đã chọn giải' : waiting(results, 'Khi đã có điểm và chọn giải')}, bạn có thể báo kết quả.`}</p>}
     </Step>
   )
 }
@@ -195,7 +197,7 @@ function PapersStep({ results, isBoard, alive, ready, onOpen }: StepProps) {
         </p>
       )}
       <StepButton icon="description" label={issued > 0 ? 'Cấp lại giấy' : 'Cấp giấy'} enabled={enabled} onClick={onOpen} />
-      {!enabled && <p className={`mt-1.5 ${note}`}>{!alive ? NOT_ALIVE : ready ? (isBoard ? 'Chưa có bạn nào thi đủ các vòng.' : issued > 0 ? `Đã cấp ${issued} giấy.` : 'Ban Chủ nhiệm sẽ cấp giấy cho các bạn.') : 'Khi đã có điểm, bạn có thể cấp giấy.'}</p>}
+      {!enabled && <p className={`mt-1.5 ${note}`}>{!alive ? NOT_ALIVE : ready ? (isBoard ? 'Chưa có bạn nào thi đủ các vòng.' : issued > 0 ? `Đã cấp ${issued} giấy.` : 'Ban Chủ nhiệm sẽ cấp giấy cho các bạn.') : `${waiting(results, 'Khi đã có điểm')}, bạn có thể cấp giấy.`}</p>}
     </Step>
   )
 }

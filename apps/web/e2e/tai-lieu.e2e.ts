@@ -73,3 +73,18 @@ test('quản lý tài liệu từ lúc tải lên tới lúc lấy lại', async
   await context.close()
   expect(errors).toEqual([])
 })
+
+test('đặt tên trong lúc tệp còn đang tải lên: tên vừa gõ được giữ', async ({ page }) => {
+  await loginAsUser(page, 'manager.a')
+  await page.waitForURL((url) => !url.pathname.includes('/login'))
+  await page.route('**/api/portal/files', async (route) => {
+    await new Promise((resolve) => setTimeout(resolve, 800))
+    await route.continue()
+  })
+  await page.goto('/admin/documents/upload')
+  const upload = page.getByRole('dialog', { name: 'Tải tài liệu lên' })
+  await upload.locator('input[type="file"]').setInputFiles(pdf('ban-nhap.pdf'))
+  await upload.getByLabel('Tên hiển thị cho mọi người').fill('Tên mình đặt')
+  await expect(upload.getByText('đã tải xong')).toBeVisible()
+  await expect(upload.getByLabel('Tên hiển thị cho mọi người')).toHaveValue('Tên mình đặt')
+})
