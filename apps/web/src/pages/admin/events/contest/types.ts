@@ -56,3 +56,10 @@ export type ScoreLine = { line: number; account: string; points: number | null; 
 export const cohortOrSchool = ({ cohort, school }: { cohort: string | null; school: string | null }) => school ?? cohort ?? '–'
 
 export const winnersOf = (results: Results, prize: Prize) => results.standings.filter((row) => prize.id !== null && row.prizeId === prize.id)
+
+/** Hai giải liền nhau mà giải sau lại hơn hạng giải trước, thường do chọn giải rồi mới nhập điểm chung kết. */
+export function swappedPrizes(results: Results): [Prize, Prize] | undefined {
+  const given = results.prizes.map((prize) => ({ prize, ranks: winnersOf(results, prize).map(({ rank }) => rank ?? Infinity) })).filter(({ ranks }) => ranks.length > 0)
+  const at = given.findIndex(({ ranks }, index) => index > 0 && Math.min(...ranks) < Math.max(...given[index - 1]!.ranks))
+  return at > 0 ? [given[at - 1]!.prize, given[at]!.prize] : undefined
+}

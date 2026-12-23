@@ -51,13 +51,17 @@ test('Ban Chủ nhiệm mở đợt, bạn mới nộp đơn từ link vừa ch�
   await board.goto('/admin/recruitment?edit=new')
   const dialog = board.getByRole('dialog', { name: 'Mở đợt tuyển mới' })
   await dialog.getByLabel('Tên đợt').fill(TITLE)
+  await expect(dialog.getByLabel('Buổi đầu lúc')).toHaveValue('19:00')
+  await dialog.getByLabel('Buổi đầu lúc').fill('18:00')
   await dialog.getByRole('button', { name: 'Tiếp: câu hỏi' }).click()
   await expect(dialog.getByRole('button', { name: 'Mở nhận đơn' })).toBeVisible()
   roundId = new URL(board.url()).searchParams.get('edit')!
 
   // Câu hỏi được chép từ đợt trước nên tùy dữ liệu; đặt lại một câu để đơn luôn giống nhau.
   const origin = new URL(board.url()).origin
-  const { updatedAt } = (await (await board.request.get(`/api/admin/recruitment/${roundId}`)).json()) as { updatedAt: string }
+  const { updatedAt, firstMeetingAt } = (await (await board.request.get(`/api/admin/recruitment/${roundId}`)).json()) as { updatedAt: string; firstMeetingAt: string }
+  // 18:00 giờ Việt Nam.
+  expect(firstMeetingAt).toContain('T11:00:00')
   const saved = await board.request.patch(`/api/admin/recruitment/${roundId}/questions-draft`, {
     data: { questions: [{ id: 'vi-sao', type: 'long_text', label: 'Vì sao bạn muốn gia nhập APC?', required: true, options: [] }], interviewQuestions: [], updatedAt },
     headers: { origin },

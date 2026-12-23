@@ -233,7 +233,7 @@ function Seated({ ticket, credentials, fanpage, onChange, onReload, fresh }: Tic
         open={asking}
         reason="none"
         title="Bạn muốn hủy chỗ này?"
-        description={`Buổi ${event.title} lúc ${formatTime(event.startAt)} ${formatDay(event.startAt)}. Nếu bạn hủy, chỗ này sẽ được mở lại cho bạn khác.`}
+        description={`Buổi ${event.title} ${event.postponedAt ? 'đang hoãn' : `lúc ${formatTime(event.startAt)} ${formatDay(event.startAt)}`}. Nếu bạn hủy, chỗ này sẽ được mở lại cho bạn khác.`}
         cancelLabel="Giữ lại chỗ"
         confirmLabel="Hủy giữ chỗ"
         confirmIcon="event_busy"

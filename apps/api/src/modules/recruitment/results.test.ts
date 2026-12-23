@@ -265,6 +265,13 @@ describe('Sửa kết quả đã báo', () => {
     expect(await steps(id)).toEqual(['INTERVIEW>ACCEPTED', 'ACCEPTED>INTERVIEW', 'INTERVIEW>WAITLISTED'])
     expect(await emails(id)).toBe(1)
     expect(await db.auditLog.findFirst({ where: { targetId: id, action: 'application.correct_result' } })).toMatchObject({ reason: 'Ghi nhầm dòng', actorId: users.board.id })
+
+    // Đóng hộp khi chưa nhắn: nhắn lại vẫn là tin đính chính. Báo kết quả mới sau đó thì thôi xin lỗi.
+    expect(res.json().text).toContain('nhắn nhầm')
+    expect((await message('board', id, 'result')).json()).toEqual(res.json())
+    await decide([{ id, decision: 'REJECT' }])
+    await act('board', id, 'result-notified')
+    expect((await message('board', id, 'result')).json().text).not.toContain('nhắn nhầm')
   })
 
   it('thiếu lý do, kết quả y như cũ, chưa báo, sai người hay sai đợt đều bị chặn', async () => {

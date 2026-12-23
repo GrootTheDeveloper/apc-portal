@@ -270,6 +270,11 @@ export async function resultMessage(roundId: string, applicationId: string, rawQ
     return { text: `Chào ${givenName(app.applicantName)}, tụi mình đã báo bạn được nhận vào APC${inDepartment(app.decidedDepartment)}. ${wait}\n\n${lookupLine(app, 'Bạn trả lời')}` }
   }
   if (!app.decision || app.status === 'WITHDRAWN') throw conflict('Đơn này chưa có kết quả để báo. Bạn tải lại để xem bản mới nhé.')
+  const wrongAt = await wrongResultAt(app)
+  if (wrongAt) {
+    if (app.decision === 'ACCEPT' && datesProblem(app.recruitmentRound, new Date())) throw conflict(DATES_PASSED)
+    return { text: correctionText({ ...app, resultNotifiedAt: wrongAt }, app.decision, app.decidedDepartment, app.recruitmentRound) }
+  }
   try {
     const text = await decidedResultText(app.id)
     if (!text) throw notFound()
@@ -288,6 +293,13 @@ function correctionText(app: ResultApplication, next: ApplicationDecision, depar
   if (next === 'WAITLIST') return `${sorry} Hiện bạn đang ở danh sách dự bị, khi có chỗ tụi mình sẽ báo bạn ngay.`
   if (next === 'REJECT') return `${sorry} Lần này tụi mình chưa thể nhận bạn vào CLB. Đợt sau bạn cứ thoải mái nộp đơn lại, còn các sự kiện thì lúc nào cũng mở đón bạn.`
   return `${sorry} Bạn được nhận vào APC${inDepartment(department)}, chúc mừng bạn! Bạn trả lời giúp tụi mình trước ${formatVnDay(dates.replyDueAt!)}, và hẹn gặp bạn ở buổi đầu lúc ${vnMoment(dates.firstMeetingAt!)}.\n\n${lookupLine(app, 'Bạn trả lời')}`
+}
+
+/** Lần báo gần nhất là sửa kết quả (REC-19) thì trả về giờ của tin báo nhầm, để lúc nhắn lại vẫn có lời xin lỗi. */
+async function wrongResultAt(app: ResultApplication) {
+  const [last, ...before] = await db.applicationStatusHistory.findMany({ where: { applicationId: app.id }, orderBy: { changedAt: 'desc' }, select: { toStatus: true, reason: true, changedAt: true } })
+  if (!last?.reason || last.changedAt.getTime() !== app.resultNotifiedAt?.getTime()) return undefined
+  return before.find(({ toStatus }) => toStatus !== 'INTERVIEW')?.changedAt
 }
 
 const correctSchema = seen.extend({

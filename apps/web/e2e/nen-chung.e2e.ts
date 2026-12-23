@@ -528,6 +528,12 @@ test('xét đơn: ghi chú tự lưu, hẹn phỏng vấn không làm mất ch�
   const saved = board.getByRole('dialog', { name: 'Đã lưu kết quả mới' })
   await expect(saved.getByText('Tin đính chính', { exact: true })).toBeVisible()
   await saved.getByRole('button', { name: 'Đóng' }).last().click()
+  await board.getByRole('alertdialog', { name: 'Bạn chưa nhắn cho Hai' }).getByRole('button', { name: 'Để sau' }).click()
+  await board.getByRole('button', { name: 'Việc khác với Ứng Viên Hai' }).click()
+  await board.getByRole('button', { name: 'Nhắn lại kết quả' }).click()
+  const again = board.getByRole('dialog', { name: /^Nhắn .*cho Ứng Viên Hai$/ })
+  await expect(again.getByText('nhắn nhầm, xin lỗi bạn', { exact: false })).toBeVisible()
+  await again.getByRole('button', { name: 'Đóng' }).last().click()
   await expect(board.getByRole('heading', { name: 'Dự bị 1' })).toBeVisible()
 })
 

@@ -6,7 +6,7 @@ import { Icon } from '../../../../components/Icon'
 import { api, ApiError } from '../../../../lib/api'
 import { copyText } from '../../../../lib/zalo'
 import type { AdminEvent } from '../types'
-import { type Prize, type Results, winnersOf } from './types'
+import { type Prize, type Results, swappedPrizes, winnersOf } from './types'
 
 const failText = (caught: unknown) => (caught instanceof ApiError ? caught.message : 'Tụi mình chưa làm được việc này, bạn thử lại nhé.')
 
@@ -78,7 +78,14 @@ export function PublishDialog({ event, results, onClose, onPick, onDone }: Publi
   const [copied, setCopied] = useState<boolean | null>(null)
   const message = useRef<HTMLTextAreaElement>(null)
   const published = results.publishedAt !== null
-  const missing = published ? [] : results.prizes.filter((prize) => winnersOf(results, prize).length < prize.quantity)
+  const swapped = published ? undefined : swappedPrizes(results)
+  const reminders = published
+    ? []
+    : results.prizes.flatMap((prize) => {
+        const count = winnersOf(results, prize).length
+        const told = count === 0 ? 'hiện chưa có người đạt giải.' : count < prize.quantity ? `mới chọn ${count} trên ${prize.quantity} người.` : swapped?.[0] === prize ? `đang kém hạng hơn giải ${swapped[1].name}, bạn xem lại nhé.` : ''
+        return told ? [{ prize, told }] : []
+      })
   const text = `${event.title} đã có kết quả rồi. Bạn vào ${window.location.origin}/contests/${event.slug} để xem điểm và giải nhé.`
 
   async function copy() {
@@ -108,20 +115,17 @@ export function PublishDialog({ event, results, onClose, onPick, onDone }: Publi
             {problem}
           </p>
         )}
-        {missing.map((prize) => {
-          const count = winnersOf(results, prize).length
-          return (
-            <div key={prize.name} className="mb-2 flex min-h-14 items-center gap-3 rounded-xl bg-apc-gold-pale py-1 pl-3.5 pr-2">
-              <Icon name="warning" className="text-[22px] text-[#6B4700]" />
-              <b className="min-w-0 flex-1 leading-[1.4]">
-                Giải {prize.name} {count === 0 ? 'hiện chưa có người đạt giải.' : `mới chọn ${count} trên ${prize.quantity} người.`}
-              </b>
-              <Button type="button" variant="text" className="shrink-0" disabled={pending} onClick={() => onPick(prize)}>
-                Chọn giải
-              </Button>
-            </div>
-          )
-        })}
+        {reminders.map(({ prize, told }) => (
+          <div key={prize.name} className="mb-2 flex min-h-14 items-center gap-3 rounded-xl bg-apc-gold-pale py-1 pl-3.5 pr-2">
+            <Icon name="warning" className="text-[22px] text-[#6B4700]" />
+            <b className="min-w-0 flex-1 leading-[1.4]">
+              Giải {prize.name} {told}
+            </b>
+            <Button type="button" variant="text" className="shrink-0" disabled={pending} onClick={() => onPick(prize)}>
+              Chọn giải
+            </Button>
+          </div>
+        ))}
         <div className="copy-message mt-3">
           <b className="mb-1.5 block">Tin nhắn soạn sẵn</b>
           <textarea ref={message} aria-label="Tin nhắn soạn sẵn" rows={3} defaultValue={text} />
@@ -137,7 +141,7 @@ export function PublishDialog({ event, results, onClose, onPick, onDone }: Publi
         {!published && (
           <Button type="button" disabled={pending} onClick={() => void publish()}>
             <Icon name="campaign" className="text-[20px]" />
-            {pending ? 'Đang báo…' : missing.length > 0 ? 'Vẫn thông báo' : 'Báo kết quả'}
+            {pending ? 'Đang báo…' : reminders.length > 0 ? 'Vẫn thông báo' : 'Báo kết quả'}
           </Button>
         )}
       </div>

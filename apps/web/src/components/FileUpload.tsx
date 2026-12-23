@@ -40,6 +40,12 @@ export function FileUpload({ purpose, label = purpose === 'DOCUMENT' || purpose 
   /** ảnh gốc đang chỉnh khung */
   const [cropping, setCropping] = useState<File | null>(null)
 
+  // Tải lên mất vài giây, lúc đó form có thể đã đổi: báo về bằng hàm của lần vẽ mới nhất để không ghi đè chữ vừa gõ.
+  const uploaded = useRef(onUploaded)
+  useEffect(() => {
+    uploaded.current = onUploaded
+  })
+
   const accept = purpose === 'EVENT_RULES' ? 'application/pdf' : purpose === 'DOCUMENT' ? DOCUMENT_ACCEPT : IMAGE_ACCEPT
 
   useEffect(() => () => { if (preview) URL.revokeObjectURL(preview) }, [preview])
@@ -107,7 +113,7 @@ export function FileUpload({ purpose, label = purpose === 'DOCUMENT' || purpose 
     try {
       const id = await uploadFile(file, purpose)
       setStatus('done')
-      onUploaded(id, file)
+      uploaded.current(id, file)
       return true
     } catch (caught) {
       setError(caught instanceof ApiError ? caught.message : 'Tụi mình chưa tải được tệp này lên. Bạn thử lại giúp nhé.')
