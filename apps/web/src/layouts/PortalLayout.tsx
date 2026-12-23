@@ -24,6 +24,7 @@ export function PortalLayout() {
   const alumni = user?.alumni === true
   const notices = useLoadNotices(!alumni)
   const onMe = pathname === '/portal/me' || pathname === '/portal/alumni'
+  const onProfile = pathname === '/portal/profile'
   // Đang điền form dài: điện thoại nhường cả màn cho form, trang tự có nút quay lại và nút lưu dính đáy.
   const focused = pathname === PROFILE_EDIT
   // Trang riêng của mình: không thuộc ba mục đầu của thanh dưới, cũng không phải thông báo (vào từ chuông).
@@ -34,11 +35,11 @@ export function PortalLayout() {
   return (
     <MyProfileContext.Provider value={profile}>
     <NoticesContext.Provider value={notices}>
-      <div className="admin-area portal-area min-h-screen bg-paper" style={focused || alumni ? ({ '--tabbar': '0px' } as CSSProperties) : undefined}>
+      <div className="admin-area portal-area min-h-screen bg-paper max-sm:[--portal-header:3.75rem]" style={focused || alumni ? ({ '--tabbar': '0px' } as CSSProperties) : undefined}>
         <a href="#area-content" className="sr-only focus:not-sr-only focus:fixed focus:left-2 focus:top-2 focus:z-50 focus:bg-paper focus:p-3">
           Tới nội dung
         </a>
-        <header className={`sticky top-0 z-20 bg-paper ${focused ? 'max-lg:hidden' : ''}`}>
+        <header className={`sticky top-0 z-20 bg-paper max-sm:h-[var(--portal-header)] ${focused ? 'max-lg:hidden' : ''}`}>
           <div className="mx-auto flex max-w-[1520px] items-center gap-3 px-4 py-2 lg:box-content lg:px-8 lg:pb-3 lg:pt-5 2xl:px-10">
             <Link to={portalHome(user)} className="flex min-h-11 min-w-11 shrink-0 items-center lg:-mr-2.5" aria-label={alumni ? 'Về trang của bạn' : 'Về Bảng tin'}>
               <span className="mark-stack block w-7 lg:w-8">
@@ -74,12 +75,15 @@ export function PortalLayout() {
             </div>
           </div>
         </header>
-        <div id="area-content" tabIndex={-1} className="mx-auto max-w-[1520px] px-4 pb-24 pt-1.5 outline-none lg:box-content lg:px-8 lg:pb-10 2xl:px-10">
+        <div id="area-content" tabIndex={-1} className={`mx-auto max-w-[1520px] px-4 pb-24 pt-1.5 outline-none lg:box-content lg:px-8 lg:pb-10 2xl:px-10 ${onProfile ? 'max-sm:relative' : ''}`}>
           {/* Thành tích đã có nút về Hồ sơ của tôi. */}
           {mine && !onMe && !focused && pathname !== '/portal/profile/achievements' && (
-            <Link to="/portal/me" className="mb-1 inline-flex min-h-11 items-center gap-1.5 font-extrabold text-apc-blue lg:hidden">
+            <Link
+              to="/portal/me"
+              className={`mb-1 inline-flex items-center gap-1.5 font-extrabold text-apc-blue lg:hidden ${onProfile ? 'max-sm:absolute max-sm:left-2 max-sm:top-2 max-sm:z-10 max-sm:size-[44px] max-sm:justify-center max-sm:rounded-full max-sm:bg-paper sm:min-h-11' : 'min-h-11'}`}
+            >
               <Icon name="arrow_back" className="text-[20px]" />
-              Tôi
+              <span className={onProfile ? 'max-sm:sr-only' : ''}>Tôi</span>
             </Link>
           )}
           <MyProfileReloadContext.Provider value={reload}>

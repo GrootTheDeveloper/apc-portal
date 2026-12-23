@@ -25,12 +25,16 @@ export function MemberDirectoryDetailPage() {
 
   if (error?.status === 404) return <NotFound compact home="/portal/members" />
 
+  const overlay = member && !loading && !error
   return (
     <main className="max-sm:relative max-sm:-mt-1.5">
       {/* Về lại danh bạ đúng bộ lọc lúc nãy. */}
-      <Link to={`/portal/members${state?.search ? `?${state.search}` : ''}`} className={`mb-1 inline-flex min-h-11 items-center gap-1.5 font-extrabold text-apc-blue ${member && !loading && !error ? 'max-sm:absolute max-sm:left-0 max-sm:top-2 max-sm:z-10 max-sm:rounded-xl max-sm:bg-paper max-sm:px-3' : ''}`}>
+      <Link
+        to={`/portal/members${state?.search ? `?${state.search}` : ''}`}
+        className={`mb-1 inline-flex items-center gap-1.5 font-extrabold text-apc-blue ${overlay ? 'max-sm:absolute max-sm:-left-2 max-sm:top-2 max-sm:z-10 max-sm:size-[44px] max-sm:justify-center max-sm:rounded-full max-sm:bg-paper sm:min-h-11' : 'min-h-11'}`}
+      >
         <Icon name="arrow_back" className="text-[21px]" />
-        Cả CLB
+        <span className={overlay ? 'max-sm:sr-only' : ''}>Cả CLB</span>
       </Link>
       <AsyncState loading={loading} error={error} empty={!member} onRetry={reload}>
         {member && <Profile member={member} />}
@@ -50,7 +54,7 @@ function Profile({ member }: { member: DirectoryProfile }) {
     <div className="flex items-start gap-[30px] max-lg:flex-col max-lg:gap-5 max-sm:-mx-4 max-sm:block">
       <Seo title={member.fullName} description="Hồ sơ danh bạ thành viên CLB APC." path={`/portal/members/${member.id}`} robots="noindex, nofollow" />
       <aside className="w-full shrink-0 rounded-[20px] max-sm:contents sm:overflow-hidden lg:w-[340px]">
-        <div className="sticky top-[60px] z-0 bg-soft sm:contents">
+        <div className="sticky top-[var(--portal-header)] z-0 bg-soft sm:contents">
           {cover && (
             <img {...uploadedImage(cover, '100vw')} alt="" onError={() => setFailedCover(cover)} className="block aspect-[3/1] min-h-[148px] w-full object-cover sm:hidden" />
           )}
@@ -108,7 +112,7 @@ function Profile({ member }: { member: DirectoryProfile }) {
       </aside>
 
       <div className="grid w-full min-w-0 flex-1 gap-6 max-sm:relative max-sm:z-10 max-sm:bg-paper max-sm:px-4 max-sm:pt-5">
-        {member.coverUrl && <img {...uploadedImage(member.coverUrl, '(min-width: 1024px) 700px, 100vw')} alt={`Ảnh bìa của ${member.fullName}`} className="block aspect-[4/1] w-full rounded-[20px] object-cover max-sm:hidden" />}
+        {cover && <img {...uploadedImage(cover, '(min-width: 1024px) 700px, 100vw')} alt={`Ảnh bìa của ${member.fullName}`} onError={() => setFailedCover(cover)} className="block aspect-[4/1] w-full rounded-[20px] object-cover max-sm:hidden" />}
         {member.tagline && (
           <div className="flex items-center gap-3 rounded-[14px] bg-apc-gold-pale px-4 py-3.5">
             <Icon name="format_quote" className="text-[28px] text-[#8A5B00]" />

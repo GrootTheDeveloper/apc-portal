@@ -49,13 +49,13 @@ function Profile({ profile: loaded, onReload }: { profile: ProfileData; onReload
     <div className="relative -mx-4 -mt-1.5 sm:contents">
       <section className="max-sm:contents sm:relative sm:overflow-hidden sm:rounded-[20px] sm:border sm:border-[#D5DDE8]">
         <Cover profile={profile} onSaved={setSaved} onStale={onReload} />
-        <div className="relative flex flex-wrap items-end gap-x-[22px] px-[26px] pb-[22px] max-sm:z-10 max-sm:-mt-6 max-sm:grid max-sm:grid-cols-[minmax(0,1fr)_92px] max-sm:items-start max-sm:gap-x-3 max-sm:rounded-t-[24px] max-sm:bg-paper max-sm:px-4 max-sm:pb-0">
+        <div className="relative flex flex-wrap items-end gap-x-[22px] px-[26px] pb-[22px] max-sm:z-10 max-sm:-mt-[24px] max-sm:grid max-sm:grid-cols-[minmax(0,1fr)_92px] max-sm:items-start max-sm:gap-x-3 max-sm:rounded-t-[24px] max-sm:bg-paper max-sm:px-4 max-sm:pb-0">
           <PersonAvatar
             key={profile.avatarUrl}
             name={profile.fullName}
             src={profile.avatarUrl}
             size={150}
-            className="-mt-[62px] max-sm:col-start-2 max-sm:row-start-1 max-sm:-mt-[46px] max-sm:!h-[92px] max-sm:!w-[92px] max-sm:border-[5px] max-sm:border-paper max-sm:!text-[38px] sm:shadow-[0_0_0_6px_#fff]"
+            className="-mt-[62px] max-sm:col-start-2 max-sm:row-start-1 max-sm:-mt-[46px] max-[366px]:!-mt-[24px] max-sm:!h-[92px] max-sm:!w-[92px] max-sm:border-[5px] max-sm:border-paper max-sm:!text-[38px] sm:shadow-[0_0_0_6px_#fff]"
           />
           <div className="min-w-0 flex-1 pb-1 max-sm:col-start-1 max-sm:row-start-1 max-sm:pt-4 max-sm:[overflow-wrap:anywhere]">
             <h1 className="font-display text-[42px] font-extrabold leading-[1.05] [overflow-wrap:anywhere] max-lg:text-[34px] max-sm:text-[29px]">{profile.fullName}</h1>
@@ -68,7 +68,6 @@ function Profile({ profile: loaded, onReload }: { profile: ProfileData; onReload
         </div>
       </section>
 
-      {/* Điện thoại xếp một cột: Liên hệ lên trước Dự án. */}
       <div className="mt-6 grid items-start gap-x-[34px] gap-y-6 max-sm:relative max-sm:z-10 max-sm:mt-0 max-sm:bg-paper max-sm:px-4 max-sm:pt-4 lg:grid-cols-[minmax(0,1fr)_380px]">
         <div className="contents lg:grid lg:gap-6">
           <Block title="Giới thiệu" className="min-w-0">
@@ -84,12 +83,12 @@ function Profile({ profile: loaded, onReload }: { profile: ProfileData; onReload
           <Block title="Kỹ năng" className="min-w-0">
             {profile.skills.length > 0 ? <SkillPills items={profile.skills} /> : <p className="text-muted">Bạn chưa chọn kỹ năng nào. Khi bạn chọn vài kỹ năng, mọi người trong CLB sẽ dễ tìm thấy bạn hơn.</p>}
           </Block>
-          <Block title="Dự án" className="min-w-0 max-lg:order-2">
+          <Block title="Dự án" className="min-w-0">
             {profile.projects.length > 0 ? <ProjectRows projects={profile.projects} linked={!user?.alumni} /> : <p className="text-muted">Khi bạn tham gia một dự án của CLB, dự án sẽ hiện ở đây.</p>}
           </Block>
         </div>
         <div className="contents lg:grid lg:gap-[18px]">
-          <Block title="Liên hệ" className="min-w-0 max-lg:order-1">
+          <Block title="Liên hệ" className="min-w-0">
             <ul className="grid gap-2">
               <ContactRow
                 icon="chat"
@@ -99,7 +98,7 @@ function Profile({ profile: loaded, onReload }: { profile: ProfileData; onReload
               {link && <ContactRow icon="link" title={linkText(link)} note="Trang riêng của bạn" href={link} />}
             </ul>
           </Block>
-          <div className="grid min-w-0 gap-2 max-lg:order-3 max-lg:gap-5">
+          <div className="grid min-w-0 gap-2 max-lg:gap-5">
             <YearCount />
             <div className={`${ROW} !py-2`}>
               <Icon name="workspace_premium" className="text-[24px] text-apc-blue" />
@@ -121,10 +120,12 @@ function Profile({ profile: loaded, onReload }: { profile: ProfileData; onReload
   )
 }
 
-/** Dải bìa đầu hồ sơ, kèm nút đổi và bỏ ảnh. Có ảnh thì dải đúng tỉ lệ 4:1 như lúc chỉnh khung. */
+/** Ảnh bìa dùng khung 3:1 trên điện thoại và 4:1 từ 640px. */
 function Cover({ profile, onSaved, onStale }: { profile: ProfileData; onSaved: (profile: ProfileData) => void; onStale: () => void }) {
   const toast = useToast()
   const [saving, setSaving] = useState(false)
+  const [failedCover, setFailedCover] = useState<string | null>(null)
+  const cover = profile.coverUrl === failedCover ? null : profile.coverUrl
 
   async function save(coverFileId: string | null) {
     setSaving(true)
@@ -141,9 +142,9 @@ function Cover({ profile, onSaved, onStale }: { profile: ProfileData; onSaved: (
 
   return (
     <>
-      <div className="sticky top-[60px] z-0 bg-apc-blue sm:contents">
-        {profile.coverUrl ? (
-          <img {...uploadedImage(profile.coverUrl, '(min-width: 1024px) 1000px, 100vw')} alt="Ảnh bìa của bạn" className="block aspect-[4/1] w-full object-cover max-sm:aspect-[3/1] max-sm:min-h-[148px]" />
+      <div className="sticky top-[var(--portal-header)] z-0 bg-apc-blue sm:contents">
+        {cover ? (
+          <img {...uploadedImage(cover, '(min-width: 1024px) 1000px, 100vw')} alt="Ảnh bìa của bạn" onError={() => setFailedCover(cover)} className="block aspect-[4/1] w-full object-cover max-sm:aspect-[3/1]" />
         ) : (
           <div aria-hidden className="relative h-[190px] overflow-hidden bg-apc-blue max-sm:h-[148px]">
             <span className="absolute -right-[30px] -top-[70px] h-[285px] w-[285px] rounded-full bg-apc-gold max-sm:-right-[30px] max-sm:top-[-70px] max-sm:h-36 max-sm:w-36" />
@@ -151,8 +152,8 @@ function Cover({ profile, onSaved, onStale }: { profile: ProfileData; onSaved: (
           </div>
         )}
       </div>
-      {/* Các nút cuộn cùng nội dung để không bị thẻ che khi nhận tiêu điểm. */}
-      <div className="absolute right-3 top-3 z-10 flex max-w-[calc(100%-24px)] items-start justify-end gap-2 max-sm:right-2 max-sm:top-2 [&_.btn]:!min-h-11 [&_.btn]:!bg-paper [&_.btn]:!px-4 [&_.btn]:!text-[15px]">
+      {/* Các nút cuộn cùng nội dung; báo lỗi chọn ảnh hiện đè lên thẻ. */}
+      <div className="absolute right-3 top-3 z-20 flex max-w-[calc(100%-24px)] items-start justify-end gap-2 max-sm:right-[8px] max-sm:top-[8px] max-sm:max-w-[calc(100%-68px)] sm:[&_.btn]:!min-h-11 [&_.btn]:!bg-paper sm:[&_.btn]:!px-4 max-[366px]:[&_.btn]:!px-2 [&_.btn]:!text-[15px]">
         <FileUpload compact purpose="COVER" label={profile.coverUrl ? 'Đổi ảnh bìa' : 'Thêm ảnh bìa'} crop={COVER_CROP} disabled={saving} onUploaded={(id) => void save(id)} />
         {profile.coverUrl && (
           <Button type="button" variant="outline" disabled={saving} onClick={() => void save(null)}>

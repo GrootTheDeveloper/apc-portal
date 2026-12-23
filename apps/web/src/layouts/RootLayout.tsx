@@ -81,8 +81,8 @@ export function RootLayout() {
           Bỏ qua menu
         </a>
         <Navbar round={round} fanpage={about.data?.fanpage} />
-        {/* Trang cá nhân đặt dải tuyển trong lớp hình để không đẩy điểm dính xuống. */}
-        {round && !NO_BANNER.test(pathname) && !/^\/people\/[^/]+\/?$/.test(pathname) && <RoundBanner round={round} />}
+        {/* Trang cá nhân trên điện thoại đã có dải mời ở cuối, và ảnh bìa phải sát thanh đầu trang. */}
+        {round && !NO_BANNER.test(pathname) && <RoundBanner round={round} className={/^\/people\/[^/]+$/.test(pathname) ? 'max-sm:hidden' : ''} />}
         {/* Chờ biết có dải đợt tuyển hay không rồi mới vẽ, để dải hiện ra không đẩy cả trang xuống. */}
         <div id="noi-dung" tabIndex={-1} className={`scroll-mt-20 outline-none ${rounds.loading && !NO_BANNER.test(pathname) ? 'hold-paint' : ''}`}>
           <Outlet context={{ round, rounds, about } satisfies SiteContext} />

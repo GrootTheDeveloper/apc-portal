@@ -6,7 +6,6 @@ import { Button } from '../../components/Button'
 import { FacePhoto } from '../../components/FacePhoto'
 import { Icon } from '../../components/Icon'
 import { JoinStrip } from '../../components/JoinBand'
-import { RoundBanner } from '../../components/RoundBanner'
 import { Seo } from '../../components/Seo'
 import { useApi } from '../../hooks/useApi'
 import { useToast } from '../../hooks/useToast'
@@ -32,20 +31,16 @@ export function PersonPage() {
   const { data: person, loading, error, reload } = useApi<Person>(code ? '/public/members/by-code' : null, options)
   const { round } = useSiteContext()
   const [failedCover, setFailedCover] = useState<string | null>(null)
-  const banner = round && <RoundBanner round={round} />
 
-  if (!code || error?.status === 404) return <>{banner}<NotFound /></>
+  if (!code || error?.status === 404) return <NotFound />
   if (!person) {
     return (
-      <>
-        {banner}
-        <main className="mx-auto w-full max-w-container-max px-4 py-10 md:px-8">
-          <Seo title="Gương mặt APC" path={`/people/${code}`} robots="noindex, nofollow" />
-          <AsyncState loading={loading} error={error} empty={false} onRetry={reload}>
-            {null}
-          </AsyncState>
-        </main>
-      </>
+      <main className="mx-auto w-full max-w-container-max px-4 py-10 md:px-8">
+        <Seo title="Gương mặt APC" path={`/people/${code}`} robots="noindex, nofollow" />
+        <AsyncState loading={loading} error={error} empty={false} onRetry={reload}>
+          {null}
+        </AsyncState>
+      </main>
     )
   }
 
@@ -59,7 +54,6 @@ export function PersonPage() {
       {/* Ảnh phủ cả phần nằm dưới thanh đầu trang. */}
       <div className="sticky top-0 z-0 bg-ink pt-[72px] sm:contents">
         {cover && <div className="absolute inset-0 sm:hidden">{cover}</div>}
-        {banner && <div className="relative sm:contents">{banner}</div>}
         {cover ? (
           <div aria-hidden className="aspect-[3/1] w-full sm:hidden" />
         ) : (
