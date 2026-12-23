@@ -554,7 +554,7 @@ Xóa vật lý không có nút một bước. Quyết định của `BOARD` và 
 | `PAGE-MGT-ORG-05` | Nội dung nổi bật trang chủ | `/admin/organization/featured-content` | `BOARD`, Trưởng ban Truyền thông | `FLOW-24`, `ORG-04`, `ORG-05` |
 | `PAGE-MGT-WEB-01` | Website: trạng thái các trang, đưa lên web, bản trước | `/admin/website` | `BOARD`, Trưởng ban Truyền thông | `FLOW-24`, `ORG-07` |
 | `PAGE-MGT-WEB-02` | Sửa một trang của website | `/admin/website/edit/home`, `/admin/website/edit/about`, `/admin/website/edit/join` | `BOARD`, Trưởng ban Truyền thông | `FLOW-24`, `ORG-07` |
-| `PAGE-MGT-WEB-03` | Thiết lập website | `/admin/website/settings` | `BOARD`, Trưởng ban Truyền thông | `FLOW-24`, `ORG-07` |
+| `PAGE-MGT-WEB-03` | Thiết lập website | `/admin/website/settings` | `BOARD`; Trưởng ban Truyền thông chỉ sửa phần chia sẻ link và tìm trên Google | `FLOW-24`, `ORG-07` |
 | `PAGE-MGT-WEB-04` | Gương mặt trên web: thành viên và cựu thành viên | `/admin/website/faces`, `?tab=alumni` | `BOARD` | `FLOW-24`, `PUB-09`, `MEM-12` |
 
 Sau khi tạo Ban chuyên môn thành công ở `PAGE-MGT-ORG-03`, hệ thống chuyển đến `PAGE-MGT-ORG-04` với định danh do server cấp. Xem trước thông tin công khai mở trong chế độ preview của `PAGE-PUB-01` hoặc `PAGE-PUB-02`, không tạo bản sao trang riêng.
