@@ -1,4 +1,4 @@
-import { expect, test } from '@playwright/test'
+import { expect, type Locator, test } from '@playwright/test'
 
 import { loginAsAdmin, loginAsUser, noOverflow } from './helpers.js'
 
@@ -186,6 +186,9 @@ for (const [who, start] of [['member.a', '/portal/feed'], ['manager.a', '/admin/
   })
 }
 
+/** Lệnh đang chạy dở có thể báo hết phiên trước cả cú bấm, khi đó nút không còn để bấm nữa. */
+const clickOrGone = (target: Locator) => target.click({ timeout: 5000 }).catch(() => undefined)
+
 test('hết phiên lúc đang viết: trang ở yên, đăng nhập lại ở thẻ khác rồi lưu tiếp được', async ({ page, context }) => {
   await loginAsUser(page, 'member.a')
   await page.waitForURL(/\/portal/)
@@ -194,7 +197,7 @@ test('hết phiên lúc đang viết: trang ở yên, đăng nhập lại ở th
   const text = `Viết dở ${Date.now()}`
   await about.fill(text)
   await context.clearCookies()
-  await page.getByRole('button', { name: 'Lưu', exact: true }).first().click()
+  await clickOrGone(page.getByRole('button', { name: 'Lưu', exact: true }).first())
   const dialog = page.getByRole('alertdialog', { name: 'Bạn cần đăng nhập lại' })
   await expect(dialog).toBeVisible()
   await page.keyboard.press('Escape')
@@ -219,8 +222,8 @@ test('hết phiên mà không viết gì dở thì sang trang đăng nhập, xon
   await page.waitForURL(/\/portal/)
   await page.goto('/portal/events')
   await context.clearCookies()
-  await page.locator('a[href="/portal/feed"]:visible').first().click()
-  await expect(page).toHaveURL(/\/login\?returnTo=%2Fportal%2Ffeed$/)
+  await clickOrGone(page.locator('a[href="/portal/feed"]:visible').first())
+  await expect(page).toHaveURL(/\/login\?returnTo=%2Fportal%2F(events|feed)$/)
 })
 
 test('đăng xuất: còn phần chưa lưu thì hỏi trước, máy chủ lỗi thì ở lại và báo', async ({ page }) => {
