@@ -93,6 +93,12 @@ test('chốt buổi thì giấy hiện ở Hành trình, tải là mở hộp in
   await expect(member.locator('html')).not.toHaveAttribute('data-printed', /./)
   await member.getByRole('button', { name: 'Tải giấy' }).click()
   await expect(member.locator('html')).toHaveAttribute('data-printed', '1')
+
+  // Đang mở trong Zalo thì không có hộp in: nói cách mở bằng trình duyệt.
+  await member.evaluate(() => Object.defineProperty(navigator, 'userAgent', { value: `${navigator.userAgent} Zalo android/24110`, configurable: true }))
+  await member.getByRole('button', { name: 'Tải giấy' }).click()
+  await expect(member.locator('.toast').getByText('chọn Mở bằng trình duyệt', { exact: false })).toBeVisible()
+  await expect(member.locator('html')).toHaveAttribute('data-printed', '1')
 })
 
 test('bản tóm tắt in ra đúng một trang; link lịch sử cũ về Hành trình', async () => {

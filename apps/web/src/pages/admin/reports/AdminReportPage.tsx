@@ -18,6 +18,7 @@ import { yearLabel } from '../../../lib/clubYear'
 import { safeHttpUrl } from '../../../lib/content'
 import { eventIcon } from '../../../lib/eventVisual'
 import { formatDate, formatDayMonth } from '../../../lib/format'
+import { canSave } from '../../../lib/saveFile'
 import { YearFileDialog } from '../plan/PlanDialogs'
 import { documentHref, type StatValue, yearOptions } from '../years/types'
 import { attendeesText, blanks, livePosts, parseTerm, programsNote, ratingText, type Report, type ReportField, type ReportForm, type ReportRow, type Term, termLabel, toBody, toForm } from './report'
@@ -413,7 +414,7 @@ function ReportContent({ data, onPick, reload }: { data: Report; onPick: (period
             {data.submittedDocument ? 'Đính kèm bản khác' : 'Đính kèm tệp đã nộp'}
           </Button>
         )}
-        <button type="button" className={buttonClass('text', 'sm:ml-auto')} onClick={() => window.print()}>
+        <button type="button" className={buttonClass('text', 'sm:ml-auto')} onClick={() => canSave() && window.print()}>
           <Icon name="print" className="text-[20px]" />
           In báo cáo
         </button>
