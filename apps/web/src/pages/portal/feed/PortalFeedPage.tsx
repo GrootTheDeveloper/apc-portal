@@ -28,6 +28,7 @@ export function PortalFeedPage() {
   const postId = params.get('post')
   return (
     <main className="pt-1 lg:pt-0">
+      <h1 className={postId ? 'sr-only' : 'portal-title max-lg:sr-only'}>{postId ? 'Bài viết' : 'Bảng tin'}</h1>
       <Seo title="Bảng tin — APC Portal" robots="noindex, nofollow" path="/portal/feed" />
       <Feed postId={postId} />
     </main>
@@ -84,7 +85,6 @@ function Feed({ postId }: { postId: string | null }) {
   return (
     // Thẻ của mình và dải Quan trọng đứng trên bài viết: có chúng rồi mới vẽ, để bài đang đọc không bị đẩy xuống.
     <div className={`flex flex-col gap-3 lg:flex-row lg:items-start lg:gap-6 xl:grid xl:grid-cols-[minmax(0,760px)_minmax(0,1fr)] 2xl:grid-cols-[minmax(232px,272px)_minmax(640px,720px)_minmax(288px,1fr)] 2xl:gap-8 ${home.loading && !postId ? 'hold-paint' : ''}`}>
-      <h1 className="sr-only">{postId ? 'Bài viết' : 'Bảng tin'}</h1>
       <FeedShortcuts />
       <div className="contents lg:grid lg:min-w-0 lg:max-w-[760px] lg:flex-[999_1_560px] lg:gap-3.5 xl:grid-cols-1 xl:[&_p]:max-w-[75ch]">
         {postId ? (

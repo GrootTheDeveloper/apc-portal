@@ -75,7 +75,7 @@ export function PortalCardPage() {
   return (
     <main>
       <Seo title="Thẻ của tôi" robots="noindex, nofollow" path="/portal/card" />
-      <h1 className="mb-2.5 font-display text-[29px] font-extrabold leading-[1.05] lg:sr-only">Thẻ của tôi</h1>
+      <h1 className="portal-title">Thẻ của tôi</h1>
       <AsyncState loading={loaded.loading} error={loaded.error} empty={false} onRetry={loaded.reload}>
         {card && (
           <div className="grid items-start gap-x-6 sm:grid-cols-2 lg:grid-cols-[minmax(0,380px)_minmax(0,380px)_minmax(280px,1fr)]">
@@ -95,15 +95,6 @@ export function PortalCardPage() {
               {card.avatarUrl && <div className="mt-3 grid sm:hidden">{photoLink}</div>}
             </div>
             <aside className="min-w-0 max-lg:mt-6 max-sm:order-2 max-sm:mt-3 sm:max-lg:col-span-2">
-              <p className="font-code text-[15px] font-bold text-apc-blue max-lg:hidden">
-                <span aria-hidden className="opacity-60">
-                  {'// '}
-                </span>
-                thẻ của tôi
-              </p>
-              <p aria-hidden className="mb-3 mt-1 font-display text-[clamp(32px,3.4vw,44px)] font-extrabold leading-[1.05] max-lg:hidden">
-                Thẻ thành viên APC
-              </p>
               <div className="max-sm:hidden">
                 <Note title="Dùng như danh thiếp">Khi có người quét mã ở mặt sau thẻ, trang Gương mặt của bạn sẽ hiện ra.</Note>
                 <Note title="Bạn chọn thông tin hiển thị">

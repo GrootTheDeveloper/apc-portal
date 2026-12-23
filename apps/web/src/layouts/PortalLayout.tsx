@@ -31,6 +31,8 @@ export function PortalLayout() {
   const mine = !PORTAL_BOTTOM.some((link) => isPortalLinkActive(pathname, link)) && !['/portal/notifications', '/portal/announcements'].some((to) => isUnder(pathname, to))
   // Các trang con này tự có đường quay lại trang cha của mình.
   const ownBack = ['/portal/profile/achievements', '/portal/projects', '/portal/journey/summary', '/portal/certificates', '/portal/account/roles'].some((to) => isUnder(pathname, to))
+  // Trang gốc của thanh dưới không có đường quay lại, nên tên trang đứng cạnh logo.
+  const here = onMe ? 'Tôi' : PORTAL_BOTTOM.find((tab) => tab.to === pathname || tab.also === pathname)?.label
   const bottomClass = (active: boolean) =>
     `grid min-h-[58px] place-items-center content-center gap-0.5 text-[13.5px] font-bold ${active ? 'text-apc-blue' : 'text-ink'}`
 
@@ -52,6 +54,7 @@ export function PortalLayout() {
                 ))}
               </span>
             </Link>
+            {here && <b aria-hidden className="portal-here min-w-0 truncate font-display text-[21px] font-bold lg:hidden">{here}</b>}
             <nav aria-label="Menu thành viên" className="flex min-w-0 gap-1 overflow-x-auto max-lg:hidden">
               {portalTabs(user).map((tab) => {
                 const active = isPortalLinkActive(pathname, tab)

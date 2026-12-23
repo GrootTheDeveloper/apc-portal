@@ -38,7 +38,7 @@ export function PortalPrivacyPage() {
       <Seo title="Quyền riêng tư" robots="noindex, nofollow" path="/portal/privacy" />
       <div className={card.data && consents.data ? 'lg:grid lg:grid-cols-[minmax(0,1fr)_clamp(320px,34%,440px)] lg:gap-x-12' : ''}>
         <div>
-          <h1 className="font-display text-[29px] font-extrabold leading-[1.05] lg:text-[44px]">
+          <h1 className="portal-title !mb-0">
             Quyền riêng tư<span className="max-lg:hidden"> của tôi</span>
           </h1>
           <p className="mb-1.5 mt-0.5 text-muted lg:mb-6">

@@ -40,8 +40,8 @@ export function JourneyPage() {
   if (alumni && !papers && !params.has('year') && lastYear !== undefined && lastYear !== year) return <Navigate to={`/portal/journey?year=${lastYear}`} replace />
   return (
     <main>
-      <h1 className="mb-1.5 font-display text-[29px] font-extrabold leading-[1.1] lg:text-[44px]">Hành trình</h1>
-      <div className="mb-3.5">
+      <div className="mb-3.5 lg:flex lg:items-end lg:gap-6">
+        <h1 className="portal-title !mb-1.5 lg:!mb-0">Hành trình</h1>
         <SubTabs label="Hành trình" tabs={TABS} />
       </div>
       <AsyncState loading={loading} error={error} empty={!data} onRetry={reload}>

@@ -50,7 +50,7 @@ function Summary({ profile, journey }: { profile: Profile; journey: JourneyData 
     <>
       <div className="mb-3.5 flex flex-wrap items-end justify-between gap-x-6 gap-y-3">
         <div className="min-w-0 flex-1 basis-[320px]">
-          <h1 className="font-display text-[29px] font-extrabold leading-[1.05] lg:text-[40px]">Bản tóm tắt hoạt động</h1>
+          <h1 className="portal-title !mb-0">Bản tóm tắt hoạt động</h1>
           <p className="mt-1 text-muted">Trong hộp in, bạn chọn “Lưu thành PDF” để có tệp gửi đi.</p>
         </div>
         <Button type="button" onClick={() => void print()} className="max-sm:w-full">

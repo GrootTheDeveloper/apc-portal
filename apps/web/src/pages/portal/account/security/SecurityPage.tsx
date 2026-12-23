@@ -26,7 +26,7 @@ export function SecurityPage() {
   const sessions = useApi<{ items: Session[] }>('/auth/sessions')
   return (
     <main>
-      <h1 className="mb-3 font-display text-[29px] font-extrabold leading-[1.1] lg:text-[44px]">Mật khẩu và bảo mật</h1>
+      <h1 className="portal-title">Mật khẩu và bảo mật</h1>
       <div className="grid grid-cols-[minmax(0,1fr)] items-start gap-[18px] lg:grid-cols-[min(44%,560px)_minmax(0,1fr)] lg:gap-8">
         <PasswordCard onChanged={sessions.reload} />
         <div className="contents lg:grid lg:gap-6">

@@ -31,10 +31,11 @@ export function PortalEventsListPage() {
   const past = params.get('tab') === 'past'
   return (
     <main>
-      <h1 className="sr-only">Sự kiện</h1>
       {past ? (
         <>
-          <Tabs />
+          <div className="mb-2.5 lg:mb-3.5">
+            <Head />
+          </div>
           <PastEvents />
         </>
       ) : (
@@ -44,8 +45,9 @@ export function PortalEventsListPage() {
   )
 }
 
-const Tabs = () => (
-  <div className="mb-2.5 max-sm:[&>.sub-tabs]:w-full">
+const Head = () => (
+  <div className="max-sm:w-full max-sm:[&>.sub-tabs]:w-full lg:flex lg:items-end lg:gap-6">
+    <h1 className="portal-title max-lg:sr-only lg:!mb-0">Sự kiện</h1>
     <SubTabs label="Sự kiện" tabs={TABS} />
   </div>
 )
@@ -71,9 +73,7 @@ function Calendar() {
     <div className="grid gap-3 lg:grid-cols-[minmax(0,1fr)_350px] lg:items-start lg:gap-[26px] xl:grid-cols-[minmax(0,1fr)_370px]">
       <section className="min-w-0">
         <div className="mb-2.5 flex flex-wrap items-center justify-between gap-x-3 gap-y-1 lg:mb-3.5">
-          <div className="max-sm:w-full max-sm:[&>.sub-tabs]:w-full">
-            <SubTabs label="Sự kiện" tabs={TABS} />
-          </div>
+          <Head />
           <div className="flex items-center gap-1.5 max-sm:w-full">
             <h2 aria-live="polite" className="mr-auto font-display text-[25px] font-extrabold leading-tight sm:mr-1 sm:text-[26px]">
               Tháng {monthNumber}, {year}
