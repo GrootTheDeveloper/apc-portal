@@ -20,6 +20,8 @@ type GrantDialogProps = {
   role: ManagedRole
   /** ban hoặc ghế chọn sẵn khi mở từ hộp Sửa vai */
   place: string | null
+  /** người chọn sẵn khi mở từ hồ sơ của bạn ấy */
+  to: string | null
   data: RoleHolders
   viewerId: string
   onClose: () => void
@@ -27,10 +29,10 @@ type GrantDialogProps = {
 }
 
 /** Giao một vai: chọn người, chọn ban hoặc chức danh, thấy ai đang giữ và ai sẽ thôi, chọn ngày hết hạn. */
-export function GrantDialog({ role, place: initialPlace, data, viewerId, onClose, onChanged }: GrantDialogProps) {
+export function GrantDialog({ role, place: initialPlace, to, data, viewerId, onClose, onChanged }: GrantDialogProps) {
   const toast = useToast()
   const accounts = useApi<Page<AccountRow>>('/admin/accounts?status=ACTIVE&pageSize=1000')
-  const [userId, setUserId] = useState('')
+  const [userId, setUserId] = useState(to ?? '')
   const [placeId, setPlaceId] = useState(initialPlace ?? '')
   const [expiresOn, setExpiresOn] = useState(data.termEndsAt ? vnDate(data.termEndsAt) : '')
   const [reason, setReason] = useState('Giao vai cho nhiệm kỳ này')

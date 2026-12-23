@@ -70,7 +70,7 @@ function HolderChip({ holder }: { holder: RoleHolder }) {
 
 /**
  * PAGE-MGT-MEM-07: ai đang giữ vai nào, việc nào chờ người thứ hai duyệt, và bảng "Ai làm được gì".
- * `?review=<id>` mở thẳng yêu cầu cần duyệt, `?grant=<vai>&at=<ban hoặc ghế>` mở hộp Giao vai.
+ * `?review=<id>` mở thẳng yêu cầu cần duyệt, `?grant=<vai>&at=<ban hoặc ghế>&to=<tài khoản>` mở hộp Giao vai.
  */
 export function AccessControlPage() {
   const { user } = useAuth()
@@ -172,7 +172,7 @@ export function AccessControlPage() {
         {showTable && <PermissionTable holders={holders} memberCount={roles.data?.memberCount ?? 0} />}
 
         {granting && roles.data && (
-          <GrantDialog key={granting.role} role={granting.role} place={searchParams.get('at')} data={roles.data} viewerId={viewerId} onClose={closeDialog} onChanged={reload} />
+          <GrantDialog key={granting.role} role={granting.role} place={searchParams.get('at')} to={searchParams.get('to')} data={roles.data} viewerId={viewerId} onClose={closeDialog} onChanged={reload} />
         )}
         {review && <ReviewDialog request={review} onClose={closeDialog} onChanged={reload} />}
       </AsyncState>

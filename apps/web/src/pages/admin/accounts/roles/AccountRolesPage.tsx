@@ -16,7 +16,7 @@ import { useToast } from '../../../../hooks/useToast'
 import { api } from '../../../../lib/api'
 import { hasRole } from '../../../../lib/auth'
 import { formatDate } from '../../../../lib/format'
-import { type AccountRoles, bareDepartment, expiryFor, givenName, type RoleHolders, type RoleRow, roleTitle, vnDate } from '../accountTypes'
+import { type AccountRoles, bareDepartment, expiryFor, givenName, ROLE_LABEL, type RoleHolders, type RoleRow, roleTitle, vnDate } from '../accountTypes'
 
 const DECISION_NOTE = { GRANT: 'nhận quyền kỹ thuật', REVOKE: 'gỡ vai này', EXTEND: 'đổi hạn của vai này' } as const
 
@@ -212,6 +212,15 @@ export function AccountRolesPage() {
               <p className="admin-note admin-note-gold mt-3 !mb-0">{givenName(data.user.fullName)} đang chờ người thứ hai duyệt để nhận quyền kỹ thuật.</p>
             )}
             {current.length === 0 && <p className="mt-3 text-muted">{board ? 'Bạn này chỉ có vai Thành viên.' : 'Bạn này không giữ quyền kỹ thuật.'}</p>}
+            {current.length === 0 && board && !self && (
+              <div className="mt-3 flex flex-wrap gap-2 pb-4">
+                {(['DEPARTMENT_MANAGER', 'BOARD'] as const).map((role) => (
+                  <Link key={role} className={buttonClass('blue')} to={`/admin/access-control?${new URLSearchParams({ grant: role, to: data.user.id })}`}>
+                    Giao vai {ROLE_LABEL[role]}
+                  </Link>
+                ))}
+              </div>
+            )}
             {current.map((row) => (
               <RoleBox
                 // Hạn đã lưu đổi thì ô ngày lấy lại giá trị mới.

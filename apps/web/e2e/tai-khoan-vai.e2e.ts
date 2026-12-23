@@ -110,7 +110,10 @@ test('giao vai Trưởng ban thay người đang giữ, rồi gỡ ngay tại ch
   await box.getByLabel('Lý do').fill('Bận đi thực tập')
   await box.getByRole('button', { name: 'Gỡ vai' }).click()
   await expect(box.getByText('Bạn này chỉ có vai Thành viên.')).toBeVisible()
-  await box.getByRole('button', { name: 'Đóng' }).first().click()
+  // Chưa giữ vai nào thì từ đây giao được luôn, hộp chọn sẵn đúng bạn đó.
+  await box.getByRole('link', { name: 'Giao vai Trưởng ban' }).click()
+  await expect(grant.getByLabel('Giao cho ai')).toHaveValue(second.id)
+  await grant.getByRole('button', { name: 'Đóng' }).first().click()
   await expect(chip(second.id)).toHaveCount(0)
 })
 
