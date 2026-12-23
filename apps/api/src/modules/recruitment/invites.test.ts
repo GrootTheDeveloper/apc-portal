@@ -174,10 +174,16 @@ describe('Mời thẳng vào phỏng vấn', () => {
     const kept = (await invite('board')).json()
     const dropped = (await invite('board')).json()
     await call('board', 'POST', `${invites()}/${dropped.invite.id}/cancel`)
+    // Đợt từng hết hạn nên tên và số đã được xóa, nay mở lại.
+    const erased = (await invite('board')).json()
+    await db.recruitmentInvite.update({ where: { id: erased.invite.id }, data: { fullName: 'Đã ẩn danh', phoneNumber: '', expiresAt: new Date() } })
+    const { closesAt: was } = await db.recruitmentRound.findUniqueOrThrow({ where: { id: roundId } })
+    await db.recruitmentInvite.update({ where: { id: erased.invite.id }, data: { expiresAt: was } })
     const closesAt = new Date(Date.now() + 9 * DAY)
     expect((await call('board', 'PATCH', `/admin/recruitment/${roundId}`, { closesAt: closesAt.toISOString() })).statusCode).toBe(200)
     expect((await db.recruitmentInvite.findUniqueOrThrow({ where: { id: kept.invite.id } })).expiresAt).toEqual(closesAt)
     expect((await open(dropped.token)).statusCode).toBe(404)
+    expect((await db.recruitmentInvite.findUniqueOrThrow({ where: { id: erased.invite.id } })).expiresAt).toEqual(was)
   })
 })
 
