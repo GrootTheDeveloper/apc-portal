@@ -43,6 +43,17 @@ test('vé sự kiện trên điện thoại: gõ sai có một hộp báo, gõ m
   await expect(page).toHaveURL(/\/news$/)
   await page.goBack()
   await expect(page.getByRole('heading', { name: 'Chỗ của bạn vẫn được giữ' })).toBeVisible()
+  // Máy dùng chung: nửa tiếng sau người khác bấm Lùi thì chỉ thấy màn gõ mã trống, tải lại cũng vậy.
+  await page.getByRole('contentinfo').getByRole('link', { name: 'Tin tức' }).click()
+  await expect(page).toHaveURL(/\/news$/)
+  await page.clock.setFixedTime(Date.now() + 31 * 60_000)
+  await page.goBack()
+  await expect(page.getByLabel('Mã', { exact: true })).toHaveValue('')
+  await page.clock.setFixedTime(Date.now())
+  await page.reload()
+  await expect(page.getByLabel('Mã', { exact: true })).toHaveValue('')
+  await look(page, registrationCode, email)
+  await expect(page.getByRole('heading', { name: 'Chỗ của bạn vẫn được giữ' })).toBeVisible()
 
   await page.getByRole('button', { name: 'Hủy giữ chỗ' }).click()
   const dialog = page.getByRole('alertdialog', { name: 'Bạn muốn hủy chỗ này?' })

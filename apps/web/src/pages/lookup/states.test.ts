@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 
-import { applicationState, mapUrl, ticketState, timeChange } from './states'
+import { applicationState, handedOver, mapUrl, ticketState, timeChange } from './states'
 import type { ApplicationResult } from './types'
 
 const now = new Date('2026-12-20T05:00:00Z')
@@ -49,4 +49,16 @@ it('timeChange nói trễ hay sớm bao lâu, khác ngày thì ghi ngày', () =>
 it('mapUrl tìm trường khi nơi hẹn là phòng học, tìm đúng tên khi là quán', () => {
   expect(decodeURIComponent(mapUrl('Phòng 502'))).toContain('Trường+Đại+học')
   expect(decodeURIComponent(mapUrl('Quán Góc Sân'))).toContain('Quán+Góc+Sân')
+})
+
+it('mã và email trong lịch sử của tab chỉ dùng được 30 phút, để người ngồi sau trên máy chung không mở được', () => {
+  const mine = { email: 'an@st.umt.edu.vn', code: '7K2F9MXD3HQ8' }
+  const at = now.getTime()
+  const minutes = (value: number) => at + value * 60_000
+  expect(handedOver(null, at)).toBeNull()
+  expect(handedOver({ reminder: {} }, at)).toBeNull()
+  // Vừa được trang khác đưa sang thì chưa có giờ.
+  expect(handedOver(mine, at)).toEqual({ ...mine, at, fresh: true })
+  expect(handedOver({ ...mine, at }, minutes(29))).toEqual({ ...mine, at, fresh: false })
+  expect(handedOver({ ...mine, at }, minutes(31))).toBe('expired')
 })

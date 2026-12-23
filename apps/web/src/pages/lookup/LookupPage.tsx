@@ -1,5 +1,5 @@
 import { type FormEvent, useEffect, useRef, useState } from 'react'
-import { Link, useLocation, useNavigate } from 'react-router-dom'
+import { Link, Navigate, useLocation, useNavigate } from 'react-router-dom'
 
 import { Button } from '../../components/Button'
 import { FieldError } from '../../components/FieldError'
@@ -12,7 +12,7 @@ import { useSiteContext } from '../../layouts/siteData'
 import { api, ApiError } from '../../lib/api'
 import { ApplicationStatusView } from './ApplicationStatusView'
 import { TicketView } from './TicketView'
-import { flatButtons } from './states'
+import { flatButtons, handedOver } from './states'
 import type { Credentials, LookupResult } from './types'
 
 type Problem = { title: string; text: string }
@@ -22,12 +22,6 @@ function problemOf(error: unknown): Problem {
   if (!(error instanceof ApiError)) return { title: 'Tụi mình chưa mở được lúc này', text: 'Bạn thử lại giúp tụi mình nhé.' }
   if (error.status === 404) return { title: 'Tụi mình chưa tìm thấy đơn hay vé nào khớp', text: 'Bạn kiểm tra lại từng ký tự của mã và email rồi thử lại nhé.' }
   return { title: error.status === 429 ? 'Bạn chờ một chút rồi thử lại nhé' : 'Tụi mình chưa mở được lúc này', text: error.message }
-}
-
-/** Trang khác (vd nộp đơn xong) đưa thẳng email và mã qua `state` của router, không qua URL vì URL bị ghi log (OPS-11). */
-function handedOver(state: unknown): Credentials | null {
-  const { email, code } = (state ?? {}) as Partial<Record<keyof Credentials, unknown>>
-  return typeof email === 'string' && typeof code === 'string' ? { email, code } : null
 }
 
 /**
@@ -40,14 +34,22 @@ export function LookupPage() {
     <>
       <Seo title="Xem lại đơn, vé" path="/lookup" robots="noindex, nofollow" />
       {/* Bấm lại link trên menu khi đang xem kết quả thì về màn gõ mã. */}
-      <Lookup key={key} initial={handedOver(state)} />
+      <Entry key={key} state={state} />
     </>
   )
 }
 
+function Entry({ state }: { state: unknown }) {
+  // Đọc một lần lúc mở, để đang xem thì không bị đóng giữa chừng.
+  const [handed] = useState(() => handedOver(state))
+  if (handed === 'expired') return <Navigate to="/lookup" replace />
+  if (handed?.fresh) return <Navigate to="/lookup" replace state={{ email: handed.email, code: handed.code, at: handed.at }} />
+  return <Lookup initial={handed} />
+}
+
 function Lookup({ initial }: { initial: Credentials | null }) {
   const fanpage = useSiteContext().about.data?.fanpage
-  const [credentials, setCredentials] = useState<Credentials>(initial ?? { email: '', code: '' })
+  const [credentials, setCredentials] = useState<Credentials>({ email: initial?.email ?? '', code: initial?.code ?? '' })
   const [result, setResult] = useState<LookupResult | null>(null)
   const [problem, setProblem] = useState<Problem | null>(null)
   const [loading, setLoading] = useState(initial !== null)
@@ -63,7 +65,7 @@ function Lookup({ initial }: { initial: Credentials | null }) {
     try {
       const found = await api<LookupResult>('/public/lookup', { body: input })
       // Vừa gõ tay: cất vào lịch sử của tab rồi mở lại từ đó, để đi xem sự kiện xong bấm Lùi hay tải lại trang vẫn còn đơn.
-      if (input === initial) setResult(found)
+      if (input.email === initial?.email && input.code === initial.code) setResult(found)
       else void navigate('/lookup', { replace: true, state: input })
     } catch (caught) {
       setResult(null)
@@ -78,7 +80,7 @@ function Lookup({ initial }: { initial: Credentials | null }) {
   useEffect(() => {
     if (!initial || started.current) return
     started.current = true
-    void find(initial)
+    void find(credentials)
   })
 
   // Đổi màn thì đưa tiêu điểm vào nội dung mới, để bàn phím và trình đọc màn hình không ở lại nút vừa biến mất.

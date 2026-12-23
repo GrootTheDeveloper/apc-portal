@@ -2,7 +2,20 @@ import { formatTime } from '../../lib/format'
 import { formatDay } from '../../lib/when'
 import { daysUntil } from '../../lib/vnTime'
 import type { RegistrationLookupResult } from '../events/types'
-import type { ApplicationResult } from './types'
+import type { ApplicationResult, Credentials } from './types'
+
+const HANDED_MS = 30 * 60_000
+
+/**
+ * Mã và email nằm trong `state` của trang, không lên URL vì URL bị ghi log (OPS-11). Tải lại hay bấm Lùi vẫn mở được đơn,
+ * nhưng quá 30 phút từ lúc mở thì thôi: máy dùng chung, người ngồi sau không mở được. `fresh` là vừa được đưa sang, lịch sử chưa ghi giờ.
+ */
+export function handedOver(state: unknown, now = Date.now()): (Credentials & { at: number; fresh: boolean }) | 'expired' | null {
+  const { email, code, at } = (state ?? {}) as Partial<Record<keyof Credentials | 'at', unknown>>
+  if (typeof email !== 'string' || typeof code !== 'string') return null
+  if (typeof at !== 'number') return { email, code, at: now, fresh: true }
+  return now - at < HANDED_MS ? { email, code, at, fresh: false } : 'expired'
+}
 
 export type ApplicationState =
   | 'reading'
