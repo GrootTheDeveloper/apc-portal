@@ -215,7 +215,12 @@ test('đặt mật khẩu: người mới vào thẳng Bảng tin, người cũ 
   const account = await board.createAccount()
 
   await page.goto('/login')
-  await signIn(page, account, account.temporaryPassword)
+  // Zalo trên điện thoại chỉ chép được cả tin: dán vào ô mật khẩu là đủ, email tự điền theo.
+  await password(page).focus()
+  await paste(page, `Bạn đăng nhập bằng email ${account.email} và mật khẩu tạm ${account.temporaryPassword}.\nMật khẩu dùng được trong 72 giờ nhé.`)
+  await expect(email(page)).toHaveValue(account.email)
+  await expect(password(page)).toHaveValue(account.temporaryPassword)
+  await submit(page).click()
   await expect(page.getByRole('heading', { name: 'Chào Hân, mừng bạn đến với APC Portal!' })).toBeVisible()
   await expect(page.getByText(account.email)).toBeVisible()
 
