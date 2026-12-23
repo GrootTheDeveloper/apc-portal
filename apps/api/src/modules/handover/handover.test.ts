@@ -9,6 +9,7 @@ import type { Prisma } from '../../db/generated/client.js'
 import { termYearRange } from '../../lib/clubYear.js'
 import { lockPrivilegedRoles } from '../accounts/privileged.js'
 import { executeDecisionInTx } from '../accounts/roles.js'
+import { createMemoryStorage } from '../files/storage.js'
 import { handOver } from '../members/handover.js'
 import { scheduleHandover } from './service.js'
 import { settleHandover } from './settle.js'
@@ -16,7 +17,7 @@ import { settleHandover } from './settle.js'
 // Năm xa trong tương lai để không đụng bàn giao thật; phần đổi vai chạy trong transaction rồi hủy.
 const YEAR = 2077
 const SETTLE = 2078
-const app = buildApp(loadConfig({ NODE_ENV: 'test' }))
+const app = buildApp(loadConfig({ NODE_ENV: 'test' }), { storage: createMemoryStorage().storage })
 const people = testPeople(app)
 const { call, users, tag } = people
 const url = (rest = '', year = YEAR) => `/admin/years/${year}/handover${rest}`

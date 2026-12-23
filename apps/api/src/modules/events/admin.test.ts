@@ -80,7 +80,7 @@ async function createEventFixture(opts: {
   const event = await db.event.create({
     data: {
       title: `Sự kiện E4 ${suffix}`,
-      slug: `evt-e4-${suffix}-${tag}`,
+      slug: `evt-e4-${randomUUID()}`,
       description: 'Mô tả sự kiện test.',
       eventType: 'Workshop',
       status: opts.status ?? 'PUBLISHED',

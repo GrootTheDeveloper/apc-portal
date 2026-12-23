@@ -6,6 +6,7 @@ import { buildApp } from '../src/app.js'
 import { loadConfig } from '../src/config.js'
 import { db } from '../src/db/client.js'
 import { createSession, SESSION_COOKIE } from '../src/modules/auth/session.js'
+import { createMemoryStorage } from '../src/modules/files/storage.js'
 import { passTwoFactor } from './twoFactor.js'
 
 // Đi qua MỌI route đang đăng ký. Thêm route thì thêm vào ACCESS, route có id của một bản ghi thì thêm vào SCOPED:
@@ -454,7 +455,7 @@ const passes = (person: Person, level: Level) => (LEVELS[level] as readonly Pers
 
 const tag = randomUUID().slice(0, 8)
 const config = loadConfig({ NODE_ENV: 'test' })
-const app = buildApp(config)
+const app = buildApp(config, { storage: createMemoryStorage().storage })
 const tokens = { guest: '' } as Record<Person, string>
 const users = {} as Record<Exclude<Person, 'guest'> | 'owner', string>
 const ids = {} as Record<

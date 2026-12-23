@@ -32,7 +32,13 @@ async function tabTo(page: Page, target: Locator, key: 'Tab' | 'Shift+Tab' = 'Ta
   await expect(target).toBeVisible()
   for (let step = 0; step < 80; step++) {
     if (await target.evaluate((element) => element === element.ownerDocument.activeElement)) {
-      await expect(target).toBeInViewport()
+      // Ô tròn, ô vuông tự vẽ nằm ẩn trong nhãn: chỗ người dùng nhìn thấy là nhãn.
+      const onScreen = () =>
+        target.evaluate((element) => {
+          const { top, bottom, width } = (element.closest('label') ?? element).getBoundingClientRect()
+          return width > 0 && bottom > 0 && top < window.innerHeight
+        })
+      await expect.poll(onScreen).toBe(true)
       return
     }
     await page.keyboard.press(key)
