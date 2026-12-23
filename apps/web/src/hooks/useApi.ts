@@ -6,7 +6,7 @@ type Result<T> = { key: string | null; source: string | null; data?: T; error?: 
 
 /**
  * Dữ liệu trang khách và các danh sách của portal đã tải trong lần mở web này: quay lại trang cũ thì hiện
- * ngay rồi mới tải bản mới. `at` là số lần ghi lúc tải: vừa giữ chỗ, vừa sửa ban thì bản nhớ đã cũ, phải chờ bản mới.
+ * ngay rồi mới tải bản mới. `at` là số lần ghi lúc bắt đầu tải: vừa giữ chỗ, vừa sửa ban thì bản nhớ đã cũ, phải chờ bản mới.
  */
 const seen = new Map<string, { data: unknown; at: number }>()
 const SEEN_MAX = 60
@@ -14,10 +14,10 @@ const SEEN_MAX = 60
 const PORTAL_LISTS = /^\/portal\/(feed\?|members\?|members\/skills|events\?|documents\?|announcements\?|department|me\/(home|journey))/
 /** Đổi người đăng nhập thì bỏ hết. */
 export const forgetSeen = () => seen.clear()
-function remember(source: string, data: unknown) {
+function remember(source: string, data: unknown, at: number) {
   if (!source.startsWith('/public/') && !PORTAL_LISTS.test(source)) return
   seen.delete(source)
-  seen.set(source, { data, at: writeCount() })
+  seen.set(source, { data, at })
   if (seen.size > SEEN_MAX) seen.delete(seen.keys().next().value!)
 }
 function recall<T>(source: string): T | undefined {
@@ -50,9 +50,10 @@ export function useApi<T>(path: string | null, options?: ApiOptions, { keepPrevi
   useEffect(() => {
     if (path === null || key === null) return
     let cancelled = false
+    const at = writeCount()
     api<T>(path, options).then(
       (data) => {
-        if (source !== null) remember(source, data)
+        if (source !== null) remember(source, data, at)
         if (!cancelled) setResult({ key, source, data })
       },
       (caught: unknown) => {
