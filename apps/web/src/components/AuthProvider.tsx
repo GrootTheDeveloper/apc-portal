@@ -55,15 +55,14 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         window.location.assign('/')
         return null
       }
-      if (latest.current.lost) {
-        // Còn thiếu bước 2 lớp thì chờ tiếp.
-        if (guardRedirect(me, { alumni: true }).action !== 'allow') return null
-        // Vai vừa đổi thì trang này có thể đóng lại: để yên cho chép ra, lần sau quay lại thẻ mới đổi theo vai mới.
-        if (JSON.stringify(me.roles) !== JSON.stringify(latest.current.user?.roles)) {
-          setLost(false)
-          showToast('Vai của bạn vừa đổi. Bạn chép phần đang viết ra chỗ khác trước nhé.')
-          return me
-        }
+      // Vừa đăng nhập lại mà còn thiếu bước 2 lớp thì chờ tiếp.
+      if (latest.current.lost && guardRedirect(me, { alumni: true }).action !== 'allow') return null
+      // Vai vừa đổi thì trang này có thể đóng lại: còn chữ chưa lưu thì để yên cho chép ra, lần sau quay lại thẻ mới đổi theo vai mới.
+      const access = (one: Me) => JSON.stringify([one.roles, one.twoFactor])
+      if (latest.current.user && access(me) !== access(latest.current.user) && anyUnsaved()) {
+        setLost(false)
+        showToast('Vai của bạn vừa đổi. Bạn chép phần đang viết ra chỗ khác trước nhé.')
+        return me
       }
       setMe(me)
       return me

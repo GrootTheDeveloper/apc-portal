@@ -309,6 +309,25 @@ test('vừa được giao Ban Chủ nhiệm khi đang mở web: bấm sang trang
   await expect(page).toHaveURL(/\/account\/setup-two-factor$/)
 })
 
+test('vai vừa đổi lúc đang viết dở: quay lại thẻ thì trang ở yên và báo, lưu xong mới tới bước bật 2 lớp', async ({ page }) => {
+  await loginAsUser(page, 'member.a')
+  await page.waitForURL(/\/portal/)
+  await page.goto('/portal/profile/edit')
+  const about = page.getByLabel('Một câu về bạn')
+  const text = `Viết dở lúc đổi vai ${Date.now()}`
+  await about.fill(text)
+  const me = await (await page.request.get('/api/auth/me')).json()
+  await page.route('**/api/auth/me', (route) => route.fulfill({ json: { ...me, privilegedRole: 'BOARD', twoFactor: 'setup' } }))
+  const comeBack = () => page.evaluate("document.dispatchEvent(new Event('visibilitychange'))")
+  await comeBack()
+  await expect(page.getByRole('status').getByText('Vai của bạn vừa đổi.', { exact: false })).toBeVisible()
+  await expect(about).toHaveValue(text)
+  await page.getByRole('button', { name: 'Lưu', exact: true }).first().click()
+  await expect(page).toHaveURL(/\/portal\/profile$/)
+  await comeBack()
+  await expect(page).toHaveURL(/\/account\/setup-two-factor$/)
+})
+
 test('đăng xuất: còn phần chưa lưu thì hỏi trước, máy chủ lỗi thì ở lại và báo', async ({ page }) => {
   await loginAsAdmin(page, 'board')
   // Trang có nút Lưu, không tự lưu.
