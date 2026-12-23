@@ -1,6 +1,6 @@
 import { randomUUID } from 'node:crypto'
 
-import { afterAll, beforeAll, describe, expect, it } from 'vitest'
+import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest'
 
 import { buildApp } from '../../app.js'
 import { loadConfig } from '../../config.js'
@@ -8,7 +8,7 @@ import { db } from '../../db/client.js'
 import type { Prisma } from '../../db/generated/client.js'
 import { schoolYearOf, schoolYearRange } from '../../lib/clubYear.js'
 import type { AuthUser } from '../auth/rbac.js'
-import { tenurePeriods } from './tenure.js'
+import { buildTenure, tenurePeriods } from './tenure.js'
 
 /** Giấy xác nhận: tự có lúc chốt điểm danh, thu hồi khi sửa kết quả, giấy thời gian và vai trò, trang kiểm. */
 const tag = randomUUID().slice(0, 8)
@@ -195,6 +195,23 @@ describe('giấy thời gian và vai trò', () => {
     const checked = await verify(first.code)
     expect(Object.keys(checked.body.tenure.periods[0])).toEqual(['from', 'role'])
   })
+})
+
+it('qua 01/09 mà chưa sang năm, giấy vẫn ghi ban của năm đang khép; bạn vừa ra trường cũng vậy', async () => {
+  const { startYear } = await db.clubYear.findFirstOrThrow({ where: { status: 'RUNNING' } })
+  await db.user.update({ where: { id: users.other.id }, data: { joinedAt: new Date(`${startYear}-10-10T00:00:00Z`) } })
+  const roles = () => db.$transaction(async (tx) => (await buildTenure(tx, users.other.id)).periods.map((period) => period.role))
+  vi.useFakeTimers({ now: new Date(`${startYear + 1}-09-15T00:00:00Z`), toFake: ['Date'] })
+  try {
+    expect(await roles()).toEqual([`Thành viên, Ban Giấy ${tag}`])
+    const effectiveAt = new Date(`${startYear + 1}-06-30T00:00:00Z`)
+    await db.user.update({ where: { id: users.other.id }, data: { memberStatus: 'ALUMNI', statusChanges: { create: { action: 'GRADUATE', effectiveAt, appliedAt: effectiveAt, createdById: users.board.id } } } })
+    expect(await roles()).toEqual([`Thành viên, Ban Giấy ${tag}`])
+  } finally {
+    vi.useRealTimers()
+    await db.memberStatusChange.deleteMany({ where: { userId: users.other.id } })
+    await db.user.update({ where: { id: users.other.id }, data: { memberStatus: 'ACTIVE', joinedAt: null } })
+  }
 })
 
 describe('tenurePeriods', () => {
