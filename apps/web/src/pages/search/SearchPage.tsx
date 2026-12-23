@@ -17,6 +17,7 @@ import { daysUntil } from '../../lib/vnTime'
 import { capitalize, weekdayDate } from '../../lib/when'
 import type { EventListItem } from '../events/types'
 import { type People, plainDepartment } from '../people/types'
+import { fold, matchPages } from './sitePages'
 
 type SearchResponse = { news: NewsItem[]; events: EventListItem[]; projects: ProjectItem[] }
 type Row = { key: string; to: string; title: string; note: string; picture?: ReactNode }
@@ -39,7 +40,6 @@ const suggestions = [
   { to: '/recruitment', label: 'Gia nhập', icon: 'person_add' },
 ]
 
-const fold = (text: string) => text.normalize('NFD').replace(/\p{M}/gu, '').replace(/đ/gi, 'd').toLowerCase()
 const roundClass = 'h-[46px] w-[46px] shrink-0 overflow-hidden rounded-full bg-apc-blue-pale'
 
 /** "Thứ Sáu 25/12, 19:00, Phòng 501"; buổi đã qua thì ghi đủ ngày. */
@@ -126,6 +126,20 @@ export function SearchPage() {
   const { events = [], news = [], projects = [] } = found.data ?? {}
 
   const groups: { title: string; rows: Row[] }[] = [
+    {
+      title: 'Trang',
+      rows: matchPages(query).map(({ to, title, note, icon }) => ({
+        key: to,
+        to,
+        title,
+        note,
+        picture: (
+          <span className="grid h-[46px] w-[46px] shrink-0 place-items-center rounded-xl bg-apc-gold-pale text-[#6B4700]">
+            <Icon name={icon} className="text-[26px]" />
+          </span>
+        ),
+      })),
+    },
     {
       title: 'Sự kiện',
       rows: events.map((event) => ({

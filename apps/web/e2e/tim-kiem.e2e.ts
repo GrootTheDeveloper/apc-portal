@@ -48,6 +48,13 @@ test('ô tìm ở trang không tìm thấy chuyển từ khóa sang /search', as
   await expect(page).toHaveURL(/\/search\?q=workshop$/)
 })
 
+test('bạn mới gõ "gia nhập" thì thấy ngay trang nộp đơn, dù không có bài nào tên như vậy', async ({ page }) => {
+  await page.route('**/api/public/search*', (route) => route.fulfill({ json: emptySearch }))
+  await page.goto('/search?q=gia%20nh%E1%BA%ADp')
+  await page.getByRole('main').getByRole('link', { name: 'Gia nhập APC' }).click()
+  await expect(page).toHaveURL(/\/recruitment$/)
+})
+
 test.describe('Tìm kiếm công khai (D3)', () => {
   for (const scenario of detailCases) {
     test(`từ trang chi tiết ${scenario.title} quay lại vẫn giữ từ khóa`, async ({ page }) => {
