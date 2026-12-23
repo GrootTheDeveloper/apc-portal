@@ -77,9 +77,10 @@ export function useFormErrors(live: Partial<Record<string, string>> = {}) {
         if (name) edited(name)
       },
       onBlur: (event: FocusEvent<HTMLFormElement>) => {
-        const { name } = event.target as unknown as HTMLInputElement
+        const { name, value } = event.target as unknown as HTMLInputElement
         // Chỉ tính là đã đi qua ô khi sang ô khác của form; bấm ra khoảng trống, bấm Đóng thì chưa đỏ.
-        if (!event.currentTarget.contains(event.relatedTarget)) return
+        // Ô còn trống cũng chưa đỏ: hộp vừa mở đã đặt sẵn con trỏ ở ô đầu, người điền có thể bấm nút chọn trước rồi mới gõ.
+        if (!value || !event.currentTarget.contains(event.relatedTarget)) return
         if (name && left !== 'all' && !left.includes(name)) setLeft([...left, name])
       },
     },
