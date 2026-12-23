@@ -10,7 +10,7 @@ import { useAuth } from '../../../hooks/useAuth'
 import { useToast } from '../../../hooks/useToast'
 import { api } from '../../../lib/api'
 import { hasRole } from '../../../lib/auth'
-import { affectsRegisteredUsers, type EventFormValues, isPast, needsNoSeat, toEventForm, toEventPayload } from './eventForm'
+import { affectsRegisteredUsers, changesSchedule, type EventFormValues, isPast, needsNoSeat, toEventForm, toEventPayload } from './eventForm'
 import { EventForm } from './EventMainForm'
 import { inviteText } from './eventText'
 import type { AdminEvent, EventAudience } from './types'
@@ -149,15 +149,19 @@ export function EditDialog({ event: opened, onClose, onDone }: { event: AdminEve
       />
       <ConfirmDialog
         {...dialog}
-        title={`Báo thay đổi này cho ${event.registeredCount} bạn?`}
+        title={asking && !changesSchedule(asking) ? 'Lưu thay đổi này?' : `Báo thay đổi này cho ${event.registeredCount} bạn?`}
         description={
           event.audience === 'PUBLIC' && asking && asking.audience !== 'PUBLIC' ? (
             <p>
               Buổi này sẽ rời khỏi trang sự kiện công khai. <b>{event.registeredCount} bạn đã giữ chỗ</b> sẽ nhận email báo hủy.
             </p>
+          ) : asking && !changesSchedule(asking) ? (
+            <p>
+              <b>{event.registeredCount} bạn đã giữ chỗ</b> vẫn còn chỗ như cũ, và tụi mình không gửi thư báo.
+            </p>
           ) : (
             <p>
-              <b>{event.registeredCount} bạn đã giữ chỗ</b> sẽ thấy giờ, số chỗ hoặc đối tượng mới trên vé.
+              <b>{event.registeredCount} bạn đã giữ chỗ</b> sẽ thấy lịch mới trên vé, và tụi mình gửi email báo mọi người ngay khi bạn lưu.
             </p>
           )
         }
