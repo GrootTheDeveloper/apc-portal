@@ -13,7 +13,7 @@
   .screen { min-height: 100svh; }
 }
 
-/* ---------- hero: ảnh tràn 16:9, lớp phủ xanh than mờ dần bên trái cho chữ ---------- */
+/* ---------- hero: ảnh tràn 16:9, phủ đen đều cả ảnh cho chữ dễ đọc; màn hẹp thì chữ nằm dưới ảnh nên không phủ ---------- */
 .hero-frame { position: relative; overflow: hidden; background: var(--ink); }
 .hero-frame > img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; object-position: 100% 50%; }
 @media (max-width: 1023px) {
@@ -24,7 +24,7 @@
   position: absolute;
   inset: 0;
   pointer-events: none;
-  background: linear-gradient(90deg, rgb(8 31 61 / 0.8) 0%, rgb(8 31 61 / 0.55) 26%, rgb(8 31 61 / 0.12) 42%, rgb(8 31 61 / 0) 52%);
+  background: rgb(0 0 0 / 0.55);
 }
 @media (max-width: 1023px) {
   .hero-frame::after { background: none; }
