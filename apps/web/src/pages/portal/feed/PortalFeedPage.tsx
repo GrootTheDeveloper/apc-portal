@@ -29,7 +29,7 @@ export function PortalFeedPage() {
   return (
     <main className="pt-1 lg:pt-0">
       <Seo title="Bảng tin — APC Portal" robots="noindex, nofollow" path="/portal/feed" />
-      {postId ? <SinglePost key={postId} id={postId} /> : <Feed />}
+      <Feed postId={postId} />
     </main>
   )
 }
@@ -70,8 +70,9 @@ function FeedShortcuts() {
   )
 }
 
-// Điện thoại xếp theo thứ tự ưu tiên, máy tính hai cột, từ 1536px thêm lối tắt.
-function Feed() {
+// Điện thoại xếp theo thứ tự ưu tiên, máy tính hai cột, từ 1536px thêm lối tắt. Mở riêng một bài: máy tính giữ nguyên các
+// cột bên, điện thoại chỉ còn bài đó.
+function Feed({ postId }: { postId: string | null }) {
   const { user } = useAuth()
   const toast = useToast()
   const [refresh, setRefresh] = useState(0)
@@ -82,18 +83,19 @@ function Feed() {
   const data = home.data
   return (
     // Thẻ của mình và dải Quan trọng đứng trên bài viết: có chúng rồi mới vẽ, để bài đang đọc không bị đẩy xuống.
-    <div className={`flex flex-col gap-3 lg:flex-row lg:items-start lg:gap-6 xl:grid xl:grid-cols-[minmax(0,760px)_minmax(0,1fr)] 2xl:grid-cols-[minmax(232px,272px)_minmax(640px,720px)_minmax(288px,1fr)] 2xl:gap-8 ${home.loading ? 'hold-paint' : ''}`}>
-      <h1 className="sr-only">Bảng tin</h1>
+    <div className={`flex flex-col gap-3 lg:flex-row lg:items-start lg:gap-6 xl:grid xl:grid-cols-[minmax(0,760px)_minmax(0,1fr)] 2xl:grid-cols-[minmax(232px,272px)_minmax(640px,720px)_minmax(288px,1fr)] 2xl:gap-8 ${home.loading && !postId ? 'hold-paint' : ''}`}>
+      <h1 className="sr-only">{postId ? 'Bài viết' : 'Bảng tin'}</h1>
       <FeedShortcuts />
       <div className="contents lg:grid lg:min-w-0 lg:max-w-[760px] lg:flex-[999_1_560px] lg:gap-3.5 xl:grid-cols-1 xl:[&_p]:max-w-[75ch]">
-        <RefreshContext.Provider value={refresh}>
-          <Posts
-            onChanged={changed}
-            composer={canPost && <ComposerButton onOpen={() => setWriting(true)} />}
-          />
-        </RefreshContext.Provider>
+        {postId ? (
+          <SinglePost key={postId} id={postId} />
+        ) : (
+          <RefreshContext.Provider value={refresh}>
+            <Posts onChanged={changed} composer={canPost && <ComposerButton onOpen={() => setWriting(true)} />} />
+          </RefreshContext.Provider>
+        )}
       </div>
-      <aside aria-label="Dành cho bạn" className="contents lg:grid lg:flex-[1_1_290px] lg:gap-3.5 xl:sticky xl:top-[82px] xl:max-h-[calc(100dvh-98px)] xl:min-w-0 xl:grid-cols-1 xl:overflow-y-auto xl:[overflow-wrap:anywhere]">
+      <aside aria-label="Dành cho bạn" className={`${postId ? 'max-lg:hidden' : 'max-lg:contents'} lg:grid lg:flex-[1_1_290px] lg:gap-3.5 xl:sticky xl:top-[82px] xl:max-h-[calc(100dvh-98px)] xl:min-w-0 xl:grid-cols-1 xl:overflow-y-auto xl:[overflow-wrap:anywhere]`}>
         {data?.onboarding && <OnboardingCard onboarding={data.onboarding} next={data.next} upcoming={data.upcoming} onChanged={home.reload} className="order-1" />}
         {data?.handover && <HandoverCard handover={data.handover} onChanged={home.reload} className="order-1" />}
         {data?.hosting && <HostingCard event={data.hosting} className="order-2" />}
@@ -182,8 +184,7 @@ function SinglePost({ id }: { id: string }) {
   const post = useApi<Page<FeedPost>>(`/portal/feed?postId=${encodeURIComponent(id)}&pageSize=1`)
   const item = post.data?.items[0]
   return (
-    <div className="max-w-[760px]">
-      <h1 className="sr-only">Bài viết</h1>
+    <div className="min-w-0">
       <PortalBack to="/portal/feed">Bảng tin</PortalBack>
       <AsyncState
         loading={post.loading}

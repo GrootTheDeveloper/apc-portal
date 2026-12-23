@@ -43,7 +43,7 @@ export function PastEvents() {
         .map(([year, events]) => (
           <section key={year} className="mb-4">
             <h2 className="font-display text-[21px] font-bold leading-tight lg:text-[23px]">{yearLabel(year)}</h2>
-            <ul>
+            <ul className="lg:grid lg:grid-cols-2 lg:gap-x-10">
               {events.map((event) => (
                 <PastRow key={event.id} event={event} />
               ))}
