@@ -31,6 +31,18 @@ test('web khách trên điện thoại: mở menu, Esc đóng, tìm từ menu, t
   await expect(page).toHaveURL(/\/$/)
 })
 
+test('mọi lượt gọi early.js mở sẵn đều được trang dùng: đổi địa chỉ API ở trang thì phải sửa cả early.js', async ({ page }) => {
+  const unused = () => page.evaluate(() => Object.keys(window.earlyCalls ?? { 'chưa chạy early.js': 0 }))
+  for (const path of ['/', '/people', '/news', '/events']) {
+    await page.goto(path)
+    await expect.poll(unused, path).toEqual([])
+  }
+  await loginAsUser(page, 'gia.minh')
+  await expect(page).toHaveURL(/\/portal/)
+  await page.goto('/portal/feed')
+  await expect.poll(unused, 'bảng tin').toEqual([])
+})
+
 test('lịch tháng trên điện thoại: chạm ngày thì hiện buổi của ngày đó, đổi tháng', async ({ page }) => {
   const event = (day: number, title: string) => ({
     slug: `buoi-${day}`, title, coverImageUrl: null, eventType: 'Workshop', status: 'ENDED', isPostponed: false, isOnline: false, location: 'Phòng 502',
