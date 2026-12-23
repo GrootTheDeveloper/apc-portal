@@ -1,4 +1,4 @@
-import { formatDate, formatDayMonth, formatTime, vnParts, weekdayName } from '../../lib/format'
+import { formatDate, formatDayMonth, formatTime, isDateOnly, vnParts, weekdayName } from '../../lib/format'
 import { daysUntil } from '../../lib/vnTime'
 import { capitalize, weekdayDate } from '../../lib/when'
 import type { EventListItem } from './types'
@@ -20,6 +20,7 @@ type Timed = Pick<EventListItem, 'startAt' | 'endAt'>
 export function eventTime({ startAt, endAt }: Timed, now = new Date()) {
   const days = daysUntil(startAt, now)
   const day = days < 0 ? formatDate(startAt) : days === 0 ? 'Hôm nay' : days === 1 ? 'Ngày mai' : weekdayName(startAt)
+  if (isDateOnly({ startAt, endAt })) return formatDate(startAt) === formatDate(endAt) ? day : `${day} đến ${formatDate(endAt)}`
   const end = formatDate(startAt) === formatDate(endAt) ? formatTime(endAt) : `${formatTime(endAt)} ${weekdayDate(endAt)}`
   return `${day}, ${formatTime(startAt)} đến ${end}`
 }

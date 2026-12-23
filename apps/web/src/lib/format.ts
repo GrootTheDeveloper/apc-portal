@@ -41,6 +41,9 @@ export const formatDateTime = (value: string | Date) => dateTimeFormat.format(ne
 /** "2026-09-27T17:30:00Z" → "00:30" */
 export const formatTime = (value: string | Date) => timeFormat.format(new Date(value))
 
+/** Buổi ghi từ 00:00 tới 23:59 là buổi không nhớ giờ: chỉ hiện ngày. */
+export const isDateOnly = ({ startAt, endAt }: { startAt: string; endAt: string }) => formatTime(startAt) === '00:00' && formatTime(endAt) === '23:59'
+
 const WEEKDAYS = ['Chủ Nhật', 'Thứ Hai', 'Thứ Ba', 'Thứ Tư', 'Thứ Năm', 'Thứ Sáu', 'Thứ Bảy']
 
 /** "2026-12-25T12:00:00Z" → "25/12" */

@@ -33,6 +33,12 @@ describe('eventWhen', () => {
     expect(eventWhen({ startAt: later(24), endAt: later(26) }, now)).toBe('12:00 – 14:00')
     expect(eventWhen({ startAt: later(24), endAt: later(48) }, now)).toMatch(/11\/03\/2026 – .*12\/03\/2026/)
   })
+
+  it('buổi không nhớ giờ thì chỉ hiện ngày', () => {
+    const past = { startAt: '2025-11-14T17:00:00Z', endAt: '2025-11-15T16:59:00Z' }
+    expect(eventWhen(past, now)).toBe('15/11/2025')
+    expect(eventWhen({ ...past, endAt: '2025-11-16T16:59:00Z' }, now)).toBe('15/11/2025 – 16/11/2025')
+  })
 })
 
 it('loại sự kiện lạ vẫn có hình', () => {
