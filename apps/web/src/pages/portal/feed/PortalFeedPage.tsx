@@ -168,7 +168,7 @@ function ComposerButton({ onOpen }: { onOpen: () => void }) {
   const { user } = useAuth()
   const avatarUrl = useContext(MyProfileContext)?.avatarUrl
   return (
-    <section className="portal-card flex items-center gap-2.5 rounded-[10px] px-3 py-2.5 lg:px-4 lg:py-3.5">
+    <section className="portal-card edge-card flex items-center gap-2.5 rounded-[10px] px-4 py-2.5 lg:py-3.5">
       <PersonAvatar key={avatarUrl} name={user?.fullName ?? '?'} src={avatarUrl} size={44} />
       <button type="button" onClick={onOpen} className="flex min-h-[46px] flex-1 items-center justify-between gap-2 rounded-[23px] text-left font-semibold text-muted lg:bg-[#EEF3F9] lg:pl-[17px] lg:pr-3.5 lg:hover:bg-apc-blue-pale">
         Có gì hay kể cả nhà nghe?

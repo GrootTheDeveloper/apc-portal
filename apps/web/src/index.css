@@ -200,6 +200,8 @@ html:has(:focus-visible) { scroll-padding: 92px 0 16px; }
 .portal-area .field { min-height: 48px; font-size: 16px; }
 #portal-back:not(:empty) + .portal-logo { display: none; }
 .portal-card { border: 1px solid var(--line); border-radius: 8px; background: var(--paper); }
+/* Điện thoại: bài trên Bảng tin chạy sát hai mép màn, ngăn nhau bằng một vạch; trong hộp thoại vẫn là thẻ. */
+@media (max-width: 639px) { .edge-card:not(dialog *) { margin-inline: -16px; border-width: 0 0 1px; border-radius: 0; } }
 .portal-title { margin-bottom: 12px; font-family: 'Baloo 2', sans-serif; font-size: 28px; font-weight: 700; line-height: 1.2; }
 .portal-h2 { font-size: 14px; font-weight: 800; text-transform: uppercase; color: #4f6178; }
 .portal-round { min-height: 44px; width: 100%; padding: 0 16px; border: 0; border-radius: 22px; background: #eef3f9; color: var(--ink); }

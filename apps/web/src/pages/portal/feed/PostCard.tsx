@@ -412,7 +412,7 @@ export function PostCard({ post, onChanged, expanded = false }: { post: FeedPost
     )
 
   return (
-    <article className="portal-card overflow-hidden rounded-[10px]">
+    <article className="portal-card edge-card overflow-hidden rounded-[10px]">
       <header className="flex items-center gap-2.5 px-4 pt-3.5">
         <PersonAvatar name={post.author.name} src={post.author.avatarUrl} size={44} />
         <div className="min-w-0 flex-1">
@@ -443,7 +443,7 @@ export function PostCard({ post, onChanged, expanded = false }: { post: FeedPost
       )}
 
       <div className="px-4 pb-2.5 lg:pb-3">
-        <div className="grid grid-cols-3 border-[var(--line)] text-[15.5px] font-extrabold lg:mt-2.5 lg:border-y">
+        <div className="grid grid-cols-3 border-[var(--line)] text-[15.5px] max-sm:-mx-2.5 max-sm:flex max-sm:[&>button]:px-2.5 font-extrabold lg:mt-2.5 lg:border-y">
           <button type="button" className="flex min-h-[46px] items-center justify-center gap-1.5 text-apc-red hover:bg-soft" aria-pressed={liked} aria-label={`Thích bài viết, ${likeCount} lượt thích`} onClick={toggleLike}>
             <Heart filled={liked} className="text-[21px]" />
             {likeCount}

@@ -213,7 +213,7 @@ export function HandoverCard({ handover, onChanged, className }: Card<{ handover
 /** Khối danh sách có tiêu đề in hoa. `items` là undefined khi đang tải. */
 function ListCard({ title, count, empty, className, children }: Card<{ title: string; count: number | undefined; empty: string; children: ReactNode }>) {
   return (
-    <section className={`${className} portal-card rounded-[10px] px-[17px] py-[15px]`}>
+    <section className={`${className} portal-card edge-card rounded-[10px] px-[17px] py-[15px] max-sm:px-4`}>
       <h2 className="portal-h2 mb-2.5">{title}</h2>
       {count === undefined && <p className="text-muted">Đang tải…</p>}
       {count === 0 && <p className="text-muted">{empty}</p>}

@@ -41,7 +41,7 @@ export function PostList({
     // Giữ chỗ lúc chờ bài đầu tiên: khối bên dưới (điện thoại) không bị đẩy xuống khi bài về.
     <div className={feed.loading ? 'min-h-[100svh]' : ''}>
       <AsyncState loading={feed.loading} error={feed.error} refreshing={feed.refreshing} empty={items.length === 0} emptyText={emptyText} onRetry={feed.reload}>
-        <div className="grid gap-3.5">
+        <div className="grid gap-3.5 max-sm:gap-0">
           {items
             .filter((post) => post.id !== skipId)
             .map((post) => (
