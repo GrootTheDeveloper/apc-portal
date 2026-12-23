@@ -1,5 +1,5 @@
 import { type FormEvent, useEffect, useRef, useState } from 'react'
-import { useLocation } from 'react-router-dom'
+import { useLocation, useNavigate } from 'react-router-dom'
 
 import { Button } from '../../components/Button'
 import { FieldError } from '../../components/FieldError'
@@ -52,6 +52,7 @@ function Lookup({ initial }: { initial: Credentials | null }) {
   const [problem, setProblem] = useState<Problem | null>(null)
   const [loading, setLoading] = useState(initial !== null)
   const errors = useFormErrors()
+  const navigate = useNavigate()
   const screen = useRef<HTMLDivElement>(null)
   const started = useRef(false)
 
@@ -60,7 +61,10 @@ function Lookup({ initial }: { initial: Credentials | null }) {
     setProblem(null)
     errors.reset()
     try {
-      setResult(await api<LookupResult>('/public/lookup', { body: input }))
+      const found = await api<LookupResult>('/public/lookup', { body: input })
+      // Vừa gõ tay: cất vào lịch sử của tab rồi mở lại từ đó, để đi xem sự kiện xong bấm Lùi hay tải lại trang vẫn còn đơn.
+      if (input === initial) setResult(found)
+      else void navigate('/lookup', { replace: true, state: input })
     } catch (caught) {
       setResult(null)
       // Ô trống, email sai dạng thì báo ngay dưới ô; còn lại là một hộp trên hai ô.

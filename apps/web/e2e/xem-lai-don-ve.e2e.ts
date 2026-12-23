@@ -36,6 +36,13 @@ test('vé sự kiện trên điện thoại: gõ sai có một hộp báo, gõ m
   // Mã và email không lên địa chỉ trang.
   await expect(page).toHaveURL(/\/lookup$/)
   await noOverflow(page)
+  // Tải lại trang, hay đi xem chỗ khác rồi bấm Lùi, thì không phải gõ lại mã.
+  await page.reload()
+  await expect(page.getByRole('heading', { name: 'Chỗ của bạn vẫn được giữ' })).toBeVisible()
+  await page.getByRole('contentinfo').getByRole('link', { name: 'Tin tức' }).click()
+  await expect(page).toHaveURL(/\/news$/)
+  await page.goBack()
+  await expect(page.getByRole('heading', { name: 'Chỗ của bạn vẫn được giữ' })).toBeVisible()
 
   await page.getByRole('button', { name: 'Hủy giữ chỗ' }).click()
   const dialog = page.getByRole('alertdialog', { name: 'Bạn muốn hủy chỗ này?' })
