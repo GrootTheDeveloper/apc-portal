@@ -85,11 +85,12 @@ it('trưởng ban chỉ tự quyết buổi trong ban', () => {
 })
 
 it('lối tắt: tới ngày thì Điểm danh, buổi của cả CLB không cần giữ chỗ cũng vậy', () => {
-  const tab = (startAt: string, expectedCount: number | null = null) => shortcutOf({ ...event, startAt, expectedCount }, now)?.tab
+  const tab = (startAt: string, expectedCount: number | null = null) => shortcutOf({ ...event, startAt, expectedCount, attendanceFinalizedAt: null }, now)?.tab
   const [today, soon, later] = ['2026-12-22T11:30:00Z', '2026-12-24T12:00:00Z', '2027-01-08T12:00:00Z']
   expect([today, soon, later].map((day) => tab(day))).toEqual(['attendance', 'prep', 'registrations'])
   expect([today, soon, later].map((day) => tab(day, 31))).toEqual(['attendance', 'prep', undefined])
-  expect(shortcutOf({ ...event, status: 'DRAFT', expectedCount: null }, now)).toBeNull()
+  expect(shortcutOf({ ...event, status: 'DRAFT', expectedCount: null, attendanceFinalizedAt: null }, now)).toBeNull()
+  expect(shortcutOf({ ...event, startAt: today, expectedCount: 31, attendanceFinalizedAt: today }, now)?.tab).toBe('summary')
 })
 
 it('chủ nhật đứng giữa câu thì viết thường cả hai chữ', () => {

@@ -32,10 +32,11 @@ export function sublineText(event: Placed & Timed & Pick<AdminEventRow, 'eventTy
 type Shortcut = { label: string; icon: string; tab: string }
 
 /** Lối tắt hợp lúc này nhất của một buổi. Buổi không cần giữ chỗ thì không có danh sách giữ chỗ để xem. */
-export function shortcutOf(event: Pick<AdminEventRow, 'status' | 'startAt' | 'eventType' | 'postponedAt' | 'expectedCount'>, now = new Date()): Shortcut | null {
+export function shortcutOf(event: Pick<AdminEventRow, 'status' | 'startAt' | 'eventType' | 'postponedAt' | 'expectedCount' | 'attendanceFinalizedAt'>, now = new Date()): Shortcut | null {
   if (event.status === 'DRAFT') return null
   const seats = event.expectedCount === null
   if (seats && event.eventType === CONTEST_TYPE) return { label: 'Xem thí sinh', icon: 'group', tab: 'registrations' }
+  if (event.attendanceFinalizedAt) return { label: 'Tổng kết', icon: 'summarize', tab: 'summary' }
   const days = daysUntil(event.startAt, now)
   if (!event.postponedAt && days <= 0) return { label: 'Điểm danh', icon: 'qr_code_2', tab: 'attendance' }
   if (!event.postponedAt && days <= 3) return { label: 'Chuẩn bị', icon: 'checklist', tab: 'prep' }
