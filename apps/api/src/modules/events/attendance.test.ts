@@ -438,7 +438,7 @@ describe('chốt và lời báo bị ghi vắng', () => {
     const eventId = await createEvent({ attendanceFinalizedAt: new Date() })
     const appeal = { attendanceStatus: 'ABSENT', appealAt: new Date(), appealNote: 'Mình ngồi cuối phòng.', appealWitnessId: users.friend.id } as const
     const yes = await seat(eventId, { userId: users.member.id, ...appeal })
-    const no = await guestSeat(eventId, 'Khách', appeal)
+    const no = await guestSeat(eventId, 'Khách', { ...appeal, registeredAt: new Date(Date.now() - 86_400_000) })
     const none = await guestSeat(eventId, 'Không báo', { attendanceStatus: 'ABSENT' })
     const answer = (who: UserKey, id: string, accept: boolean) => call(who, 'POST', `/admin/events/${eventId}/claims/${id}`, { accept })
 

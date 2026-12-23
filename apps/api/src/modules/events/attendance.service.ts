@@ -629,17 +629,23 @@ export const appealAnswerSchema = z.object({ accept: z.boolean() })
 export async function answerAppeal(request: FastifyRequest, eventId: string, registrationId: string, rawBody: unknown) {
   const { accept } = appealAnswerSchema.parse(rawBody)
   return db.$transaction(async (tx) => {
-    await lockEvent(tx, eventId)
+    const { attendanceFinalizedAt } = await lockEvent(tx, eventId)
     const row = await tx.eventRegistration.findFirst({
       where: { id: registrationId, eventId, status: 'REGISTERED', appealAt: { not: null } },
-      select: rowSelect,
+      select: { ...rowSelect, registeredAt: true },
     })
     if (!row) throw notFound('Tụi mình không tìm thấy lời báo này.')
     await assertCanCorrect(request, eventId, row.id)
     if (row.appealResolvedAt) throw conflict('Lời báo này đã có người trả lời rồi.')
+    // Dòng chỉ mở ra để giữ lời báo (sau lúc chốt) mà không được nhận thì đóng lại, không để lại một lượt vắng.
+    const close = !accept && attendanceFinalizedAt !== null && row.registeredAt >= attendanceFinalizedAt
     const updated = await tx.eventRegistration.update({
       where: { id: row.id },
-      data: { appealResolvedAt: new Date(), ...(accept ? markData('PRESENT', row.checkedInAt, null) : {}) },
+      data: {
+        appealResolvedAt: new Date(),
+        ...(accept ? markData('PRESENT', row.checkedInAt, null) : {}),
+        ...(close ? { status: 'CANCELLED', cancelledAt: new Date(), attendanceStatus: 'NOT_MARKED' } : {}),
+      },
       select: rowSelect,
     })
     const why = accept ? 'Nhận lời báo có đến của người tham gia' : 'Đã xem lời báo có đến, giữ nguyên kết quả'
