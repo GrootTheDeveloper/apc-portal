@@ -86,9 +86,10 @@ export const loginSchema = z.object({
 export const MAX_FAILED_LOGINS = 5
 export const LOCKOUT_MS = 15 * 60 * 1000
 
-// Không có tài khoản, sai mật khẩu, tài khoản đang bị chặn tạm thời, bị khóa: cùng một phản hồi (SEC-08).
+// Không có tài khoản, sai mật khẩu, tài khoản đang bị chặn tạm thời, bị khóa: cùng một phản hồi (SEC-08). Câu nào cũng nhắc
+// mốc 5 lần, để ai đang bị chặn hiểu vì sao gõ đúng mà chưa vào được.
 export const invalidCredentials = () =>
-  unauthenticated('Email hoặc mật khẩu chưa khớp, bạn kiểm tra lại nhé. Nếu dùng mật khẩu tạm, bạn chép rồi dán nguyên từ tin nhắn Zalo.')
+  unauthenticated('Email hoặc mật khẩu chưa khớp, bạn kiểm tra lại nhé. Nếu dùng mật khẩu tạm, bạn chép cả tin nhắn Zalo rồi dán vào ô mật khẩu. Sai 5 lần liền thì bạn đợi 15 phút rồi thử lại nhé.')
 const TEMPORARY_PASSWORD_EXPIRED = 'Mật khẩu tạm này đã quá 72 giờ nên hết hạn rồi. Bạn nhắn CLB để tụi mình gửi mật khẩu mới nhé.'
 
 /** Dấu vết một lần sai mật khẩu hoặc mã. Không ghi chữ người dùng gõ: có người gõ nhầm mật khẩu vào ô email. */
