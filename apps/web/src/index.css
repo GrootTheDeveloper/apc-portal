@@ -34,7 +34,8 @@ html { scrollbar-gutter: stable; }
 @media (min-width: 640px) { html { scroll-behavior: smooth; } }
 /* Trang nền không cuộn khi còn hộp nào đang mở. */
 html:has(.admin-modal[open]) { overflow: hidden; }
-body { min-width: 320px; min-height: 100vh; margin: 0; overflow-wrap: break-word; }
+/* Lề trái, phải chỉ khác 0 khi xoay ngang máy có tai thỏ. */
+body { min-width: 320px; min-height: 100vh; margin: 0; padding: 0 env(safe-area-inset-right) 0 env(safe-area-inset-left); overflow-wrap: break-word; }
 /* Dãy lọc cuộn ngang: viên giữ nguyên chữ, không bị bóp lại. */
 [class*='overflow-x-auto'] > .pill { flex-shrink: 0; }
 /* Máy chạm: bỏ ô xám và khoảng chờ chạm đúp, chạm vào thì mờ nhẹ ngay. */
@@ -233,7 +234,7 @@ html:has(:focus-visible) { scroll-padding: 92px 0 16px; }
   .area-tabs .area-back > .material-symbols-outlined { display: inline; }
   .area-tabs a[aria-current] { color: var(--ink); box-shadow: inset 0 -3px 0 var(--red); }
 }
-.area-drawer { width: 100%; max-width: none; height: 100dvh; max-height: none; margin: 0; padding: 16px; overflow-y: auto; overscroll-behavior: contain; background: var(--ink); color: var(--paper); }
+.area-drawer { width: 100%; max-width: none; height: 100dvh; max-height: none; margin: 0; padding: 16px 16px calc(16px + env(safe-area-inset-bottom)); overflow-y: auto; overscroll-behavior: contain; background: var(--ink); color: var(--paper); }
 
 /* trang hồ sơ (components/Record): một khung hai cột ngăn bằng kẻ dọc, chia nhóm bằng kẻ ngang */
 .record { border: 1px solid var(--line); border-radius: 6px; background: var(--paper); font-size: 16px; }
@@ -488,6 +489,7 @@ html:not(.icons-ready) .material-symbols-outlined { color: transparent; }
   .admin-modal-body > .admin-actions:last-child { margin-top: auto; }
   .admin-modal .admin-actions { padding-bottom: calc(10px + env(safe-area-inset-bottom)); }
   .admin-modal .admin-actions > .btn { flex: 1; }
+  .admin-modal-body:not(:has(.admin-actions)) { padding-bottom: calc(12px + env(safe-area-inset-bottom)); }
   .admin-modal-sheet { height: fit-content; max-height: calc(100dvh - 48px); margin: auto 0 0; border-radius: 26px 26px 0 0; }
   .admin-modal-sheet > .admin-modal-frame { height: auto; max-height: calc(100dvh - 48px); }
   /* tấm trượt: trồi lên từ đáy, có vạch để biết kéo xuống được */
@@ -927,7 +929,7 @@ body:has(.sticky-action) .site-tabs { display: none; }
 .admin-area .seat-table th { padding-inline: 16px; }
 @media (max-width: 639px) {
   .confirm-dialog:has(.finalize-tiles) .confirm-close { display: none; }
-  .confirm-dialog:has(.finalize-tiles) { width: 100%; max-width: none; margin: auto 0 0; border-radius: 24px 24px 0 0; }
+  .confirm-dialog:has(.finalize-tiles) { width: 100%; max-width: none; margin: auto 0 0; padding-bottom: env(safe-area-inset-bottom); border-radius: 24px 24px 0 0; }
   .confirm-dialog:has(.finalize-tiles) form > :last-child { flex-direction: column-reverse; }
   .confirm-dialog:has(.finalize-tiles) .btn { min-height: 50px; }
 }
