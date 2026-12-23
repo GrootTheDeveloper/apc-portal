@@ -55,7 +55,8 @@ export function ActivatePage() {
         Chào {name}, {returning ? 'bạn đặt mật khẩu mới nhé!' : 'mừng bạn đến với APC Portal!'}
       </h1>
       <p className="mb-5 mt-1.5">
-        Mật khẩu tạm chỉ dùng được một lần. {returning ? 'Đặt xong, bạn vẫn đăng nhập bằng' : 'Bạn đặt mật khẩu riêng của mình nhé, từ giờ bạn sẽ đăng nhập bằng'} <b className="break-words">{user?.email}</b>.
+        {returning ? 'Đặt xong, bạn vẫn đăng nhập bằng' : 'Bạn đặt mật khẩu riêng của mình nhé, từ giờ bạn sẽ đăng nhập bằng'} <b className="break-words">{user?.email}</b>.
+        Mật khẩu tạm sẽ không dùng được nữa.
       </p>
 
       <form className="flex flex-col" onSubmit={handleSubmit} {...errors.form} noValidate aria-busy={submitting}>
