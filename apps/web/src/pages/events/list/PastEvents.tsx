@@ -30,7 +30,7 @@ export function PastEvents({ from }: { from: string }) {
         error={error}
         empty={data?.items.length === 0}
         emptyText="Chưa có buổi nào đã qua"
-        emptyNote="Sau buổi đầu tiên, tụi mình sẽ kể lại ở đây để bạn xem."
+        emptyNote="Buổi nào xong sẽ hiện ở đây."
         emptyAction={
           <Link to="/events" className={buttonClass('outline')}>
             Xem buổi sắp tới

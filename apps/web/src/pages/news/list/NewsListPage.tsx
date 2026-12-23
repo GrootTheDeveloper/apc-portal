@@ -75,7 +75,7 @@ export function NewsListPage() {
   const overlap = loading || !!pinned
   return (
     <main>
-      <Seo title="Tin tức" description="Chuyện trong nhà, chuyện nghề và những điều tụi mình vừa học được ở APC." path="/news" />
+      <Seo title="Tin tức" description="Thông báo và bài viết của CLB APC." path="/news" />
       <section className={`relative bg-apc-gold px-4 pt-[22px] text-ink md:px-8 md:pt-[46px] ${overlap ? 'pb-[88px] md:pb-[150px]' : 'pb-9 md:pb-14'}`}>
         <div aria-hidden className="absolute inset-0 overflow-hidden">
           <img alt="" src="/assets/mascot/manh_vang.webp" width={560} height={522} className="pointer-events-none absolute -right-11 -top-4 w-[230px] max-w-none md:-right-[60px] md:-top-[34px] md:w-[480px]" />
@@ -90,8 +90,8 @@ export function NewsListPage() {
               <span className="mt-[0.09em] inline-block rounded-[0.12em] bg-apc-red px-[0.15em] pb-[0.05em] text-paper">ở APC?</span>
             </h1>
             <p className="mt-[13px] max-w-[230px] text-[16.5px] leading-normal md:mt-[18px] md:max-w-[300px] md:text-[19px]">
-              <span className="md:hidden">Tụi mình chia sẻ chuyện trong nhà và chuyện nghề.</span>
-              <span className="max-md:hidden">Chuyện trong nhà, chuyện nghề và những điều vừa học được.</span>
+              <span className="md:hidden">Thông báo và bài viết của CLB.</span>
+              <span className="max-md:hidden">Thông báo và bài viết của CLB.</span>
             </p>
           </div>
         </div>
@@ -117,7 +117,7 @@ export function NewsListPage() {
               refreshing={refreshing}
               empty={!lead}
               emptyText={pinned ? 'Chưa có bài nào khác' : 'Chưa có bài viết nào'}
-              emptyNote={category ? `Bạn đang xem mục ${category}.` : 'Khi có chuyện mới, tụi mình sẽ kể ở đây.'}
+              emptyNote={category ? `Bạn đang xem mục ${category}.` : 'Khi có bài mới, bài sẽ hiện ở đây.'}
               emptyAction={
                 category && (
                   <Button variant="outline" onClick={() => update({ category: '' })}>

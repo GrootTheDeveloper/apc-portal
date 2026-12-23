@@ -92,7 +92,7 @@ export function ValuesSection() {
                     <b className="font-display text-[clamp(26px,2.4vw,34px)] font-extrabold leading-tight">{value.word}</b>
                     <span className="font-code text-[13px] font-bold text-muted">= {value.piece}</span>
                   </span>
-                  <span className="mt-1 block text-[17px] leading-normal">{t(`values.${value.key}`)}</span>
+                  {t(`values.${value.key}`) && <span className="mt-1 block text-[17px] leading-normal">{t(`values.${value.key}`)}</span>}
                 </span>
               </li>
             ))}

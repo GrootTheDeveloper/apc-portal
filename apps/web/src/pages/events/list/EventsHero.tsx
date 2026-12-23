@@ -41,8 +41,8 @@ export function EventsHero({ past, overlap }: { past: boolean; overlap: boolean 
               'Bạn có thể bấm Đọc tổng kết để xem lại ảnh và bài kể lại nhé.'
             ) : (
               <>
-                <span className="md:hidden">Sinh viên UMT nào cũng có thể đến tham gia.</span>
-                <span className="max-md:hidden">Mọi buổi ở đây đều miễn phí, sinh viên UMT nào cũng có thể tham gia cùng tụi mình.</span>
+                <span className="md:hidden">Miễn phí, mở cho mọi sinh viên UMT.</span>
+                <span className="max-md:hidden">Miễn phí, mở cho mọi sinh viên UMT.</span>
               </>
             )}
           </p>

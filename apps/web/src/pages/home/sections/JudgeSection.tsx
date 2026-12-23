@@ -129,7 +129,7 @@ function MiniJudge() {
 }
 
 // Những gì UMTOJ có (cùng nội dung chặng "practice" ở phần Hoạt động).
-const FEATURES = ['Nộp bài là thấy ngay kết quả AC/WA', 'Thi contest để thử sức cùng bạn bè', 'Xem bảng xếp hạng để biết mình đang ở đâu']
+const FEATURES = ['Nộp bài là thấy ngay kết quả AC/WA', 'Thi contest', 'Có bảng xếp hạng']
 
 export function JudgeSection() {
   const t = useSiteText('home')
@@ -158,7 +158,7 @@ export function JudgeSection() {
           >
             {own ?? (
               <>
-                <span className="lg:hidden">Bạn thử đoán kết quả của đoạn code này trước nhé. Sau đó, bạn có thể ghé UMTOJ để giải bài thật.</span>
+                <span className="lg:hidden">Bạn đoán xem đoạn code này in ra gì.</span>
                 <span className="max-lg:hidden">{t('judge.text')}</span>
               </>
             )}

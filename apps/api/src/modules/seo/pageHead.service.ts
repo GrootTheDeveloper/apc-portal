@@ -21,10 +21,10 @@ const PAGES: Record<string, Card> = {
   '/about/years': { title: 'APC qua các năm', description: 'Hành trình từ GDSC-UMT đến APC: mỗi năm ai điều hành, có những gì đáng nhớ.' },
   '/contests': { title: 'APC Contest', description: 'Cuộc thi lập trình cá nhân của CLB APC. Bạn làm được tới đâu sẽ có điểm tới đó.' },
   '/events': { title: 'Sự kiện', description: 'Workshop, tech talk, training, giao lưu và cuộc thi của CLB APC. Sinh viên UMT nào cũng có thể tham gia.' },
-  '/news': { title: 'Tin tức', description: 'Chuyện trong nhà, chuyện nghề và những điều tụi mình vừa học được ở APC.' },
-  '/people': { title: 'Gương mặt APC', description: 'Những người làm nên CLB Lập trình Ứng dụng: Ban Chủ nhiệm, các ban và những người đi trước.' },
+  '/news': { title: 'Tin tức', description: 'Thông báo và bài viết của CLB APC.' },
+  '/people': { title: 'Gương mặt APC', description: 'Ban Chủ nhiệm, thành viên các ban và cựu thành viên CLB APC.' },
   '/privacy': { title: 'Quyền riêng tư', description: 'APC giữ thông tin gì của bạn, để làm gì, giữ bao lâu và bạn có những quyền gì.' },
-  '/projects': { title: 'Dự án', description: 'Mỗi dự án bắt đầu từ ý tưởng của một bạn, khi hoàn thiện thì có người dùng thật.' },
+  '/projects': { title: 'Dự án', description: 'Các dự án và sản phẩm do thành viên APC làm.' },
   '/recruitment': { title: 'Gia nhập APC', description: 'Vào APC với tụi mình: các mốc của đợt tuyển, bốn ban đang tìm bạn và cách nộp đơn.' },
   '/recruitment/remind': { title: 'Nhắc mình khi mở đợt tuyển', description: 'Để lại tên và số Zalo, khi mở đợt tuyển mới APC sẽ nhắn bạn.' },
 }

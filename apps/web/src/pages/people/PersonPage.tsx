@@ -16,7 +16,7 @@ import { projectImage } from '../../lib/project'
 import { copyText } from '../../lib/zalo'
 import { NotFound } from '../NotFound'
 import { cohortLabel, PROJECT_STAGES } from '../portal/members/types'
-import { givenName, type Person, plainDepartment } from './types'
+import { type Person, plainDepartment } from './types'
 
 const delay = (ms: number) => ({ '--d': `${ms}ms` }) as CSSProperties
 const heading = 'font-display text-[31px] font-extrabold leading-[1.04] tracking-[-0.02em] lg:text-[44px]'
@@ -41,7 +41,6 @@ export function PersonPage() {
       </main>
     )
   }
-  const name = givenName(person.fullName)
   return (
     <>
       <main key={code}>
@@ -50,7 +49,7 @@ export function PersonPage() {
         <Work person={person} />
         <Peers person={person} />
       </main>
-      <JoinStrip band={{ lead: person.isAlumnus ? `Muốn nối bước ${name}?` : `Muốn làm cùng ${name}?`, mark: 'Vào APC.', image: 'nang_comat', width: 318, height: 420 }} round={round} />
+      <JoinStrip band={{ lead: 'Bạn muốn', mark: 'vào APC?', image: 'nang_comat', width: 318, height: 420 }} round={round} />
     </>
   )
 }

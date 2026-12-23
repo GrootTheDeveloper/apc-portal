@@ -47,8 +47,8 @@ test('Ban Chủ nhiệm mời, trưởng ban đồng ý thì khách thấy, tắ
   await expect(off).toBeEnabled()
 
   await guest.goto('/people')
-  await expect(guest.getByRole('heading', { name: /Những người/ })).toBeVisible()
-  await expect(guest.getByText('một nhà.')).toBeVisible()
+  await expect(guest.getByRole('heading', { level: 1, name: /^Thành viên/ })).toBeVisible()
+  await expect(guest.getByText(/^\d+ bạn, .+ ban\.$/)).toBeVisible()
   await expect(face).toHaveCount(0)
   await guest.goto(url)
   await expect(guest.getByRole('heading', { name: 'Không tìm thấy trang' })).toBeVisible()

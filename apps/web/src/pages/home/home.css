@@ -96,3 +96,13 @@
 .git-dot { transition: scale 380ms cubic-bezier(0.34, 1.56, 0.64, 1); }
 .git-log li:hover .git-dot { scale: 1.35; }
 
+/* ---------- gương mặt: danh sách lặp hai lần, chạy hết một lượt thì về đầu nên không thấy chỗ nối ---------- */
+.faces-window { overflow-x: auto; scrollbar-width: none; }
+.faces-window li { padding-right: 14px; }
+.faces-track { animation: faces-run var(--run) linear infinite; }
+.faces-window:is(:hover, :focus-within) .faces-track, .faces-track.is-paused { animation-play-state: paused; }
+@keyframes faces-run { to { transform: translateX(-50%); } }
+@media (prefers-reduced-motion: reduce) {
+  .faces-track { animation: none; }
+  .faces-copy, .faces-pause { display: none; }
+}

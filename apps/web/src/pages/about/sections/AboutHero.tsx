@@ -1,10 +1,6 @@
-import type { CSSProperties } from 'react'
-
 import { useSiteText } from '../../../hooks/useSite'
 import { uploadedImage } from '../../../lib/image'
 import type { AboutData } from '../types'
-
-const delay = (ms: number) => ({ '--d': `${ms}ms` }) as CSSProperties
 
 /** Đầu trang hiện ngay, ba con số điền vào sau khi tải xong nên không đẩy bố cục; tải lỗi thì bỏ cả ba. */
 export function AboutHero({ data, failed }: { data: Partial<AboutData> | undefined; failed: boolean }) {
@@ -58,14 +54,6 @@ export function AboutHero({ data, failed }: { data: Partial<AboutData> | undefin
           width={1200}
           height={800}
           className="h-full w-full -rotate-[1.5deg] rounded-[20px] object-cover lg:rotate-2"
-        />
-        <img
-          alt=""
-          src="/assets/mascot/lua_chao.webp"
-          width={398}
-          height={440}
-          className="rise absolute -bottom-[78px] -right-1 h-[136px] w-auto lg:-bottom-1.5 lg:-left-[24%] lg:right-auto lg:h-[64%]"
-          style={delay(200)}
         />
       </figure>
     </div>

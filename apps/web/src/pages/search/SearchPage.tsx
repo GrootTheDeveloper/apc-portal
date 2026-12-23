@@ -36,7 +36,7 @@ function matchPeople({ board, departments, alumni }: People, query: string): Row
   const faces = [
     ...board.map((face) => ({ ...face, note: face.title ?? 'Ban Chủ nhiệm' })),
     ...departments.flatMap(({ name, items }) => items.map((face) => ({ ...face, note: [face.title, name].filter(Boolean).join(', ') }))),
-    ...alumni.map((face) => ({ ...face, note: face.title ?? 'Người đi trước' })),
+    ...alumni.map((face) => ({ ...face, note: face.title ?? 'Cựu thành viên' })),
   ]
   return [
     ...departments

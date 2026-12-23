@@ -7,7 +7,7 @@ const RULES = ['border-apc-red', 'border-apc-gold', 'border-apc-blue']
 export function ValuesSection() {
   const t = useSiteText('about')
   return (
-    <section aria-label="Ở APC bạn sẽ thấy" className="px-4 pt-[92px] md:px-8 lg:pt-[124px]">
+    <section aria-label="Ở APC bạn sẽ thấy" className="px-4 pt-11 md:px-8 lg:pt-[124px]">
       <ul className="mx-auto grid w-full max-w-container-max gap-3.5 md:grid-cols-3 lg:gap-[30px]">
         {RULES.map((rule, index) => (
           <li key={rule} data-rv className={`border-t-[5px] pt-2.5 lg:pt-3.5 ${rule}`} style={{ '--d': `${index * 80}ms` } as CSSProperties}>
