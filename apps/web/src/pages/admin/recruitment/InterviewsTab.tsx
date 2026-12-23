@@ -123,7 +123,7 @@ export function InterviewsTab({ round, list, reload }: RecruitmentTabProps) {
       )}
 
       <div className="grid items-start gap-4 lg:grid-cols-[256px_minmax(0,1fr)]">
-        <WaitingColumn items={waiting} onSchedule={(id) => setDialog({ kind: 'schedule', ids: [id] })} />
+        {waiting.length + items.length > 0 && <WaitingColumn items={waiting} onSchedule={(id) => setDialog({ kind: 'schedule', ids: [id] })} />}
         <div className="min-w-0 max-lg:order-first">
           <AsyncState
             loading={schedule.loading}
