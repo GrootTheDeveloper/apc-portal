@@ -97,7 +97,7 @@ function ResetWithLink({ token, email, invite }: LinkInfo) {
   )
 }
 
-/** Hết hạn, đã dùng, có link mới hơn, hoặc link bị cắt mất phần mã. */
+/** Hết hạn, đã dùng, có link mới hơn. Không có email là trang vừa tải lại (mã không giữ ở đâu cả) hoặc link bị cắt mất phần mã. */
 function LinkExpired({ email, invite }: Pick<LinkInfo, 'email' | 'invite'>) {
   const fanpage = useFanpage()
   const navigate = useNavigate()
@@ -151,11 +151,11 @@ function LinkExpired({ email, invite }: Pick<LinkInfo, 'email' | 'invite'>) {
           'Liên kết đặt lại mật khẩu chỉ dùng được một lần và có hiệu lực trong 60 phút.',
         ],
       }}
-      title="Link này đã hết hạn rồi"
+      title={email ? 'Link này đã hết hạn rồi' : 'Bạn mở lại link trong thư nhé'}
       text={
         email
           ? 'Bạn bấm nút bên dưới để tụi mình gửi lại link mới về đúng email ban đầu.'
-          : 'Bạn bấm nút bên dưới rồi nhập email, tụi mình sẽ gửi link mới cho bạn.'
+          : 'Để giữ an toàn, link chỉ nhận khi bạn bấm từ trong thư. Nếu link đó hết hạn, tụi mình gửi link mới cho bạn.'
       }
     >
       {errors.alert && <div className="text-left">{errors.alert}</div>}

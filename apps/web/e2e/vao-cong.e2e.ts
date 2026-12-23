@@ -179,6 +179,10 @@ test('quên mật khẩu bằng link: xin link, chờ gửi lại, link hết h�
   // Link còn hạn
   await page.goto(`/reset-password#token=link.con-han&email=${encodeURIComponent(address)}`)
   await expect(page).toHaveURL(/\/reset-password$/)
+  // Tải lại trang thì mã không còn: chỉ đường về thư, không báo nhầm là link hết hạn.
+  await page.reload()
+  await expect(heading('Bạn mở lại link trong thư nhé')).toBeVisible()
+  await page.goto(`/reset-password#token=link.con-han&email=${encodeURIComponent(address)}`)
   const field = page.getByLabel('Mật khẩu mới', { exact: true })
   await field.fill('ngắn')
   await field.press('Enter')

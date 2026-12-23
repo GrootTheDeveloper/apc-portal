@@ -159,7 +159,7 @@ Mảng này làm phần nền cho mọi API cần đăng nhập: hàm kiểm quy
 
 - [ ] Tài khoản `PENDING_ACTIVATION` mở `/portal` bị chuyển về `/account/activate`.
 - [ ] Mật khẩu tạm quá 72 giờ (`temporaryPasswordExpiresAt`) không đăng nhập được; thông báo liên hệ Ban Chủ nhiệm.
-- [ ] Mật khẩu 14 ký tự, có trong danh sách phổ biến, hoặc trùng mật khẩu tạm bị từ chối với lỗi 422 ghi rõ điều kiện chưa đạt.
+- [ ] Mật khẩu 7 ký tự, có trong danh sách phổ biến, hoặc trùng mật khẩu tạm bị từ chối với lỗi 422 ghi rõ điều kiện chưa đạt.
 - [ ] Sau kích hoạt, cookie phiên cũ nhận 401; phiên mới dùng được.
 - [ ] Đổi mật khẩu trên trình duyệt A thì phiên trên trình duyệt B bị đăng xuất.
 - [ ] Đổi mật khẩu sai mật khẩu hiện tại bị từ chối.
