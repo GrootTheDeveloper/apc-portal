@@ -234,9 +234,12 @@ test('điện thoại: nút chính dính đáy, có dòng được chọn thì t
     const box = (await locator.boundingBox())!
     return box.y + box.height
   }
-  await expect.poll(() => bottom(page.locator('.sticky-action'))).toBe(844)
+  const menu = page.getByRole('navigation', { name: 'Menu dưới' })
+  await expect.poll(() => bottom(menu)).toBe(844)
+  await expect.poll(() => bottom(page.locator('.sticky-action'))).toBe(844 - 59)
   await page.getByLabel('Hồ Gia Long').check()
   await expect(page.locator('.sticky-action')).toBeHidden()
+  await expect(menu).toBeHidden()
   await expect.poll(() => bottom(page.locator('.select-bar'))).toBe(844)
   await page.getByRole('button', { name: 'Bỏ chọn' }).click()
 
@@ -250,5 +253,6 @@ test('điện thoại: nút chính dính đáy, có dòng được chọn thì t
   // Trang soạn: nút đưa lên web luôn trong tầm tay.
   await page.goto('/admin/ui?tab=compose')
   await expect.poll(() => bottom(page.locator('.publish-bar'))).toBe(844)
+  await expect(menu).toBeHidden()
   await noOverflow(page)
 })

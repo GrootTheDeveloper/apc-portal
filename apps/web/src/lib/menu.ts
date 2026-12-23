@@ -953,6 +953,9 @@ export const PORTAL_TABS: readonly PortalLink[] = [
 /** Ba mục đầu của thanh dưới trên điện thoại; mục thứ tư là Tôi, sáng ở mọi trang riêng của mình. */
 export const PORTAL_BOTTOM: readonly PortalLink[] = PORTAL_TABS.filter((tab) => ['/portal/feed', '/portal/events', '/portal/department'].includes(tab.to))
 
+/** Thanh dưới của quản trị trên điện thoại: bốn trang đầu tiên người đó mở được. Ba trang cuối dành cho người chỉ giữ quyền kỹ thuật. */
+export const ADMIN_BOTTOM = ['/admin', '/admin/members', '/admin/events', '/admin/content/posts', '/admin/accounts', '/admin/audit-logs', '/admin/system']
+
 /** Menu mở ra khi bấm vào tên. Trang Tôi trên điện thoại dùng cùng danh sách. */
 export const PORTAL_ACCOUNT: readonly PortalLink[] = [
   { label: 'Hồ sơ của tôi', to: '/portal/profile', icon: 'person' },

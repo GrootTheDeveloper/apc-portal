@@ -210,7 +210,7 @@ Don't
 
 Khu này là công cụ làm việc: dày thông tin, vào thẳng việc. Phần này **thay** các quy tắc tiêu đề lớn, mảng màu, phím bấm nổi ở trên.
 
-**Khung** (`AreaLayout`): không có header và footer của trang web. Thanh trái 84px theo nhóm (Tổng quan, Thành viên, Sự kiện, Website, Email, Tài liệu, Tài khoản); một hàng trên cùng gồm nút tìm, tab các trang của nhóm, nút chuyển khu `AreaSwitch` (Của tôi, Quản trị), tên và ảnh mở `AccountMenu`. Dưới 1024px: thanh trái thành menu phủ kín màn (`<dialog>`, mục đang mở xổ sẵn trang con, cuối menu là "Về trang của tôi"), hàng tab xuống dòng riêng, gạch chân đỏ, cuộn ngang. Nội dung rộng hết màn hình. Trang con **không** tự đặt breadcrumb, link "← Quay lại", `max-w-*`, `mx-auto`, `px-gutter`, `py-*` ở `<main>`.
+**Khung** (`AreaLayout`): không có header và footer của trang web. Thanh trái 84px theo nhóm (Tổng quan, Thành viên, Sự kiện, Website, Email, Tài liệu, Tài khoản); một hàng trên cùng gồm nút tìm, tab các trang của nhóm, nút chuyển khu `AreaSwitch` (Của tôi, Quản trị), tên và ảnh mở `AccountMenu`. Dưới 1024px: thanh dưới bốn trang hay mở (`ADMIN_BOTTOM`) và nút Thêm, tự ẩn khi đang chọn dòng, soạn bài hay điền form dài; thanh trái thành menu phủ kín màn (`<dialog>`, mục đang mở xổ sẵn trang con, cuối menu là "Về trang của tôi"), hàng tab xuống dòng riêng, gạch chân đỏ, cuộn ngang. Nội dung rộng hết màn hình. Trang con **không** tự đặt breadcrumb, link "← Quay lại", `max-w-*`, `mx-auto`, `px-gutter`, `py-*` ở `<main>`.
 
 **Thêm trang**: mọi mục của menu đã khai sẵn trong `ADMIN_MENU`; mục chưa có `page` thì chưa hiện và mở thẳng ra 404. Làm xong trang chỉ thêm dòng `page:`. Trang vẫn cho một vai mở qua link nhưng không muốn hiện trên menu của vai đó thì khai `menuRoles`.
 
@@ -287,7 +287,7 @@ Trang giữ năm ở nơi khác thì truyền `value`, `onChange`; `options` là
 
 **Đang mở trang khác** (`RouteProgress`, đặt sẵn một lần ở `routes.tsx`): vạch đỏ chạy ở mép trên khi mã của trang tải quá 150ms. Trang không tự thêm. Mã của trang tải hỏng thì `RouteErrorBoundary` tự tải lại một lần, hoặc báo rớt mạng rồi tự mở tiếp khi có mạng.
 
-**`StickyAction`**: nút chính của màn điện thoại, dính đáy, tự nằm trên thanh menu dưới của khu thành viên. `ListHead action` đã bọc sẵn.
+**`StickyAction`**: nút chính của màn điện thoại, dính đáy, tự nằm trên thanh menu dưới. `ListHead action` đã bọc sẵn.
 `<StickyAction><Button>Giữ chỗ</Button></StickyAction>`
 
 **`ActionMenu`**: nút Thao tác, hoặc nút ba chấm khi có `compact`. Trong bảng thì nhãn ghi rõ của dòng nào.

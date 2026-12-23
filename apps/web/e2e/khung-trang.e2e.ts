@@ -92,6 +92,20 @@ test('quản trị: chuyển khu, menu điện thoại xổ mục đang mở và
   await expect(drawer).toBeHidden()
   await noOverflow(page)
 
+  // Thanh dưới: nút chính nằm ngay trên nó, chọn dòng thì nhường chỗ, nút Thêm mở menu.
+  const bottom = page.getByRole('navigation', { name: 'Menu dưới' })
+  await bottom.getByRole('link', { name: 'Thành viên' }).click()
+  await expect(bottom.getByRole('link')).toHaveText([/Hôm nay/, /Thành viên/, /Sự kiện/, /Bài viết/])
+  const action = page.locator('.sticky-action')
+  await expect.poll(async () => { const box = await action.boundingBox(); return box && box.y + box.height }).toBe((await bottom.boundingBox())!.y)
+  await page.locator('.admin-table tbody').getByRole('checkbox').first().check()
+  await expect(page.locator('.select-bar')).toBeVisible()
+  await expect(bottom).toBeHidden()
+  await page.getByRole('button', { name: 'Bỏ chọn' }).click()
+  await bottom.getByRole('button', { name: 'Thêm' }).click()
+  await expect(drawer).toBeVisible()
+  await page.keyboard.press('Escape')
+
   // Máy tính bảng: mở menu rồi xoay ngang thì menu tự đóng, thanh trái bấm được ngay.
   await page.setViewportSize({ width: 820, height: 1180 })
   await open.click()
