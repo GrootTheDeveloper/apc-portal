@@ -88,12 +88,12 @@ export function ProjectListPage() {
   return (
     <main>
       <Seo title="Dự án" description="Các dự án và sản phẩm do thành viên APC làm." path="/projects" />
-      <section className={`relative bg-ink px-4 pt-[22px] text-paper md:px-8 md:pt-[46px] ${overlap ? 'pb-[88px] md:pb-[150px]' : 'pb-9 md:pb-14'}`}>
+      <section className={`relative bg-ink px-4 pt-[22px] text-paper md:px-8 md:pt-[46px] ${overlap ? 'pb-[104px] md:pb-[150px]' : 'pb-9 md:pb-14'}`}>
         <div aria-hidden className="absolute inset-0 overflow-hidden">
           <img alt="" src="/assets/mascot/manh_dam.webp" width={484} height={600} className="pointer-events-none absolute -right-11 -top-4 w-[230px] max-w-none md:-right-[60px] md:-top-[34px] md:w-[480px]" />
         </div>
         <div className="relative mx-auto max-w-container-max">
-          <img alt="" src="/assets/mascot/nang_laptop.webp" width={206} height={320} className={`pointer-events-none absolute right-0 h-[140px] w-auto md:h-[250px] lg:right-[158px] lg:h-[312px] ${overlap ? '-bottom-[25px] md:-bottom-[43px]' : '-bottom-9 md:-bottom-14'}`} />
+          <img alt="" src="/assets/mascot/nang_laptop.webp" width={206} height={320} className={`pointer-events-none absolute right-0 h-[104px] w-auto md:h-[250px] lg:right-[158px] lg:h-[312px] ${overlap ? '-bottom-[43px]' : '-bottom-9 md:-bottom-14'}`} />
           <div className="relative max-w-[720px]">
             <Eyebrow className="!text-[15px] text-apc-gold-soft">dự án</Eyebrow>
             <h1 className="mt-1.5 font-display text-[clamp(32px,9.6vw,43px)] font-extrabold leading-[1.03] tracking-[-0.025em] md:mt-2 md:text-[clamp(52px,6vw,76px)] md:leading-[1.02]">
