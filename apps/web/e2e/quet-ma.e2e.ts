@@ -115,11 +115,12 @@ test('gõ tay 6 số ở /vao: sai thì báo ngay dưới ô, sửa xong gửi �
 })
 
 test('khách chưa giữ chỗ điền thêm rồi nhận mã; gõ lại email thì không thấy mã nữa', async () => {
-  const { id } = await createEvent(-1)
+  const { id, title } = await createEvent(-1)
   const code = await openCode(id)
   const email = `khach-${tag}@example.com`
   await guest.goto(`/check-in#${code}`)
   await expect(guest.getByRole('heading', { name: 'Chào bạn mới!' })).toBeVisible()
+  await expect(guest.getByText(title, { exact: true })).toBeVisible()
   await guest.getByRole('button', { name: 'Mình đã có mặt' }).click()
   await expect(guest.getByText('Bạn nhập email nhé.')).toBeVisible()
   await guest.getByLabel('Email').fill(email)
@@ -141,6 +142,10 @@ test('khách chưa giữ chỗ điền thêm rồi nhận mã; gõ lại email t
   await expect(guest.getByText(/^Khôi có mặt lúc \d{2}:\d{2}$/)).toBeVisible()
   await expect(guest.getByText(/^[2-9A-Z]{4} [2-9A-Z]{4} [2-9A-Z]{4}$/)).toBeVisible()
   await noOverflow(guest)
+  // Mở vé ngay, không phải gõ lại mã; vé nói đã có mặt chứ không mời hủy chỗ.
+  await guest.getByRole('link', { name: 'Xem lại vé' }).click()
+  await expect(guest.getByRole('heading', { name: 'Bạn đã được ghi có mặt' })).toBeVisible()
+  await expect(guest.getByText('Hạn tự hủy chỗ', { exact: false })).toHaveCount(0)
 
   await guest.goto(`/check-in#${code}`)
   await guest.getByLabel('Email').fill(email)
