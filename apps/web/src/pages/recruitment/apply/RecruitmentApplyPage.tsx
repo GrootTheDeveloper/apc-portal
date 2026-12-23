@@ -1,5 +1,5 @@
 import { useMemo, useState } from 'react'
-import { Link, useLocation, useParams } from 'react-router-dom'
+import { Link, Navigate, useLocation, useParams } from 'react-router-dom'
 
 import { AsyncState } from '../../../components/AsyncState'
 import { buttonClass } from '../../../components/buttonClass'
@@ -8,7 +8,7 @@ import { Icon } from '../../../components/Icon'
 import { Seo } from '../../../components/Seo'
 import { useApi } from '../../../hooks/useApi'
 import { useAuth } from '../../../hooks/useAuth'
-import { shortDate, useSiteContext } from '../../../layouts/siteData'
+import { applyPath, shortDate, useSiteContext } from '../../../layouts/siteData'
 import { formatTime } from '../../../lib/format'
 import { authLinkClass } from '../../auth/authClass'
 import { MascotScreen } from '../MascotScreen'
@@ -47,6 +47,8 @@ export function RecruitmentApplyPage() {
         </MascotScreen>
       </>
     )
+  // Link của đợt đã cất: trang Gia nhập APC nói đợt nào đang mở.
+  if (error?.status === 404) return <Navigate to="/recruitment" replace />
   return (
     <>
       {seo}
@@ -65,12 +67,14 @@ export function RecruitmentApplyPage() {
 }
 
 function RoundScreen({ round }: { round: RecruitmentRound }) {
+  const { round: open } = useSiteContext()
   const phase = roundPhase(round)
   // Đã mở biểu mẫu thì giữ nguyên: đợt hết giờ khi đang điền thì chữ vẫn còn, máy chủ báo lý do lúc gửi.
   const [opened, setOpened] = useState(false)
   if (phase === 'open' && !opened) setOpened(true)
   if (phase === 'open' || opened) return <OpenRound round={round} />
   if (phase === 'upcoming') return <RemindScreen opensAt={round.opensAt} />
+  if (open && open.id !== round.id) return <Navigate to={applyPath(open)} replace />
   return <ClosedScreen closesAt={round.closesAt} />
 }
 

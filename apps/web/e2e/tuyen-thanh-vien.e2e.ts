@@ -112,6 +112,12 @@ test('đợt đã đóng: ghi tên chờ nhắc rồi xóa tên', async ({ page 
   await page.route('**/api/public/recruitment-rounds/dot-cu', (route) =>
     route.fulfill({ json: { id: 'r0', title: 'Đợt cũ', slug: 'dot-cu', status: 'CLOSED', opensAt: inDays(-20), closesAt: inDays(-2), allowUndecided: true, questions: [], departments: [] } }),
   )
+  // Link của đợt đã cất thì về trang Gia nhập APC, không phải màn không tìm thấy.
+  for (const path of ['/recruitment/dot-da-cat', '/recruitment/dot-da-cat/apply']) {
+    await page.goto(path)
+    await expect(page).toHaveURL(/\/recruitment$/)
+    await expect(page.getByRole('main').getByRole('link', { name: 'Nhắc mình đợt sau' }).first()).toBeVisible()
+  }
   await page.goto('/recruitment/dot-cu/apply')
   await expect(page.getByRole('heading', { name: 'Đợt tuyển này đã đóng rồi' })).toBeVisible()
   await page.getByRole('link', { name: 'Nhắc mình đợt sau' }).first().click()
@@ -128,6 +134,17 @@ test('đợt đã đóng: ghi tên chờ nhắc rồi xóa tên', async ({ page 
   await page.getByRole('button', { name: 'Xóa tên mình khỏi danh sách nhắc' }).click()
   await expect(page.getByRole('status').filter({ hasText: 'Tụi mình đã xóa tên và số Zalo của bạn' })).toBeVisible()
   await expect(page.getByLabel('Tên bạn')).toHaveValue('')
+})
+
+test('link của đợt cũ trong khi có đợt đang mở thì tới thẳng đơn của đợt đang mở', async ({ page }) => {
+  await page.route('**/api/public/recruitment-rounds/dot-cu', (route) =>
+    route.fulfill({ json: { id: 'r0', title: 'Đợt cũ', slug: 'dot-cu', status: 'CLOSED', opensAt: inDays(-20), closesAt: inDays(-2), allowUndecided: true, questions: [], departments: [] } }),
+  )
+  await page.goto('/recruitment/dot-cu')
+  await expect(page).toHaveURL(/\/recruitment$/)
+  await page.goto('/recruitment/dot-cu/apply')
+  await expect(page.getByLabel('Họ và tên')).toBeVisible()
+  expect(page.url()).not.toContain('dot-cu')
 })
 
 test('thành viên đã đăng nhập thì được mời vào Portal, không thấy biểu mẫu', async ({ page }) => {

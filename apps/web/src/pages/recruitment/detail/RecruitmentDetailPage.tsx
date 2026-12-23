@@ -1,9 +1,11 @@
-import { Link, useParams } from 'react-router-dom'
+import { Link, Navigate, useParams } from 'react-router-dom'
 
 import { AsyncState } from '../../../components/AsyncState'
 import { Icon } from '../../../components/Icon'
 import { Seo } from '../../../components/Seo'
 import { useApi } from '../../../hooks/useApi'
+import { useSiteContext } from '../../../layouts/siteData'
+import { roundPhase } from '../roundPhase'
 import type { RecruitmentRound } from '../types'
 import { RecruitmentDetailContent } from './RecruitmentDetailContent'
 
@@ -11,6 +13,9 @@ import { RecruitmentDetailContent } from './RecruitmentDetailContent'
 export function RecruitmentDetailPage() {
   const { slug } = useParams<{ slug: string }>()
   const { data: round, loading, error, reload } = useApi<RecruitmentRound>(slug ? `/public/recruitment-rounds/${slug}` : null)
+  const { round: open } = useSiteContext()
+  // Link của đợt đã cất, hoặc đợt cũ trong khi có đợt đang nhận đơn: đưa về trang Gia nhập APC.
+  if (error?.status === 404 || (round && open && open.id !== round.id && roundPhase(round) === 'closed')) return <Navigate to="/recruitment" replace />
 
   return (
     <AsyncState loading={loading} error={error} empty={!round} onRetry={reload}>
