@@ -118,7 +118,7 @@ function Certificates({ items }: { items: MemberDetail['certificates'] }) {
       <ul className="member-rows">
         {items.map((item) => (
           <li key={item.id}>
-            <Link to={`/certificates/${item.code}`} className="block font-extrabold text-apc-blue hover:underline [overflow-wrap:anywhere]">
+            <Link to={`/certificates/${item.code}`} className="block font-extrabold max-lg:flex max-lg:min-h-11 max-lg:items-center text-apc-blue hover:underline [overflow-wrap:anywhere]">
               {item.eventTitle ?? CERTIFICATE_LABEL[item.kind]}
             </Link>
             <span className="text-[15px] text-muted">{[item.eventTitle && CERTIFICATE_LABEL[item.kind], item.roleLabel, formatDate(item.issuedAt), `Mã ${formatCode(item.code)}`].filter(Boolean).join(' · ')}</span>
