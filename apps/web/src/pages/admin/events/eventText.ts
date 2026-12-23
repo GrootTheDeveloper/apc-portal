@@ -67,7 +67,7 @@ const isTaking = (event: Moment, now: Date) =>
 /** Tên ban lưu có khi kèm chữ "Ban", có khi không; không có ban là buổi của cả CLB. */
 export const departmentText = (name: string | undefined) => (name ? `Ban ${name.replace(/^Ban /, '')}` : 'Cả CLB')
 
-export const lowerFirst = (text: string) => text.charAt(0).toLowerCase() + text.slice(1)
+export const lowerFirst = (text: string) => (text.startsWith('Chủ Nhật') ? text.replace('Chủ Nhật', 'chủ nhật') : text.charAt(0).toLowerCase() + text.slice(1))
 
 /** Hạ chữ đầu của lý do khi nối vào giữa câu, trừ tên riêng và chữ viết tắt. */
 export const midSentence = (text: string) => (/^\p{Lu}\p{Ll}*\s+[\p{Ll}\d]/u.test(text) ? lowerFirst(text) : text)

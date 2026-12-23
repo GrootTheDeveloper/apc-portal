@@ -92,6 +92,10 @@ it('lối tắt: tới ngày thì Điểm danh, buổi của cả CLB không c�
   expect(shortcutOf({ ...event, status: 'DRAFT', expectedCount: null }, now)).toBeNull()
 })
 
+it('chủ nhật đứng giữa câu thì viết thường cả hai chữ', () => {
+  expect(cancelText('Workshop Git', '2026-12-27T12:00:00Z', 'Diễn giả bận')).toContain('Workshop Git chủ nhật 27/12 xin phép hủy vì diễn giả bận.')
+})
+
 it('khôi phục được trong 30 ngày kể từ lúc hủy', () => {
   const cancelled = (cancelledAt: string | null) => restoreDaysLeft({ status: 'CANCELLED', cancelledAt }, now)
   expect(cancelled('2026-12-18T03:00:00Z')).toBe(26)
