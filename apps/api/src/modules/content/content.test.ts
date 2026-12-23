@@ -337,7 +337,8 @@ describe('GET /public/search', () => {
     const latestPost = await createPost({ suffix: 'search-default-latest-news', authorId, status: 'PUBLISHED', scope: 'PUBLIC' })
     const latestEvent = await createEvent({ suffix: 'search-default-latest-event', createdById: authorId })
     const latestProject = await createProject({ suffix: 'search-default-latest-project', createdById: authorId, status: 'PUBLISHED' })
-    const latestTimestamp = new Date(Date.now() + 30 * 365 * 24 * 60 * 60 * 1000)
+    // Xa hơn mọi năm mà tệp test khác dùng.
+    const latestTimestamp = new Date(Date.now() + 300 * 365 * 24 * 60 * 60 * 1000)
     await db.post.update({ where: { id: latestPost.id }, data: { publishedAt: latestTimestamp } })
     await db.event.update({ where: { id: latestEvent.id }, data: { startAt: latestTimestamp } })
     await db.project.update({ where: { id: latestProject.id }, data: { publishedAt: latestTimestamp } })
