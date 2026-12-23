@@ -35,19 +35,24 @@ export function useAutoSave<T>(value: T, save: (value: T) => Promise<unknown>, r
   })
   const savedKey = useRef(key)
   const running = useRef<Promise<void> | null>(null)
+  /** bản gửi đi mà không thấy trả lời: máy chủ có thể đã lưu, nên gửi lại đúng bản đó trước rồi mới tới bản mới */
+  const unsure = useRef<typeof latest.current | null>(null)
 
   async function run() {
     setSaving(true)
     setError(null)
     try {
-      while (latest.current.key !== savedKey.current) {
-        const current = latest.current
+      while (unsure.current || latest.current.key !== savedKey.current) {
+        const current = unsure.current ?? latest.current
+        unsure.current = current
         await current.save(current.value)
+        unsure.current = null
         savedKey.current = current.key
         setSaved({ key: current.key, at: new Date() })
       }
     } catch (caught) {
       const failure = caught instanceof ApiError ? caught : new ApiError(0, 'unknown', 'Tụi mình chưa lưu được. Bạn thử lại giúp nhé.')
+      if (!['network', 'timeout'].includes(failure.code)) unsure.current = null
       setError(failure)
       throw failure
     } finally {

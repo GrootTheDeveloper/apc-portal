@@ -62,10 +62,10 @@ const isWrite = (method: string | undefined, path: string) => method !== 'GET' &
 export const writeCount = () => writes
 
 /**
- * Lệnh tạo mới ở cổng thành viên và quản trị mà chưa thấy máy chủ trả lời: bấm lại đúng nội dung đó thì gửi cùng khóa, máy chủ
- * không tạo thêm bản nữa (apps/api/src/lib/replay.ts).
+ * Lệnh ghi ở cổng thành viên và quản trị mà chưa thấy máy chủ trả lời: gửi lại đúng nội dung đó thì dùng cùng khóa, máy chủ
+ * không làm thêm lần nữa (apps/api/src/lib/replay.ts). Lệnh sửa thì mỗi đường dẫn chỉ nhớ lần gửi cuối.
  */
-const unanswered = new Map<string, string>()
+const unanswered = new Map<string, { body: string; key: string }>()
 
 // Quá hạn thì báo lỗi để nút không kẹt mãi ở "Đang xử lý"; tải tệp 20 MB bằng mạng chậm cần lâu hơn.
 const TIMEOUT_MS = 30_000
@@ -91,10 +91,14 @@ export async function api<T = unknown>(path: string, { method, body, headers }: 
     init.body = JSON.stringify(body)
   }
 
-  const sent = typeof init.body === 'string' && /^\/(admin|portal)\//.test(path) && init.method === 'POST' && isWrite(init.method, path) ? `${path} ${init.body}` : ''
-  if (sent && !new Headers(headers).has('idempotency-key')) init.headers = { ...init.headers, 'Idempotency-Key': unanswered.get(sent) ?? crypto.randomUUID() }
+  const text = typeof init.body === 'string' && /^\/(admin|portal)\//.test(path) && isWrite(init.method, path) ? init.body : ''
+  const sent = text && `${init.method} ${path}${init.method === 'POST' ? ` ${text}` : ''}`
+  if (sent && !new Headers(headers).has('idempotency-key')) {
+    const before = unanswered.get(sent)
+    init.headers = { ...init.headers, 'Idempotency-Key': before?.body === text ? before.key : crypto.randomUUID() }
+  }
   const key = new Headers(init.headers).get('idempotency-key')
-  if (sent && key) unanswered.set(sent, key)
+  if (sent && key) unanswered.set(sent, { body: text, key })
 
   const signal = AbortSignal.timeout(body instanceof FormData ? UPLOAD_TIMEOUT_MS : TIMEOUT_MS)
   init.signal = signal
@@ -110,16 +114,22 @@ export async function api<T = unknown>(path: string, { method, body, headers }: 
           : 'Máy chủ phản hồi lâu quá. Bạn kiểm tra mạng rồi thử lại nhé.',
     )
 
+  const lost = () => (signal.aborted ? timedOut() : new ApiError(0, 'network', 'Tụi mình chưa kết nối được máy chủ. Bạn kiểm tra mạng rồi thử lại nhé.'))
+
   let response: Response
   try {
     response = await fetch(`/api${path}`, init)
   } catch {
-    if (signal.aborted) throw timedOut()
-    throw new ApiError(0, 'network', 'Tụi mình chưa kết nối được máy chủ. Bạn kiểm tra mạng rồi thử lại nhé.')
+    throw lost()
   }
 
-  const data = response.status === 204 ? undefined : await response.json().catch(() => undefined)
-  if (data === undefined && signal.aborted) throw timedOut()
+  const data =
+    response.status === 204
+      ? undefined
+      : await response.json().catch((caught: unknown) => {
+          // Không phải JSON thì xét theo mã trả lời ở dưới; còn lại là trả lời đứt giữa chừng, coi như rớt mạng.
+          if (!(caught instanceof SyntaxError)) throw lost()
+        })
   if (!response.ok && data === undefined && response.status >= 502) {
     throw new ApiError(response.status, 'network', 'Máy chủ chưa trả lời. Bạn chờ một chút rồi thử lại nhé.')
   }
