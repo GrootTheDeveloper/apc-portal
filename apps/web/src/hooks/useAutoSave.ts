@@ -100,7 +100,12 @@ export function useAutoSave<T>(value: T, save: (value: T) => Promise<unknown>, r
     if (!offline) return
     const again = () => void flushRef.current().catch(() => {})
     window.addEventListener('online', again)
-    return () => window.removeEventListener('online', again)
+    // Sóng yếu thì máy vẫn tưởng còn mạng nên không có sự kiện `online`: cứ 10 giây tự thử lại.
+    const timer = setInterval(again, 10_000)
+    return () => {
+      window.removeEventListener('online', again)
+      clearInterval(timer)
+    }
   }, [offline])
 
   return { savedAt: saved.at, saving, dirty, error, flush, accept }
