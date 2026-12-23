@@ -38,7 +38,7 @@ const KEEP = [
   { months: 12, text: 'Đơn gia nhập APC, tính từ lúc đợt tuyển kết thúc' },
   { months: 12, text: 'Thông tin đăng ký sự kiện của khách, tính từ lúc sự kiện kết thúc' },
   { months: 12, text: 'Số Zalo và email khi bạn đã rời CLB, trừ khi bạn đồng ý cho tụi mình giữ lại' },
-  { months: 12, text: 'Thời gian tối đa bản sao lưu cuối tháng còn giữ những gì đã xóa' },
+  { months: 3, text: 'Thời gian tối đa bản sao lưu cuối tháng còn giữ những gì đã xóa' },
 ]
 
 const RIGHTS = [

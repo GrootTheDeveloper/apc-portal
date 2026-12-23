@@ -55,8 +55,8 @@ log "Bắt đầu $name"
 pg_dump --format=custom --no-owner --no-privileges --file="$work/data/database.dump"
 schema="$(sql 'select migration_name from _prisma_migrations where finished_at is not null and rolled_back_at is null order by finished_at desc, migration_name desc limit 1')"
 
-# Bỏ exports/: file xuất dữ liệu cá nhân phải mất sau 24 giờ (DATA-09), không được sống 12 tháng trong bản sao lưu.
-# ponytail: mỗi bản chứa toàn bộ tệp (khoảng 42 bản). Kho tệp lên vài GB thì chuyển sang chép tăng dần.
+# Bỏ exports/: file xuất dữ liệu cá nhân phải mất sau 24 giờ (DATA-09), không được sống tiếp trong bản sao lưu.
+# ponytail: mỗi bản chứa toàn bộ tệp (khoảng 33 bản). Kho tệp lên vài GB thì chuyển sang chép tăng dần.
 step='chép tệp từ kho S3'
 rclone copy "SRC:$S3_BUCKET" "$work/data/files" --exclude '/exports/**' --checksum --stats=0
 
