@@ -29,6 +29,19 @@ export function sublineText(event: Placed & Timed & Pick<AdminEventRow, 'eventTy
   return `Sơ loại ${formatDayMonth(event.qualifierStartAt)}, chung kết ${lowerFirst(formatWeekday(event.startAt))}, ${event.location ? `tại ${event.location}` : placeText(event)}`
 }
 
+type Shortcut = { label: string; icon: string; tab: string }
+
+/** Lối tắt hợp lúc này nhất của một buổi. Buổi không cần giữ chỗ thì không có danh sách giữ chỗ để xem. */
+export function shortcutOf(event: Pick<AdminEventRow, 'status' | 'startAt' | 'eventType' | 'postponedAt' | 'expectedCount'>, now = new Date()): Shortcut | null {
+  if (event.status === 'DRAFT') return null
+  const seats = event.expectedCount === null
+  if (seats && event.eventType === CONTEST_TYPE) return { label: 'Xem thí sinh', icon: 'group', tab: 'registrations' }
+  const days = daysUntil(event.startAt, now)
+  if (!event.postponedAt && days <= 0) return { label: 'Điểm danh', icon: 'qr_code_2', tab: 'attendance' }
+  if (!event.postponedAt && days <= 3) return { label: 'Chuẩn bị', icon: 'checklist', tab: 'prep' }
+  return seats ? { label: 'Xem ai giữ chỗ', icon: 'group', tab: 'registrations' } : null
+}
+
 type Moment = Pick<AdminEventRow, 'status' | 'startAt' | 'endAt' | 'postponedAt' | 'publishRequestedAt' | 'eventType' | 'registrationOpensAt' | 'registrationClosesAt'> & Partial<Pick<AdminEvent, 'attendanceFinalizedAt'>>
 export type Tone = 'red' | 'gold' | 'blue' | 'plain'
 

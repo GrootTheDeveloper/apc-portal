@@ -17,9 +17,8 @@ import { schoolYearOf, yearLabel } from '../../../lib/clubYear'
 import { eventIcon } from '../../../lib/eventVisual'
 import { formatDayMonth } from '../../../lib/format'
 import { ADMIN_MENU, hasPage } from '../../../lib/menu'
-import { daysUntil } from '../../../lib/vnTime'
 import { EVENT_TYPES } from '../../events/types'
-import { canDecide, departmentText, midSentence, momentLabel, restoreDaysLeft, sublineText, type Tone } from './eventText'
+import { canDecide, departmentText, midSentence, momentLabel, restoreDaysLeft, shortcutOf, sublineText, type Tone } from './eventText'
 import { PublishedDialog, RestoreConfirm } from './EventDialogs'
 import { type AdminEvent, type AdminEventPage, type AdminEventRow, CONTEST_TYPE, type EventView, PAPER_LABELS } from './types'
 
@@ -183,16 +182,6 @@ export function AdminEventListPage() {
       {published && <PublishedDialog event={published} onClose={() => navigate({ pathname: location.pathname, search: location.search }, { replace: true, state: null })} />}
     </main>
   )
-}
-
-/** Lối tắt hợp lúc này nhất của một buổi; trang chưa có thì lùi về việc kế tiếp. */
-function shortcutOf(event: AdminEventRow): { label: string; icon: string; tab: string } | null {
-  if (event.status === 'DRAFT' || event.expectedCount !== null) return null
-  if (event.eventType === CONTEST_TYPE) return { label: 'Xem thí sinh', icon: 'group', tab: 'registrations' }
-  const days = daysUntil(event.startAt)
-  if (!event.postponedAt && days <= 0) return { label: 'Điểm danh', icon: 'qr_code_2', tab: 'attendance' }
-  if (!event.postponedAt && days <= 3 && hasPage(ADMIN_MENU, '/admin/events/:id/prep')) return { label: 'Chuẩn bị', icon: 'checklist', tab: 'prep' }
-  return { label: 'Xem ai giữ chỗ', icon: 'group', tab: 'registrations' }
 }
 
 /** Buổi sắp tới hoặc bản nháp. Bấm đâu trên dòng cũng mở buổi, nút bên phải là lối tắt riêng. */
