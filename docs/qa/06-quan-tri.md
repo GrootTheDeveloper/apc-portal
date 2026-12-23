@@ -18,10 +18,10 @@
 | # | Thao tác | Kết quả phải thấy |
 | --- | --- | --- |
 | 1 | Mở http://localhost:5173/login, đăng nhập bằng `board` kèm mã TOTP 2FA | Đăng nhập thành công, chuyển hướng vào `/admin` |
-| 2 | Vào trang Quản lý bài viết, bấm **Tạo bài viết mới** | Form soạn thảo bài viết hiển thị |
-| 3 | Nhập tiêu đề, nội dung, chọn trạng thái **Công bố** và bấm **Lưu** | Bài viết được lưu thành công |
+| 2 | Vào **Website**, tab **Bài viết**, bấm **Viết bài** | Trình soạn bài hiển thị |
+| 3 | Nhập tiêu đề, câu mở đầu, nội dung (phạm vi công khai), bấm **Đăng bài** và xác nhận | Bài viết được đăng |
 | 4 | Mở trang công khai http://localhost:5173/news | Bài viết mới vừa tạo xuất hiện trên danh sách |
-| 5 | Quay lại `/admin`, đổi trạng thái bài viết thành **Gỡ bài / Nháp** và Lưu | Bài viết cập nhật trạng thái |
+| 5 | Quay lại danh sách bài viết, chọn **Cất bài** cho bài đó và xác nhận | Bài chuyển sang mục Đã cất |
 | 6 | Mở lại http://localhost:5173/news | Bài viết đã biến mất khỏi danh sách công khai |
 
 | Ngày chạy | Người chạy | Kết quả | Issue |
@@ -38,7 +38,7 @@
 | 1 | Đăng nhập bằng `manager.a` vào `/admin` | Vào được giao diện admin của Ban A |
 | 2 | Mở danh sách bài viết | Chỉ thấy các bài viết do Ban A tạo |
 | 3 | Thử truy cập thẳng URL sửa bài của Ban B (`/admin/content/posts/<id-ban-b>`) | Trang hiển thị 404 hoặc báo Không có quyền (Forbidden) |
-| 4 | Mở form sửa bài viết của Ban A | Không xuất hiện nút hoặc tùy chọn **Công bố công khai** |
+| 4 | Mở form sửa bài viết của Ban A | Bài công khai không có nút **Đăng bài**, chỉ có **Gửi duyệt** (trừ Trưởng ban Truyền thông) |
 
 | Ngày chạy | Người chạy | Kết quả | Issue |
 | --- | --- | --- | --- |
@@ -53,7 +53,7 @@
 | --- | --- | --- |
 | 1 | Đăng nhập bằng tài khoản `member.a` | Đăng nhập thành công vào trang `/portal` |
 | 2 | Kiểm tra thanh điều hướng (Navbar / Sidebar) | Không hiển thị menu hoặc liên kết **Quản trị (/admin)** |
-| 3 | Cố tình gõ trực tiếp URL http://localhost:5173/admin | Hiện tại chỗ trang "Trang này của Ban Chủ nhiệm, trưởng ban và người phụ trách kỹ thuật", giữ nguyên URL hoặc chuyển hướng phù hợp |
+| 3 | Cố tình gõ trực tiếp URL http://localhost:5173/admin | Hiện tại chỗ trang "Trang này của Ban Chủ nhiệm, trưởng ban và người giữ quyền kỹ thuật", giữ nguyên URL hoặc chuyển hướng phù hợp |
 
 | Ngày chạy | Người chạy | Kết quả | Issue |
 | --- | --- | --- | --- |
@@ -67,9 +67,9 @@
 | # | Thao tác | Kết quả phải thấy |
 | --- | --- | --- |
 | 1 | Mở `/admin/recruitment`, tab Xét đơn | Đơn của đợt chia bốn cột Đơn mới, Đang xem, Phỏng vấn, Đã nhận |
-| 2 | Mở một đơn mới, bấm **Hẹn phỏng vấn**, rồi bấm **Nhận** | Đơn sang cột Đang xem khi vừa mở, rồi Phỏng vấn, rồi Đã nhận |
+| 2 | Mở một đơn mới, bấm **Hẹn phỏng vấn** và lưu lịch, rồi bấm **Nhận** và **Chốt kết quả** | Đơn sang cột Đang xem khi vừa mở, rồi Phỏng vấn, rồi Đã nhận |
 | 3 | Viết vào ô **Ghi chú chung** của đơn đó rồi ngừng gõ | Hiện "Đã tự lưu, bạn sửa lần cuối" |
-| 4 | Mở trang tra cứu công khai `/recruitment/lookup` dùng mã hồ sơ đó để tra cứu | Hiển thị trạng thái mới nhưng **KHÔNG** hiển thị ghi chú nội bộ |
+| 4 | Mở `/lookup`, nhập mã hồ sơ và email của đơn đó | **KHÔNG** hiển thị ghi chú nội bộ; kết quả đã chốt mà chưa báo cũng chưa hiện |
 
 | Ngày chạy | Người chạy | Kết quả | Issue |
 | --- | --- | --- | --- |
@@ -83,7 +83,7 @@
 | # | Thao tác | Kết quả phải thấy |
 | --- | --- | --- |
 | 1 | Đăng nhập bằng `manager.a`, mở trang duyệt hồ sơ | Chỉ hiển thị các hồ sơ ứng tuyển nộp vào Ban A |
-| 2 | Xem chi tiết hồ sơ ứng tuyển | Không xuất hiện các nút chốt trạng thái **Đã chấp nhận** / **Không chấp nhận** (chỉ có ở quyền `board`) |
+| 2 | Xem chi tiết hồ sơ ứng tuyển | Không xuất hiện các nút **Nhận**, **Dự bị**, **Không nhận** (chỉ có ở quyền `board`) |
 
 | Ngày chạy | Người chạy | Kết quả | Issue |
 | --- | --- | --- | --- |
@@ -147,6 +147,6 @@
 
 ---
 
-### KB-06-10. Các kịch bản đang chờ chức năng merge
-- [ ] **Nhập / Xuất dữ liệu CSV (AC-08)**: Kiểm tra file có 1 dòng lỗi thì hủy toàn bộ import; file xuất ra chỉ người tạo tải được. *(Viết kịch bản chi tiết ngay khi C6 / B6 merge)*.
-- [ ] **Email quản trị & Khắc phục sự cố (AC-09)**: `manager.a` chỉ thấy email Ban A; `techadmin` chỉ xem metadata và gửi lại khi có mã sự cố. *(Viết kịch bản chi tiết ngay khi O6 merge)*.
+### KB-06-10. Các kịch bản chưa viết
+- [ ] **Nhập / Xuất dữ liệu CSV (AC-08)**: Kiểm tra file có 1 dòng lỗi thì hủy toàn bộ import; file xuất ra chỉ người tạo tải được.
+- [ ] **Email quản trị & Khắc phục sự cố (AC-09)**: `manager.a` chỉ thấy email Ban A; `techadmin` chỉ xem metadata và gửi lại khi có mã sự cố.

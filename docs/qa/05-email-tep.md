@@ -9,7 +9,7 @@
 
 | # | Thao tác | Kết quả phải thấy |
 | --- | --- | --- |
-| 1 | Thực hiện một hành động kích hoạt gửi email (ví dụ: đăng ký tài khoản hoặc nộp đơn) | Hệ thống ghi nhận và gửi email đi |
+| 1 | Thực hiện một hành động kích hoạt gửi email (ví dụ: giữ chỗ sự kiện hoặc nộp đơn) | Hệ thống ghi nhận và gửi email đi |
 | 2 | Mở giao diện Mailpit (thường tại http://localhost:8025) | Nhận được email xác nhận với đúng nội dung, tiêu đề và liên kết |
 
 | Ngày chạy | Người chạy | Kết quả | Issue |

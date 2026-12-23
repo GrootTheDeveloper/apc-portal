@@ -20,6 +20,7 @@ Dữ liệu mẫu tạo bởi seed (D1). Đăng nhập bằng **email** dạng `
 | `pending` | `MEMBER` | `PENDING_ACTIVATION` | Ban A | Chờ kích hoạt, phải đổi mật khẩu |
 | `locked` | `MEMBER` | `LOCKED` | Ban A | Đã bị khóa |
 | `inactive` | `MEMBER` | `INACTIVE` | Ban A | Đã rời CLB |
+| `alumni` | `MEMBER` | `ACTIVE` | Ban A | Cựu thành viên |
 
 ## 3. Cách báo lỗi
 - Tạo GitHub Issue mới tại tab **Issues** của repository với tiêu đề kèm mã kịch bản (ví dụ: [KB-02-03] Mô tả lỗi).
@@ -32,6 +33,7 @@ Dữ liệu mẫu tạo bởi seed (D1). Đăng nhập bằng **email** dạng `
 - [03 - Đăng ký sự kiện](./03-dang-ky-su-kien.md)
 - [04 - Đăng nhập & Xác thực](./04-dang-nhap.md)
 - [05 - Email & Tệp đính kèm](./05-email-tep.md)
+- [06 - Quản trị & Phân quyền](./06-quan-tri.md)
 
 ## 5. Test tự động (Q2)
 

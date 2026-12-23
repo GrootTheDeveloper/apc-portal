@@ -2,9 +2,9 @@
 
 | Thuộc tính | Giá trị |
 | --- | --- |
-| Phiên bản | 1.4 |
+| Phiên bản | 1.5 |
 | Trạng thái | Đã duyệt (01/10/2026) |
-| Ngày cập nhật | 01/10/2026 |
+| Ngày cập nhật | 23/12/2026 |
 | Đơn vị sở hữu | Câu lạc bộ Lập trình ứng dụng (APC), Khoa Công Nghệ, UMT |
 | Giai đoạn hiện tại | Phát triển local; hạ tầng production đã chốt, chưa dựng |
 
@@ -55,7 +55,7 @@ Nếu tài liệu mâu thuẫn, dừng triển khai phần bị ảnh hưởng, 
 - React/Vite cho web và Node.js/Fastify cho API.
 - PostgreSQL, Mailpit và SeaweedFS (lưu tệp qua S3 API) chạy local bằng Docker Compose.
 - Trang chủ theo bản thiết kế đã duyệt là màn hình đầu tiên tại `/`.
-- Hero trang chủ có dải 4 chỉ số CLB dạng placeholder (số mẫu, chờ APC xác nhận số thật); trang chủ vẫn không có khối cơ cấu nhân sự riêng.
+- Trang chủ không có khối cơ cấu nhân sự riêng.
 - Header dùng nhãn `Gia nhập APC`; nghiệp vụ nội bộ vẫn có thể gọi là tuyển thành viên.
 - Chưa dựng VPS, staging hoặc production; phương án đã chốt tại [06 - Architecture](./06-architecture.md) mục 5.
 
