@@ -19,7 +19,7 @@ export function showToast(text: string, action?: ToastAction) {
 }
 
 /**
- * Báo làm xong ở cuối màn, tự ẩn sau 5 giây, có nút phụ thì 10 giây; lời mới thay lời cũ.
+ * Báo làm xong ở cuối màn, tự ẩn sau 5 giây, có nút phụ hay câu dài thì lâu hơn; lời mới thay lời cũ.
  *   const toast = useToast()
  *   toast('Đã cất bài viết', { label: 'Hoàn tác', onClick: restore })
  * Gọi sau khi hộp thoại đã đóng: hộp đang mở thì lời báo vẫn hiện nhưng nút phụ không bấm được.

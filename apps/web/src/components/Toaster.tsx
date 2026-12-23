@@ -23,7 +23,8 @@ export function Toaster() {
 
   useEffect(() => {
     if (!toast || held) return
-    const timer = setTimeout(hideToast, toast.action ? 10_000 : 5000)
+    // Câu dài, vd cách mở bằng trình duyệt khi đang ở trong Zalo, cần thêm giờ đọc.
+    const timer = setTimeout(hideToast, Math.max(toast.action ? 10_000 : 5000, toast.text.length * 80))
     return () => clearTimeout(timer)
   }, [toast, held])
 
