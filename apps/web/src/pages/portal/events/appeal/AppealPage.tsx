@@ -94,7 +94,7 @@ function AppealForm({ mine: { event, witnesses, attendanceStatus }, onSent }: { 
         <p className="mb-2 font-extrabold">{attendanceStatus === 'ABSENT' ? 'Buổi bị ghi vắng' : 'Buổi bạn đã đến'}</p>
         <div className="flex items-center gap-3 rounded-2xl bg-[#EAF2FD] p-3 shadow-[inset_0_0_0_2px_#1568C9]">
           <p className="grid h-[61px] w-[54px] shrink-0 place-content-center rounded-xl bg-paper text-center">
-            <b className="font-display text-[23px] font-extrabold leading-none">{day}</b>
+            <b className="font-display text-[23px] font-extrabold leading-none">{String(day).padStart(2, '0')}</b>
             <span className="text-[14px] font-extrabold">Th{month}</span>
           </p>
           <p className="min-w-0 flex-1">

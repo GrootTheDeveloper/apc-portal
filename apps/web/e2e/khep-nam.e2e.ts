@@ -1,9 +1,8 @@
 import { expect, test } from '@playwright/test'
 
-import { loginAsAdmin, loginAsUser } from './helpers.js'
+import { loginAsAdmin, loginAsUser, noOverflow } from './helpers.js'
 
 const PHONE = { width: 390, height: 844 }
-const fits = 'document.documentElement.scrollWidth <= window.innerWidth'
 
 test('đồ dùng chung: thêm, chọn người dự phòng, bỏ khỏi danh sách', async ({ page }) => {
   await loginAsAdmin(page, 'board')
@@ -26,7 +25,7 @@ test('đồ dùng chung: thêm, chọn người dự phòng, bỏ khỏi danh s�
   await expect(page.getByRole('button', { name: `Chọn người dự phòng cho ${name}` })).toHaveCount(0)
 
   await page.setViewportSize(PHONE)
-  expect(await page.evaluate(fits)).toBe(true)
+  await noOverflow(page)
   await page.getByRole('button', { name, exact: true }).click()
   await page.getByRole('button', { name: 'Không dùng nữa' }).click()
   await page.getByRole('button', { name: 'Bỏ khỏi danh sách' }).click()
@@ -79,7 +78,7 @@ test('sang năm mới và bàn giao: làm dở rồi quay lại vẫn còn nguy�
   await page.getByRole('button', { name: 'Tiếp: đồ dùng chung' }).click()
   await page.getByRole('button', { name: 'Quay lại' }).click()
   await expect(page.getByText(task)).toHaveCount(1)
-  expect(await page.evaluate(fits)).toBe(true)
+  await noOverflow(page)
   await page.getByRole('button', { name: `Bỏ việc ${task}` }).click()
   await page.getByRole('button', { name: 'Tiếp: đồ dùng chung' }).click()
   await page.getByRole('button', { name: 'Tiếp: xem lại' }).click()

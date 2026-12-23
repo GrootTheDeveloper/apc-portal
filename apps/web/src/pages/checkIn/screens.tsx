@@ -1,5 +1,5 @@
 import { type FormEvent, type ReactNode, useEffect, useRef, useState } from 'react'
-import { Link } from 'react-router-dom'
+import { Link, useLocation } from 'react-router-dom'
 
 import { Button } from '../../components/Button'
 import { buttonClass } from '../../components/buttonClass'
@@ -65,6 +65,8 @@ export function CodeEntry({ initial, error, pending, submitLabel, note, onEdit, 
   const [code, setCode] = useState(initial)
   const [short, setShort] = useState(false)
   const message = short ? 'Mã gồm đúng 6 số, bạn nhập đủ giúp tụi mình nhé.' : error
+  // Chỉ biết tên buổi khi bạn ấy đi sang từ trang của buổi đó.
+  const eventTitle = (useLocation().state as { eventTitle?: string } | null)?.eventTitle
 
   function handleSubmit(event: FormEvent) {
     event.preventDefault()
@@ -75,6 +77,7 @@ export function CodeEntry({ initial, error, pending, submitLabel, note, onEdit, 
 
   return (
     <form onSubmit={handleSubmit} noValidate aria-busy={pending} className="text-center">
+      {eventTitle && <p className="mt-1 font-extrabold text-apc-blue [overflow-wrap:anywhere]">{eventTitle}</p>}
       <h1 className="mx-auto mb-1.5 mt-1 max-w-[260px] text-balance font-display text-[31px] font-extrabold leading-[1.05]">Nhập 6 số trên màn chiếu</h1>
       <p className="mb-5">Bạn có thể dùng mã này trong suốt buổi.</p>
       <SixDigits

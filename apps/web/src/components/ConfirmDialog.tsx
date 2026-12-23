@@ -108,6 +108,8 @@ export function ConfirmDialog(props: ConfirmDialogProps) {
   }
 
   const fields = error?.fields ?? {}
+  /** hộp của khách và hộp ba lối ra chỉ có các nút ở dưới */
+  const closable = !keep && !other
   return (
     <dialog
       ref={ref}
@@ -129,7 +131,7 @@ export function ConfirmDialog(props: ConfirmDialogProps) {
       className={`confirm-dialog rounded-[14px] bg-paper p-0 text-ink backdrop:bg-ink/60 ${keep ? 'confirm-sheet w-[min(440px,calc(100vw-32px))]' : 'w-[min(560px,calc(100vw-32px))]'}`}
     >
       <form method="dialog" onSubmit={handleSubmit} noValidate className="flex flex-col gap-4 p-5">
-        <h2 className={`text-balance font-display ${keep ? 'text-[29px] font-extrabold leading-[1.05]' : 'text-[24px] font-bold leading-tight'}`}>{title}</h2>
+        <h2 className={`text-balance font-display ${keep ? 'text-[29px] font-extrabold leading-[1.05]' : 'text-[24px] font-bold leading-tight'} ${closable ? 'confirm-title' : ''}`}>{title}</h2>
         <div id={describeId} className="text-[16px] leading-normal">{description}</div>
 
         {incident && (
@@ -216,6 +218,12 @@ export function ConfirmDialog(props: ConfirmDialogProps) {
           </div>
         )}
       </form>
+      {/* Đứng cuối để con trỏ lúc mở hộp vẫn vào ô hoặc nút đầu tiên của nội dung. */}
+      {closable && (
+        <button type="button" onClick={dismiss} disabled={pending} aria-label="Đóng" className="confirm-close absolute right-2.5 top-2.5 grid size-11 place-items-center rounded-[9px] bg-soft text-ink hover:bg-apc-blue-pale">
+          <Icon name="close" className="text-[24px]" />
+        </button>
+      )}
     </dialog>
   )
 }

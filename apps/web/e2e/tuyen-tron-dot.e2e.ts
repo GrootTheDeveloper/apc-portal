@@ -1,6 +1,6 @@
 import { type BrowserContext, expect, type Page, test } from '@playwright/test'
 
-import { loginAsAdmin } from './helpers.js'
+import { loginAsAdmin, noOverflow } from './helpers.js'
 
 // Trọn một đợt tuyển: Ban Chủ nhiệm ngồi máy tính, bạn nộp đơn dùng điện thoại 390px. Mỗi bước bấm thật ở cả hai phía.
 const tag = Date.now().toString(36)
@@ -34,7 +34,6 @@ test.afterAll(async () => {
   await phone.context().close()
 })
 
-const fits = (page: Page) => page.evaluate('document.documentElement.scrollWidth <= window.innerWidth')
 const heading = (name: string | RegExp) => phone.getByRole('heading', { name })
 const resultRow = () => board.getByRole('row').filter({ hasText: NAME })
 
@@ -83,7 +82,7 @@ test('Ban Chủ nhiệm mở đợt, bạn mới nộp đơn từ link vừa ch�
   await phone.getByLabel('Ngành', { exact: true }).selectOption({ index: 1 })
   await phone.getByLabel('Số Zalo', { exact: true }).fill('0900 000 197')
   await phone.locator('[name="desiredDepartmentId"]').first().check()
-  expect(await fits(phone)).toBe(true)
+  await noOverflow(phone)
   await phone.getByRole('button', { name: 'Tiếp tục' }).click()
   await phone.getByLabel('Vì sao bạn muốn gia nhập APC?').fill('Mình muốn học cùng mọi người.')
   await phone.getByRole('checkbox', { name: 'Mình đồng ý' }).check()
@@ -92,7 +91,7 @@ test('Ban Chủ nhiệm mở đợt, bạn mới nộp đơn từ link vừa ch�
   code = (await phone.getByText(/^[A-Z0-9]{4}( [A-Z0-9]{4}){2}$/).textContent())!
   await phone.getByRole('link', { name: 'Xem đơn của mình' }).click()
   await expect(heading('Tụi mình đang đọc đơn của bạn')).toBeVisible()
-  expect(await fits(phone)).toBe(true)
+  await noOverflow(phone)
 })
 
 test('hẹn phỏng vấn, ghi phiếu rồi chốt; chưa báo thì bạn nộp đơn chưa thấy kết quả', async () => {
@@ -121,7 +120,7 @@ test('hẹn phỏng vấn, ghi phiếu rồi chốt; chưa báo thì bạn nộp
   await lookUp()
   await expect(heading('Hẹn gặp bạn nhé')).toBeVisible()
   await expect(phone.getByRole('link', { name: 'Mở link phỏng vấn' })).toHaveAttribute('href', `https://meet.example.com/${tag}`)
-  expect(await fits(phone)).toBe(true)
+  await noOverflow(phone)
 
   const sheet = record.getByRole('region', { name: 'Phiếu của bạn' })
   await sheet.getByText('Nên nhận').click()
@@ -157,7 +156,7 @@ test('báo kết quả qua Zalo, bạn ấy nhận lời trên điện thoại, 
   await lookUp()
   await expect(heading('Chúc mừng bạn đã đậu!')).toBeVisible()
   await expect(phone.getByText(/Buổi đầu: 18:30/)).toBeVisible()
-  expect(await fits(phone)).toBe(true)
+  await noOverflow(phone)
   await phone.getByRole('button', { name: 'Mình tham gia', exact: true }).click()
   await expect(heading('Chào mừng bạn đến với APC')).toBeVisible()
 
@@ -191,7 +190,7 @@ test('lần đầu đăng nhập trên điện thoại: đặt mật khẩu, và
   await phone.getByRole('button', { name: 'Lưu và vào Portal' }).click()
   await expect(phone).toHaveURL(/\/portal\/feed$/)
   await expect(phone.getByRole('main')).toBeVisible()
-  expect(await fits(phone)).toBe(true)
+  await noOverflow(phone)
 
   await phone.context().clearCookies()
   await phone.goto('/login')

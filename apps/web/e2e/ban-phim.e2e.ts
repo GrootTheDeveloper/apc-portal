@@ -258,10 +258,13 @@ test('xét đơn: mở, ghi chú, chốt kết quả, đóng về đúng chỗ',
   await expect(board).toHaveURL(new RegExp(`/admin/recruitment\\?roundId=${round.id}`))
   // Đơn vừa chốt đã rời khỏi bảng, con trỏ đi tiếp được từ chỗ cũ chứ không về đầu trang.
   await expect(link).toHaveCount(0)
+  const marked = board.waitForResponse((response) => response.url().endsWith('/status') && response.request().method() === 'POST')
   await press(board, board.getByRole('link', { name: 'Ứng Viên Phím Hai' }))
   await expect(board.getByRole('dialog', { name: 'Ứng Viên Phím Hai' })).toBeVisible()
+  await marked
   await board.keyboard.press('Escape')
-  await expect(board.getByRole('link', { name: 'Ứng Viên Phím Hai' })).toBeFocused()
+  // Đơn vừa mở lần đầu sang cột Đang xem, con trỏ đi theo sang đó.
+  await expect(board.getByRole('region', { name: /^Đang xem/ }).getByRole('link', { name: 'Ứng Viên Phím Hai' })).toBeFocused()
 })
 
 test('lỗi của ô được đọc cùng ô, kể cả khi dòng lỗi nằm ngoài nhãn', async () => {

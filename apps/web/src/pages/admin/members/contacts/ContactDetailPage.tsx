@@ -26,12 +26,12 @@ function CopyRow({ label, value, shown = value }: { label: string; value: string
   return (
     <div className="flex min-h-[45px] items-center gap-3 border-b border-[#d5dde8]">
       <dt className="w-[86px] shrink-0 text-muted max-sm:w-[62px]">{label}</dt>
-      <dd className="flex min-w-0 flex-1 items-center justify-between gap-2">
+      <dd className="flex min-w-0 flex-1 flex-wrap items-center justify-between gap-x-2">
         {value ? <b className="[overflow-wrap:anywhere]">{shown}</b> : <span className="text-muted">Chưa có</span>}
         {value && (
-          <Button variant="text" className="shrink-0" onClick={async () => toast((await copyText(value)) ? `Đã chép ${label.toLowerCase()}` : 'Trình duyệt chưa cho chép, bạn bôi đen rồi chép tay giúp nhé.')}>
+          <Button variant="text" className="ml-auto shrink-0 max-sm:!px-1" onClick={async () => toast((await copyText(value)) ? `Đã chép ${label.toLowerCase()}` : 'Trình duyệt chưa cho chép, bạn bôi đen rồi chép tay giúp nhé.')}>
             <Icon name="content_copy" className="text-[20px]" />
-            Chép<span className="sr-only"> {label.toLowerCase()}</span>
+            Sao chép<span className="sr-only"> {label.toLowerCase()}</span>
           </Button>
         )}
       </dd>

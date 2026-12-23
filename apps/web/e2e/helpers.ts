@@ -1,6 +1,6 @@
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { type Page, test } from '@playwright/test';
+import { expect, type Page, test } from '@playwright/test';
 import * as OTPAuth from 'otpauth';
 
 // Khớp với SEED_PASSWORD trong .github/workflows/ci.yml
@@ -20,6 +20,10 @@ export function generateTotpCode(secret: string | undefined = SEED_TOTP_SECRET, 
   });
   return totp.generate({ timestamp });
 }
+
+/** Trang không tràn ngang. Đợi phông về rồi mới đo: chưa có phông thì icon hiện thành chữ và chữ tạm cũng rộng hơn. */
+export const noOverflow = (page: Page) =>
+  expect.poll(() => page.evaluate('document.fonts.ready.then(() => document.documentElement.scrollWidth - window.innerWidth)')).toBeLessThanOrEqual(0);
 
 /** `username` của dữ liệu mẫu; đăng nhập bằng email như người dùng thật. */
 export async function loginAsUser(page: Page, username: string) {

@@ -1,5 +1,5 @@
 import { expect, test } from '@playwright/test';
-import { loginAsAdmin, loginAsUser } from './helpers.js';
+import { loginAsAdmin, loginAsUser, noOverflow } from './helpers.js';
 
 const PHONE = { width: 390, height: 844 };
 
@@ -82,6 +82,6 @@ test.describe('Bảng tin (docs/09-feed.md)', () => {
     const readAll = page.getByRole('button', { name: 'Đánh dấu đã đọc hết' });
     if (await readAll.isVisible()) await readAll.click();
     await expect(page.getByRole('banner').getByRole('link', { name: 'Thông báo', exact: true })).toBeVisible();
-    expect(await page.evaluate('document.documentElement.scrollWidth <= window.innerWidth')).toBe(true);
+    await noOverflow(page);
   });
 });

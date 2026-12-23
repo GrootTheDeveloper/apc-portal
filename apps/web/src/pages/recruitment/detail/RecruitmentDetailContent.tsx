@@ -83,10 +83,11 @@ const Section = ({ children, className = '' }: { children: ReactNode; className?
 )
 
 /** Trang giới thiệu của một đợt tuyển: dùng ở trang Gia nhập APC, trang của từng đợt và bản xem trước trong quản trị. */
-export function RecruitmentDetailContent({ round }: RoundProps) {
+export function RecruitmentDetailContent({ round, last }: RoundProps & { /** đợt vừa đóng, khi chưa có đợt mới */ last?: RecruitmentRound | undefined }) {
   const about = useApi<AboutData>('/public/about')
   const fanpage = about.data?.fanpage
   const phase = round && roundPhase(round)
+  const closed = phase === 'closed' ? round : last
   const steps = roundSteps(round)
   const t = useSiteText('join')
   const resultsBy = round?.resultsBy && new Date(round.resultsBy) > new Date() ? `Kết quả sẽ có chậm nhất vào ngày ${shortDate(round.resultsBy)}.` : ''
@@ -112,8 +113,9 @@ export function RecruitmentDetailContent({ round }: RoundProps) {
                   </>
                 )}
                 {phase === 'upcoming' && `Đợt này mở lúc ${formatTime(round!.opensAt)} ${formatDay(round!.opensAt)}.`}
-                {phase === 'closed' && 'Đợt này đã đóng. Khi mở đợt mới, tụi mình sẽ báo ở trang Gia nhập APC.'}
-                {!round && 'Hiện chưa có đợt nào mở. Khi mở đợt mới, tụi mình sẽ báo ở đây.'}
+                {closed && `Đợt tuyển ${yearLabel(closed.clubYear ?? schoolYearOf(closed.opensAt))} nhận đơn tới ${shortDate(closed.closesAt)} và đã đóng rồi. `}
+                {!round && !closed && 'Hiện chưa có đợt nào mở. '}
+                {(!round || closed) && 'Bạn cứ để lại tên, khi mở đợt sau tụi mình sẽ nhắn bạn ngay.'}
               </p>
               <ApplyActions round={round} />
             </div>

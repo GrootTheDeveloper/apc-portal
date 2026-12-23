@@ -146,7 +146,7 @@ function CheckInScreen({ eventId, tabs }: { eventId: string; tabs: ReactNode }) 
           )}
         </p>
       </div>
-      <img src="/assets/mascot/nang_comat.webp" alt="" width={318} height={420} className="pointer-events-none fixed bottom-0 right-6 h-[min(270px,34vh)] w-auto max-lg:hidden" />
+      <img src="/assets/mascot/nhom_chi.webp" alt="" width={425} height={640} className="pointer-events-none fixed bottom-0 right-6 h-[min(276px,38vh)] w-auto max-lg:hidden" />
     </div>
   )
 }
