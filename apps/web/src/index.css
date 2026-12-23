@@ -58,7 +58,8 @@ body { min-width: 320px; min-height: 100vh; margin: 0; padding: 0 env(safe-area-
 /* ô nhập một dòng ở trang khách cao tối thiểu 48px; ô nhiều dòng tự đặt chiều cao riêng */
 :where(.field) { min-height: 48px; }
 
-:where(a, button, input, select, textarea, summary, [tabindex]):focus-visible {
+/* tabindex=-1 là chỗ mã tự đưa tiêu điểm tới (tiêu đề, cả màn), không phải nút để bấm nên không cần khung. */
+:where(a, button, input, select, textarea, summary, [tabindex]:not([tabindex='-1'])):focus-visible {
   outline: 3px solid var(--ring, var(--blue));
   outline-offset: 3px;
   border-radius: 10px;
