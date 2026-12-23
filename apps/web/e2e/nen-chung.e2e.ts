@@ -221,7 +221,7 @@ test('Esc sau khi tải ảnh, nút Đóng và nút Lùi đều hỏi, không m�
   await expect(board).toHaveURL(/\/admin\/events\?status=DRAFT$/)
   // Đóng xong con trỏ về đúng nút đã mở, trang nền cuộn được.
   await expect(board.getByRole('link', { name: 'Tạo sự kiện' })).toBeFocused()
-  expect(await board.evaluate('document.documentElement.style.overflow')).toBe('')
+  expect(await board.evaluate('getComputedStyle(document.documentElement).overflow')).not.toBe('hidden')
 })
 
 test('viết bài: tự lưu nháp, chèn ảnh, đăng bản vừa gõ rồi cập nhật', async () => {

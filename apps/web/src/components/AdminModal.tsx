@@ -59,13 +59,7 @@ export function AdminModal({ title, onClose, children, narrow = false, small = f
     const dialog = ref.current
     if (!dialog) return
     dialog.showModal()
-    // Trang nền không cuộn khi modal đang mở.
-    const { overflow } = document.documentElement.style
-    document.documentElement.style.overflow = 'hidden'
-    return () => {
-      document.documentElement.style.overflow = overflow
-      dialog.close()
-    }
+    return () => dialog.close()
   }, [])
 
   // Nội dung tải sau nên chờ form hiện ra rồi mới đưa con trỏ vào; người dùng đã bấm chỗ khác thì thôi. Trang xem chi tiết

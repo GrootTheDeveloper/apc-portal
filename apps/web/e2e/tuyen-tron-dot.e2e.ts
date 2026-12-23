@@ -139,6 +139,8 @@ test('hẹn phỏng vấn, ghi phiếu rồi chốt; chưa báo thì bạn nộp
   await decide.getByRole('button', { name: 'Chốt kết quả' }).click()
   await board.getByRole('dialog', { name: 'Đã ghi kết quả 1 bạn' }).getByRole('link', { name: 'Sang Báo kết quả' }).click()
   await expect(resultRow()).toContainText('Chưa nhắn')
+  // Hai hộp chồng nhau cùng đóng thì trang vẫn cuộn được.
+  expect(await board.evaluate('getComputedStyle(document.documentElement).overflow')).not.toBe('hidden')
 
   await lookUp()
   await expect(heading('Hẹn gặp bạn nhé')).toBeVisible()
