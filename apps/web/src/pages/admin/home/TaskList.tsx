@@ -51,13 +51,9 @@ function Note({ line }: { line: TaskLine }) {
 
 function Row({ line, department, hiddenOnPhone }: { line: TaskLine; department: boolean; hiddenOnPhone: boolean }) {
   const urgent = department ? line.due?.text === 'Quá hạn' : line.due?.urgent
-  const square = `h-[42px] w-[42px] shrink-0 place-items-center rounded-[11px] font-display text-[21px] font-bold leading-none ${urgent ? 'bg-apc-red text-paper' : 'bg-soft text-ink'}`
   return (
     <li className={`${rowClass} ${department ? 'lg:gap-[15px] lg:px-[18px] lg:py-[15px]' : 'lg:gap-3.5 lg:px-4'} ${hiddenOnPhone ? 'max-lg:hidden' : ''}`}>
-      <span aria-hidden={department} className={`grid ${square} ${department ? 'lg:hidden' : 'lg:h-11 lg:w-11 lg:text-[22px]'}`}>
-        {line.count}
-      </span>
-      {department && <IconSquare name={line.icon} urgent={urgent ?? false} />}
+      {department ? <IconSquare name={line.icon} urgent={urgent ?? false} /> : <span className={`grid h-[42px] w-[42px] shrink-0 place-items-center rounded-[11px] font-display text-[21px] font-bold leading-none lg:h-11 lg:w-11 lg:text-[22px] ${urgent ? 'bg-apc-red text-paper' : 'bg-soft text-ink'}`}>{line.count}</span>}
       <div className="min-w-0 flex-1 max-lg:leading-[1.3]">
         <h2 className={`text-[16px] font-extrabold [overflow-wrap:anywhere] ${department ? 'lg:text-[17.5px]' : 'lg:text-[16.5px]'}`}>{line.title}</h2>
         <p className="text-[14.5px] text-muted [overflow-wrap:anywhere] lg:text-[15px]">
@@ -75,9 +71,9 @@ function Row({ line, department, hiddenOnPhone }: { line: TaskLine; department: 
   )
 }
 
-function IconSquare({ name, urgent, always = false }: { name: string; urgent: boolean; always?: boolean }) {
+function IconSquare({ name, urgent }: { name: string; urgent: boolean }) {
   return (
-    <span aria-hidden className={`grid shrink-0 place-items-center lg:h-[52px] lg:w-[52px] lg:rounded-xl ${always ? 'h-[42px] w-[42px] rounded-[11px]' : 'max-lg:hidden'} ${urgent ? 'bg-apc-red text-paper' : 'bg-soft text-apc-blue'}`}>
+    <span aria-hidden className={`grid h-[42px] w-[42px] shrink-0 place-items-center rounded-[11px] lg:h-[52px] lg:w-[52px] lg:rounded-xl ${urgent ? 'bg-apc-red text-paper' : 'bg-soft text-apc-blue'}`}>
       <Icon name={name} className="text-[24px] lg:text-[27px]" />
     </span>
   )
@@ -94,7 +90,7 @@ export function TaskList({ lines, live = [], department = false, className = '' 
       <ul>
         {live.map((event) => (
           <li key={event.id} className={`${rowClass} lg:gap-[15px] lg:bg-[#FDF1EE] lg:px-[18px] lg:py-[15px]`}>
-            <IconSquare name="qr_code_2" urgent always />
+            <IconSquare name="qr_code_2" urgent />
             <div className="min-w-0 flex-1 max-lg:leading-[1.3]">
               <h2 className="text-[16px] font-extrabold lg:text-[17.5px]">{event.title}</h2>
               <p className="text-[14.5px] text-muted [overflow-wrap:anywhere] lg:text-[15px]">
