@@ -11,6 +11,7 @@ import { schoolYearOf } from '../../lib/clubYear.js'
 import { recordConsent, revokeConsent } from '../consent/service.js'
 import { personalDataRows } from '../privacy/personalData.js'
 import { yearOf } from './works.js'
+import { hasTransparency } from '../files/service.js'
 
 /** Thành tích tự thêm, ghim, ẩn, và phần Hành trình khách thấy. */
 const app = buildApp(loadConfig({ NODE_ENV: 'test' }))
@@ -195,7 +196,17 @@ describe('trang công khai', () => {
     expect((await profile()).journey).toEqual({ pins: [], awards: [], projects: [], years: [] })
   })
 
-  it('đổi hay gỡ ảnh đại diện thì thôi là ảnh tách nền', async () => {
+  it('ảnh đại diện nền trong thì được nhận là ảnh tách nền, gỡ ảnh thì thôi', async () => {
+    const header = (flags: number) => Buffer.concat([Buffer.from('RIFF0000WEBPVP8X0000'), Buffer.from([flags])])
+    expect([hasTransparency(header(0x10)), hasTransparency(header(0x08)), hasTransparency(Buffer.from('x'))]).toEqual([true, false, false])
+    const save = async (transparent: boolean) => {
+      const file = await db.storedFile.create({ data: { storageKey: randomUUID(), originalName: 'a.webp', mimeType: 'image/webp', size: 1, purpose: 'AVATAR', scanStatus: 'CLEAN', transparent, uploadedById: users.me!.id } })
+      const { updatedAt } = (await call('me', 'GET', '/portal/me/profile')).json()
+      expect((await call('me', 'PATCH', '/portal/me/profile', { avatarFileId: file.id, updatedAt })).statusCode).toBe(200)
+      await db.storedFile.delete({ where: { id: file.id } })
+      return (await db.user.findUniqueOrThrow({ where: { id: users.me!.id } })).avatarCutout
+    }
+    expect([await save(false), await save(true)]).toEqual([false, true])
     const current = (await call('me', 'GET', '/portal/me/profile')).json()
     const response = await call('me', 'PATCH', '/portal/me/profile', { avatarFileId: null, updatedAt: current.updatedAt })
     expect(response.statusCode).toBe(200)

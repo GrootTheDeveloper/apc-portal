@@ -90,7 +90,7 @@ export function PeoplePage() {
               <h2 className="mb-3 font-display text-[24px] font-extrabold leading-none lg:text-[29px]">
                 Ban Chủ nhiệm{data.boardYear ? ` ${yearLabel(data.boardYear)}` : ''}
               </h2>
-              <ul className="flex gap-2.5 lg:items-start lg:gap-4">
+              <ul className="flex gap-2.5 lg:gap-4">
                 {data.board.map((face, index) => (
                   <li key={face.shareCode} data-rv className="min-w-0 max-w-[calc((100%-20px)/3)] flex-1 lg:max-w-[220px]" style={delay(index * 80)}>
                     <BoardCard face={face} index={index} />
@@ -133,7 +133,7 @@ export function PeoplePage() {
 /** "Phó Chủ nhiệm" viết gọn trên điện thoại vì ba thẻ đứng chung một hàng. */
 function BoardCard({ face, index }: { face: Face; index: number }) {
   return (
-    <Link to={`/people/${face.shareCode}`} className="group block overflow-hidden rounded-[20px] bg-ink text-paper max-lg:rounded-2xl">
+    <Link to={`/people/${face.shareCode}`} className="group block h-full overflow-hidden rounded-[20px] bg-ink text-paper max-lg:rounded-2xl">
       <span className="block h-[118px] overflow-hidden md:h-[220px] lg:h-[252px]">
         <FacePhoto src={face.avatarUrl} sizes="(min-width: 1024px) 220px, 32vw" seed={index} eager />
       </span>

@@ -164,6 +164,7 @@ export async function updateProfile(userId: string, input: UpdateProfileInput) {
     if (fileId === undefined) continue
     if (fileId === null) {
       updateData[field] = null
+      if (purpose === 'AVATAR') updateData.avatarCutout = false
       continue
     }
     const file = await db.storedFile.findUnique({ where: { id: fileId } })
@@ -179,9 +180,9 @@ export async function updateProfile(userId: string, input: UpdateProfileInput) {
       throw new z.ZodError([{ code: 'custom', path: [purpose === 'AVATAR' ? 'avatarFileId' : 'coverFileId'], message, input: fileId }])
     }
     updateData[field] = `/api/portal/files/${file.id}`
+    if (purpose === 'AVATAR') updateData.avatarCutout = file.transparent
   }
 
-  if (updateData.avatarUrl !== undefined && updateData.avatarUrl !== current.avatarUrl) updateData.avatarCutout = false
 
   // STATE-09: Kiểm tra xung đột phiên bản nguyên tử bằng updateMany
   const { count } = await db.user.updateMany({ where: { id: userId, updatedAt: new Date(updatedAt) }, data: updateData })

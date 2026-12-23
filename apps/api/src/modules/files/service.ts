@@ -86,6 +86,9 @@ export function cleanFileName(name: string | undefined) {
   return cleaned || 'tep'
 }
 
+/** Cờ nền trong ở đầu tệp WebP (khối VP8X, bit 0x10); ảnh không có điểm trong suốt thì bộ nén không ghi cờ này. */
+export const hasTransparency = (webp: Buffer) => webp.toString('latin1', 8, 16) === 'WEBPVP8X' && ((webp[20] ?? 0) & 0x10) !== 0
+
 export async function uploadFile(
   context: FilesContext,
   request: FastifyRequest,
@@ -112,6 +115,7 @@ export async function uploadFile(
       width: image?.width ?? null,
       height: image?.height ?? null,
       smallWidths: small.map((item) => item.width),
+      transparent: hasTransparency(content),
       purpose: input.purpose,
       visibility: decideVisibility(user, input.purpose),
       scanStatus: 'PENDING',
