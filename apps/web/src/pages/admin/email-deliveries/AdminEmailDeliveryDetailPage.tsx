@@ -13,7 +13,7 @@ import { api } from '../../../lib/api'
 import { hasAnyRole, hasRole } from '../../../lib/auth'
 import { formatDateTime } from '../../../lib/format'
 import { StatusBadge } from './StatusBadge'
-import { type DeliveryItem, INCIDENT_NOTE, typeLabel, VIEWER_ROLES } from './types'
+import { canResend, type DeliveryItem, INCIDENT_NOTE, typeLabel, VIEWER_ROLES } from './types'
 
 /**
  * Chi tiết một lượt gửi email (O3). Chỉ BOARD và TECH_ADMIN (kèm mã sự cố) gửi lại được, và chỉ khi thư chưa gửi được.
@@ -68,7 +68,7 @@ export function AdminEmailDeliveryDetailPage() {
                 <Seo title="Chi tiết email" description="Tình trạng gửi một thư của CLB APC." path={`/admin/email-deliveries/${item.id}`} robots="noindex, nofollow" />
                 <AdminPanel
                   filters={<><h1 className="admin-title">{typeLabel(item.type)}</h1><StatusBadge status={item.status} /></>}
-                  actions={canRetry && item.status === 'FAILED' && <Button type="button" onClick={() => setRetrying(true)}>Gửi lại</Button>}
+                  actions={canRetry && canResend(item) && <Button type="button" onClick={() => setRetrying(true)}>Gửi lại</Button>}
                 >
                 <dl className="admin-body admin-fields">
                   {rows.map(([label, value]) =>

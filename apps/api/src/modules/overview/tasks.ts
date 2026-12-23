@@ -98,7 +98,8 @@ export async function dataRequests(user: AuthUser) {
 /** Thư không tới nơi và đồ dùng chung sắp hết hạn. */
 export async function mailAndAssets(now: Date) {
   const [failedMails, assets] = await Promise.all([
-    db.notificationDelivery.count({ where: { status: 'FAILED' } }),
+    // Link đặt lại mật khẩu thì người dùng tự xin lại, không cần ai xử lý.
+    db.notificationDelivery.count({ where: { status: 'FAILED', type: { not: 'PASSWORD_LINK' } } }),
     db.sharedAsset.findMany({
       where: { archivedAt: null, expiresAt: { lte: new Date(now.getTime() + ASSET_WARN_DAYS * DAY) } },
       orderBy: [{ expiresAt: 'asc' }, { id: 'asc' }],

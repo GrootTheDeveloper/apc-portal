@@ -43,7 +43,7 @@ Sitemap không quy định màu sắc, typography, bố cục chi tiết hoặc 
 | Vùng | Namespace | Đối tượng | Mục đích |
 | --- | --- | --- | --- |
 | Công khai | `/` | `PUBLIC`, `APPLICANT` và người đã đăng nhập | Giới thiệu APC, nội dung, sự kiện, tuyển thành viên và tra cứu không cần tài khoản |
-| Xác thực | `/account/*`, `/login` và `/forgot-password` | Người được Ban Chủ nhiệm cấp tài khoản | Đăng nhập, kích hoạt tài khoản và xác thực hai bước |
+| Xác thực | `/account/*`, `/login`, `/forgot-password` và `/reset-password` | Người được Ban Chủ nhiệm cấp tài khoản | Đăng nhập, kích hoạt tài khoản và xác thực hai bước |
 | Thành viên | `/portal/*` | Mọi tài khoản có vai trò nền `MEMBER` | Thông tin cá nhân, thông báo, sự kiện, tài liệu và dữ liệu được cấp quyền |
 | Quản trị nghiệp vụ | `/admin/*` | `DEPARTMENT_MANAGER`, `BOARD`; một số trang có bề mặt giới hạn cho `TECH_ADMIN` | Quản lý thông tin câu lạc bộ theo vai trò và phạm vi |
 | Vận hành kỹ thuật | `/admin/system/*` và công cụ ngoài Portal | `TECH_ADMIN`; `BOARD` chỉ đọc một số trạng thái | Monitoring, cảnh báo, incident, phiên bản, backup và cấu hình kỹ thuật. Lần phát hành đầu có trang Hệ thống `/admin/system` và công cụ ngoài Portal; các trang con `/admin/system/*` làm sau (PRD mục 13.1) |
@@ -56,7 +56,7 @@ Tất cả tài khoản có vai trò đặc quyền vẫn có vai trò nền `ME
 - Dự án và sản phẩm có trang giới thiệu công khai; phần Trong nhà chỉ người đang làm, quản lý ban và Ban Chủ nhiệm thấy.
 - Incident là nhật ký vận hành hệ thống, không phải công cụ giao việc.
 - GitHub Actions, container registry, console VPS và hệ thống monitoring chuyên dụng là bề mặt vận hành liên kết ngoài, không được mô phỏng thành chức năng triển khai giả bên trong Portal.
-- Người dùng không tự đăng ký tài khoản thành viên và không có trang Đăng ký tài khoản. Trang Quên mật khẩu chỉ hướng dẫn liên hệ Ban Chủ nhiệm, không tự đặt lại.
+- Người dùng không tự đăng ký tài khoản thành viên và không có trang Đăng ký tài khoản. Trang Quên mật khẩu gửi link đặt lại khi máy chủ gửi được email, chưa gửi được thì hướng dẫn liên hệ Ban Chủ nhiệm.
 - Tài khoản nội bộ do Ban Chủ nhiệm cấp, không sử dụng tài khoản UMT để đăng nhập.
 
 ### 2.3. Sitemap kiến trúc thông tin và `sitemap.xml`
@@ -295,7 +295,8 @@ flowchart TB
 | `PAGE-AUTH-03` | Xác thực hai bước khi đăng nhập | `/account/two-factor` | `BOARD` hoặc `TECH_ADMIN` đã qua mật khẩu | `FLOW-10`, `FLOW-27`, `AUTH-11`, `SEC-12` |
 | `PAGE-AUTH-04` | Thiết lập xác thực hai bước | `/account/setup-two-factor` | Vai trò đặc quyền Chờ kích hoạt | `FLOW-27`, `AUTH-11`, `RP-13` đến `RP-15` |
 | `PAGE-AUTH-05` | Mã khôi phục hiển thị một lần | `/account/recovery-codes` | Người vừa thiết lập hoặc tạo lại TOTP | `FLOW-27`, `SEC-12` |
-| `PAGE-AUTH-06` | Quên mật khẩu: hướng dẫn liên hệ Ban Chủ nhiệm | `/forgot-password` | Người chưa có phiên | `FLOW-10`, `AUTH-10` |
+| `PAGE-AUTH-06` | Quên mật khẩu: xin link qua email, hoặc hướng dẫn liên hệ Ban Chủ nhiệm khi máy chủ chưa gửi được email | `/forgot-password` | Người chưa có phiên | `FLOW-10`, `AUTH-10` |
+| `PAGE-AUTH-07` | Đặt mật khẩu mới bằng link: nhập mật khẩu, link đã hết hạn, đã đặt xong | `/reset-password` | Người có link trong thư | `FLOW-10`, `AUTH-10`, `SEC-11` |
 
 ### 6.2. Quy tắc điều hướng xác thực
 
@@ -303,7 +304,7 @@ flowchart TB
 2. Tài khoản Chờ kích hoạt chỉ truy cập `PAGE-AUTH-02` và Đăng xuất.
 3. Tài khoản có vai trò đặc quyền Chờ kích hoạt chỉ truy cập `PAGE-AUTH-04`, `PAGE-AUTH-05` khi được cấp phiên hiển thị một lần, và Đăng xuất.
 4. `PAGE-AUTH-05` không thể tải lại để xem secret hoặc toàn bộ mã lần thứ hai.
-5. Không có route tự đăng ký hoặc tự đặt lại mật khẩu. `PAGE-AUTH-06` hướng dẫn thành viên liên hệ Ban Chủ nhiệm.
+5. Không có route tự đăng ký. `PAGE-AUTH-07` không cấp phiên: đặt xong thì đăng nhập lại qua `PAGE-AUTH-01`, rồi `PAGE-AUTH-03` nếu tài khoản có TOTP.
 6. Sau khi hoàn tất TOTP, hệ thống thu hồi phiên cũ và yêu cầu đăng nhập lại qua `PAGE-AUTH-01` rồi `PAGE-AUTH-03`.
 7. `PAGE-AUTH-03` cho phép chuyển sang nhập một mã khôi phục dùng một lần; sau khi dùng, người dùng được đưa đến `PAGE-MEM-16` để tạo lại bộ mã và xác nhận qua `PAGE-AUTH-05`.
 8. Cựu thành viên đăng nhập được đưa tới `PAGE-MEM-25` và chỉ mở được `PAGE-MEM-11` đến `PAGE-MEM-16`, `PAGE-MEM-20`, `PAGE-MEM-22`, `PAGE-MEM-23`, `PAGE-MEM-25`, `PAGE-MEM-28`; các trang thành viên khác dùng `PAGE-SYS-03`.
@@ -920,7 +921,7 @@ Mỗi wireframe phải thể hiện khi áp dụng:
 | `FLOW-07` | `PAGE-MGT-REC-01`, `PAGE-MGT-REC-07`, `STATE-06`, `STATE-09` | Hồ sơ được lọc, phỏng vấn, chốt và báo kết quả |
 | `FLOW-08` | `PAGE-MGT-REC-01`, `PAGE-MGT-REC-07`, `PAGE-MGT-MEM-02`, `STATE-03` | Tạo hồ sơ thành viên và tài khoản |
 | `FLOW-09` | `PAGE-AUTH-01`, `PAGE-AUTH-02`, `PAGE-MEM-18` | Kích hoạt tài khoản và mở Bảng tin |
-| `FLOW-10` | `PAGE-AUTH-01`, `PAGE-AUTH-03`, `PAGE-AUTH-06`, `PAGE-MEM-16`, `PAGE-MEM-01` | Tạo, cập nhật hoặc kết thúc phiên an toàn |
+| `FLOW-10` | `PAGE-AUTH-01`, `PAGE-AUTH-03`, `PAGE-AUTH-06`, `PAGE-AUTH-07`, `PAGE-MEM-16`, `PAGE-MEM-01` | Tạo, cập nhật hoặc kết thúc phiên an toàn |
 | `FLOW-11` | `PAGE-MGT-MEM-04`, `PAGE-MGT-MEM-05`, `STATE-03`, `STATE-07` | Khóa, mở khóa, thu hồi phiên hoặc cấp mật khẩu tạm thời |
 | `FLOW-12` | `PAGE-MEM-01`, `PAGE-MEM-11`, `PAGE-MEM-12`, `PAGE-MEM-17`, `PAGE-MEM-18`, `PAGE-MEM-20`, `PAGE-MEM-22` đến `PAGE-MEM-24`, `PAGE-MEM-26`, `STATE-05`, `STATE-12` | Xem Bảng tin, vai trò hiện tại và cập nhật dữ liệu cá nhân |
 | `FLOW-13` | `PAGE-MGT-MEM-01`, `PAGE-MGT-MEM-02`, `PAGE-MGT-MEM-06`, `PAGE-MGT-MEM-08`, `PAGE-MGT-MEM-09`, `PAGE-MEM-25` | Quản lý hồ sơ, ban, vai trò và trạng thái |
@@ -953,7 +954,7 @@ Mỗi mã từ `FLOW-01` đến `FLOW-32` xuất hiện đúng một dòng trong
 | `KPI-01` đến `KPI-06` | Được đo trên các trang gắn với User Flow tương ứng trong mục 18 |
 | `PUB-01` đến `PUB-10` | `PAGE-PUB-01` đến `PAGE-PUB-27`, `PAGE-SYS-01`, `PAGE-SYS-02` |
 | `REC-01` đến `REC-22` | `PAGE-PUB-13` đến `PAGE-PUB-15`, `PAGE-PUB-21`, `PAGE-PUB-22`, `PAGE-MGT-REC-01`, `PAGE-MGT-REC-05`, `PAGE-MGT-REC-07`, `PAGE-MGT-REC-08`, `STATE-01`, `STATE-06` |
-| `AUTH-01` đến `AUTH-12` | `PAGE-AUTH-01` đến `PAGE-AUTH-06`, `PAGE-MEM-16`, `PAGE-MGT-MEM-03` đến `PAGE-MGT-MEM-07`, `STATE-03`, `STATE-14` |
+| `AUTH-01` đến `AUTH-12` | `PAGE-AUTH-01` đến `PAGE-AUTH-07`, `PAGE-MEM-16`, `PAGE-MGT-MEM-03` đến `PAGE-MGT-MEM-07`, `STATE-03`, `STATE-14` |
 | `MEM-01` đến `MEM-17` | `PAGE-MEM-01`, `PAGE-MEM-06`, `PAGE-MEM-09` đến `PAGE-MEM-12`, `PAGE-MEM-17` đến `PAGE-MEM-26`, `PAGE-MEM-28`, `PAGE-MGT-MEM-01` đến `PAGE-MGT-MEM-03`, `PAGE-MGT-MEM-08`, `PAGE-MGT-MEM-09` |
 | `EVT-01` đến `EVT-22` | `PAGE-PUB-05` đến `PAGE-PUB-07`, `PAGE-PUB-21`, `PAGE-PUB-23` đến `PAGE-PUB-26`, `PAGE-MEM-04` đến `PAGE-MEM-06`, `PAGE-MEM-28`, `PAGE-MEM-29`, `PAGE-MGT-EVT-01` đến `PAGE-MGT-EVT-09`, `STATE-02` |
 | `CMS-01` đến `CMS-08` | `PAGE-PUB-03`, `PAGE-PUB-04`, `PAGE-MEM-02`, `PAGE-MEM-03`, `PAGE-MGT-CMS-01` đến `PAGE-MGT-CMS-04` |

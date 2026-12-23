@@ -11,7 +11,7 @@ import { api, ApiError } from '../../../lib/api'
 import { deliveryTime, errorReason } from '../../../lib/email'
 import { zaloLink } from '../../../lib/zalo'
 import { StatusBadge } from './StatusBadge'
-import { type DeliveryItem, typeLabel } from './types'
+import { canResend, type DeliveryItem, typeLabel } from './types'
 
 type RowProps = {
   item: DeliveryItem
@@ -26,6 +26,7 @@ function DeliveryRow({ item, search, canRetry, access, onChanged }: RowProps) {
   const [pending, setPending] = useState(false)
   const [error, setError] = useState('')
   const failed = item.status === 'FAILED'
+  const resend = canRetry && canResend(item)
   const type = typeLabel(item.type) + (item.context ? `, ${item.context}` : '')
   // Quyền sự cố không thấy người nhận: cột đầu là loại thư.
   const name = access ? type : (item.recipientName ?? item.recipient ?? type)
@@ -64,14 +65,14 @@ function DeliveryRow({ item, search, canRetry, access, onChanged }: RowProps) {
       </div>
       <StatusBadge status={item.status} />
       <div className="delivery-side">
-        {failed && canRetry && (
+        {resend && (
           <Button type="button" variant="outline" disabled={pending} onClick={retry}>
             <Icon name="refresh" className="text-[20px]" />
             {pending ? 'Đang gửi…' : 'Gửi lại'}
           </Button>
         )}
         {phone && <ZaloButton phone={phone} text={item.zaloText ?? `Chào ${item.recipientName ?? 'bạn'}, tụi mình ở CLB APC nhắn bạn đây.`} />}
-        {!(failed && (canRetry || phone)) && <span className="text-[14px] text-muted">{deliveryTime(item)}</span>}
+        {!resend && !phone && <span className="text-[14px] text-muted">{deliveryTime(item)}</span>}
         {error && <p role="alert" className="w-full text-right text-[14px] font-bold text-apc-red-deep">{error}</p>}
       </div>
     </li>

@@ -265,6 +265,13 @@ describe('POST /admin/email-deliveries/:id/retry', () => {
     })
   })
 
+  it('thư mang link đặt lại mật khẩu không gửi lại được: 409, giữ nguyên trạng thái', async () => {
+    const id = await makeDelivery('link-hong', null, 'FAILED', { type: 'PASSWORD_LINK', attempts: 5 })
+    expect((await call('POST', `/admin/email-deliveries/${id}/retry`, 'board', {})).statusCode).toBe(409)
+    expect((await row(id)).status).toBe('FAILED')
+    await db.notificationDelivery.delete({ where: { id } })
+  })
+
   it('BOARD gửi lại không cần lý do (form gửi chuỗi rỗng như giao diện)', async () => {
     const response = await call('POST', `/admin/email-deliveries/${ids.club_failed}/retry`, 'board', { reason: '', incidentId: '' })
     expect(response.statusCode).toBe(200)

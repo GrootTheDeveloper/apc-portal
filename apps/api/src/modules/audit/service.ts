@@ -25,6 +25,8 @@ export const AUDIT_ACTIONS = {
   // Xác thực (A4): thành viên tự kích hoạt (đổi mật khẩu tạm) và tự đổi mật khẩu; metadata ghi số phiên bị thu hồi
   AUTH_ACTIVATE: 'auth.activate',
   AUTH_PASSWORD_CHANGE: 'auth.password_change',
+  AUTH_PASSWORD_LINK: 'auth.password_link',
+  AUTH_PASSWORD_LINK_USE: 'auth.password_link_use',
   // Phân quyền
   ROLE_GRANT: 'role.grant',
   ROLE_REVOKE: 'role.revoke',

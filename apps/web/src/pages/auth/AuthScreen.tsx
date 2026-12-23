@@ -1,9 +1,9 @@
-import type { ReactNode } from 'react'
+import { type ReactNode, useEffect, useRef } from 'react'
 
 import { FanpageLink } from '../../components/FanpageLink'
 import { Icon } from '../../components/Icon'
 import { useFanpage } from '../../hooks/useFanpage'
-import { authLinkClass } from './authClass'
+import { authLinkClass, authTitleClass } from './authClass'
 
 /** Khung một cột của các màn vào cổng: điện thoại tràn màn, màn rộng là một khối trắng trên nền nhạt. */
 export function AuthScreen({ children }: { children: ReactNode }) {
@@ -11,6 +11,26 @@ export function AuthScreen({ children }: { children: ReactNode }) {
     <main className="min-h-[calc(100svh-72px)] md:bg-soft md:py-12">
       <div className="mx-auto w-full max-w-[420px] bg-paper px-[18px] pb-16 pt-7 md:rounded-[26px] md:px-7 md:pb-9">{children}</div>
     </main>
+  )
+}
+
+type AuthResultProps = { image: { src: string; width: number; height: number }; title: string; text: ReactNode; children: ReactNode }
+
+/** Màn báo kết quả một bước: hình, câu báo, rồi các nút xếp dọc. Vừa hiện thì con trỏ về câu báo để trình đọc màn hình đọc ngay. */
+export function AuthResult({ image, title, text, children }: AuthResultProps) {
+  const heading = useRef<HTMLHeadingElement>(null)
+  useEffect(() => heading.current?.focus(), [])
+  return (
+    <AuthScreen>
+      <div className="text-center">
+        <img {...image} alt="" className="mx-auto mb-4" />
+        <h1 ref={heading} tabIndex={-1} className={`${authTitleClass} text-[33px] !outline-none`}>
+          {title}
+        </h1>
+        <p className="mb-5 mt-[7px]">{text}</p>
+        <div className="grid gap-2.5">{children}</div>
+      </div>
+    </AuthScreen>
   )
 }
 

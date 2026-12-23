@@ -18,7 +18,7 @@ import { AuthScreen } from '../AuthScreen'
 import { Continue } from '../Continue'
 import { useAuthErrors } from '../useAuthErrors'
 
-/** PAGE-AUTH-01 — FLOW-09, FLOW-10. Không tự đăng ký; quên mật khẩu thì nhắn CLB cấp mật khẩu tạm. */
+/** PAGE-AUTH-01 — FLOW-09, FLOW-10. Không tự đăng ký; quên mật khẩu thì sang trang riêng. */
 export function LoginPage() {
   const { status, login, refresh } = useAuth()
   const [searchParams] = useSearchParams()

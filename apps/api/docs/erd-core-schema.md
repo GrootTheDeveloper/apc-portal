@@ -22,6 +22,7 @@ erDiagram
   user_roles }o--|o users : "grantedBy"
   user_roles }o--|o users : "revokedBy"
   sessions }o--|| users : "user"
+  password_links |o--|| users : "user"
   two_factor_recovery_codes }o--|| users : "user"
   two_factor_resets }o--|| users : "user"
   two_factor_resets }o--|| users : "requestedBy"
@@ -283,6 +284,13 @@ erDiagram
     DateTime revokedAt "tùy chọn. Đăng xuất, đổi mật khẩu, khóa tài khoản (AUTH-08)"
     String ipAddress "tùy chọn"
     String userAgent "tùy chọn"
+  }
+  password_links {
+    String id PK
+    String userId UK, FK
+    String tokenHashes "SHA-256 mã của từng lần gửi thư; trống tới lúc thư được gửi, vì mã chỉ sinh ra khi gửi"
+    DateTime expiresAt
+    DateTime createdAt
   }
   two_factor_recovery_codes {
     String id PK
@@ -1098,6 +1106,7 @@ erDiagram
   user_roles }o--|o users : "grantedBy"
   user_roles }o--|o users : "revokedBy"
   sessions }o--|| users : "user"
+  password_links |o--|| users : "user"
   two_factor_recovery_codes }o--|| users : "user"
   two_factor_resets }o--|| users : "user"
   two_factor_resets }o--|| users : "requestedBy"

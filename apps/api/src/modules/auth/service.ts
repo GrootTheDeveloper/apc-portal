@@ -361,6 +361,17 @@ export async function activateAccount(actor: AuditRequestLike, userId: string, i
   return passwordHash
 }
 
+/** Đặt được mật khẩu riêng thì không còn là mật khẩu tạm; xóa luôn bộ đếm sai. */
+export const ownPassword = (passwordHash: string, now: Date) => ({
+  passwordHash,
+  passwordChangedAt: now,
+  mustChangePassword: false,
+  isTemporaryPassword: false,
+  temporaryPasswordExpiresAt: null,
+  failedLoginAttempts: 0,
+  lockoutUntil: null,
+})
+
 /**
  * Thành viên tự đổi mật khẩu (FLOW-10): phải đúng mật khẩu hiện tại; xong thì thu hồi mọi phiên KHÁC,
  * giữ phiên đang dùng, ghi audit. Sai mật khẩu hiện tại hoặc mật khẩu mới không đạt thì mật khẩu cũ vẫn dùng được.
@@ -381,16 +392,7 @@ export async function changePassword(actor: AuditRequestLike, userId: string, cu
   await db.$transaction(async (tx) => {
     const saved = await tx.user.updateMany({
       where: { id: userId, passwordHash: user.passwordHash, status: 'ACTIVE' },
-      data: {
-        passwordHash,
-        passwordChangedAt: now,
-        // Đặt được mật khẩu riêng thì không còn là mật khẩu tạm; xóa luôn bộ đếm sai.
-        mustChangePassword: false,
-        isTemporaryPassword: false,
-        temporaryPasswordExpiresAt: null,
-        failedLoginAttempts: 0,
-        lockoutUntil: null,
-      },
+      data: ownPassword(passwordHash, now),
     })
     if (saved.count === 0) throw conflict(CHANGED_ELSEWHERE)
     const { count } = await tx.session.updateMany({

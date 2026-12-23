@@ -209,7 +209,7 @@ Mức **Bắt buộc** là điều kiện của lần phát hành đầu (mục 
 | AUTH-07 | Tài khoản có các trạng thái: Chờ kích hoạt, Đang hoạt động, Bị khóa và Ngừng hoạt động | Bắt buộc |
 | AUTH-08 | Người dùng đăng xuất khỏi phiên hiện tại và tự đăng xuất các máy khác của mình; quản trị viên có thể vô hiệu hóa toàn bộ phiên của một tài khoản | Bắt buộc |
 | AUTH-09 | Hệ thống không hiển thị hoặc gửi lại mật khẩu hiện tại dưới bất kỳ hình thức nào | Bắt buộc |
-| AUTH-10 | MVP không có tự đăng ký hoặc tự đặt lại mật khẩu; trang Quên mật khẩu hướng dẫn thành viên liên hệ Ban Chủ nhiệm để được cấp lại mật khẩu tạm thời | Bắt buộc |
+| AUTH-10 | Không có tự đăng ký. Quên mật khẩu: khi máy chủ gửi được email, thành viên tự xin link đặt lại mật khẩu, link dùng một lần trong 60 phút và không bỏ qua xác minh 2 bước; khi chưa gửi được email, trang Quên mật khẩu hướng dẫn liên hệ Ban Chủ nhiệm để được cấp lại mật khẩu tạm thời | Bắt buộc |
 | AUTH-11 | Tài khoản `BOARD` và `TECH_ADMIN` phải thiết lập TOTP cùng mã khôi phục trước khi quyền đặc quyền có hiệu lực | Bắt buộc |
 | AUTH-12 | Trước khi phát hành và trong suốt quá trình vận hành production phải duy trì tối thiểu hai tài khoản `BOARD` và hai tài khoản `TECH_ADMIN` đang hoạt động, do những người khác nhau nắm giữ; giai đoạn bootstrap trước production được phép tạm thời có một tài khoản mỗi vai trò | Bắt buộc |
 

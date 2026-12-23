@@ -55,11 +55,14 @@ describe('POST /admin/accounts/revoke-all-sessions', () => {
     const tokens = await Promise.all(
       [users.member.id, users.member.id, users.tech.id].map(async (id) => (await createSession(id, { ipAddress: '127.0.0.1', userAgent: 'test' })).token),
     )
+    await db.passwordLink.create({ data: { userId: users.member.id, expiresAt: new Date(Date.now() + 3_600_000) } })
     const response = await revoke('tech', { reason: 'Nghi lộ máy' })
     expect(response.statusCode).toBe(200)
     expect(response.json().users).toBeGreaterThanOrEqual(2)
     expect(response.json().sessions).toBeGreaterThanOrEqual(3)
     for (const token of tokens) expect(await findActiveSession(token)).toBeNull()
+    // Link đặt lại mật khẩu đang chờ cũng là một đường vào.
+    expect(await db.passwordLink.count({ where: { userId: users.member.id } })).toBe(0)
     const log = await db.auditLog.findFirst({ where: { actorId: users.tech.id, action: 'account.revoke_session', targetType: 'SESSION' } })
     expect(log).toMatchObject({ category: 'SECURITY', result: 'SUCCESS', reason: 'Nghi lộ máy', metadata: response.json() })
   })

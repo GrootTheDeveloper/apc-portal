@@ -148,6 +148,14 @@ describe('GET /admin/audit-logs', () => {
     await db.user.delete({ where: { id: target.id } })
   })
 
+  it('link đặt lại mật khẩu nói rõ của tài khoản nào, vì người dùng link gần như luôn chưa đăng nhập', () => {
+    const say = (action: string, targetId: string | null, result: 'SUCCESS' | 'FAILURE' = 'SUCCESS') => summarize({ action, targetType: 'USER', targetId, result, metadata: null }, new Map([['USER:a', 'An']]))
+    expect(say('auth.password_link', 'a')).toBe('đã xin link đặt lại mật khẩu cho An')
+    expect(say('auth.password_link_use', 'a')).toBe('đã đặt lại mật khẩu của An bằng link gửi qua email')
+    expect(say('auth.password_link', 'a', 'FAILURE')).toBe('thử xin link đặt lại mật khẩu cho An nhưng không được')
+    expect(say('auth.password_link', null, 'FAILURE')).toBe('thử xin link đặt lại mật khẩu cho một bạn nhưng không được')
+  })
+
   it('hẹn ngày đổi trạng thái, đánh dấu hỏi thăm và đưa trang lên web có câu riêng', () => {
     const say = (action: string, targetType: string, targetId: string, metadata: object) => summarize({ action, targetType, targetId, result: 'SUCCESS', metadata }, new Map([['USER:a', 'An'], ['CONTACT:c', 'Chi'], ['SITE_PAGE:home', 'chủ']]))
     expect(say('member.change_status', 'USER', 'a', { stage: 'scheduled' })).toBe('đã hẹn ngày đổi trạng thái của An')

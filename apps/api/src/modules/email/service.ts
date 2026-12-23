@@ -138,7 +138,7 @@ async function deliver(delivery: ClaimedDelivery, mailer: Mailer, log: FastifyBa
   if (!mailer.from) return fail(delivery, 'Thiếu cấu hình SMTP_FROM', log)
 
   try {
-    const email = await template(delivery.refId)
+    const email = await template(delivery.refId, delivery.recipient)
     if (!email) return await fail(delivery, 'Bản ghi gốc không còn hoặc đã hết hiệu lực', log)
     const { subject, text, html } = email
     // Message-ID cố định theo id dòng: gửi lại sau khi kẹt vẫn là cùng một thư.
@@ -352,6 +352,7 @@ export async function retryDelivery(request: FastifyRequest, user: AuthUser, raw
   return db.$transaction(async (tx) => {
     const row = await tx.notificationDelivery.findUnique({ where: { id }, select: { type: true, attempts: true } })
     if (!row) throw notFound()
+    if (row.type === 'PASSWORD_LINK') throw conflict('Link đặt lại mật khẩu chỉ dùng trong 60 phút nên không gửi lại được. Bạn nhắn bạn ấy xin link mới ở trang Quên mật khẩu nhé.')
     // Điều kiện trạng thái nằm trong câu UPDATE: hai người bấm cùng lúc thì chỉ một người thành công.
     const { count } = await tx.notificationDelivery.updateMany({
       where: { id, status: 'FAILED' },
