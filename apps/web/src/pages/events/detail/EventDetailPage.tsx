@@ -25,7 +25,7 @@ export function EventDetailPage() {
   if (error?.status === 404) return <NotFound />
   if (!event) {
     return (
-      <main className="mx-auto w-full max-w-container-max px-4 py-10 md:px-8">
+      <main className="mx-auto w-full max-w-[1584px] px-4 py-10 md:px-8">
         <AsyncState loading={loading} error={error} empty={false} onRetry={reload}>
           {null}
         </AsyncState>

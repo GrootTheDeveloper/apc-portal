@@ -6,6 +6,7 @@ const PHONE = { width: 390, height: 844 };
 test.describe('Bảng tin (docs/09-feed.md)', () => {
   test('BOARD đăng bài, thành viên thích và bình luận, BOARD thấy chuông rồi trả lời, ẩn và hiện lại', async ({ browser }) => {
     const text = `Bài kiểm thử bảng tin ${Date.now()}`;
+    const comment = `Bình luận thử ${Date.now()}`;
 
     const boardPage = await (await browser.newContext()).newPage();
     await loginAsAdmin(boardPage, 'board');
@@ -32,9 +33,9 @@ test.describe('Bảng tin (docs/09-feed.md)', () => {
 
     await card.getByRole('button', { name: /^Thích bài viết/ }).click();
     await expect(card.getByRole('button', { name: 'Thích bài viết, 1 lượt thích' })).toHaveAttribute('aria-pressed', 'true');
-    await card.getByLabel('Viết bình luận').fill('Bình luận thử');
+    await card.getByLabel('Viết bình luận').fill(comment);
     await card.getByLabel('Viết bình luận').press('Enter');
-    await expect(card.getByText('Bình luận thử')).toBeVisible();
+    await expect(card.getByText(comment)).toBeVisible();
     await expect(card.getByRole('button', { name: 'Bình luận, đang có 1' })).toBeVisible();
 
     // Người viết bài được báo ở chuông, bấm vào là tới đúng bài và số chưa đọc giảm.
@@ -43,7 +44,7 @@ test.describe('Bảng tin (docs/09-feed.md)', () => {
     await expect(bell).toHaveAccessibleName(/\d+ mới/);
     const before = Number(/(\d+) mới/.exec((await bell.getAttribute('aria-label')) ?? '')![1]);
     await bell.click();
-    await boardPage.getByRole('dialog', { name: 'Thông báo' }).getByRole('link', { name: /Bình luận thử/ }).click();
+    await boardPage.getByRole('dialog', { name: 'Thông báo' }).getByRole('link', { name: new RegExp(comment) }).click();
     await expect(boardPage).toHaveURL(/\/portal\/feed\?post=/);
     await expect(boardPage.getByRole('button', { name: /^Thông báo/ })).toHaveAccessibleName(before > 1 ? `Thông báo, ${before - 1} mới` : 'Thông báo');
 
@@ -54,9 +55,9 @@ test.describe('Bảng tin (docs/09-feed.md)', () => {
 
     await boardCard.getByRole('button', { name: /^Ẩn bình luận của/ }).first().click();
     await boardPage.getByRole('button', { name: 'Ẩn bình luận', exact: true }).click();
-    await expect(boardCard.getByText('Bình luận thử')).toHaveCount(0);
+    await expect(boardCard.getByText(comment)).toHaveCount(0);
     await boardCard.getByRole('button', { name: 'Hiện lại' }).click();
-    await expect(boardCard.getByText('Bình luận thử')).toBeVisible();
+    await expect(boardCard.getByText(comment)).toBeVisible();
     await expect(boardCard.getByText('Trả lời thử')).toBeVisible();
   });
 
