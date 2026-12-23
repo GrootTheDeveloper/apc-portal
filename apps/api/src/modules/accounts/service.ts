@@ -50,7 +50,7 @@ export const createAccountSchema = z.object({
     .optional(), // không gửi thì tự sinh từ họ tên
   email: memberFields.email,
   fullName: memberFields.fullName,
-  departmentId: z.string().trim().min(1).nullish(),
+  departmentId: z.string().trim().min(1, 'Bạn chọn ban cho bạn ấy nhé.').nullish(),
   // Hồ sơ: không gửi thì để trống, thành viên bổ sung sau.
   studentId: memberFields.studentId.optional(),
   className: memberFields.className.optional(),

@@ -209,6 +209,8 @@ describe('create account', () => {
     const again = { fullName: 'Người khác', email: `hao2-${tag}@test.local`, departmentId: departmentA.id }
     expect((await call('POST', '/admin/accounts', tokens.board, { ...again, studentId: profile.studentId })).json()).toMatchObject({ error: 'conflict', field: 'studentId' })
     expect((await call('POST', '/admin/accounts', tokens.board, { ...again, email: `hao-${tag}@test.local` })).json()).toMatchObject({ error: 'conflict', field: 'email' })
+    const blank = await call('POST', '/admin/accounts', tokens.board, { email: '', fullName: '', departmentId: '' })
+    expect(blank.json().issues).toMatchObject([{ path: ['email'] }, { path: ['fullName'] }, { path: ['departmentId'], message: 'Bạn chọn ban cho bạn ấy nhé.' }])
     const empty = await call('POST', '/admin/accounts', tokens.board, { ...again, studentId: '', className: '' })
     expect(empty.statusCode).toBe(422)
     expect(empty.json().issues).toMatchObject([{ path: ['studentId'], message: 'MSSV còn trống.' }, { path: ['className'], message: 'Lớp còn trống.' }])
