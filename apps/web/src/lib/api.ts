@@ -67,6 +67,21 @@ export const writeCount = () => writes
  */
 const unanswered = new Map<string, { body: string; key: string }>()
 
+declare global {
+  var earlyCalls: Record<string, Promise<Response | undefined>> | undefined
+}
+
+/** Lượt gọi `public/early.js` đã mở sẵn lúc vào web, mỗi lượt dùng một lần. Hỏng hoặc để quá 15 giây thì thôi, gọi lại như thường. */
+async function takeEarly(path: string, body: unknown) {
+  const key = `${path}${body ?? ''}`
+  const call = globalThis.earlyCalls?.[key]
+  if (!call) return undefined
+  delete globalThis.earlyCalls![key]
+  const response = performance.now() < 15_000 ? await call : undefined
+  // Chưa đăng nhập thì /auth/me trả 401 là câu trả lời đúng; lượt khác bị 401 có thể là của lúc chưa đăng nhập.
+  return response?.ok || path === '/auth/me' ? response : undefined
+}
+
 // Quá hạn thì báo lỗi để nút không kẹt mãi ở "Đang xử lý"; tải tệp 20 MB bằng mạng chậm cần lâu hơn.
 const TIMEOUT_MS = 30_000
 const UPLOAD_TIMEOUT_MS = 5 * 60_000
@@ -118,7 +133,7 @@ export async function api<T = unknown>(path: string, { method, body, headers }: 
 
   let response: Response
   try {
-    response = await fetch(`/api${path}`, init)
+    response = (await takeEarly(path, init.body)) ?? (await fetch(`/api${path}`, init))
   } catch {
     throw lost()
   }

@@ -107,3 +107,19 @@ it('trả lời đứt giữa chừng là rớt mạng, không phải thành cô
   await expect(api('/public/empty')).resolves.toBeUndefined()
   vi.unstubAllGlobals()
 })
+
+it('reuses a call opened before the app loaded once, but not one rejected before sign-in', async () => {
+  const reply = (value: unknown, status = 200) => new Response(JSON.stringify(value), { status })
+  const fetched: string[] = []
+  vi.stubGlobal('fetch', async (url: string) => {
+    fetched.push(url)
+    return reply('mới')
+  })
+  vi.stubGlobal('earlyCalls', { '/public/home': Promise.resolve(reply('sẵn')), '/portal/me/home': Promise.resolve(reply({}, 401)), '/public/about': Promise.resolve(undefined) })
+  expect(await api('/public/home')).toBe('sẵn')
+  expect(await api('/public/home')).toBe('mới')
+  expect(await api('/portal/me/home')).toBe('mới')
+  expect(await api('/public/about')).toBe('mới')
+  expect(fetched).toHaveLength(3)
+  vi.unstubAllGlobals()
+})
