@@ -152,8 +152,8 @@ function Cover({ profile, onSaved, onStale }: { profile: ProfileData; onSaved: (
           </div>
         )}
       </div>
-      {/* Các nút cuộn cùng nội dung; báo lỗi chọn ảnh hiện đè lên thẻ. */}
-      <div className="absolute right-3 top-3 z-20 flex max-w-[calc(100%-24px)] items-start justify-end gap-2 max-sm:right-[8px] max-sm:top-[8px] max-sm:max-w-[calc(100%-68px)] sm:[&_.btn]:!min-h-11 [&_.btn]:!bg-paper sm:[&_.btn]:!px-4 max-[366px]:[&_.btn]:!px-2 [&_.btn]:!text-[15px]">
+      {/* Các nút cuộn cùng nội dung: nằm trên thẻ (z-10) để thấy báo lỗi chọn ảnh, nhưng dưới thanh đầu trang (z-20) để không che chuông. */}
+      <div className="absolute right-3 top-3 z-[15] flex max-w-[calc(100%-24px)] items-start justify-end gap-2 max-sm:right-[8px] max-sm:top-[8px] max-sm:max-w-[calc(100%-68px)] sm:[&_.btn]:!min-h-11 [&_.btn]:!bg-paper sm:[&_.btn]:!px-4 max-[366px]:[&_.btn]:!px-2 [&_.btn]:!text-[15px]">
         <FileUpload compact purpose="COVER" label={profile.coverUrl ? 'Đổi ảnh bìa' : 'Thêm ảnh bìa'} crop={COVER_CROP} disabled={saving} onUploaded={(id) => void save(id)} />
         {profile.coverUrl && (
           <Button type="button" variant="outline" disabled={saving} onClick={() => void save(null)}>

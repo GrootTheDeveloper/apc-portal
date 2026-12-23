@@ -54,7 +54,7 @@ export function PersonPage() {
   return (
     <div key={code} className="max-sm:-mt-[72px] sm:contents">
       {/* Ảnh phủ cả phần nằm dưới thanh đầu trang. */}
-      <div className="sticky top-0 z-0 bg-ink pt-[72px] sm:contents">
+      <div className={`sticky top-0 z-0 pt-[72px] sm:contents ${cover ? 'bg-ink' : 'bg-apc-blue'}`}>
         {cover && <div className="absolute inset-0 sm:hidden">{cover}</div>}
         {cover ? (
           <div aria-hidden className="aspect-[3/1] w-full sm:hidden" />
@@ -97,7 +97,7 @@ function Portrait({ person, mobile = false }: { person: Person; mobile?: boolean
   }
   const cutout = person.avatarUrl && !broken
   return (
-    <div data-rv={reveal} className={`relative flex w-full max-w-[358px] items-end justify-center justify-self-center self-end sm:max-w-none lg:h-[452px] ${cutout ? 'max-sm:h-[370px]' : 'max-sm:h-[310px]'}`}>
+    <div data-rv={reveal} className={`relative flex w-full max-w-[358px] items-end justify-center justify-self-center self-end sm:max-w-none lg:h-[452px] ${cutout ? 'max-sm:h-[min(370px,calc(100vw-20px))]' : 'max-sm:h-[310px]'}`}>
       {/* Vòng tròn bị mép dưới của phần đầu cắt bớt. */}
       <span aria-hidden className={`absolute -bottom-9 left-[4%] aspect-square w-[92%] rounded-full lg:-bottom-10 lg:left-5 lg:w-[400px] ${cutout ? 'bg-apc-gold' : 'bg-apc-blue-pale'}`} />
       {cutout ? (
