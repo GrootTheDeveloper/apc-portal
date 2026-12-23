@@ -58,7 +58,7 @@ export function NewsDetailPage() {
             />
             <NewsArticle item={item} back={from ? { to: from, label: 'Kết quả tìm kiếm' } : { to: '/news', label: 'Tin tức' }}>
               <div className="mt-6 flex items-center justify-between gap-6 md:mt-[30px]">
-                <p className="font-display text-[22px] font-bold leading-[1.12] max-md:hidden">Gửi bài này cho bạn bè:</p>
+                <p className="font-display text-[22px] font-bold leading-[1.12] max-md:hidden">Gửi bài này cho bạn bè cùng đọc:</p>
                 <ShareButtons title={item.title} path={`/news/${slug}`} />
               </div>
             </NewsArticle>

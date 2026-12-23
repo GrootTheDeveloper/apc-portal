@@ -49,7 +49,7 @@ export function PersonPage() {
         <Work person={person} />
         <Peers person={person} />
       </main>
-      <JoinStrip band={{ lead: 'Bạn muốn', mark: 'vào APC?', image: 'nang_comat', width: 318, height: 420 }} round={round} />
+      <JoinStrip band={{ lead: 'Bạn muốn sinh hoạt cùng tụi mình?', mark: 'Vào APC nhé.', image: 'nang_comat', width: 318, height: 420 }} round={round} />
     </>
   )
 }

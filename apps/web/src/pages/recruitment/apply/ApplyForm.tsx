@@ -124,10 +124,10 @@ export function ApplyForm({ round, invite, deadInvite }: ApplyFormProps) {
       <p className="mt-1.5 text-muted">
         {part === 1 ? (
           <>
-            Mất khoảng 3 phút.<span className="lg:hidden"> Nhận đơn tới {shortDate(round.closesAt)}.</span>
+            Bạn điền mất khoảng 3 phút thôi.<span className="lg:hidden"> Nhận đơn tới {shortDate(round.closesAt)}.</span>
           </>
         ) : (
-          'Trả lời ngắn thôi cũng được.'
+          'Bạn trả lời ngắn thôi cũng được, cứ viết thoải mái.'
         )}
       </p>
       <div aria-hidden className="mb-8 mt-5 grid grid-cols-2 gap-1.5">
@@ -210,7 +210,7 @@ export function ApplyForm({ round, invite, deadInvite }: ApplyFormProps) {
             >
               {(field) => <input {...field} {...text('applicantEmail')} name="applicantEmail" type="email" autoComplete="email" autoCapitalize="none" spellCheck={false} maxLength={254} className={boxClass} />}
             </FormField>
-            <FormField label="Số Zalo" hint="Để hẹn phỏng vấn và báo kết quả." errors={fields.phoneNumber}>
+            <FormField label="Số Zalo" hint="Để tụi mình hẹn phỏng vấn và báo kết quả cho bạn." errors={fields.phoneNumber}>
               {(field) => <input {...field} {...text('phoneNumber')} name="phoneNumber" type="tel" autoComplete="tel" maxLength={30} className={boxClass} />}
             </FormField>
             <GroupTitle>Ban muốn vào</GroupTitle>
@@ -280,7 +280,7 @@ export function ApplyForm({ round, invite, deadInvite }: ApplyFormProps) {
             </div>
             {!consent && (
               <p id="can-dong-y" className="mt-2.5 text-[14.5px] text-muted">
-                Đánh dấu ô đồng ý ở trên thì nút Gửi mới bấm được.
+                Bạn đánh dấu ô đồng ý ở trên để bấm được nút Gửi.
               </p>
             )}
           </>
@@ -316,7 +316,7 @@ function RoundAside({ round, fanpage }: { round: RecruitmentRound; fanpage: stri
         ))}
       </ol>
       <p className="mt-7 border-t border-outline-variant pt-5 text-[15px]">
-        Có gì chưa rõ? <FanpageLink url={fanpage} className={authLinkClass} />
+        Có gì chưa rõ thì bạn hỏi tụi mình: <FanpageLink url={fanpage} className={authLinkClass} />
       </p>
     </div>
   )
@@ -326,7 +326,7 @@ type DepartmentChoiceProps = { round: RecruitmentRound; value: string; errors: r
 
 function DepartmentChoice({ round, value, errors, onChange }: DepartmentChoiceProps) {
   const options: { id: string; name: string; text: ReactNode }[] = round.departments.map(({ id, name, description }) => ({ id, name: name.replace(/^Ban /, ''), text: description }))
-  if (round.allowUndecided) options.push({ id: UNDECIDED, name: 'Mình chưa rõ', text: 'Tụi mình giúp bạn chọn sau.' })
+  if (round.allowUndecided) options.push({ id: UNDECIDED, name: 'Mình chưa rõ', text: 'Không sao, tụi mình sẽ giúp bạn chọn sau.' })
   return (
     <fieldset className="min-w-0">
       <legend className="sr-only">Bạn muốn vào ban nào?</legend>

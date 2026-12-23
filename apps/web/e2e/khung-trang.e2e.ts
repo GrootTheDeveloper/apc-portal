@@ -142,7 +142,7 @@ test('Gương mặt mở được trang riêng dù chưa ai bật công khai; tr
   await page.getByRole('navigation', { name: 'Menu chính' }).getByRole('link', { name: 'Gương mặt' }).click()
   await expect(page).toHaveURL(/\/people$/)
   await expect(page.getByRole('heading', { level: 1 })).toHaveText(/^Thành viên\s*CLB APC$/)
-  await expect(page.getByText(/^0 bạn, /)).toBeVisible()
+  await expect(page.getByText(/^Hiện có 0 bạn/)).toBeVisible()
 
   let calls = 0
   page.on('request', (request) => request.url().endsWith('/api/public/recruitment-rounds') && calls++)

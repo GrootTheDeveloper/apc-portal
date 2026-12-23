@@ -65,7 +65,7 @@ export function LoginPage() {
       <Seo title="Đăng nhập" path="/login" robots="noindex, nofollow" />
       <AsyncState loading={status === 'loading'} empty={false}>
         <h1 className={`${authTitleClass} text-[34px]`}>Đăng nhập</h1>
-        <p className="mb-7 mt-1.5 text-muted">Dành cho thành viên CLB APC.</p>
+        <p className="mb-7 mt-1.5 text-muted">Chào bạn, đây là chỗ dành cho thành viên APC.</p>
 
         <form className="flex flex-col gap-[18px]" onSubmit={handleSubmit} {...errors.form} noValidate aria-busy={submitting}>
           {errors.expired}
@@ -121,7 +121,7 @@ export function LoginPage() {
           </Link>
         </p>
         <p className="mt-2">
-          Không đăng nhập được? <FanpageLink url={fanpage} className={authLinkClass} />
+          Bạn không đăng nhập được? <FanpageLink url={fanpage} className={authLinkClass} />
         </p>
       </AsyncState>
     </AuthScreen>

@@ -97,8 +97,8 @@ export function ProjectListPage() {
               <span className="mt-[0.09em] inline-block whitespace-nowrap rounded-[0.12em] bg-apc-red px-[0.15em] pb-[0.05em]">làm những dự án gì?</span>
             </h1>
             <p className="mt-[13px] max-w-[230px] text-[16.5px] leading-normal text-[#D3DEEC] md:mt-[18px] md:max-w-[520px] md:text-[19px]">
-              <span className="md:hidden">Do thành viên APC làm.</span>
-              <span className="max-md:hidden">Các dự án và sản phẩm do thành viên APC làm.</span>
+              <span className="md:hidden">Những dự án thành viên APC đã và đang làm.</span>
+              <span className="max-md:hidden">Đây là những dự án thành viên APC đã và đang làm.</span>
             </p>
           </div>
         </div>
