@@ -10,7 +10,7 @@ let page: Page
 let available = false
 test.beforeAll(async ({ browser, baseURL }) => {
   test.setTimeout(180_000)
-  const context = await browser.newContext({ baseURL, permissions: ['clipboard-read', 'clipboard-write'] })
+  const context = await browser.newContext({ baseURL, permissions: ['clipboard-read', 'clipboard-write'], reducedMotion: 'reduce' }) // cuộn mượt làm danh sách vừa mở đóng lại
   page = await context.newPage()
   await loginAsAdmin(page, 'board')
   await page.goto('/admin/ui')

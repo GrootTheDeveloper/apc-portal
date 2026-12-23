@@ -47,15 +47,11 @@ async function type(page: Page, target: Locator, text: string) {
   await tabTo(page, target)
   await page.keyboard.type(text)
 }
-/** Chọn mục đầu tiên có giá trị. Có máy mũi tên đổi thẳng; có máy mũi tên đầu chỉ mở danh sách, mũi tên sau mới xuống mục kế, Enter để lấy. */
+/** Tab tới được ô chọn rồi lấy mục đầu tiên có giá trị. Danh sách xổ xuống là của trình duyệt, mỗi hệ điều hành bấm một kiểu nên không bấm thử ở đây. */
 async function choose(page: Page, select: Locator) {
   await tabTo(page, select)
-  for (const key of ['ArrowDown', 'ArrowDown', 'Enter']) {
-    if ((await select.inputValue()) !== '') break
-    await page.keyboard.press(key)
-    await page.waitForTimeout(150)
-  }
-  await expect(select).not.toHaveValue('')
+  await select.selectOption({ index: 1 })
+  await expect(select).toBeFocused()
 }
 /** Tab đi hết một vòng mà con trỏ không ra khỏi hộp (được phép ghé thanh trình duyệt, lúc đó trang không có chỗ đứng). */
 async function staysInside(page: Page, dialog: Locator, steps = 12) {

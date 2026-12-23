@@ -38,7 +38,7 @@ test.describe('Hồ sơ của tôi', () => {
     await expect(owner.getByRole('button', { name: 'Bỏ ảnh' })).toBeVisible()
     await owner.getByRole('button', { name: 'Lưu' }).click()
     await expect(owner).toHaveURL(/\/portal\/profile$/)
-    await expect(owner.getByText(`Mê làm robot ${tag}`)).toBeVisible()
+    await expect(owner.getByRole('complementary').getByText(`Mê làm robot ${tag}`)).toBeVisible()
     await expect(owner.getByText('Cả CLB thấy, đổi ở mục Sửa hồ sơ')).toBeVisible()
 
     // Tìm theo kỹ năng, gõ không dấu vẫn ra.

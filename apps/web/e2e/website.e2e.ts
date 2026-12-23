@@ -97,5 +97,5 @@ test('trưởng ban khác Truyền thông không có mục Website, vào thẳng
   await expect(page.getByRole('navigation', { name: 'Website' }).getByRole('link', { name: 'Bài viết' })).toBeVisible()
   await expect(page.getByRole('navigation', { name: 'Website' }).getByRole('link', { name: 'Thiết lập' })).toHaveCount(0)
   await page.goto(WEBSITE)
-  await expect(page.getByText('Trang này của', { exact: false })).toBeVisible()
+  await expect(page.getByRole('heading', { name: 'Bạn chưa mở được phần này' })).toBeVisible()
 })
