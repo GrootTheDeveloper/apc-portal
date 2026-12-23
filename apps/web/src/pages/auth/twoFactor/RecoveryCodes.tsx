@@ -3,6 +3,7 @@ import { useState } from 'react'
 import { Button } from '../../../components/Button'
 import { Icon } from '../../../components/Icon'
 import { type LeaveText, useUnsaved } from '../../../hooks/useUnsaved'
+import { saveFile } from '../../../lib/saveFile'
 import { Continue } from '../Continue'
 
 const smallButton =
@@ -41,13 +42,7 @@ export function RecoveryCodes({ codes, returnTo }: { codes: string[]; returnTo: 
 
   function download() {
     const text = `Mã dự phòng APC Portal\r\nMỗi mã dùng được một lần khi bạn không có điện thoại.\r\n\r\n${list.join('\r\n')}\r\n`
-    const url = URL.createObjectURL(new Blob(['\uFEFF', text], { type: 'text/plain;charset=utf-8' }))
-    const link = document.createElement('a')
-    link.href = url
-    link.download = 'ma-du-phong-apc.txt'
-    link.click()
-    URL.revokeObjectURL(url)
-    setNotice('Đã tải tệp ma-du-phong-apc.txt về máy.')
+    if (saveFile(new Blob(['\uFEFF', text], { type: 'text/plain;charset=utf-8' }), 'ma-du-phong-apc.txt')) setNotice('Đã tải tệp ma-du-phong-apc.txt về máy.')
   }
 
   return (

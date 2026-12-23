@@ -2,6 +2,7 @@ import { useCallback, useEffect, useRef } from 'react'
 import { useLocation, useNavigate } from 'react-router-dom'
 
 import '../components/print.css'
+import { canSave } from '../lib/saveFile'
 
 /** Đưa qua `state` của link "Tải về": trang in mở xong là hiện luôn hộp in của trình duyệt. */
 export const DOWNLOAD = { download: true } as const
@@ -17,6 +18,7 @@ export function usePrint(ready: boolean) {
   const started = useRef(false)
 
   const print = useCallback(async () => {
+    if (!canSave()) return
     await Promise.all([document.fonts.ready, ...[...document.querySelectorAll<HTMLImageElement>('.print-sheet img')].map((image) => image.decode().catch(() => undefined))])
     window.print()
   }, [])

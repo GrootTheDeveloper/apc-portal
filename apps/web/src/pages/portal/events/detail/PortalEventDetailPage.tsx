@@ -127,8 +127,8 @@ function EventView({ event, view, now, refreshing, reload }: ViewProps) {
   }
 
   function addToCalendar() {
-    downloadIcs([{ ...event, location: event.location ?? (event.isOnline ? 'Online' : null), url: `${location.origin}/portal/events/${event.id}` }], `${event.slug}.ics`)
-    toast('Đã tải tệp lịch, bạn mở tệp để thêm vào lịch nhé')
+    const saved = downloadIcs([{ ...event, location: event.location ?? (event.isOnline ? 'Online' : null), url: `${location.origin}/portal/events/${event.id}` }], `${event.slug}.ics`)
+    if (saved) toast('Đã tải tệp lịch, bạn mở tệp để thêm vào lịch nhé')
   }
 
   const mains: Record<NonNullable<SessionView['main']>, ReactNode> = {

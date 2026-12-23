@@ -14,6 +14,7 @@ import { useToast } from '../../../hooks/useToast'
 import { api } from '../../../lib/api'
 import { schoolYearOf, yearLabel } from '../../../lib/clubYear'
 import { PROFILE_EDIT } from '../../../lib/menu'
+import { canSave, saveFile } from '../../../lib/saveFile'
 import { copyText } from '../../../lib/zalo'
 import { shortName } from '../feed/text'
 import { cohortLabel } from '../members/types'
@@ -40,16 +41,11 @@ export function PortalCardPage() {
   const canDownload = onWeb || !!card?.avatarUrl
 
   const download = async () => {
-    if (!card || downloading) return
+    if (!card || downloading || !canSave()) return
     setDownloading(true)
     setDownloadError(false)
     try {
-      const url = URL.createObjectURL(await exportCardPng(card))
-      const link = document.createElement('a')
-      link.href = url
-      link.download = 'the-thanh-vien-apc.png'
-      link.click()
-      URL.revokeObjectURL(url)
+      saveFile(await exportCardPng(card), 'the-thanh-vien-apc.png')
     } catch {
       setDownloadError(true)
     } finally {

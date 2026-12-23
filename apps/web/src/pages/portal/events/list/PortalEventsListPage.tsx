@@ -145,8 +145,8 @@ function CalendarFile() {
     try {
       const { items } = await api<Page<PortalEventListItem>>('/portal/events?when=upcoming&pageSize=100')
       if (items.length === 0) return toast('Chưa có buổi nào sắp tới, bạn quay lại sau nhé')
-      downloadIcs(items.map((event) => ({ ...event, location: event.location ?? (event.isOnline ? 'Online' : null), url: `${location.origin}/portal/events/${event.id}` })))
-      toast(`Đã tải lịch ${items.length} buổi, bạn mở tệp để thêm vào điện thoại nhé`)
+      const saved = downloadIcs(items.map((event) => ({ ...event, location: event.location ?? (event.isOnline ? 'Online' : null), url: `${location.origin}/portal/events/${event.id}` })))
+      if (saved) toast(`Đã tải lịch ${items.length} buổi, bạn mở tệp để thêm vào điện thoại nhé`)
     } catch (caught) {
       setError(caught instanceof ApiError ? caught.message : 'Tụi mình chưa tải được lịch. Bạn thử lại giúp nhé.')
     } finally {

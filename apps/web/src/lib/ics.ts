@@ -1,3 +1,5 @@
+import { saveFile } from './saveFile'
+
 export type CalendarEvent = { id: string; title: string; startAt: string; endAt: string; location: string | null; url?: string }
 
 const stamp = (value: string | Date) => new Date(value).toISOString().replace(/[-:]|\.\d{3}/g, '')
@@ -27,12 +29,5 @@ export function icsText(events: readonly CalendarEvent[], now: Date = new Date()
   ].join('\r\n')
 }
 
-/** Tải tệp lịch về máy; mở tệp là các buổi vào lịch. */
-export function downloadIcs(events: readonly CalendarEvent[], fileName = 'lich-apc.ics') {
-  const url = URL.createObjectURL(new Blob([icsText(events)], { type: 'text/calendar;charset=utf-8' }))
-  const link = document.createElement('a')
-  link.href = url
-  link.download = fileName
-  link.click()
-  setTimeout(() => URL.revokeObjectURL(url), 1000)
-}
+/** Tải tệp lịch về máy, trả về có tải được không; mở tệp là các buổi vào lịch. */
+export const downloadIcs = (events: readonly CalendarEvent[], fileName = 'lich-apc.ics') => saveFile(new Blob([icsText(events)], { type: 'text/calendar;charset=utf-8' }), fileName)

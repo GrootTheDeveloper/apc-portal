@@ -10,6 +10,7 @@ import { useAuth } from '../../../hooks/useAuth'
 import { useFormErrors } from '../../../hooks/useFormErrors'
 import { useToast } from '../../../hooks/useToast'
 import { api } from '../../../lib/api'
+import { canSave, saveFile } from '../../../lib/saveFile'
 
 const FormMessage = ({ message }: { message: string | undefined }) =>
   message ? (
@@ -29,15 +30,12 @@ export function ExportDialog({ onClose }: { onClose: () => void }) {
     event.preventDefault()
     if (pending) return
     if (!password) return errors.reject({ password: ['Bạn nhập mật khẩu giúp tụi mình nhé.'] })
+    // Mỗi ngày chỉ được 3 lần, nên không tải được thì đừng xin tệp.
+    if (!canSave()) return
     setPending(true)
     try {
       const { filename, csv } = await api<{ filename: string; csv: string }>('/portal/me/data-export', { body: { password } })
-      const url = URL.createObjectURL(new Blob([csv], { type: 'text/csv;charset=utf-8' }))
-      const link = document.createElement('a')
-      link.href = url
-      link.download = filename
-      link.click()
-      URL.revokeObjectURL(url)
+      saveFile(new Blob([csv], { type: 'text/csv;charset=utf-8' }), filename)
       onClose()
       toast('Đã tải dữ liệu của bạn, bạn cất tệp cẩn thận nhé')
     } catch (caught) {
