@@ -69,6 +69,7 @@ const ACCESS: Record<Level, string> = {
     GET /public/events/:slug
     POST /public/events/:slug/registrations
     GET /public/files/:id
+    GET /public/files/:id/share.jpg
     GET /public/home
     POST /public/lookup
     GET /public/members
@@ -78,6 +79,7 @@ const ACCESS: Record<Level, string> = {
     GET /public/members/featured
     GET /public/news
     GET /public/news/:slug
+    GET /public/page-head
     GET /public/projects
     GET /public/projects/:slug
     GET /public/projects/:slug/members/:userId/avatar

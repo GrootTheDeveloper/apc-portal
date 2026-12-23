@@ -174,7 +174,7 @@ export function YearsPage() {
 
   return (
     <main className={softEnd ? '-mb-14' : ''}>
-      <Seo title="APC qua các năm" description="Hành trình từ GDSC-UMT đến APC: mỗi năm ai điều hành, có những gì đáng nhớ." path="/about/years" imageUrl="/assets/home/00-apc-logo.png" />
+      <Seo title="APC qua các năm" description="Hành trình từ GDSC-UMT đến APC: mỗi năm ai điều hành, có những gì đáng nhớ." path="/about/years" />
       <section className="relative overflow-hidden bg-ink px-4 pb-6 pt-2 text-paper md:px-8 lg:pb-[70px]">
         <img alt="" src="/assets/mascot/manh_dam.webp" width={484} height={600} className="pointer-events-none absolute -right-10 -top-6 w-[230px] max-w-none lg:-right-[60px] lg:top-2 lg:w-[480px]" />
         <div className="relative mx-auto w-full max-w-container-max">

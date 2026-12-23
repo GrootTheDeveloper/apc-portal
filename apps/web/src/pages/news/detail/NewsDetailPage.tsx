@@ -55,7 +55,6 @@ export function NewsDetailPage() {
               title={item.metaTitle || item.title}
               description={item.metaDescription || item.summary}
               path={`/news/${slug}`}
-              imageUrl={item.thumbnailUrl ? `/api/public/files/${item.thumbnailUrl}` : null}
             />
             <NewsArticle item={item} back={from ? { to: from, label: 'Kết quả tìm kiếm' } : { to: '/news', label: 'Tin tức' }}>
               <div className="mt-6 flex items-center justify-between gap-6 md:mt-[30px]">

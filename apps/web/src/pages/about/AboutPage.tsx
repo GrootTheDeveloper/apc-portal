@@ -15,7 +15,7 @@ export function AboutPage() {
 
   return (
     <main>
-      <Seo title="Giới thiệu" description={data?.description} path="/about" imageUrl="/assets/home/00-apc-logo.png" />
+      <Seo title="Giới thiệu" description={data?.description} path="/about" />
       <SiteSection page="about" name="hero">
         <AboutHero data={data} failed={!data && !!about.error} />
       </SiteSection>
