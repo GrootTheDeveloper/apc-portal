@@ -22,9 +22,10 @@ export function useLogout() {
     busy.current = true
     try {
       // Về trang công khai trước khi quên người dùng (FLOW-10), để route guard của trang đang mở không đẩy sang /login.
+      // `flushSync`: trang cũ gỡ hẳn rồi mới quên người dùng.
       await logout(() => {
         discardUnsaved()
-        return navigate('/')
+        return navigate('/', { flushSync: true })
       })
     } catch {
       toast('Tụi mình chưa đăng xuất được, bạn thử lại nhé.', { label: 'Thử lại', onClick: run })

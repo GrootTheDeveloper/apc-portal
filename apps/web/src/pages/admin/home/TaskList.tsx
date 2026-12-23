@@ -29,7 +29,7 @@ function Note({ line }: { line: TaskLine }) {
       <span key={link.text}>
         {index > 0 && ', '}
         {link.to ? (
-          <Link to={link.to} className="font-extrabold text-apc-blue hover:underline">
+          <Link to={link.to} className="tap inline-block min-h-6 font-extrabold text-apc-blue hover:underline">
             {link.text}
           </Link>
         ) : (

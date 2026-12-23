@@ -171,6 +171,21 @@ test('đổi ảnh đại diện xong thì ảnh trên thanh đầu đổi theo,
   await expect(page.locator('.account-menu summary img')).toHaveAttribute('src', new RegExp(`^${avatarUrl}`))
 })
 
+for (const [who, start] of [['member.a', '/portal/feed'], ['manager.a', '/admin/events']] as const) {
+  test(`đăng xuất ở ${start} thì về trang chủ và ở yên đó`, async ({ page }) => {
+    await loginAsUser(page, who)
+    await page.waitForURL(/\/(portal|admin)/)
+    await page.goto(start)
+    const account = page.locator('.account-menu')
+    await account.locator('summary').click()
+    await account.getByRole('button', { name: 'Đăng xuất' }).click()
+    await expect(page.getByRole('link', { name: 'Đăng nhập' }).first()).toBeVisible()
+    // Trang vừa rời không kịp đẩy sang /login.
+    await page.waitForTimeout(500)
+    await expect(page).toHaveURL(/\/$/)
+  })
+}
+
 test('đăng xuất: còn phần chưa lưu thì hỏi trước, máy chủ lỗi thì ở lại và báo', async ({ page }) => {
   await loginAsAdmin(page, 'board')
   // Trang có nút Lưu, không tự lưu.
