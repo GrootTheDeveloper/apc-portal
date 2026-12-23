@@ -261,7 +261,7 @@ function EventView({ event, view, now, refreshing, reload }: ViewProps) {
         danger
         reason="none"
         title="Hủy giữ chỗ?"
-        description={`Chỗ của bạn ở ${event.title} sẽ nhường cho bạn khác. Nếu còn chỗ, bạn vẫn giữ lại được.`}
+        description={`Chỗ của bạn ở ${event.title} sẽ nhường cho bạn khác. ${state === 'postponed' ? 'Buổi có ngày mới thì bạn giữ lại được nếu còn chỗ.' : 'Nếu còn chỗ, bạn vẫn giữ lại được.'}`}
         cancelLabel="Giữ lại"
         confirmLabel="Hủy giữ chỗ"
         onConfirm={cancel}

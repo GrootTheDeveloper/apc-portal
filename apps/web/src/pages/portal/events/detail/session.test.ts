@@ -16,6 +16,7 @@ const event = {
   previousStartAt: null,
   registrationClosesAt: null,
   certificateId: null,
+  myRegistration: null,
 } satisfies Parameters<typeof sessionView>[0]
 type Session = Parameters<typeof sessionView>[0]
 const view = (patch: Partial<Session>, now = at(-600)) => sessionView({ ...event, ...patch }, now)
@@ -56,6 +57,9 @@ describe('sessionView', () => {
     expect(view({}, at(121)).canCancel).toBe(false)
     expect(view({ state: 'open' }).canCancel).toBe(false)
     expect(view({ needsSeat: false, state: 'registered' }).canCancel).toBe(false)
+    // Đang hoãn: trả chỗ được dù giờ cũ và hạn cũ đã qua.
+    expect(view({ state: 'postponed', registrationClosesAt: at(-700).toISOString(), myRegistration: { status: 'REGISTERED' } }, at(300)).canCancel).toBe(true)
+    expect(view({ state: 'postponed', myRegistration: { status: 'CANCELLED' } }).canCancel).toBe(false)
   })
 })
 

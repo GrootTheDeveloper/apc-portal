@@ -72,7 +72,7 @@ export function TicketCard({ event, canCancel, onCancel }: { event: PortalEventD
         </Button>
         {canCancel && <CancelButton className="max-lg:hidden" onClick={onCancel} />}
         <p className="col-span-2 text-[14.5px] text-apc-blue-pale max-lg:hidden">
-          {canCancel && `Bạn có thể hủy giữ chỗ đến ${timeOnDate(event.registrationClosesAt ?? event.endAt)}. `}
+          {canCancel && (event.state === 'postponed' ? 'Nếu không chờ được ngày mới, bạn hủy giữ chỗ giúp tụi mình nhé. ' : `Bạn có thể hủy giữ chỗ đến ${timeOnDate(event.registrationClosesAt ?? event.endAt)}. `)}
           Mã này dùng để bạn xem lại, không cần đưa cho ai xem.
         </p>
       </div>

@@ -31,7 +31,7 @@ export type SessionView = {
 type Session = Pick<
   PortalEventDetail,
   'status' | 'state' | 'startAt' | 'endAt' | 'needsSeat' | 'isOnline' | 'onlineUrl' | 'previousStartAt' | 'registrationClosesAt' | 'certificateId'
->
+> & { myRegistration: Pick<NonNullable<PortalEventDetail['myRegistration']>, 'status'> | null }
 
 export function sessionView(event: Session, now: Date): SessionView {
   const state = stateOf(event, now)
@@ -43,7 +43,10 @@ export function sessionView(event: Session, now: Date): SessionView {
     hasSeat,
     meeting,
     main: mainOf(event, state, meeting),
-    canCancel: coming && event.needsSeat && event.state === 'registered' && (!event.registrationClosesAt || now < new Date(event.registrationClosesAt)),
+    canCancel:
+      event.needsSeat &&
+      // Đang hoãn thì ngày giờ và hạn cũ không còn nghĩa, nên lúc nào cũng trả chỗ được.
+      (state === 'postponed' ? event.myRegistration?.status === 'REGISTERED' : coming && event.state === 'registered' && (!event.registrationClosesAt || now < new Date(event.registrationClosesAt))),
   }
 }
 
