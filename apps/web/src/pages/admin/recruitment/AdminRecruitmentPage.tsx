@@ -7,6 +7,7 @@ import { buttonClass } from '../../../components/buttonClass'
 import { Icon } from '../../../components/Icon'
 import { useApi } from '../../../hooks/useApi'
 import { useAuth } from '../../../hooks/useAuth'
+import { useUnsaved } from '../../../hooks/useUnsaved'
 import type { ApiOptions, Page } from '../../../lib/api'
 import { hasRole } from '../../../lib/auth'
 import { parseSchoolYear, schoolYearOf, yearLabel } from '../../../lib/clubYear'
@@ -15,6 +16,7 @@ import { ReviewTab } from './applications/ReviewTab'
 import { InterviewsTab } from './InterviewsTab'
 import { roundDialogLink } from './questions'
 import { RecruitmentHead } from './RecruitmentHead'
+import type { NewAccounts } from './recruitmentPath'
 import { ResultsTab } from './ResultsTab'
 import { chooseRound, RoundContext } from './roundChoice'
 import { RoundDialog } from './RoundDialog'
@@ -34,6 +36,9 @@ export function AdminRecruitmentPage() {
   const { year, round } = choice
   const applications = useApi<ApplicationList>(round ? `/admin/recruitment/${round.id}/applications/search` : null, EVERY_APPLICATION)
   const list = applications.data
+  // Mật khẩu tạm chỉ hiện một lần: đổi tab, đổi đợt vẫn còn, chưa chép, chưa nhắn mà rời trang thì hỏi lại.
+  const [accounts, setAccounts] = useState<NewAccounts>({})
+  useUnsaved(Object.values(accounts).some(({ sent }) => !sent))
   const error = rounds.error ?? applications.error
 
   function reload() {
@@ -64,7 +69,7 @@ export function AdminRecruitmentPage() {
         <h1 className="sr-only">Tuyển thành viên</h1>
         {round && list ? (
           <AsyncState loading={false} error={error} empty={false} onRetry={reload}>
-            <Tab key={round.id} round={round} list={list} reload={reload} />
+            <Tab key={round.id} round={round} list={list} reload={reload} accounts={accounts} setAccounts={setAccounts} />
           </AsyncState>
         ) : (
           <>

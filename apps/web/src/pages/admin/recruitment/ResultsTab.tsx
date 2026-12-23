@@ -11,7 +11,6 @@ import { Icon } from '../../../components/Icon'
 import { PersonAvatar } from '../../../components/PersonAvatar'
 import { useAuth } from '../../../hooks/useAuth'
 import { useToast } from '../../../hooks/useToast'
-import { useUnsaved } from '../../../hooks/useUnsaved'
 import { api, ApiError } from '../../../lib/api'
 import { hasRole } from '../../../lib/auth'
 import { formatDayMonth } from '../../../lib/format'
@@ -32,14 +31,11 @@ type Dialog =
   | { kind: 'result' | 'reminder' | 'mark' | 'correct'; app: ApplicationListItem }
 
 /** Tab Báo kết quả: ai đã nhắn, ai đã trả lời, ai cần tạo tài khoản. */
-export function ResultsTab({ round, list, reload }: RecruitmentTabProps) {
+export function ResultsTab({ round, list, reload, accounts, setAccounts }: RecruitmentTabProps) {
   const { user } = useAuth()
   const toast = useToast()
   const isBoard = hasRole(user, 'BOARD')
   const [dialog, setDialog] = useState<Dialog | null>(null)
-  const [accounts, setAccounts] = useState<Record<string, NewAccount & { sent: boolean }>>({})
-  // Mật khẩu tạm chưa chép, chưa nhắn mà rời trang thì hỏi lại.
-  useUnsaved(Object.values(accounts).some(({ sent }) => !sent))
 
   const groups = groupResults(list.items)
   const awaiting = awaitingDecision(list.items)

@@ -170,6 +170,11 @@ test('báo kết quả qua Zalo, bạn ấy nhận lời trên điện thoại, 
   const account = board.getByRole('status').filter({ hasText: 'Đã tạo tài khoản' })
   await expect(account.getByRole('definition').first()).toHaveText(EMAIL)
   temporaryPassword = (await account.getByRole('definition').nth(1).textContent())!
+  // Lỡ sang tab khác rồi quay lại thì mật khẩu tạm vẫn còn.
+  await board.getByRole('link', { name: /^Phỏng vấn/ }).click()
+  await expect(account).toHaveCount(0)
+  await board.getByRole('link', { name: /^Báo kết quả/ }).click()
+  await expect(account.getByRole('definition').nth(1)).toHaveText(temporaryPassword)
   await account.getByRole('button', { name: 'Chép tin' }).click()
   await expect(account.getByRole('button', { name: 'Đã chép tin' })).toBeVisible()
   const text = await board.evaluate<string>('navigator.clipboard.readText()')
