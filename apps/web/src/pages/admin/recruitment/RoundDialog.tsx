@@ -65,14 +65,14 @@ export function RoundDialog({ onChanged }: { onChanged: () => void }) {
       {id === 'new' ? (
         <RoundForm go={go} onChanged={onChanged} />
       ) : (
-        <AsyncState loading={loading || (step === 'opened' && refreshing)} error={error} empty={false} onRetry={reload}>
+        // Mỗi bước dựng từ `round`: vừa lưu xong thì chờ bản mới về rồi mới hiện, nếu không chữ sửa trong lúc chờ bị mất.
+        <AsyncState loading={loading || refreshing} error={error} empty={false} onRetry={reload}>
           {round &&
             (opened ? (
               <Opened round={round} onWaiting={() => go(round.id, 'waiting')} />
             ) : waiting ? (
               <WaitingList round={round} />
             ) : round.status === 'DRAFT' && step === 'questions' ? (
-              // Vừa sửa mốc xong thì `round` còn là bản cũ một nhịp: theo mốc mới, nếu không lần tự lưu đầu tiên bị 409.
               <QuestionStep key={round.updatedAt} round={round} go={go} onChanged={changed} />
             ) : (
               <RoundForm key={round.updatedAt} round={round} go={go} onChanged={changed} />

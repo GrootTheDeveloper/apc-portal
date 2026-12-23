@@ -148,14 +148,20 @@ test('sửa mốc của bản nháp rồi đổi thứ tự câu hỏi thì tự
     departmentIds: [departments[0]!.id],
     questions: ['Câu một', 'Câu hai'].map((label, index) => ({ id: `cau-${index}`, type: 'short_text', label })),
   })
+  // Mạng chậm: câu hỏi chỉ hiện khi bản vừa lưu đã về, nếu không lần dời đầu tiên bị mất hoặc báo nhầm có người khác sửa.
+  const path = `**/api/admin/recruitment/${draft.id}`
+  await board.route(path, async (route) => {
+    if (route.request().method() === 'GET') await new Promise((resolve) => setTimeout(resolve, 1500))
+    await route.continue()
+  })
   await board.goto(`/admin/recruitment?edit=${draft.id}`)
   const dialog = board.getByRole('dialog', { name: 'Mở đợt tuyển mới' })
   await dialog.getByLabel('Dự kiến nhận').fill('12')
   await dialog.getByRole('button', { name: 'Tiếp: câu hỏi' }).click()
   await expect(dialog.getByText('Đơn: 2 câu chung')).toBeVisible()
-  await board.waitForLoadState('networkidle')
   const saved = board.waitForResponse((response) => response.url().endsWith(`/${draft.id}/questions-draft`))
   await dialog.getByRole('button', { name: /^Dời câu 1,/ }).press('ArrowDown')
   expect((await saved).status()).toBe(200)
   await expect(dialog.getByRole('listitem').first()).toContainText('Câu hai')
+  await board.unroute(path)
 })
