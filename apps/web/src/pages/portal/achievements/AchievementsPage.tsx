@@ -7,6 +7,7 @@ import { buttonClass } from '../../../components/buttonClass'
 import { ConfirmDialog } from '../../../components/ConfirmDialog'
 import { Icon } from '../../../components/Icon'
 import { PortalBack } from '../../../components/PortalBack'
+import { StickyAction } from '../../../components/StickyAction'
 import { Switch } from '../../../components/Switch'
 import { useApi } from '../../../hooks/useApi'
 import { api, ApiError } from '../../../lib/api'
@@ -30,19 +31,21 @@ export function AchievementsPage() {
     <main>
       <PortalBack to="/portal/profile">Hồ sơ của tôi</PortalBack>
       <div className="flex flex-wrap items-center justify-between gap-3">
-        <h1 className="font-display text-[42px] font-extrabold leading-[1.05] max-sm:text-[31px]">Thành tích của tôi</h1>
+        <h1 className="portal-title !mb-0">Thành tích của tôi</h1>
         {data && (
-          <div className="flex gap-3 max-sm:w-full max-sm:flex-col-reverse">
+          <div className="flex gap-3">
             {data.shareCode && (
-              <Link to={`/people/${data.shareCode}`} className={buttonClass('outline')}>
+              <Link to={`/people/${data.shareCode}`} className={buttonClass('outline', 'max-sm:!px-0 max-sm:!shadow-none max-sm:!text-apc-blue')}>
                 <Icon name="public" className="text-[20px]" />
                 Xem trang
               </Link>
             )}
-            <Button type="button" onClick={add}>
-              <Icon name="add" className="text-[21px]" />
-              Thêm thành tích
-            </Button>
+            <StickyAction>
+              <Button type="button" onClick={add}>
+                <Icon name="add" className="text-[21px]" />
+                Thêm thành tích
+              </Button>
+            </StickyAction>
           </div>
         )}
       </div>
