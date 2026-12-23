@@ -68,7 +68,8 @@ export function CertificateSheet({ paper }: { paper: PaperData }) {
                     <tr key={period.from}>
                       <th scope="row">{periodRange(period)}</th>
                       <td>{period.role}</td>
-                      <td>{period.events} buổi</td>
+                      {/* 0 thường là các năm trước khi có Portal, chưa ai ghi điểm danh: để trống, đừng ghi "0 buổi". */}
+                      <td>{period.events > 0 && `${period.events} buổi`}</td>
                     </tr>
                   ))}
                 </tbody>
