@@ -6,6 +6,7 @@ export type SessionState =
   | 'cancelled'
   | 'postponed'
   | 'past'
+  /** đã bắt đầu, hoặc bạn tới sớm và đã điểm danh */
   | 'live'
   /** trước giờ, đã có chỗ */
   | 'registered'
@@ -30,7 +31,7 @@ export type SessionView = {
 
 type Session = Pick<
   PortalEventDetail,
-  'status' | 'state' | 'startAt' | 'endAt' | 'needsSeat' | 'isOnline' | 'onlineUrl' | 'previousStartAt' | 'registrationClosesAt' | 'certificateId'
+  'status' | 'state' | 'startAt' | 'endAt' | 'needsSeat' | 'isOnline' | 'onlineUrl' | 'previousStartAt' | 'registrationClosesAt' | 'certificateId' | 'myAttendance'
 > & { myRegistration: Pick<NonNullable<PortalEventDetail['myRegistration']>, 'status'> | null }
 
 export function sessionView(event: Session, now: Date): SessionView {
@@ -54,7 +55,7 @@ function stateOf(event: Session, now: Date): SessionState {
   if (event.status === 'CANCELLED') return 'cancelled'
   if (event.state === 'postponed') return 'postponed'
   if (event.status !== 'PUBLISHED' || new Date(event.endAt) <= now) return 'past'
-  if (new Date(event.startAt) <= now) return 'live'
+  if (new Date(event.startAt) <= now || event.myAttendance === 'PRESENT') return 'live'
   if (!event.needsSeat) return 'free'
   return event.state === 'registered' || event.state === 'full' || event.state === 'not_open' || event.state === 'closed' ? event.state : 'open'
 }

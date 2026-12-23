@@ -17,6 +17,7 @@ const event = {
   registrationClosesAt: null,
   certificateId: null,
   myRegistration: null,
+  myAttendance: 'NOT_MARKED',
 } satisfies Parameters<typeof sessionView>[0]
 type Session = Parameters<typeof sessionView>[0]
 const view = (patch: Partial<Session>, now = at(-600)) => sessionView({ ...event, ...patch }, now)
@@ -31,6 +32,8 @@ describe('sessionView', () => {
     ['đã đổi giờ', { previousStartAt: at(-30).toISOString() }, at(-600), 'registered', 'update-calendar'],
     ['khỏi giữ chỗ', { needsSeat: false, state: 'free' }, at(-600), 'free', 'calendar'],
     ['đúng giờ bắt đầu là đang diễn ra', {}, at(0), 'live', null],
+    ['tới sớm, vừa điểm danh xong', { myAttendance: 'PRESENT' }, at(-20), 'live', null],
+    ['tới sớm ở buổi khỏi giữ chỗ', { needsSeat: false, state: 'free', myAttendance: 'PRESENT' }, at(-20), 'live', null],
     ['đúng giờ kết thúc là đã qua', {}, at(120), 'past', null],
     ['đã qua, có giấy', { status: 'ENDED', certificateId: 'g' }, at(300), 'past', 'certificate'],
     ['đã lưu trữ', { status: 'ARCHIVED', state: 'ended' }, at(9000), 'past', null],
