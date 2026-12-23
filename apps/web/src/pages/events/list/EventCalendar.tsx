@@ -109,7 +109,9 @@ export function EventCalendar({ monthKey, day, events, from, onMonthChange, onDa
                     type="button"
                     aria-pressed={active}
                     aria-label={`${formatDayMonth(dayEvents[0]!.startAt)}: ${dayEvents.map((event) => event.title).join(', ')}`}
-                    onClick={() => onDayChange(cell.day)}
+                    onClick={() => {
+                      if (!active) onDayChange(cell.day)
+                    }}
                     className="absolute inset-0 rounded-xl sm:hidden"
                   />
                 </>
