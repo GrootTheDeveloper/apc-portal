@@ -20,6 +20,8 @@ import { TermCard } from './TermCard'
 import { type Change, type Settings, type SettingsDetail, WEBSITE } from './types'
 
 const DEFAULT_SHARE_IMAGE = '/assets/home/photos/hero.jpg'
+/** Các ô còn lại là thông tin CLB, chỉ Ban Chủ nhiệm đổi. */
+const shareOnly = ({ shareTitle, shareText, shareImage, indexable }: Settings) => ({ shareTitle, shareText, shareImage, indexable })
 const small = (src: string) => (src.startsWith('/api/') ? `${src}?w=960` : src)
 
 /** Thiết lập website (PAGE-MGT-WEB-03): tên, liên hệ, fanpage, người phụ trách dữ liệu, thẻ chia sẻ. Tự lưu nháp rồi mới đưa lên. */
@@ -36,6 +38,7 @@ export function SiteSettingsPage() {
 
 function SettingsForm({ detail }: { detail: SettingsDetail }) {
   const { user } = useAuth()
+  const isBoard = hasRole(user, 'BOARD')
   const [values, setValues] = useState(detail.values)
   const [changes, setChanges] = useState<Change[]>(detail.changes)
   const [asking, setAsking] = useState(false)
@@ -43,7 +46,7 @@ function SettingsForm({ detail }: { detail: SettingsDetail }) {
   const updatedAt = useRef(detail.updatedAt)
   const [savedAt, setSavedAt] = useState(detail.updatedAt)
   const save = useAutoSave(values, async (value) => {
-    const saved = await api<{ changes: Change[]; updatedAt: string }>(`${WEBSITE}/pages/settings`, { method: 'PUT', body: { values: value, updatedAt: updatedAt.current } })
+    const saved = await api<{ changes: Change[]; updatedAt: string }>(`${WEBSITE}/pages/settings`, { method: 'PUT', body: { values: isBoard ? value : shareOnly(value), updatedAt: updatedAt.current } })
     updatedAt.current = saved.updatedAt
     setSavedAt(saved.updatedAt)
     setChanges(saved.changes)
@@ -99,8 +102,14 @@ function SettingsForm({ detail }: { detail: SettingsDetail }) {
         </div>
       </div>
 
+      {!isBoard && (
+        <p className="admin-note flex items-center gap-2">
+          <Icon name="info" />
+          Bạn sửa được phần Khi chia sẻ link và tìm trên Google. Các phần còn lại là thông tin CLB, do Ban Chủ nhiệm sửa.
+        </p>
+      )}
       <form noValidate onSubmit={(event) => event.preventDefault()} className="grid items-start gap-[18px] lg:grid-cols-2">
-        <div className="grid gap-[18px]">
+        <fieldset disabled={!isBoard} className="grid min-w-0 gap-[18px]">
           <Card title="Tên và liên hệ">
             <div className="flex items-center gap-3.5">
               <span className="grid h-[72px] w-[72px] shrink-0 place-items-center overflow-hidden rounded-xl bg-soft p-2">
@@ -114,7 +123,7 @@ function SettingsForm({ detail }: { detail: SettingsDetail }) {
                   </span>
                 )}
               </span>
-              <FileUpload purpose="CONTENT_IMAGE" compact label="Đổi logo" onUploaded={(id) => set({ logo: `/api/public/files/${id}` })} />
+              <FileUpload purpose="CONTENT_IMAGE" compact disabled={!isBoard} label="Đổi logo" onUploaded={(id) => set({ logo: `/api/public/files/${id}` })} />
               {values.logo && (
                 <Button type="button" variant="text" onClick={() => set({ logo: '' })}>
                   Dùng lại logo gốc
@@ -149,15 +158,18 @@ function SettingsForm({ detail }: { detail: SettingsDetail }) {
               {person('fanpageBackupId', 'Người thay thế')}
             </Pair>
           </Card>
-        </div>
+        </fieldset>
 
-        <div className="grid gap-[18px]">
-          <Card title="Người phụ trách dữ liệu cá nhân" note="Tên hai bạn sẽ hiển thị ở trang Quyền riêng tư để mọi người liên hệ khi cần xem hoặc xóa dữ liệu.">
-            <Pair>
-              {person('dataOwnerId', 'Người phụ trách', true)}
-              {person('dataBackupId', 'Người thay thế', true)}
-            </Pair>
-          </Card>
+        {/* Người chỉ sửa phần chia sẻ link thì phần đó đứng đầu. */}
+        <div className={`grid gap-[18px] ${isBoard ? '' : 'max-lg:order-first'}`}>
+          <fieldset disabled={!isBoard} className={`min-w-0 ${isBoard ? '' : 'order-last'}`}>
+            <Card title="Người phụ trách dữ liệu cá nhân" note="Tên hai bạn sẽ hiển thị ở trang Quyền riêng tư để mọi người liên hệ khi cần xem hoặc xóa dữ liệu.">
+              <Pair>
+                {person('dataOwnerId', 'Người phụ trách', true)}
+                {person('dataBackupId', 'Người thay thế', true)}
+              </Pair>
+            </Card>
+          </fieldset>
 
           <Card title="Khi chia sẻ link và tìm trên Google">
             <div className="overflow-hidden rounded-xl border border-[var(--line)] bg-soft">
@@ -183,7 +195,7 @@ function SettingsForm({ detail }: { detail: SettingsDetail }) {
             <FieldError messages={errors['values.shareImage']} />
           </Card>
 
-          {hasRole(user, 'BOARD') && <TermCard />}
+          {isBoard && <TermCard />}
         </div>
       </form>
 

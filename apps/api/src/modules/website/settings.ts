@@ -2,8 +2,9 @@ import { z } from 'zod'
 
 import { db } from '../../db/client.js'
 import type { Prisma } from '../../db/generated/client.js'
-import { conflict, notFound } from '../../lib/errors.js'
+import { conflict, forbidden, notFound } from '../../lib/errors.js'
 import { publicContacts } from '../about/service.js'
+import { type AuthUser, hasRole } from '../auth/rbac.js'
 import { consentedSubjects } from '../consent/service.js'
 import type { Client } from '../years/clubYears.js'
 import { checkImages } from './images.js'
@@ -52,6 +53,17 @@ export type Settings = z.infer<typeof settingsSchema>
 type Key = keyof Settings
 const KEYS = Object.keys(settingsSchema.shape) as Key[]
 const PEOPLE = ['fanpageOwnerId', 'fanpageBackupId', 'dataOwnerId', 'dataBackupId'] as const
+
+/** Phần Trưởng ban Truyền thông sửa được. Các ô còn lại là thông tin CLB, chỉ Ban Chủ nhiệm đổi (docs/02 mục 8.7). */
+const webSchema = settingsSchema.pick({ shareTitle: true, shareText: true, shareImage: true, indexable: true })
+const editableBy = (user: AuthUser): Key[] => (hasRole(user, 'BOARD') ? KEYS : (Object.keys(webSchema.shape) as Key[]))
+
+/** Khuôn của những ô người này được gửi; gửi ô ngoài quyền thì 403. */
+export function valuesSchema(user: AuthUser, body: unknown) {
+  if (hasRole(user, 'BOARD')) return settingsSchema
+  if (Object.keys(object(object(body).values)).some((key) => !(key in webSchema.shape))) throw forbidden('Thông tin CLB do Ban Chủ nhiệm sửa. Nếu cần đổi, bạn nhắn Ban Chủ nhiệm nhé.')
+  return webSchema
+}
 
 /** Các ô chỉ có ở Thiết lập, nằm trong `info.site`. */
 const SITE_DEFAULTS = {
@@ -107,6 +119,13 @@ function liveSettings(row: Row): Settings {
 /** Phần "Khi chia sẻ link" của bản đang chạy. */
 export const shareSettings = async () => liveSettings(await db.siteSetting.findUnique({ where: SINGLETON }))
 
+function changesOf(keys: readonly Key[]): Change[] {
+  return GROUPS.flatMap(({ title, labels }) => {
+    const notes = keys.flatMap((key) => labels[key] ?? [])
+    return notes.length > 0 ? [{ title, note: notes.map((note, index) => (index === 0 ? note : lowerFirst(note))).join(', ') }] : []
+  })
+}
+
 const settingPage = (client: Client) => client.sitePage.findUnique({ where: { key: SETTINGS } })
 const pick = (values: Json, keys: readonly string[]) => Object.fromEntries(keys.flatMap((key) => (key in values ? [[key, values[key]]] : [])))
 
@@ -117,12 +136,11 @@ export async function loadSettings(client: Client = db) {
   const draft: Settings = { ...live, ...pick(object(page?.draft), KEYS) }
   const updatedAt = row && new Date(Math.max(row.updatedAt.getTime(), page?.updatedAt.getTime() ?? 0))
   const changed = KEYS.filter((key) => live[key] !== draft[key])
-  const changes: Change[] = GROUPS.flatMap(({ title, labels }) => {
-    const notes = changed.flatMap((key) => labels[key] ?? [])
-    return notes.length > 0 ? [{ title, note: notes.map((note, index) => (index === 0 ? note : lowerFirst(note))).join(', ') }] : []
-  })
-  return { row, live, draft, changed, changes, updatedAt, publishedAt: page?.publishedAt ?? null }
+  return { row, live, draft, changed, updatedAt, publishedAt: page?.publishedAt ?? null }
 }
+
+/** Những gì người này đang sửa dở mà chưa đưa lên; phần ngoài quyền thì không tính. */
+export const pendingChanges = (user: AuthUser, changed: readonly Key[]) => changesOf(changed.filter((key) => editableBy(user).includes(key)))
 
 /** Giữ khóa dòng thiết lập tới hết transaction. */
 async function lockSettings(tx: Prisma.TransactionClient, updatedAt: Date | null) {
@@ -133,12 +151,12 @@ async function lockSettings(tx: Prisma.TransactionClient, updatedAt: Date | null
   return { ...current, row: current.row }
 }
 
-export async function getSettings() {
-  const { row, draft, changes, updatedAt } = await loadSettings()
+export async function getSettings(user: AuthUser) {
+  const { row, draft, changed, updatedAt } = await loadSettings()
   if (!row) throw notFound('Chưa có thông tin CLB để sửa. Bạn nhờ bạn giữ quyền kỹ thuật tạo giúp nhé.')
   const people = await db.user.findMany({ where: { OR: [{ memberStatus: 'ACTIVE', status: 'ACTIVE' }, { id: { in: PEOPLE.map((key) => draft[key]) } }] }, select: { id: true, fullName: true }, orderBy: [{ fullName: 'asc' }, { id: 'asc' }] })
   const named = await consentedSubjects('PUBLIC_NAME', people.map((user) => user.id))
-  return { values: draft, changes, updatedAt, people: people.map((user) => ({ ...user, named: named.has(user.id) })) }
+  return { values: draft, changes: pendingChanges(user, changed), updatedAt, people: people.map((person) => ({ ...person, named: named.has(person.id) })) }
 }
 
 async function checkPeople(client: Client, values: Json) {
@@ -148,23 +166,26 @@ async function checkPeople(client: Client, values: Json) {
   if (gone.length > 0) throw new z.ZodError(gone.map(({ key }) => ({ code: 'custom', path: ['values', key], message: 'Bạn này không còn trong CLB, bạn chọn lại giúp tụi mình nhé.', input: undefined })))
 }
 
-export async function saveSettings(body: { updatedAt: Date | null; values: Settings }) {
+export async function saveSettings(user: AuthUser, body: { updatedAt: Date | null; values: Partial<Settings> }) {
   return db.$transaction(async (tx) => {
-    const { live } = await lockSettings(tx, body.updatedAt)
-    const draft = Object.fromEntries(KEYS.filter((key) => body.values[key] !== live[key]).map((key) => [key, body.values[key]]))
-    await checkPeople(tx, draft)
-    await checkImages(tx, pick(draft, ['logo', 'shareImage']) as Record<string, string>, { path: 'values' })
+    const { live, draft: current } = await lockSettings(tx, body.updatedAt)
+    const values: Settings = { ...current, ...body.values }
+    const draft = Object.fromEntries(KEYS.filter((key) => values[key] !== live[key]).map((key) => [key, values[key]]))
+    const sent = pick(draft, Object.keys(body.values))
+    await checkPeople(tx, sent)
+    await checkImages(tx, pick(sent, ['logo', 'shareImage']) as Record<string, string>, { path: 'values' })
     await tx.sitePage.upsert({ where: { key: SETTINGS }, update: { draft }, create: { key: SETTINGS, draft } })
-    const { changes, updatedAt } = await loadSettings(tx)
-    return { changes, updatedAt }
+    const { changed, updatedAt } = await loadSettings(tx)
+    return { changes: pendingChanges(user, changed), updatedAt }
   })
 }
 
 const contacts = (labels: [string, string], ids: [string, string]) => ids.flatMap((userId, index) => (userId ? [{ userId, label: labels[index]! }] : []))
 
-/** Gộp những ô đã sửa vào `site_settings`; các phần khác của `info` và `internal` giữ nguyên. */
-export async function publishSettings(tx: Prisma.TransactionClient, updatedAt: Date | null): Promise<Change[]> {
-  const { row, draft, changed, changes } = await lockSettings(tx, updatedAt)
+/** Gộp những ô người này đã sửa vào `site_settings`; các phần khác của `info` và `internal` giữ nguyên, ô ngoài quyền còn nằm trong nháp. */
+export async function publishSettings(tx: Prisma.TransactionClient, user: AuthUser, updatedAt: Date | null): Promise<Change[]> {
+  const { row, draft, changed: all } = await lockSettings(tx, updatedAt)
+  const changed = all.filter((key) => editableBy(user).includes(key))
   if (changed.length === 0) return []
   const edited = pick(draft, changed)
   await checkPeople(tx, edited)
@@ -192,8 +213,9 @@ export async function publishSettings(tx: Prisma.TransactionClient, updatedAt: D
       } as Prisma.InputJsonObject,
     },
   })
-  await tx.sitePage.update({ where: { key: SETTINGS }, data: { draft: {}, publishedAt: new Date() } })
-  return changes
+  const rest = pick(draft, all.filter((key) => !changed.includes(key))) as Prisma.InputJsonObject
+  await tx.sitePage.update({ where: { key: SETTINGS }, data: { draft: rest, publishedAt: new Date() } })
+  return changesOf(changed)
 }
 
 /** Phần khách thấy được. Không có nhóm Zalo và người trả lời fanpage. */
