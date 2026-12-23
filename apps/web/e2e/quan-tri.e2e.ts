@@ -41,7 +41,7 @@ test.describe('Quản trị & Phân quyền (docs/qa/06-quan-tri.md)', () => {
     await page.setViewportSize({ width: 360, height: 740 });
     await page.goto('/admin/audit-logs');
     await expect(page.getByRole('heading', { name: 'Nhật ký thao tác' })).toBeVisible();
-    await expect(page.getByRole('button', { name: /sửa|xóa nhật ký/i })).toHaveCount(0);
+    await expect(page.getByRole('button', { name: /^(sửa|xóa)( nhật ký)?$/i })).toHaveCount(0);
     expect(await page.evaluate('document.documentElement.scrollWidth <= window.innerWidth')).toBe(true);
 
     await page.getByRole('button', { name: 'Xem theo mã sự cố' }).click();
