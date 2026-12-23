@@ -22,7 +22,7 @@ async function directory(page: Page, name = 'Bạn') {
   await page.route('**/api/portal/members/ban-*', answer({ ...items[12], className: null, tagline: null, jobDescriptionUrl: null, projects: [], teammates: { total: 0, items: [] } }))
 }
 
-test('quay lại bằng nút Lùi hay mũi tên trên trang đều về đúng chỗ đang đọc, đúng bộ lọc', async ({ page }) => {
+test('quay lại bằng nút Lùi hay mũi tên trên trang đều về đúng chỗ đang đọc, đúng bộ lọc, không hiện màn chờ', async ({ page }) => {
   await loginAsUser(page, 'member.a')
   await page.waitForURL(/\/portal\/feed$/)
   await directory(page)
@@ -35,9 +35,11 @@ test('quay lại bằng nút Lùi hay mũi tên trên trang đều về đúng c
     await expect(page).toHaveURL(/\/ban-12$/)
     await expect(page.getByRole('heading', { level: 1, name: 'Bạn 12' })).toBeVisible()
     await expect.poll(() => scrollY(page)).toBe(0)
+    await page.evaluate(`window.waited = false; new MutationObserver(() => { window.waited ||= !!document.querySelector('.loading') }).observe(document.body, { childList: true, subtree: true })`)
     await back()
     await expect(page).toHaveURL(/\?more=1&skill=Figma$/)
     await expect.poll(() => scrollY(page)).toBe(640)
+    expect(await page.evaluate('window.waited')).toBe(false)
   }
 
   // Trang có form luôn chờ bản mới: tải xong vẫn về chỗ cũ.
@@ -53,4 +55,28 @@ test('quay lại bằng nút Lùi hay mũi tên trên trang đều về đúng c
   await page.goBack()
   await expect(page.getByRole('switch').first()).toBeVisible()
   await expect.poll(() => scrollY(page)).toBe(150)
+})
+
+test('người khác đăng nhập trên cùng máy không thấy dữ liệu của người trước', async ({ page }) => {
+  await loginAsUser(page, 'member.a')
+  await page.waitForURL(/\/portal\/feed$/)
+  await directory(page, 'Riêng')
+  const bottom = page.getByRole('navigation', { name: 'Menu dưới' })
+  await bottom.getByRole('link', { name: 'Ban' }).tap()
+  await page.getByRole('link', { name: /^Cả CLB/ }).tap()
+  await expect(page.getByText('Riêng 3', { exact: true })).toBeVisible()
+  await bottom.getByRole('link', { name: 'Tôi' }).tap()
+  await page.getByRole('main').getByRole('button', { name: 'Đăng xuất' }).tap()
+  await page.locator('.site-tabs').getByRole('link', { name: 'Gia nhập' }).waitFor()
+
+  await page.route('**/api/portal/members?*', (route) => route.abort())
+  await page.getByRole('button', { name: 'Menu', exact: true }).tap()
+  await page.locator('#mobile-menu').getByRole('link', { name: 'Đăng nhập' }).tap()
+  await page.getByLabel('Email', { exact: true }).fill('member.b@example.com')
+  await page.getByLabel('Mật khẩu', { exact: true }).fill(process.env.SEED_PASSWORD || 'e2e_ci_only')
+  await page.locator('main').getByRole('button', { name: 'Đăng nhập' }).tap()
+  await bottom.getByRole('link', { name: 'Ban' }).tap()
+  await page.getByRole('link', { name: /^Cả CLB/ }).tap()
+  await expect(page.getByText('Rớt mạng rồi')).toBeVisible()
+  await expect(page.getByText('Riêng 3', { exact: true })).toHaveCount(0)
 })

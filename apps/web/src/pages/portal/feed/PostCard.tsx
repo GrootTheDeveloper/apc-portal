@@ -132,7 +132,8 @@ export function PostCard({ post, onChanged, expanded = false }: { post: FeedPost
   const [commentCount, setCommentCount] = useState(post.commentCount)
   const [comments, setComments] = useState<FeedComment[]>(post.latestComments)
   const [fullPage, setFullPage] = useState(0) // 0 = mới hiện vài bình luận gần nhất; n = đã tải tới trang n
-  const [hasMore, setHasMore] = useState(post.commentCount > post.latestComments.filter((c) => !c.hidden).length)
+  const more = post.commentCount > post.latestComments.filter((c) => !c.hidden).length
+  const [hasMore, setHasMore] = useState(more)
   /** Điện thoại: bình luận gập lại, chạm mới mở. Máy tính luôn hiện. */
   const [open, setOpen] = useState(expanded)
   const [draft, setDraft] = useState('')
@@ -150,6 +151,19 @@ export function PostCard({ post, onChanged, expanded = false }: { post: FeedPost
   const input = useRef<HTMLInputElement>(null)
   /** đổi ở mỗi lần bấm link, kể cả link về đúng trang đang mở */
   const { key: visit } = useLocation()
+
+  // Bài vừa tải lại: số và bình luận đổi theo, trừ khi đang mở cả danh sách bình luận.
+  const [seen, setSeen] = useState(post)
+  if (seen !== post) {
+    setSeen(post)
+    setLiked(post.likedByMe)
+    setLikeCount(post.likeCount)
+    setCommentCount(post.commentCount)
+    if (fullPage === 0) {
+      setComments(post.latestComments)
+      setHasMore(more)
+    }
+  }
 
   /** Chạy một việc, lỗi thì báo ngay dưới bài. */
   async function attempt(run: () => Promise<void>) {

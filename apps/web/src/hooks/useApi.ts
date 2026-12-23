@@ -1,17 +1,22 @@
 import { createContext, useContext, useEffect, useState } from 'react'
 
 import { api, ApiError, type ApiOptions, writeCount } from '../lib/api'
+import { isPhone } from './usePortalMobile'
 
 type Result<T> = { key: string | null; source: string | null; data?: T; error?: ApiError }
 
 /**
- * Dữ liệu trang khách đã tải trong lần mở web này: quay lại trang cũ thì hiện ngay rồi mới tải bản mới. `at` là số lần ghi lúc
- * tải: vừa giữ chỗ, vừa sửa ban thì bản nhớ đã cũ, phải chờ bản mới.
+ * Dữ liệu trang khách, và trên điện thoại cả các danh sách của portal, đã tải trong lần mở web này: quay lại trang cũ thì hiện
+ * ngay rồi mới tải bản mới. `at` là số lần ghi lúc tải: vừa giữ chỗ, vừa sửa ban thì bản nhớ đã cũ, phải chờ bản mới.
  */
 const seen = new Map<string, { data: unknown; at: number }>()
 const SEEN_MAX = 60
+/** Trang chỉ để đọc. Form lấy giá trị đầu từ dữ liệu (hồ sơ, đồng ý…) thì luôn chờ bản mới nên không có ở đây. */
+const PORTAL_LISTS = /^\/portal\/(feed\?|members\?|members\/skills|events\?|documents\?|announcements\?|department|me\/(home|journey))/
+/** Đổi người đăng nhập thì bỏ hết. */
+export const forgetSeen = () => seen.clear()
 function remember(source: string, data: unknown) {
-  if (!source.startsWith('/public/')) return
+  if (!source.startsWith('/public/') && !(PORTAL_LISTS.test(source) && isPhone())) return
   seen.delete(source)
   seen.set(source, { data, at: writeCount() })
   if (seen.size > SEEN_MAX) seen.delete(seen.keys().next().value!)

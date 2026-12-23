@@ -1,5 +1,6 @@
 import { type ReactNode, useCallback, useEffect, useMemo, useRef, useState } from 'react'
 
+import { forgetSeen } from '../hooks/useApi'
 import { AuthContext, type AuthState } from '../hooks/useAuth'
 import { showToast } from '../hooks/useToast'
 import { anyUnsaved, discardUnsaved } from '../hooks/useUnsaved'
@@ -26,6 +27,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   const changes = useRef(0)
   const setMe = useCallback((me: Me | null) => {
     changes.current += 1
+    if (latest.current.user && latest.current.user.id !== me?.id) forgetSeen()
     setUser(me)
     setStatus(me ? 'authenticated' : 'guest')
     setLost(false)
