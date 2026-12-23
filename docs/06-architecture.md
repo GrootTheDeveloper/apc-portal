@@ -2,10 +2,12 @@
 
 | Thuộc tính | Giá trị |
 | --- | --- |
-| Phiên bản | 1.3 |
+| Phiên bản | 1.4 |
 | Trạng thái | Đã duyệt (01/10/2026) |
-| Ngày cập nhật | 01/10/2026 |
+| Ngày cập nhật | 23/12/2026 |
 
+> Cập nhật 23/12/2026: thêm dịch vụ ảnh vào sơ đồ, ranh giới mã nguồn và dòng 6; sửa mục 3 theo trang chủ hiện tại.
+>
 > Cập nhật 01/10/2026: VPS nâng lên 4 GB RAM để chạy ClamAV; thêm quyết định 12–15 (quét mã độc, quét image, kiểm thử tải, tác vụ nền).
 >
 > Cập nhật 27/09/2026: chốt các quyết định kỹ thuật (mục 5); lưu tệp local đổi từ MinIO sang SeaweedFS.
@@ -16,7 +18,7 @@
 
 APC Portal dùng một monorepo TypeScript. Giao diện là React/Vite; backend là Node.js/Fastify; dữ liệu dùng PostgreSQL; email local đi vào Mailpit; tệp local dùng API tương thích S3 của SeaweedFS.
 
-Đây là modular monolith ở giai đoạn đầu. Chưa có bằng chứng cần microservice, Redis, queue hoặc Kubernetes.
+Đây là modular monolith ở giai đoạn đầu. Chưa có bằng chứng cần microservice, Redis, queue hoặc Kubernetes. Riêng việc thu nhỏ ảnh là một dịch vụ nhỏ tách riêng (mục 5, dòng 16).
 
 ORM và công cụ migration: **Prisma** (chốt 05/09/2026). Schema và migration nằm trong `apps/api/src/db` (PR #2); tạo migration bằng `prisma migrate`.
 
@@ -29,6 +31,7 @@ flowchart LR
     API --> DB[(PostgreSQL)]
     API --> Mail[Mailpit local]
     API --> Files[SeaweedFS local - S3 API]
+    API --> Media[Dịch vụ ảnh - Rust]
 ```
 
 ## 2. Ranh giới mã nguồn
@@ -37,6 +40,7 @@ flowchart LR
 | --- | --- |
 | `apps/web` | Giao diện và điều hướng phía trình duyệt |
 | `apps/api` | HTTP API, xác thực, phân quyền và nghiệp vụ phía máy chủ |
+| `apps/media` | Dịch vụ thu nhỏ ảnh viết bằng Rust, ngoài workspace pnpm |
 | `packages/*` | Kiểu dữ liệu hoặc component thật sự dùng chung; chưa tạo package suy đoán |
 | `design-reference` | Nguồn thiết kế tham chiếu, không phải mã chạy production |
 | `scripts/import-homepage.mjs` | Nhập phần giao diện và asset từ bản thiết kế vào web |
@@ -52,15 +56,16 @@ apps/web/src/
 ├─ components/            # Dùng chung mọi trang: Button + buttonClass/pillClass, Eyebrow, PageHero,
 │                         # Breadcrumb, Pagination, AsyncState (4 trạng thái), StatusScreen,
 │                         # EventCard, NewsCard, ProjectCard
-├─ layouts/               # RootLayout.tsx, Navbar.tsx, SiteFooter.tsx (footer kéo rèm)
+├─ layouts/               # RootLayout.tsx, Navbar.tsx, SiteFooter.tsx
 ├─ hooks/                 # useApi (tải dữ liệu cho trang), useReveal (hiện dần khi cuộn),
 │                         # useNavScroll (nav ẩn khi cuộn xuống)
 ├─ lib/                   # api.ts (gọi API qua /api), format.ts (ngày giờ Việt Nam), eventVisual.ts
 └─ pages/home/
    ├─ HomePage.tsx        # Các section của trang chủ, bật cuộn hít (snap-home)
    ├─ home.css            # CSS cục bộ: cuộn hít, ghép logo, accordion, lịch, timeline
-   └─ sections/           # HeroSection, ValuesSection, ActivitiesSection, EventsSection,
-                          # JudgeSection, ProjectsSection, NewsSection, JoinSection
+   └─ sections/           # HeroSection, ValuesSection, ActivitiesSection, FacesSection,
+                          # EventsSection, JudgeSection, ProjectsSection, NewsSection
+                          # (lời mời gia nhập ở cuối là components/JoinBand.tsx)
 ```
 
 Quy tắc thị giác (màu, chữ, nút, chuyển động) ghi ở `DESIGN.md`.
@@ -69,13 +74,13 @@ Phía API, phần dùng chung nằm ở `apps/api/src/`: `db/client.ts` (Prisma 
 
 Quy ước bắt buộc cho phần frontend về sau:
 
-- Mỗi section là một component độc lập trong `pages/home/sections/`, tự chứa nội dung mẫu và sẽ được thay bằng dữ liệu API.
+- Mỗi section là một component độc lập trong `pages/home/sections/`. Chữ và ảnh sửa được ở trang Website (`useSiteText`); sự kiện, dự án, tin tức và gương mặt lấy từ API.
 - Logic tương tác (IntersectionObserver, sự kiện cuộn) nằm trong hook ở `hooks/`, không rải rác trong component.
 - Dữ liệu lặp (link nav, card sự kiện, tin tức, cột footer) khai báo dạng mảng rồi `map`, không copy-paste JSX.
 - Class Tailwind phải là chuỗi literal đầy đủ (không nội suy `text-${color}`) để JIT nhận diện.
 - Hiệu ứng phải an toàn theo tiến trình: nội dung hiển thị được ngay cả khi JS lỗi và tôn trọng `prefers-reduced-motion`.
 
-Nguồn thiết kế gốc `design-reference/homepage/index.html` chỉ được import một lần bằng `scripts/import-homepage.mjs` để lấy asset và markup tham chiếu; giao diện chạy thật là các component React ở trên. Khi nối dữ liệu, mỗi section nhận props/hook dữ liệu và có test riêng — cấu trúc hiện tại đã sẵn cho việc đó.
+Nguồn thiết kế gốc `design-reference/homepage/index.html` chỉ được import một lần bằng `scripts/import-homepage.mjs` để lấy asset và markup tham chiếu; giao diện chạy thật là các component React ở trên.
 
 ## 4. Cấu hình và bí mật
 
@@ -96,7 +101,7 @@ Các quyết định dưới đây thay cho danh sách "quyết định còn m�
 | 3 | Vai trò | `MEMBER` là vai trò nền, không lưu. Vai trò quản lý và đặc quyền lưu trong bảng `user_roles` (phạm vi ban, trạng thái, ngày bắt đầu, ngày hết hạn). `request.user = { id, departmentId, roles }`, trong đó `roles` chỉ gồm các dòng `ACTIVE`. | Khớp [docs/02](./02-roles-permissions.md) mục 9 và ADM-08. |
 | 4 | Email | Code gửi qua SMTP chuẩn. Local: Mailpit. Production: Brevo (gói miễn phí). Email lưu trong bảng `NotificationDelivery` và được worker chạy trong process API gửi đi. | Đổi nhà cung cấp chỉ cần sửa `SMTP_*` trong `.env`; chưa cần Redis hay queue riêng. |
 | 5 | Lưu tệp | Code dùng S3 API. Local: SeaweedFS trong `compose.yaml`. Production: Cloudflare R2. Tệp nội bộ chỉ tải qua API có kiểm quyền. | MinIO đã gỡ image khỏi Docker Hub (09/2026). R2 không tính phí băng thông tải xuống và nằm ngoài VPS. |
-| 6 | Máy chủ | 1 VPS Ubuntu 24.04 LTS, 2 vCPU / 4 GB RAM / SSD (PERF-06 yêu cầu tối thiểu 2 GB), đặt tại DigitalOcean và dùng credit của GitHub Student Developer Pack. Chạy bằng Docker Compose: `web` (file tĩnh), `api`, `postgres`, `clamav`. Staging dùng cùng VPS với Compose project riêng, chỉ bật khi kiểm thử bản phát hành. | Chi phí thấp cho CLB sinh viên. 4 GB vì ClamAV giữ cơ sở dữ liệu mẫu virus trong RAM (khoảng 1–1,5 GB); 2 GB không đủ chạy cùng PostgreSQL và API. |
+| 6 | Máy chủ | 1 VPS Ubuntu 24.04 LTS, 2 vCPU / 4 GB RAM / SSD (PERF-06 yêu cầu tối thiểu 2 GB), đặt tại DigitalOcean và dùng credit của GitHub Student Developer Pack. Chạy bằng Docker Compose: `web` (file tĩnh), `api`, `postgres`, `clamav`, `media` (dòng 16). Staging dùng cùng VPS với Compose project riêng, chỉ bật khi kiểm thử bản phát hành. | Chi phí thấp cho CLB sinh viên. 4 GB vì ClamAV giữ cơ sở dữ liệu mẫu virus trong RAM (khoảng 1–1,5 GB); 2 GB không đủ chạy cùng PostgreSQL và API. |
 | 7 | Reverse proxy & TLS | Nginx trên VPS giữ cổng 80/443; chứng chỉ Let's Encrypt gia hạn tự động bằng certbot. Web và API cùng tên miền: `/api/*` chuyển tới API (bỏ tiền tố `/api`), còn lại là file tĩnh của web. Local làm y hệt bằng proxy trong `apps/web/vite.config.ts`. Thẻ xem trước khi dán link phải có sẵn trong HTML vì Zalo, Facebook không chạy JavaScript: Nginx của image web chèn đoạn lấy từ `GET /public/page-head` vào `index.html` (SSI, `apps/web/nginx.conf`); API nghỉ thì trang vẫn mở. Máy local không có bước này. | Đúng Charter mục 10. |
 | 8 | Build & triển khai | GitHub Actions build image, đẩy lên GitHub Container Registry (`ghcr.io`) với tag theo commit; VPS chỉ `pull` rồi chạy. Rollback là chạy lại tag trước. | Đúng PRD mục 11 (VPS không build source). |
 | 9 | Backup | Hằng ngày: `pg_dump` mã hóa bằng `age` rồi đẩy lên bucket R2 riêng cho backup; `rclone` sao chép bucket tệp sang bucket backup. Giữ bản ngày 30 ngày, bản cuối tháng 12 tháng (OPS-10). Diễn tập restore trước lần phát hành đầu tiên. | Backup nằm ngoài VPS và được mã hóa (OPS-02, SEC-14). |

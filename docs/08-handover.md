@@ -2,9 +2,9 @@
 
 | Thuộc tính | Giá trị |
 | --- | --- |
-| Phiên bản | 1.1 |
+| Phiên bản | 1.2 |
 | Trạng thái | Đã duyệt (27/09/2026) |
-| Ngày cập nhật | 27/09/2026 |
+| Ngày cập nhật | 23/12/2026 |
 
 ## 1. Repository
 
@@ -17,7 +17,7 @@
 ## 2. Sản phẩm và thiết kế
 
 - [x] APC xác nhận nội dung, hình ảnh và logo được phép công bố (05/09/2026).
-- [ ] Nội dung mẫu, chỉ số CLB và ô đối tác placeholder chưa bị hiểu là dữ liệu thật.
+- [ ] Nội dung mẫu chưa bị hiểu là dữ liệu thật.
 - [x] APC **duyệt lại giao diện trang chủ bản redesign hiện tại** — đã khác bản tham chiếu ban đầu (hero 50:50 + chỉ số CLB, bộ màu brand đỏ/vàng/xanh, dải seam gradient giữa các section) — ở kích thước laptop/desktop.
 - [ ] Mỗi route triển khai có mapping tới Sitemap và User Flow.
 

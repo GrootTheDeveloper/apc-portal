@@ -106,14 +106,14 @@ Dùng lại, không viết bản khác.
 
 ## 6. Hiện trạng repository
 
-Cập nhật 17/12/2026. Trạng thái từng chức năng: [Danh mục chức năng](../05-feature-catalog.md).
+Cập nhật 23/12/2026. Trạng thái từng chức năng: [Danh mục chức năng](../05-feature-catalog.md).
 
 | Phần | Trạng thái |
 | --- | --- |
-| Website công khai | Hoàn chỉnh, dùng dữ liệu thật từ database. Trang chủ còn nội dung và 4 chỉ số mẫu, chờ nội dung thật (Q4) |
+| Website công khai | Hoàn chỉnh, dùng dữ liệu thật từ database. Trang chủ còn chữ và ảnh mẫu, chờ nội dung thật (Q4) |
 | Portal thành viên `/portal` | Mọi mục trong menu đã có trang |
 | Quản trị `/admin` | Mọi mục trong menu đã có trang; menu và API chặn theo vai trò |
-| API, database | Đủ các mảng A–E, O, R, T. Sơ đồ: [erd-core-schema.md](../../apps/api/docs/erd-core-schema.md) |
+| API, database | Đủ các mảng A–E, O, R, T; thêm dịch vụ ảnh `apps/media`. Sơ đồ: [erd-core-schema.md](../../apps/api/docs/erd-core-schema.md) |
 | Máy chủ | Có image, compose, Nginx, workflow triển khai, script sao lưu và runbook trong repo; **chưa có VPS, tên miền, R2, Brevo** nên chưa có staging và production |
 | Phát hành | Chưa đủ điều kiện. Từng điều kiện và việc con người phải làm: [release-gate](../ops/release-gate.md) |
 | CI | Chạy `pnpm check`, Playwright, quét lỗ hổng và build image trên mỗi PR; nhánh `main` được bảo vệ, cần 1 Approve |
@@ -165,7 +165,7 @@ Các điểm tài liệu đặc tả mâu thuẫn hoặc chưa quy định, trư
 | QĐ-3 | Chuyển **Ngừng tham gia** có thu hồi phiên, quyền không | Có. Ngừng tham gia ⇒ tài khoản Ngừng hoạt động, thu hồi mọi phiên và vai trò quản lý/đặc quyền trong cùng transaction. Tạm ngưng không đổi tài khoản | Người đã rời CLB không được giữ quyền truy cập tài liệu nội bộ (RP-09); hai trạng thái vẫn độc lập ở mọi trường hợp khác | A5, T5; PRD MEM-11; Vai trò & quyền RP-09; FLOW-13 |
 | QĐ-4 | Khối trang chủ khi **chưa chọn nội dung nổi bật** | Hiện mục mới nhất đang công khai; chỉ ẩn khối khi không có mục nào | Trang chủ không trống khi mới phát hành; Ban Chủ nhiệm không bắt buộc chọn tay | T4, C2, E2; FLOW-01 |
 | QĐ-5 | Công cụ **quét mã độc** (SEC-15) | ClamAV (`clamd`) chạy trong Compose, API gọi qua TCP bằng `node:net`. VPS nâng lên 4 GB RAM. Local, CI mặc định bỏ qua quét; production bắt buộc | Mã nguồn mở, không gửi tệp của thành viên ra dịch vụ ngoài, không thêm thư viện | D2, O4; Kiến trúc §5 dòng 6, 12 |
-| QĐ-6 | Nơi lưu **ngày kết thúc nhiệm kỳ** (RP-03) | Cột `SiteSetting.termEndsAt`, `BOARD` sửa ở trang Thông tin APC | Một nguồn duy nhất cho mọi vai trò đặc quyền | T2, T4, A6, A7; PRD §9; FLOW-24 |
+| QĐ-6 | Nơi lưu **ngày kết thúc nhiệm kỳ** (RP-03) | Cột `SiteSetting.termEndsAt`, `BOARD` sửa ở trang Thông tin APC, nay nằm trong Thiết lập | Một nguồn duy nhất cho mọi vai trò đặc quyền | T2, T4, A6, A7; PRD §9; FLOW-24 |
 | QĐ-7 | **Trạng thái hồ sơ** nào gửi email (NTF-01) | Mời phỏng vấn, Đã chấp nhận, Không chấp nhận, Đã rút. Không gửi khi Mới → Đang xét | Chỉ báo khi ứng viên cần biết hoặc cần làm gì; báo Đã rút để phát hiện bị rút đơn hộ | R4, R5, O2; PRD NTF-01; FLOW-05, FLOW-07 |
 | QĐ-8 | "Email liên hệ" thành viên tự sửa | Trường riêng `contactEmail`. `email` là email tài khoản, chỉ `BOARD` sửa, dùng cho mọi email hệ thống | `email` duy nhất, dùng đối chiếu trùng và nhận email bảo mật; không để thành viên tự đổi | T3, T5; PRD MEM-02 đến MEM-04 |
 | QĐ-9 | Ngày phát hành production và nội dung thật | 23/11–29/11 dựng staging và làm đủ bằng chứng release gate; T4 **02/12** phát hành production (O7); Ban Chủ nhiệm nhập nội dung thật 02/12–06/12. Gate chưa đạt thì dời ngày, không bỏ điều kiện | PRD §13 yêu cầu diễn tập restore và kiểm thử tải trước phát hành | O4, O5, O7, Q4, Q6 |
