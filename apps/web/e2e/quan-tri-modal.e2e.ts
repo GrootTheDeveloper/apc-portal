@@ -16,6 +16,10 @@ test('quản trị: không có header và footer trang web; chi tiết mở moda
   await modal.getByRole('button', { name: 'Đóng' }).first().click()
   await expect(modal).toHaveCount(0)
   await expect(page).toHaveURL(/\/admin\/accounts\?status=using$/)
+  // Đóng rồi bấm Lùi là rời danh sách, không mở lại hộp vừa đóng.
+  await page.goBack()
+  await expect(page).not.toHaveURL(/\/admin\/accounts/)
+  await expect(modal).toHaveCount(0)
 
   // Nhập dở rồi đóng thì hỏi lại; từ chối thì modal còn nguyên.
   await page.goto('/admin/members/new')

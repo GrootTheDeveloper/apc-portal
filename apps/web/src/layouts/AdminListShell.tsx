@@ -47,10 +47,15 @@ export function AdminListShell({ item, children }: { item: MenuItem; children: R
   const [listLocation, setListLocation] = useState(isList ? location : { ...location, pathname: listPath, search: '', hash: '', key: 'list' })
   if (isList && listLocation !== location) setListLocation(location)
 
-  // Mở modal từ trang khác (Bảng tin, Hành trình…): nhớ vị trí trong lịch sử để đóng thì về đúng trang đó. Mở thẳng bằng
-  // link, tải lại trang hay bấm Lùi, Tiến vào thì không chắc trang trước là gì, nên về danh sách.
-  const [openedAt, setOpenedAt] = useState<number | null>(() => (!isList && navigationType === 'PUSH' ? historyIndex() : null))
-  if (isList && openedAt !== null) setOpenedAt(null)
+  // Bấm link mở modal: nhớ vị trí trong lịch sử để đóng thì lùi về đúng trang đã mở nó, và nút Lùi sau đó không mở lại modal.
+  // Mở thẳng bằng link, tải lại trang hay bấm Lùi, Tiến vào thì không chắc trang trước là gì, nên về danh sách.
+  const openedFrom = () => (!isList && navigationType === 'PUSH' ? historyIndex() : null)
+  const [openedAt, setOpenedAt] = useState(openedFrom)
+  const [wasList, setWasList] = useState(isList)
+  if (wasList !== isList) {
+    setWasList(isList)
+    setOpenedAt(openedFrom())
+  }
   const close = () => {
     if (openedAt === null) navigate({ pathname: listPath, search: listLocation.search }, { state: listLocation.state })
     else navigate(openedAt - 1 - historyIndex())
