@@ -2,6 +2,7 @@ import { Link, useSearchParams } from 'react-router-dom'
 
 import { AdminPanel } from '../../../../components/AdminPanel'
 import { AsyncState } from '../../../../components/AsyncState'
+import { Icon } from '../../../../components/Icon'
 import { Pagination } from '../../../../components/Pagination'
 import { Seo } from '../../../../components/Seo'
 import { useApi } from '../../../../hooks/useApi'
@@ -38,6 +39,10 @@ export function PortalAnnouncementsListPage() {
   return (
     <main>
       <Seo title="Thông báo nội bộ" robots="noindex, nofollow" path="/portal/announcements" />
+      <Link to="/portal/notifications" className="mb-1 inline-flex min-h-11 items-center gap-1.5 font-extrabold text-apc-blue hover:underline">
+        <Icon name="arrow_back" className="text-[20px]" />
+        Thông báo
+      </Link>
       <h1 className="portal-title">Thông báo nội bộ</h1>
       <AdminPanel>
         <AsyncState

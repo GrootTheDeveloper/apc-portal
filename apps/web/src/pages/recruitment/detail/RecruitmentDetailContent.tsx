@@ -65,7 +65,7 @@ const Section = ({ children, className = '' }: { children: ReactNode; className?
 )
 
 /** Trang giới thiệu của một đợt tuyển: dùng ở trang Gia nhập APC, trang của từng đợt và bản xem trước trong quản trị. */
-export function RecruitmentDetailContent({ round, last }: RoundProps & { /** đợt vừa đóng, khi chưa có đợt mới */ last?: RecruitmentRound | undefined }) {
+export function RecruitmentDetailContent({ round, last, back }: RoundProps & { /** đợt vừa đóng, khi chưa có đợt mới */ last?: RecruitmentRound | undefined; back?: ReactNode }) {
   const about = useApi<AboutData>('/public/about')
   const fanpage = about.data?.fanpage
   const phase = round && roundPhase(round)
@@ -82,6 +82,7 @@ export function RecruitmentDetailContent({ round, last }: RoundProps & { /** đ�
           <Shard className="right-[330px] top-[-34px] w-[480px] max-lg:-right-16 max-lg:top-0 max-lg:w-[330px]" />
           <div className="relative mx-auto flow-root max-w-container-max px-4 pt-8 md:px-8 lg:pb-[66px] lg:pt-[46px]">
             <div className="lg:max-w-[600px]">
+              {back}
               <Eyebrow className="text-apc-gold-pale">{round ? `đợt tuyển ${yearLabel(round.clubYear ?? schoolYearOf(round.opensAt))}` : 'gia nhập apc'}</Eyebrow>
               <h1 className={`${bandTitleClass} mt-2 text-[clamp(46px,6vw,76px)]`}>
                 {t('hero.title')}

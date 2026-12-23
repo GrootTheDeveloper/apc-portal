@@ -1,6 +1,7 @@
-import { useParams } from 'react-router-dom'
+import { Link, useParams } from 'react-router-dom'
 
 import { AsyncState } from '../../../components/AsyncState'
+import { Icon } from '../../../components/Icon'
 import { Seo } from '../../../components/Seo'
 import { useApi } from '../../../hooks/useApi'
 import type { RecruitmentRound } from '../types'
@@ -16,7 +17,15 @@ export function RecruitmentDetailPage() {
       {round && (
         <>
           <Seo title={round.title} description={round.description} path={`/recruitment/${round.slug}`} />
-          <RecruitmentDetailContent round={round} />
+          <RecruitmentDetailContent
+            round={round}
+            back={
+              <Link to="/recruitment" className="mb-1 inline-flex min-h-11 items-center gap-1.5 font-extrabold text-paper hover:text-apc-gold-soft">
+                <Icon name="arrow_back" className="text-[20px]" />
+                Gia nhập APC
+              </Link>
+            }
+          />
         </>
       )}
     </AsyncState>

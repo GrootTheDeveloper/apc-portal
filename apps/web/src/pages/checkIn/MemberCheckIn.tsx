@@ -20,6 +20,13 @@ import { quietClass } from './styles'
 
 const SEATS = { held: 'Đã giữ chỗ', none: 'Chưa giữ chỗ', free: 'Buổi này không cần giữ chỗ' }
 
+const BackToEvents = ({ className = 'mb-2' }: { className?: string }) => (
+  <Link to="/portal/events" className={`-mt-5 flex min-h-11 w-fit items-center gap-1.5 font-extrabold text-apc-blue hover:underline ${className}`}>
+    <Icon name="arrow_back" className="text-[20px]" />
+    Sự kiện
+  </Link>
+)
+
 /** Thành viên: quét mã thì xem đúng buổi rồi bấm; mở tay thì gõ 6 số và ghi nhận luôn. */
 export function MemberCheckIn({ user }: { user: Me }) {
   const { logout } = useAuth()
@@ -72,10 +79,7 @@ export function MemberCheckIn({ user }: { user: Me }) {
   if (!code || isCodeError(error))
     return (
       <Stage>
-        <Link to="/portal/events" className="-mt-5 mb-4 flex min-h-11 w-fit items-center gap-1.5 font-extrabold text-apc-blue">
-          <Icon name="arrow_back" className="text-[20px]" />
-          Sự kiện
-        </Link>
+        <BackToEvents className="mb-4" />
         <CodeEntry
           initial={code ?? ''}
           error={error?.message}
@@ -94,12 +98,20 @@ export function MemberCheckIn({ user }: { user: Me }) {
   if (error)
     return (
       <Stage>
-        {error.status === 409 ? <Blocked error={error} member /> : <Offline pending={pending} onRetry={failure ? () => void send(failure.code) : lookup.reload} />}
+        {error.status === 409 ? (
+          <Blocked error={error} member />
+        ) : (
+          <>
+            <BackToEvents />
+            <Offline pending={pending} onRetry={failure ? () => void send(failure.code) : lookup.reload} />
+          </>
+        )}
       </Stage>
     )
   if (!lookup.data)
     return (
       <Stage>
+        <BackToEvents />
         <AsyncState loading empty={false}>
           {null}
         </AsyncState>
@@ -109,6 +121,7 @@ export function MemberCheckIn({ user }: { user: Me }) {
   const { event, seat } = lookup.data
   return (
     <Stage>
+      <BackToEvents />
       <div className="text-center">
         {/* Màn này không có biểu tượng nào: vẽ ẩn một cái để phông về sẵn, phòng lúc bấm thì mất mạng. */}
         <Icon name="refresh" className="invisible absolute" />

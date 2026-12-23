@@ -1,5 +1,6 @@
 import { createContext, type FormEvent, type MouseEvent, type ReactNode, useContext, useEffect, useLayoutEffect, useRef, useState } from 'react'
 
+import { useSheetDrag } from '../hooks/useSheetDrag'
 import { anyUnsaved, draftSaver, leaveText, UnsavedContext, type LeaveText, type SaveDraft, type UnsavedScope, useUnsavedCheck } from '../hooks/useUnsaved'
 import { writeCount } from '../lib/api'
 import { Button } from './Button'
@@ -114,6 +115,8 @@ export function AdminModal({ title, onClose, children, narrow = false, small = f
     return () => document.removeEventListener('keydown', onKeyDown)
   }, [])
 
+  const drag = useSheetDrag(requestClose)
+
   function handleInput(event: FormEvent<HTMLDialogElement>) {
     const target = event.target as HTMLElement
     // Ô tìm, bộ lọc, tin để chép không phải dữ liệu cần lưu; ô của hộp chồng bên trên do hộp đó tự lo.
@@ -144,7 +147,7 @@ export function AdminModal({ title, onClose, children, narrow = false, small = f
       }}
     >
       <div className="admin-modal-frame">
-        <header className="flex items-center justify-between gap-3 border-b border-[#d5dde8] py-2.5 pl-4 pr-2.5">
+        <header {...(sheet ? drag : {})} className="flex items-center justify-between gap-3 border-b border-[#d5dde8] py-2.5 pl-4 pr-2.5">
           <div className="min-w-0">
             <p className="font-display text-[22px] font-bold leading-tight">{name}</p>
             {head?.note && <p className="text-[15px] text-muted">{head.note}</p>}

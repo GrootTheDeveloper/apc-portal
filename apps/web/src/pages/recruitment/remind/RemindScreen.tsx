@@ -55,6 +55,12 @@ function RemindForm({ opensAt }: { opensAt: string | undefined }) {
 
   return (
     <MascotScreen
+      back={
+        <Link to="/recruitment" className="mb-1 inline-flex min-h-11 items-center gap-1.5 font-extrabold text-apc-blue hover:underline">
+          <Icon name="arrow_back" className="text-[20px]" />
+          Gia nhập APC
+        </Link>
+      }
       image="nang_gio"
       width={294}
       height={320}

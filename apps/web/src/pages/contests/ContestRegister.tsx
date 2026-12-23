@@ -44,13 +44,19 @@ export function ContestRegister({ event, fanpage, onDone, onChanged }: Props) {
     )
 
   const state = guestState(event)
-  if (state === 'closed' || state === 'live' || state === 'past') return <Closed contest={contest} />
   const back = (
     <Link to={`/contests/${event.slug}`} className="mb-2.5 inline-flex min-h-11 max-w-full items-center gap-1.5 font-extrabold text-apc-blue hover:underline">
       <Icon name="arrow_back" className="text-[20px]" />
       <span className="truncate">{event.title}</span>
     </Link>
   )
+  if (state === 'closed' || state === 'live' || state === 'past')
+    return (
+      <>
+        {back}
+        <Closed contest={contest} />
+      </>
+    )
   if (state !== 'open' && !(state === 'full' && failed))
     return (
       <>

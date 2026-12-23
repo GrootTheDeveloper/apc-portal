@@ -439,7 +439,7 @@ html:not(.icons-ready) .material-symbols-outlined { color: transparent; }
 /* hộp thoại: tên và nút đứng yên, chỉ ruột cuộn; điện thoại thì phủ kín màn */
 .admin-modal { border-radius: 14px; }
 .admin-modal-frame { display: flex; flex-direction: column; max-height: calc(100dvh - 24px); }
-.admin-modal-body { min-height: 0; padding: 12px; overflow-y: auto; }
+.admin-modal-body { overscroll-behavior: contain; min-height: 0; padding: 12px; overflow-y: auto; }
 .admin-area .confirm-dialog .field { min-height: 48px; }
 .confirm-title { padding-right: 48px; }
 @media (max-width: 639px) {
@@ -456,6 +456,10 @@ html:not(.icons-ready) .material-symbols-outlined { color: transparent; }
   .admin-modal .admin-actions > .btn { flex: 1; }
   .admin-modal-sheet { height: fit-content; max-height: calc(100dvh - 48px); margin: auto 0 0; border-radius: 26px 26px 0 0; }
   .admin-modal-sheet > .admin-modal-frame { height: auto; max-height: calc(100dvh - 48px); }
+  /* tấm trượt: trồi lên từ đáy, có vạch để biết kéo xuống được */
+  .admin-modal-sheet[open] { animation: sheet-in 220ms var(--ease-out); }
+  .admin-modal-sheet > .admin-modal-frame > header { position: relative; padding-top: 18px; touch-action: none; }
+  .admin-modal-sheet > .admin-modal-frame > header::before { content: ''; position: absolute; top: 8px; left: 50%; width: 40px; height: 4px; border-radius: 9px; background: #c3cedc; translate: -50% 0; }
 }
 
 /* hộp hỏi lại của khách trồi từ đáy điện thoại */
@@ -501,6 +505,7 @@ body:has(.sticky-action) .site-tabs { display: none; }
 .stale-note > p { flex: 1; min-width: 0; overflow-wrap: anywhere; }
 .stale-note > button { min-height: 44px; padding: 0 16px; border-radius: 9px; background: var(--ink); color: var(--paper); font-size: 15.5px; font-weight: 800; white-space: nowrap; }
 /* vạch chạy khi đang mở trang khác */
+@keyframes sheet-in { from { translate: 0 100%; } }
 @keyframes route-run { from { scale: 0 1; } }
 .route-progress { position: fixed; inset: 0 0 auto; z-index: 70; height: 4px; background: var(--red); transform-origin: left; scale: 0.9 1; animation: route-run 8s var(--ease-out); }
 @keyframes appear { from { opacity: 0; } }

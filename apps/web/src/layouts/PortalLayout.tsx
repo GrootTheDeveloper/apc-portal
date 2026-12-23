@@ -29,6 +29,8 @@ export function PortalLayout() {
   const focused = pathname === PROFILE_EDIT
   // Trang riêng của mình: không thuộc ba mục đầu của thanh dưới, cũng không phải thông báo (vào từ chuông).
   const mine = !PORTAL_BOTTOM.some((link) => isPortalLinkActive(pathname, link)) && !['/portal/notifications', '/portal/announcements'].some((to) => isUnder(pathname, to))
+  // Các trang con này tự có đường quay lại trang cha của mình.
+  const ownBack = ['/portal/profile/achievements', '/portal/projects', '/portal/journey/summary', '/portal/certificates', '/portal/account/roles'].some((to) => isUnder(pathname, to))
   const bottomClass = (active: boolean) =>
     `grid min-h-[58px] place-items-center content-center gap-0.5 text-[13.5px] font-bold ${active ? 'text-apc-blue' : 'text-ink'}`
 
@@ -76,8 +78,7 @@ export function PortalLayout() {
           </div>
         </header>
         <div id="area-content" tabIndex={-1} className={`mx-auto max-w-[1520px] px-4 pb-24 pt-1.5 outline-none lg:box-content lg:px-8 lg:pb-10 2xl:px-10 ${onProfile ? 'max-sm:relative' : ''}`}>
-          {/* Thành tích đã có nút về Hồ sơ của tôi. */}
-          {mine && !onMe && !focused && pathname !== '/portal/profile/achievements' && (
+          {mine && !onMe && !focused && !ownBack && (
             <Link
               to="/portal/me"
               className={`mb-1 inline-flex items-center gap-1.5 font-extrabold text-apc-blue lg:hidden ${onProfile ? 'max-sm:absolute max-sm:left-2 max-sm:top-2 max-sm:z-10 max-sm:size-[44px] max-sm:justify-center max-sm:rounded-full max-sm:bg-paper sm:min-h-11' : 'min-h-11'}`}

@@ -25,7 +25,7 @@ export function MyProjectPage() {
   const { data: project, loading, error, reload } = useApi<MyProject>(id ? `/portal/projects/${id}` : null)
   return (
     <main className="max-w-[806px]">
-      <Link to="/portal/profile" className="inline-flex max-lg:hidden min-h-11 items-center gap-1.5 font-extrabold text-apc-blue hover:underline">
+      <Link to="/portal/profile" className="mb-1 inline-flex min-h-11 items-center gap-1.5 font-extrabold text-apc-blue hover:underline">
         <Icon name="arrow_back" className="text-[20px]" />
         Hồ sơ của tôi
       </Link>

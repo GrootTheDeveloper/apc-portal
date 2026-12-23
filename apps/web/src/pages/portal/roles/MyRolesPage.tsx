@@ -1,4 +1,7 @@
+import { Link } from 'react-router-dom'
+
 import { AsyncState } from '../../../components/AsyncState'
+import { Icon } from '../../../components/Icon'
 import { useApi } from '../../../hooks/useApi'
 import { formatDate } from '../../../lib/format'
 import { departmentLabel } from '../feed/text'
@@ -47,6 +50,10 @@ export function MyRolesPage() {
 
   return (
     <main className="max-w-[760px]">
+      <Link to="/portal/account/security" className="mb-1 inline-flex min-h-11 items-center gap-1.5 font-extrabold text-apc-blue hover:underline">
+        <Icon name="arrow_back" className="text-[20px]" />
+        Mật khẩu và bảo mật
+      </Link>
       <h1 className="portal-title">Vai trò của tôi</h1>
       <AsyncState loading={loading} error={error} empty={!roles || roles.length === 0} emptyText="Tụi mình chưa thấy vai trò nào của bạn" onRetry={reload}>
         <ul className="grid gap-3">

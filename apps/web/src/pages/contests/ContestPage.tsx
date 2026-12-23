@@ -72,6 +72,10 @@ function Contest({ contest }: { contest: PublicContest | null }) {
         </div>
         <div className={`relative ${wrapClass} pb-[120px] pt-[22px] lg:min-h-[440px] lg:pb-[62px] lg:pt-[46px]`}>
           <div className="lg:max-w-[600px]">
+            <Link to="/events" className="mb-1 inline-flex min-h-11 items-center gap-1.5 font-extrabold text-paper hover:text-paper hover:underline">
+              <Icon name="arrow_back" className="text-[20px]" />
+              Sự kiện
+            </Link>
             <Eyebrow>cuộc thi lập trình của clb</Eyebrow>
             <h1 className="mt-1.5 font-display text-[50px] font-extrabold leading-[1.03] tracking-[-0.02em] [overflow-wrap:anywhere] lg:mt-2 lg:text-[76px]">
               {name}

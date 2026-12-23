@@ -1,5 +1,5 @@
 import { type CSSProperties, type ReactNode, useMemo, useState } from 'react'
-import { Link, useParams } from 'react-router-dom'
+import { Link, useLocation, useParams } from 'react-router-dom'
 
 import { AsyncState } from '../../components/AsyncState'
 import { Button } from '../../components/Button'
@@ -26,6 +26,8 @@ const heading = 'font-display text-[33px] font-extrabold leading-[1.1] tracking-
 /** Trang của một gương mặt theo mã chia sẻ (PAGE-PUB-19), cũng là nơi mã QR trên thẻ dẫn tới. Mục nào trống thì ẩn. */
 export function PersonPage() {
   const { code } = useParams<{ code: string }>()
+  const from = (useLocation().state as { from?: string } | null)?.from
+  const back = from ? { to: from, label: 'Kết quả tìm kiếm' } : { to: '/people', label: 'Gương mặt' }
   // Mã gửi qua body POST; options phải ổn định giữa các lần render để useApi không gọi lại liên tục.
   const options = useMemo(() => ({ method: 'POST' as const, body: { code } }), [code])
   const { data: person, loading, error, reload } = useApi<Person>(code ? '/public/members/by-code' : null, options)
@@ -67,7 +69,7 @@ export function PersonPage() {
       <div className="relative z-10 -mt-6 flow-root sm:contents">
         <main>
           <Seo title={person.fullName} path={`/people/${code}`} robots="noindex, nofollow" />
-          <Hero person={person} cover={cover} />
+          <Hero person={person} cover={cover} back={back} />
           <div className="flow-root bg-paper sm:contents">
             {person.journey && <Journey journey={person.journey} cohort={cohortLabel(person.cohort)} />}
             <Peers person={person} />
@@ -112,7 +114,7 @@ function Portrait({ person, mobile = false }: { person: Person; mobile?: boolean
   )
 }
 
-function Hero({ person, cover }: { person: Person; cover: ReactNode }) {
+function Hero({ person, cover, back }: { person: Person; cover: ReactNode; back: { to: string; label: string } }) {
   const toast = useToast()
   const cohort = cohortLabel(person.cohort)
 
@@ -147,6 +149,10 @@ function Hero({ person, cover }: { person: Person; cover: ReactNode }) {
         )}
         <div className="min-w-0 pb-5 pt-6 sm:py-11">
           <div className={cover ? 'max-sm:pr-[104px] sm:contents' : 'contents'}>
+            <Link to={back.to} className="mb-1 inline-flex min-h-11 items-center gap-1.5 font-extrabold text-paper hover:text-apc-gold-soft">
+              <Icon name="arrow_back" className="text-[20px]" />
+              {back.label}
+            </Link>
             {(cohort || person.major) && (
               <p className="flex flex-wrap items-center gap-x-3 gap-y-1.5 max-sm:flex-col max-sm:items-start max-sm:[overflow-wrap:anywhere]">
                 {cohort && <span className="rounded-md bg-apc-gold px-2.5 py-px text-[15px] font-extrabold text-ink">{cohort}</span>}

@@ -2,6 +2,7 @@ import { Link, useLocation } from 'react-router-dom'
 
 import { AsyncState } from '../../components/AsyncState'
 import { buttonClass } from '../../components/buttonClass'
+import { Icon } from '../../components/Icon'
 import { Seo } from '../../components/Seo'
 import { useAuth } from '../../hooks/useAuth'
 import { ACTIVATE_PATH, needsActivation } from '../../lib/auth'
@@ -41,7 +42,13 @@ function Screen() {
   return (
     <Stage>
       {status === 'error' ? (
-        <Offline onRetry={() => void refresh()} />
+        <>
+          <Link to="/" className="-mt-5 mb-2 flex min-h-11 w-fit items-center gap-1.5 font-extrabold text-apc-blue hover:underline">
+            <Icon name="arrow_back" className="text-[20px]" />
+            Trang chủ
+          </Link>
+          <Offline onRetry={() => void refresh()} />
+        </>
       ) : (
         <AsyncState loading empty={false}>
           {null}

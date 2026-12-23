@@ -116,7 +116,7 @@ export function ApplyForm({ round, invite, deadInvite }: ApplyFormProps) {
   const { fields, paths } = errors
 
   return (
-    <ApplyFrame aside={<RoundAside round={round} fanpage={fanpage} />}>
+    <ApplyFrame aside={<RoundAside round={round} fanpage={fanpage} />} back={{ to: `/recruitment/${round.slug}`, label: 'Gia nhập APC' }}>
       <p className="mb-1.5 text-[15px] font-bold text-muted">Bước {part}/2</p>
       <h1 ref={title} tabIndex={-1} className="font-display text-[32px] font-extrabold leading-[1.1] outline-none lg:text-[36px]">
         {part === 1 ? 'Đơn gia nhập APC' : 'Vài câu hỏi cho bạn'}

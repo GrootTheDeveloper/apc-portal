@@ -27,7 +27,17 @@ export function CertificatePage() {
   return (
     <div className="min-h-svh md:bg-soft">
       <Seo title="Kiểm tra giấy xác nhận" path="/certificates" robots="noindex, nofollow" />
-      {credentials ? <GuestPaper credentials={credentials} /> : <CardScreen>{code ? <Verify key={code} code={code} /> : <Finder title="Kiểm tra giấy xác nhận của APC" text="Bạn nhập mã in cạnh ô QR trên giấy nhé." />}</CardScreen>}
+      {credentials ? (
+        <GuestPaper credentials={credentials} />
+      ) : (
+        <CardScreen>
+          <Link to="/" className="-ml-1 mb-2 inline-flex min-h-11 items-center gap-1.5 font-extrabold text-apc-blue hover:underline">
+            <Icon name="arrow_back" className="text-[20px]" />
+            Trang chủ
+          </Link>
+          {code ? <Verify key={code} code={code} /> : <Finder title="Kiểm tra giấy xác nhận của APC" text="Bạn nhập mã in cạnh ô QR trên giấy nhé." />}
+        </CardScreen>
+      )}
     </div>
   )
 }
@@ -35,21 +45,20 @@ export function CertificatePage() {
 function GuestPaper({ credentials }: { credentials: Credentials }) {
   const options = useMemo(() => ({ method: 'POST' as const, body: credentials }), [credentials])
   const { data, loading, error, reload } = useApi<PaperData>('/public/event-registrations/certificate', options)
+  const back = (
+    <Link to="/lookup" state={credentials} className="inline-flex min-h-11 items-center gap-1.5 font-extrabold text-apc-blue hover:underline">
+      <Icon name="arrow_back" className="text-[20px]" />
+      Vé của bạn
+    </Link>
+  )
   return (
     <main className="mx-auto max-w-[1000px] px-4 py-6">
+      {!data && <div className="mb-2">{back}</div>}
       <AsyncState loading={loading} error={error} empty={!data} onRetry={reload}>
         {data && (
           <>
             <PageTitle title={paperTitle(data)} />
-            <PaperScreen
-              paper={data}
-              back={
-                <Link to="/lookup" state={credentials} className="inline-flex min-h-11 items-center gap-1.5 font-extrabold text-apc-blue">
-                  <Icon name="arrow_back" className="text-[20px]" />
-                  Vé của bạn
-                </Link>
-              }
-            />
+            <PaperScreen paper={data} back={back} />
           </>
         )}
       </AsyncState>

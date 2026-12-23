@@ -9,6 +9,7 @@ type MascotScreenProps = {
   imageClass: string
   title: string
   text: ReactNode
+  back?: ReactNode
   children?: ReactNode
   guide?: FormGuide | undefined
   /** Nằm sẵn trong một `<main>` khác. */
@@ -16,9 +17,10 @@ type MascotScreenProps = {
 }
 
 /** Màn có linh vật của trang tuyển. */
-export function MascotScreen({ image, width, height, imageClass, title, text, children, guide, inner = false }: MascotScreenProps) {
+export function MascotScreen({ image, width, height, imageClass, title, text, back, children, guide, inner = false }: MascotScreenProps) {
   const content = (
     <>
+      {back}
       <img src={`/assets/mascot/${image}.webp`} alt="" width={width} height={height} className={`mx-auto w-auto ${imageClass}`} />
       <div className="text-center">
         <h1 className="mx-auto max-w-[300px] text-balance font-display text-[33px] font-extrabold leading-[1.05]">{title}</h1>

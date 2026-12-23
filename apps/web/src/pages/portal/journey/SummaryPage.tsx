@@ -23,6 +23,10 @@ export function SummaryPage() {
   const ready = !!profile.data && !!journey.data
   return (
     <main className="mx-auto max-w-[800px]">
+      <Link to="/portal/journey?tab=certificates" className="mb-1 inline-flex min-h-11 items-center gap-1.5 font-extrabold text-apc-blue hover:underline">
+        <Icon name="arrow_back" className="text-[20px]" />
+        Giấy của bạn
+      </Link>
       <AsyncState
         loading={profile.loading || journey.loading}
         error={profile.error ?? journey.error}
@@ -50,10 +54,6 @@ function Summary({ profile, journey }: { profile: Profile; journey: JourneyData 
     <>
       <div className="mb-3.5 flex flex-wrap items-end justify-between gap-x-6 gap-y-3">
         <div className="min-w-0 flex-1 basis-[320px]">
-          <Link to="/portal/journey?tab=certificates" className="inline-flex min-h-11 items-center gap-1.5 font-extrabold text-apc-blue max-lg:hidden">
-            <Icon name="arrow_back" className="text-[20px]" />
-            Giấy của bạn
-          </Link>
           <h1 className="font-display text-[29px] font-extrabold leading-[1.05] lg:text-[40px]">Bản tóm tắt hoạt động</h1>
           <p className="mt-1 text-muted">Trong hộp in, bạn chọn “Lưu thành PDF” để có tệp gửi đi.</p>
         </div>

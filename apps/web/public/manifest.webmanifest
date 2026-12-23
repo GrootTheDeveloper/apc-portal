@@ -1,0 +1,45 @@
+{
+  "name": "APC Portal",
+  "short_name": "APC",
+  "description": "CLB lập trình của Khoa Công nghệ, Trường Đại học Quản lý và Công nghệ TP.HCM (UMT).",
+  "start_url": "/",
+  "scope": "/",
+  "display": "standalone",
+  "lang": "vi",
+  "background_color": "#FFFFFF",
+  "theme_color": "#FFFFFF",
+  "icons": [
+    {
+      "src": "/icons/icon-192.png",
+      "sizes": "192x192",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "/icons/icon-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "/icons/maskable-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "maskable"
+    }
+  ],
+  "shortcuts": [
+    {
+      "name": "Sự kiện",
+      "url": "/events"
+    },
+    {
+      "name": "Gương mặt",
+      "url": "/people"
+    },
+    {
+      "name": "Portal",
+      "url": "/portal"
+    }
+  ]
+}
