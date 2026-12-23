@@ -1,17 +1,24 @@
 import { createContext, useContext, useEffect, useState } from 'react'
 
-import { api, ApiError, type ApiOptions } from '../lib/api'
+import { api, ApiError, type ApiOptions, writeCount } from '../lib/api'
 
 type Result<T> = { key: string | null; source: string | null; data?: T; error?: ApiError }
 
-/** Dữ liệu trang khách đã tải trong lần mở web này: quay lại trang cũ thì hiện ngay rồi mới tải bản mới. */
-const seen = new Map<string, unknown>()
+/**
+ * Dữ liệu trang khách đã tải trong lần mở web này: quay lại trang cũ thì hiện ngay rồi mới tải bản mới. `at` là số lần ghi lúc
+ * tải: vừa giữ chỗ, vừa sửa ban thì bản nhớ đã cũ, phải chờ bản mới.
+ */
+const seen = new Map<string, { data: unknown; at: number }>()
 const SEEN_MAX = 60
 function remember(source: string, data: unknown) {
   if (!source.startsWith('/public/')) return
   seen.delete(source)
-  seen.set(source, data)
+  seen.set(source, { data, at: writeCount() })
   if (seen.size > SEEN_MAX) seen.delete(seen.keys().next().value!)
+}
+function recall<T>(source: string): T | undefined {
+  const kept = seen.get(source)
+  return kept?.at === writeCount() ? (kept.data as T) : undefined
 }
 
 /** Đổi số này thì mọi `useApi` bên trong tải lại, vẫn giữ dữ liệu đang hiện (AdminListShell dùng khi đóng modal vừa ghi dữ liệu). */
@@ -49,7 +56,7 @@ export function useApi<T>(path: string | null, options?: ApiOptions, { keepPrevi
         if (cancelled) return
         const error = caught instanceof ApiError ? caught : new ApiError(0, 'unknown', 'Tụi mình chưa tải được phần này. Bạn thử lại giúp nhé.')
         setResult((previous) => {
-          const old = previous.source === source ? previous.data : source === null ? undefined : (seen.get(source) as T | undefined)
+          const old = previous.source === source ? previous.data : source === null ? undefined : recall<T>(source)
           error.keptData = old !== undefined && error.status !== 403 && error.status !== 404
           return { key, source, error, ...(error.keptData ? { data: old } : {}) }
         })
@@ -62,7 +69,7 @@ export function useApi<T>(path: string | null, options?: ApiOptions, { keepPrevi
 
   // Đang tải = kết quả hiện có chưa phải của lần gọi mới nhất.
   const pending = key !== null && result.key !== key
-  const cached = pending && source !== null && result.source !== source ? (seen.get(source) as T | undefined) : undefined
+  const cached = pending && source !== null && result.source !== source ? recall<T>(source) : undefined
   const data = cached ?? result.data
   const kept = cached !== undefined || (result.data !== undefined && (result.source === source || keepPrevious))
   return {

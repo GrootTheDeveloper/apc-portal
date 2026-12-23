@@ -5,7 +5,7 @@ import { loginAsUser } from './helpers.js'
 const inDays = (days: number) => new Date(Date.now() + days * 86_400_000).toISOString()
 
 /** Đợt tuyển giả lập để không phụ thuộc đợt nào đang mở trong dữ liệu mẫu. */
-async function openRound(page: Page) {
+async function openRound(page: Page, more: { closesAt?: string } = {}) {
   const round = {
     id: 'r1',
     title: 'Đợt thử',
@@ -21,6 +21,7 @@ async function openRound(page: Page) {
     departments: [{ id: 'd1', name: 'Ban Kỹ thuật', code: 'ky-thuat' }],
     createdAt: inDays(-2),
     updatedAt: inDays(-2),
+    ...more,
   }
   await page.route('**/api/public/recruitment-rounds/dot-thu', (route) => route.fulfill({ json: round }))
   // Danh sách đợt: dải nhắc nộp đơn dưới menu lấy từ đây.
@@ -99,6 +100,17 @@ test('đơn ứng tuyển: chưa chọn ban thì ô ban đọc được lỗi; m
   await page.getByRole('button', { name: 'Gửi đơn' }).click()
   await expect(page.getByLabel('Mã số sinh viên')).toBeFocused()
   await expect(page.getByLabel('Mã số sinh viên')).toHaveAccessibleDescription(/MSSV này chưa đúng/)
+})
+
+test('đợt vừa được gia hạn: quay lại trang nộp đơn thì thấy biểu mẫu, không kẹt ở màn đã đóng', async ({ page }) => {
+  await openRound(page, { closesAt: inDays(-1) })
+  await page.goto('/recruitment/dot-thu/apply')
+  await expect(page.getByRole('heading', { name: 'Đợt tuyển này đã đóng rồi' })).toBeVisible()
+  await page.getByRole('link', { name: 'Tham gia thử một buổi' }).click()
+  await expect(page).toHaveURL(/\/events$/)
+  await openRound(page)
+  await page.goBack()
+  await expect(page.getByRole('heading', { name: 'Đơn gia nhập APC' })).toBeVisible()
 })
 
 test('trang chờ dữ liệu: tiêu đề hiện ra sau thì tiêu điểm vẫn tới đó', async ({ page }) => {

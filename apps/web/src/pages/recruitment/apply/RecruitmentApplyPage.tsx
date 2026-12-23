@@ -65,9 +65,11 @@ export function RecruitmentApplyPage() {
 }
 
 function RoundScreen({ round }: { round: RecruitmentRound }) {
-  // Xét một lần lúc mở trang: đợt hết giờ khi đang điền thì chữ vẫn còn, máy chủ báo lý do lúc gửi.
-  const [phase] = useState(() => roundPhase(round))
-  if (phase === 'open') return <OpenRound round={round} />
+  const phase = roundPhase(round)
+  // Đã mở biểu mẫu thì giữ nguyên: đợt hết giờ khi đang điền thì chữ vẫn còn, máy chủ báo lý do lúc gửi.
+  const [opened, setOpened] = useState(false)
+  if (phase === 'open' && !opened) setOpened(true)
+  if (phase === 'open' || opened) return <OpenRound round={round} />
   if (phase === 'upcoming') return <RemindScreen opensAt={round.opensAt} />
   return <ClosedScreen closesAt={round.closesAt} />
 }
