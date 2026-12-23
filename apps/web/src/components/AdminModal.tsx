@@ -7,7 +7,7 @@ import { Button } from './Button'
 import type { ButtonVariant } from './buttonClass'
 import { LeaveDialog } from './UnsavedGuard'
 
-type AdminModalProps = { title: string; onClose: () => void; children: ReactNode; narrow?: boolean; /** hộp nhỏ cho một việc ngắn: hỏi lại, đổi vài ô */ small?: boolean; /** hộp nhỏ, trên điện thoại trượt lên từ đáy thay vì phủ kín màn */ sheet?: boolean }
+type AdminModalProps = { title: string; onClose: () => void; children: ReactNode; narrow?: boolean; /** hộp nhỏ cho một việc ngắn: hỏi lại, đổi vài ô */ small?: boolean; /** hộp nhỏ, trên điện thoại trượt lên từ đáy thay vì phủ kín màn */ sheet?: boolean; /** trang con có địa chỉ riêng: nút Lùi tự đóng */ page?: boolean }
 
 type Head = { title: string; note?: string | undefined }
 
@@ -38,7 +38,7 @@ export function ModalCloseButton({ disabled = false, variant = 'outline', classN
  * ngoài hoặc `ModalCloseButton`. Đã nhập dở mà chưa lưu thì mọi cách đóng đều hỏi lại (STATE-08), kể cả link và nút Lùi
  * (UnsavedGuard); lưu thành công (API ghi dữ liệu) thì thôi hỏi. Là form thì con trỏ vào sẵn ô đầu tiên.
  */
-export function AdminModal({ title, onClose, children, narrow = false, small = false, sheet = false }: AdminModalProps) {
+export function AdminModal({ title, onClose, children, narrow = false, small = false, sheet = false, page = false }: AdminModalProps) {
   const ref = useRef<HTMLDialogElement>(null)
   const closeButton = useRef<HTMLButtonElement>(null)
   /** form vừa gõ và số lần ghi lúc đó: có lần ghi mới (đã lưu) hoặc form đã biến mất thì không còn gì để mất */
@@ -122,6 +122,7 @@ export function AdminModal({ title, onClose, children, narrow = false, small = f
   return (
     <dialog
       ref={ref}
+      data-page={page || undefined}
       aria-label={name}
       className={`admin-modal ${sheet ? 'admin-modal-small admin-modal-sheet' : small ? 'admin-modal-small' : narrow ? 'admin-modal-narrow' : ''}`}
       onInput={handleInput}

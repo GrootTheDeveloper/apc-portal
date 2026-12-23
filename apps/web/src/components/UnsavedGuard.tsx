@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react'
 import { useBlocker } from 'react-router-dom'
 
+import { isPhone } from '../hooks/usePortalMobile'
 import { anyUnsaved, draftSaver, leaveText, type LeaveText, type SaveDraft } from '../hooks/useUnsaved'
 import { ConfirmDialog } from './ConfirmDialog'
 
@@ -35,7 +36,20 @@ export function LeaveDialog({ open, onLeave, onStay, onSaveDraft, ask }: LeaveDi
   )
 }
 
-/** Đặt một lần ở RootLayout: nút Lùi, bấm link, đóng tab khi còn dữ liệu chưa lưu (useUnsaved, AdminModal) đều hỏi lại. */
+/** Đóng hộp hoặc danh sách việc đang mở trên cùng, như bấm Esc. Trang con mở thành hộp (`data-page`) thì không tính. */
+function closeOnTop() {
+  const menu = document.querySelector<HTMLElement>('[popovertarget][aria-expanded="true"]')
+  const dialog = [...document.querySelectorAll<HTMLDialogElement>('dialog[open]')].at(-1)
+  if (menu) menu.click()
+  else if (!dialog || 'page' in dialog.dataset) return false
+  else if (dialog.dispatchEvent(new Event('cancel', { cancelable: true }))) dialog.close()
+  return true
+}
+
+/**
+ * Đặt một lần ở RootLayout: nút Lùi, bấm link, đóng tab khi còn dữ liệu chưa lưu (useUnsaved, AdminModal) đều hỏi lại. Trên điện
+ * thoại, đang mở hộp thì nút Lùi chỉ đóng hộp, không rời trang.
+ */
 export function UnsavedGuard() {
   // Số thứ tự của lần hỏi đang mở, 0 là không hỏi. Tự giữ thay vì đọc `blocker.state`: router cập nhật nó chậm một nhịp,
   // nên chọn ở lại rồi bấm Lùi ngay thì hộp hỏi không mở lại.
@@ -43,7 +57,8 @@ export function UnsavedGuard() {
   const count = useRef(0)
   const [saveDraft, setSaveDraft] = useState<SaveDraft>()
   const [ask, setAsk] = useState<LeaveText>()
-  const blocker = useBlocker(({ currentLocation, nextLocation }) => {
+  const blocker = useBlocker(({ currentLocation, nextLocation, historyAction }) => {
+    if (historyAction === 'POP' && isPhone() && closeOnTop()) return true
     // Đổi bộ lọc, đổi tab trên cùng đường dẫn không bỏ mất form nên không hỏi, trừ khi đang mở hộp: nút Lùi sẽ đóng hộp đó.
     const samePage = currentLocation.pathname === nextLocation.pathname && !document.querySelector('.admin-modal[open]')
     if (samePage || !anyUnsaved()) return false

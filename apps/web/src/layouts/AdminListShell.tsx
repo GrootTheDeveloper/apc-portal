@@ -79,7 +79,7 @@ export function AdminListShell({ item, children }: { item: MenuItem; children: R
         <RefreshContext.Provider value={version}>{children}</RefreshContext.Provider>
       </LocationContext.Provider>
       {!isList && (
-        <AdminModal key="modal" narrow={child?.narrow ?? false} title={child?.label ?? item.label} onClose={close}>
+        <AdminModal key="modal" page narrow={child?.narrow ?? false} title={child?.label ?? item.label} onClose={close}>
           <Outlet />
         </AdminModal>
       )}

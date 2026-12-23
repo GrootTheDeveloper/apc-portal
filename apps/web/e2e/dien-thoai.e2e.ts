@@ -57,6 +57,25 @@ test('quay lại bằng nút Lùi hay mũi tên trên trang đều về đúng c
   await expect.poll(() => scrollY(page)).toBe(150)
 })
 
+test('đang mở tấm trượt thì nút Lùi chỉ đóng tấm, Lùi lần nữa mới rời trang', async ({ page }) => {
+  await loginAsUser(page, 'member.a')
+  await page.waitForURL(/\/portal\/feed$/)
+  await directory(page)
+  await page.getByRole('navigation', { name: 'Menu dưới' }).getByRole('link', { name: 'Ban' }).tap()
+  await page.getByRole('link', { name: /^Cả CLB/ }).tap()
+  await expect(page.getByRole('link', { name: 'Bạn 3', exact: true })).toBeVisible()
+  await scrollTo(page, 90)
+  await page.getByRole('button', { name: 'Kỹ năng' }).tap()
+  const sheet = page.getByRole('dialog', { name: 'Kỹ năng' })
+  await expect(sheet).toBeVisible()
+  await page.goBack()
+  await expect(sheet).toHaveCount(0)
+  await expect(page).toHaveURL(/\/portal\/members$/)
+  await expect.poll(() => scrollY(page)).toBe(90)
+  await page.goBack()
+  await expect(page).toHaveURL(/\/portal\/department$/)
+})
+
 test('người khác đăng nhập trên cùng máy không thấy dữ liệu của người trước', async ({ page }) => {
   await loginAsUser(page, 'member.a')
   await page.waitForURL(/\/portal\/feed$/)
