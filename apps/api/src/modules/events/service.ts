@@ -586,6 +586,7 @@ const guestSummarySelect = {
       noticeAt: true,
       postponedAt: true,
       groupUrl: true,
+      guestCertificate: true,
       status: true,
       audience: true,
       startAt: true,

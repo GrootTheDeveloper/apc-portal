@@ -31,6 +31,8 @@ const PRESENCE: Record<RegistrationLookupResult['attendanceStatus'], { icon: str
   NOT_MARKED: { icon: 'event_available', title: 'Buổi này đã qua', text: 'Tụi mình đang cập nhật điểm danh.' },
 }
 
+const CERTIFICATE_SOON = 'Giấy tham gia sẽ hiện ở đây sau khi tụi mình chốt điểm danh.'
+
 function EventsLink({ label, variant = 'primary' }: { label: string; variant?: 'primary' | 'outline' }) {
   return (
     <Link to="/events" className={buttonClass(variant, 'w-full')}>
@@ -124,7 +126,7 @@ function Past({ ticket, credentials }: Pick<TicketViewProps, 'ticket' | 'credent
         <Icon name={presence.icon} className="text-[34px] text-apc-gold-soft" />
         <p className="leading-[1.35]">
           <b className="block font-display text-[21px] font-bold leading-[1.12]">{presence.title}</b>
-          {certificateCode ? 'Giấy tham gia đã sẵn sàng.' : presence.text}
+          {certificateCode ? 'Giấy tham gia đã sẵn sàng.' : ticket.attendanceStatus === 'PRESENT' && event.guestCertificate ? CERTIFICATE_SOON : presence.text}
         </p>
       </div>
       <div className="grid gap-3">
@@ -181,6 +183,7 @@ function Seated({ ticket, credentials, fanpage, onChange, onReload, fresh }: Tic
         </p>
       )}
       <TicketCard event={event} code={credentials.code} />
+      {here && event.guestCertificate && <p className="mt-3 text-center font-bold">{CERTIFICATE_SOON}</p>}
       <div className="mt-[18px] grid gap-3">
         {!event.postponedAt && !here && (
           <a href={calendarUrl({ title: event.title, startAt: event.startAt, endAt: event.endAt, place: event.location ?? onlineUrl })} target="_blank" rel="noopener noreferrer" className={buttonClass('primary', 'w-full')}>
