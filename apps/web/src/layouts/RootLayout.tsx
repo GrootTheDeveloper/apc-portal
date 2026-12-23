@@ -48,8 +48,8 @@ export function RootLayout() {
     if (hash) document.getElementById(hash.slice(1))?.scrollIntoView({ behavior: 'instant' })
   }, [pathname, hash])
 
-  // Sang trang khác (hoặc bấm lại link trang đang mở) thì đứng ngay ở đầu trang. Nút Lùi/Tiến (POP) giữ vị trí cũ do trình
-  // duyệt khôi phục (điện thoại: useBackPlace); chỉ đổi bộ lọc hay số trang trên URL thì không cuộn.
+  // Sang trang khác (hoặc bấm lại link trang đang mở) thì đứng ngay ở đầu trang. Nút Lùi/Tiến (POP) thì useBackPlace đưa về chỗ cũ;
+  // chỉ đổi bộ lọc hay số trang trên URL thì không cuộn.
   const last = useRef({ pathname, search, key })
   useEffect(() => {
     const { current: previous } = last

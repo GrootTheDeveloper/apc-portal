@@ -30,7 +30,7 @@
 
 /* Luôn chừa chỗ cho thanh cuộn: trang ngắn, trang dài hay mở hộp thoại thì nội dung vẫn đứng yên. */
 html { scrollbar-gutter: stable; }
-/* Điện thoại không cuộn mượt: bấm Lùi thì trang phải hiện ngay ở chỗ cũ, không trôi từ trên xuống. */
+/* Bấm mục lục thì trượt tới; điện thoại đi thẳng cho khỏi trôi. */
 @media (min-width: 640px) { html { scroll-behavior: smooth; } }
 /* Trang nền không cuộn khi còn hộp nào đang mở. */
 html:has(.admin-modal[open]) { overflow: hidden; }

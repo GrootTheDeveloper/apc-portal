@@ -1,19 +1,18 @@
 import { useEffect, useLayoutEffect } from 'react'
 import { useLocation, useNavigate, useNavigationType } from 'react-router-dom'
 
-import { isPhone } from './usePortalMobile'
-
 /** Chỗ đang cuộn của từng trang trong lịch sử, theo `location.key`. */
 const places = new Map<string, number>()
 /** Đường dẫn theo thứ tự trong lịch sử của tab. */
 const trail: string[] = []
 /** Nội dung về trễ hơn chừng này thì thôi, không kéo trang nữa. */
 const WAIT_MS = 3000
+const TOUCHED = ['pointerdown', 'wheel', 'keydown']
 
 const historyIndex = () => Number((window.history.state as { idx?: number } | null)?.idx ?? 0)
 
 /**
- * Điện thoại: Lùi, Tiến thì về đúng chỗ đang đọc, kể cả khi nội dung còn đang tải nên trang chưa đủ dài. Link quay lại trên trang
+ * Lùi, Tiến thì về đúng chỗ đang đọc, kể cả khi nội dung còn đang tải nên trang chưa đủ dài. Link quay lại trên trang
  * (`data-back`) mà trỏ về trang vừa đi qua thì lùi về đúng trang đó, còn nguyên bộ lọc.
  */
 export function useBackPlace() {
@@ -23,13 +22,12 @@ export function useBackPlace() {
 
   useLayoutEffect(() => {
     trail[historyIndex()] = pathname
-    if (!isPhone()) return
     const place = navigationType === 'POP' ? places.get(key) : undefined
     let waiting = place !== undefined
     const save = () => {
       if (!waiting) places.set(key, window.scrollY)
     }
-    // Trang dài thêm lúc nào thì về chỗ cũ lúc đó, tới khi người dùng chạm vào.
+    // Trang dài thêm lúc nào thì về chỗ cũ lúc đó, tới khi người dùng chạm, lăn chuột hay bấm phím.
     const grow = new ResizeObserver(() => window.scrollTo({ top: place, behavior: 'instant' }))
     const settle = () => {
       waiting = false
@@ -40,12 +38,12 @@ export function useBackPlace() {
     else save()
     const timer = setTimeout(settle, WAIT_MS)
     window.addEventListener('scroll', save, { passive: true })
-    window.addEventListener('pointerdown', settle)
+    for (const name of TOUCHED) window.addEventListener(name, settle, { passive: true })
     return () => {
       clearTimeout(timer)
       grow.disconnect()
       window.removeEventListener('scroll', save)
-      window.removeEventListener('pointerdown', settle)
+      for (const name of TOUCHED) window.removeEventListener(name, settle)
     }
     // oxlint-disable-next-line react-hooks/exhaustive-deps -- mỗi mục trong lịch sử chỉ chạy một lần
   }, [key])
@@ -53,7 +51,7 @@ export function useBackPlace() {
   useEffect(() => {
     function onClick(event: MouseEvent) {
       const link = event.target instanceof Element ? event.target.closest('a') : null
-      if (!link || !isPhone()) return
+      if (!link || event.ctrlKey || event.metaKey || event.shiftKey) return
       // Chạm lại mục đang đứng ở thanh dưới: lên đầu trang, kể cả khi đang lọc.
       if (link.pathname === window.location.pathname && link.closest('nav[aria-label="Menu dưới"]')) window.scrollTo({ top: 0, behavior: 'instant' })
       if (!('back' in link.dataset)) return
