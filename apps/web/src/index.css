@@ -29,7 +29,9 @@
 }
 
 html { scroll-behavior: smooth; }
-body { min-width: 320px; min-height: 100vh; margin: 0; }
+body { min-width: 320px; min-height: 100vh; margin: 0; overflow-wrap: break-word; }
+/* Dãy lọc cuộn ngang: viên giữ nguyên chữ, không bị bóp lại. */
+[class*='overflow-x-auto'] > .pill { flex-shrink: 0; }
 button, a { -webkit-tap-highlight-color: transparent; }
 :is(input, textarea)::placeholder { color: var(--muted); opacity: 1; }
 
@@ -909,3 +911,8 @@ button, a { -webkit-tap-highlight-color: transparent; }
 
 /* ô chọn người nhận bàn giao khi chưa chọn ai */
 .receiver-empty { background: var(--paper); color: var(--red-deep); box-shadow: inset 0 0 0 2px var(--red); }
+
+/* Trong Zalo, bàn phím điện thoại thu trang lại chỉ còn nửa trên: thanh nút thôi dính đáy, để không che dòng đang gõ. */
+@media (max-height: 520px) {
+  .admin-modal .admin-actions, .publish-bar, .sticky-action { position: static; }
+}

@@ -195,7 +195,7 @@ describe('Danh sách cho bảng xét đơn', () => {
     expect(item).toMatchObject({ phoneNumber: '0900000188', status: 'INTERVIEW', decision: null, openedBy: { id: users.managerA.id, fullName: 'Người managerA' }, interview: { startAt: startAt.toISOString(), status: 'SCHEDULED' } })
     for (const key of ['internalNote', 'answers', 'idempotencyKey', 'statusHistories']) expect(item).not.toHaveProperty(key)
     expect((await call('managerA', 'GET', path(id))).json().interviews.map(({ status }: { status: string }) => status)).toEqual(['SCHEDULED', 'NO_SHOW'])
-    expect((await search('managerA', { pageSize: 201 })).statusCode).toBe(422)
+    expect((await search('managerA', { pageSize: 1001 })).statusCode).toBe(422)
   })
 
   it('phiếu kín: chưa lưu phiếu của mình thì cả danh sách lẫn chi tiết đều không lộ phiếu người khác', async () => {

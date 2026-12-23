@@ -20,6 +20,11 @@ export function auditPage(page: Page, phone: boolean): Promise<string[]> {
       found.add(`tràn ngang ${document.documentElement.scrollWidth - window.innerWidth}px${wide ? `: ${label(wide)}` : ''}`)
     }
     if (!document.title.trim()) found.add('trang không có tên')
+    for (const pill of root.querySelectorAll('.pill')) if (shown(pill) && (pill.scrollWidth > pill.clientWidth + 1 || pill.clientHeight > 60)) found.add(`viên lọc bị bóp chữ: ${label(pill)}`)
+    // Icon thiếu tên trong `icon_names` thì hiện nguyên chữ, dài hơn ô một chữ của nó.
+    if (document.fonts.check('24px "Material Symbols Outlined"')) {
+      for (const icon of root.querySelectorAll('.material-symbols-outlined')) if (shown(icon) && icon.scrollWidth > icon.clientWidth + 2) found.add(`icon chưa có trong phông: ${icon.textContent}`)
+    }
 
     // Tên đọc được của nút và ô nhập
     const readable = (node: Node): string => {

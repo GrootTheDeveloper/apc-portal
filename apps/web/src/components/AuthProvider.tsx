@@ -1,6 +1,7 @@
 import { type ReactNode, useCallback, useEffect, useMemo, useRef, useState } from 'react'
 
 import { AuthContext, type AuthState } from '../hooks/useAuth'
+import { showToast } from '../hooks/useToast'
 import { anyUnsaved, discardUnsaved } from '../hooks/useUnsaved'
 import { api, ApiError, endsSession, onUnauthorized } from '../lib/api'
 import { guardRedirect, type Me } from '../lib/auth'
@@ -54,6 +55,12 @@ export function AuthProvider({ children }: { children: ReactNode }) {
           return null
         }
         if (guardRedirect(me, { alumni: true }).action !== 'allow') return null
+        // Vai vừa đổi thì trang này có thể đóng lại: để yên cho chép ra, lần sau quay lại thẻ mới đổi theo vai mới.
+        if (JSON.stringify(me.roles) !== JSON.stringify(latest.current.user?.roles)) {
+          setLost(false)
+          showToast('Vai của bạn vừa đổi. Bạn chép phần đang viết ra chỗ khác trước nhé.')
+          return me
+        }
       }
       setMe(me)
       return me

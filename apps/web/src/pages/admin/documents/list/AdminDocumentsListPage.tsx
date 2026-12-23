@@ -42,8 +42,8 @@ export function AdminDocumentsListPage() {
   const audience = params.get('xem') ?? ''
   const category = params.get('muc') ?? ''
   // Cả thư viện của CLB gói trong một trang, lọc ở trình duyệt.
-  const active = useApi<Page<DocumentItem>>('/admin/documents?status=ACTIVE&pageSize=100')
-  const archived = useApi<Page<DocumentItem>>('/admin/documents?status=ARCHIVED&pageSize=100')
+  const active = useApi<Page<DocumentItem>>('/admin/documents?status=ACTIVE&pageSize=1000')
+  const archived = useApi<Page<DocumentItem>>('/admin/documents?status=ARCHIVED&pageSize=1000')
   const { board, departments } = useDocumentDepartments()
 
   function update(changes: Record<string, string>, replace = false) {
