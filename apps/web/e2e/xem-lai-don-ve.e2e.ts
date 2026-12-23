@@ -53,6 +53,11 @@ test('vé sự kiện trên điện thoại: gõ sai có một hộp báo, gõ m
   await dialog.getByRole('button', { name: 'Hủy giữ chỗ' }).click()
   await expect(page.getByRole('heading', { name: 'Chỗ của bạn đã được hủy' })).toBeVisible()
 
+  await page.getByRole('main').getByRole('link', { name: 'Nhập mã khác' }).click()
+  await expect(page.getByLabel('Mã', { exact: true })).toHaveValue('')
+  await look(page, registrationCode, email)
+  await expect(page.getByRole('heading', { name: 'Chỗ của bạn đã được hủy' })).toBeVisible()
+
   // Bấm lại link trên menu thì về màn gõ mã.
   await page.getByRole('contentinfo').getByRole('link', { name: 'Xem lại đơn, vé' }).click()
   await expect(page.getByLabel('Mã', { exact: true })).toHaveValue('')

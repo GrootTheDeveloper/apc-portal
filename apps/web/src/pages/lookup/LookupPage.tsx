@@ -1,5 +1,5 @@
 import { type FormEvent, useEffect, useRef, useState } from 'react'
-import { useLocation, useNavigate } from 'react-router-dom'
+import { Link, useLocation, useNavigate } from 'react-router-dom'
 
 import { Button } from '../../components/Button'
 import { FieldError } from '../../components/FieldError'
@@ -98,6 +98,11 @@ function Lookup({ initial }: { initial: Credentials | null }) {
           ) : (
             <TicketView ticket={result} onChange={(ticket) => setResult({ kind: 'TICKET', ...ticket })} {...shared} />
           )}
+          <p className="mt-6 text-center">
+            <Link to="/lookup" className="inline-flex min-h-11 items-center font-extrabold text-apc-blue underline underline-offset-2">
+              Nhập mã khác
+            </Link>
+          </p>
         </div>
       </main>
     )
