@@ -47,13 +47,14 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     try {
       const me = await api<Me>('/auth/me')
       if (changes.current !== started) return me
+      // Người khác vừa đăng nhập ở thẻ khác: trang này còn dữ liệu của người trước, không phải của họ.
+      if (latest.current.user && me.id !== latest.current.user.id) {
+        discardUnsaved()
+        window.location.assign('/')
+        return null
+      }
       if (latest.current.lost) {
-        // Người khác vừa đăng nhập thì trang này không phải của họ; đúng người mà còn thiếu bước 2 lớp thì chờ tiếp.
-        if (me.id !== latest.current.user?.id) {
-          discardUnsaved()
-          window.location.assign('/')
-          return null
-        }
+        // Còn thiếu bước 2 lớp thì chờ tiếp.
         if (guardRedirect(me, { alumni: true }).action !== 'allow') return null
         // Vai vừa đổi thì trang này có thể đóng lại: để yên cho chép ra, lần sau quay lại thẻ mới đổi theo vai mới.
         if (JSON.stringify(me.roles) !== JSON.stringify(latest.current.user?.roles)) {

@@ -254,6 +254,22 @@ test('hết phiên lúc đang viết: trang ở yên, đăng nhập lại ở th
   await expect.poll(async () => (await (await page.request.get('/api/portal/me/profile')).json()).tagline).toBe(text)
 })
 
+test('người khác đăng nhập ở thẻ khác: quay lại thẻ cũ thì không còn thấy hồ sơ của người trước', async ({ page, context }) => {
+  await loginAsUser(page, 'member.a')
+  await page.waitForURL(/\/portal/)
+  await page.goto('/portal/profile/edit')
+  await page.getByLabel('Một câu về bạn').fill('Chữ của người trước')
+  await context.clearCookies()
+  const tab = await context.newPage()
+  await loginAsUser(tab, 'member.b')
+  await tab.waitForURL(/\/portal/)
+  await tab.close()
+  await page.evaluate("document.dispatchEvent(new Event('visibilitychange'))")
+  await expect(page).toHaveURL('/')
+  await page.goBack()
+  await expect(page.getByLabel('Một câu về bạn')).not.toHaveValue('Chữ của người trước')
+})
+
 test('hết phiên mà không viết gì dở thì sang trang đăng nhập, xong về đúng chỗ', async ({ page, context }) => {
   await loginAsUser(page, 'member.a')
   await page.waitForURL(/\/portal/)
