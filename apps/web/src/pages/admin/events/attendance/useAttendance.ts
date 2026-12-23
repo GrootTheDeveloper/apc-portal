@@ -64,7 +64,6 @@ export function useAttendance(eventId: string, userId: string) {
 
   const queueRef = useRef(queue)
   const sending = useRef(false)
-  const signedOut = useRef(false)
   /** đã rời trang: lượt đang gửi mà hỏng thì không còn ai gửi lại, phải báo */
   const left = useRef(false)
   useEffect(() => {
@@ -123,7 +122,6 @@ export function useAttendance(eventId: string, userId: string) {
       if (left.current) {
         showToast(isTemporary(failure) ? `Còn ${Object.keys(queueRef.current).length} lượt điểm danh chưa gửi được. Bạn mở lại buổi này để tụi mình gửi tiếp nhé.` : `Lượt điểm danh vừa rồi chưa ghi được. ${failure.message}`)
       }
-      signedOut.current = failure.status === 401
       if (isTemporary(failure)) setStuck(failure.code === 'network' ? 'network' : 'server')
       else {
         setLost({ message: failure.message, names: namesOf(Object.keys(queueRef.current)) })
@@ -173,10 +171,7 @@ export function useAttendance(eventId: string, userId: string) {
 
   useEffect(() => {
     if (!stuck) return
-    // Hết phiên mà thẻ đang ẩn thì chờ: người khác có thể vừa đăng nhập ở thẻ kia, gửi lúc này là ghi nhầm tên người làm.
-    const retry = () => {
-      if (!signedOut.current || document.visibilityState === 'visible') void flushRef.current()
-    }
+    const retry = () => void flushRef.current()
     const timer = setInterval(retry, RETRY_MS)
     window.addEventListener('online', retry)
     return () => {

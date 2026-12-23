@@ -55,6 +55,12 @@ export function onUnauthorized(handler: (() => void) | null) {
   unauthorizedHandler = handler
 }
 
+/** Người đang dùng thẻ này. Người khác đăng nhập ở thẻ bên thì máy chủ trả 401 cho lệnh của thẻ này, không làm dưới tên họ. */
+let sender: string | undefined
+export const setSender = (id: string | undefined) => {
+  sender = id
+}
+
 // Số lần ghi dữ liệu thành công trong phiên mở trang: khung quản trị so số này để biết danh sách cần tải lại hay không, form
 // đã lưu hay chưa. Không tính lệnh tìm, tra cứu, kiểm thử (POST để không lộ mã trên URL) và tải tệp (form gắn tệp đó vẫn chưa lưu).
 let writes = 0
@@ -105,6 +111,8 @@ export async function api<T = unknown>(path: string, { method, body, headers }: 
     init.headers = { 'Content-Type': 'application/json', ... (headers ?? {}) }
     init.body = JSON.stringify(body)
   }
+
+  if (sender && /^\/(admin|portal)\//.test(path)) init.headers = { ...init.headers, 'X-Sent-By': sender }
 
   const text = typeof init.body === 'string' && /^\/(admin|portal)\//.test(path) && isWrite(init.method, path) ? init.body : ''
   const sent = text && `${init.method} ${path}${init.method === 'POST' ? ` ${text}` : ''}`

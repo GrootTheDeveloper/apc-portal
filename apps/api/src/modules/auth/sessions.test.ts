@@ -48,6 +48,13 @@ afterAll(async () => {
   await db.$disconnect()
 })
 
+it('thẻ cũ của người trước gửi lệnh khi người khác vừa đăng nhập trên cùng máy: 401, không làm dưới tên người mới', async () => {
+  const { token } = await signIn(other, 'Cùng máy')
+  const send = (sender: string) => app.inject({ url: '/portal/me/profile', headers: { 'x-sent-by': sender }, cookies: { [SESSION_COOKIE]: token } })
+  expect((await send(me)).statusCode).toBe(401)
+  expect((await send(other)).statusCode).toBe(200)
+})
+
 describe('GET /auth/sessions', () => {
   it('chỉ kể máy còn đăng nhập của mình, máy này đứng đầu, không lộ IP hay token', async () => {
     const here = await signIn(me, 'Trình duyệt A')

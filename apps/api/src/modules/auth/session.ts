@@ -193,6 +193,9 @@ export function registerSession(app: FastifyInstance, config: AppConfig) {
       clearSessionCookie(reply, config)
       return
     }
+    // Thẻ cũ còn của người trước mà người khác vừa đăng nhập ở thẻ bên: coi như chưa đăng nhập, không ghi dưới tên người mới.
+    const sender = request.headers['x-sent-by']
+    if (sender && sender !== user.id) return
     request.user = user
     request.sessionId = session.id
     request.twoFactorVerified = session.twoFactorVerified
