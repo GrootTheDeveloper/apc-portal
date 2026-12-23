@@ -13,5 +13,6 @@ export function uploadedImage(src: string, sizes: string) {
   const full = photo && PHOTOS[photo[2]!]
   if (full) return { src, srcSet: `${photo[1]}-800.webp 800w, ${photo[1]}.webp ${full}w`, sizes }
   if (!src.startsWith('/api/')) return { src }
-  return { src: `${src}?w=960`, srcSet: WIDTHS.map((width) => `${src}?w=${width} ${width}w`).join(', '), sizes }
+  const at = (width: number) => `${src}${src.includes('?') ? '&' : '?'}w=${width}`
+  return { src: at(960), srcSet: WIDTHS.map((width) => `${at(width)} ${width}w`).join(', '), sizes }
 }

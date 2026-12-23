@@ -200,7 +200,8 @@ export async function listFeed(request: FastifyRequest, rawQuery: unknown) {
       id: post.id,
       hidden,
       body: post.body,
-      imageUrl: post.imageFileId && !hidden ? `/api/portal/feed/${post.id}/image` : null,
+      // Kèm mã tệp để đổi ảnh thì địa chỉ đổi theo, trình duyệt không hiện lại ảnh cũ đang nhớ.
+      imageUrl: post.imageFileId && !hidden ? `/api/portal/feed/${post.id}/image?v=${post.imageFileId}` : null,
       audience: post.audience,
       department: post.department,
       pinned: post.pinned,

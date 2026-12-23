@@ -9,6 +9,7 @@ describe('uploadedImage', () => {
       srcSet: '/api/public/files/abc?w=160 160w, /api/public/files/abc?w=480 480w, /api/public/files/abc?w=960 960w, /api/public/files/abc?w=1600 1600w',
       sizes: '320px',
     })
+    expect(uploadedImage('/api/portal/feed/p1/image?v=abc', '320px').src).toBe('/api/portal/feed/p1/image?v=abc&w=960')
   })
 
   it('ảnh có sẵn của trang chủ có hai cỡ WebP, bản nào cũng có tệp', () => {
