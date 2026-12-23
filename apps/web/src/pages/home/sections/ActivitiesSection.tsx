@@ -37,7 +37,7 @@ export function ActivitiesSection() {
   return (
     <section id="activities" className="screen relative grid overflow-hidden bg-ink text-paper lg:grid-cols-2">
       {/* Ảnh của chặng đang chọn, tràn sát mép phải */}
-      <div className="relative aspect-[4/3] overflow-hidden lg:order-2 lg:aspect-auto">
+      <div className="relative aspect-[4/3] overflow-hidden max-sm:hidden lg:order-2 lg:aspect-auto">
         {STAGES.map((item, index) => (
           <img
             key={item.stage}
@@ -54,7 +54,7 @@ export function ActivitiesSection() {
         </p>
       </div>
 
-      <div className="flex items-center px-4 py-[42px] lg:py-[clamp(40px,8vh,88px)] md:px-8 lg:pl-[max(32px,calc((100vw-1520px)/2+32px))] lg:pr-16">
+      <div className="flex items-center px-4 py-8 sm:py-[42px] lg:py-[clamp(40px,8vh,88px)] md:px-8 lg:pl-[max(32px,calc((100vw-1520px)/2+32px))] lg:pr-16">
         <div className="w-full max-w-[620px]">
           <Eyebrow data-rv className="text-apc-gold-soft">
             learn → practice → build → ship
@@ -70,7 +70,21 @@ export function ActivitiesSection() {
             {t('activities.text')}
           </p>
 
-          <ol data-rv className="stages mt-[clamp(20px,4vh,40px)] border-t border-paper/20" style={delay(180)}>
+          {/* Điện thoại: cả bốn chặng mở sẵn, mỗi chặng một ảnh nhỏ. */}
+          <ol className="mt-5 grid gap-5 sm:hidden">
+            {STAGES.map((item, index) => (
+              <li key={item.stage} data-rv className="flex items-start gap-3.5">
+                <img alt="" loading="lazy" {...uploadedImage(item.img, '96px')} width={96} height={96} className="h-24 w-24 shrink-0 rounded-2xl object-cover object-[50%_5%]" />
+                <div className="min-w-0">
+                  <p className="font-display text-[25px] font-extrabold leading-none text-apc-gold">{item.stage}</p>
+                  <b className="mt-1 block leading-snug">{t(`activities.title${index + 1}`)}</b>
+                  <p className="mt-0.5 text-[16px] leading-normal text-paper/85">{t(`activities.text${index + 1}`)}</p>
+                </div>
+              </li>
+            ))}
+          </ol>
+
+          <ol data-rv className="stages max-sm:hidden mt-[clamp(20px,4vh,40px)] border-t border-paper/20" style={delay(180)}>
             {STAGES.map((item, index) => {
               const on = index === active
               return (

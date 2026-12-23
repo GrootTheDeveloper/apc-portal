@@ -16,7 +16,7 @@ function Cover({ item, field }: { item: NewsItem; field: string }) {
   const [failed, setFailed] = useState(false)
   const photo = failed ? null : item.thumbnailUrl
   return (
-    <div className={`photo mt-3 h-[168px] lg:h-[clamp(168px,24vh,240px)] ${photo ? 'bg-soft' : `grid place-items-center ${field}`}`}>
+    <div className={`photo mt-3 h-[168px] max-sm:order-first max-sm:mt-0 max-sm:!rounded-none lg:h-[clamp(168px,24vh,240px)] ${photo ? 'bg-soft' : `grid place-items-center ${field}`}`}>
       {photo ? (
         <img alt="" loading="lazy" {...uploadedImage(`/api/public/files/${photo}`, '(min-width: 1024px) 800px, 100vw')} width={800} height={240} className="h-full" onError={() => setFailed(true)} />
       ) : (
@@ -53,21 +53,21 @@ export function NewsSection({ items = [] }: { items?: NewsItem[] }) {
           </p>
         </div>
 
-        <ol className="git-log relative mt-4 grid grid-cols-[minmax(0,1fr)] gap-[22px] lg:col-start-2 lg:row-span-2 lg:row-start-1 lg:mt-0 lg:self-center">
+        <ol className="git-log swipe-row relative mt-4 grid grid-cols-[minmax(0,1fr)] gap-[22px] lg:col-start-2 lg:row-span-2 lg:row-start-1 lg:mt-0 lg:self-center">
           {items.map((item, index) => {
             const color = newsCategoryStyle(item.category)
             const lead = index === 0
             return (
-              <li key={item.slug} data-rv className="relative pl-10" style={delay(160 + index * 100)}>
-                <span aria-hidden className={`git-dot absolute left-0 top-[3px] h-5 w-5 rounded-full border-[3px] border-paper ${color.dot}`} />
-                <article className="group relative">
-                  <p className="flex flex-wrap items-center gap-x-2.5 gap-y-1 font-code text-[14px] font-bold">
+              <li key={item.slug} data-rv className="relative sm:pl-10" style={delay(160 + index * 100)}>
+                <span aria-hidden className={`git-dot absolute left-0 top-[3px] h-5 w-5 max-sm:hidden rounded-full border-[3px] border-paper ${color.dot}`} />
+                <article className="group relative max-sm:flex max-sm:h-full max-sm:flex-col max-sm:overflow-hidden max-sm:rounded-[20px] max-sm:bg-soft max-sm:pb-4">
+                  <p className="flex flex-wrap items-center gap-x-2.5 gap-y-1 font-code max-sm:px-4 max-sm:pt-3 text-[14px] font-bold">
                     {item.publishedAt && <span className="text-muted">{formatDate(item.publishedAt)}</span>}
                     <span className={color.label}>{item.category}</span>
                     {isFresh(item.publishedAt) && <span className="rounded-md bg-apc-gold px-2 py-px text-[13px] text-ink">mới</span>}
                   </p>
                   <h3
-                    className={`mt-0.5 font-display font-extrabold leading-[1.08] transition-colors group-hover:text-apc-red ${
+                    className={`mt-0.5 font-display font-extrabold leading-[1.08] transition-colors group-hover:text-apc-red max-sm:px-4 max-sm:!text-[22px] ${
                       lead ? 'text-[clamp(26px,2.7vw,40px)]' : 'text-[clamp(20px,1.9vw,26px)]'
                     }`}
                   >
@@ -75,12 +75,10 @@ export function NewsSection({ items = [] }: { items?: NewsItem[] }) {
                       {item.title}
                     </Link>
                   </h3>
-                  {lead && (
-                    <>
-                      <p className="mt-1 line-clamp-2 max-w-[70ch] text-muted">{item.summary}</p>
-                      <Cover item={item} field={color.dot} />
-                    </>
-                  )}
+                  <div className={`max-sm:contents ${lead ? '' : 'sm:hidden'}`}>
+                    <p className="mt-1 line-clamp-2 max-w-[70ch] text-muted max-sm:mx-4">{item.summary}</p>
+                    <Cover item={item} field={color.dot} />
+                  </div>
                 </article>
               </li>
             )
