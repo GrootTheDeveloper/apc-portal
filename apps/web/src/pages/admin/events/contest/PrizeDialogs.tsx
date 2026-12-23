@@ -52,7 +52,7 @@ export function WinnersDialog({ eventId, prize, standings, onClose, onEdit, onDo
           {candidates.length === 0 ? (
             <p className="rounded-xl bg-soft px-3.5 py-3 font-bold">Bạn nào có điểm cũng đã có giải rồi.</p>
           ) : (
-            <ul className="grid max-h-[46vh] gap-[7px] overflow-y-auto">
+            <ul className="grid max-h-[46vh] max-sm:max-h-[calc(100dvh-300px)] gap-[7px] overflow-y-auto">
               {candidates.map((row) => {
                 const checked = picked.includes(row.id)
                 const blocked = !checked && full && prize.quantity > 1

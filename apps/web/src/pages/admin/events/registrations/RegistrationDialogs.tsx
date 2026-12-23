@@ -85,7 +85,7 @@ export function GroupMessageDialog({ event, left, onClose }: { event: AdminEvent
   const path = event.audience === 'PUBLIC' ? `/events/${event.slug}` : `/portal/events/${event.id}`
   const invite = inviteText(event, window.location.origin + path, !needsNoSeat(event))
   return (
-    <AdminModal small title="Chép tin cho nhóm" onClose={onClose}>
+    <AdminModal sheet title="Chép tin cho nhóm" onClose={onClose}>
       <div className="px-1 pb-4 sm:px-2">
         <CopyMessage text={left !== null && left > 0 ? `${invite}\nBuổi này còn ${left} chỗ nhé.` : invite} />
       </div>
@@ -111,7 +111,7 @@ export function EmailsDialog({ eventId, filters, onClose }: { eventId: string; f
   }
 
   return (
-    <AdminModal small title="Chép email để dán vào Bcc" onClose={onClose}>
+    <AdminModal sheet title="Chép email để dán vào Bcc" onClose={onClose}>
       <div className="px-1 pb-4 sm:px-2">
         <AsyncState loading={loading} error={error} empty={emails.length === 0} emptyText="Chưa có email nào trong danh sách này" onRetry={reload}>
           <div className="copy-message">

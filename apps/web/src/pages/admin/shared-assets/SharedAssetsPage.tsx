@@ -113,7 +113,7 @@ export function SharedAssetsPage() {
                           <Icon name={assetIcon(asset.name)} className="text-[22px]" />
                         </span>
                         <div className="min-w-0 leading-snug">
-                          <button type="button" className="inline-flex min-h-6 text-left text-[16px] font-extrabold underline decoration-[#9fb0c6] underline-offset-4 [overflow-wrap:anywhere] hover:text-apc-blue" onClick={() => setDialog({ mode: 'edit', asset })}>
+                          <button type="button" className="tap inline-flex min-h-6 text-left text-[16px] font-extrabold underline decoration-[#9fb0c6] underline-offset-4 [overflow-wrap:anywhere] hover:text-apc-blue" onClick={() => setDialog({ mode: 'edit', asset })}>
                             {asset.name}
                           </button>
                           {asset.purpose && <p className="text-[14.5px] text-muted [overflow-wrap:anywhere]">{asset.purpose}</p>}

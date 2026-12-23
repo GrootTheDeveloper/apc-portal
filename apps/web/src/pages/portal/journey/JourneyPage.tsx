@@ -5,6 +5,7 @@ import { AsyncState } from '../../../components/AsyncState'
 import { buttonClass } from '../../../components/buttonClass'
 import { DateBox } from '../../../components/DateBox'
 import { Icon } from '../../../components/Icon'
+import { MascotState } from '../../../components/MascotState'
 import { SubTabs } from '../../../components/SubTabs'
 import { YearSelect } from '../../../components/YearSelect'
 import { useApi } from '../../../hooks/useApi'
@@ -42,7 +43,16 @@ export function JourneyPage() {
         <SubTabs label="Hành trình" tabs={TABS} />
       </div>
       <AsyncState loading={loading} error={error} empty={!data} onRetry={reload}>
-        {data && (papers ? <CertificatesTab items={data.items} praises={data.praises} alumni={alumni} /> : alumni || data.items.some((item) => item.state !== 'HELD') ? <Attended key={year} data={data} year={year} alumni={alumni} /> : <NotStarted />)}
+        {data &&
+          (papers ? (
+            <CertificatesTab items={data.items} praises={data.praises} alumni={alumni} />
+          ) : alumni && data.items.length === 0 ? (
+            <MascotState kind="empty" title="Tụi mình chưa ghi buổi nào của bạn" text="Nếu bạn từng tham gia mà không thấy ở đây, bạn nhắn tụi mình nhé." />
+          ) : alumni || data.items.some((item) => item.state !== 'HELD') ? (
+            <Attended key={year} data={data} year={year} alumni={alumni} />
+          ) : (
+            <NotStarted />
+          ))}
       </AsyncState>
     </main>
   )
@@ -102,7 +112,7 @@ function Attended({ data, year, alumni }: { data: JourneyData; year: number; alu
         <div>
           <YearSelect options={journeyYears(data.items, year).map((option) => ({ year: option }))} />
         </div>
-        <GoalCard present={stats.present} year={year} />
+        <GoalCard present={stats.present} year={year} alumni={alumni} />
         {items.length > 0 ? <EventList items={items} alumni={alumni} /> : <NoEvents year={year} alumni={alumni} />}
       </div>
       <aside className="grid grid-cols-[minmax(0,1fr)] gap-4">
@@ -119,9 +129,9 @@ function Attended({ data, year, alumni }: { data: JourneyData; year: number; alu
   )
 }
 
-function GoalCard({ present, year }: { present: number; year: number }) {
+function GoalCard({ present, year, alumni }: { present: number; year: number; alumni: boolean }) {
   const goal = nextGoal(present)
-  const current = year === schoolYearOf(new Date())
+  const current = !alumni && year === schoolYearOf(new Date())
   return (
     <section className="flex items-center gap-4 rounded-[14px] bg-apc-gold-pale px-4 py-2.5">
       <div className="min-w-0 flex-1">

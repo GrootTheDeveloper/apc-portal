@@ -3,6 +3,7 @@ import { useEffect, useId, useRef, useState } from 'react'
 import { ApiError } from '../lib/api'
 import { DOCUMENT_ACCEPT, type FilePurpose, IMAGE_ACCEPT, rejectReason, uploadFile } from '../lib/upload'
 import { buttonClass } from './buttonClass'
+import { CropDialog, type CropOptions } from './CropDialog'
 import { Icon } from './Icon'
 
 // Upload một tệp lên POST /portal/files (D2). Server tự quyết định visibility và kiểm tra nội dung tệp;
@@ -24,9 +25,11 @@ type FileUploadProps = {
   onBusy?: (busy: boolean) => void
   /** chỉ là một nút bấm, trang tự hiện ảnh vừa chọn (ảnh đại diện) */
   compact?: boolean
+  /** ảnh bìa: cho người đăng chỉnh khung trước khi tải lên. Ảnh GIF thì bỏ qua bước này để còn chuyển động. */
+  crop?: CropOptions | undefined
 }
 
-export function FileUpload({ purpose, label = purpose === 'DOCUMENT' || purpose === 'EVENT_RULES' ? 'Thả tệp vào đây' : 'Thả ảnh vào đây', onUploaded, onBusy, disabled = false, compact = false }: FileUploadProps) {
+export function FileUpload({ purpose, label = purpose === 'DOCUMENT' || purpose === 'EVENT_RULES' ? 'Thả tệp vào đây' : 'Thả ảnh vào đây', onUploaded, onBusy, disabled = false, compact = false, crop }: FileUploadProps) {
   const isImage = purpose !== 'DOCUMENT' && purpose !== 'EVENT_RULES'
   const inputId = useId()
   const inputRef = useRef<HTMLInputElement>(null)
@@ -34,6 +37,8 @@ export function FileUpload({ purpose, label = purpose === 'DOCUMENT' || purpose 
   const [error, setError] = useState('')
   const [fileName, setFileName] = useState('')
   const [preview, setPreview] = useState('')
+  /** ảnh gốc đang chỉnh khung */
+  const [cropping, setCropping] = useState<File | null>(null)
 
   const accept = purpose === 'EVENT_RULES' ? 'application/pdf' : purpose === 'DOCUMENT' ? DOCUMENT_ACCEPT : IMAGE_ACCEPT
 
@@ -79,6 +84,8 @@ export function FileUpload({ purpose, label = purpose === 'DOCUMENT' || purpose 
 
     const reason = rejectReason(file, purpose)
     setError(reason)
+    // Đang chỉnh khung mà chọn nhầm tệp thì giữ ảnh cũ, hộp chỉnh khung tự báo lỗi.
+    if (reason && cropping) return
     setFileName(file.name)
     setPreview(!reason && file.type.startsWith('image/') ? URL.createObjectURL(file) : '')
     if (reason) {
@@ -86,18 +93,42 @@ export function FileUpload({ purpose, label = purpose === 'DOCUMENT' || purpose 
       return
     }
 
+    const croppable = !!crop && file.type !== 'image/gif'
+    setCropping(croppable ? file : null)
+    if (croppable) setStatus('idle')
+    else if (!(await send(file))) setStatus('error')
+  }
+
+  /** Tải lên, trả về có xong không. */
+  async function send(file: File) {
     setStatus('uploading')
+    setError('')
     onBusy?.(true)
     try {
       const id = await uploadFile(file, purpose)
       setStatus('done')
       onUploaded(id, file)
+      return true
     } catch (caught) {
-      setStatus('error')
       setError(caught instanceof ApiError ? caught.message : 'Tụi mình chưa tải được tệp này lên. Bạn thử lại giúp nhé.')
+      return false
     } finally {
       onBusy?.(false)
     }
+  }
+
+  /** Lỗi thì hộp chỉnh khung vẫn mở, khung đã chọn còn nguyên để thử lại. */
+  async function sendCropped(file: File) {
+    if (!(await send(file))) return setStatus('idle')
+    setFileName(file.name)
+    setPreview(URL.createObjectURL(file))
+    setCropping(null)
+  }
+
+  function cancelCrop() {
+    setCropping(null)
+    setPreview('')
+    setError('')
   }
 
   return (
@@ -123,7 +154,7 @@ export function FileUpload({ purpose, label = purpose === 'DOCUMENT' || purpose 
           </>
         ) : (
           <>
-            <Icon name={isImage ? 'add_photo_alternate' : 'upload_file'} className="text-[32px] text-apc-blue" />
+            <Icon name={purpose === 'RECEIPT' ? 'add_a_photo' : isImage ? 'add_photo_alternate' : 'upload_file'} className="text-[32px] text-apc-blue" />
             <span className="font-extrabold">{label}</span>
             <span className="text-[14px] text-muted">
               Bạn kéo vào, dán hoặc bấm để chọn. Nhận {purpose === 'EVENT_RULES' ? 'PDF' : purpose === 'DOCUMENT' ? 'ảnh, PDF, DOCX, XLSX, PPTX' : 'JPG, PNG, WebP, GIF'}, tối đa 20 MB.
@@ -133,7 +164,7 @@ export function FileUpload({ purpose, label = purpose === 'DOCUMENT' || purpose 
         <input ref={inputRef} id={inputId} type="file" accept={accept} className="sr-only" disabled={locked} onChange={handleChange} />
       </label>
 
-      {preview && !compact && <img src={preview} alt="Ảnh bạn vừa chọn" className="max-h-48 w-auto self-start rounded-xl object-contain" />}
+      {preview && !compact && !cropping && <img src={preview} alt="Ảnh bạn vừa chọn" className="max-h-48 w-auto self-start rounded-xl object-contain" />}
 
       <div aria-live="polite">
         {!compact && (uploading || status === 'done') && (
@@ -156,6 +187,10 @@ export function FileUpload({ purpose, label = purpose === 'DOCUMENT' || purpose 
           </p>
         )}
       </div>
+
+      {crop && cropping && (
+        <CropDialog file={cropping} src={preview} options={crop} pending={uploading} error={error} onPickAnother={() => inputRef.current?.click()} onUse={(file) => void sendCropped(file)} onClose={cancelCrop} />
+      )}
     </div>
   )
 }

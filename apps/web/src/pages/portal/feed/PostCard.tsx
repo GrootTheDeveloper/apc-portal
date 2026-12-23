@@ -120,7 +120,7 @@ function EventBlock({ event }: { event: SeatEvent }) {
   )
 }
 
-type Action = { title: string; description: string; confirmLabel: string; cancelLabel: string; danger?: boolean; commentId?: string; run: () => Promise<void> }
+type Action = { title: string; description: string; confirmLabel: string; confirmIcon: string; cancelLabel: string; danger?: boolean; commentId?: string; run: () => Promise<void> }
 
 /** `expanded`: xem riêng một bài, hiện đủ bình luận. */
 export function PostCard({ post, onChanged, expanded = false }: { post: FeedPost; onChanged: () => void; expanded?: boolean }) {
@@ -226,6 +226,7 @@ export function PostCard({ post, onChanged, expanded = false }: { post: FeedPost
     title: 'Bạn muốn ẩn bài này?',
     description: 'Mọi người sẽ không còn thấy bài này nữa, nhưng bạn có thể hiện lại bất cứ lúc nào.',
     confirmLabel: 'Ẩn bài',
+    confirmIcon: 'visibility_off',
     cancelLabel: 'Giữ lại bài',
     run: async () => {
       await change('hide')
@@ -236,6 +237,7 @@ export function PostCard({ post, onChanged, expanded = false }: { post: FeedPost
     title: 'Bạn muốn xóa bài này?',
     description: 'Bài và các bình luận sẽ biến khỏi Bảng tin của mọi người, bạn không tự hiện lại được. Nếu chỉ muốn cất tạm, bạn chọn Ẩn bài nhé.',
     confirmLabel: 'Xóa bài',
+    confirmIcon: 'delete',
     cancelLabel: 'Giữ lại bài',
     danger: true,
     run: async () => {
@@ -248,6 +250,7 @@ export function PostCard({ post, onChanged, expanded = false }: { post: FeedPost
     title: `Bạn muốn ẩn bình luận của ${shortName(comment.author.name)}?`,
     description: 'Mọi người sẽ không còn thấy bình luận này nữa, nhưng bạn có thể hiện lại bất cứ lúc nào.',
     confirmLabel: 'Ẩn bình luận',
+    confirmIcon: 'visibility_off',
     cancelLabel: 'Giữ lại bình luận',
     commentId: comment.id,
     run: async () => {
@@ -414,8 +417,8 @@ export function PostCard({ post, onChanged, expanded = false }: { post: FeedPost
         </div>
       )}
 
-      <div className="px-4 pb-3">
-        <div className="mt-2.5 grid grid-cols-3 border-[var(--line)] text-[15.5px] font-extrabold lg:border-y">
+      <div className="px-4 pb-2.5 lg:pb-3">
+        <div className="grid grid-cols-3 border-[var(--line)] text-[15.5px] font-extrabold lg:mt-2.5 lg:border-y">
           <button type="button" className="flex min-h-[46px] items-center justify-center gap-1.5 text-apc-red hover:bg-soft" aria-pressed={liked} aria-label={`Thích bài viết, ${likeCount} lượt thích`} onClick={toggleLike}>
             <Heart filled={liked} className="text-[21px]" />
             {likeCount}
@@ -478,6 +481,7 @@ export function PostCard({ post, onChanged, expanded = false }: { post: FeedPost
         title={action?.title ?? ''}
         description={action?.description ?? ''}
         confirmLabel={action?.confirmLabel ?? ''}
+        confirmIcon={action?.confirmIcon}
         cancelLabel={action?.cancelLabel ?? 'Quay lại'}
         danger={action?.danger ?? false}
         reason="none"

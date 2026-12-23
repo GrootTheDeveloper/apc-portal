@@ -165,6 +165,7 @@ describe('thư hẹn phỏng vấn', () => {
     expect(email?.subject).toBe('[APC] Mời bạn phỏng vấn')
     expect(email?.text).toContain('18:00 thứ Tư 06/03, Phòng <503>')
     expect(email?.text).toContain('cùng Minh Anh.')
+    expect(email?.text).toMatch(/Mã đơn của bạn: [^]*Thân mến,/)
     expect(email?.html).toContain('Phòng &#60;503&#62;')
     expect(email?.html).not.toContain('<img src=x')
     expect(email?.zalo).not.toContain('/recruitment/')

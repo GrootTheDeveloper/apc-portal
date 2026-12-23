@@ -10,7 +10,7 @@ export function CertificateSheet({ paper }: { paper: PaperData }) {
   const line = studentLine(paper)
   return (
     <div className="paper-frame print-sheet landscape">
-      <article className="paper">
+      <article className={`paper ${tenure ? 'tenure' : ''}`}>
         <div className="paper-stripes" aria-hidden>
           <span />
           <span />

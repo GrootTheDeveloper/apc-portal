@@ -140,7 +140,7 @@ export function AdminProjectListPage() {
       <h1 className="sr-only">Dự án</h1>
       <ListHead
         tabs={
-          <div className="flex">
+          <div className="flex max-sm:w-full">
             <SearchField label="Tìm dự án" value={q} onSearch={search} />
           </div>
         }
@@ -182,7 +182,7 @@ export function AdminProjectListPage() {
                 onToggle={(shown) => void toggle(project, shown)}
               />
               {/* Đường kẻ nằm sau dự án cuối cùng có ở trang chủ. */}
-              {sortable && project === home.at(-1) && <li className="project-cut">Trang chủ hiện 3 dự án đầu, kéo để đổi thứ tự</li>}
+              {sortable && project === home.at(-1) && <li className="project-cut [text-wrap:balance]">Trang chủ hiện 3 dự án đầu, kéo để đổi thứ tự</li>}
             </Fragment>
           ))}
         </ol>

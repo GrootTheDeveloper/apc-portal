@@ -9,23 +9,25 @@ import { useApi } from '../../../hooks/useApi'
 import { useToast } from '../../../hooks/useToast'
 import { api, ApiError, type Page } from '../../../lib/api'
 import { formatDate, formatDayMonth } from '../../../lib/format'
-import type { AdminRecruitmentRound, RecruitmentRound } from '../../recruitment/types'
+import type { AdminRecruitmentRound, AdminRoundRow } from '../../recruitment/types'
 import { copyableQuestions, questionsPayload } from './questions'
 
-type Stats = NonNullable<RecruitmentRound['importedStats']>
+type Stats = NonNullable<AdminRoundRow['importedStats']>
 
 /** Đợt cũ nhập tay theo báo cáo năm: chỉ xem số liệu, câu hỏi, và chép câu hỏi sang đợt đang làm. */
-export function OldRoundDialog({ round, stats, hasApplications, onClose }: { round: RecruitmentRound; stats: Stats; hasApplications: boolean; onClose: () => void }) {
+export function OldRoundDialog({ round, stats, hasApplications, onClose }: { round: AdminRoundRow; stats: Stats; hasApplications: boolean; onClose: () => void }) {
   const navigate = useNavigate()
   const toast = useToast()
   const [copying, setCopying] = useState(false)
   const [problem, setProblem] = useState('')
-  const open = useApi<Page<RecruitmentRound>>('/admin/recruitment?status=OPEN&pageSize=1')
-  const draft = useApi<Page<RecruitmentRound>>('/admin/recruitment?status=DRAFT&pageSize=1')
+  const open = useApi<Page<AdminRoundRow>>('/admin/recruitment?status=OPEN&pageSize=1')
+  const draft = useApi<Page<AdminRoundRow>>('/admin/recruitment?status=DRAFT&pageSize=1')
   const target = [...(open.data?.items ?? []), ...(draft.data?.items ?? [])].find(({ id }) => id !== round.id)
   const loading = open.loading || draft.loading
+  // Danh sách đợt không kèm câu hỏi.
+  const detail = useApi<AdminRecruitmentRound>(`/admin/recruitment/${round.id}`)
+  const questions = detail.data?.questions.filter((question) => !question.hidden) ?? []
   const failed = open.error ?? draft.error
-  const questions = round.questions.filter((question) => !question.hidden)
 
   async function copy() {
     if (!target || copying) return
@@ -105,9 +107,9 @@ export function OldRoundDialog({ round, stats, hasApplications, onClose }: { rou
             )}
           </>
         )}
-        {problem && (
+        {(problem || detail.error) && (
           <p role="alert" className="admin-note admin-note-red mt-3">
-            {problem}
+            {problem || 'Tụi mình chưa tải được câu hỏi của đợt này. Bạn đóng hộp rồi mở lại giúp nhé.'}
           </p>
         )}
       </div>

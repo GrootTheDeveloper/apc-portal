@@ -294,19 +294,22 @@ function MemberRecord({ detail, onReload }: { detail: MemberDetail; onReload: ()
   const moving = 'Tạm nghỉ hoặc rời'
   const password = action('Tài khoản', 'Cấp lại mật khẩu', 'key', 'password')
   const merge: RecordAction = { group: 'Hồ sơ', label: 'Gộp với người khác', icon: 'merge', to: `${base}/merge` }
+  const tenure = certificates.find(({ kind }) => kind === 'TENURE')
+  const paper: RecordAction[] = tenure ? [{ group: 'Hồ sơ', label: 'Tải giấy xác nhận', icon: 'download', to: `/certificates/${tenure.code}` }] : []
   const actions: Record<MemberStatus, RecordAction[]> = {
     ACTIVE: [
       ...(profile.accountStatus === 'INACTIVE' ? [] : [password]),
       { group: 'Tài khoản', label: 'Giao vai', icon: 'swap_horiz', to: `${base}/account/roles` },
-      action('Hồ sơ', 'Đánh dấu cần hỏi thăm', 'bookmark_add', 'follow-up'),
       merge,
+      ...paper,
+      action('Hồ sơ', 'Đánh dấu cần hỏi thăm', 'bookmark_add', 'follow-up'),
       action(moving, 'Chuyển tạm nghỉ', 'pause_circle', 'PAUSE'),
       action(moving, 'Ra trường', 'school', 'GRADUATE'),
       action(moving, 'Rời CLB', 'logout', 'LEAVE', true),
       action(moving, 'Xóa tư cách thành viên', 'person_off', 'EXPEL', true),
     ],
     PAUSED: [merge, action(moving, 'Tạm nghỉ thêm', 'pause_circle', 'EXTEND'), action(moving, 'Ra trường', 'school', 'GRADUATE'), action(moving, 'Rời CLB', 'logout', 'LEAVE', true)],
-    ALUMNI: [...(profile.accountStatus === 'INACTIVE' ? [] : [password]), merge],
+    ALUMNI: [...(profile.accountStatus === 'INACTIVE' ? [] : [password]), merge, ...paper],
     LEFT: [],
   }
   const StatusDialog = typeof dialog === 'string' && dialog in STATUS_DIALOGS ? STATUS_DIALOGS[dialog as keyof typeof STATUS_DIALOGS] : null

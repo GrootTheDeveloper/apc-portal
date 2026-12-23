@@ -21,7 +21,7 @@ type ConfirmDialogProps = {
   danger?: boolean
   /** hộp của khách: nút đỏ đặc là giữ nguyên, việc khó gỡ nằm dưới; điện thoại thì hộp trồi từ đáy màn */
   keep?: boolean
-  /** icon của nút xác nhận, chỉ dùng kèm `keep` */
+  /** icon của nút xác nhận */
   confirmIcon?: string
   /** lối ra thứ ba, vd "Bỏ đi" cạnh "Lưu nháp" */
   other?: { label: string; onClick: () => void } | undefined
@@ -193,7 +193,8 @@ export function ConfirmDialog(props: ConfirmDialogProps) {
             </Button>
           </div>
         ) : (
-          <div className="flex flex-wrap justify-end gap-2">
+          // Điện thoại: nút rộng hết hàng; phải xuống dòng thì nút chính nằm trên.
+          <div className={`flex flex-wrap justify-end gap-2 max-sm:[&>button]:grow ${reason === 'required' ? '' : 'max-sm:flex-wrap-reverse'}`}>
             {other && (
               <Button type="button" variant="text" onClick={other.onClick} disabled={pending}>
                 {other.label}
@@ -209,6 +210,7 @@ export function ConfirmDialog(props: ConfirmDialogProps) {
               variant={danger ? 'danger' : 'primary'}
               disabled={pending || !!error?.stale || (reason === 'required' && values.reason.trim().length === 0)}
             >
+              {confirmIcon && <Icon name={confirmIcon} className="text-[20px]" />}
               {pending ? 'Đang xử lý…' : confirmLabel}
             </Button>
           </div>

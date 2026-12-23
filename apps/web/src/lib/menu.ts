@@ -361,6 +361,14 @@ export const ADMIN_MENU: readonly MenuGroup[] = [
           },
         ],
       },
+      {
+        label: 'Thu chi',
+        title: 'Sổ thu chi',
+        icon: 'payments',
+        to: '/admin/ledger',
+        roles: BOARD,
+        page: () => import('../pages/admin/ledger/AdminLedgerPage').then((m) => ({ Component: m.AdminLedgerPage })),
+      },
     ],
   },
   {

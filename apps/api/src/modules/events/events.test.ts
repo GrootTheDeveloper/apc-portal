@@ -176,7 +176,7 @@ describe('GET /public/events', () => {
     await createEvent({ suffix: 'club', audience: 'CLUB' })
     await createEvent({ suffix: 'dept', audience: 'DEPARTMENT' })
 
-    const response = await app.inject({ method: 'GET', url: '/public/events' })
+    const response = await app.inject({ method: 'GET', url: '/public/events?pageSize=100' })
     expect(response.statusCode).toBe(200)
     const body = response.json()
 

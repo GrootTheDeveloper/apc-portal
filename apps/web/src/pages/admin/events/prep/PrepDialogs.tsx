@@ -9,11 +9,13 @@ import { FieldError } from '../../../../components/FieldError'
 import { FileUpload } from '../../../../components/FileUpload'
 import { inputClass, labelClass } from '../../../../components/formClass'
 import { Icon } from '../../../../components/Icon'
+import { MoneyInput } from '../../../../components/MoneyInput'
 import { ZaloButton } from '../../../../components/ZaloButton'
 import { useApi } from '../../../../hooks/useApi'
 import { useFormErrors } from '../../../../hooks/useFormErrors'
 import { api } from '../../../../lib/api'
 import { fromVnDatetimeInput, toVnDatetimeInput } from '../../../../lib/format'
+import { moneyInput, parseMoney } from '../../../../lib/money'
 import { shortName } from '../../plan/plan'
 import { Optional } from '../fields'
 import type { EventPaperKind, EventPaperStatus } from '../types'
@@ -334,6 +336,30 @@ export function LeadDialog({ id, prep, onClose, onDone }: DialogProps & { prep: 
       >
         <PersonSelect id={id} name="userId" label="Trưởng ban tổ chức" empty="Chọn một người" current={lead} value={userId} onChange={setUserId} errors={errors} />
         {lead && <p className="text-[14.5px] text-muted">{shortName(lead.fullName)} vẫn ở lại ban tổ chức sau khi đổi.</p>}
+      </DialogForm>
+    </AdminModal>
+  )
+}
+
+export function BudgetDialog({ id, prep, onClose, onDone }: DialogProps & { prep: Prep }) {
+  const errors = useFormErrors()
+  const [budget, setBudget] = useState(prep.budget === null ? '' : moneyInput(String(prep.budget)))
+  return (
+    <AdminModal small title="Dự trù chi" onClose={onClose}>
+      <DialogForm
+        errors={errors}
+        save={async () => {
+          await api(`/admin/events/${id}/wrap-up`, { method: 'PATCH', body: { budget: parseMoney(budget), knownBudget: prep.budget } })
+          onDone('Đã lưu dự trù')
+        }}
+        label="Lưu"
+      >
+        <label className={labelClass}>
+          Buổi này dự kiến chi bao nhiêu
+          <MoneyInput name="budget" value={budget} onChange={setBudget} placeholder="Ví dụ: 2.600.000" aria-invalid={!!errors.fields.budget} />
+          <FieldError messages={errors.fields.budget} />
+        </label>
+        <p className="text-[14.5px] text-muted">Khi quyết toán, Ban Chủ nhiệm sẽ so số này với chi thực tế. Nếu chưa có con số thì bạn cứ để trống nhé.</p>
       </DialogForm>
     </AdminModal>
   )

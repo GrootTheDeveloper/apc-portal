@@ -50,7 +50,7 @@ export function ProjectEditor({ project: initial }: { project?: AdminProjectDeta
   const unnamed = written.some((row) => !row.title.trim())
   const value: ProjectValues = { ...values, features: written.map(({ title, text }) => ({ title: title.trim(), text: text.trim() })) }
 
-  const save = useAutoSave(
+  const autoSave = useAutoSave(
     value,
     async (next) => {
       const { current: known } = current
@@ -62,6 +62,8 @@ export function ProjectEditor({ project: initial }: { project?: AdminProjectDeta
     },
     values.title.trim() !== '' && !unnamed,
   )
+  // Mở dự án ra là biết bản này lưu lúc nào, chưa cần sửa gì.
+  const save = { ...autoSave, savedAt: autoSave.savedAt ?? (initial ? new Date(initial.updatedAt) : null) }
   const fields = fieldErrors(save.error)
 
   async function act(action: 'publish' | 'unpublish') {
@@ -229,6 +231,7 @@ export function ProjectEditor({ project: initial }: { project?: AdminProjectDeta
                 key={image ? 'change' : 'first'}
                 purpose="CONTENT_IMAGE"
                 disabled={locked}
+                crop={{ card: { label: 'Trên thẻ dự án', title: values.title || 'Dự án chưa đặt tên', note: STAGES[values.stage].label }, link: { title: values.title || 'Dự án chưa đặt tên', note: values.summary } }}
                 onUploaded={(thumbnailUrl) => {
                   update({ thumbnailUrl })
                   setChangingImage(false)

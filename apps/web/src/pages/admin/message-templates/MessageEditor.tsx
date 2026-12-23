@@ -80,7 +80,7 @@ export function MessageEditor({ item, draft, dirty, onChange, onSaved, onDiscard
   }
 
   return (
-    <section className="admin-panel min-w-0 self-start p-4">
+    <section className="admin-panel min-w-0 self-start !rounded-[14px] p-4">
       <form {...errors.form} noValidate onSubmit={save} className="grid gap-4">
         <div className="flex flex-wrap items-center justify-end gap-2">
           <h2 className="mr-auto font-display text-[24px] font-bold leading-tight">{item.label}</h2>

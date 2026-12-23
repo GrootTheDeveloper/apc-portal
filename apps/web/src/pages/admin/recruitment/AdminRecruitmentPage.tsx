@@ -10,7 +10,7 @@ import { useAuth } from '../../../hooks/useAuth'
 import type { ApiOptions, Page } from '../../../lib/api'
 import { hasRole } from '../../../lib/auth'
 import { parseSchoolYear, schoolYearOf, yearLabel } from '../../../lib/clubYear'
-import type { ApplicationList, RecruitmentReminder, RecruitmentRound } from '../../recruitment/types'
+import type { AdminRoundRow, ApplicationList, RecruitmentReminder } from '../../recruitment/types'
 import { ReviewTab } from './applications/ReviewTab'
 import { InterviewsTab } from './InterviewsTab'
 import { roundDialogLink } from './questions'
@@ -28,7 +28,7 @@ export function AdminRecruitmentPage() {
   const { user } = useAuth()
   const [params] = useSearchParams()
   // Mỗi năm một hai đợt nên tải hết một lần, đổi năm hay đổi đợt không phải chờ.
-  const rounds = useApi<Page<RecruitmentRound> & { wholeRound: boolean }>('/admin/recruitment?pageSize=100')
+  const rounds = useApi<Page<AdminRoundRow> & { wholeRound: boolean }>('/admin/recruitment?pageSize=100')
   const wanted = params.get('roundId')
   const choice = chooseRound(rounds.data?.items ?? [], { roundId: wanted, year: params.has('year') ? parseSchoolYear(params.get('year')) : null })
   const { year, round } = choice

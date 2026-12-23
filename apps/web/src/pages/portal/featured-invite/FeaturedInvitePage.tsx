@@ -117,7 +117,7 @@ function Invite({ card, onAnswer }: { card: MyCard; onAnswer: (yes: boolean) => 
       {/* Hàng nút dính đáy trên điện thoại cao hai nút. */}
       <div className="mt-5 max-sm:pb-12">
         <StickyAction>
-          <div className="grid gap-1 sm:gap-2">
+          <div className="grid w-full gap-1 sm:gap-2">
             <Button type="button" className={`${KEY} sm:!shadow-[0_4px_0_#9A2A16]`} disabled={pending} onClick={() => void answer(level)}>
               <Icon name="check" className="text-[21px]" />
               {pending ? 'Đang gửi' : 'Đồng ý, hiện lên web'}

@@ -11,7 +11,7 @@ import { yearLabel } from '../../../lib/clubYear'
 import { formatDate, formatDayMonth } from '../../../lib/format'
 import { certificateGroups, type JourneyItem, type JourneyPaper, type JourneyPraise } from './journey'
 
-const quiet = 'shrink-0 !rounded-[10px] !shadow-[inset_0_0_0_1.5px_#8093AD]'
+const quiet = 'shrink-0 !rounded-[10px] !px-3.5 !text-[15.5px] !shadow-[inset_0_0_0_1.5px_#8093AD]'
 
 const DownloadLabel = () => (
   <>
@@ -79,7 +79,7 @@ function CommonPapers() {
     }
   }
 
-  const card = 'flex items-center gap-3.5 rounded-[14px] bg-soft px-3.5 py-2.5'
+  const card = 'flex items-center gap-3 rounded-[14px] bg-soft py-2.5 pl-3.5 pr-3'
   return (
     <>
       <div className="grid gap-2.5 md:grid-cols-2">
@@ -122,7 +122,7 @@ function YearGroup({ year, papers, waiting, preview }: GroupProps) {
   return (
     <section className={`mt-4 ${papers.length === 0 ? 'max-sm:hidden' : ''}`}>
       <div className="mb-2 flex items-center gap-3 max-sm:mb-0">
-        <h2 className="font-display text-[24px] font-bold leading-tight max-sm:text-[20px]">{yearLabel(year)}</h2>
+        <h2 className="font-display text-[27px] font-extrabold leading-tight max-sm:text-[21px] max-sm:font-bold">{yearLabel(year)}</h2>
         <span className="font-bold text-muted max-sm:hidden">{papers.length} giấy</span>
         <span aria-hidden className="h-0.5 flex-1 bg-ink max-sm:hidden" />
       </div>

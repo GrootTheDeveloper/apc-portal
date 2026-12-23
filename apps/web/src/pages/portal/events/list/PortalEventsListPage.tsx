@@ -155,19 +155,20 @@ function CalendarFile() {
   }
 
   return (
-    <section className="mt-1 flex flex-wrap items-center gap-x-4 gap-y-3 rounded-[14px] bg-apc-blue-pale px-4 py-3.5 lg:mt-4 lg:px-[18px]">
+    <section className="mt-1 flex items-center gap-3 rounded-[14px] bg-apc-blue-pale px-4 py-3.5 lg:mt-4 lg:gap-4 lg:px-[18px]">
       <Icon name="calendar_add_on" className="text-[30px] text-apc-blue lg:text-[34px]" />
-      <div className="min-w-0 flex-[1_1_200px]">
+      <div className="min-w-0 flex-1">
         <h2 className="font-display text-[19px] font-bold leading-tight">Thêm lịch APC vào điện thoại</h2>
-        <p>Bạn tải lịch các buổi sắp tới rồi mở bằng ứng dụng lịch. Khi có buổi mới hay đổi giờ, bạn tải lại là lịch cập nhật nhé.</p>
+        <p className="text-[15px] leading-snug lg:hidden">Khi có buổi mới hay đổi giờ, bạn tải lại là lịch cập nhật nhé.</p>
+        <p className="max-lg:hidden">Bạn tải lịch các buổi sắp tới rồi mở bằng ứng dụng lịch. Khi có buổi mới hay đổi giờ, bạn tải lại là lịch cập nhật nhé.</p>
         {error && (
           <p role="alert" className="mt-1 font-bold text-apc-red-deep">
             {error}
           </p>
         )}
       </div>
-      <Button type="button" variant="blue" disabled={pending} onClick={download} className="max-sm:w-full">
-        <Icon name="download" className="text-[20px]" />
+      <Button type="button" variant="blue" disabled={pending} onClick={download} className="shrink-0">
+        <Icon name="download" className="text-[20px] max-lg:hidden" />
         {pending ? (
           'Đang tải…'
         ) : (

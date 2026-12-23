@@ -161,7 +161,7 @@ export function AdminDocumentsListPage() {
             {groups.map((group) => (
               <section key={group.category}>
                 <h2 className="mb-1.5 font-display text-[19px] font-bold">
-                  {group.category} <span className="text-[15px] text-muted">{group.items.length}</span>
+                  {group.category} <span className="ml-1 text-[15px] text-muted">{group.items.length}</span>
                 </h2>
                 <ul className="flex flex-col gap-1.5">
                   {group.items.map((document) => (

@@ -251,7 +251,7 @@ export function CertificateBox({ to }: { to: string }) {
         <Icon name="workspace_premium" className="text-[24px]" />
         Bạn đã có mặt
       </p>
-      <h2 className="font-display text-[29px] font-extrabold leading-[1.1]">Giấy xác nhận của bạn đã sẵn sàng</h2>
+      <h2 className="text-balance font-display text-[29px] font-extrabold leading-[1.1]">Giấy xác nhận của bạn đã sẵn sàng</h2>
       <p className="mt-1.5 text-apc-blue-pale">Giấy do CLB cấp, bạn có thể in ra hoặc gửi cho khoa đều được.</p>
       <Link to={to} state={DOWNLOAD} className={buttonClass('light', `mt-3 w-full ${GOLD}`)}>
         <Icon name="download" />

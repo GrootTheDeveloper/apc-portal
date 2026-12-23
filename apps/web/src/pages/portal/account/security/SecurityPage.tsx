@@ -91,7 +91,7 @@ function PasswordCard({ onChanged }: { onChanged: () => void }) {
           />
           {newPassword && (
             <p className={`mt-2.5 flex items-center gap-2 font-extrabold ${length.enough ? 'text-apc-blue' : 'text-muted'}`}>
-              <Icon name={length.enough ? 'check_circle' : 'edit'} className="text-[22px]" />
+              <Icon name={length.enough ? 'check_circle' : 'edit'} className={`text-[22px] ${length.enough ? "[font-variation-settings:'FILL'_1]" : ''}`} />
               {length.text}
             </p>
           )}

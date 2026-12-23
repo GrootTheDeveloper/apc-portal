@@ -9,6 +9,7 @@ import { Button } from '../../../components/Button'
 import { pillClass } from '../../../components/buttonClass'
 import { ConfirmDialog } from '../../../components/ConfirmDialog'
 import { CopyMessage } from '../../../components/CopyMessage'
+import { CropDialog, type CropOptions } from '../../../components/CropDialog'
 import { DeniedState } from '../../../components/DeniedState'
 import { FieldError } from '../../../components/FieldError'
 import { FileUpload } from '../../../components/FileUpload'
@@ -36,6 +37,28 @@ const PEOPLE = ['Hồ Gia Long', 'Đinh Ngọc Vy', 'Nguyễn Minh Anh']
 const wait = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms))
 const kept = Object.assign(new ApiError(0, 'network', ''), { keptData: true })
 const noop = () => {}
+
+const CAPTION = { title: 'Workshop Git cho người mới', note: 'Thứ Sáu 25/12, 19:00' }
+const CROPS: Record<string, { src: string; options: CropOptions }> = {
+  'Ảnh bìa buổi': { src: '/assets/home/photos/award.jpg', options: { card: { label: 'Trên thẻ sự kiện', ...CAPTION }, link: { title: CAPTION.title, note: 'Có 40 chỗ' } } },
+  'Ảnh nhỏ quá': { src: '/assets/mascot/lua_chao.webp', options: { card: { label: 'Trên thẻ bài viết', ...CAPTION }, link: CAPTION } },
+  'Ảnh nền trang chủ': { src: '/assets/home/photos/hero.jpg', options: { ratio: 16 / 9, card: { label: 'Trên máy tính' } } },
+}
+
+function Crops() {
+  const [name, setName] = useState('')
+  const picked = CROPS[name]
+  return (
+    <div className="flex flex-wrap gap-2">
+      {Object.keys(CROPS).map((key) => (
+        <Button key={key} variant="outline" onClick={() => setName(key)}>
+          {key}
+        </Button>
+      ))}
+      {picked && <CropDialog file={new File([], 'anh.jpg', { type: 'image/jpeg' })} src={picked.src} options={picked.options} pending={false} error="" onPickAnother={noop} onUse={() => setName('')} onClose={() => setName('')} />}
+    </div>
+  )
+}
 
 function Block({ title, children }: { title: string; children: ReactNode }) {
   return (
@@ -258,6 +281,9 @@ export function BlocksPage() {
         </Block>
         <Block title="Tải ảnh lên">
           <FileUpload purpose="CONTENT_IMAGE" onUploaded={noop} />
+        </Block>
+        <Block title="Chỉnh khung ảnh">
+          <Crops />
         </Block>
         <Block title="Một tài khoản, hai khu">
           <AreaSwitch current="admin" />

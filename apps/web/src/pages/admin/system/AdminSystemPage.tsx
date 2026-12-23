@@ -95,6 +95,7 @@ export function AdminSystemPage() {
         title="Đăng xuất cả CLB?"
         description={`${data?.onlineUsers ?? 0} bạn đang đăng nhập, kể cả bạn, sẽ bị đăng xuất khỏi mọi thiết bị và cần đăng nhập lại.`}
         confirmLabel={`Đăng xuất ${data?.onlineUsers ?? 0} bạn`}
+        confirmIcon="logout"
         onConfirm={async () => {
           await api('/admin/accounts/revoke-all-sessions', { method: 'POST' })
           // Phiên của chính mình vừa bị thu hồi: hỏi lại để web đưa về màn đăng nhập.
@@ -187,7 +188,7 @@ function Incident({ keepers, online, onRevoke }: { keepers: RoleHolder[]; online
       <p className="mb-3">Bạn cứ làm lần lượt từng bước dưới đây.</p>
       <ol>
         <Step number={1} title="Khóa tài khoản đáng ngờ" note="Bạn ấy bị đăng xuất ngay">
-          <Link to="/admin/accounts" className={buttonClass('outline')}>
+          <Link to="/admin/accounts" className={buttonClass('danger', '!bg-paper')}>
             <Icon name="lock" className="text-[20px]" />
             Chọn tài khoản
           </Link>

@@ -80,6 +80,7 @@ Trưởng dự án duyệt 22/12/2026. Các mục dưới đây chưa hoàn thà
 | Mẫu lời nhắn cho email và tin Zalo | `NTF-06`, `NTF-07` | Xong; đổi giờ sự kiện và nhắc trước ngày thi chưa có mẫu |
 | Kế hoạch năm, xem lại các năm học | `YEAR-02`, `YEAR-05` | Xong |
 | Nhập năm cũ, sang năm mới, bàn giao, đồ chung | `YEAR-05` đến `YEAR-07` | Xong |
+| Sổ thu chi, quyết toán sự kiện | `YEAR-08` | Xong |
 | Năm học, sơ kết, đánh giá | `YEAR-01`, `YEAR-03`, `YEAR-04` | Đã duyệt, chưa xong |
 | Vai trò đặc quyền quá hạn chưa có người nhận thì chưa tắt | `ADM-08`, `RP-03` | Đã duyệt, chưa xong |
 | Tự ẩn danh đơn quá 12 tháng mỗi đêm | `DATA-05`, `RP-20` | Đã duyệt, chưa xong |
@@ -106,7 +107,7 @@ Các hạng mục dời phạm vi theo [PRD](./01-prd.md) mục 13.1: thực thi
 - Tích hợp tài khoản UMT hoặc đăng nhập một lần.
 - Ứng dụng di động riêng.
 - Quản lý công việc ngoài phạm vi `BR-15`, quản lý source code hoặc thay thế UMTOJ.
-- Quản lý thu chi của câu lạc bộ.
+- Quản lý tài chính ngoài sổ thu chi (`YEAR-08`).
 - Tích hợp tên đối tác khi APC chưa cung cấp dữ liệu được phép công bố.
 
 ## 7. Quy tắc đưa chức năng vào triển khai

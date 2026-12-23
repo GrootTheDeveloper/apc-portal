@@ -173,6 +173,11 @@ export function FollowUps({ canRecord, self, q, departmentId, state, resetAction
             </button>
             <div className={`follow-table ${showDone ? '' : 'max-sm:hidden'}`}>
               <table className="admin-table">
+                {/* Hàng tên cột ẩn đi nên bề rộng đặt ở đây, để thẳng cột với bảng trên. */}
+                <colgroup className="max-lg:hidden">
+                  <col className="w-[31%]" />
+                  <col className="w-[31%]" />
+                </colgroup>
                 <thead className="sr-only">
                   <tr>
                     <th>Ai</th>

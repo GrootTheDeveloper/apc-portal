@@ -29,7 +29,7 @@ describe('kế hoạch theo tháng', () => {
   })
 
   it('xếp theo tháng, bỏ tháng trống và mốc đã bỏ, việc đã hủy xuống cuối', () => {
-    const outside = [{ id: 'hội', month: '2026-12' }] as OutsideEvent[]
+    const outside = [{ id: 'hội', month: '2026-12', event: { startAt: '2026-12-09T11:00:00Z' } }] as OutsideEvent[]
     const rows = groupByMonth({
       outside,
       programs: [
@@ -42,8 +42,21 @@ describe('kế hoạch theo tháng', () => {
       ],
     })
     expect(rows.map((row) => row.month)).toEqual(['2026-09', '2026-12', '2027-02'])
-    expect(rows[1]).toMatchObject({ planned: [{ id: 'training' }, { id: 'hủy' }], extra: [{ id: 'thêm' }], outside: [{ id: 'hội' }], markers: [] })
+    expect(rows[1]).toMatchObject({ planned: [{ id: 'training' }, { id: 'hủy' }], unplanned: [{ id: 'hội' }, { id: 'thêm' }], markers: [] })
     expect(rows[2]!.markers.map(({ id }) => id)).toEqual(['tết'])
+  })
+
+  it('buổi ngoài kế hoạch xếp theo ngày, chưa có buổi thì đứng sau', () => {
+    const event = (startAt: string) => ({ startAt }) as PlanProgram['event']
+    const [row] = groupByMonth({
+      outside: [{ id: 'ngày 17', month: '2026-12', event: event('2026-12-17T11:00:00Z') }] as OutsideEvent[],
+      programs: [
+        program('chưa có buổi', '2026-12', { inPlan: false }),
+        program('ngày 30', '2026-12', { inPlan: false, event: event('2026-12-30T11:00:00Z') }),
+        program('ngày 09', '2026-12', { inPlan: false, event: event('2026-12-09T11:00:00Z') }),
+      ],
+    })
+    expect(row!.unplanned.map(({ id }) => id)).toEqual(['ngày 09', 'ngày 17', 'ngày 30', 'chưa có buổi'])
   })
 
   it('tên gọi hai từ cuối; icon của mốc', () => {

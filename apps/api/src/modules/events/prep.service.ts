@@ -29,7 +29,7 @@ export async function lockEditableEvent(tx: Prisma.TransactionClient, id: string
   await tx.$queryRaw`SELECT id FROM events WHERE id = ${id} FOR UPDATE`
   const event = await tx.event.findUnique({
     where: { id },
-    select: { title: true, status: true, startAt: true, endAt: true, postponedAt: true, cancelledAt: true, partner: true, departmentId: true, handoverNote: true, updatedAt: true },
+    select: { title: true, status: true, startAt: true, endAt: true, postponedAt: true, cancelledAt: true, partner: true, departmentId: true, handoverNote: true, budget: true, updatedAt: true },
   })
   if (!event) throw notFound('Tụi mình không tìm thấy buổi này.')
   if (!isEditableStatus(event.status)) throw conflict(`Buổi này đã ${event.status === 'CANCELLED' ? 'hủy' : 'lưu trữ'} nên phần này không sửa được nữa.`)
@@ -97,6 +97,7 @@ export async function getPrep(request: FastifyRequest, id: string) {
       endAt: true,
       partner: true,
       clubRole: true,
+      budget: true,
       checkInOpenedAt: true,
       attendanceFinalizedAt: true,
       tasks: {
@@ -154,6 +155,7 @@ export async function getPrep(request: FastifyRequest, id: string) {
     endAt: event.endAt,
     hasPartner: event.partner !== null,
     clubRole: event.clubRole,
+    budget: event.budget,
     editable,
     tasks,
     organizers: event.organizers.map(({ user: person, ...row }) => ({ ...row, ...person })),

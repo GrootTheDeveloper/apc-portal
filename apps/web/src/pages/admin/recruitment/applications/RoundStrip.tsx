@@ -5,10 +5,10 @@ import { Icon } from '../../../../components/Icon'
 import { useToast } from '../../../../hooks/useToast'
 import { applyPath, shortDate, timeLeft } from '../../../../layouts/siteData'
 import { copyText } from '../../../../lib/zalo'
-import type { RecruitmentRound } from '../../../recruitment/types'
+import type { AdminRoundRow } from '../../../recruitment/types'
 import { roundDialogLink } from '../questions'
 
-function deadline({ status, opensAt, closesAt }: RecruitmentRound) {
+function deadline({ status, opensAt, closesAt }: AdminRoundRow) {
   if (status === 'DRAFT') return 'Đợt này còn là bản nháp, chưa nhận đơn'
   if (status !== 'OPEN') return `Đã đóng nhận đơn ngày ${shortDate(closesAt)}`
   if (new Date(opensAt) > new Date()) return `Nhận đơn từ ${shortDate(opensAt)} tới ${shortDate(closesAt)}`
@@ -16,7 +16,7 @@ function deadline({ status, opensAt, closesAt }: RecruitmentRound) {
 }
 
 /** Dải của đợt: hạn nhận đơn, đã nhận mấy bạn, link nộp đơn. Trưởng ban chỉ thấy số của ban mình, không kèm chỉ tiêu cả đợt. */
-export function RoundStrip({ round, accepted, wholeRound, canEdit }: { round: RecruitmentRound; accepted: number; wholeRound: boolean; canEdit: boolean }) {
+export function RoundStrip({ round, accepted, wholeRound, canEdit }: { round: AdminRoundRow; accepted: number; wholeRound: boolean; canEdit: boolean }) {
   const toast = useToast()
   const [params] = useSearchParams()
   const [manualLink, setManualLink] = useState<string | null>(null)

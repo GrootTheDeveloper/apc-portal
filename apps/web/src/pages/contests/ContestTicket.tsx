@@ -46,7 +46,7 @@ export function ContestTicket(props: Props) {
     window.scrollTo({ top: 0, behavior: 'instant' })
   }, [view])
 
-  if (ticket.status === 'CANCELLED') return <Cancelled ticket={ticket} />
+  if (ticket.status === 'CANCELLED') return <Cancelled ticket={ticket} contest={contest} />
   return (
     <div ref={screen} tabIndex={-1} className="outline-none">
       {view === 'done' ? (
@@ -312,7 +312,7 @@ function Edit({ ticket, contest, credentials, onChange, onBack }: Props & { onBa
   )
 }
 
-function Cancelled({ ticket: { event } }: { ticket: RegistrationLookupResult }) {
+function Cancelled({ ticket: { event }, contest }: Pick<Props, 'ticket' | 'contest'>) {
   const now = new Date()
   const open = event.status === 'PUBLISHED' && !event.postponedAt && new Date(event.endAt) > now && (!event.registrationClosesAt || new Date(event.registrationClosesAt) > now)
   return (
@@ -323,7 +323,7 @@ function Cancelled({ ticket: { event } }: { ticket: RegistrationLookupResult }) 
       height={420}
       imageClass="mb-3 h-[226px]"
       title="Bạn đã hủy đăng ký"
-      text={`Tên bạn không còn trong danh sách thi nữa.${open ? ` Nếu đổi ý, bạn vẫn có thể đăng ký lại${event.registrationClosesAt ? ` cho tới ${deadline(event.registrationClosesAt)}` : ''}.` : ' Hẹn gặp bạn ở cuộc thi sau nhé.'}`}
+      text={`Tên bạn không còn trong danh sách ${contest.qualifierStartAt ? 'sơ loại' : 'thi'} nữa.${open ? ` Nếu đổi ý, bạn vẫn có thể đăng ký lại${event.registrationClosesAt ? ` cho tới ${deadline(event.registrationClosesAt)}` : ''}.` : ' Hẹn gặp bạn ở cuộc thi sau nhé.'}`}
     >
       <Link to={open ? `/events/${event.slug}/register` : '/events'} className={buttonClass('primary', 'mt-5 w-full')}>
         {open ? 'Đăng ký lại' : 'Xem sự kiện khác'}

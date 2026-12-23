@@ -62,7 +62,7 @@ export function AdminYearsPage() {
       <AsyncState loading={loading} error={error} empty={data?.items.length === 0} emptyText="Chưa có năm học nào" onRetry={reload}>
         <AdminPanel>
           <div className="admin-scroll">
-            <table className="admin-table [&_td]:align-middle">
+            <table className="admin-table year-table [&_td]:align-middle">
               <thead>
                 <tr>
                   <th className="md:w-[165px]">Năm học</th>

@@ -45,6 +45,9 @@ export type RecruitmentRound = {
   updatedAt: string
 }
 
+/** Một dòng trong danh sách đợt ở quản trị: không kèm câu hỏi, lời giới thiệu và lịch phỏng vấn. */
+export type AdminRoundRow = Omit<RecruitmentRound, 'questions' | 'description' | 'audience' | 'requirements' | 'interviewMode' | 'interviewFrom' | 'interviewTo'>
+
 /** Đợt tuyển ở khu quản trị (`GET /admin/recruitment/:id`). */
 export type AdminRecruitmentRound = RecruitmentRound & {
   replyDueAt: string | null

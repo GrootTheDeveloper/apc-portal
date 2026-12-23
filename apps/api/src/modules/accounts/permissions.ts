@@ -74,6 +74,7 @@ export const PERMISSIONS: PermissionGroup[] = [
       row('year.rollover', 'Sang năm mới, thêm năm cũ', 'yes'),
       row('handover.update', 'Soạn và lên lịch bàn giao', 'yes'),
       row('shared_asset.update', 'Xem và sửa đồ dùng chung', 'yes'),
+      row('ledger.update', 'Xem và ghi sổ thu chi', 'yes'),
     ],
   },
   {

@@ -19,7 +19,7 @@ export type SiteContext = {
 /** Đợt tuyển và thông tin CLB mà khung trang công khai đã tải sẵn; trang bên trong dùng lại, không gọi lần nữa. */
 export const useSiteContext = () => useOutletContext<SiteContext>()
 
-export const applyPath = (round: RecruitmentRound) => `/recruitment/${round.slug}/apply`
+export const applyPath = (round: Pick<RecruitmentRound, 'slug'>) => `/recruitment/${round.slug}/apply`
 
 /** "còn 9 ngày", hoặc "hôm nay là hạn cuối" khi đợt đóng ngay trong ngày. */
 export function timeLeft(closesAt: string, now = new Date()): string {

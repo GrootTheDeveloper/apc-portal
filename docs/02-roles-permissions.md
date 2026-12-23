@@ -341,7 +341,7 @@ Trang Gương mặt có số Zalo và trạng thái đồng ý của từng ngư
 
 File xuất hết hạn được tác vụ nền xóa tự động theo `RP-17`, đơn ứng tuyển quá 12 tháng được ẩn danh tự động theo `RP-20`; cả hai không cần thao tác của người. `TECH_ADMIN` chỉ xem metadata giao nhận và lỗi kỹ thuật của email; nội dung nghiệp vụ và dữ liệu cá nhân người nhận chỉ hiển thị khi cần thiết để xử lý sự cố đã được ghi nhận. Ở thư chưa gửi được, `DEPARTMENT_MANAGER` chỉ thấy số điện thoại của khách, của ứng viên trong ban và của thành viên đã bật chia sẻ số Zalo.
 
-### 8.8. Năm học, đánh giá, bàn giao và đồ chung
+### 8.8. Năm học, đánh giá, bàn giao, đồ chung và sổ thu chi
 
 Trưởng dự án duyệt 22/12/2026 cho mọi dòng trong bảng này.
 
@@ -356,8 +356,9 @@ Trưởng dự án duyệt 22/12/2026 cho mọi dòng trong bảng này.
 | Lập và lên lịch bàn giao | - | - | ALL | - |
 | Xác nhận đã nhận vai, việc hoặc đồ được bàn giao cho mình | OWN | OWN | OWN | OWN |
 | Xem và sửa danh sách đồ chung | - | - | ALL | - |
+| Xem, ghi, sửa, bỏ khoản trong sổ thu chi; mở ảnh hóa đơn; tải sổ và bảng quyết toán | - | - | ALL | - |
 
-Bàn giao không vượt quy tắc cấp quyền: người lập bàn giao không tự giao vai trò cho mình (`RP-05`) và vai trò `TECH_ADMIN` vẫn cần `DUAL`. Danh sách đồ chung không lưu mật khẩu.
+Bàn giao không vượt quy tắc cấp quyền: người lập bàn giao không tự giao vai trò cho mình (`RP-05`) và vai trò `TECH_ADMIN` vẫn cần `DUAL`. Danh sách đồ chung không lưu mật khẩu. Dự trù chi của một sự kiện nằm ở phần Chuẩn bị nên theo quyền của sự kiện đó; quản lý ban không xem được sổ thu chi.
 
 ### 8.9. Cựu thành viên
 
@@ -447,7 +448,7 @@ sequenceDiagram
 | Nội dung | Công bố, gỡ, lưu trữ, lấy lại bài viết và dự án; đưa website lên và dùng lại bản trước |
 | Tài liệu | Tải lên, thay thế, phân quyền, lưu trữ và xóa vật lý |
 | Tổ chức | Thay đổi thông tin APC, cơ cấu Ban chuyên môn và nội dung nổi bật |
-| Năm học | Sửa kế hoạch, chốt đánh giá, nhập năm cũ, khép và mở lại năm, bàn giao, thay đổi đồ chung |
+| Năm học | Sửa kế hoạch, chốt đánh giá, nhập năm cũ, khép và mở lại năm, bàn giao, thay đổi đồ chung; ghi, sửa, bỏ, lấy lại khoản thu chi và tải sổ |
 | Email | Sửa lời mẫu, gửi lại email, đổi cấu hình nhà cung cấp và thay đổi trạng thái giao nhận thủ công |
 | Dữ liệu cá nhân | Tạo/xử lý yêu cầu, xuất, chỉnh sửa, ẩn danh, xóa và chạy retention |
 | Hệ thống | Đổi cấu hình, deploy, migration, backup, restore, rollback, incident và truy cập database production |
@@ -547,7 +548,7 @@ Khi cần ghi thay đổi trước/sau, audit log chỉ lưu tên trường và 
 | Tài liệu | `DOC-01` đến `DOC-09`, `FLOW-19` |
 | Phân quyền và audit | `ADM-01` đến `ADM-08`, `FLOW-20` và `FLOW-21` |
 | Thông tin tổ chức và website | `ORG-01` đến `ORG-07`, `FLOW-24` |
-| Năm học, đánh giá, bàn giao | `YEAR-01` đến `YEAR-07`, `FLOW-31`, `FLOW-32` |
+| Năm học, đánh giá, bàn giao, thu chi | `YEAR-01` đến `YEAR-08`, `FLOW-31`, `FLOW-32` |
 | Email giao dịch | `NTF-01` đến `NTF-07`, `FLOW-26` |
 | Dữ liệu cá nhân | `DATA-01` đến `DATA-10`, `FLOW-28` |
 | Vận hành | `SEC-01` đến `SEC-16`, `OPS-01` đến `OPS-11`, `FLOW-22`, `FLOW-23` và `FLOW-29` |

@@ -43,6 +43,7 @@ import { recruitmentRoutes } from './modules/recruitment/routes.js'
 import { searchRoutes } from './modules/search/routes.js'
 import { seoRoutes } from './modules/seo/routes.js'
 import { websiteRoutes } from './modules/website/routes.js'
+import { ledgerRoutes } from './modules/ledger/routes.js'
 import { sharedAssetRoutes } from './modules/shared-assets/routes.js'
 import { yearRoutes } from './modules/years/routes.js'
 import { systemRoutes } from './modules/system/routes.js'
@@ -126,6 +127,7 @@ export function buildApp(config: AppConfig, deps: AppDeps = {}) {
   app.register(yearRoutes({ storage }))
   app.register(handoverRoutes({ storage }))
   app.register(sharedAssetRoutes)
+  app.register(ledgerRoutes({ storage }))
   app.register(privacyRoutes({ storage }))
   app.register(cardRoutes(config))
   app.register(certificateRoutes(config))

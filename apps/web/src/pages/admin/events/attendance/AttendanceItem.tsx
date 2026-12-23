@@ -96,7 +96,7 @@ export function AttendanceItem({ row, disabled, waiting, note, selected, onSelec
         })}
       </div>
 
-      <div className="flex shrink-0 items-center md:hidden [&_.btn-square]:!w-11">
+      <div className="flex shrink-0 items-center md:hidden [&_.btn-square]:!w-11 [&_.btn-square>span]:rotate-90">
         {!waiting && (
           <button
             type="button"

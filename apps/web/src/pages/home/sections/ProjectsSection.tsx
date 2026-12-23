@@ -85,9 +85,7 @@ export function ProjectsSection({ items = [] }: { items?: HomeProject[] }) {
             </div>
             <div key={current.slug} className="fade-in mt-3.5 flex items-start justify-between gap-6 max-lg:items-end">
               <p className="line-clamp-3 max-w-[60ch] text-[clamp(16px,2.2vh,17px)] leading-normal text-paper/85">{current.summary}</p>
-              <span className="inline-flex shrink-0 items-center gap-2 font-extrabold text-apc-gold-soft underline underline-offset-4">
-                Xem dự án <span className="transition-transform group-hover:translate-x-1.5">→</span>
-              </span>
+              <span className="shrink-0 font-extrabold text-apc-gold-soft underline underline-offset-4">Xem dự án →</span>
             </div>
           </Link>
         </div>

@@ -192,6 +192,7 @@ async function clearOld() {
   ].map((row) => row.id)
   await db.consentRecord.deleteMany({ where: { subjectId: { in: [...subjects, ...people] } } })
 
+  await db.ledgerEntry.deleteMany({ where: { createdById: mine } })
   await db.certificate.deleteMany({ where: { OR: [{ registration: { event: events } }, { userId: mine }] } })
   await db.eventRegistration.deleteMany({ where: { event: events } })
   await db.event.deleteMany({ where: events })
@@ -1399,6 +1400,26 @@ async function seedAssets() {
   return assets
 }
 
+// ─── Sổ thu chi ──────────────────────────────────────────────────────────────
+
+/** Một buổi đã qua có dự trù, đủ khoản thu và chi; một khoản chi còn thiếu ảnh hóa đơn. */
+async function seedLedger() {
+  await db.event.update({ where: { id: e('chao-tan') }, data: { budget: 2_600_000 } })
+  const list: [days: number, kind: 'INCOME' | 'EXPENSE', amount: number, title: string, by: string, event: boolean, receipt?: string][] = [
+    [-72, 'EXPENSE', 500_000, 'Quà mini-game', 'thu.ha', true],
+    [-73, 'EXPENSE', 1_200_000, 'Nước và bánh', 'thu.ha', true, 'teamwork.jpg'],
+    [-76, 'EXPENSE', 850_000, 'In standee', 'nhat.quang', true, 'workshop.jpg'],
+    [-78, 'INCOME', 1_000_000, 'Quán cà phê Góc Sân đồng hành', 'board', true],
+    [-83, 'INCOME', 3_000_000, 'Khoa hỗ trợ', 'board', true],
+    [-87, 'INCOME', 2_000_000, 'Quỹ thành viên học kỳ 1', 'thu.ha', false],
+  ]
+  for (const [days, kind, amount, title, by, event, receipt] of list) {
+    const photo = receipt && (await readFile(path.resolve(import.meta.dirname, '../../../web/public/assets/home/photos', receipt)))
+    const receiptId = photo ? await storeFile(`hoa-don-${receipt}`, photo, 'image/jpeg', 'RECEIPT', u(by)) : null
+    await db.ledgerEntry.create({ data: { kind, amount, title, occurredOn: at(days, 0), eventId: event ? e('chao-tan') : null, receiptId, createdById: u(by) } })
+  }
+}
+
 // ─── Việc của ban, yêu cầu dữ liệu, chuông, thư, nhật ký ─────────────────────
 
 async function seedOperations() {
@@ -1479,6 +1500,7 @@ async function main() {
   const projects = await seedProjects()
   const documents = await seedDocuments(projects)
   await seedYears(roundId, projects, documents)
+  await seedLedger()
   await seedOperations()
   console.log(`Đã tạo dữ liệu mẫu: ${PEOPLE.length} người trong CLB, năm học ${YEAR}-${YEAR + 1}.`)
 }

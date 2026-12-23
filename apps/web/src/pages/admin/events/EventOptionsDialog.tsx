@@ -1,7 +1,8 @@
 import { type FormEvent, type ReactNode, useEffect, useState } from 'react'
 
-import { AdminModal, ModalCloseButton } from '../../../components/AdminModal'
+import { AdminModal, ModalCloseButton, ModalTitle } from '../../../components/AdminModal'
 import { Button } from '../../../components/Button'
+import type { CropOptions } from '../../../components/CropDialog'
 import { FieldError } from '../../../components/FieldError'
 import { FileUpload } from '../../../components/FileUpload'
 import { inputClass, labelClass } from '../../../components/formClass'
@@ -11,7 +12,7 @@ import { useUnsaved } from '../../../hooks/useUnsaved'
 import { eventPhoto } from '../../../lib/eventVisual'
 import { uploadedImage } from '../../../lib/image'
 import { fieldErrors } from '../../../lib/formErrors'
-import { formatDayMonth, formatTime } from '../../../lib/format'
+import { formatDayMonth, formatTime, formatWeekday } from '../../../lib/format'
 import { type EventFormValues, eventTimes, isContest, isoOf, needsNoSeat, type OptionGroup, optionGroupOf, paperDeadline, validateEventForm } from './eventForm'
 import { EventQuestionsDialog } from './EventQuestionsDialog'
 import { midSentence, sublineText } from './eventText'
@@ -160,8 +161,15 @@ function OptionsForm({ values: initial, departments, group = 'people', errors: g
   const times = eventTimes(values)
   const subline = times.startAt ? sublineText({ ...values, ...times, location: (values.format !== 'online' && values.location) || null, onlineUrl: null, isOnline: values.format !== 'onsite' }) : 'Chưa chọn ngày giờ'
 
+  const name = values.title || 'Buổi chưa đặt tên'
+  const crop: CropOptions = {
+    card: { label: 'Trên thẻ sự kiện', title: name, note: times.startAt ? `${formatWeekday(times.startAt)}, ${formatTime(times.startAt)}` : 'Chưa chọn ngày giờ' },
+    link: { title: name, note: values.capacity ? `Có ${values.capacity} chỗ` : undefined },
+  }
+
   return (
     <>
+      <ModalTitle note={values.title.trim() || undefined}>Thêm tùy chọn</ModalTitle>
       <form {...errors.form} noValidate onSubmit={submit}>
         <div className="grid items-start gap-5 px-1 pb-4 sm:px-2 lg:grid-cols-[minmax(0,1fr)_380px]">
           <div className="grid min-w-0 gap-2.5">
@@ -183,7 +191,7 @@ function OptionsForm({ values: initial, departments, group = 'people', errors: g
               'Ảnh bìa',
               <>
                 <img {...uploadedImage(eventPhoto(values.eventType, values.coverImageUrl || null), '480px')} alt="Ảnh bìa đang dùng" width={480} height={160} className="h-40 w-full rounded-[10px] object-cover" />
-                <FileUpload purpose="CONTENT_IMAGE" label={values.coverImageUrl ? 'Chọn ảnh khác' : 'Thả ảnh bìa vào đây'} onBusy={setUploading} onUploaded={(id) => set('coverImageUrl', `/api/public/files/${id}`)} />
+                <FileUpload purpose="CONTENT_IMAGE" label={values.coverImageUrl ? 'Chọn ảnh khác' : 'Thả ảnh bìa vào đây'} crop={crop} onBusy={setUploading} onUploaded={(id) => set('coverImageUrl', `/api/public/files/${id}`)} />
                 {values.coverImageUrl && (
                   <Button type="button" variant="text" className="justify-self-start" onClick={() => set('coverImageUrl', '')}>
                     Dùng lại bìa {values.eventType}

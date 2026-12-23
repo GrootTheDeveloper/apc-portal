@@ -187,6 +187,7 @@ export function PostEditor({ post: initial }: { post?: AdminPostDetail }) {
               <FileUpload
                 key={cover ? 'change' : 'first'}
                 purpose="CONTENT_IMAGE"
+                crop={{ card: { label: 'Trên thẻ bài viết', title: values.title || 'Bài chưa đặt tên', note: values.category }, link: { title: values.title || 'Bài chưa đặt tên', note: values.summary } }}
                 onUploaded={(thumbnailUrl) => {
                   update({ thumbnailUrl })
                   setChangingCover(false)

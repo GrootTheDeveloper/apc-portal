@@ -119,7 +119,7 @@ function DocumentRow({ document }: { document: DocumentItem }) {
         {version && version.scanStatus !== 'CLEAN' && <p className="text-[14.5px] font-bold text-[#6b4700]">Tệp đang được quét, bạn đợi một chút nhé.</p>}
       </div>
       {link ? (
-        <a className={SQUARE} href={link} target="_blank" rel="noopener noreferrer" aria-label={`Mở liên kết ${document.title}`} title="Mở liên kết">
+        <a className={`${SQUARE} sm:mr-14`} href={link} target="_blank" rel="noopener noreferrer" aria-label={`Mở liên kết ${document.title}`} title="Mở liên kết">
           <Icon name="open_in_new" className="text-[22px]" />
         </a>
       ) : (

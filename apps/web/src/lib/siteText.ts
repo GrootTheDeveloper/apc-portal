@@ -64,7 +64,7 @@ export const SITE_TEXT: Record<SitePageKey, Record<string, string>> = {
     'events.mark': 'ở APC',
     'judge.title': 'Thử chấm',
     'judge.mark': 'một bài.',
-    'judge.text': 'Bạn thử đoán kết quả của đoạn code này trước nhé. Sau đó, bạn có thể ghé UMTOJ để giải bài thật trên hệ thống chấm tự động mà APC làm riêng cho sinh viên UMT.',
+    'judge.text': 'Bạn thử đoán kết quả của đoạn code bên cạnh trước nhé. Sau đó, bạn có thể ghé UMTOJ để giải bài thật trên hệ thống chấm tự động mà APC làm riêng cho sinh viên UMT.',
     'projects.title': 'Sản phẩm thật,',
     'projects.mark': 'người dùng thật.',
     'projects.text': 'Dự án nào cũng bắt đầu từ ý tưởng của một bạn trong CLB. Hiện tại, UMTOJ đang chấm bài cho sinh viên UMT, còn APC Portal hỗ trợ từ khâu nộp đơn đến giấy xác nhận.',

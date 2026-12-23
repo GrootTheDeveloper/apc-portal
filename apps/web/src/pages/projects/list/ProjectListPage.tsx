@@ -28,7 +28,7 @@ function LeadProject({ item }: { item: ProjectItem }) {
   const isJudge = /umtoj/i.test(item.slug)
   return (
     <article className={LEAD}>
-      <div className={`grid h-[196px] place-items-end justify-center overflow-hidden bg-apc-gold md:h-auto ${image ? 'md:place-items-center md:bg-apc-blue-pale md:px-7' : ''}`}>
+      <div className={`grid h-[196px] place-items-end justify-center overflow-hidden bg-apc-gold md:h-auto ${image ? 'md:place-items-center md:justify-stretch md:bg-apc-blue-pale md:px-7' : ''}`}>
         <img alt="" src={`/assets/mascot/${mascot.file}.webp`} width={mascot.width} height={mascot.height} className={`h-[176px] w-auto md:h-[320px] ${image ? 'md:hidden' : ''}`} />
         {image && (
           <img alt={`Ảnh màn hình ${item.title}`} width={1500} height={745} {...uploadedImage(image, '(min-width: 768px) 700px, 1px')} className="aspect-[1500/745] w-full rounded-xl object-cover object-top max-md:hidden" />

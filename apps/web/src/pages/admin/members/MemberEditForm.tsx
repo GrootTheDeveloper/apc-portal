@@ -10,6 +10,7 @@ import { useFormErrors } from '../../../hooks/useFormErrors'
 import { useUnsaved } from '../../../hooks/useUnsaved'
 import { api, type Page } from '../../../lib/api'
 import { departmentLabel, shortName } from '../../portal/feed/text'
+import { phoneText } from '../../portal/members/types'
 import { DepartmentPills } from './DepartmentPills'
 import type { MemberDetail, MemberListItem } from './members.types'
 
@@ -43,7 +44,7 @@ export function MemberEditForm({ detail: { profile, organization }, departments,
     major: profile.major ?? '',
     className: profile.className ?? '',
     cohort: profile.cohort ?? '',
-    phoneNumber: profile.phoneNumber ?? '',
+    phoneNumber: phoneText(profile.phoneNumber ?? ''),
     email: profile.email ?? '',
     mentorId: profile.mentor?.id ?? '',
     departmentId: organization.department?.id ?? '',

@@ -167,9 +167,13 @@ export function YearsPage() {
   const years = useApi<{ items: PublicYear[] }>('/public/years')
   const [opened, setOpened] = useState<number[]>([])
   const items = years.data?.items ?? []
+  const isOpen = (item: PublicYear, index: number) => index < OPEN_BY_DEFAULT || opened.includes(item.year)
+  const last = items.length - 1
+  // Năm cuối nền xám thì kéo nền tới sát dải mời, không hở một khoảng trắng.
+  const softEnd = last >= 0 && (last % 2 === 1 || !isOpen(items[last]!, last))
 
   return (
-    <main>
+    <main className={softEnd ? '-mb-14' : ''}>
       <Seo title="APC qua các năm" description="Hành trình từ GDSC-UMT đến APC: mỗi năm ai điều hành, có những gì đáng nhớ." path="/about/years" imageUrl="/assets/home/00-apc-logo.png" />
       <section className="relative overflow-hidden bg-ink px-4 pb-6 pt-2 text-paper md:px-8 lg:pb-[70px]">
         <img alt="" src="/assets/mascot/manh_dam.webp" width={484} height={600} className="pointer-events-none absolute -right-10 -top-6 w-[230px] max-w-none lg:-right-[60px] lg:top-2 lg:w-[480px]" />
@@ -215,12 +219,13 @@ export function YearsPage() {
         onRetry={years.reload}
       >
         {items.map((item, index) =>
-          index < OPEN_BY_DEFAULT || opened.includes(item.year) ? (
+          isOpen(item, index) ? (
             <OpenYear key={item.year} item={item} index={index} focus={opened.at(-1) === item.year} />
           ) : (
             <ClosedYear key={item.year} item={item} onOpen={() => setOpened((list) => [...list, item.year])} />
           ),
         )}
+        {softEnd && <div aria-hidden className="h-14 bg-soft lg:h-20" />}
       </AsyncState>
     </main>
   )

@@ -86,7 +86,9 @@ export function useSiteSource(ownFrame: boolean) {
     if (!section) return
     const element = document.querySelector(`[data-site-section="${CSS.escape(section)}"]`)
     element?.setAttribute('data-on', label)
-    element?.firstElementChild?.scrollIntoView({ block: 'center', behavior: 'smooth' })
+    // Mục cao gần bằng khung thì canh mép trên, để thấy tên mục và phần đầu.
+    const target = element?.firstElementChild
+    target?.scrollIntoView({ block: target.clientHeight > window.innerHeight - 160 ? 'start' : 'center', behavior: 'smooth' })
     return () => element?.removeAttribute('data-on')
   }, [section, label])
 

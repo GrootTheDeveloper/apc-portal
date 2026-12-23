@@ -97,7 +97,7 @@ export function RecruitmentDetailContent({ round }: RoundProps) {
       <SiteSection page="join" name="hero">
         <section className="relative z-[1] bg-apc-red text-paper">
           <Shard className="right-[330px] top-[-34px] w-[480px] max-lg:-right-16 max-lg:top-0 max-lg:w-[330px]" />
-          <div className="relative mx-auto max-w-container-max px-4 pt-8 md:px-8 lg:pb-[66px] lg:pt-[46px]">
+          <div className="relative mx-auto flow-root max-w-container-max px-4 pt-8 md:px-8 lg:pb-[66px] lg:pt-[46px]">
             <div className="lg:max-w-[600px]">
               <Eyebrow className="text-apc-gold-pale">{round ? `đợt tuyển ${yearLabel(round.clubYear ?? schoolYearOf(round.opensAt))}` : 'gia nhập apc'}</Eyebrow>
               <h1 className={`${bandTitleClass} mt-2 text-[clamp(46px,6vw,76px)]`}>
@@ -122,14 +122,14 @@ export function RecruitmentDetailContent({ round }: RoundProps) {
               alt=""
               width={726}
               height={640}
-              className="pointer-events-none relative mx-auto -mb-6 mt-3 h-[230px] w-auto lg:absolute lg:-bottom-[52px] lg:right-[54px] lg:m-0 lg:h-[clamp(340px,33vw,430px)]"
+              className="pointer-events-none relative mx-auto -mb-4 mt-3 h-[230px] w-auto lg:absolute lg:-bottom-[52px] lg:right-[54px] lg:m-0 lg:h-[clamp(340px,33vw,430px)]"
             />
           </div>
         </section>
       </SiteSection>
 
       <SiteSection page="join" name="steps">
-        <Section className="pt-14 lg:pt-[92px]">
+        <Section className="pt-11 lg:pt-[92px]">
           <h2 className={headingClass}>
             Từ lúc nộp đơn <span className="text-apc-red">đến buổi đầu tiên</span>
           </h2>
@@ -154,7 +154,7 @@ export function RecruitmentDetailContent({ round }: RoundProps) {
         </Section>
       </SiteSection>
 
-      <Section className="pt-14 empty:hidden lg:pt-28">
+      <Section className="pt-10 empty:hidden lg:pt-28">
         <div className="grid gap-y-[88px] lg:grid-cols-[1.1fr_1fr] lg:items-end lg:gap-16">
           <SiteSection page="join" name="reasons">
             <div>
@@ -204,7 +204,7 @@ export function RecruitmentDetailContent({ round }: RoundProps) {
       </Section>
 
       <SiteSection page="join" name="departments">
-        <Section className="pt-14 lg:pt-[84px]">
+        <Section className="pt-10 lg:pt-[84px]">
           <h2 className={headingClass}>
             {t('departments.title')} <span className="text-apc-red">{t('departments.mark')}</span>
           </h2>
@@ -215,7 +215,7 @@ export function RecruitmentDetailContent({ round }: RoundProps) {
       </SiteSection>
 
       <SiteSection page="join" name="faq">
-        <Section className="pt-14 lg:pt-16">
+        <Section className="pt-10 lg:pt-16">
           <div className="grid gap-5 lg:grid-cols-[350px_minmax(0,1fr)] lg:gap-[52px]">
             <div>
               <h2 className={headingClass}>
@@ -242,7 +242,7 @@ export function RecruitmentDetailContent({ round }: RoundProps) {
       </SiteSection>
 
       <SiteSection page="join" name="apply">
-        <section className="relative mt-16 bg-apc-red text-paper lg:mt-[124px]">
+        <section className="relative mt-10 bg-apc-red text-paper lg:mt-[124px]">
           <Shard className="-right-8 -top-[60px] w-[560px] max-lg:-bottom-20 max-lg:-right-16 max-lg:top-auto max-lg:w-[330px]" />
           <div className="relative mx-auto max-w-container-max px-4 pb-[190px] pt-8 md:px-8 lg:pb-[54px] lg:pt-[50px]">
             <div className="lg:max-w-[640px]">

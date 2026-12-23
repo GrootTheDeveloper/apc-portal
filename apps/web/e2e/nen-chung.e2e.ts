@@ -191,6 +191,7 @@ test('Esc sau khi tải ảnh, nút Đóng và nút Lùi đều hỏi, không m�
   const options = board.getByRole('dialog', { name: 'Thêm tùy chọn' })
   await options.locator('summary', { hasText: 'Ảnh bìa' }).click()
   await options.locator('details', { hasText: 'Ảnh bìa' }).first().locator('input[type=file]').setInputFiles(COVER)
+  await board.getByRole('dialog', { name: 'Chỉnh khung ảnh bìa' }).getByRole('button', { name: 'Dùng khung này' }).click()
   await expect(options.getByText('Đã tải lên', { exact: false })).toBeVisible()
   await board.keyboard.press('Escape')
   await leaveDialog(board).getByRole('button', { name: 'Viết tiếp' }).click()

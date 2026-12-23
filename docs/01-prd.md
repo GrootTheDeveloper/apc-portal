@@ -258,7 +258,7 @@ Mức **Bắt buộc** là điều kiện của lần phát hành đầu (mục 
 | EVT-17 | Sau khi chốt, thành viên báo được là có đến mà bị ghi vắng; quản lý ban thấy lời báo, Ban Chủ nhiệm quyết định và sửa | Nên có |
 | EVT-18 | Người có mặt ở sự kiện công khai trả lời khảo sát ngắn, khách không cần tài khoản; câu trả lời ẩn danh, hệ thống chỉ ghi ai đã trả lời để không hỏi lại | Nên có |
 | EVT-19 | Giấy xác nhận tham gia do CLB cấp tự có sau khi chốt điểm danh, chỉ cho người có mặt, và có mã để kiểm tra công khai. Giấy cho khách theo công tắc của từng sự kiện, mặc định tắt. Giấy ghi rõ do CLB cấp, không phải văn bản của nhà trường | Nên có |
-| EVT-20 | Mỗi sự kiện có phần Chuẩn bị gồm việc cần làm, người lo, hạn, ban tổ chức và giấy tờ với trường; người được giao đánh dấu xong việc của mình | Nên có |
+| EVT-20 | Mỗi sự kiện có phần Chuẩn bị gồm việc cần làm, người lo, hạn, ban tổ chức, dự trù chi và giấy tờ với trường; người được giao đánh dấu xong việc của mình | Nên có |
 | EVT-21 | Hỗ trợ cuộc thi lập trình cỡ nhỏ, thi cá nhân, có sơ loại và chung kết: nhận đăng ký, giữ tài khoản máy chấm, nhập điểm từ tệp và xếp hạng theo điểm rồi thời gian. Chỉ Ban Chủ nhiệm công bố kết quả, cấp giấy thi và giấy giải; việc chấm bài nằm ở UMTOJ | Nên có |
 | EVT-22 | Trước giờ bắt đầu, thành viên báo bận kèm lý do chọn sẵn và lời nhắn nếu muốn, và rút lại được. Lý do không hỏi chuyện sức khỏe; trường hợp đó chọn Lý do khác. Người điểm danh sự kiện thấy lời báo; file xuất không có lý do và lời nhắn. Báo bận không tự thành Vắng có phép: người điểm danh quyết định, chưa đánh dấu thì khi chốt vẫn là Vắng mặt | Nên có |
 
@@ -346,6 +346,7 @@ Mức **Bắt buộc** là điều kiện của lần phát hành đầu (mục 
 | YEAR-05 | Ban Chủ nhiệm xem lại từng năm, nhập năm cũ từ tệp và khép năm; năm đã khép chỉ để xem, mở lại phải có lý do | Nên có |
 | YEAR-06 | Bàn giao nhiệm kỳ gồm vai trò, việc đang dở và đồ chung; mỗi mục hoàn tất khi người nhận xác nhận | Nên có |
 | YEAR-07 | Ban Chủ nhiệm giữ danh sách đồ và tài khoản dùng chung với người giữ, người dự phòng và ngày hết hạn; không lưu mật khẩu | Nên có |
+| YEAR-08 | Ban Chủ nhiệm ghi sổ thu chi theo năm học: mỗi khoản có loại, số tiền, ngày, sự kiện liên quan và ảnh hóa đơn; xem tổng, quyết toán từng sự kiện so với dự trù và tải về. Khoản chi thiếu ảnh được tô nổi; khoản đã bỏ không tính vào tổng nhưng vẫn lưu và có nhật ký. Tiền còn lại của năm trước tự chuyển sang năm sau. Năm đã khép thì sổ của năm đó chỉ để xem (`YEAR-05`) | Nên có |
 
 ## 8. Quy tắc nghiệp vụ
 
@@ -832,7 +833,7 @@ Quyết định thay đổi phạm vi ngày 01/10/2026. Lý do: các hạng mụ
 - Mạng xã hội nội bộ, chat hoặc news feed thời gian thực.
 - Ứng dụng mobile native.
 - Gamification, điểm thưởng hoặc bảng xếp hạng.
-- Quản lý tài chính câu lạc bộ.
+- Quản lý tài chính ngoài sổ thu chi ở `YEAR-08`: thu tiền trực tuyến, công nợ, nhiều quỹ, duyệt chi.
 - Quản lý công việc ngoài phạm vi ở `BR-15`: bảng Kanban, sprint, chấm công, phần trăm tiến độ hoặc source code.
 - Hệ thống chấm bài lập trình, cuộc thi quy mô lớn hoặc thi theo đội; cuộc thi cá nhân cỡ nhỏ thuộc `EVT-21`.
 - Tự động gửi thông báo qua Zalo, SMS hoặc push notification; Portal chỉ soạn sẵn tin để người dùng tự gửi (`NTF-07`).
@@ -853,7 +854,7 @@ Quyết định thay đổi phạm vi ngày 01/10/2026. Lý do: các hạng mụ
 | Tài liệu | `DOC-01` đến `DOC-09`, `BR-12`, `BR-13`, `BR-23` | `FLOW-19` | `AC-05` |
 | Phân quyền và audit | `ADM-01` đến `ADM-08`, `BR-16`, `BR-19`, `BR-21` | `FLOW-20`, `FLOW-21` | `AC-06`, `AC-10` |
 | Email giao dịch | `NTF-01` đến `NTF-07`, `BR-17` | `FLOW-26` | `AC-09` |
-| Năm học và bàn giao | `YEAR-01` đến `YEAR-07`, `BR-15`, `BR-22` | `FLOW-31`, `FLOW-32` | `AC-06`, `AC-10` |
+| Năm học và bàn giao | `YEAR-01` đến `YEAR-08`, `BR-15`, `BR-22` | `FLOW-31`, `FLOW-32` | `AC-06`, `AC-10` |
 | Dữ liệu cá nhân | `DATA-01` đến `DATA-10`, `BR-20` | `FLOW-28` | `AC-11` |
 | Vận hành | `PERF-01` đến `PERF-06`, `OPS-01` đến `OPS-11`, `SEC-14`, `SEC-15` | `FLOW-22`, `FLOW-23`, `FLOW-29` | `AC-07`, `AC-12` |
 | Trải nghiệm | `UX-01` đến `UX-06` | Áp dụng cho `FLOW-01` đến `FLOW-32` | Tất cả tiêu chí nghiệm thu liên quan |

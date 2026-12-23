@@ -1,6 +1,6 @@
 import { type KeyboardEvent, type ReactNode, useState } from 'react'
 
-import { AdminModal, ModalCloseButton } from '../../../components/AdminModal'
+import { AdminModal, ModalCloseButton, ModalTitle } from '../../../components/AdminModal'
 import { Button } from '../../../components/Button'
 import { FieldError } from '../../../components/FieldError'
 import { inputClass, labelClass } from '../../../components/formClass'
@@ -59,6 +59,7 @@ export function EventQuestionsDialog({ values, onSave, onClose }: Props) {
 
   return (
     <AdminModal title="Câu hỏi thêm khi giữ chỗ" onClose={onClose}>
+      <ModalTitle note={[values.title.trim() || 'Buổi chưa đặt tên', when].filter(Boolean).join(', ')}>Câu hỏi thêm khi giữ chỗ</ModalTitle>
       <form
         {...errors.form}
         noValidate
@@ -71,10 +72,6 @@ export function EventQuestionsDialog({ values, onSave, onClose }: Props) {
       >
         <div className="grid items-start gap-6 px-1 pb-4 sm:px-2 lg:grid-cols-[minmax(0,1fr)_400px]">
           <div className="grid min-w-0 gap-3">
-            <p className="text-muted">
-              {values.title || 'Buổi chưa đặt tên'}
-              {when && `, ${when}`}
-            </p>
             {errors.message && (
               <p role="alert" className="admin-note admin-note-red mb-0">
                 {errors.message}
@@ -96,7 +93,7 @@ export function EventQuestionsDialog({ values, onSave, onClose }: Props) {
               {(contest ? ['Họ tên, MSSV, khóa, khoa', 'Email sinh viên UMT và Zalo', 'Tài khoản UMTOJ'] : ['Họ tên, email và Zalo', 'Đang học ở đâu, thêm MSSV và lớp nếu là sinh viên UMT']).map((label, index) => (
                 <li key={label} className="flex min-h-12 flex-wrap items-center gap-x-3 rounded-[10px] bg-soft px-4 py-2">
                   <Icon name="lock" className="text-[20px] text-muted" />
-                  <b>{label}</b>
+                  <b className="max-w-[calc(100%-32px)]">{label}</b>
                   {contest && index === 2 && <span className="text-[14px] text-muted sm:ml-auto">Cuộc thi cần câu này nên không xóa được</span>}
                 </li>
               ))}

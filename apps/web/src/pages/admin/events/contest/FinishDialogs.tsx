@@ -43,7 +43,7 @@ export function PapersDialog({ eventId, results, onClose, onDone }: { eventId: s
   )
 
   return (
-    <AdminModal small title={issued > 0 ? 'Cấp lại giấy?' : `Cấp giấy cho ${total} bạn?`} onClose={onClose}>
+    <AdminModal sheet title={issued > 0 ? 'Cấp lại giấy?' : `Cấp giấy cho ${total} bạn?`} onClose={onClose}>
       <div className="px-1 pb-4 sm:px-2">
         {problem && (
           <p role="alert" className="admin-note admin-note-red">
@@ -101,7 +101,7 @@ export function PublishDialog({ event, results, onClose, onPick, onDone }: Publi
   }
 
   return (
-    <AdminModal small title={published ? 'Chép tin cho nhóm' : 'Báo kết quả?'} onClose={onClose}>
+    <AdminModal sheet title={published ? 'Chép tin cho nhóm' : 'Báo kết quả?'} onClose={onClose}>
       <div className="px-1 pb-4 sm:px-2">
         {problem && (
           <p role="alert" className="admin-note admin-note-red">

@@ -611,6 +611,7 @@ flowchart TB
     Admin --> Years
     Years --> Plan["Kế hoạch, sơ kết, đánh giá<br/>PAGE-MGT-YEAR-01 đến 03"]
     Years --> History["Các năm, sang năm, bàn giao<br/>PAGE-MGT-YEAR-04 đến 08"]
+    Years --> Ledger["Sổ thu chi<br/>PAGE-MGT-YEAR-09"]
 
     Admin --> Members
     Members --> MemberRecords["Hồ sơ và thêm thành viên<br/>PAGE-MGT-MEM-01 đến 03"]
@@ -660,6 +661,7 @@ Cây trên thể hiện quan hệ thông tin, không cấp quyền theo quan h�
 | `PAGE-MGT-YEAR-06` | Nhập năm cũ | `/admin/years/import` | `-` | `ALL` | `FLOW-32`, `YEAR-05` |
 | `PAGE-MGT-YEAR-07` | Sang năm mới | `/admin/years/rollover` | `-` | `ALL` | `FLOW-32`, `YEAR-05`, `BR-22` |
 | `PAGE-MGT-YEAR-08` | Bàn giao | `/admin/years/[startYear]/handover` | `-` | `ALL` | `FLOW-32`, `YEAR-06`, `RP-03` |
+| `PAGE-MGT-YEAR-09` | Sổ thu chi | `/admin/ledger` | `-` | `ALL` | `YEAR-08` |
 
 Năm và học kỳ đang xem nằm ở query `?year=` và `?term=`. `[startYear]` là năm bắt đầu của năm học, ví dụ `2026`. `PAGE-MGT-YEAR-08` mở từ `PAGE-MGT-YEAR-07`; đã sang năm mới thì mở từ `PAGE-MGT-YEAR-05` của năm đó. `TECH_ADMIN` không vào nhóm này; phần vai trò kỹ thuật của bàn giao đi qua `PAGE-MGT-MEM-07`.
 
@@ -709,7 +711,7 @@ Bảng này khớp `ADMIN_MENU` trong `apps/web/src/lib/menu.ts`. Mục ghi *(s�
 | --- | --- | --- | --- | --- |
 | Tổng quan | Hôm nay | Việc của ban | Việc toàn CLB | Việc kỹ thuật |
 | Tổng quan | Kế hoạch năm, Đánh giá | Có | Có | - |
-| Tổng quan | Các năm, Sơ kết | - | Có | - |
+| Tổng quan | Các năm, Sơ kết, Thu chi | - | Có | - |
 | Thành viên | Danh sách | Thành viên trong ban | Toàn bộ, import và export | - |
 | Thành viên | Tuyển | Hồ sơ trong ban | Đợt tuyển và toàn bộ hồ sơ | - |
 | Thành viên | Ban, Dữ liệu cá nhân | - | Có | - |
@@ -957,7 +959,7 @@ Mỗi mã từ `FLOW-01` đến `FLOW-32` xuất hiện đúng một dòng trong
 | `DOC-01` đến `DOC-09` | `PAGE-MEM-07`, `PAGE-MEM-08`, `PAGE-MGT-DOC-01` đến `PAGE-MGT-DOC-03`, `STATE-05` |
 | `ADM-01` đến `ADM-08` | Toàn bộ `PAGE-MGT-*`, `PAGE-MGT-AUD-01`, `PAGE-MGT-AUD-02`, route guard mục 11 |
 | `ORG-01` đến `ORG-07` | `PAGE-PUB-01`, `PAGE-PUB-02`, `PAGE-MGT-ORG-01` đến `PAGE-MGT-ORG-05`, `PAGE-MGT-WEB-01` đến `PAGE-MGT-WEB-04` |
-| `YEAR-01` đến `YEAR-07` | `PAGE-MGT-YEAR-01` đến `PAGE-MGT-YEAR-08`, `PAGE-MGT-MEM-11` |
+| `YEAR-01` đến `YEAR-08` | `PAGE-MGT-YEAR-01` đến `PAGE-MGT-YEAR-09`, `PAGE-MGT-MEM-11` |
 | `NTF-01` đến `NTF-07` | `PAGE-MGT-NTF-01` đến `PAGE-MGT-NTF-03`, `PAGE-OPS-08`, `STATE-13` |
 | `BR-01` đến `BR-23` | Route guard, quyền, trạng thái và hành động được mô tả trong mục 5 đến mục 13 |
 | `SEC-01` đến `SEC-16` | Auth layout, route guard, trang hệ thống, upload state và bề mặt vận hành |

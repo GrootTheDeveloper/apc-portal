@@ -131,7 +131,7 @@ export function ContestantsView({ event, onChanged }: { event: AdminEvent; onCha
                         <PersonAvatar name={item.fullName} src={item.avatarUrl} size={36} />
                         <div className="min-w-0">
                           <span className="flex flex-wrap items-center gap-x-2.5">
-                            <button type="button" className="min-h-6 text-left text-[16px] font-bold text-apc-blue [overflow-wrap:anywhere] hover:underline" onClick={() => setDialog({ kind: 'person', id: item.id })}>
+                            <button type="button" className="tap min-h-6 text-left text-[16px] font-bold text-apc-blue [overflow-wrap:anywhere] hover:underline" onClick={() => setDialog({ kind: 'person', id: item.id })}>
                               {item.fullName}
                             </button>
                             {item.notForPrize && <span className="admin-badge !text-ink">Khách</span>}

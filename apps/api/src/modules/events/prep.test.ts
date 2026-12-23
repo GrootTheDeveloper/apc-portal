@@ -442,6 +442,37 @@ describe('tổng kết', () => {
     expect((await db.event.findUniqueOrThrow({ where: { id: event.id } })).handoverNote).toBe('Mượn loa sớm.')
   })
 
+  it('ghi dự trù chi của buổi, xóa được, số sai thì 422; mỗi lần đổi có nhật ký kèm số cũ và mới', async () => {
+    const event = await makeEvent()
+    const save = (user: UserKey, budget: unknown, knownBudget: number | null = 2_600_000) => call(user, 'PATCH', `${event.id}/wrap-up`, { budget, knownBudget })
+    const budget = async () => ((await call('manager', 'GET', `${event.id}/prep`)).json() as { budget: number | null }).budget
+    expect(await budget()).toBeNull()
+    expect((await save('manager', 2_600_000, null)).statusCode).toBe(200)
+    // Gửi lại đúng số đã lưu thì không tính là đổi.
+    expect((await save('manager', 2_600_000, null)).statusCode).toBe(200)
+    expect(await budget()).toBe(2_600_000)
+    for (const wrong of [-1, 1.5, '2600000', 2_000_000_000]) expect((await save('manager', wrong)).statusCode).toBe(422)
+    expect((await save('member', 1)).statusCode).toBe(403)
+    expect(await budget()).toBe(2_600_000)
+    expect((await save('manager', null)).statusCode).toBe(200)
+    expect(await budget()).toBeNull()
+    const logs = await db.auditLog.findMany({ where: { action: 'event.budget', targetId: event.id }, orderBy: { createdAt: 'asc' }, select: { actorId: true, metadata: true } })
+    expect(logs).toEqual([
+      { actorId: users.manager.id, metadata: { before: { amount: null }, after: { amount: '2.600.000 đ' } } },
+      { actorId: users.manager.id, metadata: { before: { amount: '2.600.000 đ' }, after: { amount: null } } },
+    ])
+  })
+
+  it('dự trù người khác vừa sửa thì không bị ghi đè (409)', async () => {
+    const event = await makeEvent()
+    const save = (user: UserKey, body: Record<string, unknown>) => call(user, 'PATCH', `${event.id}/wrap-up`, body)
+    expect((await save('manager', { budget: 2_600_000, knownBudget: null })).statusCode).toBe(200)
+    expect((await save('board', { budget: 3_000_000, knownBudget: null })).statusCode).toBe(409)
+    // Không nói đang thấy số nào thì cũng không được đè.
+    expect((await save('board', { budget: 3_000_000 })).statusCode).toBe(409)
+    expect((await db.event.findUniqueOrThrow({ where: { id: event.id } })).budget).toBe(2_600_000)
+  })
+
   it('lời dặn và link lưu được sau khi buổi đã xong, không đổi dấu phiên bản; link lạ và buổi đã hủy thì từ chối', async () => {
     const event = await makeEvent({ startAt: from(-DAY), status: 'ENDED' })
     const save = (body: Record<string, unknown>) => call('manager', 'PATCH', `${event.id}/wrap-up`, body)

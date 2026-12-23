@@ -4,6 +4,7 @@ import { Link, useNavigate, useParams } from 'react-router-dom'
 import { AsyncState } from '../../../components/AsyncState'
 import { Button } from '../../../components/Button'
 import { buttonClass } from '../../../components/buttonClass'
+import type { CropOptions } from '../../../components/CropDialog'
 import { FieldError } from '../../../components/FieldError'
 import { FileUpload } from '../../../components/FileUpload'
 import { inputClass, labelClass } from '../../../components/formClass'
@@ -170,11 +171,11 @@ function Editor({ detail }: { detail: PageDetail }) {
               <div className="grid gap-4">
                 {fieldsShown(section.fields, section.key, read).map((field) => {
                   const key = `${section.key}.${field.key}`
-                  return <Field key={key} name={key} field={field} value={read(key)} fallback={defaults[key] ?? ''} errors={errors[`text.${key}`]} onChange={(value) => setTyped((current) => ({ ...current, [key]: value }))} />
+                  return <Field key={key} name={key} crop={page === 'home' ? HOME_CROP : undefined} field={field} value={read(key)} fallback={defaults[key] ?? ''} errors={errors[`text.${key}`]} onChange={(value) => setTyped((current) => ({ ...current, [key]: value }))} />
                 })}
               </div>
               {section.key === 'faq' && <AddQuestion fields={section.fields} read={read} onAdd={(key) => setTyped((current) => ({ ...current, [key]: 'Câu hỏi mới' }))} />}
-              <SectionHelp page={page} section={section.key} />
+              <SectionHelp page={page} section={section.key} boxed={section.fields.length === 0} />
             </>
           ) : (
             <p className="rounded-xl bg-soft px-4 py-3">Bạn bấm vào một mục trên trang hoặc ở cột bên trái để sửa chữ, đổi ảnh. Tụi mình tự lưu nháp, khách chỉ thấy khi bạn bấm Đưa lên web.</p>
@@ -238,7 +239,10 @@ function AddQuestion({ fields, read, onAdd }: { fields: SiteField[]; read: (key:
   )
 }
 
-function Field({ name, field, value, fallback, errors, onChange }: { name: string; field: SiteField; value: string; fallback: string; errors: string[] | undefined; onChange: (value: string) => void }) {
+/** Ảnh nền trang chủ phủ gần kín màn, và không phải ảnh hiện khi chia sẻ link. */
+const HOME_CROP: CropOptions = { ratio: 16 / 9, card: { label: 'Trên máy tính' } }
+
+function Field({ name, field, value, fallback, errors, crop, onChange }: { name: string; field: SiteField; crop: CropOptions | undefined; value: string; fallback: string; errors: string[] | undefined; onChange: (value: string) => void }) {
   const hint = FIELD_HINTS[name]
   if (field.kind === 'image') {
     return (
@@ -246,7 +250,7 @@ function Field({ name, field, value, fallback, errors, onChange }: { name: strin
         <p className="mb-1.5 font-extrabold">{field.label}</p>
         <img src={value.startsWith('/api/') ? `${value}?w=480` : value} alt="" className="mb-2 h-[150px] w-full rounded-xl bg-soft object-cover" />
         <div className="flex flex-wrap items-start gap-2">
-          <FileUpload purpose="CONTENT_IMAGE" compact label="Đổi ảnh" onUploaded={(id) => onChange(`/api/public/files/${id}`)} />
+          <FileUpload purpose="CONTENT_IMAGE" compact label="Đổi ảnh" crop={crop} onUploaded={(id) => onChange(`/api/public/files/${id}`)} />
           {value !== fallback && (
             <Button type="button" variant="text" onClick={() => onChange(fallback)}>
               Dùng lại ảnh gốc
@@ -276,16 +280,16 @@ function Field({ name, field, value, fallback, errors, onChange }: { name: strin
   )
 }
 
-/** Mục nào web tự lấy nội dung thì nói rõ lấy ở đâu, kèm nút mở đúng chỗ đó. */
-function SectionHelp({ page, section }: { page: SitePageKey; section: string }) {
+/** Mục nào web tự lấy nội dung thì nói rõ lấy ở đâu, kèm nút mở đúng chỗ đó. `boxed`: mục không có ô nào để sửa, lời này là nội dung chính. */
+function SectionHelp({ page, section, boxed }: { page: SitePageKey; section: string; boxed: boolean }) {
   const steps = page === 'join' && section === 'steps'
   const rounds = useApi<Page<RecruitmentRound>>(steps ? '/public/recruitment-rounds' : null)
   const { help, source } = SECTION_NOTES[page][section] ?? {}
   const text = steps ? stepsHelp(rounds.data?.items[0]?.clubYear) : help
   if (!text) return null
   return (
-    <div className="mt-4 grid gap-3.5">
-      <p className="rounded-xl bg-soft px-3.5 py-3 text-[15px]">{text}</p>
+    <div className={`grid gap-3.5 ${boxed ? '' : 'mt-3.5'}`}>
+      <p className={boxed ? 'rounded-xl bg-soft px-3.5 py-3' : 'text-[15px] text-muted'}>{text}</p>
       {source && (
         <Link to={source.to} className={buttonClass('outline', 'w-full')}>
           <Icon name="open_in_new" className="text-[20px]" />

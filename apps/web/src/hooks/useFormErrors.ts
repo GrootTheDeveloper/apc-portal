@@ -71,7 +71,8 @@ export function useFormErrors(live: Partial<Record<string, string>> = {}) {
     paths: error?.paths ?? {},
     form: {
       ref,
-      onInput: (event: FormEvent<HTMLFormElement>) => {
+      // Không dùng onInput: ô chọn phát `input` trước `change`, vẽ lại giữa hai lần đó là mất lựa chọn vừa bấm.
+      onChange: (event: FormEvent<HTMLFormElement>) => {
         const { name } = event.target as HTMLInputElement
         if (name) edited(name)
       },
