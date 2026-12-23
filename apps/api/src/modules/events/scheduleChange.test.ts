@@ -30,11 +30,14 @@ describe('lời kể lần đổi lịch', () => {
 
   it('buổi có phòng mà chỉ đổi link họp thì không nói là chuyển phòng', () => {
     const link = { ...nothing, link: true }
-    expect(changeWords({ ...event, onlineUrl: 'https://meet.example.com/x' }, link)).toEqual({
-      headline: 'Đổi link họp: Workshop Git',
-      news: 'Buổi này vẫn bắt đầu lúc 19:00 thứ Sáu 08/01, vẫn ở Phòng 502, link họp online đã đổi',
+    const online = { ...event, onlineUrl: 'https://meet.example.com/x' }
+    expect(changeWords(online, link)).toEqual({
+      headline: 'Link họp mới: Workshop Git',
+      news: 'Buổi này vẫn bắt đầu lúc 19:00 thứ Sáu 08/01, vẫn ở Phòng 502. Buổi này có link họp online mới',
     })
-    expect(changeWords(event, link).news).toContain('không còn họp online')
+    expect(changeWords(event, link).headline).toBe('Workshop Git không họp online nữa')
+    // Đổi cả giờ lẫn link thì nói đủ hai chuyện.
+    expect(changeWords(online, { ...time, link: true }).news).toBe('Buổi này sẽ bắt đầu trễ hơn 30 phút, vẫn ở Phòng 502. Buổi này có link họp online mới')
   })
 
   it('cuộc thi hai vòng: giờ của buổi là giờ chung kết, đổi sơ loại thì nói giờ sơ loại', () => {

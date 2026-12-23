@@ -962,7 +962,7 @@ describe('đổi giờ hoặc địa điểm', () => {
     await markSent()
     await patchReq('manager', url, { onlineUrl: 'https://meet.example.com/moi' })
     expect(await mails()).toHaveLength(4)
-    expect((await EMAIL_TEMPLATES.EVENT_RESCHEDULED(guest))?.subject).toBe(`[APC] Đổi link họp: ${event.title}`)
+    expect((await EMAIL_TEMPLATES.EVENT_RESCHEDULED(guest))?.subject).toBe(`[APC] Link họp mới: ${event.title}`)
 
     expect((await post('manager', `${url}/postpone`, {})).statusCode).toBe(200)
     expect(await EMAIL_TEMPLATES.EVENT_RESCHEDULED(guest)).toBeNull()

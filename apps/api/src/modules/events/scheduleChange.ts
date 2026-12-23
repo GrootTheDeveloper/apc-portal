@@ -58,7 +58,8 @@ export function changeWords(event: Schedule, change: ScheduleChange & { previous
   const newPlace = room ? `chuyển sang ${room}` : onlineUrl ? 'họp online ở link mới' : 'sẽ báo chỗ mới sau'
   const place = change.place ? ` và ${newPlace}` : room ? `, vẫn ở ${room}` : onlineUrl ? ', vẫn họp online' : ''
   const qualifier = !change.qualifier ? '' : qualifierStartAt && qualifierEndAt ? `Vòng sơ loại diễn ra ${timeRange(qualifierStartAt, qualifierEndAt)}` : 'Cuộc thi không còn vòng sơ loại'
-  const told = (headline: string, news: string) => ({ headline, news: qualifier ? `${news}. ${qualifier}` : news })
+  const link = !change.link ? '' : onlineUrl ? 'Buổi này có link họp online mới' : 'Buổi này không họp online nữa'
+  const told = (headline: string, news: string) => ({ headline, news: [news, qualifier, link].filter(Boolean).join('. ') })
 
   if (change.startAt && previousStartAt && vnDay(previousStartAt) === vnDay(startAt)) {
     const shift = startAt.getTime() - previousStartAt.getTime()
@@ -70,7 +71,7 @@ export function changeWords(event: Schedule, change: ScheduleChange & { previous
     return told(`Đổi giờ kết thúc: ${title} tới ${end}`, `${who} vẫn bắt đầu lúc ${start}, kết thúc lúc ${end}${place}`)
   }
   if (change.place) return told(room ? `Đổi địa điểm: ${title} sang ${room}` : `Đổi địa điểm: ${title}`, `${who} vẫn bắt đầu lúc ${start}, ${newPlace}`)
-  if (qualifier) return { headline: `Đổi giờ sơ loại: ${title}`, news: qualifier }
-  if (change.link) return { headline: `Đổi link họp: ${title}`, news: `${who} vẫn bắt đầu lúc ${start}${place}, ${onlineUrl ? 'link họp online đã đổi' : 'không còn họp online'}` }
+  if (qualifier) return { headline: `Đổi giờ sơ loại: ${title}`, news: [qualifier, link].filter(Boolean).join('. ') }
+  if (link) return told(onlineUrl ? `Link họp mới: ${title}` : `${title} không họp online nữa`, `${who} vẫn bắt đầu lúc ${start}${place}`)
   return { headline: `${title} vẫn diễn ra`, news: `${who} vẫn diễn ra như lịch cũ, lúc ${start}${room ? ` ở ${room}` : ''}` }
 }

@@ -1406,10 +1406,11 @@ async function mailRescheduled(tx: Prisma.TransactionClient, eventId: string, de
   const holders = await seatHolders(tx, eventId)
   const type = 'EVENT_RESCHEDULED' as const
   const refType = 'EVENT_REGISTRATION'
-  const waiting = await tx.notificationDelivery.findMany({
-    where: { type, refType, refId: { in: holders.map(({ registrationId }) => registrationId) }, status: { in: ['PENDING', 'RETRY'] } },
-    select: { refId: true },
-  })
+  // Khóa các dòng đang chờ để worker chừa lại tới khi lưu xong, không soạn thư theo lịch cũ ngay lúc này.
+  const waiting = await tx.$queryRaw<{ refId: string }[]>`
+    SELECT "refId" FROM notification_deliveries
+    WHERE type = ${type} AND "refType" = ${refType} AND "refId" = ANY(${holders.map(({ registrationId }) => registrationId)}) AND status IN ('PENDING', 'RETRY')
+    FOR UPDATE`
   const skip = new Set(waiting.map(({ refId }) => refId))
   await enqueueEmails(tx, holders.filter(({ registrationId }) => !skip.has(registrationId)).map(({ to, registrationId }) => ({ to, type, refType, refId: registrationId, departmentId: departmentId ?? undefined })))
 }

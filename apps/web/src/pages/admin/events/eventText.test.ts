@@ -72,6 +72,7 @@ it('tin báo nói đúng việc vừa đổi, đủ giờ và chỗ hiện tại
   expect(all({ qualifierStartAt: '2026-12-10T01:00:00Z', lastChange: { ...none, startAt: true } })[1]).toContain('Chung kết Workshop Git đổi sang')
   // Có phòng mà chỉ đổi link họp; cuộc thi chỉ đổi giờ sơ loại
   expect(all({ onlineUrl: 'https://a.test', lastChange: { ...none, link: true } })).toEqual(['Đã đổi link họp', 'Workshop Git thứ Sáu 25/12 lúc 19:00 có link họp mới nhé.', 'link họp mới'])
+  expect(all({ onlineUrl: 'https://a.test', lastChange: { ...none, startAt: true, link: true } })[1]).toBe('Workshop Git đổi sang 19:00 thứ Sáu 25/12, vẫn diễn ra ở Phòng 502 và online nhé. Buổi này cũng có link họp mới nhé.')
   expect(all({ qualifierStartAt: '2026-12-10T01:00:00Z', lastChange: { ...none, qualifier: true } })).toEqual(['Đã đổi giờ sơ loại', 'Sơ loại Workshop Git diễn ra lúc 08:00 thứ Năm 10/12 nhé.', 'giờ sơ loại mới'])
   expect(changeNews({ ...event, status: 'CANCELLED' })).toBe('là buổi này đã hủy')
 })

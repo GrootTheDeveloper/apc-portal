@@ -87,10 +87,12 @@ export function changeText(event: Changed) {
       ? `${name} đổi giờ kết thúc sang ${end}${change.place ? ` và${moved}` : ''}, vẫn bắt đầu lúc ${start}${change.place ? '' : where} nhé.`
       : change.place
         ? `${name} ${day} lúc ${formatTime(event.startAt)}${moved} nhé.`
-        : change.link && `${name} ${day} lúc ${formatTime(event.startAt)} ${event.onlineUrl ? 'có link họp mới' : 'không họp online nữa'} nhé.`
+        : ''
   const { qualifierStartAt } = event
   const qualifier = change.qualifier && (qualifierStartAt ? `Sơ loại ${event.title} diễn ra lúc ${formatTime(qualifierStartAt)} ${lowerFirst(formatWeekday(qualifierStartAt))} nhé.` : `${event.title} không còn vòng sơ loại nhé.`)
-  return [main, qualifier].filter(Boolean).join(' ') || `${name} vẫn diễn ra như lịch cũ, lúc ${start}${where} nhé.`
+  const linkNews = event.onlineUrl ? 'có link họp mới' : 'không họp online nữa'
+  const link = change.link && (main ? `Buổi này cũng ${linkNews} nhé.` : `${name} ${day} lúc ${formatTime(event.startAt)} ${linkNews} nhé.`)
+  return [main, qualifier, link].filter(Boolean).join(' ') || `${name} vẫn diễn ra như lịch cũ, lúc ${start}${where} nhé.`
 }
 
 export const postponeText = (title: string, startAt: string) =>

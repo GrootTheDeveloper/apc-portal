@@ -149,7 +149,8 @@ describe('GET /portal/me/home', () => {
   })
 
   it('sự kiện nội bộ của ban không lộ cho người ngoài ban', async () => {
-    const event = await newEvent('Họp ban', new Date(Date.now() + HOUR), { audience: 'DEPARTMENT' })
+    // Trang chỉ hiện ba buổi gần nhất, nên cho buổi này sắp bắt đầu để không bị buổi của tệp khác chen lên.
+    const event = await newEvent('Họp ban', new Date(Date.now() + 20_000), { audience: 'DEPARTMENT' })
     const has = async (key: Key) => (await home(key)).upcoming.some((row: { id: string }) => row.id === event.id)
     expect(await has('newbie')).toBe(true)
     expect(await has('other')).toBe(false)
