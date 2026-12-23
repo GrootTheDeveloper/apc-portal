@@ -109,6 +109,11 @@ describe('D6 protected exports', () => {
     expect(csv).toContain('Dòng một\nDòng hai')
   })
 
+  it('số Zalo mở bằng Excel vẫn là chữ, không mất số 0 đầu; số tiền vẫn là số', () => {
+    const csv = createCsv([{ zalo: '0900000180', mssv: '20260001', chi: 500000, diem: '0' }]).toString('utf8')
+    expect(csv.trim().split('\r\n')[1]).toBe('\t0900000180,20260001,500000,0')
+  })
+
   it('cho người được chỉ định tải CSV, có BOM, giữ tiếng Việt, chống công thức và ghi audit', async () => {
     const response = await create({
       kind: 'member',

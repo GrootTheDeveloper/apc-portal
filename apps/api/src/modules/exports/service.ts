@@ -88,13 +88,16 @@ export function neutralizeCsvFormula(value: string): string {
   return value.replace(/(^|[;\r\n])(?=[\s"]*[=+\-@]|[\t\r])/g, "$1'")
 }
 
+/** Excel đọc "0900000180" thành số rồi hiện 9E+08; có dấu tab đứng đầu thì ô đó là chữ. Nhập lại vào web thì phần trống tự bỏ. */
+const csvText = (value: string) => (/^0\d+$/.test(value) ? `\t${value}` : neutralizeCsvFormula(value))
+
 export function createCsv(rows: Record<string, unknown>[]) {
   const keys = [...new Set(rows.flatMap((row) => Object.keys(row)))]
   const columns = keys.map((key) => ({ key, header: neutralizeCsvFormula(key) }))
   // Chỉ chuỗi do người nhập mới cần chống công thức; số âm như -5 giữ nguyên là số.
   const normalizedRows = rows.map((row) =>
     Object.fromEntries(
-      Object.entries(row).map(([key, value]) => [key, typeof value === 'string' ? neutralizeCsvFormula(value) : toCsvValue(value)]),
+      Object.entries(row).map(([key, value]) => [key, typeof value === 'string' ? csvText(value) : toCsvValue(value)]),
     ),
   )
   // Khi không có dòng, file vẫn có BOM và không chứa nội dung dữ liệu.

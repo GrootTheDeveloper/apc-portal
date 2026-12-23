@@ -196,6 +196,9 @@ describe('tải danh sách', () => {
     await db.user.update({ where: { id: users.manager.id }, data: { studentId: `QL-${tag}`, className: 'SE24A' } })
     const full = await download({ departmentId })
     expect(full.text).toContain(HEADER.join(','))
+    // Tệp tải về nhập lại được ngay, kể cả số Zalo đã thêm dấu để Excel giữ số 0.
+    const again = await validate({ text: full.text })
+    expect(again.json().rows.filter((item: { phoneNumber: string }) => item.phoneNumber)).toContainEqual(expect.objectContaining({ phoneNumber: '0900000182' }))
     const audit = await db.auditLog.findFirstOrThrow({ where: { targetType: 'EXPORT_FILE', targetId: full.id, action: 'member.export' } })
     expect(audit).toMatchObject({ actorId: boardId, metadata: { kind: 'member', rowCount: await db.user.count({ where: { departmentId } }) } })
 
