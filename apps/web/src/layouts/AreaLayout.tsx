@@ -1,35 +1,63 @@
-import { type FormEvent, useEffect, useState } from 'react'
-import { generatePath, Link, matchPath, NavLink, Outlet, useLocation, useNavigate } from 'react-router-dom'
+import { type FormEvent, type RefObject, useEffect, useRef, useState } from 'react'
+import { generatePath, Link, matchPath, NavLink, Outlet, type Params, useLocation, useNavigate } from 'react-router-dom'
 
-import { recordTabClass } from '../components/buttonClass'
+import { AreaSwitch } from '../components/AreaSwitch'
 import { inputClass } from '../components/formClass'
 import { Icon } from '../components/Icon'
-import { TabCount } from '../components/Record'
+import { PersonAvatar } from '../components/PersonAvatar'
+import { revealActiveTab } from '../components/revealActiveTab'
 import { useApi } from '../hooks/useApi'
 import { useAuth } from '../hooks/useAuth'
+import { useMediaMatch } from '../hooks/useMediaMatch'
 import { hasAnyRole } from '../lib/auth'
-import { type MenuGroup, menuPages, type RailSection, TAB_ICONS, visibleMenu } from '../lib/menu'
+import { isUnder, type MenuGroup, type MenuItem, menuPages, visibleMenu } from '../lib/menu'
+import { AccountMenu } from './AccountMenu'
+import { type MyProfile, myTitle, useMyProfile } from './myProfile'
 
-const tabClass = ({ isActive }: { isActive: boolean }) =>
-  `inline-flex min-h-9 items-center gap-1.5 whitespace-nowrap rounded-md px-3 text-[15px] font-bold transition-colors ${
-    isActive ? 'bg-apc-blue-pale text-apc-blue-deep' : 'text-ink hover:bg-soft'
-  }`
-const iconButtonClass = 'grid h-10 w-10 shrink-0 place-items-center rounded-md text-muted hover:bg-soft hover:text-ink'
+const SEARCH_BUTTON = 'grid h-11 w-11 shrink-0 place-items-center rounded-[7px] max-lg:ml-auto lg:h-10 lg:w-10'
 
-/** Tìm nhanh ở mọi trang (nút kính lúp hoặc Ctrl K), mở danh sách `target` với từ khóa. */
-function QuickSearch({ target, hint, hidden }: { target: string; hint: string; hidden: boolean }) {
-  const navigate = useNavigate()
-  const [open, setOpen] = useState(false)
-
+/** Ctrl K ở bất cứ trang nào. Đang mở hộp thoại thì thôi, vì hộp che mất ô tìm. */
+function useSearchKey(open: () => void) {
+  const latest = useRef(open)
+  useEffect(() => {
+    latest.current = open
+  })
   useEffect(() => {
     function onKeyDown(event: KeyboardEvent) {
       if (!(event.ctrlKey || event.metaKey) || event.key.toLowerCase() !== 'k') return
       event.preventDefault()
-      setOpen(true)
+      if (!document.querySelector('dialog[open]')) latest.current()
     }
     window.addEventListener('keydown', onKeyDown)
     return () => window.removeEventListener('keydown', onKeyDown)
   }, [])
+}
+
+/** Kính lúp mở trang tìm toàn CLB; đang ở trang đó thì đưa con trỏ về ô tìm. */
+function SearchLink({ active }: { active: boolean }) {
+  const navigate = useNavigate()
+  function open() {
+    if (!active) return navigate('/admin/search')
+    const input = document.querySelector<HTMLInputElement>('#admin-search')
+    input?.focus()
+    input?.select()
+  }
+  useSearchKey(open)
+  return (
+    <button type="button" className={`${SEARCH_BUTTON} ${active ? 'bg-ink text-paper' : 'bg-soft text-ink hover:bg-apc-blue-pale'}`} aria-label="Tìm toàn CLB" aria-current={active ? 'page' : undefined} title="Tìm toàn CLB (Ctrl K)" onClick={open}>
+      <Icon name="search" />
+    </button>
+  )
+}
+
+/** Tài khoản chỉ có quyền kỹ thuật không xem được dữ liệu của CLB, nên kính lúp chỉ tìm tài khoản. */
+function QuickSearch() {
+  const target = '/admin/accounts'
+  const hint = 'Tìm tài khoản theo tên'
+  const navigate = useNavigate()
+  const [open, setOpen] = useState(false)
+  const button = useRef<HTMLButtonElement>(null)
+  useSearchKey(() => setOpen(true))
 
   function handleSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault()
@@ -38,37 +66,145 @@ function QuickSearch({ target, hint, hidden }: { target: string; hint: string; h
     if (q) navigate(`${target}?${new URLSearchParams({ q })}`)
   }
 
-  // Trang hồ sơ nhường hàng trên cùng cho tab của hồ sơ, chỉ còn mở bằng Ctrl K.
-  if (!open && hidden) return null
-  if (!open) {
-    return (
-      <button type="button" className="grid h-9 w-9 shrink-0 place-items-center rounded-full bg-soft text-ink hover:bg-apc-blue-pale" aria-label={hint} title={`${hint} (Ctrl K)`} onClick={() => setOpen(true)}>
+  return (
+    <>
+      <button
+        ref={button}
+        type="button"
+        className={`${SEARCH_BUTTON} bg-soft text-ink hover:bg-apc-blue-pale`}
+        aria-label={hint}
+        title={`${hint} (Ctrl K)`}
+        onClick={() => setOpen(true)}
+      >
         <Icon name="search" />
       </button>
-    )
-  }
-  return (
-    <form role="search" aria-label="Tìm nhanh" onSubmit={handleSubmit} className="w-[300px] min-w-0 shrink">
-      <input
-        autoFocus
-        name="q"
-        type="search"
-        aria-label={hint}
-        placeholder={hint}
-        maxLength={120}
-        className={inputClass}
-        onBlur={() => setOpen(false)}
-        onKeyDown={(event) => event.key === 'Escape' && setOpen(false)}
-      />
-    </form>
+      {/* Ô tìm phủ lên hàng đầu nên các tab không bị xô khi mở. */}
+      {open && (
+        <form role="search" aria-label="Tìm nhanh" onSubmit={handleSubmit} className="absolute inset-x-2 top-1.5 z-10 bg-paper lg:left-4 lg:right-auto lg:w-[320px]">
+          <input
+            autoFocus
+            name="q"
+            type="search"
+            aria-label={hint}
+            placeholder={hint}
+            maxLength={120}
+            className={inputClass}
+            onBlur={() => setOpen(false)}
+            onKeyDown={(event) => {
+              if (event.key !== 'Escape') return
+              setOpen(false)
+              button.current?.focus()
+            }}
+          />
+        </form>
+      )}
+    </>
   )
 }
 
-/** Số đếm trên tab khai báo trong menu; đổi trang thì đọc lại vì số có thể vừa đổi ở tab khác. */
-function MenuTabCount({ path, pick }: { path: string; pick: (record: Record<string, unknown>) => number }) {
-  const { data } = useApi<Record<string, unknown>>(path)
-  const value = data ? pick(data) : 0
-  return value > 0 ? <TabCount value={value} /> : null
+/** Các tab của một hồ sơ, khai báo trong menu. Tên tab và số đếm đọc từ API hồ sơ; đổi trang thì đọc lại vì số có thể vừa đổi ở tab khác. */
+function RecordTabs({ record, tabs, params, pathname }: { record: MenuItem; tabs: readonly MenuItem[]; params: Params; pathname: string }) {
+  const source = tabs.find((page) => page.count)?.count?.from
+  const { data, reload } = useApi<Record<string, unknown>>(source ? generatePath(source, params) : null)
+  const seen = useRef(pathname)
+  useEffect(() => {
+    if (seen.current === pathname) return
+    seen.current = pathname
+    reload()
+  })
+  return tabs.map((page) => {
+    const label = page.tabFor ? page.tabFor(data ?? {}) : page.tab
+    const count = data && page.count ? page.count.pick(data) : 0
+    if (!label) return null
+    return (
+      <NavLink key={page.to} to={generatePath(page.to, params)} end={page !== record}>
+        {page.icon && <Icon name={page.icon} className="text-[19px]" />}
+        <span>
+          {label}
+          {count > 0 && ` ${count}`}
+        </span>
+      </NavLink>
+    )
+  })
+}
+
+type PhoneMenuProps = { dialog: RefObject<HTMLDialogElement | null>; title: string; sections: MenuGroup[]; current: MenuGroup | undefined; profile: MyProfile | undefined; open: boolean; onClose: () => void }
+
+/** Menu trên điện thoại: phủ kín màn, mục đang mở xổ sẵn các trang con. Là <dialog> nên Esc đóng được và Tab không ra ngoài. */
+function PhoneMenu({ dialog, title, sections, current, profile, open, onClose }: PhoneMenuProps) {
+  const { user } = useAuth()
+  // Chỉ hỏi khi mở menu, để các trang khác không gọi thêm.
+  const today = useApi<{ tasks: { kind: string; count: number }[] }>(open ? '/admin/today' : null).data
+  const newApplications = today?.tasks.find((task) => task.kind === 'APPLICATIONS')?.count ?? 0
+  const { key } = useLocation()
+  const close = () => dialog.current?.close()
+  // Bấm Lùi thì trang phía sau đã đổi; xoay ngang thì thanh trái hiện ra. Cả hai lúc đó menu không được khóa trang nữa.
+  useEffect(() => dialog.current?.close(), [dialog, key])
+  useMediaMatch('(min-width: 1024px)', close)
+  const rowClass = 'flex min-h-[50px] w-full items-center gap-3 rounded-[11px] px-3 text-[16.5px] font-extrabold'
+  return (
+    <dialog ref={dialog} aria-label={`Menu ${title.toLowerCase()}`} className="area-drawer" onClose={onClose}>
+      <div className="mb-2.5 flex items-center gap-2.5">
+        <PersonAvatar name={user?.fullName ?? '?'} src={profile?.avatarUrl} />
+        <p className="min-w-0 flex-1 font-extrabold leading-snug">
+          <span className="block truncate">{user?.fullName}</span>
+          <span className="text-[14.5px] font-semibold text-apc-blue-pale">{myTitle(user, profile)}</span>
+        </p>
+        <button type="button" aria-label="Đóng menu" className="grid h-11 w-11 shrink-0 place-items-center rounded-[10px] bg-paper/15" onClick={close}>
+          <Icon name="close" />
+        </button>
+      </div>
+      <nav aria-label="Các mục quản trị">
+        {sections.map((section) => {
+          const content = (
+            <>
+              <Icon name={section.icon ?? 'chevron_right'} className="text-[24px]" />
+              <span className="flex-1">{section.label}</span>
+              {newApplications > 0 && section.items.some((item) => item.to === '/admin/recruitment') && (
+                <span>
+                  {newApplications}
+                  <span className="sr-only"> đơn mới</span>
+                </span>
+              )}
+            </>
+          )
+          if (section !== current || section.items.length === 1)
+            return (
+              <Link key={section.label} to={section.items[0]!.to} onClick={close} aria-current={section === current ? 'true' : undefined} className={`${rowClass} ${section === current ? 'bg-apc-gold text-ink' : ''}`}>
+                {content}
+              </Link>
+            )
+          return (
+            <details key={section.label} open className="group">
+              <summary className={`${rowClass} cursor-pointer list-none bg-apc-gold text-ink [&::-webkit-details-marker]:hidden`}>
+                {content}
+                <Icon name="expand_more" className="text-[24px] group-open:rotate-180" />
+              </summary>
+              <ul className="mb-1.5 mt-[3px]">
+                {section.items.map((item) => (
+                  <li key={item.to}>
+                    <NavLink
+                      to={item.to}
+                      end={section.items.some((other) => other !== item && isUnder(other.to, item.to))}
+                      onClick={close}
+                      className={({ isActive }) => `flex min-h-11 items-center rounded-[9px] pl-12 pr-3 text-[16px] ${isActive ? 'bg-apc-gold-soft font-extrabold text-ink' : 'font-bold'}`}
+                    >
+                      {item.label}
+                    </NavLink>
+                  </li>
+                ))}
+              </ul>
+            </details>
+          )
+        })}
+      </nav>
+      <Link to="/portal" onClick={close} className={`${rowClass} mt-3 bg-paper/15`}>
+        <Icon name="person" className="text-[24px]" />
+        Về trang của tôi
+        <Icon name="arrow_forward" className="ml-auto" />
+      </Link>
+    </dialog>
+  )
 }
 
 type AreaLayoutProps = {
@@ -77,144 +213,123 @@ type AreaLayoutProps = {
   /** đường dẫn gốc, ví dụ /admin */
   root: string
   menu: readonly MenuGroup[]
-  rail: readonly RailSection[]
 }
 
 /**
- * Khung của /admin (Sitemap mục 8, 10; portal có khung riêng ở PortalLayout), không có header và footer của trang web: thanh icon dọc theo
- * phân hệ; một hàng trên cùng gồm tìm nhanh, tab các mục của phân hệ và tài khoản; rồi tới thẳng nội dung. Không ghi tên
- * trang: mục đang mở đã sáng trên menu. Menu sửa trong src/lib/menu.ts. Quy tắc bố cục trang: DESIGN.md.
+ * Khung của /admin (Sitemap mục 8, 10; portal có khung riêng ở PortalLayout), không có header và footer của trang web: thanh trái
+ * theo nhóm; một hàng trên cùng gồm tìm nhanh, tab các trang của nhóm, nút chuyển khu và tài khoản; rồi tới thẳng nội dung.
+ * Dưới 1024px thanh trái thành menu phủ kín màn, hàng tab xuống dòng riêng. Menu sửa trong src/lib/menu.ts. Quy tắc bố
+ * cục trang: DESIGN.md.
  */
-export function AreaLayout({ title, root, menu, rail }: AreaLayoutProps) {
-  const { user, logout } = useAuth()
-  const { pathname } = useLocation()
-  const navigate = useNavigate()
+export function AreaLayout({ title, root, menu }: AreaLayoutProps) {
+  const { user } = useAuth()
+  const { pathname, search: query, state } = useLocation()
+  const profile = useMyProfile()
+  const drawer = useRef<HTMLDialogElement>(null)
   const [open, setOpen] = useState(false)
+  // Bộ lọc đang dùng của từng danh sách: từ hồ sơ bấm nút về thì còn nguyên.
+  const [filters, setFilters] = useState<Record<string, { search: string; state: unknown }>>({})
+  if (filters[pathname]?.search !== query || filters[pathname]?.state !== state) setFilters({ ...filters, [pathname]: { search: query, state } })
 
-  const visible = visibleMenu(menu, user).flatMap((group) => group.items)
-  const sections = rail
-    .map((section) => ({ ...section, items: section.paths.flatMap((path) => visible.find((item) => item.to === path) ?? []) }))
-    .filter((section) => section.items.length > 0)
+  const sections = visibleMenu(menu, user)
   const pages = menuPages(menu)
   const hit = pages.find(({ page }) => matchPath({ path: page.to, end: true }, pathname))
   // Trang hồ sơ (thành viên, sự kiện, đợt tuyển): hàng tab đổi thành nút về danh sách và các mục của hồ sơ đó.
   const record = [hit, pages.find(({ page }) => page === hit?.parent)].find((entry) => entry?.page.view === 'page')
   const params = matchPath({ path: record?.page.to ?? '', end: false }, pathname)?.params ?? {}
-  const recordTabs = (record?.parent?.children ?? []).filter((page) => page.tab && record?.page.tab && hasAnyRole(user, page.roles))
-  // Phân hệ đang mở: mục có đường dẫn dài nhất khớp với trang (để /portal không khớp mọi trang con của nó).
-  const openItem = visible.filter((item) => pathname === item.to || (item.to !== root && pathname.startsWith(`${item.to}/`))).sort((a, b) => b.to.length - a.to.length)[0]
-  const current = sections.find((section) => openItem && section.items.includes(openItem))
-  // Quản trị chỉ có quyền kỹ thuật thì không xem được danh sách thành viên, nên tìm tài khoản.
-  const search = hasAnyRole(user, ['DEPARTMENT_MANAGER', 'BOARD'])
-    ? { target: '/admin/members', hint: 'Tìm thành viên theo tên, MSSV' }
-    : { target: '/admin/accounts', hint: 'Tìm tài khoản theo tên' }
+  const recordTabs = (record?.parent?.children ?? []).filter((page) => page.page && page.tab && record?.page.tab && hasAnyRole(user, page.roles))
+  const backLabel = record?.parent === record?.group.items[0] ? record?.group.label : record?.parent?.label
+  // Nhóm đang mở: mục có đường dẫn dài nhất khớp với trang (để /admin không khớp mọi trang con của nó).
+  const openItem = sections
+    .flatMap((section) => section.items)
+    .filter((item) => pathname === item.to || (item.to !== root && isUnder(pathname, item.to)))
+    .sort((a, b) => b.to.length - a.to.length)[0]
+  const current = sections.find((section) => (openItem ? section.items.includes(openItem) : section.label === hit?.group.label))
+  const groupTabs = current?.items.map((item) => (
+    <NavLink key={item.to} to={item.to} end={current.items.some((other) => other !== item && isUnder(other.to, item.to))}>
+      {item.icon && <Icon name={item.icon} className="text-[19px]" />}
+      {item.label}
+    </NavLink>
+  ))
+
+  useEffect(revealActiveTab, [pathname])
+
+  if (hit?.page.view === 'full')
+    return (
+      <div className="admin-area !p-0">
+        <Outlet />
+      </div>
+    )
 
   return (
     <div className="admin-area flex min-h-screen bg-paper">
       <a href="#area-content" className="sr-only focus:not-sr-only focus:fixed focus:left-2 focus:top-2 focus:z-50 focus:bg-paper focus:p-3">
         Tới nội dung
       </a>
-      <nav
-        id="area-menu"
-        aria-label={`Menu ${title.toLowerCase()}`}
-        className={`${open ? 'flex' : 'hidden'} fixed inset-y-0 left-0 z-40 w-[232px] flex-col overflow-y-auto bg-ink pb-4 lg:sticky lg:top-0 lg:flex lg:h-screen lg:w-[92px] lg:shrink-0`}
-      >
-        <Link to={root} onClick={() => setOpen(false)} className="mx-auto my-3 grid shrink-0 place-items-center rounded-lg bg-paper p-2" aria-label={`Tổng quan ${title.toLowerCase()}`}>
-          <span className="mark-stack w-8">
+      <nav aria-label={`Menu ${title.toLowerCase()}`} className="sticky top-0 h-screen w-[84px] shrink-0 overflow-y-auto bg-ink pb-4 pt-3 max-lg:hidden">
+        <Link to={root} className="mx-auto mb-2.5 grid h-[50px] w-11 place-items-center rounded-lg bg-paper" aria-label={`Về đầu khu ${title.toLowerCase()}`}>
+          <span className="mark-stack w-[29px]">
             {['red', 'gold', 'blue'].map((color) => (
               <img key={color} src={`/assets/home/mark/mark-${color}.png`} alt="" />
             ))}
           </span>
         </Link>
-        <ul>
-          {sections.map((section) => (
-            <li key={section.label}>
-              <Link
-                to={section.items[0]!.to}
-                aria-current={section === current ? 'true' : undefined}
-                onClick={() => setOpen(false)}
-                className={`flex min-h-12 items-center gap-3 px-4 py-2 text-[14px] font-bold transition-colors lg:min-h-[58px] lg:flex-col lg:justify-center lg:gap-0.5 lg:px-1 lg:text-center lg:text-[12px] lg:leading-tight ${
-                  section === current ? 'text-apc-gold' : 'text-paper/70 hover:text-paper'
-                }`}
-              >
-                <Icon name={section.icon} className="w-6 text-[24px]" />
-                {section.label}
-              </Link>
-            </li>
-          ))}
-        </ul>
+        {sections.map((section) => (
+          <Link
+            key={section.label}
+            to={section.items[0]!.to}
+            aria-current={section === current ? 'true' : undefined}
+            className={`grid justify-items-center gap-[3px] py-[9px] text-[13.5px] font-bold focus-visible:outline-offset-[-3px] ${section === current ? 'text-apc-gold' : 'text-[#C9D6E6] hover:text-paper'}`}
+          >
+            <Icon name={section.icon ?? 'chevron_right'} className="text-[24px]" />
+            {section.label}
+          </Link>
+        ))}
       </nav>
-      {open && <button type="button" aria-label="Đóng menu" className="fixed inset-0 z-30 bg-ink/50 lg:hidden" onClick={() => setOpen(false)} />}
+      <PhoneMenu dialog={drawer} title={title} sections={sections} current={current} profile={profile} open={open} onClose={() => setOpen(false)} />
 
       <div className="min-w-0 flex-1">
-        <header className="sticky top-0 z-20 bg-paper px-2">
-          <div className="flex min-h-[52px] items-center gap-1 max-md:flex-wrap max-md:py-1.5">
+        <header className="sticky top-0 z-20 bg-paper">
+          <div className="relative flex items-center gap-1.5 px-2 pt-1.5 max-lg:flex-wrap lg:gap-1 lg:pb-1.5 lg:pl-4 lg:pr-5 lg:pt-2.5">
             <button
               type="button"
-              className={`${iconButtonClass} lg:hidden`}
+              className="grid h-11 w-11 shrink-0 place-items-center rounded-md hover:bg-soft lg:hidden"
               aria-label={`Mở menu ${title.toLowerCase()}`}
+              aria-haspopup="dialog"
               aria-expanded={open}
-              aria-controls="area-menu"
-              onClick={() => setOpen(true)}
+              onClick={() => {
+                drawer.current?.showModal()
+                setOpen(true)
+              }}
             >
               <Icon name="menu" />
             </button>
-            <QuickSearch {...search} hidden={!!record} />
-            {record?.parent && (
-              <nav aria-label={record.page.label} className="flex min-w-0 gap-0.5 overflow-x-auto max-md:order-last max-md:w-full">
-                <Link to={record.parent.to} className={`${iconButtonClass} border border-[#9fb0c6]`} aria-label={`Về ${record.parent.label}`} title={`Về ${record.parent.label}`}>
-                  <Icon name="arrow_back" />
+            {hasAnyRole(user, ['DEPARTMENT_MANAGER', 'BOARD']) ? <SearchLink active={pathname === '/admin/search'} /> : <QuickSearch />}
+            {record?.parent ? (
+              <nav aria-label={record.page.title ?? record.page.label} className="area-tabs">
+                <Link to={{ pathname: record.parent.to, search: filters[record.parent.to]?.search ?? '' }} state={filters[record.parent.to]?.state} className="area-back">
+                  <Icon name="arrow_back" className="text-[20px]" />
+                  <span className="sr-only">Về </span>
+                  {backLabel}
                 </Link>
-                {recordTabs.map((page) => (
-                  <NavLink key={page.to} to={generatePath(page.to, params)} end={page !== record?.page} className={({ isActive }) => recordTabClass(isActive)}>
-                    {page.tab}
-                    {page.count && <MenuTabCount key={pathname} path={generatePath(page.count.from, params)} pick={page.count.pick} />}
-                  </NavLink>
-                ))}
+                <RecordTabs record={record.page} tabs={recordTabs} params={params} pathname={pathname} />
+                {record.page.keepTabs && groupTabs}
                 <div id="record-tabs" className="contents" />
               </nav>
+            ) : (
+              current && (
+                <nav aria-label={current.label} className="area-tabs">
+                  {groupTabs}
+                </nav>
+              )
             )}
-            {!record && current && current.items.length > 1 && (
-              <nav aria-label={current.label} className="flex min-w-0 gap-0.5 overflow-x-auto max-md:order-last max-md:w-full">
-                {current.items.map((item) => (
-                  <NavLink key={item.to} to={item.to} end={item.to === root} className={tabClass}>
-                    <Icon name={TAB_ICONS[item.to] ?? 'chevron_right'} className="text-[20px]" />
-                    {item.label}
-                  </NavLink>
-                ))}
-              </nav>
-            )}
-            <div id="record-actions" className="ml-auto shrink-0" hidden={!record} />
-            <div className={`ml-auto shrink-0 items-center ${record ? 'hidden' : 'flex'}`}>
-              <Link to="/" className={iconButtonClass} aria-label="Trang web" title="Trang web">
-                <Icon name="public" />
-              </Link>
-              <Link to="/portal" className={iconButtonClass} aria-label="Portal thành viên" title="Portal thành viên">
-                <Icon name="badge" />
-              </Link>
-              <button
-                type="button"
-                className={iconButtonClass}
-                aria-label="Đăng xuất"
-                title="Đăng xuất"
-                onClick={async () => {
-                  // Về trang công khai trước (FLOW-10), để route guard của trang đang mở không đẩy sang /login.
-                  navigate('/')
-                  await logout()
-                }}
-              >
-                <Icon name="logout" />
-              </button>
-              <Link to="/portal/profile" className="ml-1 flex items-center gap-2 rounded-md px-1 py-1 text-[14px] text-muted hover:bg-soft" title={user?.fullName}>
-                <span className="max-w-[180px] truncate max-md:hidden">{user?.fullName}</span>
-                <span aria-hidden className="grid h-8 w-8 place-items-center rounded-full bg-apc-blue-pale font-bold text-apc-blue-deep">
-                  {user?.fullName.trim().split(' ').at(-1)?.charAt(0).toUpperCase()}
-                </span>
-              </Link>
+            <div className="flex shrink-0 items-center gap-1 lg:ml-auto">
+              <AreaSwitch current="admin" />
+              <AccountMenu profile={profile} showName={!record} className="max-lg:hidden" />
             </div>
           </div>
         </header>
-        <div id="area-content" className="px-2 pb-10 pt-2">
+        <div id="area-content" tabIndex={-1} className="px-4 pb-10 pt-2 outline-none lg:pr-5">
           <Outlet />
         </div>
       </div>

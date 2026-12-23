@@ -2,9 +2,9 @@
 
 | Thuộc tính | Giá trị |
 | --- | --- |
-| Phiên bản | 1.4 |
-| Trạng thái | Đã duyệt (01/10/2026) |
-| Ngày cập nhật | 01/10/2026 |
+| Phiên bản | 1.5 |
+| Trạng thái | Đã duyệt (22/12/2026) |
+| Ngày cập nhật | 22/12/2026 |
 | Đơn vị sở hữu | Câu lạc bộ Lập trình ứng dụng (APC) |
 | Đơn vị | Câu lạc bộ Lập trình ứng dụng (APC), Khoa Công Nghệ, UMT |
 | Tên sản phẩm | APC Portal |
@@ -18,6 +18,7 @@
 | 1.2 | Bỏ hạng mục Thành tích khỏi phạm vi; đồng bộ với bản kế hoạch bàn giao (route công khai tiếng Anh, tuyển thành viên theo mô hình đợt tuyển) |
 | 1.3 | APC duyệt; cập nhật quy mô nhóm phát triển (9 thành viên) và vai trò Tech Lead |
 | 1.4 | Tách email tài khoản và email liên hệ trong danh mục dữ liệu thu thập (theo PRD 1.4) |
+| 1.5 | Theo PRD 1.5: đăng nhập bằng email, danh mục dữ liệu thu thập và phạm vi ghi việc cần làm (`BR-15`) |
 
 Tài liệu này xác lập định hướng sản phẩm, phạm vi MVP và các nguyên tắc triển khai của APC Portal.
 
@@ -114,7 +115,7 @@ Portal là nguồn thông tin chuẩn của câu lạc bộ. Fanpage, email và 
 - Ứng dụng mobile native.
 - Gamification, điểm thưởng hoặc bảng xếp hạng thành viên.
 - Quản lý tài chính câu lạc bộ.
-- Quản lý công việc, giao việc, deadline, tiến độ, project/task và source code.
+- Quản lý công việc ngoài phạm vi `BR-15` của [PRD](./01-prd.md): bảng Kanban, sprint, chấm công, phần trăm tiến độ và source code.
 - Single Sign-On sâu với UMTOJ và mọi website sự kiện.
 - Nền tảng tổng quát để tổ chức mọi loại cuộc thi quy mô lớn.
 
@@ -123,14 +124,15 @@ Portal là nguồn thông tin chuẩn của câu lạc bộ. Fanpage, email và 
 MVP chỉ thu thập dữ liệu cần thiết cho vận hành câu lạc bộ:
 
 - Họ tên.
-- Tên đăng nhập.
-- Email tài khoản, ưu tiên email UMT, dùng để nhận email từ hệ thống; email liên hệ tùy chọn do thành viên tự cập nhật.
+- Email tài khoản, ưu tiên email UMT, dùng để đăng nhập và nhận email từ hệ thống; email liên hệ tùy chọn do thành viên tự cập nhật.
 - Mã số sinh viên.
-- Khoa, ngành và niên khóa.
+- Khoa, ngành, lớp và khóa.
 - Kỹ năng và lĩnh vực quan tâm.
 - Trạng thái thành viên, ban chuyên môn và vai trò.
 - Lịch sử tham gia hoạt động cơ bản.
-- Số điện thoại, nếu thực sự cần, phải là trường tùy chọn.
+- Số Zalo, dùng để hẹn phỏng vấn và liên lạc; chỉ hiện trong danh bạ khi chính chủ bật.
+
+Không thu ngày sinh, giới tính, địa chỉ.
 
 Tài khoản thành viên do Ban Chủ nhiệm tạo và cấp cùng mật khẩu tạm thời. Thành viên phải đổi mật khẩu trong lần đăng nhập đầu tiên. Hệ thống chỉ lưu mật khẩu đã được băm bằng thuật toán bảo mật phù hợp và cho phép Ban Chủ nhiệm đặt lại mật khẩu khi cần. Dữ liệu phải có mục đích sử dụng, phân quyền, thời hạn lưu và quy trình chỉnh sửa/xóa phù hợp.
 

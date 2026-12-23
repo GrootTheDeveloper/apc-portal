@@ -128,6 +128,40 @@ describe('who can reach /admin/accounts', () => {
     expect(techRow).not.toHaveProperty('email')
   })
 
+  it('khóa thì ghi ai khóa, lúc nào, vì sao; mở khóa thì xóa; TECH_ADMIN không thấy lý do, số điện thoại', async () => {
+    const target = await createUser('lock-note')
+    await db.user.update({ where: { id: target.id }, data: { phoneNumber: '0900000999' } })
+    const url = `/admin/accounts/${target.id}`
+    expect((await call('POST', `${url}/lock`, tokens.board, { reason: 'Mất máy, nhờ khóa tạm' })).statusCode).toBe(204)
+    const locked = (await call('GET', url, tokens.board)).json()
+    expect(locked).toMatchObject({ status: 'LOCKED', lockReason: 'Mất máy, nhờ khóa tạm', lockedBy: { fullName: 'Người dùng board' }, phoneNumber: '0900000999', twoFactorEnabled: false })
+    expect(locked.lockedAt).toBeTruthy()
+    const byTech = (await call('GET', url, tokens.tech)).json()
+    for (const key of ['lockReason', 'lockedBy', 'phoneNumber', 'email']) expect(byTech).not.toHaveProperty(key)
+
+    expect((await call('POST', `${url}/unlock`, tokens.board, { reason: 'Đã tìm lại được máy' })).statusCode).toBe(204)
+    expect((await call('GET', url, tokens.board)).json()).toMatchObject({ status: 'ACTIVE', lockedAt: null, lockReason: null, lockedBy: null })
+  })
+
+  it('danh sách có lần cuối vào, 2 bước, chức danh cho BOARD; TECH_ADMIN không thấy email, số điện thoại', async () => {
+    const target = await createUser('seen')
+    const lastActiveAt = new Date(Date.now() - 3 * 3600 * 1000)
+    await db.session.createMany({
+      data: [
+        { userId: target.id, tokenHash: `seen-1-${tag}`, lastActiveAt, revokedAt: new Date() },
+        { userId: target.id, tokenHash: `seen-2-${tag}`, lastActiveAt: new Date(lastActiveAt.getTime() - 3600 * 1000) },
+      ],
+    })
+    await db.userRole.create({ data: { userId: target.id, role: 'BOARD', position: 'VICE_ACADEMIC', status: 'PENDING', startsAt: new Date(), reason: 'test' } })
+    const find = async (token: string) => (await call('GET', `/admin/accounts?q=seen-${tag}`, token)).json().items[0]
+    const row = await find(tokens.board)
+    expect(row).toMatchObject({ id: target.id, twoFactorEnabled: false, lastSeenAt: lastActiveAt.toISOString(), mustChangePassword: false, roles: [{ role: 'BOARD', position: 'VICE_ACADEMIC', status: 'PENDING' }] })
+    expect(row).not.toHaveProperty('activeSessions')
+    const byTech = await find(tokens.tech)
+    expect(byTech).toMatchObject({ id: target.id, twoFactorEnabled: false, lastSeenAt: lastActiveAt.toISOString() })
+    for (const key of ['email', 'phoneNumber', 'roles', 'avatarUrl']) expect(byTech).not.toHaveProperty(key)
+  })
+
   it('returns 404 for an unknown account', async () => {
     expect((await call('GET', '/admin/accounts/khong-ton-tai', tokens.board)).statusCode).toBe(404)
   })
@@ -163,6 +197,23 @@ describe('create account', () => {
     expect((await me(session.token)).json()).toMatchObject({ status: 'PENDING_ACTIVATION' })
   })
 
+  it('makes up the username when none is sent and saves the profile of the new member', async () => {
+    const profile = { studentId: `hao-${tag}`, className: 'SE26D', cohort: 'Khóa 5', major: 'Kỹ thuật phần mềm', phoneNumber: '0900 000 180' }
+    const response = await call('POST', '/admin/accounts', tokens.board, { ...profile, email: `hao-${tag}@test.local`, fullName: 'Đinh Nhật Hào', departmentId: departmentA.id })
+    expect(response.statusCode).toBe(201)
+    const saved = await db.user.findUniqueOrThrow({ where: { id: response.json().user.id } })
+    expect(saved.username).toMatch(/^dinh\.nhat\.hao\d*$/)
+    expect(saved).toMatchObject({ ...profile, studentId: `HAO-${tag.toUpperCase()}`, phoneNumber: '0900000180', faculty: null })
+    userIds.push(saved.id)
+
+    const again = { fullName: 'Người khác', email: `hao2-${tag}@test.local`, departmentId: departmentA.id }
+    expect((await call('POST', '/admin/accounts', tokens.board, { ...again, studentId: profile.studentId })).json()).toMatchObject({ error: 'conflict', field: 'studentId' })
+    expect((await call('POST', '/admin/accounts', tokens.board, { ...again, email: `hao-${tag}@test.local` })).json()).toMatchObject({ error: 'conflict', field: 'email' })
+    const empty = await call('POST', '/admin/accounts', tokens.board, { ...again, studentId: '', className: '' })
+    expect(empty.statusCode).toBe(422)
+    expect(empty.json().issues).toMatchObject([{ path: ['studentId'], message: 'MSSV còn trống.' }, { path: ['className'], message: 'Lớp còn trống.' }])
+  })
+
   it('rejects an archived department (422), duplicates (409) and anyone but BOARD (403)', async () => {
     const base = { fullName: 'Ai đó', email: `dup-${tag}@test.local` }
     expect(
@@ -193,7 +244,7 @@ describe('lock, unlock, temporary password, deactivate', () => {
 
   it('requires a reason for lock, unlock, temporary password and deactivate (422)', async () => {
     const target = await createUser('no-reason')
-    for (const action of ['lock', 'unlock', 'reset-password', 'deactivate']) {
+    for (const action of ['lock', 'unlock', 'deactivate']) {
       expect((await call('POST', `/admin/accounts/${target.id}/${action}`, tokens.board, {})).statusCode).toBe(422)
       expect((await call('POST', `/admin/accounts/${target.id}/${action}`, tokens.board, { reason: '  ' })).statusCode).toBe(422)
     }
@@ -223,7 +274,7 @@ describe('lock, unlock, temporary password, deactivate', () => {
   it('issues a new temporary password once and signs the user out everywhere', async () => {
     const target = await createUser('reset')
     const userToken = (await login(target.username)).token
-    const response = await call('POST', `/admin/accounts/${target.id}/reset-password`, tokens.board, { reason: 'Quên mật khẩu' })
+    const response = await call('POST', `/admin/accounts/${target.id}/reset-password`, tokens.board, {})
     expect(response.statusCode).toBe(200)
     const { temporaryPassword } = response.json()
     expect((await me(userToken)).statusCode).toBe(401)

@@ -1,0 +1,164 @@
+import { type FormEvent, useEffect, useRef, useState } from 'react'
+import { useLocation } from 'react-router-dom'
+
+import { Button } from '../../components/Button'
+import { FieldError } from '../../components/FieldError'
+import { inputClass } from '../../components/formClass'
+import { Icon } from '../../components/Icon'
+import { Seo } from '../../components/Seo'
+import { useFormErrors } from '../../hooks/useFormErrors'
+import { useSiteContext } from '../../layouts/siteData'
+import { api, ApiError } from '../../lib/api'
+import { ApplicationStatusView } from './ApplicationStatusView'
+import { TicketView } from './TicketView'
+import type { Credentials, LookupResult } from './types'
+
+type Problem = { title: string; text: string }
+
+function problemOf(error: unknown): Problem {
+  if (!(error instanceof ApiError)) return { title: 'Tụi mình chưa mở được lúc này', text: 'Bạn thử lại giúp tụi mình nhé.' }
+  if (error.status === 404) return { title: 'Tụi mình chưa tìm thấy đơn hay vé nào khớp', text: 'Bạn kiểm tra lại từng ký tự của mã và email rồi thử lại nhé.' }
+  return { title: error.status === 429 ? 'Bạn chờ một chút rồi thử lại nhé' : 'Tụi mình chưa mở được lúc này', text: error.message }
+}
+
+/** Trang khác (vd nộp đơn xong) đưa thẳng email và mã qua `state` của router, không qua URL vì URL bị ghi log (OPS-11). */
+function handedOver(state: unknown): Credentials | null {
+  const { email, code } = (state ?? {}) as Partial<Record<keyof Credentials, unknown>>
+  return typeof email === 'string' && typeof code === 'string' ? { email, code } : null
+}
+
+/**
+ * Xem lại đơn, vé: một ô mã, một ô email cho đơn vào CLB, giữ chỗ sự kiện và đăng ký thi.
+ * Mở thẳng kết quả: `<Link to="/lookup" state={{ email, code }}>`.
+ */
+export function LookupPage() {
+  const { key, state } = useLocation()
+  return (
+    <main className="no-banner mx-auto min-h-[72vh] w-full max-w-[492px] px-4 pb-16 pt-2 sm:pb-20 sm:pt-6">
+      <Seo title="Xem lại đơn, vé" path="/lookup" robots="noindex, nofollow" />
+      {/* Bấm lại link trên menu khi đang xem kết quả thì về màn gõ mã. */}
+      <Lookup key={key} initial={handedOver(state)} />
+    </main>
+  )
+}
+
+function Lookup({ initial }: { initial: Credentials | null }) {
+  const fanpage = useSiteContext().about.data?.fanpage
+  const [credentials, setCredentials] = useState<Credentials>(initial ?? { email: '', code: '' })
+  const [result, setResult] = useState<LookupResult | null>(null)
+  const [problem, setProblem] = useState<Problem | null>(null)
+  const [loading, setLoading] = useState(initial !== null)
+  const errors = useFormErrors()
+  const screen = useRef<HTMLDivElement>(null)
+  const started = useRef(false)
+
+  async function find(input: Credentials) {
+    setLoading(true)
+    setProblem(null)
+    errors.reset()
+    try {
+      setResult(await api<LookupResult>('/public/lookup', { body: input }))
+    } catch (caught) {
+      setResult(null)
+      // Ô trống, email sai dạng thì báo ngay dưới ô; còn lại là một hộp trên hai ô.
+      if (caught instanceof ApiError && caught.status === 422) errors.fail(caught)
+      else setProblem(problemOf(caught))
+    } finally {
+      setLoading(false)
+    }
+  }
+
+  useEffect(() => {
+    if (!initial || started.current) return
+    started.current = true
+    void find(initial)
+  })
+
+  // Đổi màn thì đưa tiêu điểm vào nội dung mới, để bàn phím và trình đọc màn hình không ở lại nút vừa biến mất.
+  useEffect(() => {
+    if (!result) return
+    screen.current?.focus({ preventScroll: true })
+    window.scrollTo({ top: 0, behavior: 'instant' })
+  }, [result])
+
+  if (result) {
+    const shared = { credentials, fanpage, onReload: () => void find(credentials) }
+    return (
+      <div ref={screen} tabIndex={-1} className="outline-none">
+        {result.kind === 'APPLICATION' ? (
+          <ApplicationStatusView app={result} onChange={(app) => setResult({ kind: 'APPLICATION', ...app })} {...shared} />
+        ) : (
+          <TicketView ticket={result} onChange={(ticket) => setResult({ kind: 'TICKET', ...ticket })} {...shared} />
+        )}
+      </div>
+    )
+  }
+
+  return (
+    <>
+      <img src={`/assets/mascot/${problem ? 'song_quen' : 'song_tim'}.webp`} alt="" width={288} height={320} className="mx-auto mb-3.5 h-[150px] w-auto" />
+      <h1 className="font-display text-[32px] font-extrabold leading-[1.05]">Xem lại đơn, vé</h1>
+      <p className="mb-4 mt-1.5">Bạn nhập mã và email đã dùng khi nộp đơn, giữ chỗ hoặc đăng ký thi.</p>
+      {problem && (
+        <div role="alert" className="mb-3.5 flex gap-2.5 rounded-xl bg-apc-red-pale px-3.5 py-3">
+          <Icon name="error" className="mt-0.5 text-[22px] text-apc-red-deep" />
+          <p>
+            <b className="block text-apc-red-deep">{problem.title}</b>
+            {problem.text}
+          </p>
+        </div>
+      )}
+      <form
+        {...errors.form}
+        noValidate
+        aria-busy={loading}
+        className="grid gap-3.5"
+        onSubmit={(event: FormEvent) => {
+          event.preventDefault()
+          if (!loading) void find(credentials)
+        }}
+      >
+        <label className="grid gap-1.5 font-extrabold">
+          Mã
+          <input
+            className={`${inputClass} font-semibold uppercase`}
+            name="code"
+            autoComplete="off"
+            autoCapitalize="characters"
+            spellCheck={false}
+            maxLength={40}
+            aria-invalid={!!errors.fields.code}
+            value={credentials.code}
+            onChange={(event) => setCredentials({ ...credentials, code: event.target.value })}
+          />
+          <FieldError messages={errors.fields.code} />
+        </label>
+        <label className="grid gap-1.5 font-extrabold">
+          Email
+          <input
+            className={`${inputClass} font-semibold`}
+            name="email"
+            type="email"
+            autoComplete="email"
+            maxLength={254}
+            aria-invalid={!!errors.fields.email}
+            value={credentials.email}
+            onChange={(event) => setCredentials({ ...credentials, email: event.target.value })}
+          />
+          <FieldError messages={errors.fields.email} />
+        </label>
+        <Button type="submit" className="mt-1 w-full" disabled={loading}>
+          {loading ? 'Đang tìm…' : 'Xem'}
+        </Button>
+      </form>
+      {fanpage && (
+        <p className="mt-4 text-center">
+          Bạn mất mã?{' '}
+          <a href={fanpage} target="_blank" rel="noopener noreferrer" className="inline-flex min-h-11 items-center font-extrabold text-apc-blue underline underline-offset-2">
+            Nhắn fanpage
+          </a>
+        </p>
+      )}
+    </>
+  )
+}

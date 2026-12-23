@@ -1,4 +1,4 @@
-import { test, expect } from '@playwright/test';
+import { expect, type Page, test } from '@playwright/test';
 import { loginAsUser, loginAsAdmin } from './helpers.js';
 
 test.describe('Quản trị & Phân quyền (docs/qa/06-quan-tri.md)', () => {
@@ -11,8 +11,10 @@ test.describe('Quản trị & Phân quyền (docs/qa/06-quan-tri.md)', () => {
     // Thử truy cập thẳng /admin
     await page.goto('/admin');
 
-    // RequireAuth hiện màn Forbidden tại chỗ với tiêu đề "Không có quyền truy cập"
-    await expect(page.getByText('Không có quyền truy cập')).toBeVisible();
+    // RequireAuth hiện màn Forbidden tại chỗ với lời nói rõ trang của ai, bạn đang là ai
+    await expect(page.getByRole('heading', { name: 'Trang này của Ban Chủ nhiệm, trưởng ban và người giữ quyền kỹ thuật' })).toBeVisible();
+    await expect(page.getByText('Bạn đang là thành viên Ban A.')).toBeVisible();
+    await expect(page.getByRole('link', { name: 'Về Bảng tin' })).toBeVisible();
 
     // Không có mục menu/nút Quản trị trên thanh điều hướng
     await expect(page.getByRole('button', { name: 'Quản trị' })).toHaveCount(0);
@@ -25,11 +27,14 @@ test.describe('Quản trị & Phân quyền (docs/qa/06-quan-tri.md)', () => {
     // Truy cập trang quản trị
     await page.goto('/admin');
     await expect(page).toHaveURL(/\/admin/);
-    await expect(page.getByText('Không có quyền truy cập')).toHaveCount(0);
+    await expect(page.getByText('Trang này của')).toHaveCount(0);
 
     // Mở trang quản lý tuyển thành viên (/admin/recruitment)
-    await page.goto('/admin/recruitment');
-    await expect(page.getByRole('link', { name: /\+ Tạo đợt tuyển mới/i })).toBeVisible();
+    // Mở đúng đợt có đơn của dữ liệu mẫu: các tệp test khác cũng mở đợt mới, có đợt chưa ai nộp.
+    const { items } = (await (await page.request.get('/api/public/recruitment-rounds')).json()) as { items: { id: string; slug: string }[] };
+    await page.goto(`/admin/recruitment?roundId=${items.find(({ slug }) => slug === 'round-open')!.id}`);
+    await expect(page.getByRole('navigation', { name: 'Tuyển thành viên' }).getByRole('link')).toHaveText(['Xét đơn', 'Phỏng vấn', 'Báo kết quả']);
+    await expect(page.getByRole('region', { name: /^Đơn mới/ })).toBeVisible();
 
     // KB-06-08: xem nhật ký nghiệp vụ; nhật ký bảo mật phải nhập mã sự cố và lý do. Chung test với phần trên vì mã
     // 2 lớp không dùng lại được: thêm một lần đăng nhập board trong cùng 30 giây sẽ bị chặn.
@@ -39,7 +44,7 @@ test.describe('Quản trị & Phân quyền (docs/qa/06-quan-tri.md)', () => {
     await expect(page.getByRole('button', { name: /sửa|xóa nhật ký/i })).toHaveCount(0);
     expect(await page.evaluate('document.documentElement.scrollWidth <= window.innerWidth')).toBe(true);
 
-    await page.getByRole('button', { name: 'Theo mã sự cố' }).click();
+    await page.getByRole('button', { name: 'Xem theo mã sự cố' }).click();
     await page.getByLabel('mã sự cố').fill('INC-sai');
     await page.getByLabel('lý do').fill('Kiểm tra đăng nhập bất thường');
     await page.getByRole('button', { name: 'Xem nhật ký' }).click();
@@ -48,8 +53,9 @@ test.describe('Quản trị & Phân quyền (docs/qa/06-quan-tri.md)', () => {
     await page.getByLabel('mã sự cố').fill('INC-20261112-01');
     await page.getByRole('button', { name: 'Xem nhật ký' }).click();
 
-    // Vừa đăng nhập 2 lớp nên chắc chắn có dòng bảo mật trong ngày.
-    await page.getByRole('link', { name: /^auth\./ }).first().click();
+    // Vừa đăng nhập 2 lớp nên chắc chắn có dòng đăng nhập trong ngày.
+    await page.getByRole('button', { name: /đã (đăng nhập|nhập mã 2 bước)/ }).first().click();
+    await page.getByRole('link', { name: /^Xem chi tiết/ }).click();
     await expect(page.getByRole('heading', { name: 'Thay đổi' })).toBeVisible();
     expect(page.url()).not.toContain('INC-');
 
@@ -59,9 +65,49 @@ test.describe('Quản trị & Phân quyền (docs/qa/06-quan-tri.md)', () => {
     await expect(other.getByRole('button', { name: 'Xem nhật ký' })).toBeVisible();
   });
 
-  // Chưa tự động hóa: chạy tay theo docs/qa/06-quan-tri.md cho tới khi có test.
-  test.fixme('KB-06-01: board soạn, công bố bài, thấy ở /news rồi gỡ bài', async () => {});
-  test.fixme('KB-06-02: manager.a chỉ quản lý bài của Ban A, không thấy nút công bố', async () => {});
-  test.fixme('KB-06-04: board xét hồ sơ Mới → Đang xét → Mời phỏng vấn → Đã chấp nhận', async () => {});
-  test.fixme('KB-06-06: techadmin không xem được nội dung nghiệp vụ', async () => {});
+  // KB-06-01 (đăng rồi gỡ bài) nằm ở nen-chung.e2e.ts, KB-06-04 (xét một đơn từ đầu tới cuối) ở tuyen-tron-dot.e2e.ts.
+
+  test('KB-06-02: manager.a chỉ quản lý bài của Ban A, không thấy nút đăng công khai', async ({ page, browser, baseURL }) => {
+    const headers = { origin: new URL(baseURL!).origin };
+    const tag = Date.now().toString(36);
+    const write = async (author: Page, title: string) => {
+      const response = await author.request.post('/api/admin/content/posts', { data: { title, category: 'Tin CLB', scope: 'PUBLIC' }, headers });
+      expect(response.ok(), await response.text()).toBe(true);
+      return (await response.json()) as { id: string; updatedAt: string };
+    };
+    const other = await (await browser.newContext({ baseURL })).newPage();
+    await loginAsUser(other, 'manager.b');
+    await other.waitForURL((url) => url.pathname !== '/login');
+    const theirs = await write(other, `Bài ban B ${tag}`);
+    await other.context().close();
+
+    await loginAsUser(page, 'manager.a');
+    await page.waitForURL((url) => url.pathname !== '/login');
+    const mine = await write(page, `Bài ban A ${tag}`);
+    await page.goto(`/admin/content/posts?q=${tag}`);
+    await expect(page.getByRole('link', { name: `Bài ban A ${tag}`, exact: true })).toBeVisible();
+    await expect(page.getByText(`Bài ban B ${tag}`)).toHaveCount(0);
+
+    await page.goto(`/admin/content/posts/${theirs.id}`);
+    await expect(page.getByRole('main').getByRole('heading', { name: /không tìm thấy/i })).toBeVisible();
+
+    await page.goto(`/admin/content/posts/${mine.id}`);
+    await expect(page.getByRole('button', { name: 'Gửi duyệt' })).toBeVisible();
+    await expect(page.getByRole('button', { name: 'Đăng bài' })).toHaveCount(0);
+    // Gọi thẳng API cũng không đăng được.
+    const publish = await page.request.patch(`/api/admin/content/posts/${mine.id}/status`, { data: { action: 'PUBLISH', updatedAt: mine.updatedAt }, headers });
+    expect(publish.status()).toBe(403);
+  });
+
+  test('KB-06-06: techadmin không xem được nội dung nghiệp vụ', async ({ page }) => {
+    await loginAsAdmin(page, 'techadmin');
+    const headers = { origin: new URL(page.url()).origin };
+    for (const path of ['/admin/members', '/admin/recruitment', '/admin/content/posts', '/admin/documents']) {
+      await page.goto(path);
+      await expect(page.getByRole('heading', { name: 'Trang này của Ban Chủ nhiệm và trưởng ban' }), path).toBeVisible();
+      const response = path === '/admin/members' ? await page.request.post('/api/admin/members/search', { data: {}, headers }) : await page.request.get(`/api${path}`);
+      // Kho tài liệu còn giấu luôn là có nội dung, nên trả 404.
+      expect(response.status(), path).toBe(path === '/admin/documents' ? 404 : 403);
+    }
+  });
 });

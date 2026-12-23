@@ -1,295 +1,284 @@
-import { type CSSProperties, type FormEvent, useState } from 'react'
-import { Link, useParams } from 'react-router-dom'
+import { type FormEvent, useEffect, useRef, useState } from 'react'
+import { Link, Navigate, useParams } from 'react-router-dom'
 
 import { AsyncState } from '../../../components/AsyncState'
-import { Breadcrumb } from '../../../components/Breadcrumb'
 import { Button } from '../../../components/Button'
-import { inputClass, labelClass } from '../../../components/formClass'
-import { PageHero } from '../../../components/PageHero'
+import { pillClass } from '../../../components/buttonClass'
+import { ConsentBox } from '../../../components/ConsentBox'
+import { FieldError } from '../../../components/FieldError'
+import { inputClass } from '../../../components/formClass'
+import { Icon } from '../../../components/Icon'
+import { QuestionField } from '../../../components/QuestionField'
 import { Seo } from '../../../components/Seo'
-import { api, ApiError } from '../../../lib/api'
-import { formatDate, formatDateTime } from '../../../lib/format'
 import { useApi } from '../../../hooks/useApi'
+import { useAuth } from '../../../hooks/useAuth'
+import { useFormErrors } from '../../../hooks/useFormErrors'
+import { useUnsaved } from '../../../hooks/useUnsaved'
+import { useSiteContext } from '../../../layouts/siteData'
+import { api, ApiError } from '../../../lib/api'
+import { guardRedirect } from '../../../lib/auth'
+import { safeHttpUrl } from '../../../lib/content'
+import { eventIcon } from '../../../lib/eventVisual'
+import { formatTime, formatWeekday } from '../../../lib/format'
+import { loginUrl } from '../../../lib/returnTo'
+import { ContestRegister } from '../../contests/ContestRegister'
+import { TicketView } from '../../lookup/TicketView'
+import type { Credentials } from '../../lookup/types'
 import { NotFound } from '../../NotFound'
-import { guestRegistrationState, type EventDetail, type GuestRegistrationResult } from '../types'
+import { EventActionCard } from '../detail/EventActionCard'
+import { WithLookupLink } from './WithLookupLink'
+import { CONTACT_CONSENT, guestConsent, type GuestKind } from '../guestConsent'
+import { CONTEST_TYPE, type EventDetail, type GuestRegistrationResult, guestState, type RegistrationLookupResult } from '../types'
 
-type SubmitState =
-  | { phase: 'idle' }
-  | { phase: 'submitting' }
-  | { phase: 'error'; message: string; fields: Record<string, string> }
-  | { phase: 'done'; code: string; email: string }
+const KINDS: { value: GuestKind; label: string }[] = [
+  { value: 'UMT', label: 'UMT' },
+  { value: 'OTHER_SCHOOL', label: 'Trường khác' },
+  { value: 'WORKING', label: 'Đã đi làm' },
+]
 
-/** Lỗi 422 đánh dấu đúng trường, giữ nguyên dữ liệu đã nhập (ERR-422). */
-function fieldErrors(error: ApiError): Record<string, string> {
-  const fields: Record<string, string> = {}
-  for (const issue of error.issues ?? []) {
-    const field = (issue as { path?: unknown[] }).path?.[0]
-    if (typeof field === 'string' && !fields[field]) fields[field] = (issue as { message?: string }).message ?? ''
-  }
-  return fields
-}
-
-const delay = (ms: number) => ({ '--d': `${ms}ms` }) as CSSProperties
-
-/** PAGE-PUB-07 — đăng ký sự kiện công khai của khách (FLOW-14, STATE-02). Trang riêng tư với công cụ tìm kiếm. */
+/** PAGE-PUB-07: khách giữ chỗ (FLOW-14), giữ xong thì hiện vé ngay tại đây (STATE-02). */
 export function EventRegisterPage() {
   const { slug } = useParams()
-
+  const { status, user } = useAuth()
+  const fanpage = safeHttpUrl(useSiteContext().about.data?.fanpage)
   const event = useApi<EventDetail>(slug ? `/public/events/${slug}` : null)
-  const [fullName, setFullName] = useState('')
-  const [email, setEmail] = useState('')
-  const [studentId, setStudentId] = useState('')
-  const [consent, setConsent] = useState(false)
-  const [submit, setSubmit] = useState<SubmitState>({ phase: 'idle' })
+  const [seat, setSeat] = useState<{ ticket: RegistrationLookupResult; credentials: Credentials } | null>(null)
+  // Giữ biểu mẫu trên màn khi vừa hết chỗ, để thông tin đã gõ không mất.
+  const [failed, setFailed] = useState(false)
+  const screen = useRef<HTMLDivElement>(null)
+
+  useEffect(() => {
+    if (!seat) return
+    screen.current?.focus({ preventScroll: true })
+    window.scrollTo({ top: 0, behavior: 'instant' })
+  }, [seat])
 
   if (event.error?.status === 404) return <NotFound />
-  if (event.loading || event.error || !event.data || !slug) {
-    return (
-      <main className="mx-auto w-full max-w-container-max px-4 py-16 md:px-8">
-        <AsyncState loading={event.loading} error={event.error} empty={false} onRetry={event.reload}>
+  const data = event.data
+  if (slug && !seat && guardRedirect(user).action === 'allow') return <Navigate to={`/events/${slug}`} replace />
+
+  function content() {
+    if (seat) {
+      return (
+        <div ref={screen} tabIndex={-1} className="outline-none">
+          <TicketView
+            fresh
+            {...seat}
+            fanpage={fanpage}
+            onChange={(ticket) => setSeat({ ...seat, ticket })}
+            onReload={() => void api<RegistrationLookupResult>('/public/lookup', { body: seat.credentials }).then((ticket) => setSeat({ ...seat, ticket }), () => undefined)}
+          />
+        </div>
+      )
+    }
+    if (!data || status === 'loading') {
+      return (
+        <AsyncState loading={event.loading || status === 'loading'} skeleton="record" error={event.error} empty={false} onRetry={event.reload}>
           {null}
         </AsyncState>
-      </main>
+      )
+    }
+    if (data.eventType === CONTEST_TYPE) return <ContestRegister event={data} fanpage={fanpage} onDone={(ticket, credentials) => setSeat({ ticket, credentials })} onChanged={event.reload} />
+    const state = guestState(data)
+    return (
+      <>
+        <Link to={`/events/${data.slug}`} className="mb-2.5 inline-flex min-h-11 max-w-full items-center gap-1.5 font-extrabold text-apc-blue hover:underline">
+          <Icon name="arrow_back" className="text-[20px]" />
+          <span className="truncate">{data.title}</span>
+        </Link>
+        <div className="mb-4 flex items-center gap-[13px]">
+          <span aria-hidden className={`grid h-[78px] w-[78px] shrink-0 place-items-center rounded-2xl ${eventIcon(data.eventType).tone}`}>
+            <img alt="" src={eventIcon(data.eventType).src} className="max-h-[61px] max-w-[67px] object-contain" />
+          </span>
+          <div className="min-w-0">
+            <h1 className="text-balance font-display text-[25px] font-extrabold leading-[1.05] [overflow-wrap:anywhere]">{data.title}</h1>
+            <p className="text-muted">
+              {formatWeekday(data.startAt)}, {formatTime(data.startAt)}
+            </p>
+          </div>
+        </div>
+        {state === 'open' || (state === 'full' && failed) ? (
+          <GuestForm
+            event={data}
+            onDone={(ticket, credentials) => setSeat({ ticket, credentials })}
+            onConflict={() => {
+              setFailed(true)
+              event.reload()
+            }}
+          />
+        ) : (
+          <EventActionCard event={data} fanpage={fanpage} onChanged={event.reload} />
+        )}
+      </>
     )
   }
 
-  const data = event.data
-  const registration = guestRegistrationState(data)
-  const submitting = submit.phase === 'submitting'
-  const fields = submit.phase === 'error' ? submit.fields : {}
+  return (
+    <main className="no-banner mx-auto min-h-[72vh] w-full max-w-[492px] px-4 pb-16 pt-1 sm:pb-20 sm:pt-6">
+      {/* Biểu mẫu công khai: noindex, nofollow (Sitemap §16) */}
+      <Seo title={data ? `${data.eventType === CONTEST_TYPE ? 'Đăng ký dự thi' : 'Giữ chỗ'}: ${data.title}` : 'Giữ chỗ'} path={`/events/${slug}/register`} robots="noindex, nofollow" />
+      {content()}
+    </main>
+  )
+}
 
-  async function handleSubmit(formEvent: FormEvent<HTMLFormElement>) {
+const EMPTY = { fullName: '', email: '', phoneNumber: '', studentId: '', className: '', school: '' }
+type FieldName = keyof typeof EMPTY
+
+type GuestFormProps = {
+  event: EventDetail
+  onDone: (ticket: RegistrationLookupResult, credentials: Credentials) => void
+  /** API từ chối vì tình trạng buổi vừa đổi: tải lại buổi */
+  onConflict: () => void
+}
+
+function GuestForm({ event, onDone, onConflict }: GuestFormProps) {
+  const errors = useFormErrors()
+  const [values, setValues] = useState(EMPTY)
+  const [kind, setKind] = useState<GuestKind>('UMT')
+  const [answers, setAnswers] = useState<Record<string, unknown>>({})
+  const [consent, setConsent] = useState(false)
+  const [keepContact, setKeepContact] = useState(false)
+  const [pending, setPending] = useState(false)
+  useUnsaved(!pending && (Object.values(values).some(Boolean) || Object.keys(answers).length > 0))
+
+  const said = guestConsent(kind, event.questions.length > 0)
+
+  async function submit(formEvent: FormEvent) {
     formEvent.preventDefault()
-    setSubmit({ phase: 'submitting' })
+    if (pending || !consent) return
+    setPending(true)
+    errors.reset()
     try {
-      const result = await api<GuestRegistrationResult>(`/public/events/${slug}/registrations`, {
-        body: { fullName: fullName.trim(), email: email.trim(), studentId: studentId.trim(), consent },
+      const { registrationCode, ticket } = await api<GuestRegistrationResult>(`/public/events/${event.slug}/registrations`, {
+        body: { ...values, guestKind: kind, answers, consent, keepContact },
       })
-      // STATE-02: mã đăng ký chỉ hiện một lần; tải lại không tạo đăng ký thứ hai (QĐ-1 chặn trùng).
-      setSubmit({ phase: 'done', code: result.registrationCode, email: email.trim() })
-    } catch (error) {
-      if (!(error instanceof ApiError)) {
-        setSubmit({ phase: 'error', message: 'Đã có lỗi xảy ra. Vui lòng thử lại.', fields: {} })
-        return
-      }
-      const fieldsFromApi = error.status === 422 ? fieldErrors(error) : {}
-      setSubmit({
-        phase: 'error',
-        message: Object.keys(fieldsFromApi).length > 0 ? 'Thông tin chưa hợp lệ, vui lòng kiểm tra lại.' : error.message,
-        fields: fieldsFromApi,
-      })
+      onDone(ticket, { email: values.email.trim(), code: registrationCode })
+    } catch (caught) {
+      setPending(false)
+      errors.fail(caught, 'Tụi mình chưa gửi được, bạn thử lại giúp nhé.')
+      if (caught instanceof ApiError && caught.status === 409) onConflict()
     }
   }
 
-  const errorText = (field: string) =>
-    fields[field] ? <span className="font-code text-[14px] font-bold text-apc-red">{fields[field]}</span> : null
+  const field = (name: FieldName, label: string, props: React.InputHTMLAttributes<HTMLInputElement> = {}, note?: { optional?: boolean; text?: string }) => (
+    <label className="block min-w-0">
+      <span className="mb-[5px] block font-extrabold">
+        {label}
+        {note?.optional && <span className="text-[14.5px] font-semibold text-muted"> (nếu có)</span>}
+      </span>
+      {note?.text && <span className="mb-1.5 block text-[14.5px] text-muted">{note.text}</span>}
+      <input
+        className={`${inputClass} !px-[13px] !text-[16px] font-semibold`}
+        name={name}
+        disabled={pending}
+        aria-invalid={!!errors.fields[name]}
+        value={values[name]}
+        onChange={(change) => setValues({ ...values, [name]: change.target.value })}
+        {...props}
+      />
+      <FieldError messages={errors.fields[name]} />
+    </label>
+  )
+
+  // Còn ô cần sửa thì lỗi nằm ngay dưới ô; hộp trên cùng chỉ dành cho lỗi của cả lần gửi.
+  const boxMessage = Object.keys(errors.fields).length === 0 ? errors.message : undefined
 
   return (
-    <main>
-      {/* Form công khai: noindex, nofollow (Sitemap §16) */}
-      <Seo title={`Đăng ký: ${data.title}`} path={`/events/${slug}/register`} robots="noindex, nofollow" />
-      <PageHero
-        tone="blue"
-        compact
-        comment="đăng ký sự kiện"
-        title={data.title}
-        top={
-          <Breadcrumb
-            items={[
-              { label: 'trang chủ', to: '/' },
-              { label: 'sự kiện', to: '/events' },
-              { label: data.title, to: `/events/${slug}` },
-              { label: 'đăng ký' },
-            ]}
-          />
-        }
-      >
-        <p data-rv className="mt-6 font-display text-[clamp(18px,1.8vw,24px)] font-bold">
-          {formatDateTime(data.startAt)}
-          {data.location ? ` · ${data.location}` : ' · Trực tuyến'}
-        </p>
-      </PageHero>
-
-      <section className="px-4 py-[clamp(40px,7vh,80px)] md:px-8">
-        <div className="mx-auto grid w-full max-w-container-max gap-10 lg:grid-cols-[minmax(0,1fr)_380px] lg:gap-16">
-          <div className="min-w-0">
-            {submit.phase === 'done' ? (
-              // STATE-02: mã đăng ký hiển thị một lần, tải lại trang không thấy lại được
-              <div data-rv className="flex max-w-[64ch] flex-col gap-6" aria-live="polite">
-                <p className="font-code text-[16px] font-bold text-apc-blue">{'// đăng ký thành công'}</p>
-                <h2 className="font-display text-[clamp(26px,2.6vw,36px)] font-extrabold leading-tight">
-                  Bạn đã đăng ký tham gia <span className="text-apc-blue">{data.title}</span>.
-                </h2>
-                <div className="rounded-[20px] bg-ink p-8 text-paper">
-                  <p className="font-code text-[14px] font-bold text-apc-gold-soft">{'// mã đăng ký của bạn'}</p>
-                  <p className="mt-4 select-all break-all font-code text-[clamp(28px,4vw,44px)] font-bold leading-tight tracking-[0.12em]">
-                    {submit.code}
-                  </p>
-                  <p className="mt-4 text-[16px] leading-relaxed opacity-90">
-                    Mã chỉ hiển thị <b>một lần</b> trên trang này — hãy lưu lại. Email xác nhận đã được gửi tới{' '}
-                    <b>{submit.email}</b> (kiểm tra cả thư mục spam).
-                  </p>
-                </div>
-                <p className="max-w-[56ch] text-[16px] leading-relaxed text-muted">
-                  Dùng email và mã đăng ký để tra cứu hoặc hủy đăng ký trước khi thời hạn nhận đăng ký kết thúc.
-                </p>
-                <div className="flex flex-wrap gap-4">
-                  <Link to="/events/registration-lookup" className="inline-flex">
-                    <Button>Tra cứu / hủy đăng ký</Button>
-                  </Link>
-                  <Link to={`/events/${slug}`} className="inline-flex">
-                    <Button variant="outline">← Về trang sự kiện</Button>
-                  </Link>
-                </div>
-              </div>
-            ) : registration !== 'open' ? (
-              // Chưa mở / hết hạn / không nhận khách / sự kiện đã hủy hoặc kết thúc: thay form bằng trạng thái
-              <div data-rv className="flex max-w-[64ch] flex-col gap-6" data-testid="register-blocked">
-                <p className="font-code text-[16px] font-bold text-apc-blue">{'// đăng ký'}</p>
-                <h2 className="font-display text-[clamp(26px,2.6vw,36px)] font-extrabold leading-tight">Sự kiện này chưa nhận đăng ký được.</h2>
-                <p className="max-w-[56ch] text-[18px] leading-relaxed text-muted">
-                  {registration === null
-                    ? data.status === 'CANCELLED'
-                      ? 'Sự kiện đã hủy, không nhận đăng ký.'
-                      : 'Sự kiện đã kết thúc, không nhận đăng ký.'
-                    : registration === 'guests_off'
-                      ? 'Sự kiện này chỉ nhận đăng ký của thành viên APC.'
-                      : registration === 'not_open'
-                        ? `Đăng ký mở vào ${formatDateTime(data.registrationOpensAt ?? data.startAt)}.`
-                        : `Đã hết hạn đăng ký${data.registrationClosesAt ? ` từ ${formatDateTime(data.registrationClosesAt)}` : ''}.`}
-                </p>
-                <div>
-                  <Link to={`/events/${slug}`} className="inline-flex">
-                    <Button variant="outline">← Về trang sự kiện</Button>
-                  </Link>
-                </div>
-              </div>
-            ) : (
-              <form
-                data-rv
-                className="flex max-w-[64ch] flex-col gap-6"
-                onSubmit={handleSubmit}
-                noValidate
-                aria-busy={submitting}
-              >
-                <p className="font-code text-[16px] font-bold text-apc-blue">{'// thông tin đăng ký'}</p>
-                <label className={labelClass}>
-                  họ và tên
-                  <input
-                    className={inputClass}
-                    name="fullName"
-                    autoComplete="name"
-                    required
-                    maxLength={100}
-                    value={fullName}
-                    onChange={(formEvent) => setFullName(formEvent.target.value)}
-                    disabled={submitting}
-                    aria-invalid={Boolean(fields.fullName)}
-                  />
-                  {errorText('fullName')}
-                </label>
-                <label className={labelClass}>
-                  email
-                  <input
-                    className={inputClass}
-                    name="email"
-                    type="email"
-                    autoComplete="email"
-                    required
-                    maxLength={120}
-                    value={email}
-                    onChange={(formEvent) => setEmail(formEvent.target.value)}
-                    disabled={submitting}
-                    aria-invalid={Boolean(fields.email)}
-                  />
-                  {errorText('email')}
-                </label>
-                <label className={labelClass}>
-                  mã số sinh viên
-                  <input
-                    className={inputClass}
-                    name="studentId"
-                    autoComplete="off"
-                    required
-                    maxLength={20}
-                    value={studentId}
-                    onChange={(formEvent) => setStudentId(formEvent.target.value)}
-                    disabled={submitting}
-                    aria-invalid={Boolean(fields.studentId)}
-                  />
-                  {errorText('studentId')}
-                </label>
-                <label className="flex max-w-[56ch] items-start gap-3 text-[16px] leading-relaxed">
-                  <input
-                    type="checkbox"
-                    name="consent"
-                    required
-                    checked={consent}
-                    onChange={(formEvent) => setConsent(formEvent.target.checked)}
-                    disabled={submitting}
-                    aria-invalid={Boolean(fields.consent)}
-                    className="mt-1 size-5 shrink-0 accent-apc-red"
-                  />
-                  <span>
-                    Tôi đồng ý cho CLB APC xử lý dữ liệu cá nhân nêu trên nhằm phục vụ quản lý đăng ký sự kiện, theo{' '}
-                    <Link to="/privacy" className="text-apc-blue underline decoration-2 underline-offset-4">
-                      chính sách quyền riêng tư
-                    </Link>
-                    .
-                  </span>
-                </label>
-                {errorText('consent')}
-
-                {submit.phase === 'error' && Object.keys(fields).length === 0 && (
-                  <p role="alert" className="rounded-xl bg-apc-red-pale px-4 py-3 text-[16px] font-bold text-apc-red">
-                    {submit.message}
-                  </p>
-                )}
-
-                <div className="flex flex-wrap items-center gap-4">
-                  {/* Chưa tick ô đồng ý thì không gửi được form (FLOW-14) */}
-                  <Button type="submit" disabled={!consent || submitting}>
-                    {submitting ? 'đang gửi' : 'Đăng ký tham gia →'}
-                  </Button>
-                  <Link to={`/events/${slug}`} className="font-code text-[15px] font-bold text-muted underline decoration-2 underline-offset-4">
-                    Hủy, về trang sự kiện
-                  </Link>
-                </div>
-              </form>
-            )}
-          </div>
-
-          {/* Cột phải: tóm tắt sự kiện và thời gian nhận đăng ký */}
-          <aside data-rv style={delay(90)} className="flex flex-col gap-6 lg:sticky lg:top-24 lg:self-start">
-            <dl className="rounded-[20px] bg-soft p-6">
-              <div className="border-b-2 border-ink/10 py-3 first:pt-0">
-                <dt className="font-code text-[13px] font-bold text-muted">thời gian</dt>
-                <dd className="mt-0.5 text-[16px] font-bold">
-                  {formatDate(data.startAt)} · {formatDateTime(data.startAt)} – {formatDateTime(data.endAt)}
-                </dd>
-              </div>
-              <div className="border-b-2 border-ink/10 py-3">
-                <dt className="font-code text-[13px] font-bold text-muted">{data.location ? 'địa điểm' : 'hình thức'}</dt>
-                <dd className="mt-0.5 text-[16px] font-bold">{data.location ?? 'Trực tuyến'}</dd>
-              </div>
-              <div className="border-b-2 border-ink/10 py-3">
-                <dt className="font-code text-[13px] font-bold text-muted">ban tổ chức</dt>
-                <dd className="mt-0.5 text-[16px] font-bold">{data.departmentName ?? 'CLB APC'}</dd>
-              </div>
-              <div className="py-3 last:pb-0">
-                <dt className="font-code text-[13px] font-bold text-muted">nhận đăng ký</dt>
-                <dd className="mt-0.5 text-[16px] font-bold">
-                  {data.registrationOpensAt ? formatDate(data.registrationOpensAt) : '—'} →{' '}
-                  {data.registrationClosesAt ? formatDateTime(data.registrationClosesAt) : '—'}
-                </dd>
-              </div>
-            </dl>
-            <p className="max-w-[40ch] px-2 text-[15px] leading-relaxed text-muted">
-              Không cần tài khoản APC. Sau khi đăng ký, bạn nhận mã đăng ký để tra cứu hoặc hủy.
-            </p>
-          </aside>
+    <>
+      {boxMessage && (
+        <div role="alert" className="mb-4 flex gap-2.5 rounded-xl bg-apc-red-pale px-3.5 py-3">
+          <Icon name="error" className="mt-0.5 text-[22px] text-apc-red-deep" />
+          <p>
+            <b className="block text-apc-red-deep">Chưa giữ được chỗ</b>
+            <WithLookupLink message={boxMessage} /> Thông tin bạn nhập vẫn còn ở đây.
+          </p>
         </div>
-      </section>
-    </main>
+      )}
+      <form {...errors.form} noValidate aria-busy={pending} className="grid gap-[15px]" onSubmit={(formEvent) => void submit(formEvent)}>
+        {field('fullName', 'Họ và tên', { autoComplete: 'name', maxLength: 100 })}
+        {field('email', 'Email', { type: 'email', autoComplete: 'email', maxLength: 120 })}
+        {field('phoneNumber', 'Số Zalo', { type: 'tel', inputMode: 'tel', autoComplete: 'tel', maxLength: 20 }, { optional: true, text: 'Nếu buổi này đổi giờ, tụi mình sẽ nhắn báo cho bạn ngay.' })}
+        <fieldset className="min-w-0">
+          <legend className="mb-[7px] font-extrabold">Bạn học ở đâu?</legend>
+          <div className="flex flex-wrap gap-[7px]">
+            {KINDS.map(({ value, label }) => (
+              <button
+                key={value}
+                type="button"
+                aria-pressed={kind === value}
+                disabled={pending}
+                className={`${pillClass(kind === value)} !min-h-11 !px-[15px]`}
+                onClick={() => {
+                  if (value === kind) return
+                  setKind(value)
+                  // Câu đồng ý đổi theo nơi học, nên dấu cũ không còn đúng với câu đang hiện.
+                  setConsent(false)
+                  errors.edited('studentId', 'className', 'school')
+                }}
+              >
+                {label}
+              </button>
+            ))}
+          </div>
+          {kind === 'UMT' && (
+            <div className="mt-3 grid grid-cols-[1.15fr_1fr] gap-2.5">
+              {field('studentId', 'Mã số sinh viên', { autoComplete: 'off', maxLength: 20 })}
+              {field('className', 'Lớp', { autoComplete: 'off', maxLength: 30 })}
+            </div>
+          )}
+          {kind === 'OTHER_SCHOOL' && <div className="mt-3">{field('school', 'Tên trường', { autoComplete: 'organization', maxLength: 120 }, { optional: true })}</div>}
+        </fieldset>
+        {event.questions.map((question) => (
+          <QuestionField
+            key={question.id}
+            question={question}
+            value={answers[question.id]}
+            errors={errors.paths[`answers.${question.id}`]}
+            onChange={(value) => {
+              setAnswers({ ...answers, [question.id]: value })
+              errors.edited(`answers.${question.id}`)
+            }}
+          />
+        ))}
+        <ConsentBox {...said} checked={consent} onChange={setConsent} invalid={!!errors.fields.consent} />
+        <label className="flex min-h-11 cursor-pointer items-center gap-[11px] font-bold">
+          <input
+            type="checkbox"
+            name="keepContact"
+            checked={keepContact}
+            disabled={pending}
+            className="h-6 w-6 shrink-0 accent-apc-blue"
+            onChange={(change) => {
+              setKeepContact(change.target.checked)
+              errors.edited('phoneNumber')
+            }}
+          />
+          <span>
+            {CONTACT_CONSENT} <span className="text-[14.5px] font-semibold text-muted">(nếu có)</span>
+          </span>
+        </label>
+        <div className="mt-[3px]">
+          <Button type="submit" className={`w-full ${consent ? '' : '!bg-[#DDE4EE] !text-muted !opacity-100 !shadow-none'}`} disabled={!consent || pending} aria-describedby={consent ? undefined : 'can-dong-y'}>
+            {pending ? 'Đang giữ chỗ…' : 'Giữ chỗ'}
+          </Button>
+          {!consent && (
+            <p id="can-dong-y" className="mt-2.5 text-center text-[14.5px] text-muted">
+              Bạn đánh dấu ô đồng ý trước để bấm được nút nhé.
+            </p>
+          )}
+        </div>
+      </form>
+      <p className="mt-2.5 flex items-start gap-[9px] text-[14.5px] text-muted">
+        <Icon name="photo_camera" className="text-[20px]" />
+        Buổi này có chụp ảnh để đăng fanpage. Nếu bạn không muốn lên hình, bạn cứ báo ban tổ chức nhé.
+      </p>
+      <p className="mt-[13px] text-balance text-center">
+        Bạn là thành viên APC?{' '}
+        <Link to={loginUrl(`/events/${event.slug}`)} className="font-extrabold text-apc-blue underline underline-offset-2">
+          Đăng nhập, không cần điền
+        </Link>
+      </p>
+    </>
   )
 }

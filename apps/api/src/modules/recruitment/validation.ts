@@ -1,201 +1,155 @@
 import { z } from 'zod'
 
-// Danh sách các slug dành riêng cho hệ thống web (không cho đặt trùng route tĩnh)
-export const RESERVED_SLUGS  = ['application-lookup', 'new', 'edit', 'preview']
+import { ApplicationStatus } from '../../db/generated/enums.js'
+import { cleanCode } from '../../lib/ids.js'
+import { isZaloPhone, plainPhone, ZALO_RULE } from '../../lib/phone.js'
+import { DraftQuestionsSchema, InterviewQuestionsSchema, QuestionsSchema } from '../../lib/questions.js'
+import { lookupInput } from '../lookup/input.js'
 
+// Trùng với đường dẫn có sẵn của web nên không dùng làm slug.
+export const RESERVED_SLUGS = ['application-lookup', 'remind', 'new', 'edit', 'preview']
 
-export const QuestionTypeSchema = z.enum([
-  'short_text',
-  'long_text',
-  'single_choice',
-  'multiple_choice',
-])
+const day = (message: string) => z.string().datetime({ message })
+const milestone = day('Ngày này chưa đúng, bạn chọn lại nhé.').nullable().optional()
 
-export const QuestionOptionSchema = z.object({
-  id: z.string().min(1),
-  label: z.string().min(1, 'Nhãn lựa chọn không được để trống').max(200, 'Nhãn lựa chọn tối đa 200 ký tự'),
-})
+const roundFields = {
+  title: z.string().trim().min(3, 'Tên đợt cần ít nhất 3 ký tự.').max(200, 'Tên đợt tối đa 200 ký tự.'),
+  slug: z
+    .string()
+    .min(3, 'Đường dẫn cần ít nhất 3 ký tự.')
+    .max(100, 'Đường dẫn dài tối đa 100 ký tự.')
+    .regex(/^[a-z0-9-]+$/, 'Đường dẫn chỉ gồm chữ thường không dấu, chữ số và gạch ngang.')
+    .refine((val) => !RESERVED_SLUGS.includes(val), { message: 'Đường dẫn này web đang dùng cho trang khác, bạn chọn đường dẫn khác giúp nhé.' })
+    .optional(),
+  description: z.string().min(10, 'Bạn viết phần mô tả ít nhất 10 ký tự nhé.').max(5000, 'Mô tả dài tối đa 5000 ký tự.').optional(),
+  audience: z.string().min(5, 'Bạn viết phần ai nộp được ít nhất 5 ký tự nhé.').max(1000, 'Phần ai nộp được dài tối đa 1000 ký tự.').optional(),
+  requirements: z.string().min(5, 'Bạn viết phần điều kiện ít nhất 5 ký tự nhé.').max(2000, 'Phần điều kiện dài tối đa 2000 ký tự.').optional(),
+  opensAt: day('Bạn chọn ngày bắt đầu nhận đơn nhé.'),
+  closesAt: day('Bạn chọn ngày cuối nhận đơn nhé.'),
+  departmentIds: z.array(z.string()).min(1, 'Bạn chọn ít nhất một ban mở tuyển nhé.'),
+  targetCount: z.number('Bạn nhập một con số nhé.').int('Bạn nhập số nguyên nhé.').min(1, 'Ít nhất là 1 bạn.').max(500, 'Nhiều nhất là 500 bạn.').nullable().optional(),
+  allowUndecided: z.boolean().optional(),
+  interviewFrom: milestone,
+  interviewTo: milestone,
+  resultsBy: milestone,
+  replyDueAt: milestone,
+  firstMeetingAt: milestone,
+  /** trống là tùy từng bạn */
+  interviewMode: z.enum(['IN_PERSON', 'ONLINE']).nullable().optional(),
+}
 
-export const QuestionSchema = z.object({
-  id: z.string().min(1),
-  type: QuestionTypeSchema,
-  label: z.string().min(1, 'Nội dung câu hỏi không được để trống').max(500, 'Nội dung câu hỏi tối đa 500 ký tự'),
-  required: z.boolean().default(false),
-  options: z.array(QuestionOptionSchema).optional().default([]),
-  hidden: z.boolean().optional().default(false),
-})
-
-.superRefine((q,ctx) => {
-  // Câu tự luận không được có options
-  if ((q.type === 'short_text' || q.type === 'long_text') && q.options && q.options.length > 0) {
-    ctx.addIssue({
-      code : z.ZodIssueCode.custom,
-      message: 'Câu hỏi tự luận không được có danh sách lựa chọn',
-      path : ['options'],
-    })
-  }
-  // Câu lựa chọn bắt buộc phải có ít nhất 1 option và không được trùng id option
-  if (q.type === 'single_choice' || q.type === 'multiple_choice') {
-      if (!q.options || q.options.length === 0) {
-        ctx.addIssue({
-          code: z.ZodIssueCode.custom,
-          message: 'Câu hỏi dạng lựa chọn phải có ít nhất 1 lựa chọn',
-          path: ['options'],
-        })
-      } else {
-        const optIds = new Set<string>()
-        for (let i = 0; i < q.options.length; i++) {
-          const optId = q.options[i]?.id
-          if (optId) {
-            if (optIds.has(optId)) {
-              ctx.addIssue({
-                code: z.ZodIssueCode.custom,
-                message: `ID lựa chọn "${optId}" bị trùng lặp`,
-                path: ['options', i, 'id'],
-              })
-            }
-            optIds.add(optId)
-          }
-        }
-      }
-    }
-})
-
-export type Question = z.infer<typeof QuestionSchema>
-export type QuestionOption = z.infer<typeof QuestionOptionSchema>
-
-// Kiểm tra mảng câu hỏi không bị trùng id câu hỏi
-const QuestionsArraySchema = z
-  .array(QuestionSchema)
-  .max(50, 'Tối đa 50 câu hỏi')
-  .superRefine((questions, ctx) => {
-    const qIds = new Set<string>()
-    for (let i = 0; i < questions.length; i++) {
-      const qId = questions[i]?.id
-      if (qId) {
-        if (qIds.has(qId)) {
-          ctx.addIssue({
-            code: z.ZodIssueCode.custom,
-            message: `ID câu hỏi "${qId}" bị trùng lặp`,
-            path: [i, 'id'],
-          })
-        }
-        qIds.add(qId)
-      }
-    }
-  })
-
+// Thứ tự các mốc kiểm ở service, vì khi sửa còn phải so với mốc đang lưu.
 export const CreateRecruitmentRoundSchema = z.object({
-  title: z
-  .string()
-  .min(3, 'Tiêu đề đợt tuyển tối thiểu 3 ký tự')
-  .max(200, 'Tiêu đề tối đa 200 ký tự'),
-  slug: z
-  .string()
-  .min(3, 'Slug tối thiểu 3 ký tự')
-  .max(100, 'Slug tối đa 100 ký tự')
-  .regex(/^[a-z0-9-]+$/, 'Slug chỉ gồm chữ thường, số và dấu gạch ngang')
-  .refine((val) => !RESERVED_SLUGS.includes(val), {
-        message: 'Slug này trùng với đường dẫn tĩnh của hệ thống',
-  }),
-  description: z
-  .string()
-  .min(10, 'Mô tả tối thiểu 10 ký tự')
-  .max(5000, 'Mô tả tối đa 5000 ký tự'),
-  audience: z
-  .string()
-  .min(5, 'Đối tượng tuyển tối thiểu 5 ký tự')
-  .max(1000, 'Đối tượng tối đa 1000 ký tự'),
-  requirements: z
-  .string()
-  .min(5, 'Điều kiện ứng tuyển tối thiểu 5 ký tự')
-  .max(2000, 'Điều kiện tối đa 2000 ký tự'),
-  opensAt: z
-  .string()
-  .datetime({ message: 'Thời gian mở không hợp lệ' }),
-  closesAt: z
-  .string()
-  .datetime({ message: 'Thời gian đóng không hợp lệ' }),
-  departmentIds: z
-  .array(z.string())
-  .min(1, 'Phải chọn ít nhất 1 ban chuyên môn'),
-  questions: QuestionsArraySchema
-  .optional()
-  .default([]),
-})
-.refine((data) => new Date(data.closesAt) > new Date(data.opensAt), {
-  message: 'Thời gian kết thúc phải sau thời gian bắt đầu',
-  path: ['closesAt'],
+  ...roundFields,
+  /** không gửi thì chép từ đợt trước */
+  questions: QuestionsSchema.optional(),
 })
 
-export const UpdateRecruitmentRoundSchema = z.object({
-  title: z.string().min(3).optional(),
-  slug: z
-  .string()
-  .min(3)
-  .regex(/^[a-z0-9-]+$/)
-  .refine((val) => !RESERVED_SLUGS.includes(val), {
-    message: 'Slug này trùng với đường dẫn tĩnh của hệ thống',
-  })
-  .optional(),
-  description: z.string().min(10).max(5000).optional(),
-  audience: z.string().min(5).max(1000).optional(),
-  requirements: z.string().min(5).max(2000).optional(),
-  opensAt: z.string().datetime().optional(),
-  closesAt: z.string().datetime().optional(),
-  departmentIds: z.array(z.string()).min(1, 'Phải chọn ít nhất 1 ban chuyên môn').optional(),
-  questions: QuestionsArraySchema.optional(),
+export const UpdateRecruitmentRoundSchema = z.object(roundFields).partial().extend({
+  questions: QuestionsSchema.optional(),
+  /** bản đang sửa; khác bản mới nhất thì 409 */
+  updatedAt: z.string().datetime().optional(),
 })
-.refine(
-  (data) => {
-    if (data.opensAt && data.closesAt) {
-      return new Date(data.closesAt) > new Date(data.opensAt)
-    }
-    return true
-  },
-  {
-    message: 'Thời gian kết thúc phải sau thời gian bắt đầu',
-    path: ['closesAt'],
-  },
-)
+
+export const SaveQuestionsDraftSchema = z.object({
+  questions: DraftQuestionsSchema,
+  interviewQuestions: InterviewQuestionsSchema,
+  updatedAt: z.string().datetime(),
+})
+export const PublishQuestionsSchema = z.object({ updatedAt: z.string().datetime() })
 
 export const ChangeRoundStatusSchema = z.object({
   status: z.enum(['OPEN', 'CLOSED', 'ARCHIVED']),
 })
 
+const fullName = z.string().trim().min(2, 'Bạn ghi đủ họ và tên giúp tụi mình nhé.').max(100, 'Tên dài tối đa 100 ký tự.')
+const phoneNumber = z.string().max(30, ZALO_RULE).transform(plainPhone).refine(isZaloPhone, ZALO_RULE)
+
+const EMAIL_RULE = 'Email trường có đuôi @st.umt.edu.vn, bạn xem lại giúp tụi mình nhé.'
+
+const applicantEmail = z
+  .string()
+  .trim()
+  .toLowerCase()
+  .max(254, 'Email tối đa 254 ký tự.')
+  .pipe(z.email(EMAIL_RULE).regex(/@(st\.)?umt\.edu\.vn$/, EMAIL_RULE))
+const studentId = z
+  .string()
+  .trim()
+  .min(4, 'Mã số sinh viên có ít nhất 4 ký tự.')
+  .max(20, 'Mã số sinh viên tối đa 20 ký tự.')
+  .regex(/^[a-z0-9-]+$/i, 'Mã số sinh viên chỉ gồm chữ cái, chữ số và gạch ngang.')
+  .toUpperCase()
+
+/** Mã sau dấu # của link mời: 128 bit, viết bằng base64url. */
+export const InviteTokenSchema = z.string().regex(/^[\w-]{22}$/)
+
 export const SubmitApplicationSchema = z.object({
-  applicantName: z.string().trim().min(2, 'Họ tên tối thiểu 2 ký tự').max(100),
-  applicantEmail: z.string().trim().email('Email không hợp lệ').max(254,'Email tối đa 254 ký tự').toLowerCase(),
-  studentId: z.string().trim().min(3, 'Mã số sinh viên không hợp lệ').max(20).toUpperCase(),
-  faculty: z.string().trim().max(100).optional().nullable(),
-  major: z.string().trim().max(100).optional().nullable(),
-  cohort: z.string().trim().max(50).optional().nullable(),
-  desiredDepartmentId: z.string().min(1, 'Vui lòng chọn ban mong muốn'),
-  skills: z.string().trim().max(1000).optional().nullable(),
-  experience: z.string().trim().max(2000).optional().nullable(),
+  applicantName: fullName,
+  applicantEmail,
+  studentId,
+  cohort: z.string().regex(/^Khóa \d{1,2}$/, 'Bạn chọn khóa của mình nhé.'),
+  major: z.string().trim().min(2, 'Bạn chọn ngành đang học nhé.').max(100, 'Tên ngành tối đa 100 ký tự.'),
+  phoneNumber,
+  /** `null` là "Mình chưa rõ", chỉ nhận khi đợt cho phép */
+  desiredDepartmentId: z.string('Bạn chọn một ban, hoặc chọn Mình chưa rõ nhé.').min(1, 'Bạn chọn một ban, hoặc chọn Mình chưa rõ nhé.').nullable(),
   answers: z.record(z.string(), z.unknown()).optional().default({}),
-  consent: z.boolean().refine((val) => val === true, {
-    message: 'Bạn phải đồng ý với chính sách xử lý dữ liệu cá nhân',
-  }),
+  consent: z.literal(true, 'Bạn đánh dấu ô đồng ý để tụi mình được đọc đơn của bạn nhé.'),
+  /** mở từ link mời; mã không còn hiệu lực thì đơn vẫn nhận như đơn thường */
+  inviteToken: z.string().max(200).optional(),
 })
+
+/** Mời thẳng một bạn vào phỏng vấn (REC-22). `departmentId` null là chưa rõ ban. */
+export const InviteSchema = z.object({
+  fullName,
+  phoneNumber,
+  departmentId: z.string('Bạn chọn ban giúp tụi mình nhé.').min(1, 'Bạn chọn ban giúp tụi mình nhé.').nullable(),
+})
+
+// ─── NHẬP ĐƠN TỪ TỆP (REC-21) ─────────────────────────────────────────────────
+
+/** Phần phải đúng thì đơn trong tệp mới nhập được. */
+export const ImportRowSchema = z.object({ applicantName: fullName, applicantEmail, studentId })
+
+/** Các ô của đơn ghép được với cột trong tệp. */
+export const IMPORT_FIELDS = ['applicantName', 'applicantEmail', 'studentId', 'major', 'cohort', 'phoneNumber', 'department', 'submittedAt', 'consent'] as const
+export type ImportField = (typeof IMPORT_FIELDS)[number]
+/** `extra`: thành câu hỏi thêm của đơn; `skip`: không nhập cột này */
+const importColumns = z.array(z.enum([...IMPORT_FIELDS, 'extra', 'skip'])).max(100, 'Tệp có nhiều cột quá, bạn bớt giúp nhé.')
+export type ImportColumn = z.infer<typeof importColumns>[number]
+
+const text = z.string().max(1_000_000, 'Tệp này dài quá, bạn chia ra nhập vài lần giúp nhé.')
+const dateOrder = z.enum(['DMY', 'MDY']).optional()
+/** Chưa gửi `columns` là mới đọc tên cột để ghép. */
+export const ValidateImportSchema = z.object({ text, columns: importColumns.optional(), dateOrder })
+export const CommitImportSchema = z.object({
+  text,
+  columns: importColumns,
+  dateOrder: dateOrder.unwrap(),
+  /** số đơn người nhập đã thấy ở bước xem trước */
+  expected: z.number().int().min(1),
+})
+
+/** Ghi tên chờ nhắc khi mở đợt (REC-20). */
+export const ReminderSchema = z.object({
+  fullName,
+  phoneNumber,
+  consent: z.literal(true, 'Bạn đánh dấu ô đồng ý để tụi mình được giữ tên và số Zalo nhé.'),
+  source: z.enum(['Trang Gia nhập', 'Ngày hội CLB']).default('Trang Gia nhập'),
+})
+export const CancelReminderSchema = z.object({ code: z.string().max(64).transform(cleanCode).pipe(z.string().min(1)) })
 
 export type SubmitApplicationInput = z.infer<typeof SubmitApplicationSchema>
-export const LookupApplicationSchema = z.object({
-  email: z.string().trim().email('Email không đúng định dạng').max(254, 'Email tối đa 254 ký tự').toLowerCase(),
-  code: z.string().trim().min(1, 'Mã hồ sơ không được để trống').max(32, 'Mã hồ sơ tối đa 32 ký tự').toUpperCase(),
-})
-export type LookupApplicationInput = z.infer<typeof LookupApplicationSchema>
 
-export const WithdrawApplicationSchema = LookupApplicationSchema
-export type WithdrawApplicationInput = LookupApplicationInput
+export const ReplyApplicationSchema = lookupInput.extend({ reply: z.enum(['JOIN', 'DECLINE']) })
 
 // ─── ADMIN SCHEMAS (R5) ────────────────────────────────────────────────────────
 
 export const AdminApplicationQuerySchema = z.object({
-  status: z.enum(['NEW', 'REVIEWING', 'INTERVIEW', 'ACCEPTED', 'REJECTED', 'WITHDRAWN']).optional(),
+  status: z.enum(ApplicationStatus).optional(),
   departmentId: z.string().optional(),
   page: z.coerce.number().int().min(1).default(1),
-  pageSize: z.coerce.number().int().min(1).max(100).default(20),
+  pageSize: z.coerce.number().int().min(1).max(200).default(20),
 })
 export type AdminApplicationQueryInput = z.infer<typeof AdminApplicationQuerySchema>
 
@@ -205,45 +159,30 @@ export const AdminApplicationSearchSchema = AdminApplicationQuerySchema.extend({
 export type AdminApplicationSearchInput = z.infer<typeof AdminApplicationSearchSchema>
 
 export const UpdateApplicationReviewSchema = z.object({
-  internalNote: z.string().max(5000, 'Ghi chú tối đa 5000 ký tự').nullable().optional(),
-  updatedAt: z.string().datetime({ message: 'Thời điểm cập nhật không hợp lệ' }),
+  internalNote: z.string().max(5000, 'Ghi chú dài tối đa 5000 ký tự.').nullable().optional(),
+  updatedAt: z.string().datetime({ message: 'Tụi mình chưa rõ bạn đang sửa bản nào. Bạn tải lại trang rồi thử lại nhé.' }),
 })
 export type UpdateApplicationReviewInput = z.infer<typeof UpdateApplicationReviewSchema>
 
 export const ChangeApplicationStatusSchema = z.object({
-  status: z.enum(['NEW', 'REVIEWING', 'INTERVIEW', 'ACCEPTED', 'REJECTED', 'WITHDRAWN']),
-  reason: z.string().trim().max(1000, 'Lý do tối đa 1000 ký tự').optional().nullable(),
-  updatedAt: z.string().datetime({ message: 'Thời điểm cập nhật không hợp lệ' }),
+  status: z.enum(ApplicationStatus),
+  reason: z.string().trim().max(1000, 'Lý do dài tối đa 1000 ký tự.').optional().nullable(),
+  updatedAt: z.string().datetime({ message: 'Tụi mình chưa rõ bạn đang sửa bản nào. Bạn tải lại trang rồi thử lại nhé.' }),
 }).superRefine((data, ctx) => {
   if (data.status === 'WITHDRAWN' && (!data.reason || data.reason.trim() === '')) {
     ctx.addIssue({
       code: z.ZodIssueCode.custom,
-      message: 'Lý do rút đơn không được để trống khi rút đơn ứng viên',
+      message: 'Bạn ghi lý do rút đơn này giúp tụi mình nhé.',
       path: ['reason'],
     })
   }
 })
 export type ChangeApplicationStatusInput = z.infer<typeof ChangeApplicationStatusSchema>
 
-export const AdminApplicationExportSchema = z.object({
-  status: z.enum(['NEW', 'REVIEWING', 'INTERVIEW', 'ACCEPTED', 'REJECTED', 'WITHDRAWN']).optional(),
+export const AdminApplicationExportQuerySchema = z.object({
+  status: z.enum(ApplicationStatus).optional(),
   departmentId: z.string().optional(),
   search: z.string().trim().optional(),
+  /** đúng những đơn đang hiện trên bảng */
+  ids: z.array(z.string().min(1)).max(200).optional(),
 })
-export type AdminApplicationExportInput = z.infer<typeof AdminApplicationExportSchema>
-export const AdminApplicationExportQuerySchema = AdminApplicationExportSchema
-export type AdminApplicationExportQueryInput = AdminApplicationExportInput
-
-// ─── CONVERT APPLICATION SCHEMAS (R6, FLOW-08, BR-06) ─────────────────────────
-
-export const ConvertApplicationSchema = z.object({
-  username: z
-    .string({ error: 'Nhập tên đăng nhập.' })
-    .trim()
-    .min(3, 'Tên đăng nhập ít nhất 3 ký tự.')
-    .max(50, 'Tên đăng nhập tối đa 50 ký tự.')
-    .regex(/^[a-z0-9._-]+$/, 'Tên đăng nhập chỉ gồm chữ thường không dấu, số, dấu chấm, gạch dưới, gạch ngang.'),
-  departmentId: z.string().trim().min(1, 'Ban chuyên môn không hợp lệ.').nullish(),
-})
-export type ConvertApplicationInput = z.infer<typeof ConvertApplicationSchema>
-

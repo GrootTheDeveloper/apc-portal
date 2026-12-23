@@ -1,5 +1,6 @@
 import { useState } from 'react'
 
+import { uploadedImage } from '../lib/image'
 import { safeAvatarSrc } from '../pages/portal/members/types'
 
 const TONES = ['bg-[#DCE9FA] text-[#0B4A94]', 'bg-apc-gold-pale text-[#6B4700]', 'bg-apc-red-pale text-apc-red-deep']
@@ -15,7 +16,7 @@ export function PersonAvatar({ name, src, size = 44, className = '' }: { name: s
   const [broken, setBroken] = useState(false)
   const url = broken ? null : safeAvatarSrc(src ?? null)
   const initial = initialOf(name)
-  if (url) return <img src={url} alt="" width={size} height={size} onError={() => setBroken(true)} className={`shrink-0 rounded-full bg-soft object-cover ${className}`} style={{ width: size, height: size }} />
+  if (url) return <img {...uploadedImage(url, `${size}px`)} alt="" loading="lazy" width={size} height={size} onError={() => setBroken(true)} className={`shrink-0 rounded-full bg-soft object-cover ${className}`} style={{ width: size, height: size }} />
   return (
     <span
       aria-hidden

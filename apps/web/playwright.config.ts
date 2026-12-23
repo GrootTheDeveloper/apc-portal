@@ -12,6 +12,8 @@ export default defineConfig({
   testMatch: '*.e2e.ts',
   forbidOnly: CI,
   retries: CI ? 1 : 0,
+  // Nhiều tệp cùng đăng nhập `board`, mà mỗi mã 2 lớp chỉ dùng được một lần.
+  workers: 1,
   reporter: CI ? [['list'], ['html', { open: 'never' }]] : [['html', { open: 'never' }]],
   use: {
     baseURL: BASE_URL ?? 'http://localhost:5173',

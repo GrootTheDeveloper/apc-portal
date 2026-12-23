@@ -16,7 +16,7 @@ import { StatusBadge } from './StatusBadge'
 import { type DeliveryItem, INCIDENT_NOTE, typeLabel, VIEWER_ROLES } from './types'
 
 /**
- * Chi tiết một lượt gửi email (O3). Chỉ BOARD và TECH_ADMIN (kèm mã sự cố) gửi lại được, và chỉ khi email đang Gửi lỗi.
+ * Chi tiết một lượt gửi email (O3). Chỉ BOARD và TECH_ADMIN (kèm mã sự cố) gửi lại được, và chỉ khi thư chưa gửi được.
  * TECH_ADMIN mở từ danh sách thì mang theo mã sự cố qua `location.state`; mở thẳng link thì phải nhập lại.
  */
 export function AdminEmailDeliveryDetailPage() {
@@ -45,8 +45,8 @@ export function AdminEmailDeliveryDetailPage() {
 
   const rows: [string, string | undefined][] = item
     ? [
-        ['Người nhận', item.recipient],
-        ['Ban liên quan', item.department?.name ?? 'Toàn câu lạc bộ'],
+        ['Người nhận', item.recipientName && item.recipient ? `${item.recipientName} (${item.recipient})` : item.recipient],
+        ['Ban liên quan', item.department?.name ?? 'Cả CLB'],
         ['Số lần thử', String(item.attempts)],
         ['Tạo lúc', formatDateTime(item.createdAt)],
         ['Cập nhật lúc', formatDateTime(item.updatedAt)],
@@ -62,10 +62,10 @@ export function AdminEmailDeliveryDetailPage() {
         </IncidentGate>
       ) : (
         <div>
-          <AsyncState loading={delivery.loading} error={delivery.error} empty={!item} emptyText="Không tìm thấy email." onRetry={delivery.reload}>
+          <AsyncState loading={delivery.loading} skeleton="record" error={delivery.error} empty={!item} emptyText="Tụi mình không tìm thấy thư này." onRetry={delivery.reload}>
             {item && (
               <>
-                <Seo title="Chi tiết email" description="Trạng thái gửi một email của hệ thống APC." path={`/admin/email-deliveries/${item.id}`} robots="noindex, nofollow" />
+                <Seo title="Chi tiết email" description="Tình trạng gửi một thư của CLB APC." path={`/admin/email-deliveries/${item.id}`} robots="noindex, nofollow" />
                 <AdminPanel
                   filters={<><h1 className="admin-title">{typeLabel(item.type)}</h1><StatusBadge status={item.status} /></>}
                   actions={canRetry && item.status === 'FAILED' && <Button type="button" onClick={() => setRetrying(true)}>Gửi lại</Button>}
@@ -89,8 +89,8 @@ export function AdminEmailDeliveryDetailPage() {
                 )}
                 <ConfirmDialog
                   open={retrying}
-                  title="Gửi lại email"
-                  description={`Email "${typeLabel(item.type)}" đã gửi lỗi ${item.attempts} lần sẽ quay về trạng thái Chờ gửi, số lần thử được đặt lại và hệ thống sẽ thử gửi lại ngay. Thao tác được ghi nhật ký.`}
+                  title="Gửi lại thư này?"
+                  description={`Email "${typeLabel(item.type)}" đã thử ${item.attempts} lần mà chưa gửi được. Tụi mình sẽ gửi lại ngay và ghi việc này vào nhật ký.`}
                   confirmLabel="Gửi lại"
                   reason={hasRole(user, 'BOARD') ? 'optional' : 'required'}
                   incident={hasRole(user, 'BOARD') ? 'optional' : 'required'}

@@ -6,7 +6,7 @@ import { buildApp } from '../../app.js'
 import { loadConfig } from '../../config.js'
 import { db } from '../../db/client.js'
 import type { AuthUser } from '../auth/rbac.js'
-import { LEFT_NAME } from './service.js'
+import { LEFT_NAME } from './visibility.js'
 
 /** Test tích hợp bảng tin (docs/09-feed.md) với Postgres thật; người dùng giả qua header x-test-user. */
 const config = loadConfig({ NODE_ENV: 'test' })
@@ -22,7 +22,7 @@ let app: ReturnType<typeof buildApp>
 let deptA = ''
 let deptB = ''
 
-const call = (user: Key | null, method: 'GET' | 'POST', url: string, payload?: unknown) =>
+const call = (user: Key | null, method: 'GET' | 'POST' | 'PATCH', url: string, payload?: unknown) =>
   app.inject({
     method,
     url,
@@ -87,6 +87,8 @@ afterAll(async () => {
   await db.feedComment.updateMany({ where: { authorId: { in: userIds } }, data: { parentId: null } })
   await db.feedComment.deleteMany({ where: { authorId: { in: userIds } } })
   await db.feedPost.deleteMany({ where: { authorId: { in: userIds } } })
+  await db.event.deleteMany({ where: { createdById: { in: userIds } } })
+  await db.memberNotice.deleteMany({ where: { userId: { in: userIds } } })
   await db.storedFile.deleteMany({ where: { uploadedById: { in: userIds } } })
   await db.dataRequest.deleteMany({ where: { requesterId: { in: userIds } } })
   await db.userRole.deleteMany({ where: { userId: { in: userIds } } })
@@ -166,6 +168,15 @@ describe('POST /portal/feed/:id/pin và unpin', () => {
     expect((await call('board', 'POST', `/portal/feed/${posts[3]}/pin`)).statusCode).toBe(200)
   })
 
+  it('ghim song song 5 bài cùng phạm vi: không bao giờ quá 3', async () => {
+    const posts: string[] = []
+    for (let i = 0; i < 5; i += 1) posts.push(await newPost('board', `song song ${i}`, 'DEPARTMENT', deptA))
+    const codes = await Promise.all(posts.map(async (id) => (await call('board', 'POST', `/portal/feed/${id}/pin`)).statusCode))
+    expect(codes.sort()).toEqual([200, 200, 200, 409, 409])
+    expect(await db.feedPost.count({ where: { departmentId: deptA, pinned: true, status: 'ACTIVE' } })).toBe(3)
+    for (const id of posts) await call('board', 'POST', `/portal/feed/${id}/unpin`)
+  })
+
   it('từ chối: 401, quản lý ban (không phải BOARD) 403', async () => {
     const id = await newPost('managerA', 'Không ghim được', 'DEPARTMENT', deptA)
     expect((await call(null, 'POST', `/portal/feed/${id}/pin`)).statusCode).toBe(401)
@@ -208,7 +219,39 @@ describe('bình luận', () => {
     expect((await call('memberA', 'POST', `/portal/feed/comments/${commentId}/hide`)).statusCode).toBe(200)
     const other = (await call('memberB', 'POST', `/portal/feed/${id}/comments`, { body: 'Của B' })).json().id as string
     expect((await call('board', 'POST', `/portal/feed/comments/${other}/hide`)).statusCode).toBe(200)
-    expect((await call('memberA', 'GET', `/portal/feed/${id}/comments`)).json().total).toBe(0)
+    // Người tự ẩn còn thấy một dòng để hiện lại, không kèm nội dung; người khác không thấy gì.
+    const mine = (await call('memberA', 'GET', `/portal/feed/${id}/comments`)).json().items
+    expect(mine).toHaveLength(1)
+    expect(mine[0]).toMatchObject({ id: commentId, hidden: true, body: '' })
+    expect((await call('managerA', 'GET', `/portal/feed/${id}/comments`)).json().total).toBe(0)
+  })
+
+  it('bảng tin kèm đúng 2 bình luận gốc mới nhất của từng bài, cũ trước, trả lời theo sau', async () => {
+    const first = await newPost('board', 'Bài một')
+    const second = await newPost('board', 'Bài hai')
+    const comment = async (post: string, body: string, parentId?: string) =>
+      (await call('memberA', 'POST', `/portal/feed/${post}/comments`, { body, ...(parentId ? { parentId } : {}) })).json().id as string
+    const old = await comment(first, 'gốc 1')
+    await comment(first, 'gốc 2')
+    const latest = await comment(first, 'gốc 3')
+    await comment(first, 'trả lời gốc 1', old)
+    await comment(first, 'trả lời gốc 3', latest)
+    await comment(second, 'chỉ một')
+    const items = (await call('memberB', 'GET', '/portal/feed?pageSize=100')).json().items as { id: string; latestComments: { body: string }[] }[]
+    const bodies = (id: string) => items.find((item) => item.id === id)!.latestComments.map((c) => c.body)
+    expect(bodies(first)).toEqual(['gốc 2', 'gốc 3', 'trả lời gốc 3'])
+    expect(bodies(second)).toEqual(['chỉ một'])
+  })
+
+  it('bình luận có nhiều trả lời: bảng tin chỉ kèm 3 trả lời mới nhất, số đếm vẫn đủ, GET comments trả hết', async () => {
+    const id = await newPost('board', 'Bài hỏi đáp')
+    const root = (await call('memberA', 'POST', `/portal/feed/${id}/comments`, { body: 'gốc' })).json().id as string
+    const at = Date.now()
+    await db.feedComment.createMany({ data: Array.from({ length: 12 }, (_, i) => ({ postId: id, authorId: ids.memberA, parentId: root, body: `trả lời ${i + 1}`, createdAt: new Date(at + i) })) })
+    const post = (await call('memberB', 'GET', `/portal/feed?postId=${id}`)).json().items[0]
+    expect(post.commentCount).toBe(13)
+    expect(post.latestComments.map((c: { body: string }) => c.body)).toEqual(['gốc', 'trả lời 10', 'trả lời 11', 'trả lời 12'])
+    expect((await call('memberB', 'GET', `/portal/feed/${id}/comments?pageSize=50`)).json().items).toHaveLength(13)
   })
 
   it('từ chối: 401, quá 500 ký tự 422, bài ngoài phạm vi 404, ẩn bình luận người khác 403', async () => {
@@ -327,5 +370,125 @@ describe('bảng tin kiểu mạng xã hội', () => {
     expect(post.imageUrl).toBe(`/api/portal/feed/${id}/image`)
     expect((await call(null, 'GET', `/portal/feed/${id}/image`)).statusCode).toBe(401)
     expect((await call('memberB', 'GET', `/portal/feed/${id}/image`)).statusCode).toBe(404)
+  })
+})
+
+const feedOf = async (user: Key, query = '') =>
+  (await call(user, 'GET', `/portal/feed?pageSize=100${query}`)).json().items as { id: string; body: string; hidden: boolean; pinned: boolean; event: Record<string, unknown> | null }[]
+
+describe('PATCH /portal/feed/:id', () => {
+  it('người viết sửa được nội dung, có ghi nhật ký', async () => {
+    const id = await newPost('managerA', 'Bản nháp', 'DEPARTMENT', deptA)
+    expect((await call('managerA', 'PATCH', `/portal/feed/${id}`, { body: 'Bản đã sửa' })).statusCode).toBe(200)
+    expect((await feedOf('memberA', `&postId=${id}`)).map((post) => post.body)).toEqual(['Bản đã sửa'])
+    expect(await db.auditLog.count({ where: { targetId: id, action: 'feed_post.update' } })).toBe(1)
+  })
+
+  it('từ chối: 401, BOARD sửa bài người khác 403, ngoài phạm vi 404, để trống hoặc đổi nơi nhận 422', async () => {
+    const id = await newPost('managerA', 'Bài ban A', 'DEPARTMENT', deptA)
+    expect((await call(null, 'PATCH', `/portal/feed/${id}`, { body: 'x' })).statusCode).toBe(401)
+    expect((await call('board', 'PATCH', `/portal/feed/${id}`, { body: 'x' })).statusCode).toBe(403)
+    expect((await call('memberB', 'PATCH', `/portal/feed/${id}`, { body: 'x' })).statusCode).toBe(404)
+    expect((await call('managerA', 'PATCH', `/portal/feed/${id}`, { body: ' ' })).statusCode).toBe(422)
+    expect((await call('managerA', 'PATCH', `/portal/feed/${id}`, { body: 'x', audience: 'ALL' })).statusCode).toBe(422)
+  })
+})
+
+describe('ẩn và hiện lại bài', () => {
+  it('ẩn thì chỉ người ẩn và BOARD còn thấy; hiện lại thì ban thấy lại, không còn ghim', async () => {
+    const id = await newPost('managerA', 'Tạm ẩn', 'DEPARTMENT', deptA)
+    expect((await call('board', 'POST', `/portal/feed/${id}/pin`)).statusCode).toBe(200)
+    expect((await call('managerA', 'POST', `/portal/feed/${id}/hide`)).statusCode).toBe(200)
+    expect(await feedOf('memberA', `&postId=${id}`)).toEqual([])
+    expect((await feedOf('managerA', `&postId=${id}`))[0]).toMatchObject({ hidden: true })
+    expect((await feedOf('board', `&postId=${id}`))[0]).toMatchObject({ hidden: true })
+    expect((await call('memberA', 'POST', `/portal/feed/${id}/like`)).statusCode).toBe(404)
+    expect((await call('managerA', 'POST', `/portal/feed/${id}/restore`)).statusCode).toBe(200)
+    expect((await feedOf('memberA', `&postId=${id}`))[0]).toMatchObject({ hidden: false, pinned: false })
+  })
+
+  it('bước sai 409; BOARD ẩn thì người viết không tự hiện lại được (404)', async () => {
+    const id = await newPost('managerA', 'Bị ẩn', 'DEPARTMENT', deptA)
+    expect((await call('managerA', 'POST', `/portal/feed/${id}/restore`)).statusCode).toBe(409)
+    expect((await call('board', 'POST', `/portal/feed/${id}/hide`)).statusCode).toBe(200)
+    expect((await call('board', 'POST', `/portal/feed/${id}/hide`)).statusCode).toBe(409)
+    expect((await call('managerA', 'POST', `/portal/feed/${id}/restore`)).statusCode).toBe(404)
+    expect((await call('board', 'POST', `/portal/feed/${id}/restore`)).statusCode).toBe(200)
+  })
+
+  it('từ chối: 401, người xem 403, ngoài phạm vi 404', async () => {
+    const id = await newPost('managerA', 'Bài ban A', 'DEPARTMENT', deptA)
+    for (const action of ['hide', 'restore']) {
+      expect((await call(null, 'POST', `/portal/feed/${id}/${action}`)).statusCode).toBe(401)
+      expect((await call('memberA', 'POST', `/portal/feed/${id}/${action}`)).statusCode).toBe(403)
+      expect((await call('memberB', 'POST', `/portal/feed/${id}/${action}`)).statusCode).toBe(404)
+    }
+  })
+})
+
+describe('POST /portal/feed/comments/:id/restore', () => {
+  it('trưởng ban hiện lại được bình luận trong bài ban mình; hiện lần nữa 409', async () => {
+    const id = await newPost('managerA', 'Bài ban A', 'DEPARTMENT', deptA)
+    const comment = (await call('memberA', 'POST', `/portal/feed/${id}/comments`, { body: 'Của A' })).json().id as string
+    await call('managerA', 'POST', `/portal/feed/comments/${comment}/hide`)
+    // Người viết không thấy dòng này và không tự hiện lại được vì người khác đã ẩn.
+    expect((await call('memberA', 'GET', `/portal/feed/${id}/comments`)).json().total).toBe(0)
+    expect((await call(null, 'POST', `/portal/feed/comments/${comment}/restore`)).statusCode).toBe(401)
+    expect((await call('memberA', 'POST', `/portal/feed/comments/${comment}/restore`)).statusCode).toBe(404)
+    expect((await call('managerA', 'POST', `/portal/feed/comments/${comment}/restore`)).statusCode).toBe(200)
+    expect((await call('managerA', 'POST', `/portal/feed/comments/${comment}/restore`)).statusCode).toBe(409)
+    expect((await call('memberA', 'GET', `/portal/feed/${id}/comments`)).json().items[0]).toMatchObject({ hidden: false, body: 'Của A' })
+  })
+})
+
+describe('GET /portal/feed/audiences', () => {
+  it('trưởng ban chỉ thấy ban mình kèm số bạn sẽ đọc; BOARD thấy cả CLB', async () => {
+    const mine = (await call('managerA', 'GET', '/portal/feed/audiences')).json().items
+    const readers = await db.user.count({ where: { departmentId: deptA, status: 'ACTIVE', id: { not: ids.managerA } } })
+    expect(mine).toEqual([{ departmentId: deptA, name: `Ban A ${tag}`, readers }])
+    const all = (await call('board', 'GET', '/portal/feed/audiences')).json().items
+    expect(all[0]).toMatchObject({ departmentId: null, name: 'Cả CLB' })
+    expect(all.some((item: { departmentId: string }) => item.departmentId === deptB)).toBe(true)
+  })
+
+  it('từ chối: 401, thành viên 403', async () => {
+    expect((await call(null, 'GET', '/portal/feed/audiences')).statusCode).toBe(401)
+    expect((await call('memberA', 'GET', '/portal/feed/audiences')).statusCode).toBe(403)
+  })
+})
+
+describe('đăng bài kèm ghim hoặc sự kiện', () => {
+  it('trưởng ban không ghim được; BOARD ghim lúc đăng cũng theo trần 3 bài, kể cả khi bấm cùng lúc', async () => {
+    const pinnedPost = { audience: 'DEPARTMENT', departmentId: deptA, body: 'Quan trọng', pinned: true }
+    expect((await call('managerA', 'POST', '/portal/feed', pinnedPost)).statusCode).toBe(403)
+    await db.feedPost.updateMany({ where: { departmentId: deptA }, data: { pinned: false } })
+    const codes = (await Promise.all([1, 2, 3, 4].map(() => call('board', 'POST', '/portal/feed', pinnedPost)))).map((r) => r.statusCode)
+    expect(codes.sort()).toEqual([201, 201, 201, 409])
+  })
+
+  it('khối sự kiện cho biết tình trạng chỗ, không lộ link họp; người ngoài ban không thấy sự kiện nội bộ', async () => {
+    const startAt = new Date(Date.now() + 86_400_000)
+    const event = await db.event.create({
+      data: { title: 'Họp kín', slug: `hop-kin-${tag}`, description: 'x', eventType: 'Workshop', status: 'PUBLISHED', audience: 'DEPARTMENT', departmentId: deptA, createdById: ids.board, startAt, endAt: new Date(startAt.getTime() + 3_600_000), capacity: 5, onlineUrl: 'https://meet.test/kin' },
+    })
+    const id = (await call('board', 'POST', '/portal/feed', { audience: 'ALL', body: 'Mời ban A', eventId: event.id })).json()
+    // BOARD không thuộc ban A nên không gắn được sự kiện của ban A.
+    expect(id.error).toBe('not_found')
+    const post = await db.feedPost.create({ data: { authorId: ids.board, audience: 'ALL', body: 'Mời ban A', eventId: event.id } })
+    const seen = (await feedOf('memberA', `&postId=${post.id}`))[0]!
+    expect(seen.event).toMatchObject({ id: event.id, state: 'open', seatsLeft: 5 })
+    expect(JSON.stringify(seen)).not.toContain('meet.test')
+    expect((await feedOf('memberB', `&postId=${post.id}`))[0]!.event).toBeNull()
+  })
+})
+
+describe('giới hạn lượt bấm', () => {
+  it('đếm theo từng người: một bạn bấm quá nhiều không chặn bạn khác cùng mạng', async () => {
+    const id = await newPost('board', 'Bấm liên tục')
+    const like = async (key: Key) => (await call(key, 'POST', `/portal/feed/${id}/like`)).statusCode
+    let last = 0
+    for (let i = 0; i < 31; i += 1) last = await like('memberB')
+    expect(last).toBe(429)
+    expect(await like('managerA')).toBe(200)
   })
 })

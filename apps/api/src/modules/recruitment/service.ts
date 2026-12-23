@@ -2,30 +2,38 @@ import { z, ZodError } from 'zod'
 
 import type { FastifyRequest } from 'fastify'
 import { db } from '../../db/client.js'
-import type { Prisma, RecruitmentRoundStatus } from '../../db/generated/client.js'
-import { AppError, conflict, forbidden, notFound } from '../../lib/errors.js'
-import { publicCode } from '../../lib/ids.js'
+import { Prisma, type ApplicationDecision, type ApplicationStatus, type InterviewMode, type OfferReply, type RecruitmentRound, type RecruitmentRoundStatus } from '../../db/generated/client.js'
+import { conflict, forbidden, notFound } from '../../lib/errors.js'
+import { schoolYearOf, schoolYearRange } from '../../lib/clubYear.js'
+import { buildUniqueSlug, publicCode, slugify } from '../../lib/ids.js'
+import { shortName } from '../../lib/names.js'
 import { pageArgs, pageQuery, toPage } from '../../lib/pagination.js'
+import { checkAnswers, type InterviewQuestion, type Question } from '../../lib/questions.js'
+import { endOfVnDay, formatVnDateTime } from '../../lib/vnTime.js'
 import { AUDIT_ACTIONS, audit, AuditCategory, AuditResult } from '../audit/service.js'
 import type { AuthUser } from '../auth/rbac.js'
 import { hasRole } from '../auth/rbac.js'
+import { avatarPath } from '../faces/people.js'
 import { recordConsent } from '../consent/service.js'
 import { enqueueEmail } from '../email/service.js'
+import { interviewMessages } from '../email/templates.js'
 import { createAccount } from '../accounts/service.js'
+import { LOOKUP_NOT_FOUND, lookupInput } from '../lookup/input.js'
 import { createExport, type ExportsContext } from '../exports/service.js'
-import type { Question } from './validation.js'
+import { lockInvite } from './invites.service.js'
+import { checkQuestionDepartments, DEFAULT_ROUND, findPreviousRound, lockRound, questionsToPublish, validateQuestionsUpdate } from './questions.service.js'
+import { applicationScope, sealAssessments, seesWholeRound } from './scope.js'
 import {
   AdminApplicationExportQuerySchema,
   AdminApplicationSearchSchema,
   ChangeApplicationStatusSchema,
   ChangeRoundStatusSchema,
-  ConvertApplicationSchema,
   CreateRecruitmentRoundSchema,
-  LookupApplicationSchema,
+  ReplyApplicationSchema,
+  RESERVED_SLUGS,
   SubmitApplicationSchema,
   UpdateApplicationReviewSchema,
   UpdateRecruitmentRoundSchema,
-  WithdrawApplicationSchema,
 } from './validation.js'
 /**
  * 1. API CÔNG KHAI
@@ -37,6 +45,8 @@ const publicRoundListQuery = pageQuery.extend({
 const adminRoundListQuery = pageQuery.extend({
   pageSize: z.coerce.number().int().min(1).max(100).default(20),
   status: z.enum(['DRAFT', 'OPEN', 'CLOSED', 'ARCHIVED']).optional(),
+  /** năm học bắt đầu: 2026 là 2026-2027 */
+  year: z.coerce.number().int().min(2000).max(2100).optional(),
 })
 
 // Hàm lọc và chỉ trả về các trường công khai, giấu createdById, updatedAt và lọc bỏ câu hỏi ẩn
@@ -50,6 +60,13 @@ function toPublicRound(r: {
   status: RecruitmentRoundStatus
   opensAt: Date
   closesAt: Date
+  clubYear: number | null
+  interviewMode: InterviewMode | null
+  allowUndecided: boolean
+  interviewFrom: Date | null
+  interviewTo: Date | null
+  resultsBy: Date | null
+  firstMeetingAt: Date | null
   departments: Array<{ id: string; name: string; code: string; description: string | null }>
   questions: unknown
 }) {
@@ -77,6 +94,13 @@ function toPublicRound(r: {
     status: r.status,
     opensAt: r.opensAt,
     closesAt: r.closesAt,
+    clubYear: r.clubYear ?? schoolYearOf(r.opensAt),
+    interviewMode: r.interviewMode,
+    allowUndecided: r.allowUndecided,
+    interviewFrom: r.interviewFrom,
+    interviewTo: r.interviewTo,
+    resultsBy: r.resultsBy,
+    firstMeetingAt: r.firstMeetingAt,
     departments: r.departments,
     questions: publicQuestions,
   }
@@ -93,7 +117,7 @@ export async function listPublicRecruitmentRounds(rawQuery: unknown) {
     db.recruitmentRound.findMany({
       where,
       ...pageArgs(query),
-      orderBy: [{ status: 'asc' }, { opensAt: 'desc' }],
+      orderBy: [{ status: 'asc' }, { opensAt: 'desc' }, { id: 'desc' }],
       include: {
         departments: {
           select: { id: true, name: true, code: true, description: true },
@@ -126,109 +150,173 @@ export async function getPublicRecruitmentRoundBySlug(slug: string) {
  * 2. API QUẢN TRỊ (ADMIN)
  */
 
+const roundDepartments = { select: { id: true, name: true, code: true, description: true } } as const
+const roundListSelect = {
+  id: true,
+  title: true,
+  slug: true,
+  status: true,
+  opensAt: true,
+  closesAt: true,
+  clubYear: true,
+  createdAt: true,
+  updatedAt: true,
+  // Tab Báo kết quả đọc ba mốc này từ danh sách; thiếu thì không nhắn được cho bạn đã được nhận.
+  resultsBy: true,
+  replyDueAt: true,
+  firstMeetingAt: true,
+  // Hộp mời phỏng vấn đọc từ danh sách để biết có cho chọn "Chưa rõ ban" không.
+  allowUndecided: true,
+  departments: roundDepartments,
+} satisfies Prisma.RecruitmentRoundSelect
+const roundSelect = {
+  ...roundListSelect,
+  description: true,
+  audience: true,
+  requirements: true,
+  questions: true,
+  interviewQuestions: true,
+  interviewFrom: true,
+  interviewTo: true,
+  interviewMode: true,
+} satisfies Prisma.RecruitmentRoundSelect
+/** Câu hỏi đang soạn, số nhập tay của cả đợt: chỉ Ban Chủ nhiệm đọc (docs/02 §8). */
+const boardRoundSelect = { ...roundSelect, questionsDraft: true, targetCount: true, importedStats: true } satisfies Prisma.RecruitmentRoundSelect
+
 export async function listAdminRecruitmentRounds(user: AuthUser, rawQuery: unknown) {
   const query = adminRoundListQuery.parse(rawQuery)
-    // Nếu có lọc theo trạng thái
-  // BOARD thấy tất cả; DEPARTMENT_MANAGER chỉ thấy đợt có hồ sơ nộp vào ban mình
-  let where: Record<string, unknown> = {}
-    // Nếu có lọc theo trạng thái
-  if (query.status) {
-    where.status = query.status
+  const scope = await applicationScope(user)
+  const filters: Prisma.RecruitmentRoundWhereInput[] = []
+  if (query.status) filters.push({ status: query.status })
+  if (query.year !== undefined) {
+    const { from, to } = schoolYearRange(query.year)
+    // Đợt chưa ghi năm học thì xếp theo ngày mở.
+    filters.push({ OR: [{ clubYear: query.year }, { clubYear: null, opensAt: { gte: from, lt: to } }] })
   }
-  const isBoard = hasRole(user, 'BOARD')
-  const managerDeptIds = user.roles.filter((r) => r.role === 'DEPARTMENT_MANAGER' && r.departmentId).map((r) => r.departmentId as string)
-  
-  if (!isBoard) {
-    
-    where = {
-      applications: {
-        some: {
-          desiredDepartmentId: { in: managerDeptIds },
-        },
-      },
-    }
-  }
-  // Nếu là trưởng ban thì chỉ đếm đơn nộp vào ban mình (REC-15 / Reviewer comment)
-  const appCountFilter = isBoard ? true : {where: { desiredDepartmentId : { in: managerDeptIds} } }
+  // Trưởng ban chỉ thấy đợt có đơn muốn vào ban mình, và chỉ đếm các đơn đó.
+  if (!seesWholeRound(scope)) filters.push({ applications: { some: scope } })
+  const where: Prisma.RecruitmentRoundWhereInput = { AND: filters }
 
   const [total, items] = await Promise.all([
     db.recruitmentRound.count({ where }),
     db.recruitmentRound.findMany({
       where,
       ...pageArgs(query),
-      orderBy: { createdAt: 'desc' },
-      include: {
-        departments: { select: { id: true, name: true, code: true } },
-        _count: { select: { applications: appCountFilter } },
-      },
+      orderBy: [{ createdAt: 'desc' }, { id: 'desc' }],
+      select: { ...roundListSelect, ...(seesWholeRound(scope) ? { targetCount: true } : {}), ...(hasRole(user, 'BOARD') ? { importedStats: true } : {}), _count: { select: { applications: { where: scope } } } },
     }),
   ])
 
-  return toPage(items, total, query)
+  return { ...toPage(items, total, query), wholeRound: seesWholeRound(scope) }
 }
 
 export async function getAdminRecruitmentRoundById(id: string, user: AuthUser) {
-  const isBoard = hasRole(user, 'BOARD')
-  const managerDeptIds = user.roles.filter((r) => r.role === 'DEPARTMENT_MANAGER' && r.departmentId).map((r) => r.departmentId as string)
-
-  const appCountFilter = isBoard ? true : { where: {desiredDepartmentId : {in: managerDeptIds} } }
-  
+  const scope = await applicationScope(user)
   const round = await db.recruitmentRound.findUnique({
     where: { id },
-    include: {
-      departments: { select: { id: true, name: true, code: true, description: true } },
-      _count: { select: { applications: appCountFilter } },
+    select: {
+      ...(hasRole(user, 'BOARD') ? boardRoundSelect : roundSelect),
+      ...(seesWholeRound(scope) ? { targetCount: true } : {}),
+      _count: { select: { applications: { where: scope } } },
     },
   })
 
   if (!round) throw notFound()
 
-  // Phân quyền đọc: BOARD xem tất cả, DEPARTMENT_MANAGER chỉ xem nếu đợt có hồ sơ thuộc ban mình
-  if (!isBoard) {
-    const hasApp = await db.membershipApplication.findFirst({
-      where: {
-        recruitmentRoundId: id,
-        desiredDepartmentId: { in: managerDeptIds },
-      },
-    })
+  // Không có đơn nào trong phạm vi thì 404, không lộ là đợt có tồn tại (docs/02 §12).
+  if (!seesWholeRound(scope) && round._count.applications === 0) throw notFound()
+  if (!hasRole(user, 'BOARD')) return round
 
-    if (!hasApp) throw notFound() // Trả 404 thay vì 403 để không lộ dữ liệu (docs/02 §12)
+  const [previousRound, waitingCount] = await Promise.all([
+    findPreviousRound(db, { id: { not: round.id }, createdAt: { lt: round.createdAt } }),
+    db.recruitmentReminder.count({ where: { contactedAt: null } }),
+  ])
+  return { ...round, previousRound: previousRound && { id: previousRound.id, title: previousRound.title }, waitingCount }
+}
+
+/** Bản xem trước: câu hỏi đang soạn thay cho bản đang trên web. */
+export async function previewRecruitmentRound(id: string, user: AuthUser) {
+  const round = await getAdminRecruitmentRoundById(id, user)
+  const draft = 'questionsDraft' in round ? round.questionsDraft : null
+  return toPublicRound({ ...round, questions: draft ?? round.questions })
+}
+
+type Milestones = Pick<RecruitmentRound, 'opensAt' | 'closesAt' | 'interviewFrom' | 'interviewTo' | 'resultsBy' | 'replyDueAt' | 'firstMeetingAt'>
+const MILESTONES = ['opensAt', 'closesAt', 'interviewFrom', 'interviewTo', 'resultsBy', 'replyDueAt', 'firstMeetingAt'] as const
+
+/** Các mốc phải nối tiếp nhau; mốc còn trống thì bỏ qua. */
+function checkMilestones(round: Milestones) {
+  const issues: z.ZodIssue[] = []
+  const inOrder = (from: Date | null, field: keyof Milestones, message: string) => {
+    const to = round[field]
+    if (from && to && endOfVnDay(to) < from) issues.push({ code: 'custom', path: [field], message, input: to })
   }
+  if (round.closesAt <= round.opensAt) issues.push({ code: 'custom', path: ['closesAt'], message: 'Ngày cuối nhận đơn cần sau ngày bắt đầu.', input: round.closesAt })
+  inOrder(round.opensAt, 'interviewFrom', 'Ngày đầu phỏng vấn cần sau ngày mở nhận đơn.')
+  inOrder(round.interviewFrom, 'interviewTo', 'Ngày cuối phỏng vấn cần sau ngày đầu phỏng vấn.')
+  inOrder(round.closesAt, 'resultsBy', 'Ngày có kết quả cần sau khi đóng nhận đơn.')
+  inOrder(round.interviewTo, 'resultsBy', 'Ngày có kết quả cần sau khi phỏng vấn xong.')
+  inOrder(round.resultsBy, 'replyDueAt', 'Hạn trả lời cần sau ngày có kết quả.')
+  inOrder(round.resultsBy, 'firstMeetingAt', 'Buổi đầu tiên cần sau ngày có kết quả.')
+  if (issues.length > 0) throw new ZodError(issues)
+}
 
-  return round
+const toDate = (value: string | null | undefined) => (value ? new Date(value) : null)
+
+async function checkDepartments(departmentIds: readonly string[]) {
+  const active = await db.department.count({ where: { id: { in: [...departmentIds] }, status: 'ACTIVE' } })
+  if (active === new Set(departmentIds).size) return
+  const message = 'Có ban không còn hoạt động nên chưa mở tuyển được. Bạn chọn lại các ban giúp nhé.'
+  throw new ZodError([{ code: 'custom', path: ['departmentIds'], message, input: departmentIds }])
 }
 
 export async function createRecruitmentRound(request: FastifyRequest, body: unknown, user: AuthUser) {
   const data = CreateRecruitmentRoundSchema.parse(body)
-  // Kiểm tra ban phải tồn tại và đang ACTIVE (Reviewer Item 10)
-  const activeDepts = await db.department.count({
-    where: { id: { in: data.departmentIds }, status: 'ACTIVE' },
-  })
-  if (activeDepts !== data.departmentIds.length) {
-    throw new AppError(422, 'validation', 'Một hoặc nhiều ban được chọn không tồn tại hoặc không còn hoạt động')
+  const milestones: Milestones = {
+    opensAt: new Date(data.opensAt),
+    closesAt: new Date(data.closesAt),
+    interviewFrom: toDate(data.interviewFrom),
+    interviewTo: toDate(data.interviewTo),
+    resultsBy: toDate(data.resultsBy),
+    replyDueAt: toDate(data.replyDueAt),
+    firstMeetingAt: toDate(data.firstMeetingAt),
   }
+  checkMilestones(milestones)
+  await checkDepartments(data.departmentIds)
+  if (data.questions) checkQuestionDepartments(data.questions, data.departmentIds)
 
-  // Kiểm tra trùng slug
-  const existing = await db.recruitmentRound.findUnique({ where: { slug: data.slug } })
-  if (existing) throw conflict('Slug này đã tồn tại, vui lòng chọn slug khác')
+  const slugTaken = async (slug: string) => RESERVED_SLUGS.includes(slug) || (await db.recruitmentRound.count({ where: { slug } })) > 0
+  if (data.slug && (await slugTaken(data.slug))) throw conflict('Đường dẫn này đã có đợt khác dùng, bạn chọn đường dẫn khác giúp nhé.', { field: 'slug' })
+  const slug = data.slug ?? (await buildUniqueSlug(slugify(data.title) || 'dot-tuyen', slugTaken))
+
+  // Phần không hỏi trong hộp mở đợt thì chép từ đợt trước.
+  const previous = (await findPreviousRound(db)) ?? DEFAULT_ROUND
+  const copied = (previous.questions as unknown as Question[]).filter(
+    (question) => !question.hidden && (!question.departmentId || data.departmentIds.includes(question.departmentId)),
+  )
+  const asked = (previous.interviewQuestions as unknown as InterviewQuestion[]).filter((question) => !question.hidden)
 
   return db.$transaction(async (tx) => {
     const round = await tx.recruitmentRound.create({
       data: {
+        ...milestones,
         title: data.title,
-        slug: data.slug,
-        description: data.description,
-        audience: data.audience,
-        requirements: data.requirements,
-        opensAt: new Date(data.opensAt),
-        closesAt: new Date(data.closesAt),
-        questions: data.questions,
+        slug,
+        description: data.description ?? previous.description,
+        audience: data.audience ?? previous.audience,
+        requirements: data.requirements ?? previous.requirements,
+        clubYear: schoolYearOf(milestones.opensAt),
+        targetCount: data.targetCount ?? null,
+        allowUndecided: data.allowUndecided ?? true,
+        interviewMode: data.interviewMode ?? null,
+        questions: data.questions ?? copied,
+        interviewQuestions: asked.length > 0 ? asked : DEFAULT_ROUND.interviewQuestions,
         createdById: user.id,
         departments: {
           connect: data.departmentIds.map((id) => ({ id })),
         },
       },
-      include: { departments: true },
+      select: boardRoundSelect,
     })
 
     await audit(
@@ -249,133 +337,89 @@ export async function createRecruitmentRound(request: FastifyRequest, body: unkn
 }
 
 /**
- * Kiểm tra sửa câu hỏi khi đợt đã có hồ sơ (REC-15):
- * Không đổi type, không xóa câu, không xóa lựa chọn đã có người chọn; chỉ được ẩn (hidden = true).
+ * Sửa đợt. Đợt đang mở: hạn chỉ dời về sau, không đổi đường dẫn và ngày đã bắt đầu. Đợt đã đóng: chỉ sửa số bạn dự kiến và
+ * các mốc phía sau, hoặc đặt hạn nhận đơn mới để mở lại. Đợt đã lưu trữ thì không sửa.
  */
-function validateQuestionsUpdate(oldQuestions: Question[], newQuestions: Question[]) {
-  const oldMap = new Map(oldQuestions.map((q) => [q.id, q]))
-  const newMap = new Map(newQuestions.map((q) => [q.id, q]))
-
-  // 1. Không được xóa câu hỏi cũ
-  for (const [id, oldQ] of oldMap.entries()) {
-    const newQ = newMap.get(id)
-    if (!newQ) {
-      throw conflict(`Không thể xóa câu hỏi "${oldQ.label}" khi đợt tuyển đã có hồ sơ. Bạn chỉ có thể ẩn câu hỏi.`)
-    }
-
-    // 2. Không được đổi kiểu câu hỏi
-    if (oldQ.type !== newQ.type) {
-      throw conflict(`Không thể đổi kiểu câu hỏi "${oldQ.label}" từ ${oldQ.type} sang ${newQ.type}`)
-    }
-
-    // 3. Không được xóa option cũ
-    if (oldQ.options && oldQ.options.length > 0) {
-      const newOptionIds = new Set((newQ.options ?? []).map((o) => o.id))
-      for (const opt of oldQ.options) {
-        if (!newOptionIds.has(opt.id)) {
-          throw conflict(`Không thể xóa lựa chọn "${opt.label}" trong câu "${oldQ.label}" khi đợt tuyển đã có hồ sơ`)
-        }
-      }
-    }
-  }
-}
-
 export async function updateRecruitmentRound(request: FastifyRequest, id: string, body: unknown) {
-  const data = UpdateRecruitmentRoundSchema.parse(body)
-  if (data.departmentIds) {
-    const activeDepts = await db.department.count({
-      where: { id: { in: data.departmentIds }, status: 'ACTIVE' },
-    })
-    if (activeDepts !== data.departmentIds.length) {
-      throw new AppError(422, 'validation', 'Một hoặc nhiều ban được chọn không tồn tại hoặc không còn hoạt động')
-    }
-  }
+  const { updatedAt, departmentIds, questions, ...data } = UpdateRecruitmentRoundSchema.parse(body)
+  if (departmentIds) await checkDepartments(departmentIds)
 
   return db.$transaction(async (tx) => {
-    // Khóa dòng đợt tuyển bằng FOR UPDATE trước khi đếm đơn (tránh R3 nộp đơn chen ngang)
-    await tx.$queryRaw`SELECT id FROM "recruitment_rounds" WHERE id = ${id} FOR UPDATE`
-
-    const round = await tx.recruitmentRound.findUnique({
+    // Giữ khóa tới khi đếm đơn xong để không có đơn nộp chen ngang.
+    await lockRound(tx, id, updatedAt)
+    const round = await tx.recruitmentRound.findUniqueOrThrow({
       where: { id },
-      include: { _count: { select: { applications: true } } },
+      include: { departments: { select: { id: true } }, _count: { select: { applications: true } } },
     })
-    if (!round) throw notFound()
-
-    // 1. Không cho sửa đợt đã CLOSED hoặc ARCHIVED
-    if (round.status === 'CLOSED' || round.status === 'ARCHIVED') {
-      throw conflict(`Không thể chỉnh sửa đợt tuyển đang ở trạng thái ${round.status}`)
-    }
+    if (round.status === 'ARCHIVED') throw conflict('Đợt này đã lưu trữ nên bạn chỉ có thể xem lại.')
 
     const now = new Date()
+    const dates = Object.fromEntries(MILESTONES.flatMap((field) => (data[field] === undefined ? [] : [[field, toDate(data[field])]]))) as Partial<Milestones>
+    const next = { ...round, ...dates }
+    const moved = (field: 'opensAt' | 'closesAt') => next[field].getTime() !== round[field].getTime()
+    const reopening = round.status === 'CLOSED' && moved('closesAt')
 
-    // 2. Ràng buộc khi đợt đang OPEN
-    if (round.status === 'OPEN') {
-      if (data.slug && data.slug !== round.slug) {
-        throw conflict('Không thể thay đổi đường dẫn (slug) khi đợt tuyển đang mở')
-      }
-      if (round.opensAt <= now && data.opensAt && new Date(data.opensAt).getTime() !== round.opensAt.getTime()) {
-        throw conflict('Không thể thay đổi thời gian bắt đầu khi đợt tuyển đã mở')
-      }
-      if (data.closesAt && new Date(data.closesAt) < round.closesAt) {
-        throw conflict('Thời gian kết thúc chỉ được phép dời về sau khi đợt tuyển đang mở')
+    if (round.status !== 'DRAFT') {
+      if (data.slug && data.slug !== round.slug) throw conflict('Đợt đã mở nên không đổi đường dẫn được nữa.', { field: 'slug' })
+      if (moved('opensAt') && (round.opensAt <= now || round.status === 'CLOSED')) throw conflict('Đợt đã bắt đầu nhận đơn nên không đổi ngày bắt đầu được nữa.', { field: 'opensAt' })
+    }
+    if (round.status === 'OPEN' && next.closesAt < round.closesAt) {
+      throw conflict('Đợt đang mở thì hạn chỉ dời về sau được. Muốn dừng ngay, bạn bấm Đóng nhận đơn sớm nhé.', { field: 'closesAt' })
+    }
+    if (reopening && next.closesAt <= now) throw conflict('Bạn chọn một ngày sắp tới thì đợt mới mở lại được nhé.', { field: 'closesAt' })
+    if (round.status === 'CLOSED' && !reopening) {
+      const sameDepartments = !departmentIds || (departmentIds.length === round.departments.length && round.departments.every((department) => departmentIds.includes(department.id)))
+      const sameText = (['title', 'description', 'audience', 'requirements', 'allowUndecided'] as const).every((field) => data[field] === undefined || data[field] === round[field])
+      if (!sameDepartments || !sameText || questions) {
+        throw conflict('Đợt đã đóng nhận đơn nên chỉ còn sửa được số bạn dự kiến và các mốc phía sau. Muốn mở lại, bạn chọn hạn nhận đơn mới nhé.')
       }
     }
+    if (Object.keys(dates).length > 0) checkMilestones(next)
 
-    // 3. Kiểm tra tính hợp lệ của ngày
-    const opensAt = data.opensAt ? new Date(data.opensAt) : round.opensAt
-    const closesAt = data.closesAt ? new Date(data.closesAt) : round.closesAt
-    if (closesAt <= opensAt) {
-      throw new AppError(422, 'validation', 'Thời gian đóng nhận đơn phải sau thời gian mở')
-    }
-
-    // 4. Không cho bỏ ban đã có hồ sơ đăng ký (đếm đơn khi đã giữ khóa FOR UPDATE)
-    if (data.departmentIds) {
+    if (departmentIds) {
       const removedDeptWithApp = await tx.membershipApplication.findFirst({
-        where: {
-          recruitmentRoundId: id,
-          desiredDepartmentId: { notIn: data.departmentIds },
-        },
+        where: { recruitmentRoundId: id, desiredDepartmentId: { notIn: departmentIds } },
+        select: { id: true },
       })
-      if (removedDeptWithApp) {
-        throw conflict('Không thể bỏ ban đã có hồ sơ đăng ký ứng tuyển')
-      }
+      if (removedDeptWithApp) throw conflict('Ban này đã có đơn nên không bỏ ra khỏi đợt được.', { field: 'departmentIds' })
     }
-
-    // 5. Kiểm tra sửa câu hỏi nếu đã có hồ sơ
-    if (data.questions && round._count.applications > 0) {
-      const oldQuestions = (round.questions as unknown as Question[]) || []
-      validateQuestionsUpdate(oldQuestions, data.questions)
+    if (questions) {
+      checkQuestionDepartments(questions, departmentIds ?? round.departments.map((department) => department.id))
+      if (round._count.applications > 0) validateQuestionsUpdate((round.questions as unknown as Question[]) ?? [], questions)
     }
 
     const updated = await tx.recruitmentRound.update({
       where: { id },
       data: {
-        ...(data.title && { title: data.title }),
-        ...(data.slug && { slug: data.slug }),
-        ...(data.description && { description: data.description }),
-        ...(data.audience && { audience: data.audience }),
-        ...(data.requirements && { requirements: data.requirements }),
-        ...(data.opensAt && { opensAt }),
-        ...(data.closesAt && { closesAt }),
-        ...(data.questions && { questions: data.questions }),
-        ...(data.departmentIds && {
-          departments: {
-            set: data.departmentIds.map((deptId) => ({ id: deptId })),
-          },
-        }),
+        ...(Object.fromEntries(Object.entries(data).filter(([, value]) => value !== undefined)) as Prisma.RecruitmentRoundUpdateInput),
+        ...dates,
+        ...(dates.opensAt && { clubYear: schoolYearOf(dates.opensAt) }),
+        ...(questions && { questions, questionsDraft: Prisma.DbNull }),
+        ...(departmentIds && { departments: { set: departmentIds.map((departmentId) => ({ id: departmentId })) } }),
+        ...(reopening && { status: 'OPEN' as const }),
       },
-      include: { departments: true },
+      select: boardRoundSelect,
     })
+
+    // Hạn dời thì link mời chưa dùng cũng theo hạn mới; lời mời đã bỏ thì hết hạn từ lúc bỏ nên không sống lại.
+    if (moved('closesAt')) {
+      await tx.recruitmentInvite.updateMany({
+        where: { recruitmentRoundId: id, applicationId: null, OR: [{ expiresAt: round.closesAt }, { expiresAt: { gt: now } }] },
+        data: { expiresAt: updated.closesAt },
+      })
+    }
 
     await audit(
       request,
       {
-        action: AUDIT_ACTIONS.RECRUITMENT_UPDATE_ROUND,
+        action: reopening ? AUDIT_ACTIONS.RECRUITMENT_REOPEN_ROUND : AUDIT_ACTIONS.RECRUITMENT_UPDATE_ROUND,
         targetType: 'RecruitmentRound',
         targetId: round.id,
         category: AuditCategory.BUSINESS,
         result: AuditResult.SUCCESS,
-        metadata: { title: updated.title, slug: updated.slug },
+        metadata: reopening
+          ? { fromStatus: 'CLOSED', toStatus: 'OPEN', previousClosesAt: round.closesAt, closesAt: updated.closesAt }
+          : { title: updated.title, slug: updated.slug },
       },
       tx,
     )
@@ -384,9 +428,11 @@ export async function updateRecruitmentRound(request: FastifyRequest, id: string
   })
 }
 
+const ROUND_STATUS_LABELS: Record<RecruitmentRoundStatus, string> = { DRAFT: 'còn là bản nháp', OPEN: 'đang mở', CLOSED: 'đã đóng', ARCHIVED: 'đã lưu trữ' }
+
 /**
  * Chuyển trạng thái theo máy trạng thái PRD 9.2:
- * DRAFT -> OPEN -> CLOSED -> ARCHIVED
+ * DRAFT -> OPEN -> CLOSED -> ARCHIVED. Mở lại đợt đã đóng thì đặt hạn mới ở `updateRecruitmentRound`.
  */
 export async function changeRecruitmentRoundStatus(
   request: FastifyRequest,
@@ -407,17 +453,17 @@ export async function changeRecruitmentRoundStatus(
   }
 
   if (!validTransitions[current].includes(targetStatus)) {
-    throw conflict(`Không thể chuyển trạng thái từ ${current} sang ${targetStatus}`)
+    throw conflict(`Đợt tuyển ${ROUND_STATUS_LABELS[current]} nên chưa làm được việc này.`)
   }
 
   const now = new Date()
 
   // Chặn mở đợt khi closeAt đã ở quá khứ
   if (targetStatus === 'OPEN' && round.closesAt <= now){
-    throw conflict('Không thể mở đợt tuyển có thời gian đóng trong quá khứ. Vui lòng gia hạn thời gian đóng trước.')
+    throw conflict('Hạn nhận đơn đã qua. Bạn chọn lại ngày cuối nhận đơn rồi mở nhé.')
   }
 
-  const updateData: { status: RecruitmentRoundStatus; closesAt?: Date } = {
+  const updateData: Prisma.RecruitmentRoundUpdateManyMutationInput = {
     status: targetStatus,
   }
 
@@ -425,12 +471,18 @@ export async function changeRecruitmentRoundStatus(
   if (targetStatus === 'CLOSED' && current === 'OPEN') {
     // Chặn đóng sớm khi opensAt còn ở tương lai (chưa mở thì không đóng sớm)
     if (round.opensAt > now){
-      throw conflict('Không thể đóng đợt tuyển khi chưa đến thời gian mở')
+      throw conflict('Đợt này chưa tới ngày nhận đơn nên chưa cần đóng.')
     }
     updateData.closesAt = now
   }
 
   return db.$transaction(async (tx) => {
+    if (targetStatus === 'OPEN') {
+      // Câu hỏi vừa sửa được đưa lên cùng lúc với mở đợt.
+      await lockRound(tx, id)
+      updateData.questions = await questionsToPublish(tx, id)
+      updateData.questionsDraft = Prisma.DbNull
+    }
     // Dùng updateMany với điều kiện status: current để chống bấm 2 lần ghi 2 audit
     const  { count } = await tx.recruitmentRound.updateMany({
       where: { id, status : current  },
@@ -438,12 +490,12 @@ export async function changeRecruitmentRoundStatus(
     })
 
     if (count === 0){
-      throw conflict('Đợt tuyển đã được cập nhật bởi một thao tác khác. Vui lòng tải lại.')
+      throw conflict('Có người vừa cập nhật đợt tuyển này. Bạn tải lại để xem bản mới nhất nhé.')
     }
 
     const updated = await tx.recruitmentRound.findUniqueOrThrow({
       where: { id },
-      include: { departments: true},
+      select: boardRoundSelect,
     })
 
     const action = 
@@ -515,398 +567,313 @@ export async function closeExpiredRecruitmentRounds() {
 /**
  * 4. NỘP ĐƠN ỨNG TUYỂN (R3, FLOW-04)
  */
+/** Trùng email hay trùng MSSV đều một câu, không nói phần nào trùng (SEC-05). `reason` để web hiện đúng hộp. */
+const duplicateApplication = () =>
+  conflict('Tụi mình không tạo thêm đơn mới. Nếu đã nộp, bạn có thể xem lại ở mục Xem lại đơn, vé hoặc nhắn fanpage nhé.', { reason: 'duplicate' })
+
+/** Những gì trả cho người vừa nộp đơn. */
+const receiptSelect = {
+  profileCode: true,
+  applicantEmail: true,
+  phoneNumber: true,
+  recruitmentRoundId: true,
+  recruitmentRound: { select: { resultsBy: true } },
+} satisfies Prisma.MembershipApplicationSelect
+
+const toReceipt = (app: Prisma.MembershipApplicationGetPayload<{ select: typeof receiptSelect }>) => ({
+  profileCode: app.profileCode,
+  applicantEmail: app.applicantEmail,
+  phoneNumber: app.phoneNumber,
+  resultsBy: app.recruitmentRound.resultsBy,
+})
+
 export async function submitApplication(
   slug: string,
   rawBody: unknown,
   idempotencyKey?: string,
   user?: AuthUser | null,
 ) {
-  // 1. Chặn thành viên/Admin đã đăng nhập
-  if (user) {
-    throw forbidden('Người đã đăng nhập không thể nộp đơn ứng tuyển.')
-  }
+  if (user) throw forbidden('Bạn đang đăng nhập bằng tài khoản thành viên nên không cần nộp đơn nữa.')
 
-  // 2. Validate dữ liệu đầu vào bằng Zod
   const input = SubmitApplicationSchema.parse(rawBody)
 
-  // 3. Đọc sơ bộ đợt tuyển để lấy ID
-  const initialRound = await db.recruitmentRound.findUnique({
-    where: { slug },
-    select: { id: true, status: true },
-  })
+  const initialRound = await db.recruitmentRound.findUnique({ where: { slug }, select: { id: true, status: true } })
   if (!initialRound || initialRound.status !== 'OPEN') {
-    throw notFound('Không tìm thấy đợt tuyển hoặc đợt tuyển chưa mở nhận đơn.')
+    throw notFound('Tụi mình không tìm thấy đợt tuyển này, hoặc đợt đã đóng rồi.')
+  }
+
+  // Gửi lặp cùng khóa (bấm hai lần, mạng chập chờn) thì trả lại đơn đã tạo.
+  const findReplay = async (client: Prisma.TransactionClient) => {
+    if (!idempotencyKey) return null
+    const app = await client.membershipApplication.findUnique({ where: { idempotencyKey }, select: receiptSelect })
+    if (app && app.recruitmentRoundId !== initialRound.id) throw conflict('Lần gửi này thuộc một đợt tuyển khác. Bạn tải lại trang rồi thử lại nhé.')
+    return app
   }
 
   try {
     return await db.$transaction(async (tx) => {
-      // 4. Khóa FOR SHARE dòng đợt tuyển: cho phép nhiều ứng viên nộp song song,
-      // nhưng buộc chờ nếu Admin đang sửa đợt (FOR UPDATE).
+      // Khóa FOR SHARE: nhiều người nộp song song được, nhưng phải chờ nếu đợt đang được sửa (FOR UPDATE).
       await tx.$queryRaw`SELECT id FROM "recruitment_rounds" WHERE id = ${initialRound.id} FOR SHARE`
-
-      // 5. Đọc lại dữ liệu mới nhất của đợt tuyển bên trong transaction
       const round = await tx.recruitmentRound.findUniqueOrThrow({
         where: { id: initialRound.id },
-        include: { departments: true },
+        include: { departments: { select: { id: true } } },
       })
-
-      if (round.status !== 'OPEN') {
-        throw conflict('Đợt tuyển hiện không mở nhận đơn.')
-      }
 
       const now = new Date()
-      if (now < round.opensAt || now > round.closesAt) {
-        throw conflict('Đợt tuyển hiện không trong thời gian nhận đơn.')
+      if (round.status !== 'OPEN' || now < round.opensAt || now > round.closesAt) {
+        throw conflict('Đợt này hiện không nhận đơn. Nếu bạn lỡ hạn một chút, bạn nhắn fanpage giúp tụi mình nhé.')
       }
 
-      // 6. Chống gửi lặp: kiểm tra Idempotency-Key và ràng buộc theo đúng đợt tuyển này
-      if (idempotencyKey) {
-        const existingApp = await tx.membershipApplication.findUnique({
-          where: { idempotencyKey },
-          include: { recruitmentRound: true },
-        })
-        if (existingApp) {
-          if (existingApp.recruitmentRoundId !== round.id) {
-            throw conflict('Khóa Idempotency-Key không thuộc đợt tuyển này.')
-          }
-          return {
-            profileCode: existingApp.profileCode,
-            applicantName: existingApp.applicantName,
-            applicantEmail: existingApp.applicantEmail,
-            roundTitle: existingApp.recruitmentRound.title,
-            submittedAt: existingApp.submittedAt.toISOString(),
-          }
-        }
+      const replay = await findReplay(tx)
+      if (replay) return toReceipt(replay)
+
+      const { desiredDepartmentId } = input
+      const inRound = desiredDepartmentId === null ? round.allowUndecided : round.departments.some(({ id }) => id === desiredDepartmentId)
+      const { clean: answers, issues } = checkAnswers((round.questions as unknown as Question[]) || [], input.answers, desiredDepartmentId)
+      if (!inRound) issues.unshift({ code: 'custom', path: ['desiredDepartmentId'], message: 'Bạn chọn một ban đang tuyển trong đợt này nhé.' })
+      if (issues.length > 0) throw new ZodError(issues.map((issue) => ({ ...issue, input: undefined })))
+
+      const invite = await lockInvite(tx, round.id, input.inviteToken)
+      // Người mời chỉ quyết được cho ban mình mời: bạn ấy chọn ban khác thì đơn xét từ đầu như mọi đơn.
+      const invited = invite !== null && (invite.departmentId === null || invite.departmentId === desiredDepartmentId)
+
+      const data = {
+        profileCode: publicCode(12),
+        idempotencyKey: idempotencyKey ?? null,
+        applicantName: input.applicantName,
+        applicantEmail: input.applicantEmail,
+        studentId: input.studentId,
+        phoneNumber: input.phoneNumber,
+        major: input.major,
+        cohort: input.cohort,
+        desiredDepartmentId,
+        answers: answers as Prisma.InputJsonValue,
+        status: invited ? ('INTERVIEW' as const) : ('NEW' as const),
+        source: invite ? ('INVITE' as const) : ('WEB' as const),
       }
 
-      // 7. Kiểm tra ban mong muốn phải thuộc danh sách ban mới nhất của đợt
-      const validDeptIds = round.departments.map((d) => d.id)
-      if (!validDeptIds.includes(input.desiredDepartmentId)) {
-        throw new ZodError([
-          {
-            code: 'custom',
-            path: ['desiredDepartmentId'],
-            message: 'Ban chuyên môn được chọn không thuộc đợt tuyển này.',
-          },
-        ])
+      // Mỗi đợt một đơn cho một email và một MSSV (REC-05, BR-05). Đơn đã rút thì được nộp lại, dùng lại chính dòng đó.
+      const same = await tx.membershipApplication.findMany({
+        where: { recruitmentRoundId: round.id, OR: [{ applicantEmail: input.applicantEmail }, { studentId: input.studentId }] },
+        take: 2,
+        select: { id: true, status: true },
+      })
+      const withdrawn = same.length === 1 && same[0]!.status === 'WITHDRAWN' ? same[0]! : null
+      if (same.length > 0 && !withdrawn) throw duplicateApplication()
+      if (withdrawn) await reopenWithdrawn(tx, withdrawn.id, data, now)
+
+      const { id, ...application } = withdrawn
+        ? await tx.membershipApplication.findUniqueOrThrow({ where: { id: withdrawn.id }, select: { id: true, ...receiptSelect } })
+        : await tx.membershipApplication.create({ data: { ...data, recruitmentRoundId: round.id }, select: { id: true, ...receiptSelect } })
+
+      if (invite) {
+        // Đơn nộp lại sau khi rút có thể còn gắn lời mời lần trước.
+        await tx.recruitmentInvite.updateMany({ where: { applicationId: id }, data: { applicationId: null, expiresAt: now } })
+        await tx.recruitmentInvite.update({ where: { id: invite.id }, data: { applicationId: id } })
       }
-
-      // 8. Validate và chỉ dựng answers từ các câu hỏi không ẩn mới nhất của đợt
-      const questions = (round.questions as unknown as Question[]) || []
-      const sanitizedAnswers: Record<string, string | string[]> = {}
-      const answerIssues: z.ZodIssue[] = []
-
-      for (const q of questions) {
-        if (q.hidden) continue
-
-        const val = input.answers?.[q.id]
-        const hasValue = val !== undefined && val !== null && val !== ''
-
-        if (q.required) {
-          const isEmpty =
-            !hasValue ||
-            (typeof val === 'string' && val.trim() === '') ||
-            (Array.isArray(val) && val.length === 0)
-          if (isEmpty) {
-           answerIssues.push({
-              code: 'custom',
-              path: ['answers', q.id],
-              message: `Vui lòng trả lời câu hỏi bắt buộc: ${q.label}`,
-            })
-            continue
-          }
-        }
-
-        if (!hasValue) continue
-
-        if (q.type === 'short_text') {
-          if (typeof val !== 'string') {
-           answerIssues.push({
-              code: 'custom',
-              path: ['answers', q.id],
-              message: `Câu trả lời cho "${q.label}" phải là văn bản chuỗi.`,
-            })
-            continue
-          }
-          const trimmed = val.trim()
-          if (trimmed.length > 500) {
-            answerIssues.push({
-              code: 'custom',
-              path: ['answers', q.id],
-              message: `Câu trả lời cho "${q.label}" không được vượt quá 500 ký tự.`,
-            })
-            continue
-          }
-          if (trimmed.length > 0) sanitizedAnswers[q.id] = trimmed
-        } else if (q.type === 'long_text') {
-          if (typeof val !== 'string') {
-            answerIssues.push({
-              code: 'custom',
-              path: ['answers', q.id],
-              message: `Câu trả lời cho "${q.label}" phải là văn bản chuỗi.`,
-            })
-            continue
-          }
-           const trimmed = val.trim()
-          if (trimmed.length > 5000) {
-            answerIssues.push({
-              code: 'custom',
-              path: ['answers', q.id],
-              message: `Câu trả lời cho "${q.label}" không được vượt quá 5.000 ký tự.`,
-            })
-            continue
-          }
-          if (trimmed.length > 0) sanitizedAnswers[q.id] = trimmed
-        } else if (q.type === 'single_choice') {
-          if (typeof val !== 'string') {
-            answerIssues.push({
-              code: 'custom',
-              path: ['answers', q.id],
-              message: `Lựa chọn cho "${q.label}" không hợp lệ.`,
-            })
-            continue
-          }
-          const validOptIds = (q.options ?? []).map((o) => o.id)
-          if (!validOptIds.includes(val)) {
-            answerIssues.push({
-              code: 'custom',
-              path: ['answers', q.id],
-              message: `Lựa chọn cho "${q.label}" không nằm trong danh sách lựa chọn cho phép.`,
-            })
-            continue
-          }
-          sanitizedAnswers[q.id] = val
-        } else if (q.type === 'multiple_choice') {
-          if (!Array.isArray(val) || !val.every((item) => typeof item === 'string')) {
-            answerIssues.push({
-              code: 'custom',
-              path: ['answers', q.id],
-              message: `Lựa chọn cho "${q.label}" phải là một danh sách lựa chọn.`,
-            })
-            continue
-          }
-           const validOptIds = new Set((q.options ?? []).map((o) => o.id))
-          let hasInvalid = false
-          for (const item of val) {
-            if (!validOptIds.has(item)) {
-              answerIssues.push({
-                code: 'custom',
-                path: ['answers', q.id],
-                message: `Lựa chọn "${item}" cho "${q.label}" không hợp lệ.`,
-              })
-              hasInvalid = true
-              break
-            }
-          }
-          if (!hasInvalid) {
-            const uniqueVals = Array.from(new Set(val))
-            if (uniqueVals.length > 0) sanitizedAnswers[q.id] = uniqueVals
-          }
-        }
-      }
-      if (answerIssues.length > 0) {
-        throw new ZodError(answerIssues)
-      }
-
-      // 9. Kiểm tra trùng email hoặc MSSV trong đợt tuyển (REC-05, BR-05, QĐ-1)
-      const existingApp = await tx.membershipApplication.findFirst({
-        where: {
-          recruitmentRoundId: round.id,
-          OR: [
-            { applicantEmail: input.applicantEmail.toLowerCase() },
-            { studentId: input.studentId },
+      if (invited) {
+        const step = { applicationId: id, reason: 'Được mời phỏng vấn thẳng', changedById: invite.createdById }
+        await tx.applicationStatusHistory.createMany({
+          data: [
+            { ...step, fromStatus: 'NEW', toStatus: 'REVIEWING', changedAt: new Date(now.getTime() + 1) },
+            { ...step, fromStatus: 'REVIEWING', toStatus: 'INTERVIEW', changedAt: new Date(now.getTime() + 2) },
           ],
-        },
-      })
-      if (existingApp) {
-        // Nếu trùng do chính request này vừa được tạo bởi một luồng gửi song song (cùng Idempotency-Key)
-        if (idempotencyKey && existingApp.idempotencyKey === idempotencyKey) {
-          return {
-            profileCode: existingApp.profileCode,
-            applicantName: existingApp.applicantName,
-            applicantEmail: existingApp.applicantEmail,
-            roundTitle: round.title,
-            submittedAt: existingApp.submittedAt.toISOString(),
-          }
-        }
-        throw conflict('Không thể nộp đơn với thông tin này. Nếu đã nộp, vui lòng dùng trang tra cứu.')
+        })
       }
 
-      // 10. Sinh mã hồ sơ công khai ngẫu nhiên (REC-06, không tuần tự)
-      const code = publicCode(12)
-
-      const application = await tx.membershipApplication.create({
-        data: {
-          profileCode: code,
-          recruitmentRoundId: round.id,
-          applicantName: input.applicantName,
-          applicantEmail: input.applicantEmail.toLowerCase(),
-          studentId: input.studentId,
-          faculty: input.faculty || null,
-          major: input.major || null,
-          cohort: input.cohort || null,
-          desiredDepartmentId: input.desiredDepartmentId,
-          skills: input.skills || null,
-          experience: input.experience || null,
-          answers: sanitizedAnswers as Prisma.InputJsonValue,
-          idempotencyKey: idempotencyKey || null,
-          status: 'NEW',
-        },
-      })
-
-      // 11. Ghi nhận sự đồng ý xử lý dữ liệu (B2, DATA-07)
-      await recordConsent(tx, {
-        subjectType: 'APPLICATION',
-        subjectId: application.id,
-        purpose: 'RECRUITMENT_PROCESSING',
-      })
-
-      // 12. Xếp email xác nhận vào hàng đợi (O1, NTF-01)
+      await recordConsent(tx, { subjectType: 'APPLICATION', subjectId: id, purpose: 'RECRUITMENT_PROCESSING' })
       await enqueueEmail(tx, {
         type: 'APPLICATION_SUBMITTED',
         to: application.applicantEmail,
         refType: 'APPLICATION',
-        refId: application.id,
-        departmentId: input.desiredDepartmentId,
+        refId: id,
+        departmentId: desiredDepartmentId ?? undefined,
       })
-
-      return {
-        profileCode: application.profileCode,
-        applicantName: application.applicantName,
-        applicantEmail: application.applicantEmail,
-        roundTitle: round.title,
-        submittedAt: application.submittedAt.toISOString(),
-      }
+      return toReceipt(application)
     })
-  } catch (error: any) {
-    if (idempotencyKey) {
-      const existing = await db.membershipApplication.findUnique({
-        where: { idempotencyKey },
-        include: { recruitmentRound: true },
-      })
-      if (existing && existing.recruitmentRoundId === initialRound.id) {
-        return {
-          profileCode: existing.profileCode,
-          applicantName: existing.applicantName,
-          applicantEmail: existing.applicantEmail,
-          roundTitle: existing.recruitmentRound.title,
-          submittedAt: existing.submittedAt.toISOString(),
-        }
-      }
-    }
-    if (error?.code === 'P2002') {
-      throw conflict('Không thể nộp đơn với thông tin này. Nếu đã nộp, vui lòng dùng trang tra cứu.')
-    }
+  } catch (error) {
+    // Lượt gửi song song cùng khóa vừa tạo xong đơn: trả đúng đơn đó.
+    const replay = await findReplay(db)
+    if (replay) return toReceipt(replay)
+    if ((error as { code?: string }).code === 'P2002') throw duplicateApplication()
     throw error
   }
 }
 
-/**
- * Tra cứu trạng thái hồ sơ ứng tuyển (R4, FLOW-05)
- * Trả về thông tin an toàn: KHÔNG bao gồm ghi chú nội bộ, đánh giá, người xét (BR-07)
- */
-export async function lookupApplication(input: unknown) {
-  const { email, code } = LookupApplicationSchema.parse(input)
-
-  const app = await db.membershipApplication.findUnique({
-    where: { profileCode: code },
-    include: {
-      recruitmentRound: {
-        select: {
-          title: true,
-          slug: true,
-        },
-      },
-      desiredDepartment: {
-        select: {
-          name: true,
-          code: true,
-        },
-      },
+const APPLICATION_STATUS_LABELS: Record<ApplicationStatus, string> = {
+  NEW: 'Đơn mới',
+  REVIEWING: 'Đang xem',
+  INTERVIEW: 'Phỏng vấn',
+  WAITLISTED: 'Dự bị',
+  ACCEPTED: 'Đã nhận',
+  REJECTED: 'Không nhận',
+  WITHDRAWN: 'Đã rút đơn',
+}
+/** Nộp lại sau khi rút: thay dữ liệu, mã mới, bỏ kết quả và lịch hẹn của lần trước. Ghi chú nội bộ và lịch sử vẫn giữ. */
+async function reopenWithdrawn(
+  tx: Prisma.TransactionClient,
+  id: string,
+  data: Prisma.MembershipApplicationUncheckedUpdateManyInput & { applicantEmail: string; desiredDepartmentId: string | null },
+  now: Date,
+) {
+  const { count } = await tx.membershipApplication.updateMany({
+    where: { id, status: 'WITHDRAWN' },
+    data: {
+      ...data,
+      submittedAt: now,
+      faculty: null,
+      skills: null,
+      experience: null,
+      decision: null,
+      decidedDepartmentId: null,
+      decidedAt: null,
+      decidedById: null,
+      resultNotifiedAt: null,
+      resultNotifiedById: null,
+      replyDueAt: null,
+      offerReply: null,
+      offerRepliedAt: null,
+      offerRepliedById: null,
     },
   })
+  if (count === 0) throw duplicateApplication()
+  await tx.interview.updateMany({ where: { applicationId: id, status: 'SCHEDULED' }, data: { status: 'CANCELLED' } })
+  await tx.applicationStatusHistory.create({
+    data: { applicationId: id, fromStatus: 'WITHDRAWN', toStatus: 'NEW', reason: 'Bạn ấy nộp lại đơn', changedById: null },
+  })
 
-  // Sai email hoặc sai mã trả cùng một thông báo chung (FLOW-05)
-  if (!app || app.applicantEmail.toLowerCase() !== email.toLowerCase()) {
-    throw notFound('Không tìm thấy hồ sơ với thông tin đã cung cấp.')
-  }
+  // Thư cũ đọc đơn lúc gửi hoặc lúc xem, nên phải đi theo đơn: ban cũ thôi thấy, thư chưa gửi (có mã mới) chỉ về email mới.
+  const interviews = await tx.interview.findMany({ where: { applicationId: id }, select: { id: true } })
+  const mails = { refType: { in: ['APPLICATION', 'INTERVIEW'] }, refId: { in: [id, ...interviews.map((interview) => interview.id)] } }
+  await tx.notificationDelivery.updateMany({ where: mails, data: { departmentId: data.desiredDepartmentId } })
+  await tx.notificationDelivery.updateMany({ where: { ...mails, status: { not: 'SENT' } }, data: { recipient: data.applicantEmail } })
+}
 
-  return {
-    profileCode: app.profileCode,
-    applicantName: app.applicantName,
-    roundTitle: app.recruitmentRound.title,
-    roundSlug: app.recruitmentRound.slug,
-    desiredDepartmentName: app.desiredDepartment?.name ?? 'Chưa phân ban',
-    status: app.status,
-    submittedAt: app.submittedAt,
-    updatedAt: app.updatedAt,
-    canWithdraw: ['NEW', 'REVIEWING', 'INTERVIEW'].includes(app.status),
-  }
+
+/** Đơn còn rút được: chưa báo kết quả cuối (REC-13). */
+const WITHDRAWABLE = ['NEW', 'REVIEWING', 'INTERVIEW', 'WAITLISTED'] as const satisfies readonly ApplicationStatus[]
+
+const applicantSelect = {
+  id: true,
+  profileCode: true,
+  applicantName: true,
+  applicantEmail: true,
+  status: true,
+  desiredDepartmentId: true,
+  desiredDepartment: { select: { name: true } },
+  decidedDepartment: { select: { name: true } },
+  replyDueAt: true,
+  offerReply: true,
+  convertedUserId: true,
+  recruitmentRound: {
+    select: { title: true, slug: true, status: true, opensAt: true, closesAt: true, resultsBy: true, replyDueAt: true, firstMeetingAt: true },
+  },
+  interviews: {
+    // Lịch mới xếp mà chưa nhắn cho ứng viên thì chưa hiện, vì giờ còn có thể đổi.
+    where: { status: 'SCHEDULED', invitedAt: { not: null } },
+    take: 1,
+    select: {
+      startAt: true,
+      endAt: true,
+      mode: true,
+      location: true,
+      onlineUrl: true,
+      assessments: {
+        orderBy: { interviewerId: 'asc' },
+        select: { interviewer: { select: { id: true, fullName: true, shareCode: true, avatarUrl: true } } },
+      },
+    },
+  },
+} satisfies Prisma.MembershipApplicationSelect
+
+type ApplicantRow = Prisma.MembershipApplicationGetPayload<{ select: typeof applicantSelect }>
+
+/** Đã có tài khoản thì coi như đã nhận lời, dù câu trả lời được nói miệng. */
+const replyOf = (app: ApplicantRow): OfferReply | null => app.offerReply ?? (app.convertedUserId ? 'JOIN' : null)
+/** Hạn riêng của bạn dự bị được mời sau, không có thì theo hạn chung của đợt. */
+const replyDueOf = (app: ApplicantRow) => app.replyDueAt ?? app.recruitmentRound.replyDueAt
+
+/** Ảnh người phỏng vấn chỉ có khi bạn ấy đang đồng ý công khai cả tên lẫn ảnh. */
+async function interviewerPhotos(people: { id: string; shareCode: string | null; avatarUrl: string | null }[]) {
+  const withPhoto = people.filter((person) => person.shareCode && person.avatarUrl)
+  if (withPhoto.length === 0) return new Map<string, string>()
+  const consents = await db.consentRecord.findMany({
+    where: { subjectType: 'USER', subjectId: { in: withPhoto.map((person) => person.id) }, purpose: { in: ['PUBLIC_NAME', 'PUBLIC_PHOTO'] }, targetType: null, targetId: null, revokedAt: null },
+    select: { subjectId: true, purpose: true },
+  })
+  const agreed = (id: string, purpose: string) => consents.some((row) => row.subjectId === id && row.purpose === purpose)
+  return new Map(withPhoto.filter(({ id }) => agreed(id, 'PUBLIC_NAME') && agreed(id, 'PUBLIC_PHOTO')).map(({ id, shareCode }) => [id, avatarPath(shareCode!)]))
 }
 
 /**
- * Rút hồ sơ ứng tuyển (R4, FLOW-05)
- * Chỉ cho phép rút khi hồ sơ chưa có kết quả cuối (NEW, REVIEWING, INTERVIEW)
+ * Những gì ứng viên được thấy về đơn của mình: không có ghi chú, phiếu, người xét (BR-07), và không có quyết định đã
+ * chốt mà chưa báo (REC-18).
  */
-export async function withdrawApplication(request: FastifyRequest, input: unknown) {
-  const { email, code } = WithdrawApplicationSchema.parse(input)
-
-  const app = await db.membershipApplication.findUnique({
-    where: { profileCode: code },
-    select: {
-      id: true,
-      profileCode: true,
-      applicantEmail: true,
-      desiredDepartmentId: true,
-      status: true,
-    },
-  })
-
-  if (!app || app.applicantEmail.toLowerCase() !== email.toLowerCase()) {
-    throw notFound('Không tìm thấy hồ sơ với thông tin đã cung cấp.')
+async function toApplicantView(app: ApplicantRow) {
+  const { recruitmentRound: round, status } = app
+  const accepted = status === 'ACCEPTED'
+  const now = new Date()
+  const interview = app.interviews[0]
+  const interviewers = interview?.assessments.map((row) => row.interviewer) ?? []
+  const photos = await interviewerPhotos(interviewers)
+  return {
+    profileCode: app.profileCode,
+    applicantName: app.applicantName,
+    roundTitle: round.title,
+    roundSlug: round.slug,
+    roundOpen: round.status === 'OPEN' && round.opensAt <= now && now <= round.closesAt,
+    roundClosesAt: round.closesAt,
+    resultsBy: round.resultsBy,
+    firstMeetingAt: round.firstMeetingAt,
+    departmentName: ((accepted && app.decidedDepartment) || app.desiredDepartment)?.name ?? null,
+    status,
+    canWithdraw: (WITHDRAWABLE as readonly string[]).includes(status),
+    replyDueAt: accepted ? replyDueOf(app) : null,
+    offerReply: accepted ? replyOf(app) : null,
+    interview: interview
+      ? {
+          startAt: interview.startAt,
+          endAt: interview.endAt,
+          mode: interview.mode,
+          location: interview.location,
+          onlineUrl: interview.onlineUrl,
+          interviewers: interviewers.map(({ id, fullName }) => ({ name: shortName(fullName), photoUrl: photos.get(id) ?? null })),
+        }
+      : null,
   }
+}
 
-  const allowedStatuses = ['NEW', 'REVIEWING', 'INTERVIEW'] as const
-  if (!allowedStatuses.includes(app.status as any)) {
-    throw conflict('Hồ sơ không ở trạng thái có thể rút đơn.')
-  }
+async function findOwnApplication({ email, code }: { email: string; code: string }) {
+  const app = await db.membershipApplication.findUnique({ where: { profileCode: code }, select: applicantSelect })
+  return app?.applicantEmail.toLowerCase() === email ? app : null
+}
 
-  const updated = await db.$transaction(async (tx) => {
-    // updateMany kèm điều kiện status để chống race condition: hai lượt bấm song song chỉ một lượt thắng,
-    // hoặc không thể đè trạng thái ACCEPTED/REJECTED/WITHDRAWN nếu đã thay đổi giữa chừng (BR-16).
+/** Xem lại đơn (FLOW-05); không khớp thì `null` để nơi gọi trả một câu chung cho cả đơn lẫn vé. */
+export async function lookupApplication(input: { email: string; code: string }) {
+  const app = await findOwnApplication(input)
+  return app && toApplicantView(app)
+}
+
+/** Ứng viên tự rút đơn khi chưa có kết quả cuối (FLOW-05, REC-13). */
+export async function withdrawApplication(request: FastifyRequest, rawInput: unknown) {
+  const input = lookupInput.parse(rawInput)
+  const app = await findOwnApplication(input)
+  if (!app) throw notFound(LOOKUP_NOT_FOUND)
+
+  await db.$transaction(async (tx) => {
+    // Trạng thái nằm trong điều kiện ghi: hai lượt bấm song song chỉ một lượt thắng, không đè lên kết quả vừa báo (BR-16).
     const { count } = await tx.membershipApplication.updateMany({
-      where: {
-        id: app.id,
-        status: { in: [...allowedStatuses] },
-      },
+      where: { id: app.id, status: app.status, AND: { status: { in: [...WITHDRAWABLE] } } },
       data: { status: 'WITHDRAWN' },
     })
+    if (count === 0) throw conflict('Đơn này đã có kết quả hoặc đã được rút rồi, nên bạn không rút được nữa.')
 
-    if (count === 0) {
-      throw conflict('Hồ sơ không ở trạng thái có thể rút đơn.')
-    }
-
-    // Ghi nhận lịch sử thay đổi trạng thái hồ sơ: Ứng viên tự rút đơn (R4/R5)
+    // Trả lại giờ cho người phỏng vấn.
+    await tx.interview.updateMany({ where: { applicationId: app.id, status: 'SCHEDULED', startAt: { gt: new Date() } }, data: { status: 'CANCELLED' } })
     await tx.applicationStatusHistory.create({
-      data: {
-        applicationId: app.id,
-        fromStatus: app.status,
-        toStatus: 'WITHDRAWN',
-        reason: 'Ứng viên tự rút đơn',
-        changedById: null,
-      },
+      data: { applicationId: app.id, fromStatus: app.status, toStatus: 'WITHDRAWN', reason: 'Bạn ấy tự rút đơn', changedById: null },
     })
-
-    const row = await tx.membershipApplication.findUniqueOrThrow({
-      where: { id: app.id },
-      select: {
-        id: true,
-        status: true,
-        updatedAt: true,
-      },
-    })
-
-    // Ghi audit log: TUYỆT ĐỐI không ghi mã hồ sơ (OPS-11, BR-07)
+    // Nhật ký không ghi mã hồ sơ (OPS-11, BR-07).
     await audit(
       request,
       {
@@ -915,15 +882,10 @@ export async function withdrawApplication(request: FastifyRequest, input: unknow
         result: AuditResult.SUCCESS,
         targetType: 'APPLICATION',
         targetId: app.id,
-        metadata: {
-          fromStatus: app.status,
-          toStatus: 'WITHDRAWN',
-        },
+        metadata: { fromStatus: app.status, toStatus: 'WITHDRAWN' },
       },
       tx,
     )
-
-    // Đẩy email thông báo vào hàng đợi (QĐ-7: người bị rút đơn hộ biết ngay)
     await enqueueEmail(tx, {
       type: 'APPLICATION_STATUS',
       to: app.applicantEmail,
@@ -931,189 +893,226 @@ export async function withdrawApplication(request: FastifyRequest, input: unknow
       refId: app.id,
       departmentId: app.desiredDepartmentId ?? undefined,
     })
-
-    return row
   })
+  return toApplicantView({ ...app, status: 'WITHDRAWN', interviews: [] })
+}
 
-  return {
-    success: true,
-    status: updated.status,
-    updatedAt: updated.updatedAt,
-  }
+/** Bạn được nhận trả lời lời mời, một lần và trong hạn (REC-18). Gửi lại đúng câu cũ thì trả kết quả cũ. */
+export async function replyToOffer(request: FastifyRequest, rawInput: unknown) {
+  const { reply, ...input } = ReplyApplicationSchema.parse(rawInput)
+  const app = await findOwnApplication(input)
+  if (!app) throw notFound(LOOKUP_NOT_FOUND)
+  if (app.status !== 'ACCEPTED') throw conflict('Đơn này hiện chưa có lời mời nào để trả lời.')
+
+  const answered = replyOf(app)
+  if (answered === reply) return toApplicantView(app)
+  if (answered) throw conflict('Bạn đã trả lời lời mời này rồi. Nếu đổi ý, bạn nhắn fanpage cho tụi mình nhé.')
+  const now = new Date()
+  const dueAt = replyDueOf(app)
+  if (dueAt && dueAt < now) throw conflict('Đã qua hạn trả lời rồi. Nếu bạn vẫn muốn tham gia, bạn nhắn fanpage để tụi mình xem còn chỗ không nhé.')
+
+  const saved = await db.$transaction(async (tx) => {
+    const { count } = await tx.membershipApplication.updateMany({
+      where: { id: app.id, status: 'ACCEPTED', offerReply: null, convertedUserId: null },
+      data: { offerReply: reply, offerRepliedAt: now },
+    })
+    if (count === 0) return false
+    await audit(
+      request,
+      { action: AUDIT_ACTIONS.APPLICATION_REPLY, category: AuditCategory.BUSINESS, result: AuditResult.SUCCESS, targetType: 'APPLICATION', targetId: app.id, metadata: { reply } },
+      tx,
+    )
+    return true
+  })
+  // Bấm hai lần liền nhau: lượt sau đọc lại, thấy đúng câu mình vừa gửi thì vẫn là thành công.
+  const latest = saved ? { ...app, offerReply: reply } : await findOwnApplication(input)
+  if (!latest || replyOf(latest) !== reply) throw conflict('Bạn đã trả lời lời mời này rồi. Nếu đổi ý, bạn nhắn fanpage cho tụi mình nhé.')
+  return toApplicantView(latest)
 }
 
 // ─── ADMIN SERVICES (R5) ────────────────────────────────────────────────────────
 
-export const APPLICATION_VALID_TRANSITIONS: Record<string, string[]> = {
+export const APPLICATION_VALID_TRANSITIONS: Record<ApplicationStatus, ApplicationStatus[]> = {
   NEW: ['REVIEWING', 'WITHDRAWN'],
-  REVIEWING: ['INTERVIEW', 'ACCEPTED', 'REJECTED', 'WITHDRAWN'],
-  INTERVIEW: ['ACCEPTED', 'REJECTED', 'WITHDRAWN'],
+  REVIEWING: ['INTERVIEW', 'WAITLISTED', 'ACCEPTED', 'REJECTED', 'WITHDRAWN'],
+  INTERVIEW: ['WAITLISTED', 'ACCEPTED', 'REJECTED', 'WITHDRAWN'],
+  WAITLISTED: ['ACCEPTED', 'REJECTED', 'WITHDRAWN'],
   ACCEPTED: [],
   REJECTED: [],
   WITHDRAWN: [],
 }
 
+/** Trạng thái là kết quả báo cho ứng viên, và giá trị chốt tương ứng. */
+const RESULT_DECISIONS: Partial<Record<ApplicationStatus, ApplicationDecision>> = { ACCEPTED: 'ACCEPT', WAITLISTED: 'WAITLIST', REJECTED: 'REJECT' }
+
+export const STALE_APPLICATION = 'Đơn này vừa có người khác sửa. Bạn tải lại để xem bản mới nhé.'
+
+/** Đơn của đợt trong phạm vi người xem, kèm bộ lọc của danh sách. */
+function applicationFilter(
+  scope: Prisma.MembershipApplicationWhereInput,
+  roundId: string,
+  { status, departmentId, search, ids }: { status?: ApplicationStatus | undefined; departmentId?: string | undefined; search?: string | undefined; ids?: string[] | undefined },
+): Prisma.MembershipApplicationWhereInput {
+  const contains = { contains: search ?? '', mode: 'insensitive' as const }
+  return {
+    recruitmentRoundId: roundId,
+    ...(status ? { status } : {}),
+    AND: [
+      scope,
+      departmentId ? { desiredDepartmentId: departmentId } : {},
+      search ? { OR: [{ applicantName: contains }, { applicantEmail: contains }, { studentId: contains }] } : {},
+      ids ? { id: { in: ids } } : {},
+    ],
+  }
+}
+
+export const personSelect = { select: { id: true, fullName: true, avatarUrl: true } } as const
+
+/** Không có mã hồ sơ: ai cầm mã kèm email là rút đơn, trả lời thay ứng viên được. */
+const applicationListSelect = {
+  id: true,
+  applicantName: true,
+  applicantEmail: true,
+  phoneNumber: true,
+  studentId: true,
+  faculty: true,
+  major: true,
+  cohort: true,
+  source: true,
+  desiredDepartmentId: true,
+  desiredDepartment: { select: { id: true, name: true, code: true } },
+  status: true,
+  decision: true,
+  decidedAt: true,
+  decidedDepartment: { select: { id: true, name: true, code: true } },
+  resultNotifiedAt: true,
+  resultNotifiedBy: { select: { id: true, fullName: true } },
+  replyDueAt: true,
+  offerReply: true,
+  offerRepliedAt: true,
+  offerRepliedBy: { select: { id: true, fullName: true } },
+  convertedUserId: true,
+  submittedAt: true,
+  updatedAt: true,
+} satisfies Prisma.MembershipApplicationSelect
+
+export const interviewSelect = {
+  id: true,
+  startAt: true,
+  endAt: true,
+  mode: true,
+  location: true,
+  onlineUrl: true,
+  status: true,
+  previousStartAt: true,
+  rescheduleRequest: true,
+  invitedAt: true,
+  updatedAt: true,
+} satisfies Prisma.InterviewSelect
+
 /**
- * API 1: Danh sách hồ sơ đợt tuyển (GET /admin/recruitment/:id/applications)
- * - Lọc theo trạng thái, ban, từ khóa (họ tên, email, MSSV).
- * - Phân quyền: BOARD thấy tất cả; DEPARTMENT_MANAGER chỉ thấy hồ sơ thuộc ban mình.
+ * API 1: Danh sách hồ sơ đợt tuyển (POST /admin/recruitment/:id/applications/search), dùng chung cho ba tab Xét đơn, Phỏng
+ * vấn, Báo kết quả. Mỗi đơn kèm người mở đơn và lịch hẹn mới nhất; `wholeRound` cho biết người xem thấy cả đợt hay chỉ ban mình.
  */
 export async function listAdminApplications(user: AuthUser, roundId: string, rawInput: unknown) {
   const query = AdminApplicationSearchSchema.parse(rawInput ?? {})
-  const isBoard = hasRole(user, 'BOARD')
-  const managerDeptIds = user.roles
-    .filter((r) => r.role === 'DEPARTMENT_MANAGER' && r.departmentId)
-    .map((r) => r.departmentId as string)
-
-  const round = await db.recruitmentRound.findUnique({
-    where: { id: roundId },
-    select: { id: true, title: true },
-  })
+  const scope = await applicationScope(user)
+  const round = await db.recruitmentRound.findUnique({ where: { id: roundId }, select: { id: true } })
   if (!round) throw notFound()
 
-  // Phân quyền: MANAGER chỉ xem hồ sơ thuộc ban mình (nếu chưa có hồ sơ nào thì trả danh sách rỗng, không trả 404)
-  if (!isBoard && managerDeptIds.length === 0) {
-    throw notFound()
-  }
-
-  const where: Prisma.MembershipApplicationWhereInput = {
-    recruitmentRoundId: roundId,
-  }
-
-  if (query.status) {
-    where.status = query.status
-  }
-
-  if (isBoard) {
-    if (query.departmentId) {
-      where.desiredDepartmentId = query.departmentId
-    }
-  } else {
-    // DEPARTMENT_MANAGER: Chỉ xem hồ sơ thuộc ban mình quản lý
-    if (query.departmentId) {
-      if (!managerDeptIds.includes(query.departmentId)) {
-        where.desiredDepartmentId = '__none__'
-      } else {
-        where.desiredDepartmentId = query.departmentId
-      }
-    } else {
-      where.desiredDepartmentId = { in: managerDeptIds }
-    }
-  }
-
-  const searchTerm = query.search
-  if (searchTerm) {
-    where.OR = [
-      { applicantName: { contains: searchTerm, mode: 'insensitive' } },
-      { applicantEmail: { contains: searchTerm, mode: 'insensitive' } },
-      { studentId: { contains: searchTerm, mode: 'insensitive' } },
-    ]
-  }
-
-  const [total, items] = await Promise.all([
+  const where = applicationFilter(scope, roundId, query)
+  const [total, rows] = await Promise.all([
     db.membershipApplication.count({ where }),
     db.membershipApplication.findMany({
       where,
       ...pageArgs(query),
-      orderBy: { submittedAt: 'desc' },
+      orderBy: [{ submittedAt: 'desc' }, { id: 'desc' }],
       select: {
-        id: true,
-        profileCode: true,
-        applicantName: true,
-        applicantEmail: true,
-        studentId: true,
-        faculty: true,
-        major: true,
-        cohort: true,
-        desiredDepartmentId: true,
-        desiredDepartment: { select: { id: true, name: true, code: true } },
-        status: true,
-        internalNote: true,
-        reviewedAt: true,
-        reviewedBy: { select: { id: true, fullName: true, username: true } },
-        submittedAt: true,
-        updatedAt: true,
+        ...applicationListSelect,
+        statusHistories: {
+          where: { fromStatus: 'NEW', toStatus: 'REVIEWING' },
+          orderBy: { changedAt: 'desc' },
+          take: 1,
+          select: { changedBy: { select: { id: true, fullName: true } } },
+        },
+        interviews: {
+          where: { status: { not: 'CANCELLED' } },
+          orderBy: { startAt: 'desc' },
+          take: 1,
+          select: {
+            ...interviewSelect,
+            assessments: { orderBy: { interviewerId: 'asc' }, select: { interviewerId: true, interviewer: personSelect, recommendation: true, submittedAt: true } },
+          },
+        },
       },
     }),
   ])
-
-  return toPage(items, total, query)
+  const items = rows.map(({ statusHistories, interviews: [interview], ...row }) => ({
+    ...row,
+    openedBy: statusHistories[0]?.changedBy ?? null,
+    interview: interview ? { ...interview, assessments: sealAssessments(interview.assessments, user.id) } : null,
+  }))
+  return { ...toPage(items, total, query), wholeRound: seesWholeRound(scope) }
 }
 
 /**
- * API 2: Chi tiết hồ sơ (GET /admin/recruitment/:id/applications/:applicationId)
- * - Trả về thông tin cá nhân, câu trả lời, ghi chú nội bộ, và lịch sử trạng thái kèm người thay đổi.
- * - Quản lý ban mở hồ sơ ngoài ban mình: trả 404 (docs/02 §12).
+ * API 2: Chi tiết hồ sơ (GET /admin/recruitment/:id/applications/:applicationId): câu trả lời, ghi chú nội bộ, lịch hẹn,
+ * phiếu phỏng vấn và lịch sử. Ngoài phạm vi thì 404 (docs/02 §12).
  */
 export async function getAdminApplicationById(user: AuthUser, roundId: string, applicationId: string) {
-  const isBoard = hasRole(user, 'BOARD')
-  const managerDeptIds = user.roles
-    .filter((r) => r.role === 'DEPARTMENT_MANAGER' && r.departmentId)
-    .map((r) => r.departmentId as string)
-
   const application = await db.membershipApplication.findFirst({
-    where: {
-      id: applicationId,
-      recruitmentRoundId: roundId,
-    },
+    where: { id: applicationId, recruitmentRoundId: roundId, AND: await applicationScope(user) },
     select: {
-      id: true,
-      profileCode: true,
+      ...applicationListSelect,
       recruitmentRoundId: true,
-      recruitmentRound: { select: { id: true, title: true, slug: true, questions: true } },
-      applicantName: true,
-      applicantEmail: true,
-      studentId: true,
-      faculty: true,
-      major: true,
-      cohort: true,
-      desiredDepartmentId: true,
-      desiredDepartment: { select: { id: true, name: true, code: true } },
+      recruitmentRound: {
+        select: {
+          id: true, title: true, slug: true, questions: true, interviewQuestions: true, firstMeetingAt: true, replyDueAt: true,
+          departments: { select: { id: true, name: true, code: true } },
+        },
+      },
       skills: true,
       experience: true,
       answers: true,
-      status: true,
       internalNote: true,
-      reviewedById: true,
-      reviewedBy: { select: { id: true, fullName: true, username: true, avatarUrl: true } },
+      reviewedBy: { select: { id: true, fullName: true } },
       reviewedAt: true,
-      convertedUserId: true,
-      convertedUser: { select: { id: true, fullName: true, username: true } },
+      convertedUser: { select: { id: true, fullName: true } },
       convertedAt: true,
       statusHistories: {
         orderBy: { changedAt: 'desc' },
+        select: { id: true, fromStatus: true, toStatus: true, reason: true, changedBy: { select: { id: true, fullName: true } }, changedAt: true },
+      },
+      interviews: {
+        where: { status: { not: 'CANCELLED' } },
+        orderBy: { startAt: 'desc' },
         select: {
-          id: true,
-          applicationId: true,
-          fromStatus: true,
-          toStatus: true,
-          reason: true,
-          changedById: true,
-          changedBy: { select: { id: true, fullName: true, username: true, avatarUrl: true } },
-          changedAt: true,
+          ...interviewSelect,
+          assessments: {
+            orderBy: { interviewerId: 'asc' },
+            select: { interviewerId: true, interviewer: personSelect, answers: true, recommendation: true, comment: true, submittedAt: true },
+          },
         },
       },
-      submittedAt: true,
-      updatedAt: true,
     },
   })
-
   if (!application) throw notFound()
-
-  // Phân quyền: DEPARTMENT_MANAGER chỉ xem được hồ sơ nộp vào ban mình quản lý
-  if (!isBoard) {
-    if (!application.desiredDepartmentId || !managerDeptIds.includes(application.desiredDepartmentId)) {
-      throw notFound()
-    }
+  const messages = await interviewMessages(application.interviews.map(({ id }) => id))
+  return {
+    ...application,
+    interviews: application.interviews.map((interview) => ({
+      ...interview,
+      message: messages.get(interview.id) ?? null,
+      assessments: sealAssessments(interview.assessments, user.id),
+    })),
   }
-
-  return application
 }
 
+const NOTE_SITTING_MS = 15 * 60_000
+
 /**
- * API 3: Cập nhật ghi chú nội bộ & đánh giá (PATCH /admin/recruitment/:id/applications/:applicationId/review)
- * - Cập nhật internalNote, reviewedById, reviewedAt.
- * - Chống xung đột đồng thời (STATE-09): kiểm tra updatedAt.
+ * API 3: Lưu ghi chú nội bộ (PATCH /admin/recruitment/:id/applications/:applicationId/review), kèm người sửa và lúc sửa.
+ * `updatedAt` cũ thì 409 (STATE-09); chữ không đổi thì không ghi gì.
  */
 export async function updateApplicationReview(
   request: FastifyRequest,
@@ -1123,87 +1122,45 @@ export async function updateApplicationReview(
   user: AuthUser,
 ) {
   const body = UpdateApplicationReviewSchema.parse(rawBody)
-  const isBoard = hasRole(user, 'BOARD')
-  const managerDeptIds = user.roles
-    .filter((r) => r.role === 'DEPARTMENT_MANAGER' && r.departmentId)
-    .map((r) => r.departmentId as string)
-
   const application = await db.membershipApplication.findFirst({
-    where: { id: applicationId, recruitmentRoundId: roundId },
-    select: {
-      id: true,
-      desiredDepartmentId: true,
-      updatedAt: true,
-      status: true,
-    },
+    where: { id: applicationId, recruitmentRoundId: roundId, AND: await applicationScope(user) },
+    select: { id: true, internalNote: true, reviewedById: true, reviewedAt: true, updatedAt: true },
   })
-
   if (!application) throw notFound()
+  if (new Date(body.updatedAt).getTime() !== application.updatedAt.getTime()) throw conflict(STALE_APPLICATION)
 
-  if (!isBoard) {
-    if (!application.desiredDepartmentId || !managerDeptIds.includes(application.desiredDepartmentId)) {
-      throw notFound()
-    }
-  }
+  const { internalNote } = body
+  if (internalNote === undefined || internalNote === application.internalNote) return application
 
-  // Chống xung đột đồng thời (STATE-09): bắt buộc kiểm tra updatedAt
-  const clientTime = new Date(body.updatedAt).getTime()
-  const serverTime = application.updatedAt.getTime()
-  if (clientTime !== serverTime) {
-    throw conflict('Hồ sơ vừa được người khác cập nhật. Vui lòng tải lại.')
-  }
+  const now = new Date()
+  // Ghi chú tự lưu theo từng nhịp gõ, nên một người sửa liền mạch chỉ để lại một dòng nhật ký.
+  const sameSitting = application.reviewedById === user.id && !!application.reviewedAt && now.getTime() - application.reviewedAt.getTime() < NOTE_SITTING_MS
 
   return db.$transaction(async (tx) => {
-    const updateData: {
-      internalNote?: string | null
-      reviewedById: string
-      reviewedAt: Date
-      updatedAt: Date
-    } = {
-      reviewedById: user.id,
-      reviewedAt: new Date(),
-      updatedAt: new Date(),
-    }
-    if (body.internalNote !== undefined) {
-      updateData.internalNote = body.internalNote
-    }
-
     const { count } = await tx.membershipApplication.updateMany({
-      where: {
-        id: applicationId,
-        updatedAt: application.updatedAt,
-      },
-      data: updateData,
+      where: { id: applicationId, updatedAt: application.updatedAt },
+      data: { internalNote, reviewedById: user.id, reviewedAt: now },
     })
-    if (count === 0) {
-      throw conflict('Hồ sơ vừa được người khác cập nhật. Vui lòng tải lại.')
+    if (count === 0) throw conflict(STALE_APPLICATION)
+
+    if (!sameSitting) {
+      await audit(
+        request,
+        {
+          action: AUDIT_ACTIONS.APPLICATION_REVIEW,
+          category: AuditCategory.BUSINESS,
+          result: AuditResult.SUCCESS,
+          targetType: 'APPLICATION',
+          targetId: application.id,
+          metadata: { field: 'internalNote' },
+        },
+        tx,
+      )
     }
-
-    const updated = await tx.membershipApplication.findUniqueOrThrow({
+    return tx.membershipApplication.findUniqueOrThrow({
       where: { id: applicationId },
-      select: {
-        id: true,
-        internalNote: true,
-        reviewedById: true,
-        reviewedAt: true,
-        updatedAt: true,
-      },
+      select: { id: true, internalNote: true, reviewedById: true, reviewedAt: true, updatedAt: true },
     })
-
-    await audit(
-      request,
-      {
-        action: AUDIT_ACTIONS.APPLICATION_REVIEW,
-        category: AuditCategory.BUSINESS,
-        result: AuditResult.SUCCESS,
-        targetType: 'APPLICATION',
-        targetId: application.id,
-        metadata: { field: 'internalNote' },
-      },
-      tx,
-    )
-
-    return updated
   })
 }
 
@@ -1211,12 +1168,11 @@ export async function updateApplicationReview(
  * API 4: Chuyển trạng thái hồ sơ (POST /admin/recruitment/:id/applications/:applicationId/status)
  * - Kiểm tra bước chuyển theo PRD 9.2 (BR-16). Bước chuyển sai trả 409.
  * - Kiểm tra quyền (docs/02 §8.1): DEPARTMENT_MANAGER chỉ chuyển trung gian (NEW -> REVIEWING -> INTERVIEW).
- *   Cố chốt ACCEPTED/REJECTED hoặc WITHDRAWN trả 403.
+ *   Cố chốt kết quả hoặc WITHDRAWN trả 403.
  * - BOARD được chuyển tất cả, chuyển sang WITHDRAWN bắt buộc nhập lý do (reason).
  * - Chống xung đột đồng thời (STATE-09): dùng updateMany với điều kiện status hiện tại và/hoặc updatedAt.
- * - Ghi lịch sử trạng thái: tạo 1 dòng trong bảng ApplicationStatusHistory.
- * - Gửi email thông báo cho ứng viên khi sang INTERVIEW, ACCEPTED, REJECTED, WITHDRAWN (QĐ-7, NTF-01).
- *   NEW -> REVIEWING không gửi email.
+ * - Sang ACCEPTED, WAITLISTED, REJECTED thì ghi luôn kết quả chốt và lúc báo.
+ * - Mỗi bước một dòng lịch sử, một email cho ứng viên (QĐ-7, NTF-01); NEW -> REVIEWING không gửi email.
  */
 export async function changeApplicationStatus(
   request: FastifyRequest,
@@ -1227,29 +1183,19 @@ export async function changeApplicationStatus(
 ) {
   const body = ChangeApplicationStatusSchema.parse(rawBody)
   const isBoard = hasRole(user, 'BOARD')
-  const managerDeptIds = user.roles
-    .filter((r) => r.role === 'DEPARTMENT_MANAGER' && r.departmentId)
-    .map((r) => r.departmentId as string)
-
   const application = await db.membershipApplication.findFirst({
-    where: { id: applicationId, recruitmentRoundId: roundId },
+    where: { id: applicationId, recruitmentRoundId: roundId, AND: await applicationScope(user) },
     select: {
       id: true,
       status: true,
+      decision: true,
       applicantEmail: true,
       desiredDepartmentId: true,
+      decidedDepartmentId: true,
       updatedAt: true,
     },
   })
-
   if (!application) throw notFound()
-
-  // Phân quyền theo ban: Manager ngoài ban nhận 404 (docs/02 §12)
-  if (!isBoard) {
-    if (!application.desiredDepartmentId || !managerDeptIds.includes(application.desiredDepartmentId)) {
-      throw notFound()
-    }
-  }
 
   const currentStatus = application.status
   const targetStatus = body.status
@@ -1260,24 +1206,43 @@ export async function changeApplicationStatus(
   if (!isBoard) {
     const managerAllowedStatuses = ['REVIEWING', 'INTERVIEW']
     if (!managerAllowedStatuses.includes(targetStatus)) {
-      throw forbidden('Chỉ Ban Chủ nhiệm mới có quyền chốt kết quả hoặc rút đơn ứng viên.')
+      throw forbidden('Phần chốt kết quả và rút đơn là của Ban Chủ nhiệm. Bạn nhắn Ban Chủ nhiệm giúp tụi mình nhé.')
     }
   }
 
-  // Kiểm tra bước chuyển theo sơ đồ trạng thái PRD 9.2 (BR-16):
-  const allowedNext = APPLICATION_VALID_TRANSITIONS[currentStatus] ?? []
-  if (!allowedNext.includes(targetStatus)) {
-    throw conflict(`Không thể chuyển trạng thái hồ sơ từ ${currentStatus} sang ${targetStatus}.`)
+  // Đơn mới mà hẹn phỏng vấn hoặc không nhận luôn thì vẫn đi qua Đang xét, đủ hai dòng lịch sử, một email (FLOW-07).
+  const steps: ApplicationStatus[] =
+    currentStatus === 'NEW' && (targetStatus === 'INTERVIEW' || targetStatus === 'REJECTED') ? ['NEW', 'REVIEWING', targetStatus] : [currentStatus, targetStatus]
+  // Bước chuyển theo sơ đồ trạng thái PRD 9.2 (BR-16).
+  if (steps.slice(1).some((step, index) => !APPLICATION_VALID_TRANSITIONS[steps[index]!].includes(step))) {
+    throw conflict(`Đơn đang ở bước "${APPLICATION_STATUS_LABELS[currentStatus]}" nên chưa chuyển sang "${APPLICATION_STATUS_LABELS[targetStatus]}" được. Bạn tải lại để xem bản mới nhé.`)
+  }
+  if (application.decision && targetStatus === 'INTERVIEW') {
+    throw conflict('Đơn này Ban Chủ nhiệm đã chốt kết quả rồi, nên bạn chưa mời phỏng vấn được. Bạn tải lại để xem bản mới nhé.')
   }
 
   // Chống xung đột đồng thời (STATE-09)
   const clientTime = new Date(body.updatedAt).getTime()
   const serverTime = application.updatedAt.getTime()
   if (clientTime !== serverTime) {
-    throw conflict('Hồ sơ vừa được người khác cập nhật. Vui lòng tải lại.')
+    throw conflict(STALE_APPLICATION)
   }
 
   const now = new Date()
+  // Đường này báo ứng viên ngay, nên kết quả chốt và lúc báo ghi cùng một lần.
+  const decision = RESULT_DECISIONS[targetStatus]
+  const departmentId = application.decidedDepartmentId ?? application.desiredDepartmentId
+  if (decision === 'ACCEPT' && !departmentId) {
+    throw new ZodError([{ code: 'custom', path: ['departmentId'], message: 'Bạn ấy chưa chọn ban. Bạn chốt kết quả kèm ban nhận trước nhé.', input: null }])
+  }
+  const result = decision && {
+    decision,
+    decidedDepartmentId: decision === 'REJECT' ? null : departmentId,
+    decidedAt: now,
+    decidedById: user.id,
+    resultNotifiedAt: now,
+    resultNotifiedById: user.id,
+  }
 
   return db.$transaction(async (tx) => {
     // Dùng updateMany kèm điều kiện status và updatedAt để chống race condition
@@ -1287,22 +1252,24 @@ export async function changeApplicationStatus(
         status: currentStatus,
         updatedAt: application.updatedAt,
       },
-      data: {
-        status: targetStatus,
-        reviewedById: user.id,
-        reviewedAt: now,
-      },
+      // `reviewedBy` là người sửa ghi chú lần cuối, ai chuyển trạng thái thì nằm ở lịch sử.
+      data: { status: targetStatus, ...result },
     })
 
     if (count === 0) {
-      throw conflict('Hồ sơ vừa được người khác cập nhật. Vui lòng tải lại.')
+      throw conflict(STALE_APPLICATION)
     }
 
     // Tạo dòng lịch sử trạng thái (FLOW-07 bước 6)
+    if (steps.length > 2) {
+      await tx.applicationStatusHistory.create({
+        data: { applicationId: application.id, fromStatus: 'NEW', toStatus: 'REVIEWING', changedById: user.id, changedAt: new Date(now.getTime() - 1) },
+      })
+    }
     const history = await tx.applicationStatusHistory.create({
       data: {
         applicationId: application.id,
-        fromStatus: currentStatus,
+        fromStatus: steps.at(-2)!,
         toStatus: targetStatus,
         reason: body.reason?.trim() || null,
         changedById: user.id,
@@ -1315,10 +1282,8 @@ export async function changeApplicationStatus(
       },
     })
 
-    // Email thông báo (QĐ-7, NTF-01):
-    // Gửi khi chuyển sang INTERVIEW, ACCEPTED, REJECTED, WITHDRAWN.
-    // NEW -> REVIEWING không gửi email.
-    if (['INTERVIEW', 'ACCEPTED', 'REJECTED', 'WITHDRAWN'].includes(targetStatus)) {
+    // Báo ứng viên mọi bước, trừ lúc mở đơn ra đọc (QĐ-7, NTF-01).
+    if (targetStatus !== 'REVIEWING') {
       await enqueueEmail(tx, {
         type: 'APPLICATION_STATUS',
         to: application.applicantEmail,
@@ -1329,12 +1294,11 @@ export async function changeApplicationStatus(
     }
 
     // Audit log
-    const auditAction =
-      targetStatus === 'ACCEPTED' || targetStatus === 'REJECTED'
-        ? AUDIT_ACTIONS.RECRUITMENT_FINALIZE
-        : targetStatus === 'WITHDRAWN'
-          ? AUDIT_ACTIONS.APPLICATION_WITHDRAW
-          : AUDIT_ACTIONS.APPLICATION_STATUS_CHANGE
+    const auditAction = decision
+      ? AUDIT_ACTIONS.RECRUITMENT_FINALIZE
+      : targetStatus === 'WITHDRAWN'
+        ? AUDIT_ACTIONS.APPLICATION_WITHDRAW
+        : AUDIT_ACTIONS.APPLICATION_STATUS_CHANGE
 
     await audit(
       request,
@@ -1355,13 +1319,7 @@ export async function changeApplicationStatus(
 
     const updatedApp = await tx.membershipApplication.findUniqueOrThrow({
       where: { id: application.id },
-      select: {
-        id: true,
-        status: true,
-        reviewedById: true,
-        reviewedAt: true,
-        updatedAt: true,
-      },
+      select: { id: true, status: true, updatedAt: true },
     })
 
     return {
@@ -1387,75 +1345,32 @@ export async function exportApplicationsCsv(
   context: ExportsContext,
 ) {
   const query = AdminApplicationExportQuerySchema.parse(rawBody ?? {})
-  const isBoard = hasRole(user, 'BOARD')
-  const managerDeptIds = user.roles
-    .filter((r) => r.role === 'DEPARTMENT_MANAGER' && r.departmentId)
-    .map((r) => r.departmentId as string)
-
-  const round = await db.recruitmentRound.findUnique({
-    where: { id: roundId },
-    select: { id: true, title: true, slug: true },
-  })
+  const scope = await applicationScope(user)
+  const round = await db.recruitmentRound.findUnique({ where: { id: roundId }, select: { slug: true } })
   if (!round) throw notFound()
 
-  if (!isBoard && managerDeptIds.length === 0) {
-    throw notFound()
-  }
-
-  const where: Prisma.MembershipApplicationWhereInput = {
-    recruitmentRoundId: roundId,
-  }
-
-  if (query.status) {
-    where.status = query.status
-  }
-
-  if (isBoard) {
-    if (query.departmentId) {
-      where.desiredDepartmentId = query.departmentId
-    }
-  } else {
-    if (query.departmentId) {
-      if (!managerDeptIds.includes(query.departmentId)) {
-        where.desiredDepartmentId = '__none__'
-      } else {
-        where.desiredDepartmentId = query.departmentId
-      }
-    } else {
-      where.desiredDepartmentId = { in: managerDeptIds }
-    }
-  }
-
-  const searchTerm = query.search
-  if (searchTerm) {
-    where.OR = [
-      { applicantName: { contains: searchTerm, mode: 'insensitive' } },
-      { applicantEmail: { contains: searchTerm, mode: 'insensitive' } },
-      { studentId: { contains: searchTerm, mode: 'insensitive' } },
-    ]
-  }
-
   const apps = await db.membershipApplication.findMany({
-    where,
-    orderBy: { submittedAt: 'desc' },
+    where: applicationFilter(scope, roundId, query),
+    orderBy: [{ submittedAt: 'desc' }, { id: 'desc' }],
     take: MAX_EXPORT_APPLICATIONS,
     include: {
       desiredDepartment: { select: { name: true } },
       reviewedBy: { select: { fullName: true } },
+      statusHistories: { where: { changedById: { not: null } }, orderBy: { changedAt: 'desc' }, take: 1, select: { changedBy: { select: { fullName: true } } } },
     },
   })
 
   const statusLabels: Record<string, string> = {
-    NEW: 'Mới',
-    REVIEWING: 'Đang xét',
-    INTERVIEW: 'Mời phỏng vấn',
-    ACCEPTED: 'Đã chấp nhận',
-    REJECTED: 'Không chấp nhận',
+    NEW: 'Đơn mới',
+    REVIEWING: 'Đang xem',
+    INTERVIEW: 'Phỏng vấn',
+    WAITLISTED: 'Dự bị',
+    ACCEPTED: 'Đã nhận',
+    REJECTED: 'Không nhận',
     WITHDRAWN: 'Đã rút',
   }
 
   const rows: Record<string, unknown>[] = apps.map((app) => ({
-    'Mã hồ sơ': app.profileCode,
     'Họ và tên': app.applicantName,
     'Email': app.applicantEmail,
     'MSSV': app.studentId,
@@ -1467,9 +1382,9 @@ export async function exportApplicationsCsv(
     'Kinh nghiệm': app.experience ?? '',
     'Trạng thái': statusLabels[app.status] ?? app.status,
     'Ghi chú nội bộ': app.internalNote ?? '',
-    'Người duyệt': app.reviewedBy?.fullName ?? '',
-    'Thời gian nộp': app.submittedAt.toISOString(),
-    'Cập nhật lần cuối': app.updatedAt.toISOString(),
+    'Người xét gần nhất': (app.statusHistories[0]?.changedBy ?? app.reviewedBy)?.fullName ?? '',
+    'Thời gian nộp': formatVnDateTime(app.submittedAt),
+    'Cập nhật lần cuối': formatVnDateTime(app.updatedAt),
   }))
 
   const filename = `apc-ung-tuyen-${round.slug}.csv`
@@ -1494,241 +1409,67 @@ export async function exportApplicationsCsv(
 
 // ─── CHUYỂN HỒ SƠ THÀNH THÀNH VIÊN (R6, FLOW-08, BR-06, STATE-03) ────────────
 
-/**
- * Chuẩn hóa tên ứng viên thành tiền tố username không dấu, chữ thường, dạng word1.word2...
- * Nếu tên quá ngắn hoặc rỗng, dùng tiền tố email.
- */
-export function normalizeNameToUsername(name: string, email: string): string {
-  const withoutDiacritics = name
-    .normalize('NFD')
-    .replace(/[\u0300-\u036f]/g, '')
-    .replace(/[đĐ]/g, 'd')
-    .toLowerCase()
-    .trim()
-
-  const words = withoutDiacritics.split(/[^a-z0-9]+/).filter(Boolean)
-  let base = words.join('.')
-
-  if (base.length < 3) {
-    const emailPrefix = (email.split('@')[0] ?? '')
-      .normalize('NFD')
-      .replace(/[\u0300-\u036f]/g, '')
-      .replace(/[đĐ]/g, 'd')
-      .toLowerCase()
-      .replace(/[^a-z0-9._-]/g, '')
-    base = emailPrefix
-  }
-
-  if (base.length < 3) {
-    base = (base + 'apc').slice(0, 10)
-  }
-
-  if (base.length > 40) {
-    base = base.slice(0, 40).replace(/[._-]+$/, '')
-  }
-
-  return base
+/** Đơn cũ chưa có cột số Zalo: lấy trong câu trả lời có khóa là số điện thoại. */
+function phoneInAnswers(answers: Prisma.JsonValue) {
+  if (!answers || typeof answers !== 'object' || Array.isArray(answers)) return null
+  const found = Object.entries(answers).find(([key, value]) => /phone|sdt|dien_thoai/i.test(key) && typeof value === 'string' && value.trim())
+  return (found?.[1] as string | undefined)?.trim() ?? null
 }
 
-/**
- * API 1: Đề xuất tên đăng nhập duy nhất (GET .../applications/:applicationId/suggest-username)
- * Chuẩn hóa họ tên ứng viên, tự động thêm số tăng dần nếu trùng trong bảng User.
- */
-export async function suggestApplicationUsername(roundId: string, applicationId: string) {
-  const application = await db.membershipApplication.findFirst({
-    where: { id: applicationId, recruitmentRoundId: roundId },
-    select: { id: true, applicantName: true, applicantEmail: true },
-  })
-  if (!application) throw notFound('Không tìm thấy hồ sơ ứng tuyển.')
-
-  const base = normalizeNameToUsername(application.applicantName, application.applicantEmail)
-
-  const existingUsers = await db.user.findMany({
-    where: {
-      username: {
-        startsWith: base,
-      },
-    },
-    select: { username: true },
-  })
-  const existingSet = new Set(existingUsers.map((u) => u.username))
-
-  if (!existingSet.has(base)) {
-    return { suggestedUsername: base }
-  }
-
-  let counter = 1
-  while (existingSet.has(`${base}${counter}`)) {
-    counter++
-  }
-  return { suggestedUsername: `${base}${counter}` }
-}
+const memberSelect = { id: true, username: true, fullName: true, email: true } as const
 
 /**
- * API 2: Chuyển ứng viên thành thành viên (POST .../applications/:applicationId/convert)
- * - Chỉ hồ sơ ACCEPTED mới được chuyển (BR-06). Khác ACCEPTED trả 409.
- * - Idempotent: Nếu đã có convertedUserId, trả về tài khoản đã tạo kèm alreadyConverted: true.
- * - Chống trùng thành viên: applicantEmail hoặc studentId trùng với User đã có trả 409 kèm existingUserId.
- * - Dùng lại createAccount của A5 trong single transaction.
- * - Cập nhật thông tin sinh viên vào User và gắn convertedUserId vào đơn.
- * - Mật khẩu tạm chỉ hiển thị MỘT LẦN DUY NHẤT trong phản hồi (STATE-03).
+ * Tạo tài khoản cho bạn đã nhận lời (POST .../applications/:applicationId/convert): ban, số Zalo và thông tin sinh viên
+ * lấy từ đơn. Gọi lại thì trả tài khoản đã có, không kèm mật khẩu. Email hoặc MSSV đã thuộc thành viên khác thì 409.
+ * Mật khẩu tạm chỉ hiện MỘT LẦN trong phản hồi này (STATE-03).
  */
-export async function convertApplicationToMember(
-  request: FastifyRequest,
-  roundId: string,
-  applicationId: string,
-  rawBody: unknown,
-) {
-  const body = ConvertApplicationSchema.parse(rawBody)
-
-  // 1. Kiểm tra hồ sơ tồn tại
-  const application = await db.membershipApplication.findFirst({
-    where: { id: applicationId, recruitmentRoundId: roundId },
-    select: {
-      id: true,
-      status: true,
-      applicantEmail: true,
-      applicantName: true,
-      studentId: true,
-      faculty: true,
-      major: true,
-      cohort: true,
-      desiredDepartmentId: true,
-      convertedUserId: true,
-    },
-  })
-
-  if (!application) throw notFound('Không tìm thấy hồ sơ ứng tuyển.')
-
-  // 2. Idempotency: nếu đã chuyển thành viên trước đó, trả về thông tin thành viên mà không tạo mới
-  if (application.convertedUserId) {
-    const user = await db.user.findUnique({
-      where: { id: application.convertedUserId },
-      select: { id: true, username: true, fullName: true, email: true },
-    })
-    return {
-      alreadyConverted: true,
-      user,
-    }
-  }
-
-  // 3. Kiểm tra trạng thái hồ sơ: bắt buộc ACCEPTED (BR-06)
-  if (application.status !== 'ACCEPTED') {
-    throw conflict('Chỉ hồ sơ ở trạng thái Đã chấp nhận mới có thể chuyển thành viên.')
-  }
-
-  // 4. Kiểm tra chống trùng thành viên: email hoặc MSSV đã thuộc user khác
-  const existingUser = await db.user.findFirst({
-    where: {
-      OR: [
-        { email: application.applicantEmail.toLowerCase() },
-        { studentId: application.studentId },
-      ],
-    },
-    select: { id: true, username: true, fullName: true, email: true, studentId: true },
-  })
-  if (existingUser) {
-    throw conflict(
-      `Email hoặc MSSV của ứng viên đã thuộc tài khoản thành viên (@${existingUser.username}).`,
-      { existingUserId: existingUser.id },
-    )
-  }
-
-  // Kiểm tra tên đăng nhập đã có người dùng chưa
-  const existingUsername = await db.user.findUnique({
-    where: { username: body.username },
-    select: { id: true },
-  })
-  if (existingUsername) {
-    throw conflict(`Tên đăng nhập "${body.username}" đã được sử dụng.`)
-  }
-
+export async function convertApplicationToMember(request: FastifyRequest, roundId: string, applicationId: string) {
   const now = new Date()
-
   return db.$transaction(async (tx) => {
-    // Khóa dòng hồ sơ chống race condition
-    const lockedApp = await tx.membershipApplication.findUniqueOrThrow({
-      where: { id: application.id },
+    // Khóa dòng đơn: hai người cùng bấm thì người sau thấy tài khoản đã có.
+    await tx.$queryRaw`SELECT id FROM "membership_applications" WHERE id = ${applicationId} FOR UPDATE`
+    const application = await tx.membershipApplication.findFirst({ where: { id: applicationId, recruitmentRoundId: roundId } })
+    if (!application) throw notFound()
+
+    if (application.convertedUserId) {
+      return { alreadyConverted: true, user: await tx.user.findUnique({ where: { id: application.convertedUserId }, select: memberSelect }) }
+    }
+    if (application.status !== 'ACCEPTED') throw conflict('Bạn ấy chưa được báo nhận nên chưa tạo tài khoản được.')
+    if (application.offerReply !== 'JOIN') throw conflict('Bạn ấy chưa trả lời đồng ý. Bạn ghi câu trả lời trước rồi tạo tài khoản nhé.')
+
+    const existing = await tx.user.findFirst({
+      where: { OR: [{ email: application.applicantEmail.toLowerCase() }, { studentId: application.studentId }] },
+      select: memberSelect,
     })
+    if (existing) throw conflict(`Email hoặc MSSV này đã thuộc tài khoản của ${existing.fullName}.`, { existingUserId: existing.id })
 
-    if (lockedApp.convertedUserId) {
-      const user = await tx.user.findUnique({
-        where: { id: lockedApp.convertedUserId },
-        select: { id: true, username: true, fullName: true, email: true },
-      })
-      return {
-        alreadyConverted: true,
-        user,
-      }
-    }
-
-    if (lockedApp.status !== 'ACCEPTED') {
-      throw conflict('Chỉ hồ sơ ở trạng thái Đã chấp nhận mới có thể chuyển thành viên.')
-    }
-
-    const targetDepartmentId = body.departmentId ?? lockedApp.desiredDepartmentId ?? null
-
-    // Gọi hàm createAccount của A5 (quy định: dùng lại hàm này, không viết bản khác)
-    const { user: createdUser, temporaryPassword } = await createAccount(
+    const { user, temporaryPassword } = await createAccount(
       tx,
       request,
       {
-        username: body.username,
-        email: lockedApp.applicantEmail,
-        fullName: lockedApp.applicantName,
-        departmentId: targetDepartmentId,
+        email: application.applicantEmail,
+        fullName: application.applicantName,
+        departmentId: application.decidedDepartmentId ?? application.desiredDepartmentId,
       },
       now,
     )
 
-    // Trích xuất kỹ năng và số điện thoại (nếu có từ hồ sơ / câu trả lời)
-    const skillsList = lockedApp.skills
-      ? lockedApp.skills
-          .split(/[,;\n]+/)
-          .map((s) => s.trim())
-          .filter(Boolean)
-      : undefined
-
-    let phoneNumber: string | null = null
-    if (lockedApp.answers && typeof lockedApp.answers === 'object') {
-      const ans = lockedApp.answers as Record<string, unknown>
-      for (const [key, val] of Object.entries(ans)) {
-        if (
-          (key.toLowerCase().includes('phone') ||
-            key.toLowerCase().includes('sdt') ||
-            key.toLowerCase().includes('dien_thoai')) &&
-          typeof val === 'string' &&
-          val.trim()
-        ) {
-          phoneNumber = val.trim()
-          break
-        }
-      }
-    }
-
-    // Cập nhật thông tin sinh viên từ hồ sơ vào User (đồng bộ hồ sơ)
-    await tx.user.update({
-      where: { id: createdUser.id },
+    const skills = (application.skills ?? '').split(/[,;\n]+/).map((skill) => skill.trim()).filter(Boolean)
+    const phoneNumber = application.phoneNumber ?? phoneInAnswers(application.answers)
+    const created = await tx.user.update({
+      where: { id: user.id },
       data: {
-        studentId: lockedApp.studentId,
-        faculty: lockedApp.faculty,
-        major: lockedApp.major,
-        cohort: lockedApp.cohort,
+        studentId: application.studentId,
+        faculty: application.faculty,
+        major: application.major,
+        cohort: application.cohort,
+        joinedAt: now,
         ...(phoneNumber ? { phoneNumber } : {}),
-        ...(skillsList && skillsList.length > 0 ? { skills: skillsList } : {}),
+        ...(skills.length > 0 ? { skills } : {}),
       },
+      select: memberSelect,
     })
-
-    // Cập nhật liên kết hồ sơ sang User đã tạo
-    await tx.membershipApplication.update({
-      where: { id: lockedApp.id },
-      data: {
-        convertedUserId: createdUser.id,
-        convertedAt: now,
-      },
-    })
-
-    // Ghi audit log: APPLICATION_CONVERT_USER
+    await tx.membershipApplication.update({ where: { id: application.id }, data: { convertedUserId: user.id, convertedAt: now } })
     await audit(
       request,
       {
@@ -1736,25 +1477,11 @@ export async function convertApplicationToMember(
         category: AuditCategory.BUSINESS,
         result: AuditResult.SUCCESS,
         targetType: 'APPLICATION',
-        targetId: lockedApp.id,
-        metadata: {
-          userId: createdUser.id,
-          username: createdUser.username,
-        },
+        targetId: application.id,
+        metadata: { userId: user.id, username: user.username },
       },
       tx,
     )
-
-    // Trả mật khẩu tạm MỘT LẦN DUY NHẤT trong API response (STATE-03)
-    return {
-      alreadyConverted: false,
-      user: {
-        id: createdUser.id,
-        username: createdUser.username,
-        fullName: lockedApp.applicantName,
-        email: lockedApp.applicantEmail,
-      },
-      temporaryPassword,
-    }
+    return { alreadyConverted: false, user: created, temporaryPassword }
   })
 }

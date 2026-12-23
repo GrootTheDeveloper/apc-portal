@@ -1,102 +1,123 @@
 import { type FormEvent, useState } from 'react'
-import { useNavigate } from 'react-router-dom'
 
 import { Button } from '../../../components/Button'
-import { Eyebrow } from '../../../components/Eyebrow'
-import { inputClass, labelClass } from '../../../components/formClass'
+import { FanpageLink } from '../../../components/FanpageLink'
+import { FieldErrorList } from '../../../components/FieldErrorList'
+import { inputClass } from '../../../components/formClass'
 import { useAuth } from '../../../hooks/useAuth'
+import { useFanpage } from '../../../hooks/useFanpage'
+import { useLogout } from '../../../layouts/useLogout'
 import { api, ApiError } from '../../../lib/api'
-import { RECOVERY_CODES_PATH } from '../../../lib/auth'
+import type { Me } from '../../../lib/auth'
+import { authLinkClass, authTitleClass, logoutClass } from '../authClass'
+import { AuthScreen } from '../AuthScreen'
+import { Continue } from '../Continue'
+import { useAuthErrors } from '../useAuthErrors'
+import { useReturnTo } from '../useReturnTo'
+import { ClockHint, CodeHelp, CodeInput } from './CodeInput'
 
-/** Bước 2 khi đăng nhập (FLOW-27): mã 6 số từ ứng dụng, hoặc một mã khôi phục (sau đó bắt buộc tạo bộ mới). */
+/** Bước 2 khi đăng nhập (FLOW-27): mã 6 số từ ứng dụng, hoặc một mã dự phòng (sau đó phải tạo bộ mới). */
 export function TwoFactorChallengePage() {
-  const navigate = useNavigate()
-  const { refresh, logout } = useAuth()
+  const { user, refresh, setMe } = useAuth()
+  const { logout } = useLogout()
+  const returnTo = useReturnTo()
+  const fanpage = useFanpage()
+  const errors = useAuthErrors()
   const [useRecovery, setUseRecovery] = useState(false)
   const [code, setCode] = useState('')
-  const [loading, setLoading] = useState(false)
-  const [error, setError] = useState<string | null>(null)
+  const [sending, setSending] = useState(false)
 
-  async function submit(e: FormEvent) {
-    e.preventDefault()
-    setError(null)
-    setLoading(true)
+  // Qua bước này rồi; vừa dùng mã dự phòng thì còn bước tạo bộ mới.
+  if (user?.twoFactor !== 'verify') return <Continue returnTo={returnTo} />
+
+  async function submit(event: FormEvent) {
+    event.preventDefault()
+    if (sending) return
+    if (useRecovery ? code.trim().length < 8 : code.length !== 6) {
+      errors.reject({ code: [useRecovery ? 'Mã dự phòng gồm 8 chữ và số, bạn nhập đủ nhé.' : 'Bạn nhập đủ 6 số nhé.'] })
+      return
+    }
+    setSending(true)
+    errors.reset()
     try {
-      const res = await api<{ requireRegenerate: boolean }>('/auth/two-factor/verify', { body: { code: code.trim() } })
-      await refresh()
-      navigate(res.requireRegenerate ? RECOVERY_CODES_PATH : '/portal', { replace: true })
-    } catch (err) {
-      if (err instanceof ApiError && err.status === 422) {
-        setError(useRecovery ? 'Mã khôi phục không đúng hoặc đã dùng.' : 'Mã 6 số không đúng hoặc đã dùng.')
-      } else {
-        setError(err instanceof ApiError ? err.message : 'Xác thực thất bại, vui lòng thử lại.')
-      }
+      setMe(await api<Me>('/auth/two-factor/verify', { body: { code: code.trim() } }))
+    } catch (caught) {
+      // Rớt mạng thì giữ mã để bấm lại được ngay.
+      if (!useRecovery && caught instanceof ApiError && caught.status === 422) setCode('')
+      errors.fail(caught)
+      // 2 bước vừa được đặt lại ở nơi khác: hỏi lại để đi tiếp.
+      if (caught instanceof ApiError && caught.status === 409) void refresh()
     } finally {
-      setLoading(false)
+      setSending(false)
     }
   }
 
   return (
-    <main className="mx-auto max-w-[480px] px-4 py-16 md:py-24">
-      <div className="flex flex-col gap-6 rounded-2xl bg-soft p-6 md:p-10">
-        <div>
-          <Eyebrow className="mb-2 text-apc-primary">Xác minh bảo mật</Eyebrow>
-          <h1 className="font-heading text-2xl font-bold text-ink md:text-3xl">
-            {useRecovery ? 'Nhập mã khôi phục' : 'Xác thực 2 lớp'}
-          </h1>
-          <p className="mt-2 text-[15px] text-muted">
-            {useRecovery
-              ? 'Nhập một mã khôi phục đã lưu (dạng xxxx-xxxx). Dùng xong, bạn sẽ được yêu cầu tạo bộ mã mới.'
-              : 'Mở ứng dụng xác thực trên điện thoại và nhập mã 6 số.'}
-          </p>
-        </div>
-
-        {error && (
-          <p role="alert" className="rounded-xl bg-apc-red/10 px-4 py-3 text-[15px] font-bold text-apc-red">
-            {error}
+    <AuthScreen>
+      <h1 className={`${authTitleClass} text-[30px]`}>{useRecovery ? 'Nhập một mã dự phòng' : 'Nhập mã 6 số từ ứng dụng'}</h1>
+      <p className="mb-5 mt-1.5">
+        {useRecovery
+          ? 'Bạn lấy một mã trong bộ mã đã cất. Dùng xong, tụi mình sẽ mời bạn tạo bộ mã mới.'
+          : 'Bạn mở ứng dụng xác thực trên điện thoại nhé. Mã tự đổi sau mỗi 30 giây.'}
+      </p>
+      <form className="flex flex-col gap-5" onSubmit={submit} {...errors.form} noValidate aria-busy={sending}>
+        {useRecovery ? (
+          <div className="flex flex-col gap-1.5">
+            <label htmlFor="recovery-code" className="font-extrabold">
+              Mã dự phòng
+            </label>
+            <input
+              className={`${inputClass} font-code font-bold uppercase tracking-[0.5px] placeholder:text-muted`}
+              id="recovery-code"
+              name="code"
+              type="text"
+              autoComplete="off"
+              autoCapitalize="characters"
+              autoCorrect="off"
+              spellCheck={false}
+              autoFocus
+              maxLength={20}
+              placeholder="K4Q8-ZT2M"
+              value={code}
+              onChange={(event) => setCode(event.target.value)}
+              aria-invalid={!!errors.fields.code}
+              aria-describedby={errors.fields.code ? 'recovery-code-errors' : undefined}
+            />
+            <FieldErrorList id="recovery-code-errors" messages={errors.fields.code} />
+          </div>
+        ) : (
+          <>
+            <CodeInput value={code} onChange={setCode} errors={errors.fields.code} />
+            <CodeHelp />
+          </>
+        )}
+        {errors.alert}
+        <Button type="submit" className="w-full" disabled={sending}>
+          {sending ? 'Đang kiểm tra…' : 'Xác nhận'}
+        </Button>
+      </form>
+      {!useRecovery && <ClockHint />}
+      <div className="mt-3 flex flex-col items-center">
+        <button
+          type="button"
+          onClick={() => {
+            setUseRecovery(!useRecovery)
+            setCode('')
+            errors.reset()
+          }}
+          className={`${authLinkClass} min-h-11 px-3`}
+        >
+          {useRecovery ? 'Quay lại nhập 6 số' : 'Không có điện thoại? Dùng mã dự phòng'}
+        </button>
+        {useRecovery && (
+          <p className="my-2 text-center">
+            Bạn mất cả mã dự phòng? <FanpageLink url={fanpage} className={authLinkClass} />
           </p>
         )}
-
-        <form onSubmit={submit} className="flex flex-col gap-5">
-          <label className={labelClass}>
-            {useRecovery ? 'Mã khôi phục' : 'Mã xác thực 6 số'}
-            <input
-              autoFocus
-              required
-              autoComplete="one-time-code"
-              inputMode={useRecovery ? 'text' : 'numeric'}
-              maxLength={useRecovery ? 15 : 6}
-              value={code}
-              onChange={(e) => setCode(useRecovery ? e.target.value : e.target.value.replace(/\D/g, ''))}
-              className={`${inputClass} text-center font-code ${useRecovery ? 'text-lg tracking-widest' : 'text-2xl tracking-[0.4em]'}`}
-            />
-          </label>
-          <Button type="submit" disabled={loading || (useRecovery ? code.length < 8 : code.length !== 6)}>
-            {loading ? 'Đang kiểm tra…' : 'Xác nhận đăng nhập'}
-          </Button>
-        </form>
-
-        <div className="flex flex-col items-center gap-3 text-center">
-          <button
-            type="button"
-            onClick={() => {
-              setUseRecovery(!useRecovery)
-              setCode('')
-              setError(null)
-            }}
-            className="font-code text-[13px] font-bold text-apc-primary hover:underline"
-          >
-            {useRecovery ? '← Quay lại nhập mã 6 số' : 'Không có điện thoại? Dùng mã khôi phục'}
-          </button>
-          <button
-            type="button"
-            onClick={() => void logout()}
-            className="font-code text-[13px] text-muted hover:text-ink hover:underline"
-          >
-            Đăng xuất
-          </button>
-        </div>
+        <button type="button" onClick={logout} className={logoutClass}>
+          Đăng xuất
+        </button>
       </div>
-    </main>
+    </AuthScreen>
   )
 }

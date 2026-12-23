@@ -29,20 +29,32 @@ export const AUDIT_ACTIONS = {
   ROLE_GRANT: 'role.grant',
   ROLE_REVOKE: 'role.revoke',
   ROLE_UPDATE_SCOPE: 'role.update_scope',
+  ROLE_EXTEND: 'role.extend', // đổi ngày hết hạn của một vai
   ROLE_EXPIRE: 'role.expire', // O6: tác vụ role-expiry chuyển ACTIVE quá hạn sang EXPIRED
   // Tuyển thành viên
   RECRUITMENT_CREATE_ROUND: 'recruitment.create_round',
   RECRUITMENT_UPDATE_ROUND: 'recruitment.update_round',
   RECRUITMENT_OPEN_ROUND: 'recruitment.open_round',
   RECRUITMENT_CLOSE_ROUND: 'recruitment.close_round',
+  RECRUITMENT_REOPEN_ROUND: 'recruitment.reopen_round',
+  RECRUITMENT_PUBLISH_QUESTIONS: 'recruitment.publish_questions',
   RECRUITMENT_ARCHIVE_ROUND: 'recruitment.archive_round',
   RECRUITMENT_AUTO_CLOSE: 'recruitment.auto_close',
   APPLICATION_STATUS_CHANGE: 'application.status_change',
   APPLICATION_REVIEW: 'application.review',
   RECRUITMENT_FINALIZE: 'recruitment.finalize',
+  APPLICATION_CORRECT_RESULT: 'application.correct_result',
+  APPLICATION_OFFER_REPLY: 'application.offer_reply',
   APPLICATION_CONVERT_USER: 'application.convert_user',
   RECRUITMENT_EXPORT: 'recruitment.export',
   APPLICATION_WITHDRAW: 'application.withdraw',
+  APPLICATION_IMPORT: 'application.import',
+  APPLICATION_IMPORT_CLEANUP: 'application.import_cleanup', // đã xóa biểu mẫu và tệp ở ngoài
+  RECRUITMENT_INVITE: 'recruitment.invite',
+  RECRUITMENT_INVITE_CANCEL: 'recruitment.invite_cancel',
+  APPLICATION_REPLY: 'application.reply', // Bạn được nhận trả lời lời mời
+  INTERVIEW_SCHEDULE: 'interview.schedule',
+  INTERVIEW_ASSESS: 'interview.assess',
   // Thành viên
   MEMBER_IMPORT: 'member.import',
   MEMBER_EXPORT: 'member.export',
@@ -52,32 +64,79 @@ export const AUDIT_ACTIONS = {
   MEMBER_CHANGE_ROLE: 'member.change_role',
   MEMBER_CHANGE_STATUS: 'member.change_status',
   MEMBER_UPDATE_MANAGED: 'member.update_managed_data',
+  MEMBER_NOTE_ADD: 'member.note_add', // Ghi chú của Ban Chủ nhiệm; không chép chữ vào nhật ký
+  FOLLOW_UP_UPDATE: 'follow_up.update', // Đánh dấu hỏi thăm, đã nhắn, ghi kết quả
+  // Người quanh CLB: cựu thành viên, khách quen, đối tác
+  CONTACT_CREATE: 'contact.create',
+  CONTACT_UPDATE: 'contact.update',
+  CONTACT_INVITE: 'contact.invite',
+  CONTACT_STOP: 'contact.stop', // bật hoặc gỡ "Không liên hệ"
+  CONTACT_MERGE: 'contact.merge',
+  CONTACT_SPLIT: 'contact.split',
+  CONTACT_NOT_SAME: 'contact.not_same',
   // Sự kiện
   EVENT_PUBLISH: 'event.publish',
   EVENT_UNPUBLISH: 'event.unpublish', // E4: hạ sự kiện khỏi PUBLIC qua PATCH (gửi email báo hủy cho người còn đăng ký)
   EVENT_END: 'event.end', // Tác vụ nền event-end (E2) chuyển PUBLISHED quá endAt sang ENDED
   EVENT_CANCEL: 'event.cancel',
   EVENT_ARCHIVE: 'event.archive', // E4: lưu trữ sự kiện từ CANCELLED/ENDED (docs/01 §9.2)
+  EVENT_UPDATE: 'event.update', // Sửa nội dung buổi mà không đổi giờ, chỗ đã báo
+  EVENT_RESCHEDULE: 'event.reschedule',
+  EVENT_POSTPONE: 'event.postpone',
+  EVENT_RESTORE: 'event.restore', // Lấy lại buổi đã hủy trong 30 ngày
+  EVENT_PAPER: 'event.paper', // Giấy tờ với trường: nộp, được duyệt, bị trả lại
   EVENT_EXPORT: 'event.export',
   EVENT_CHECKIN: 'event.checkin',
   EVENT_EDIT_CHECKIN: 'event.edit_checkin',
+  CONTEST_ACCOUNT: 'contest.account', // Điền tài khoản máy chấm cho thí sinh
+  CONTEST_SCORE: 'contest.score',
+  CONTEST_PRIZE: 'contest.prize', // Thêm, sửa giải, chọn người đạt giải, đổi xét giải
+  CONTEST_PUBLISH: 'contest.publish',
+  CONTEST_CERTIFICATE: 'contest.certificate',
+  CERTIFICATE_ISSUE: 'certificate.issue', // Giấy thời gian và vai trò, người giữ tự lấy
   // Nội dung & dự án
   POST_PUBLISH: 'post.publish',
+  POST_UPDATE: 'post.update',
   POST_UNPUBLISH: 'post.unpublish',
   POST_ARCHIVE: 'post.archive',
+  POST_RESTORE: 'post.restore',
+  POST_SUBMIT: 'post.submit',
+  POST_RETURN: 'post.return',
+  POST_PIN: 'post.pin',
+  POST_UNPIN: 'post.unpin',
   PROJECT_PUBLISH: 'project.publish',
   PROJECT_UNPUBLISH: 'project.unpublish',
   PROJECT_ARCHIVE: 'project.archive',
+  PROJECT_REORDER: 'project.reorder',
+  PROJECT_UPDATE_MEMBERS: 'project.update_members', // Thêm người, đổi phần việc, ghi đã rời nhóm
+  PROJECT_UPDATE_OPERATIONS: 'project.update_operations', // Kho mã, nơi chạy, người giữ máy chủ
   // Bảng tin
   FEED_POST_CREATE: 'feed_post.create',
+  FEED_POST_UPDATE: 'feed_post.update',
+  FEED_POST_HIDE: 'feed_post.hide',
+  FEED_POST_RESTORE: 'feed_post.restore',
   FEED_POST_ARCHIVE: 'feed_post.archive',
   FEED_POST_PIN: 'feed_post.pin',
   FEED_POST_UNPIN: 'feed_post.unpin',
   FEED_COMMENT_HIDE: 'feed_comment.hide',
+  FEED_COMMENT_RESTORE: 'feed_comment.restore',
   // Việc của ban
   DEPARTMENT_TASK_CREATE: 'department_task.create',
   DEPARTMENT_TASK_DONE: 'department_task.done',
   DEPARTMENT_TASK_ARCHIVE: 'department_task.archive',
+  // Năm học và kế hoạch năm
+  YEAR_UPDATE: 'year.update',
+  YEAR_LOCK: 'year.lock',
+  YEAR_REOPEN: 'year.reopen',
+  YEAR_EXPORT: 'year.export',
+  YEAR_IMPORT: 'year.import',
+  YEAR_ROLLOVER: 'year.rollover',
+  HANDOVER_SCHEDULE: 'handover.schedule',
+  HANDOVER_UPDATE: 'handover.update',
+  HANDOVER_ACCEPT: 'handover.accept',
+  SHARED_ASSET_CREATE: 'shared_asset.create',
+  SHARED_ASSET_UPDATE: 'shared_asset.update',
+  SHARED_ASSET_ARCHIVE: 'shared_asset.archive',
   // Tài liệu
   DOCUMENT_UPLOAD: 'document.upload',
   DOCUMENT_REPLACE: 'document.replace',
@@ -90,6 +149,16 @@ export const AUDIT_ACTIONS = {
   ORG_UPDATE_INFO: 'org.update_info',
   ORG_UPDATE_DEPARTMENTS: 'org.update_departments',
   ORG_UPDATE_FEATURED: 'org.update_featured',
+  // Website
+  WEBSITE_PUBLISH: 'website.publish',
+  WEBSITE_RESTORE: 'website.restore', // Dùng lại một bản trước
+  // Gương mặt trên web
+  FACE_UPDATE: 'face.update',
+  FACE_REORDER: 'face.reorder',
+  FACE_INVITE: 'face.invite',
+  FACE_ADD: 'face.add',
+  CONSENT_RECORD: 'consent.record', // Ghi hộ cựu thành viên không có tài khoản (MEM-12)
+  CONSENT_WITHDRAW: 'consent.withdraw',
   // Email
   EMAIL_RESEND: 'email.resend',
   EMAIL_UPDATE_CONFIG: 'email.update_config',
@@ -101,6 +170,7 @@ export const AUDIT_ACTIONS = {
   DATA_REQUEST_UPDATE: 'data_request.update',
   DATA_REQUEST_ANONYMIZE: 'data_request.anonymize',
   DATA_REQUEST_DELETE: 'data_request.delete',
+  DATA_SELF_EXPORT: 'data.self_export', // Chính chủ tự tải dữ liệu của mình
   MEMBER_CARD_ROTATE: 'member.card_rotate',
   RETENTION_RUN: 'retention.run',
   RETENTION_DRY_RUN: 'retention.dry_run',
@@ -218,6 +288,17 @@ export async function audit(
   params: AuditParams,
   tx?: Prisma.TransactionClient | PrismaClient,
 ) {
+  // Ghi trong transaction nếu thành công và có tx; thất bại thì luôn ghi qua db chính
+  const client = params.result === AuditResult.SUCCESS && tx ? tx : db
+  return await client.auditLog.create({ data: auditRow(request, params) })
+}
+
+/** Nhiều dòng thành công của một thao tác hàng loạt, ghi bằng một câu lệnh. */
+export async function auditMany(request: AuditRequestLike, rows: (AuditParams & { result: 'SUCCESS' })[], tx: Prisma.TransactionClient) {
+  if (rows.length > 0) await tx.auditLog.createMany({ data: rows.map((row) => auditRow(request, row)) })
+}
+
+function auditRow(request: AuditRequestLike, params: AuditParams) {
   const isService = 'service' in request
 
   let actorType: AuditActorType = AuditActorType.USER
@@ -240,25 +321,20 @@ export async function audit(
 
   const cleanedMetadata = cleanSensitiveData(params.metadata ?? null)
 
-  // Ghi trong transaction nếu thành công và có tx; thất bại thì luôn ghi qua db chính
-  const client = params.result === AuditResult.SUCCESS && tx ? tx : db
-
-  return await client.auditLog.create({
-    data: {
-      actorType,
-      actorId,
-      serviceName,
-      actorRole,
-      action: params.action,
-      targetType: params.targetType,
-      targetId: params.targetId ?? null,
-      category: params.category,
-      result: params.result,
-      reason: params.reason ?? null,
-      incidentId: params.incidentId ?? null,
-      metadata: (cleanedMetadata as Prisma.InputJsonValue) ?? undefined,
-      ipAddress,
-      userAgent,
-    },
-  })
+  return {
+    actorType,
+    actorId,
+    serviceName,
+    actorRole,
+    action: params.action,
+    targetType: params.targetType,
+    targetId: params.targetId ?? null,
+    category: params.category,
+    result: params.result,
+    reason: params.reason ?? null,
+    incidentId: params.incidentId ?? null,
+    metadata: (cleanedMetadata as Prisma.InputJsonValue) ?? undefined,
+    ipAddress,
+    userAgent,
+  } satisfies Prisma.AuditLogCreateManyInput
 }

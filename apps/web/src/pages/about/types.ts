@@ -5,8 +5,12 @@ export type OfficialLink = { label: string; url: string }
 export type Department = {
   id: string
   name: string
+  code: string
   description: string
-  /** Kênh liên hệ chung của ban (email ban / fanpage / chức danh) — KHÔNG phải tên, email, SĐT cá nhân (BR-20, DATA-03). Rỗng thì ẩn. */
+  /** "Hợp với bạn…", trống thì ẩn. */
+  fitFor: string
+  memberCount: number
+  /** Kênh liên hệ chung của ban (email ban, fanpage, chức danh), KHÔNG phải tên, email, SĐT cá nhân (BR-20, DATA-03). Trống thì ẩn. */
   contact: string
   order: number
 }
@@ -18,5 +22,10 @@ export type AboutData = {
   contactEmail: string
   fanpage: string
   officialLinks: OfficialLink[]
+  foundedYear: number | null
+  office: { name: string; address: string } | null
+  /** `name` trống khi người đó chưa đồng ý công khai tên. */
+  privacyContacts: { label: string; name: string | null }[]
+  memberCount: number
   departments: Department[]
 }

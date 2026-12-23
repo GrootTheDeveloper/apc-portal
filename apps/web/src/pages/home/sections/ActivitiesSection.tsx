@@ -1,33 +1,26 @@
 import { useState, type CSSProperties } from 'react'
 import { Eyebrow } from '../../../components/Eyebrow'
+import { useSiteText } from '../../../hooks/useSite'
 
-// Bốn chặng từ ý tưởng tới sản phẩm.
+// Bốn chặng từ ý tưởng tới sản phẩm; tên và lời của từng chặng là `activities.title1`, `activities.text1`…
 const STAGES = [
   {
     stage: 'learn',
-    title: 'Code tại workshop',
-    desc: 'Đi buổi nào cũng mở máy làm bài ngay tại chỗ, từ training nền tảng cho người mới tới tech talk hay workshop chuyên đề.',
     img: '/assets/home/photos/workshop.jpg',
     alt: 'Tranh 3D: linh vật Nắng đứng trên chiếc laptop đang bay, giơ hai nắm tay, Lửa và Sóng bay hai bên cùng reo mừng',
   },
   {
     stage: 'practice',
-    title: 'Cày bài trên UMTOJ',
-    desc: 'Hệ thống chấm tự động này APC tự dựng. Lên đó giải bài, đánh contest rồi so nhau trên bảng xếp hạng.',
     img: '/assets/home/photos/contest.jpg',
     alt: 'Tranh 3D: ba linh vật Lửa, Nắng, Sóng bay trên đường đua đỏ, vàng, xanh, Lửa giơ chiếc cúp vàng tỏa sáng, xung quanh là dấu tích xanh và biểu đồ cột',
   },
   {
     stage: 'build',
-    title: 'Code dự án nhóm',
-    desc: 'Dùng Git, review code chéo y như team thật. Chia nhóm làm website hay mấy công cụ, ứng dụng cho sinh viên.',
     img: '/assets/home/photos/teamwork.jpg',
     alt: 'Tranh 3D: ba linh vật Lửa, Nắng, Sóng cùng ráp một ứng dụng khổng lồ bằng các khối đỏ, vàng, xanh giữa trời, cờ biểu tượng APC cắm trên đỉnh',
   },
   {
     stage: 'ship',
-    title: 'Làm xong xài thật',
-    desc: 'Làm xong không để cất kho đâu. UMTOJ, APC Event Manager tới mấy web sự kiện kiểu UMT TechGen đều đang chạy thật.',
     img: '/assets/home/photos/demoday.jpg',
     alt: 'Tranh 3D: ba linh vật Lửa, Nắng, Sóng reo mừng trên bệ phóng có tượng biểu tượng APC, một tên lửa bay vọt lên giữa pháo giấy ba màu',
   },
@@ -36,6 +29,7 @@ const STAGES = [
 const delay = (ms: number) => ({ '--d': `${ms}ms` }) as CSSProperties
 
 export function ActivitiesSection() {
+  const t = useSiteText('home')
   const [active, setActive] = useState(0)
   // Tự chuyển chặng khi thanh tiến trình chạy hết; tắt khi người dùng bật giảm chuyển động.
   const [auto] = useState(() => !window.matchMedia('(prefers-reduced-motion: reduce)').matches)
@@ -61,7 +55,7 @@ export function ActivitiesSection() {
         </p>
       </div>
 
-      <div className="flex items-center px-4 py-[clamp(40px,8vh,88px)] md:px-8 lg:pl-[max(32px,calc((100vw-1520px)/2+32px))] lg:pr-16">
+      <div className="flex items-center px-4 py-[42px] lg:py-[clamp(40px,8vh,88px)] md:px-8 lg:pl-[max(32px,calc((100vw-1520px)/2+32px))] lg:pr-16">
         <div className="w-full max-w-[620px]">
           <Eyebrow data-rv className="text-apc-gold-soft">
             learn → practice → build → ship
@@ -71,10 +65,10 @@ export function ActivitiesSection() {
             className="mt-3 font-display text-[clamp(40px,min(4.8vw,8vh),76px)] font-extrabold leading-[0.95] tracking-[-0.03em]"
             style={delay(60)}
           >
-            Cùng học, <span className="text-apc-gold">cùng làm.</span>
+            {t('activities.title')} <span className="text-apc-gold">{t('activities.mark')}</span>
           </h2>
-          <p data-rv className="mt-4 max-w-[46ch] text-[clamp(16px,2.2vh,18px)] leading-relaxed text-paper/85" style={delay(120)}>
-            Vô ở chặng nào cũng có người chỉ cho bắt kịp. Mỗi học kỳ ở APC chạy gọn như một pipeline.
+          <p data-rv className="mt-4 max-w-[46ch] text-[clamp(16px,2.2vh,18px)] leading-normal text-paper/85" style={delay(120)}>
+            {t('activities.text')}
           </p>
 
           <ol data-rv className="stages mt-[clamp(20px,4vh,40px)] border-t border-paper/20" style={delay(180)}>
@@ -93,11 +87,11 @@ export function ActivitiesSection() {
                     <span className="stage-word font-display text-[clamp(28px,min(3.2vw,5.4vh),46px)] font-extrabold leading-none">
                       {item.stage}
                     </span>
-                    <span className="ml-auto text-right text-[clamp(14px,1.1vw,17px)] font-bold text-paper/70">{item.title}</span>
+                    <span className="ml-auto text-right text-[clamp(14px,1.1vw,17px)] font-bold text-paper/70">{t(`activities.title${index + 1}`)}</span>
                   </button>
                   <div id={`stage-${item.stage}`} className={`stage-body ${on ? 'is-on' : ''}`}>
                     <div className="overflow-hidden">
-                      <p className="pb-[clamp(12px,2vh,20px)] pl-11 text-[clamp(15px,2.1vh,17px)] leading-relaxed text-paper/85">{item.desc}</p>
+                      <p className="pb-[clamp(12px,2vh,20px)] pl-11 text-[clamp(15px,2.1vh,17px)] leading-normal text-paper/85">{t(`activities.text${index + 1}`)}</p>
                     </div>
                   </div>
                   {auto && on && (

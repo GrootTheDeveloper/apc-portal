@@ -1,36 +1,33 @@
 import { useEffect, useId, useRef, useState } from 'react'
 
-import { api, ApiError } from '../lib/api'
+import { ApiError } from '../lib/api'
+import { DOCUMENT_ACCEPT, type FilePurpose, IMAGE_ACCEPT, rejectReason, uploadFile } from '../lib/upload'
+import { buttonClass } from './buttonClass'
+import { Icon } from './Icon'
 
 // Upload một tệp lên POST /portal/files (D2). Server tự quyết định visibility và kiểm tra nội dung tệp;
-// phần kiểm tra ở đây chỉ để báo lỗi sớm cho người dùng.
+// phần kiểm tra ở đây chỉ để báo lỗi sớm cho người dùng. Bấm chọn, kéo thả hay dán (Ctrl V) đều được.
 //
 // Ví dụ:
 //   <FileUpload purpose="CONTENT_IMAGE" label="Ảnh bìa" onUploaded={(id) => setCoverId(id)} />
 //   Ảnh công khai hiển thị qua `/api/public/files/${id}`; ảnh đại diện qua `/api/portal/files/${id}`.
-
-export type FilePurpose = 'CONTENT_IMAGE' | 'AVATAR' | 'DOCUMENT' | 'COVER' | 'FEED_IMAGE'
-
-const MAX_SIZE = 20 * 1024 * 1024
-const IMAGE_ACCEPT = 'image/jpeg,image/png,image/webp,image/gif'
-const DOCUMENT_ACCEPT = [
-  IMAGE_ACCEPT,
-  'application/pdf',
-  'application/vnd.openxmlformats-officedocument.wordprocessingml.document',
-  'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
-  'application/vnd.openxmlformats-officedocument.presentationml.presentation',
-].join(',')
 
 type Status = 'idle' | 'uploading' | 'done' | 'error'
 
 type FileUploadProps = {
   purpose: FilePurpose
   label?: string
-  onUploaded: (id: string) => void
+  /** `file` để lấy tên, cỡ tệp khi cần ghi kèm */
+  onUploaded: (id: string, file: File) => void
   disabled?: boolean
+  /** đang tải lên hay không, để form khóa nút Lưu cho tới khi có tệp */
+  onBusy?: (busy: boolean) => void
+  /** chỉ là một nút bấm, trang tự hiện ảnh vừa chọn (ảnh đại diện) */
+  compact?: boolean
 }
 
-export function FileUpload({ purpose, label = 'Chọn tệp', onUploaded, disabled }: FileUploadProps) {
+export function FileUpload({ purpose, label = purpose === 'DOCUMENT' || purpose === 'EVENT_RULES' ? 'Thả tệp vào đây' : 'Thả ảnh vào đây', onUploaded, onBusy, disabled = false, compact = false }: FileUploadProps) {
+  const isImage = purpose !== 'DOCUMENT' && purpose !== 'EVENT_RULES'
   const inputId = useId()
   const inputRef = useRef<HTMLInputElement>(null)
   const [status, setStatus] = useState<Status>('idle')
@@ -38,74 +35,126 @@ export function FileUpload({ purpose, label = 'Chọn tệp', onUploaded, disabl
   const [fileName, setFileName] = useState('')
   const [preview, setPreview] = useState('')
 
-  const accept = purpose === 'DOCUMENT' ? DOCUMENT_ACCEPT : IMAGE_ACCEPT
+  const accept = purpose === 'EVENT_RULES' ? 'application/pdf' : purpose === 'DOCUMENT' ? DOCUMENT_ACCEPT : IMAGE_ACCEPT
 
   useEffect(() => () => { if (preview) URL.revokeObjectURL(preview) }, [preview])
+
+  const uploading = status === 'uploading'
+  const locked = disabled || uploading
+  const [over, setOver] = useState(false)
+
+  /** Tệp thả, dán đi cùng đường với tệp bấm chọn: gán vào ô rồi báo như vừa chọn, để form và hộp thoại biết có thay đổi. */
+  function take(files: FileList) {
+    const input = inputRef.current
+    if (!input || !files.length) return false
+    input.files = files
+    input.dispatchEvent(new Event('input', { bubbles: true }))
+    input.dispatchEvent(new Event('change', { bubbles: true }))
+    return true
+  }
+
+  // Dán ở bất kỳ đâu trên trang, trừ khi hộp thoại khác đang nằm trên hoặc ô soạn thảo đã tự nhận ảnh. Chép từ Excel, Word thì
+  // bộ nhớ tạm có cả chữ lẫn ảnh chụp đoạn đó: người dùng muốn dán chữ, và ảnh chụp có thể là dữ liệu không được công khai.
+  useEffect(() => {
+    if (locked) return
+    function onPaste(event: ClipboardEvent) {
+      const data = event.clipboardData
+      if (event.defaultPrevented || !data || data.types.includes('text/plain')) return
+      const input = inputRef.current
+      if (!input || input.closest('details:not([open])')) return
+      if ((input.closest('dialog') ?? undefined) !== [...document.querySelectorAll('dialog[open]')].at(-1)) return
+      // Con trỏ đang ở nhóm có ô chọn tệp riêng thì ảnh vào ô của nhóm đó.
+      const group = event.target instanceof Element && event.target.closest('details:has(input[type="file"])')
+      if (group && !group.contains(input)) return
+      if (take(data.files)) event.preventDefault()
+    }
+    document.addEventListener('paste', onPaste)
+    return () => document.removeEventListener('paste', onPaste)
+  }, [locked])
 
   async function handleChange(event: React.ChangeEvent<HTMLInputElement>) {
     const file = event.target.files?.[0]
     event.target.value = ''
     if (!file) return
 
-    setError('')
+    const reason = rejectReason(file, purpose)
+    setError(reason)
     setFileName(file.name)
-    setPreview(file.type.startsWith('image/') ? URL.createObjectURL(file) : '')
-
-    if (file.size > MAX_SIZE) {
+    setPreview(!reason && file.type.startsWith('image/') ? URL.createObjectURL(file) : '')
+    if (reason) {
       setStatus('error')
-      setError('Tệp vượt quá 20 MB.')
       return
     }
 
-    const form = new FormData()
-    form.append('purpose', purpose) // purpose phải đứng trước file (server đọc tuần tự)
-    form.append('file', file)
-
     setStatus('uploading')
+    onBusy?.(true)
     try {
-      const { id } = await api<{ id: string }>('/portal/files', { body: form })
+      const id = await uploadFile(file, purpose)
       setStatus('done')
-      onUploaded(id)
+      onUploaded(id, file)
     } catch (caught) {
       setStatus('error')
-      setError(caught instanceof ApiError ? caught.message : 'Tải tệp thất bại. Vui lòng thử lại.')
+      setError(caught instanceof ApiError ? caught.message : 'Tụi mình chưa tải được tệp này lên. Bạn thử lại giúp nhé.')
+    } finally {
+      onBusy?.(false)
     }
   }
 
-  const uploading = status === 'uploading'
-
   return (
-    <div className="flex flex-col gap-3">
-      {/* Khối màu đặc theo DESIGN.md: không viền, không gạch đứt — thường là nền soft, lỗi là nền đỏ nhạt. */}
+    <div className={compact ? '[&>div:not(:empty)]:mt-2.5' : 'flex flex-col gap-2.5'}>
       <label
         htmlFor={inputId}
-        className={`flex flex-col items-center justify-center gap-2 rounded-xl px-6 py-8 text-center transition-colors ${
-          status === 'error' ? 'bg-apc-red-pale' : 'bg-soft hover:bg-apc-blue-pale'
-        } ${disabled || uploading ? 'cursor-not-allowed opacity-60' : 'cursor-pointer'}`}
+        className={`${compact ? buttonClass('outline', 'has-[:focus-visible]:outline has-[:focus-visible]:outline-[3px] has-[:focus-visible]:outline-offset-[3px] has-[:focus-visible]:outline-apc-blue') : `drop-zone ${over ? 'drop-zone-over' : ''}`} ${locked ? 'cursor-not-allowed opacity-60' : 'cursor-pointer'}`}
+        onDragOver={(event) => {
+          event.preventDefault()
+          setOver(!locked)
+        }}
+        onDragLeave={() => setOver(false)}
+        onDrop={(event) => {
+          event.preventDefault()
+          setOver(false)
+          if (!locked) take(event.dataTransfer.files)
+        }}
       >
-        <span className="font-bold text-apc-blue">{label}</span>
-        <span className="text-sm text-muted">
-          {purpose === 'DOCUMENT' ? 'Ảnh, PDF, DOCX, XLSX, PPTX' : 'JPG, PNG, WebP, GIF'} · tối đa 20 MB
-        </span>
-        <input
-          ref={inputRef}
-          id={inputId}
-          type="file"
-          accept={accept}
-          className="sr-only"
-          disabled={disabled || uploading}
-          onChange={handleChange}
-        />
+        {compact ? (
+          <>
+            <Icon name="upload" className="text-[20px]" />
+            {uploading ? 'Đang tải lên' : label}
+          </>
+        ) : (
+          <>
+            <Icon name={isImage ? 'add_photo_alternate' : 'upload_file'} className="text-[32px] text-apc-blue" />
+            <span className="font-extrabold">{label}</span>
+            <span className="text-[14px] text-muted">
+              Bạn kéo vào, dán hoặc bấm để chọn. Nhận {purpose === 'EVENT_RULES' ? 'PDF' : purpose === 'DOCUMENT' ? 'ảnh, PDF, DOCX, XLSX, PPTX' : 'JPG, PNG, WebP, GIF'}, tối đa 20 MB.
+            </span>
+          </>
+        )}
+        <input ref={inputRef} id={inputId} type="file" accept={accept} className="sr-only" disabled={locked} onChange={handleChange} />
       </label>
 
-      {preview && (
-        <img src={preview} alt="Xem trước" className="max-h-48 w-auto self-start rounded-xl object-contain" />
-      )}
+      {preview && !compact && <img src={preview} alt="Ảnh bạn vừa chọn" className="max-h-48 w-auto self-start rounded-xl object-contain" />}
 
-      <div aria-live="polite" className="text-sm">
-        {uploading && <p className="text-muted">Đang tải lên và kiểm tra “{fileName}”…</p>}
-        {status === 'done' && <p className="text-apc-blue">Đã tải lên “{fileName}”.</p>}
-        {status === 'error' && <p role="alert" className="font-bold text-apc-red">{error}</p>}
+      <div aria-live="polite">
+        {!compact && (uploading || status === 'done') && (
+          <div className="flex items-center gap-3 rounded-xl bg-soft px-3.5 py-2.5">
+            <Icon name={isImage ? 'image' : 'description'} className="text-[26px] text-apc-blue" />
+            <div className="min-w-0 flex-1">
+              <p className="[overflow-wrap:anywhere]">
+                {uploading ? 'Đang tải lên' : 'Đã tải lên'} <b>{fileName}</b>
+              </p>
+              {uploading && <span aria-hidden className="upload-bar" />}
+            </div>
+          </div>
+        )}
+        {status === 'error' && (
+          <p role="alert" className="flex items-center gap-3 rounded-xl bg-apc-red-pale px-3.5 py-2.5 font-bold text-apc-red-deep">
+            <Icon name="error" className="text-[24px]" />
+            <span className="min-w-0 [overflow-wrap:anywhere]">
+              {fileName}: {error}
+            </span>
+          </p>
+        )}
       </div>
     </div>
   )

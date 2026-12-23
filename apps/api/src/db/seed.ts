@@ -4,6 +4,7 @@ import { loadConfig } from '../config.js'
 import { db } from './client.js'
 import { hashPassword } from '../lib/password.js'
 import { encryptTotpSecret, generateRecoveryCodes, hashRecoveryCode } from '../lib/totpCrypto.js'
+import { endOfVnDay } from '../lib/vnTime.js'
 import type {
   AccountStatus,
   ApplicationStatus,
@@ -68,7 +69,7 @@ async function main() {
           'APC – Applied Programming Club – là câu lạc bộ học thuật trực thuộc Khoa Công Nghệ, Trường Đại học Quản lý và Công nghệ TP.HCM (UMT). Thành lập năm 2022, APC quy tụ sinh viên đam mê công nghệ cùng học, cùng làm và cùng trưởng thành qua các dự án thực tế.',
         mission:
           'Xây dựng cộng đồng sinh viên công nghệ nơi mỗi thành viên được rèn luyện kỹ năng lập trình, phát triển tư duy giải quyết vấn đề và chuyển hóa ý tưởng thành sản phẩm có giá trị thực tiễn.',
-        contactEmail: 'apc@umt.edu.vn',
+        contactEmail: 'apc.sot@umt.edu.vn',
         fanpage: 'https://www.facebook.com/apc.umt',
         officialLinks: [
           { label: 'UMT Online Judge', url: 'https://sot.umtoj.edu.vn' },
@@ -76,7 +77,7 @@ async function main() {
           { label: 'Facebook APC', url: 'https://www.facebook.com/apc.umt' },
         ],
       },
-      termEndsAt: new Date('2027-06-01T00:00:00Z'),
+      termEndsAt: endOfVnDay('2027-06-01'),
     },
   })
 
@@ -132,6 +133,7 @@ async function main() {
     },
     { username: 'locked', status: 'LOCKED', departmentId: banA.id },
     { username: 'inactive', status: 'INACTIVE', departmentId: banA.id, memberStatus: 'LEFT' },
+    { username: 'alumni', status: 'ACTIVE', departmentId: banA.id, memberStatus: 'ALUMNI' },
   ]
 
   let i = 1
@@ -212,12 +214,12 @@ async function main() {
   // 3. Posts
   const posts: { slug: string; title: string; status: ContentStatus; scope: ContentScope; category: string; departmentId?: string }[] = [
     { slug: 'post-1', title: 'Bài viết công khai 1', status: 'PUBLISHED', scope: 'PUBLIC', category: 'Chuyên môn' },
-    { slug: 'post-2', title: 'Bài viết công khai 2', status: 'PUBLISHED', scope: 'PUBLIC', category: 'Thông báo' },
+    { slug: 'post-2', title: 'Bài viết công khai 2', status: 'PUBLISHED', scope: 'PUBLIC', category: 'Tin CLB' },
     { slug: 'post-3', title: 'Bài viết công khai 3', status: 'PUBLISHED', scope: 'PUBLIC', category: 'Chia sẻ' },
     { slug: 'post-4', title: 'Bài viết công khai 4', status: 'PUBLISHED', scope: 'PUBLIC', category: 'Chuyên môn' },
     { slug: 'post-draft', title: 'Bài viết nháp', status: 'DRAFT', scope: 'PUBLIC', category: 'Chuyên môn' },
     { slug: 'post-archived', title: 'Bài viết lưu trữ', status: 'ARCHIVED', scope: 'PUBLIC', category: 'Chia sẻ' },
-    { slug: 'post-internal', title: 'Thông báo nội bộ Ban A', status: 'PUBLISHED', scope: 'INTERNAL', category: 'Thông báo', departmentId: banA.id },
+    { slug: 'post-internal', title: 'Thông báo nội bộ Ban A', status: 'PUBLISHED', scope: 'INTERNAL', category: 'Tin CLB', departmentId: banA.id },
   ]
 
   for (const p of posts) {

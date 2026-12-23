@@ -11,19 +11,30 @@ export const PRIVILEGED: readonly Role[] = ['BOARD', 'TECH_ADMIN']
 /** Tên vai trò hiển thị trong thông báo lỗi và trên web. */
 export const ROLE_LABEL: Record<Role, string> = {
   MEMBER: 'Thành viên',
-  DEPARTMENT_MANAGER: 'Quản lý ban',
+  DEPARTMENT_MANAGER: 'Trưởng ban',
   BOARD: 'Ban Chủ nhiệm',
-  TECH_ADMIN: 'Quản trị viên kỹ thuật',
+  TECH_ADMIN: 'Giữ quyền kỹ thuật',
 }
 
-/** Khoảng hiệu lực của một dòng user_roles: đã tới startsAt, chưa qua expiresAt (dòng quá hạn chưa chuyển EXPIRED vẫn không tính). */
+/**
+ * Khoảng hiệu lực của một dòng user_roles: đã tới startsAt, chưa qua expiresAt. Riêng BOARD, TECH_ADMIN đang ACTIVE thì quá
+ * hạn vẫn còn hiệu lực (RP-03): có người nhận rồi tác vụ `role-expiry` mới chuyển sang EXPIRED, để CLB không bao giờ mất
+ * người quản trị chỉ vì quên giao vai.
+ */
 export const effectiveRoleWindow = (now: Date) => ({
   startsAt: { lte: now },
-  OR: [{ expiresAt: null }, { expiresAt: { gt: now } }],
+  OR: [{ expiresAt: null }, { expiresAt: { gt: now } }, { role: { in: [...PRIVILEGED] }, status: 'ACTIVE' as const }],
 })
 
 /** Điều kiện "vai trò đang có hiệu lực": ACTIVE và trong khoảng hiệu lực. */
 export const activeRoleWhere = (now: Date) => ({ status: 'ACTIVE' as const, ...effectiveRoleWindow(now) })
+
+/** Vai đòi xác minh 2 bước: BOARD, TECH_ADMIN đang hiệu lực hoặc chờ bật, còn trong hạn (RP-13). */
+export const privilegedRoleWhere = (now: Date) => ({
+  role: { in: [...PRIVILEGED] },
+  status: { in: ['ACTIVE' as const, 'PENDING' as const] },
+  ...effectiveRoleWindow(now),
+})
 
 /**
  * Khóa advisory dùng chung cho MỌI thao tác làm thay đổi số người giữ vai trò đặc quyền (khóa, ngừng hoạt động,
@@ -52,7 +63,7 @@ export async function assertPrivilegedMinimum(tx: Tx, userId: string, roles: rea
       distinct: ['userId'],
     })
     if (others.length < 2) {
-      throw conflict(`Không thực hiện được: production phải còn ít nhất 2 ${ROLE_LABEL[role].toLowerCase()} đang hoạt động.`)
+      throw conflict(`CLB cần còn ít nhất 2 bạn ${role === 'BOARD' ? 'trong Ban Chủ nhiệm' : 'giữ quyền kỹ thuật'}. Bạn giao vai cho người mới trước rồi quay lại nhé.`)
     }
   }
 }

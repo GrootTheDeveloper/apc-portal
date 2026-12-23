@@ -1,7 +1,7 @@
 import { type DeliveryStatus, STATUS_LABEL } from './types'
 
 const TONE: Record<DeliveryStatus, string> = {
-  PENDING: '',
+  PENDING: 'admin-badge-gold',
   SENDING: 'admin-badge-gold',
   RETRY: 'admin-badge-gold',
   SENT: 'admin-badge-blue',

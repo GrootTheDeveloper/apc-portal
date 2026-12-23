@@ -1,69 +1,84 @@
 import type { CSSProperties } from 'react'
 import { Link } from 'react-router-dom'
 
-import { buttonClass } from '../../../components/buttonClass'
 import { Eyebrow } from '../../../components/Eyebrow'
-import { MemberPoster } from '../../../components/MemberPoster'
-import { MARK_PIECES } from '../../../components/posterData'
+import { FacePhoto } from '../../../components/FacePhoto'
+import { Icon } from '../../../components/Icon'
 import { useApi } from '../../../hooks/useApi'
-import { useAuth } from '../../../hooks/useAuth'
+import { useSiteText } from '../../../hooks/useSite'
 
-type Face = { fullName: string; department: string | null; cohort: string | null; shareCode: string; avatarUrl: string }
+type Face = {
+  fullName: string
+  title: string | null
+  isBoard: boolean
+  cohort: string | null
+  major: string | null
+  quote: string | null
+  shareCode: string
+  avatarUrl: string | null
+}
 
-const delay = (ms: number) => ({ '--d': `${ms}ms` }) as CSSProperties
+/** Ban Chủ nhiệm giới thiệu khóa, ngành; các bạn khác thì câu nói của mình, chưa viết thì cũng khóa, ngành. */
+function faceNote({ isBoard, cohort, major, quote }: Face) {
+  const study = [cohort, major].filter(Boolean).join(', ')
+  return quote && !isBoard ? `“${quote}”` : study
+}
 
-/** Gương mặt APC: chỉ người đã bật công khai tên và ảnh. Chưa có ai (hoặc đang tải/lỗi) thì ẩn hẳn mục. */
+function FaceCard({ face, index }: { face: Face; index: number }) {
+  const note = faceNote(face)
+  return (
+    <Link to={`/people/${face.shareCode}`} className="group flex h-full flex-col overflow-hidden rounded-[20px] text-paper">
+      <span className={`block h-[190px] overflow-hidden lg:h-[clamp(190px,32vh,280px)] ${face.isBoard ? 'bg-apc-gold-pale' : 'bg-apc-blue-pale'}`}>
+        <FacePhoto src={face.avatarUrl} sizes="(min-width: 1024px) 20vw, 50vw" seed={index} />
+      </span>
+      <span className="block flex-1 bg-ink px-[15px] pb-[15px] pt-3">
+        <b className="block font-display text-[18px] font-bold leading-[1.12] lg:text-[21px]">{face.fullName}</b>
+        {face.title && <span className="mt-0.5 block text-[15px] font-extrabold leading-snug text-apc-gold-soft">{face.title}</span>}
+        {note && <span className="mt-1 line-clamp-3 text-[15px] leading-snug text-apc-blue-pale max-lg:hidden">{note}</span>}
+      </span>
+    </Link>
+  )
+}
+
+/** Gương mặt APC: chỉ người đã đồng ý hiện tên. Chưa có ai (hoặc đang tải, lỗi) thì ẩn hẳn mục. */
 export function FacesSection() {
-  const { data } = useApi<{ items: Face[] }>('/public/members/featured')
-  const { user } = useAuth()
-  const items = data?.items ?? []
+  const t = useSiteText('home')
+  const items = useApi<{ items: Face[] }>('/public/members/featured').data?.items ?? []
   if (items.length === 0) return null
 
   return (
-    <section id="faces" className="bg-paper px-6 py-section-padding">
-      <div className="mx-auto max-w-container-max">
-        <div className="flex flex-wrap items-end justify-between gap-6" data-rv>
-          <div className="min-w-[280px] flex-[1_1_440px]">
+    <section id="faces" className="screen flex items-center bg-paper px-4 py-[clamp(40px,8vh,96px)] md:px-8">
+      <div className="mx-auto w-full max-w-container-max">
+        <div className="flex items-end justify-between gap-6" data-rv>
+          <div>
             <Eyebrow className="text-apc-blue">gương mặt apc</Eyebrow>
-            <h2 className="mt-1.5 font-display text-[clamp(36px,4.4vw,56px)] font-extrabold leading-[.95] tracking-[-0.03em]">
-              Những người làm nên APC<span className="text-apc-red">.</span>
+            <h2 className="mt-2 font-display text-[clamp(36px,min(4.4vw,8vh),68px)] font-extrabold leading-[0.98] tracking-[-0.02em]">
+              {t('faces.title')} <span className="text-apc-red max-lg:block">{t('faces.mark')}</span>
             </h2>
-            <p className="mt-3 max-w-[52ch] text-[18px] text-muted">
-              Mỗi thành viên một thẻ, một câu chuyện. Quét mã trên thẻ để xem hồ sơ công khai của họ.
-            </p>
           </div>
-          <Link className={buttonClass('primary')} to={user ? '/portal/members' : '/recruitment'}>
-            {user ? 'Xem tất cả thành viên' : 'Tham gia APC'}
+          <Link
+            className="inline-flex min-h-11 shrink-0 items-center text-[17px] font-extrabold text-apc-red underline decoration-2 underline-offset-4 hover:text-apc-red-deep max-lg:hidden"
+            to="/people"
+          >
+            Xem cả nhà, có cả cựu thành viên →
           </Link>
         </div>
-        <ul className="mt-6 flex gap-5 overflow-x-auto scroll-smooth px-1 pb-3 pt-1" data-rv style={delay(90)}>
-          {items.map((face) => (
-            <li key={face.shareCode} className="w-[224px] flex-none">
-              <Link to={`/m/${face.shareCode}`} className="block">
-                <MemberPoster fullName={face.fullName} department={face.department} cohort={face.cohort} avatarUrl={face.avatarUrl} />
-              </Link>
+        <ul className="mt-5 grid grid-cols-2 gap-3 md:grid-cols-3 lg:mt-7 lg:grid-cols-5 lg:gap-[18px]">
+          {items.map((face, index) => (
+            <li key={face.shareCode} data-rv style={{ '--d': `${index * 80}ms` } as CSSProperties}>
+              <FaceCard face={face} index={index} />
             </li>
           ))}
-          <li className="grid aspect-[2/3] w-[224px] flex-none place-items-center rounded-[14px] bg-soft p-5 text-center">
-            <div>
-              <span aria-hidden className="relative mx-auto block h-[54px] w-11">
-                {MARK_PIECES.map((src) => (
-                  <img key={src} alt="" src={src} className="absolute inset-0 h-full w-full" />
-                ))}
+          <li data-rv className={`min-h-[132px] lg:hidden ${items.length % 2 === 0 ? 'max-md:col-span-2' : ''}`}>
+            <Link to="/people" className="grid h-full place-items-center rounded-[20px] bg-apc-gold p-3.5 text-center text-ink">
+              <span>
+                <b className="block font-display text-[24px] font-extrabold leading-[1.05]">Xem cả nhà</b>
+                <span className="mb-2 mt-1 block font-bold">có cả cựu thành viên</span>
+                <Icon name="arrow_forward" className="text-[30px]" />
               </span>
-              <p className="mt-3 font-display text-[24px] font-extrabold leading-[1.05] [text-wrap:balance]">Bạn cũng có thể ở đây</p>
-              <p className="mt-2 text-[15px] text-muted">Tham gia APC và bật hiển thị hồ sơ.</p>
-              <p className="mt-3">
-                <Link className={buttonClass('outline')} to="/recruitment">
-                  Tuyển thành viên
-                </Link>
-              </p>
-            </div>
+            </Link>
           </li>
         </ul>
-        <p className="mt-3 text-[14px] text-muted" data-rv>
-          Chỉ hiện thành viên đã đồng ý công khai tên, ảnh và hồ sơ trong mục Quyền riêng tư.
-        </p>
       </div>
     </section>
   )

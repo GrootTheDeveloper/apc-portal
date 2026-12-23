@@ -1,95 +1,173 @@
-import { useState } from 'react'
-import type { FormEvent } from 'react'
-import { useLocation, useSearchParams } from 'react-router-dom'
+import { type ReactNode, useEffect, useRef } from 'react'
+import { Link, useLocation, useSearchParams } from 'react-router-dom'
 
 import { AsyncState } from '../../components/AsyncState'
 import { Button } from '../../components/Button'
-import { EventCard } from '../../components/EventCard'
-import { NewsCard } from '../../components/NewsCard'
-import { PageHero } from '../../components/PageHero'
-import { ProjectCard } from '../../components/ProjectCard'
+import { FacePhoto } from '../../components/FacePhoto'
+import { Icon } from '../../components/Icon'
 import { Seo } from '../../components/Seo'
 import { useApi } from '../../hooks/useApi'
-import type { ProjectItem, NewsItem } from '../../lib/content'
+import { useSiteContext } from '../../layouts/siteData'
+import { SiteSearch } from '../../layouts/SiteSearch'
+import type { NewsItem, ProjectItem } from '../../lib/content'
+import { departmentLook } from '../../lib/departmentLook'
+import { eventIcon } from '../../lib/eventVisual'
+import { formatDate, formatTime } from '../../lib/format'
+import { daysUntil } from '../../lib/vnTime'
+import { capitalize, weekdayDate } from '../../lib/when'
 import type { EventListItem } from '../events/types'
+import { type People, plainDepartment } from '../people/types'
 
 type SearchResponse = { news: NewsItem[]; events: EventListItem[]; projects: ProjectItem[] }
+type Row = { key: string; to: string; title: string; note: string; picture?: ReactNode }
 
-function SearchForm({ query, onSearch }: { query: string; onSearch: (value: string) => void }) {
-  const [input, setInput] = useState(query)
+const SHOWN_PEOPLE = 10
+const fold = (text: string) => text.normalize('NFD').replace(/\p{M}/gu, '').replace(/đ/gi, 'd').toLowerCase()
+const roundClass = 'h-[46px] w-[46px] shrink-0 overflow-hidden rounded-full bg-apc-blue-pale'
 
-  function submit(event: FormEvent<HTMLFormElement>) {
-    event.preventDefault()
-    onSearch(input.trim())
-  }
+/** "Thứ Sáu 25/12, 19:00, Phòng 501"; buổi đã qua thì ghi đủ ngày. */
+function eventNote({ startAt, status, location, isOnline }: EventListItem) {
+  const when = daysUntil(startAt) < 0 ? formatDate(startAt) : `${capitalize(weekdayDate(startAt))}, ${formatTime(startAt)}`
+  return [status === 'CANCELLED' && 'Đã hủy', when, location ?? (isOnline && 'Online')].filter(Boolean).join(', ')
+}
 
+/** Ban và người khớp tên, không phân biệt dấu. Danh sách công khai chỉ có người đã đồng ý. */
+function matchPeople({ board, departments, alumni }: People, query: string): Row[] {
+  const hit = (name: string) => fold(name).includes(fold(query))
+  const faces = [
+    ...board.map((face) => ({ ...face, note: face.title ?? 'Ban Chủ nhiệm' })),
+    ...departments.flatMap(({ name, items }) => items.map((face) => ({ ...face, note: [face.title, name].filter(Boolean).join(', ') }))),
+    ...alumni.map((face) => ({ ...face, note: face.title ?? 'Người đi trước' })),
+  ]
+  return [
+    ...departments
+      .filter(({ name }) => hit(name))
+      .map(({ code, name, description, memberCount }, index) => ({
+        key: code,
+        to: `/people?ban=${encodeURIComponent(code)}`,
+        title: /^(ban|cả nhà) /i.test(name) ? name : `Ban ${plainDepartment(name)}`,
+        note: [`${memberCount} bạn`, description && description.charAt(0).toLowerCase() + description.slice(1)].filter(Boolean).join(', '),
+        picture: (
+          <span className={roundClass}>
+            <img alt="" src={`/assets/mascot/${departmentLook(code, index).image}.webp`} className="h-full w-full object-cover object-top" />
+          </span>
+        ),
+      })),
+    ...faces
+      .filter(({ fullName }) => hit(fullName))
+      .map((face) => ({
+        key: face.shareCode ?? face.fullName,
+        to: face.shareCode ? `/people/${face.shareCode}` : '/people?ban=cuu',
+        title: face.fullName,
+        note: face.note,
+        picture: (
+          <span className={roundClass}>
+            <FacePhoto src={face.avatarUrl} sizes="46px" seed={face.fullName} />
+          </span>
+        ),
+      })),
+  ].slice(0, SHOWN_PEOPLE)
+}
+
+function Results({ title, rows, from }: { title: string; rows: Row[]; from: string }) {
+  if (rows.length === 0) return null
   return (
-    <form onSubmit={submit} className="mb-10 flex flex-col gap-3 sm:flex-row">
-      <label className="sr-only" htmlFor="site-search">Từ khóa</label>
-      <input id="site-search" maxLength={100} value={input} onChange={(event) => setInput(event.target.value)} placeholder="Nhập từ khóa..." className="w-full rounded-xl bg-paper px-4 py-3 text-[17px] text-ink shadow-[inset_0_0_0_2px_#081F3D] outline-none transition-shadow focus:shadow-[inset_0_0_0_2px_#1568C9,0_0_0_4px_rgba(21,104,201,0.2)] sm:flex-1" />
-      <Button type="submit">Tìm kiếm</Button>
-    </form>
+    <section className="mt-5">
+      <h2 className="mb-1.5 flex items-center justify-between font-display text-[21px] font-bold leading-[1.12]">
+        {title}
+        <span className="font-body text-[14.5px] font-normal text-muted">
+          {rows.length}
+          <span className="sr-only"> kết quả</span>
+        </span>
+      </h2>
+      <ul>
+        {rows.map((row) => (
+          <li key={row.key}>
+            <Link to={row.to} state={{ from }} className="group flex min-h-[62px] items-center gap-3 border-t border-[#D5DDE8] py-2 text-ink hover:text-ink">
+              {row.picture}
+              <span className="min-w-0 flex-1 leading-[1.3] [overflow-wrap:anywhere]">
+                <b className="block group-hover:text-apc-red">{row.title}</b>
+                {row.note && <span className="line-clamp-2 text-[14.5px] text-muted">{row.note}</span>}
+              </span>
+              <Icon name="chevron_right" className="text-[24px] text-[#9FB0C6]" />
+            </Link>
+          </li>
+        ))}
+      </ul>
+    </section>
   )
 }
 
+/** PAGE-PUB-17: tìm trên web khách. Chưa gõ gì thì chưa gọi API. */
 export function SearchPage() {
   const [searchParams, setSearchParams] = useSearchParams()
-  const location = useLocation()
-  const query = searchParams.get('q') ?? ''
-  const from = `${location.pathname}${location.search}`
-  const endpoint = `/public/search?${new URLSearchParams({ q: query })}`
-  const { data, loading, error, reload } = useApi<SearchResponse>(endpoint)
-  const news = data?.news ?? []
-  const events = data?.events ?? []
-  const projects = data?.projects ?? []
-  const isEmpty = news.length + events.length + projects.length === 0
+  const { pathname, search } = useLocation()
+  const query = (searchParams.get('q') ?? '').trim()
+  const found = useApi<SearchResponse>(query ? `/public/search?${new URLSearchParams({ q: query })}` : null)
+  const people = useApi<People>(query ? '/public/members' : null)
+  const { rounds } = useSiteContext()
+  const box = useRef<HTMLDivElement>(null)
+  // Mở thẳng trang này thì lúc đầu nội dung còn ẩn (hold-paint) nên ô tìm chưa nhận con trỏ; hiện ra rồi thì đặt lại.
+  useEffect(() => {
+    if (!query && !rounds.loading && document.activeElement === document.body) box.current?.querySelector('input')?.focus()
+  }, [query, rounds.loading])
+  const { events = [], news = [], projects = [] } = found.data ?? {}
 
-  function clear() {
-    setSearchParams({})
-  }
+  const groups: { title: string; rows: Row[] }[] = [
+    {
+      title: 'Sự kiện',
+      rows: events.map((event) => ({
+        key: event.slug,
+        to: `/events/${event.slug}`,
+        title: event.title,
+        note: eventNote(event),
+        picture: (
+          <span className="grid h-[46px] w-[46px] shrink-0 place-items-center rounded-xl bg-apc-blue-pale">
+            <img alt="" src={eventIcon(event.eventType).src} className="h-9 max-w-10 object-contain" />
+          </span>
+        ),
+      })),
+    },
+    { title: 'Tin tức', rows: news.map((item) => ({ key: item.id, to: `/news/${item.slug}`, title: item.title, note: [item.category, item.publishedAt && formatDate(item.publishedAt)].filter(Boolean).join(', ') })) },
+    { title: 'Dự án', rows: projects.map((item) => ({ key: item.id, to: `/projects/${item.slug}`, title: item.title, note: item.summary })) },
+    { title: 'Ban và thành viên', rows: people.data ? matchPeople(people.data, query) : [] },
+  ]
 
   return (
     <main>
       <Seo title="Tìm kiếm" path="/search" robots="noindex, follow" />
-      <PageHero tone="blue" comment="tìm kiếm" title="Tìm nội dung APC" lede="Tìm tin tức, sự kiện và dự án theo tiêu đề." />
-      <section className="px-4 py-[clamp(40px,7vh,80px)] md:px-8">
-        <div className="mx-auto w-full max-w-container-max">
-          <SearchForm key={query} query={query} onSearch={(value) => setSearchParams(value ? { q: value } : {})} />
-          <AsyncState
-            loading={loading}
-            error={error}
-            empty={isEmpty}
-            emptyText="Không tìm thấy nội dung phù hợp."
-            emptyAction={query ? <Button variant="outline" onClick={clear}>Xóa từ khóa</Button> : undefined}
-            onRetry={reload}
-          >
-            {news.length > 0 && (
-              <section aria-labelledby="search-news-heading" className="mb-16">
-                <h2 id="search-news-heading" className="mb-8 font-display text-2xl font-extrabold">Tin tức</h2>
-                <div className="grid gap-x-8 gap-y-14 md:grid-cols-2 lg:grid-cols-3">
-                  {news.map((item) => <NewsCard key={item.id} item={item} linkState={{ from }} />)}
-                </div>
-              </section>
-            )}
-            {events.length > 0 && (
-              <section aria-labelledby="search-events-heading" className="mb-16">
-                <h2 id="search-events-heading" className="mb-8 font-display text-2xl font-extrabold">Sự kiện</h2>
-                <div className="grid gap-x-8 gap-y-14 md:grid-cols-2 lg:grid-cols-3">
-                  {events.map((item) => <EventCard key={item.slug} {...item} linkState={{ from }} />)}
-                </div>
-              </section>
-            )}
-            {projects.length > 0 && (
-              <section aria-labelledby="search-projects-heading">
-                <h2 id="search-projects-heading" className="mb-8 font-display text-2xl font-extrabold">Dự án</h2>
-                <div className="grid gap-x-8 gap-y-14 md:grid-cols-2 lg:grid-cols-3">
-                  {projects.map((item) => <ProjectCard key={item.id} item={item} linkState={{ from }} />)}
-                </div>
-              </section>
-            )}
-          </AsyncState>
+      <div className="mx-auto w-full max-w-[760px] px-4 pb-16 pt-4 md:px-8 md:pt-12">
+        <h1 className="mb-2.5 font-display text-[30px] font-extrabold leading-[1.05] md:mb-5 md:text-[44px]">Tìm kiếm trong APC</h1>
+        {/* key: bấm Lùi, bấm Xóa từ khóa thì ô tìm theo địa chỉ mới. */}
+        <div ref={box}>
+          <SiteSearch key={query} defaultValue={query} autoFocus={!query} />
         </div>
-      </section>
+        {query ? (
+          <AsyncState
+            loading={found.loading || people.loading}
+            error={found.error ?? people.error}
+            empty={groups.every((group) => group.rows.length === 0)}
+            filtered
+            emptyText={`Không tìm thấy “${query}”`}
+            emptyNote="Bạn thử từ ngắn hơn hoặc kiểm tra lại dấu nhé."
+            emptyAction={
+              <Button variant="outline" onClick={() => setSearchParams({})}>
+                Xóa từ khóa
+              </Button>
+            }
+            onRetry={() => {
+              found.reload()
+              people.reload()
+            }}
+          >
+            {groups.map((group) => (
+              <Results key={group.title} {...group} from={`${pathname}${search}`} />
+            ))}
+          </AsyncState>
+        ) : (
+          <p className="mt-4 text-muted">Bạn nhập tên một sự kiện, bài viết, dự án, ban hoặc tên một bạn trong CLB nhé.</p>
+        )}
+      </div>
     </main>
   )
 }

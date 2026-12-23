@@ -1,0 +1,21 @@
+/* In đúng một tờ: phần tử .print-sheet nằm trên giấy, mọi thứ khác của trang (menu, nút, lời nhắc) bị bỏ. Tờ ngang thì
+   thêm class `landscape`. */
+@page sheet { size: A4 portrait; margin: 0; }
+@page sheet-landscape { size: A4 landscape; margin: 0; }
+@media print {
+  body:has(.print-sheet) *:not(:has(.print-sheet)):not(.print-sheet):not(.print-sheet *) { display: none !important; }
+  html:has(.print-sheet), body:has(.print-sheet), body:has(.print-sheet) :has(.print-sheet) {
+    display: block !important;
+    width: auto !important;
+    min-height: 0 !important;
+    max-width: none !important;
+    margin: 0 !important;
+    padding: 0 !important;
+    border: 0 !important;
+    background: none !important;
+    border-radius: 0 !important;
+    overflow: visible !important;
+  }
+  .print-sheet { page: sheet; break-inside: avoid; print-color-adjust: exact; -webkit-print-color-adjust: exact; }
+  .print-sheet.landscape { page: sheet-landscape; }
+}

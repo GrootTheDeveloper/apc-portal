@@ -6,7 +6,7 @@ import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from 'vites
 import { buildApp } from '../../app.js'
 import { loadConfig } from '../../config.js'
 import { db } from '../../db/client.js'
-import { publicCode } from '../../lib/ids.js'
+import { formatCode, publicCode } from '../../lib/ids.js'
 import type { AuthUser } from '../auth/rbac.js'
 import { describeError, enqueueEmail, type Mailer, type OutgoingEmail, processEmailQueue } from './service.js'
 import { EMAIL_TEMPLATES } from './templates.js'
@@ -17,7 +17,7 @@ const app = buildApp(config)
 const tag = randomUUID().slice(0, 8)
 const recipient = (name: string) => `${name}-${tag}@test.local`
 let userId: string
-let users: Record<'tech' | 'member', AuthUser>
+let users: Record<'tech' | 'member' | 'board' | 'manager', AuthUser>
 
 const error = vi.fn()
 const log = { error } as unknown as FastifyBaseLogger
@@ -60,10 +60,12 @@ beforeAll(async () => {
   users = {
     tech: { id: userId, departmentId: null, roles: [{ role: 'MEMBER', departmentId: null }, { role: 'TECH_ADMIN', departmentId: null }] },
     member: { id: userId, departmentId: null, roles: [{ role: 'MEMBER', departmentId: null }] },
+    board: { id: userId, departmentId: null, roles: [{ role: 'BOARD', departmentId: null }] },
+    manager: { id: userId, departmentId: null, roles: [{ role: 'DEPARTMENT_MANAGER', departmentId: null }] },
   }
   app.addHook('onRequest', async (request) => {
-    const key = request.headers['x-test-user']
-    request.user = key === 'tech' || key === 'member' ? users[key] : null
+    const key = request.headers['x-test-user'] as keyof typeof users | undefined
+    request.user = key ? users[key] : null
   })
   await app.ready()
 })
@@ -105,12 +107,13 @@ describe('processEmailQueue', () => {
   it('gửi email đến hạn, chuyển SENT, Message-ID sinh từ id dòng, tên người dùng được escape', async () => {
     const id = await enqueue('ok')
     const { mailer, sent } = fakeMailer()
-    await processEmailQueue(mailer, log)
+    await processEmailQueue(mailer, log, async () => ({ contactEmail: 'clb@example.com', fanpage: 'https://example.com' }))
 
     const email = sent.find((item) => item.to === recipient('ok'))
     expect(email?.messageId).toBe(`<${id}@apc-portal>`)
     expect(email?.html).toContain('&#60;script&#62;')
     expect(email?.html).not.toContain('<script>')
+    expect(email?.replyTo).toBe('clb@example.com')
     expect(await delivery(id)).toMatchObject({ status: 'SENT', attempts: 1, messageId: `${id}@apc-portal`, lastError: null })
   })
 
@@ -230,17 +233,17 @@ describe('mẫu EVENT_REGISTRATION_* của mảng sự kiện (email tạm trư�
 
     // Mã đăng ký nằm trong cả hai bản văn bản và HTML (STATE-02: khách cần mã để tra cứu/hủy)
     expect(email.subject).toContain('Workshop kiểm thử email')
-    expect(email.text).toContain(guestCode)
-    expect(email.html).toContain(guestCode)
+    expect(email.text).toContain(formatCode(guestCode))
+    expect(email.html).toContain(formatCode(guestCode))
     // Dữ liệu người dùng nhập (họ tên) được escape trong HTML, giữ nguyên dạng chữ trong bản thuần
     expect(email.html).toContain('&#60;script&#62;alert(1)&#60;/script&#62;')
     expect(email.html).not.toContain('<script>')
     expect(email.text).toContain('<script>')
     // Link tra cứu/hủy có trong email nhưng không kèm mã hay email trên URL (OPS-11)
-    expect(email.html).toMatch(/href="[^"]*\/events\/registration-lookup"/)
-    expect(email.text).toContain('/events/registration-lookup')
-    expect(email.html).not.toContain('registration-lookup?')
-    expect(email.text).not.toContain('registration-lookup?')
+    expect(email.html).toMatch(/href="[^"]*\/lookup"/)
+    expect(email.text).toContain('/lookup')
+    expect(email.html).not.toContain('/lookup?')
+    expect(email.text).not.toContain('/lookup?')
   })
 
   it('email hủy chứa tiêu đề sự kiện và cùng quy tắc escape', async () => {
@@ -251,6 +254,15 @@ describe('mẫu EVENT_REGISTRATION_* của mảng sự kiện (email tạm trư�
     expect(email.text).toContain('Workshop kiểm thử email')
     expect(email.html).toContain('&#60;script&#62;')
     expect(email.html).not.toContain('<script>')
+  })
+
+  it('tên có link không thành link trong thư, vì ai cũng gõ được email của người khác', async () => {
+    for (const guestFullName of ['Nhận quà http://evil.example/qua', 'evil.example/qua']) {
+      const { id } = await db.eventRegistration.create({ data: { eventId, guestFullName, guestEmail: recipient(randomUUID().slice(0, 8)), registrationCode: publicCode() } })
+      for (const email of [await EMAIL_TEMPLATES.EVENT_REGISTRATION_CONFIRMED(id), await EMAIL_TEMPLATES.EVENT_REGISTRATION_CANCELLED(id)]) {
+        for (const part of [email!.subject, email!.text, email!.html]) expect(part).not.toMatch(/evil\.example|\/\/evil/)
+      }
+    }
   })
 
   it('trả null cho bản ghi không tồn tại và cho dòng thành viên (chưa có thông tin khách)', async () => {
@@ -274,7 +286,7 @@ describe('describeError', () => {
 })
 
 describe('POST /admin/email/test', () => {
-  const send = (user?: 'tech' | 'member') =>
+  const send = (user?: 'tech' | 'member' | 'board' | 'manager') =>
     app.inject({
       method: 'POST',
       url: '/admin/email/test',
@@ -287,9 +299,16 @@ describe('POST /admin/email/test', () => {
     expect(await delivery(response.json().id)).toMatchObject({ type: 'TEST', recipient: recipient('tech'), status: 'PENDING' })
   })
 
+  it('BOARD cũng gửi thử được, chỉ tới địa chỉ của mình', async () => {
+    const response = await send('board')
+    expect(response.statusCode).toBe(202)
+    expect(await delivery(response.json().id)).toMatchObject({ type: 'TEST', recipient: recipient('tech') })
+  })
+
   it.each([
     [undefined, 401],
     ['member', 403],
+    ['manager', 403],
   ] as const)('người dùng %s bị từ chối %i', async (user, status) => {
     expect((await send(user)).statusCode).toBe(status)
   })

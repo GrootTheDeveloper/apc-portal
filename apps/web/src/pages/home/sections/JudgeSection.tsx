@@ -1,14 +1,14 @@
 import { useState, type CSSProperties } from 'react'
 
 import { buttonClass } from '../../../components/buttonClass'
-import { UMTOJ_URL } from '../../../layouts/Navbar'
 import { Eyebrow } from '../../../components/Eyebrow'
+import { useSite, useSiteText } from '../../../hooks/useSite'
 
 // Bài mini để chơi thử ngay trên trang: đọc code C++, chọn output đúng. answer phải nằm trong options.
 const PROBLEMS = [
   {
     name: 'Tổng từ 1 đến 4',
-    code: ['int s = 0;', 'for (int i = 1; i <= 4; i++) s += i;', 'cout << s;'],
+    code: ['int s = 0;', 'for (int i = 1; i <= 4; i++)', '  s += i;', 'cout << s;'],
     options: ['4', '10', '15'],
     answer: '10',
   },
@@ -67,7 +67,7 @@ function MiniJudge() {
       <pre className="mt-4 overflow-x-auto rounded-2xl bg-ink p-5 font-code text-[16px] leading-[1.7] text-paper">
         <code className="font-code">
           {problem.code.map((line, n) => (
-            <span key={line} className="block">
+            <span key={line} className="block whitespace-pre">
               <span aria-hidden className="mr-4 select-none text-paper/40">
                 {n + 1}
               </span>
@@ -104,8 +104,8 @@ function MiniJudge() {
           Nộp bài
         </button>
         <p aria-live="polite" className="text-[17px] font-bold">
-          {verdict === 'AC' && 'Accepted, chuẩn luôn!'}
-          {verdict === 'WA' && 'Wrong Answer, đọc lại từng dòng thử nha.'}
+          {verdict === 'AC' && <span className="text-[#0A7A54]">Accepted, chính xác rồi!</span>}
+          {verdict === 'WA' && 'Wrong Answer, bạn đọc lại từng dòng rồi thử thêm lần nữa nhé.'}
         </p>
       </div>
       {verdict && (
@@ -129,33 +129,41 @@ function MiniJudge() {
 }
 
 // Những gì UMTOJ có (cùng nội dung chặng "practice" ở phần Hoạt động).
-const FEATURES = ['Bấm nộp là thấy AC/WA liền', 'Đánh contest so kè với bạn bè', 'Ngó bảng xếp hạng biết mình đứng đâu']
+const FEATURES = ['Nộp bài là thấy ngay kết quả AC/WA', 'Thi contest để thử sức cùng bạn bè', 'Xem bảng xếp hạng để biết mình đang ở đâu']
 
 export function JudgeSection() {
+  const t = useSiteText('home')
+  const own = t.own('judge.text')
+  const { umtojUrl } = useSite().site.settings
   return (
-    <section className="screen field-graph flex items-center overflow-hidden px-4 py-[clamp(40px,8vh,96px)] text-paper md:px-8">
-      <div className="mx-auto grid w-full max-w-container-max items-center gap-14 lg:grid-cols-[1fr_1.05fr] lg:gap-20">
-        <div className="min-w-0">
+    <section className="screen field-graph flex items-center overflow-hidden px-4 py-[42px] lg:py-[clamp(40px,8vh,96px)] text-paper md:px-8">
+      <div className="mx-auto grid w-full max-w-container-max gap-y-7 lg:grid-cols-[1fr_1.05fr] lg:grid-rows-[1fr_auto] lg:gap-x-20">
+        <div className="min-w-0 lg:self-end">
           <Eyebrow data-rv className="text-apc-gold-soft">
             UMT Online Judge do APC làm
           </Eyebrow>
           <h2
             data-rv
-            className="mt-3 font-display text-[clamp(48px,min(6vw,11vh),104px)] font-extrabold leading-[0.9] tracking-[-0.04em]"
+            className="mt-3 font-display text-[clamp(40px,min(5.4vw,10vh),92px)] font-extrabold leading-[0.95] tracking-[-0.03em]"
             style={{ '--d': '80ms' } as CSSProperties}
           >
-            Thử chấm
+            {t('judge.title')}
             <br />
-            <span className="text-apc-gold-soft">một bài.</span>
+            <span className="text-apc-gold-soft">{t('judge.mark')}</span>
           </h2>
           <p
             data-rv
-            className="mt-[clamp(16px,3vh,28px)] max-w-[42ch] text-[clamp(17px,2.4vh,20px)] leading-relaxed text-paper/90"
+            className="mt-[clamp(16px,3vh,28px)] max-w-[42ch] text-[clamp(17px,2.4vh,20px)] leading-normal text-paper/90"
             style={{ '--d': '140ms' } as CSSProperties}
           >
-            Thử đoán output của đoạn code bên cạnh trước đi. Xong rồi ghé UMTOJ giải bài thật, hệ thống chấm tự động mà APC làm riêng cho sinh viên UMT.
+            {own ?? (
+              <>
+                <span className="lg:hidden">Bạn thử đoán kết quả của đoạn code này trước nhé. Sau đó, bạn có thể ghé UMTOJ để giải bài thật.</span>
+                <span className="max-lg:hidden">{t('judge.text')}</span>
+              </>
+            )}
           </p>
-          <ul data-rv className="mt-[clamp(20px,4vh,36px)] flex flex-col gap-2.5 border-t border-paper/25 pt-[clamp(16px,3vh,28px)]" style={{ '--d': '200ms' } as CSSProperties}>
+          <ul data-rv className="max-lg:hidden mt-[clamp(20px,4vh,36px)] flex flex-col gap-2.5 border-t border-paper/25 pt-[clamp(16px,3vh,28px)]" style={{ '--d': '200ms' } as CSSProperties}>
             {FEATURES.map((feature) => (
               <li key={feature} className="flex items-baseline gap-3 text-[clamp(16px,2.2vh,18px)] font-bold">
                 <span aria-hidden className="font-code text-apc-gold-soft">
@@ -165,15 +173,17 @@ export function JudgeSection() {
               </li>
             ))}
           </ul>
-          <div data-rv className="mt-[clamp(24px,5vh,44px)]" style={{ '--d': '260ms' } as CSSProperties}>
-            <a className={buttonClass('light')} href={UMTOJ_URL} target="_blank" rel="noopener noreferrer">
+        </div>
+        <div data-rv className="min-w-0 text-ink lg:col-start-2 lg:row-span-2 lg:row-start-1 lg:self-center" style={{ '--d': '160ms' } as CSSProperties}>
+          <MiniJudge />
+        </div>
+        {umtojUrl && (
+          <div data-rv className="lg:self-start" style={{ '--d': '260ms' } as CSSProperties}>
+            <a className={buttonClass('light', 'max-lg:w-full')} href={umtojUrl} target="_blank" rel="noopener noreferrer">
               Luyện tiếp trên UMTOJ ↗
             </a>
           </div>
-        </div>
-        <div data-rv className="min-w-0 text-ink" style={{ '--d': '160ms' } as CSSProperties}>
-          <MiniJudge />
-        </div>
+        )}
       </div>
     </section>
   )

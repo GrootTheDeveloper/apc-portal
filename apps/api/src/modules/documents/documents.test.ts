@@ -138,7 +138,15 @@ describe('D4 document library', () => {
     let current = await db.document.findUniqueOrThrow({ where: { id: document.id }, include: { versions: { orderBy: { versionNumber: 'desc' } } } })
     expect(current.versions).toHaveLength(2)
     expect((await call('GET', `/portal/documents/${document.id}/versions/${current.versions[0]?.id}/download`, 'memberA')).statusCode).toBe(200)
-    expect((await call('GET', `/portal/documents/${document.id}/versions/${document.currentVersion.id}/download`, 'memberA')).statusCode).toBe(200)
+    // Bản đã bị thay: chỉ người quản lý tài liệu còn tải được (docs/02 mục 8.5).
+    const oldFile = `/portal/documents/${document.id}/versions/${document.currentVersion.id}/download`
+    expect((await call('GET', oldFile, 'memberA')).statusCode).toBe(404)
+    expect((await call('GET', oldFile, 'managerA')).statusCode).toBe(200)
+    expect((await call('GET', oldFile, 'board')).statusCode).toBe(200)
+    // Bản mới còn chờ quét thì bản sạch gần nhất vẫn tải được.
+    await db.storedFile.update({ where: { id: second.id }, data: { scanStatus: 'PENDING' } })
+    expect((await call('GET', oldFile, 'memberA')).statusCode).toBe(200)
+    await db.storedFile.update({ where: { id: second.id }, data: { scanStatus: 'CLEAN' } })
 
     const restored = await call('POST', `/admin/documents/${document.id}/versions/${document.currentVersion.id}/restore`, 'managerA', {
       reason: 'Khôi phục bản cũ', updatedAt: current.updatedAt.toISOString(),
@@ -162,6 +170,23 @@ describe('D4 document library', () => {
     })
     expect(restoredDocument.statusCode).toBe(200)
     expect((await call('GET', `/portal/documents/${document.id}`, 'memberA')).statusCode).toBe(200)
+  })
+
+  it('không tải được tệp của ban khác bằng cách ghép mã bản tệp vào tài liệu mình xem được', async () => {
+    const make = async (key: 'managerA' | 'managerB') => {
+      const file = await makeFile(users[key].id, `ghep-${key}`)
+      const created = (await call('POST', '/admin/documents', key, {
+        title: `Ghép ${key}`, category: 'Quy trình', departmentId: users[key].departmentId, scope: 'DEPARTMENT', storedFileId: file.id,
+      })).json<{ id: string; currentVersion: { id: string }; updatedAt: string }>()
+      documentIds.push(created.id)
+      return created
+    }
+    const [mine, theirs] = [await make('managerA'), await make('managerB')]
+    for (const user of ['memberA', 'managerA'] as const) {
+      expect((await call('GET', `/portal/documents/${mine.id}/versions/${theirs.currentVersion.id}/download`, user)).statusCode).toBe(404)
+    }
+    const swapped = await call('POST', `/admin/documents/${mine.id}/versions/${theirs.currentVersion.id}/restore`, 'managerA', { updatedAt: mine.updatedAt })
+    expect(swapped.statusCode).toBe(404)
   })
 
   it('hides another department from managers and audits incident metadata access', async () => {
@@ -251,5 +276,120 @@ describe('D4 document library', () => {
     })).statusCode).toBe(404)
     expect((await call('POST', `/admin/documents/${document.id}/archive`, 'managerA', { reason: 'Thử lưu trữ', updatedAt: document.updatedAt })).statusCode).toBe(404)
     expect((await call('GET', `/portal/documents/${document.id}`, 'memberB')).statusCode).toBe(200)
+  })
+})
+
+describe('Cất, lấy lại, chỗ gắn và cựu thành viên', () => {
+  const departmentOf = (key: keyof typeof users) => users[key].departmentId
+
+  async function create(key: 'managerA' | 'managerB' | 'board', name: string, extra: Record<string, unknown> = {}) {
+    const file = await makeFile(users[key].id, name)
+    const response = await call('POST', '/admin/documents', key, {
+      title: name, category: 'Quy trình', departmentId: departmentOf(key), scope: 'DEPARTMENT', storedFileId: file.id, ...extra,
+    })
+    if (response.statusCode === 201) documentIds.push(response.json<{ id: string }>().id)
+    return response
+  }
+
+  type Saved = { id: string; updatedAt: string; archivedAt: string | null; archivedBy: { fullName: string } | null; restoreUntil: string | null }
+
+  it('ghi người cất và chỉ cho lấy lại trong 30 ngày', async () => {
+    const created = (await create('managerA', 'cat-30-ngay')).json<Saved>()
+    const archived = await call('POST', `/admin/documents/${created.id}/archive`, 'managerA', { updatedAt: created.updatedAt })
+    expect(archived.statusCode).toBe(200)
+    const saved = archived.json<Saved>()
+    expect(saved.archivedBy?.fullName).toBe('Documents managerA')
+    const rename = { title: 'Đổi tên khi đang cất', category: 'Quy trình', departmentId: departmentOf('managerA'), scope: 'DEPARTMENT', updatedAt: saved.updatedAt }
+    expect((await call('PATCH', `/admin/documents/${created.id}`, 'managerA', rename)).statusCode).toBe(409)
+    expect(new Date(saved.restoreUntil!).getTime() - new Date(saved.archivedAt!).getTime()).toBe(30 * 86_400_000)
+
+    const old = await db.document.update({ where: { id: created.id }, data: { archivedAt: new Date(Date.now() - 31 * 86_400_000) } })
+    const late = await call('POST', `/admin/documents/${created.id}/restore`, 'managerA', { updatedAt: old.updatedAt.toISOString() })
+    expect(late.statusCode).toBe(409)
+    expect(late.json<{ message: string }>().message).toContain('30 ngày')
+
+    const fresh = await db.document.update({ where: { id: created.id }, data: { archivedAt: new Date(Date.now() - 29 * 86_400_000) } })
+    const restored = await call('POST', `/admin/documents/${created.id}/restore`, 'managerA', { updatedAt: fresh.updatedAt.toISOString() })
+    expect(restored.statusCode).toBe(200)
+    expect(restored.json<Saved>()).toMatchObject({ archivedAt: null, archivedBy: null, restoreUntil: null })
+  })
+
+  it('gửi thừa trường thì bỏ qua, bấm hai lần chỉ thêm một bản', async () => {
+    const created = (await create('managerA', 'thua-truong', { status: 'ARCHIVED', createdById: users.board.id, linkUrl: 'javascript:alert(1)' })).json<Saved>()
+    expect(await db.document.findUniqueOrThrow({ where: { id: created.id } })).toMatchObject({ status: 'ACTIVE', createdById: users.managerA.id, linkUrl: null })
+    const file = await makeFile(users.managerA.id, 'thua-truong-2')
+    const send = () => call('POST', `/admin/documents/${created.id}/versions`, 'managerA', { storedFileId: file.id, updatedAt: created.updatedAt })
+    const codes = (await Promise.all([send(), send()])).map((res) => res.statusCode)
+    expect(codes.sort()).toEqual([200, 409])
+    expect(await db.documentVersion.count({ where: { documentId: created.id } })).toBe(2)
+    // Tệp của người khác tải lên thì không gắn được.
+    const theirs = await makeFile(users.managerB.id, 'tep-ban-khac')
+    const { updatedAt } = await db.document.findUniqueOrThrow({ where: { id: created.id } })
+    expect((await call('POST', `/admin/documents/${created.id}/versions`, 'managerA', { storedFileId: theirs.id, updatedAt })).statusCode).toBe(422)
+  })
+
+  it('lưu lời ghi của bản mới và giữ nguyên quyền xem khi chỉ đổi tên', async () => {
+    const created = (await create('board', 'ban-ghi-chu', { scope: 'CLUB', allowedRoles: ['BOARD'], description: 'Giữ lại' })).json<Saved>()
+    const file = await makeFile(users.board.id, 'ban-ghi-chu-2')
+    expect((await call('POST', `/admin/documents/${created.id}/versions`, 'board', {
+      storedFileId: file.id, note: 'Thêm bước xin phòng', updatedAt: created.updatedAt,
+    })).statusCode).toBe(200)
+    const versions = await call('GET', `/admin/documents/${created.id}/versions`, 'board')
+    expect(versions.json<{ note: string | null }[]>()[0]?.note).toBe('Thêm bước xin phòng')
+
+    const current = await db.document.findUniqueOrThrow({ where: { id: created.id } })
+    const renamed = await call('PATCH', `/admin/documents/${created.id}`, 'board', {
+      title: 'Tên mới', category: 'Quy trình', departmentId: null, scope: 'DEPARTMENT', updatedAt: current.updatedAt.toISOString(),
+    })
+    expect(renamed.statusCode).toBe(422)
+    const ok = await call('PATCH', `/admin/documents/${created.id}`, 'board', {
+      title: 'Tên mới', category: 'Quy trình', departmentId: departmentOf('managerA'), scope: 'DEPARTMENT', updatedAt: current.updatedAt.toISOString(),
+    })
+    expect(ok.json()).toMatchObject({ title: 'Tên mới', allowedRoles: ['BOARD'], description: 'Giữ lại' })
+  })
+
+  it('chỉ gắn được vào buổi của ban mình và chỉ liệt kê buổi đó', async () => {
+    const makeEvent = async (key: 'managerA' | 'managerB') => {
+      const startAt = new Date(Date.now() + 86_400_000)
+      return db.event.create({
+        data: {
+          title: `Buổi ${key} ${tag}`, slug: `doc-${key}-${tag}`, description: 'Thử', eventType: 'Workshop', startAt,
+          endAt: new Date(startAt.getTime() + 3_600_000), departmentId: departmentOf(key), createdById: users[key].id,
+        },
+      })
+    }
+    const [mine, theirs] = [await makeEvent('managerA'), await makeEvent('managerB')]
+    try {
+      expect((await create('managerA', 'gan-buoi-ban-minh', { eventId: mine.id })).json()).toMatchObject({ eventId: mine.id })
+      expect((await create('managerA', 'gan-buoi-ban-khac', { eventId: theirs.id })).statusCode).toBe(404)
+
+      const targets = await call('GET', '/admin/documents/targets', 'managerA')
+      const ids = targets.json<{ events: { id: string }[] }>().events.map((event) => event.id)
+      expect(ids).toContain(mine.id)
+      expect(ids).not.toContain(theirs.id)
+      expect((await call('GET', '/admin/documents/targets', 'memberA')).statusCode).toBe(403)
+      expect((await call('GET', '/admin/documents/targets', 'tech')).statusCode).toBe(404)
+    } finally {
+      await db.event.deleteMany({ where: { id: { in: [mine.id, theirs.id] } } })
+    }
+  })
+
+  it('chưa quét xong thì chưa tải được, cựu thành viên không vào thư viện', async () => {
+    const created = (await create('managerA', 'cho-quet')).json<{ id: string; currentVersion: { id: string } }>()
+    const download = `/portal/documents/${created.id}/versions/${created.currentVersion.id}/download`
+    const version = await db.documentVersion.findUniqueOrThrow({ where: { id: created.currentVersion.id } })
+    await db.storedFile.update({ where: { id: version.storedFileId }, data: { scanStatus: 'PENDING' } })
+    expect((await call('GET', download, 'memberA')).statusCode).toBe(404)
+    await db.storedFile.update({ where: { id: version.storedFileId }, data: { scanStatus: 'CLEAN' } })
+    expect((await call('GET', download, 'memberA')).statusCode).toBe(200)
+
+    await db.user.update({ where: { id: users.memberA.id }, data: { memberStatus: 'ALUMNI' } })
+    try {
+      for (const url of ['/portal/documents', `/portal/documents/${created.id}`, download]) {
+        expect((await call('GET', url, 'memberA')).statusCode, url).toBe(403)
+      }
+    } finally {
+      await db.user.update({ where: { id: users.memberA.id }, data: { memberStatus: 'ACTIVE' } })
+    }
   })
 })

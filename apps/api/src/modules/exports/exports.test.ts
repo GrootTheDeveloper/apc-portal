@@ -8,7 +8,7 @@ import { db } from '../../db/client.js'
 import type { AuthUser } from '../auth/rbac.js'
 import { requireAuth } from '../auth/rbac.js'
 import { createMemoryStorage } from '../files/storage.js'
-import { cleanupExpiredExports, createExport, type CreateExportInput, type ExportsContext } from './service.js'
+import { cleanupExpiredExports, createCsv, createExport, type CreateExportInput, type ExportsContext } from './service.js'
 
 const ORIGIN = 'http://localhost:5173'
 const tag = randomUUID().slice(0, 8)
@@ -95,6 +95,13 @@ afterAll(async () => {
 })
 
 describe('D6 protected exports', () => {
+  it('chặn công thức cả khi Excel tách cột bằng dấu chấm phẩy hoặc ô bắt đầu bằng khoảng trắng', () => {
+    const csv = createCsv([{ ten: 'An;=HYPERLINK("https://xau.example")', ghiChu: '  +84', diem: -5, noi: 'Cơ sở A; phòng 2' }]).toString('utf8')
+    expect(csv).toContain(`An;'=HYPERLINK`)
+    expect(csv).toContain(`'  +84`)
+    expect(csv).toContain(',-5,Cơ sở A; phòng 2')
+  })
+
   it('cho người được chỉ định tải CSV, có BOM, giữ tiếng Việt, chống công thức và ghi audit', async () => {
     const response = await create({
       kind: 'member',

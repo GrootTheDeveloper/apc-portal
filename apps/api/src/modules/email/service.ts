@@ -7,9 +7,12 @@ import { db } from '../../db/client.js'
 import type { Prisma } from '../../db/generated/client.js'
 import { conflict, notFound } from '../../lib/errors.js'
 import { pageArgs, pageQuery, toPage } from '../../lib/pagination.js'
+import { getClubContact } from '../about/service.js'
 import { incidentIdSchema, reasonSchema } from '../accounts/service.js'
 import { AUDIT_ACTIONS, audit, AuditCategory, AuditResult } from '../audit/service.js'
 import { type AuthUser, departmentScope, hasRole } from '../auth/rbac.js'
+import { MissingDataError } from './messages.js'
+import { describeRecipients } from './recipients.js'
 import { EMAIL_TYPES, templateFor, type RenderedEmail } from './templates.js'
 
 const enqueueSchema = z.object({
@@ -38,7 +41,17 @@ export async function enqueueEmail(tx: Prisma.TransactionClient, input: z.input<
   })
 }
 
-export type OutgoingEmail = RenderedEmail & { to: string; messageId: string }
+/** Cùng một thư cho nhiều người, xếp bằng một câu lệnh. */
+export async function enqueueEmails(tx: Prisma.TransactionClient, recipients: string[], input: Omit<z.input<typeof enqueueSchema>, 'to'>) {
+  const nextAttemptAt = new Date()
+  const data = recipients.map((recipient) => {
+    const { to, departmentId, ...row } = enqueueSchema.parse({ ...input, to: recipient })
+    return { ...row, recipient: to, departmentId: departmentId ?? null, nextAttemptAt }
+  })
+  await tx.notificationDelivery.createMany({ data })
+}
+
+export type OutgoingEmail = Omit<RenderedEmail, 'zalo'> & { to: string; messageId: string; replyTo?: string | undefined }
 
 /** Lớp gửi SMTP; test truyền bản giả. `from` rỗng nghĩa là thiếu cấu hình SMTP_FROM. */
 export type Mailer = {
@@ -46,13 +59,20 @@ export type Mailer = {
   send: (email: OutgoingEmail) => Promise<{ messageId?: string }>
 }
 
+const smtpOptions = (config: AppConfig) => ({
+  host: config.SMTP_HOST,
+  port: config.SMTP_PORT,
+  secure: config.SMTP_SECURE,
+  ...(config.SMTP_USER ? { auth: { user: config.SMTP_USER, pass: config.SMTP_PASSWORD } } : {}),
+})
+
+/** Nối và đăng nhập thử tới máy gửi thư, không gửi thư nào; ném lỗi khi không được. */
+export async function verifyMailServer(config: AppConfig, timeoutMs: number) {
+  await nodemailer.createTransport({ ...smtpOptions(config), connectionTimeout: timeoutMs, greetingTimeout: timeoutMs, socketTimeout: timeoutMs }).verify()
+}
+
 export function createMailer(config: AppConfig): Mailer {
-  const transport = nodemailer.createTransport({
-    host: config.SMTP_HOST,
-    port: config.SMTP_PORT,
-    secure: config.SMTP_SECURE,
-    ...(config.SMTP_USER ? { auth: { user: config.SMTP_USER, pass: config.SMTP_PASSWORD } } : {}),
-  })
+  const transport = nodemailer.createTransport(smtpOptions(config))
   return {
     from: config.SMTP_FROM,
     send: async (email) => {
@@ -102,29 +122,36 @@ function claimDueDeliveries() {
 }
 
 /** Một lượt của worker email (`startJob('email', ...)`). Trả số email đã nhận xử lý. */
-export async function processEmailQueue(mailer: Mailer, log: FastifyBaseLogger) {
+export async function processEmailQueue(mailer: Mailer, log: FastifyBaseLogger, findContact = getClubContact) {
   const deliveries = await claimDueDeliveries()
-  for (const delivery of deliveries) await deliver(delivery, mailer, log)
+  if (deliveries.length === 0) return 0
+  // Người nhận bấm trả lời thì thư về hộp thư của CLB, không về địa chỉ gửi tự động.
+  const replyTo = (await findContact())?.contactEmail
+  for (const delivery of deliveries) await deliver(delivery, mailer, log, replyTo)
   return deliveries.length
 }
 
-async function deliver(delivery: ClaimedDelivery, mailer: Mailer, log: FastifyBaseLogger) {
+async function deliver(delivery: ClaimedDelivery, mailer: Mailer, log: FastifyBaseLogger, replyTo: string | undefined) {
   const template = templateFor(delivery.type)
   if (!template) return fail(delivery, `Không có mẫu email "${delivery.type}"`, log)
   if (!mailer.from) return fail(delivery, 'Thiếu cấu hình SMTP_FROM', log)
 
   try {
     const email = await template(delivery.refId)
-    if (!email) return await fail(delivery, 'Bản ghi gốc không còn', log)
+    if (!email) return await fail(delivery, 'Bản ghi gốc không còn hoặc đã hết hiệu lực', log)
+    const { subject, text, html } = email
     // Message-ID cố định theo id dòng: gửi lại sau khi kẹt vẫn là cùng một thư.
-    const info = await mailer.send({ ...email, to: delivery.recipient, messageId: `<${delivery.id}@apc-portal>` })
+    const info = await mailer.send({ subject, text, html, to: delivery.recipient, ...(replyTo ? { replyTo } : {}), messageId: `<${delivery.id}@apc-portal>` })
     await db.notificationDelivery.updateMany({
       where: { id: delivery.id },
       data: { status: 'SENT', messageId: cleanMessageId(info.messageId), lastError: null, lockedAt: null },
     })
   } catch (error) {
     const reason = describeError(error)
-    if (isPermanentError(error) || delivery.attempts >= MAX_ATTEMPTS) return fail(delivery, reason, log)
+    // Thiếu dữ liệu cho mục tự điền thì thử lại cũng vậy: dừng ngay để người quản trị thấy và bổ sung.
+    if (error instanceof MissingDataError || isPermanentError(error) || delivery.attempts >= MAX_ATTEMPTS) {
+      return fail(delivery, reason, log)
+    }
     const delayMinutes = RETRY_DELAY_MINUTES[delivery.attempts - 1] ?? 60
     await db.notificationDelivery.updateMany({
       where: { id: delivery.id },
@@ -172,6 +199,7 @@ const cleanMessageId = (value: string | undefined) => value?.replace(/[<>\s]/g, 
 const filterSchema = pageQuery.extend({
   status: z.enum(['PENDING', 'SENDING', 'RETRY', 'SENT', 'FAILED']).optional(),
   type: z.enum(EMAIL_TYPES).optional(),
+  group: z.enum(['failed', 'waiting']).optional(),
   from: z.iso.datetime().optional(),
   to: z.iso.datetime().optional(),
 })
@@ -179,7 +207,10 @@ type Filter = z.infer<typeof filterSchema>
 const incidentSchema = z.object({ incidentId: incidentIdSchema, reason: reasonSchema })
 const idParams = z.object({ id: z.string().min(1).max(64) })
 
+const WAITING = ['PENDING', 'SENDING', 'RETRY'] as const
+
 const deliverySelect = {
+  refType: true, refId: true,
   id: true, type: true, recipient: true, status: true, attempts: true, nextAttemptAt: true,
   lastError: true, createdAt: true, updatedAt: true, department: { select: { id: true, name: true } },
 } satisfies Prisma.NotificationDeliverySelect
@@ -187,49 +218,104 @@ const deliverySelect = {
 type DeliveryRow = Prisma.NotificationDeliveryGetPayload<{ select: typeof deliverySelect }>
 
 /** TECH_ADMIN chỉ thấy metadata: bỏ người nhận (Vai trò & quyền §8.7). refType/refId không bao giờ trả ra. */
-function toView({ recipient, ...rest }: DeliveryRow, withRecipient: boolean) {
+function toView({ recipient, refType: _type, refId: _id, ...rest }: DeliveryRow, withRecipient: boolean) {
   return withRecipient ? { ...rest, recipient } : rest
 }
 
+/** Thêm tên người nhận, buổi liên quan; số điện thoại và lời để chép sang Zalo chỉ kèm thư chưa tới. */
+async function toPeopleViews(rows: DeliveryRow[], viewer: AuthUser) {
+  const people = await describeRecipients(rows, hasRole(viewer, 'BOARD'))
+  return Promise.all(
+    rows.map(async (row) => {
+      const { recipientName = null, context = null, phoneNumber = null } = people.get(row.id) ?? {}
+      const contact = row.status === 'FAILED' && phoneNumber ? { phoneNumber, zaloText: await zaloText(row.type, row.refId) } : {}
+      return { ...toView(row, true), recipientName, context, ...contact }
+    }),
+  )
+}
+
+const groupStatus = (group: Filter['group']) =>
+  group === 'failed' ? { status: 'FAILED' as const } : group === 'waiting' ? { status: { in: [...WAITING] } } : {}
+
+/** Bộ lọc trừ trạng thái, để số đếm trên viên lọc không đổi theo viên đang chọn. */
 const filterWhere = (q: Filter): Prisma.NotificationDeliveryWhereInput => ({
-  ...(q.status ? { status: q.status } : {}),
   ...(q.type ? { type: q.type } : {}),
   ...(q.from || q.to
     ? { createdAt: { ...(q.from ? { gte: new Date(q.from) } : {}), ...(q.to ? { lte: new Date(q.to) } : {}) } }
     : {}),
 })
 
-async function listPage(where: Prisma.NotificationDeliveryWhereInput, query: Filter, withRecipient: boolean) {
-  const [items, total] = await db.$transaction([
-    db.notificationDelivery.findMany({ where, select: deliverySelect, orderBy: [{ createdAt: 'desc' }, { id: 'desc' }], ...pageArgs(query) }),
-    db.notificationDelivery.count({ where }),
-  ])
-  return toPage(items.map((item) => toView(item, withRecipient)), total, query)
+/** Thư chưa tới đứng đầu, còn lại mới nhất trước. `viewer` trống là quyền sự cố: không kèm người nhận. */
+async function listPage(base: Prisma.NotificationDeliveryWhereInput, query: Filter, viewer?: AuthUser) {
+  const where: Prisma.NotificationDeliveryWhereInput = {
+    AND: [base, query.status ? { status: query.status } : {}, groupStatus(query.group)],
+  }
+  // Đọc trong một giao dịch: worker đổi trạng thái giữa chừng cũng không làm trang lặp hay sót thư.
+  const { rows, count, total } = await db.$transaction(async (tx) => {
+    // Một lần đếm theo trạng thái cho cả số trên viên lọc lẫn tổng của trang.
+    const byStatus = await tx.notificationDelivery.groupBy({ by: ['status'], where: base, _count: { _all: true } })
+    const inGroup = (status: string) =>
+      !query.group || (query.group === 'failed' ? status === 'FAILED' : (WAITING as readonly string[]).includes(status))
+    const count = (match: (status: string) => boolean) =>
+      byStatus.reduce((sum, row) => sum + (match(row.status) ? row._count._all : 0), 0)
+    const selected = (status: string) => (!query.status || status === query.status) && inGroup(status)
+    const total = count(selected)
+    const failedTotal = count((status) => status === 'FAILED' && selected(status))
+    const { skip, take } = pageArgs(query)
+    const read = (status: Prisma.NotificationDeliveryWhereInput, from: number, size: number) =>
+      size > 0
+        ? tx.notificationDelivery.findMany({
+            where: { AND: [where, status] }, select: deliverySelect, orderBy: [{ createdAt: 'desc' }, { id: 'desc' }], skip: from, take: size,
+          })
+        : Promise.resolve([])
+    const failed = await read({ status: 'FAILED' }, skip, Math.min(take, Math.max(0, failedTotal - skip)))
+    const others = await read({ status: { not: 'FAILED' } }, Math.max(0, skip - failedTotal), take - failed.length)
+    return { rows: [...failed, ...others], count, total }
+  }, { isolationLevel: 'RepeatableRead' })
+
+  return {
+    ...toPage(viewer ? await toPeopleViews(rows, viewer) : rows.map((row) => toView(row, false)), total, query),
+    counts: {
+      all: count(() => true),
+      failed: count((status) => status === 'FAILED'),
+      waiting: count((status) => (WAITING as readonly string[]).includes(status)),
+    },
+  }
 }
 
 /** DEPARTMENT_MANAGER: ban mình; BOARD: tất cả. Lọc phạm vi ngay trong truy vấn. */
 export function listDeliveries(user: AuthUser, rawQuery: unknown) {
   const query = filterSchema.parse(rawQuery)
-  return listPage({ ...filterWhere(query), ...departmentScope(user) }, query, true)
+  return listPage({ AND: [filterWhere(query), departmentScope(user)] }, query, user)
 }
 
 /** Phạm vi đã được `requireScope` kiểm ở route. */
-export async function getDelivery(rawParams: unknown) {
+export async function getDelivery(user: AuthUser, rawParams: unknown) {
   const { id } = idParams.parse(rawParams)
   const row = await db.notificationDelivery.findUnique({ where: { id }, select: deliverySelect })
   if (!row) throw notFound()
-  return toView(row, true)
+  return (await toPeopleViews([row], user))[0]!
+}
+
+/** Không dựng được lời (thiếu dữ liệu, bản ghi không còn) thì null, web tự dùng câu chào ngắn. */
+async function zaloText(type: string, refId: string) {
+  try {
+    return (await templateFor(type)?.(refId))?.zalo ?? null
+  } catch (error) {
+    if (error instanceof MissingDataError) return null
+    throw error
+  }
 }
 
 /** TECH_ADMIN theo quyền INCIDENT: mã sự cố + lý do (422 nếu thiếu), ghi audit SECURITY, không trả người nhận. */
 export async function searchDeliveriesAsIncident(request: FastifyRequest, rawBody: unknown) {
   const { incidentId, reason, ...rest } = incidentSchema.extend(filterSchema.shape).parse(rawBody ?? {})
   const query = filterSchema.parse(rest)
-  const result = await listPage(filterWhere(query), query, false)
+  const result = await listPage(filterWhere(query), query)
   await audit(request, {
     action: AUDIT_ACTIONS.SYSTEM_INCIDENT_ACCESS, targetType: 'EMAIL_DELIVERY',
     category: AuditCategory.SECURITY, result: AuditResult.SUCCESS, incidentId, reason,
-    metadata: { status: query.status, type: query.type, total: result.total },
+    metadata: { status: query.status, group: query.group, type: query.type, from: query.from, to: query.to, total: result.total },
   })
   return result
 }
@@ -269,7 +355,7 @@ export async function retryDelivery(request: FastifyRequest, user: AuthUser, raw
       where: { id, status: 'FAILED' },
       data: { status: 'PENDING', attempts: 0, nextAttemptAt: new Date(), lockedAt: null, lastError: null },
     })
-    if (count === 0) throw conflict('Chỉ gửi lại được email ở trạng thái Gửi lỗi.')
+    if (count === 0) throw conflict('Bạn chỉ gửi lại được thư đang bị lỗi. Bạn tải lại trang để xem thư này đã gửi chưa nhé.')
     await audit(request, {
       action: AUDIT_ACTIONS.EMAIL_RESEND, targetType: 'EMAIL_DELIVERY', targetId: id,
       category: isBoard ? AuditCategory.BUSINESS : AuditCategory.SECURITY, result: AuditResult.SUCCESS,

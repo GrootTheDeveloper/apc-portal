@@ -28,7 +28,7 @@ export function PortalAnnouncementsListPage() {
   const query = new URLSearchParams()
   query.set('page', String(page))
   query.set('pageSize', String(PAGE_SIZE))
-  const announcements = useApi<Page<PortalAnnouncementItem>>(`/portal/announcements?${query}`)
+  const announcements = useApi<Page<PortalAnnouncementItem>>(`/portal/announcements?${query}`, undefined, { keepPrevious: true })
 
   const items = announcements.data?.items ?? []
   const total = announcements.data?.total ?? 0
@@ -37,41 +37,28 @@ export function PortalAnnouncementsListPage() {
 
   return (
     <main>
-      <Seo title="Thông báo nội bộ — APC Portal" robots="noindex, nofollow" path="/portal/announcements" />
+      <Seo title="Thông báo nội bộ" robots="noindex, nofollow" path="/portal/announcements" />
       <h1 className="portal-title">Thông báo nội bộ</h1>
       <AdminPanel>
         <AsyncState
           loading={announcements.loading}
           error={announcements.error}
+          refreshing={announcements.refreshing}
           empty={listEmpty}
-          emptyText={page > 1 && total > 0 ? 'Trang này không có thông báo.' : 'Chưa có thông báo nào.'}
+          emptyText={page > 1 && total > 0 ? 'Trang này không còn thông báo nào, bạn xem các trang trước nhé.' : 'CLB chưa có thông báo nào. Khi có, thông báo sẽ hiện ở đây.'}
           onRetry={announcements.reload}
         >
-          <div className="admin-scroll">
-            <table className="admin-table">
-              <thead>
-                <tr>
-                  <th>Thông báo</th>
-                  <th>Chuyên mục</th>
-                  <th>Ngày đăng</th>
-                </tr>
-              </thead>
-              <tbody>
-                {items.map((item) => (
-                  <tr key={item.id}>
-                    <td>
-                      <Link to={`/portal/announcements/${item.id}`}>{item.title}</Link>
-                      <div className="line-clamp-2 text-[14px] text-muted">{item.summary}</div>
-                    </td>
-                    <td>
-                      <span className="admin-badge">{item.category}</span>
-                    </td>
-                    <td className="whitespace-nowrap">{item.publishedAt ? formatDate(item.publishedAt) : '—'}</td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-          </div>
+          <ul className="divide-y divide-[var(--line)]">
+            {items.map((item) => (
+              <li key={item.id}>
+                <Link to={`/portal/announcements/${item.id}`} className="block px-4 py-3 text-ink no-underline hover:bg-soft hover:text-ink">
+                  <b className="block font-extrabold text-apc-blue [overflow-wrap:anywhere]">{item.title}</b>
+                  <span className="line-clamp-2">{item.summary}</span>
+                  <span className="block text-[14.5px] text-muted">{[item.category, item.publishedAt && formatDate(item.publishedAt)].filter(Boolean).join(', ')}</span>
+                </Link>
+              </li>
+            ))}
+          </ul>
           {total > PAGE_SIZE && (
             <div className="admin-body">
               <Pagination

@@ -8,7 +8,7 @@ Thực hiện FLOW-23, OPS-02 đến OPS-05, OPS-10, SEC-14. Mã nằm ở `ops/
 
 ## 1. Cách hoạt động
 
-`backup.sh` chạy lần lượt: `pg_dump` → chép tệp từ kho S3 → manifest (thời gian, phiên bản schema, SHA-256 từng tệp) → mã hóa bằng `age` → đẩy lên bucket sao lưu bằng `rclone` → **đọc lại từ bucket, so checksum** → xóa bản hết hạn → ghi `/status/last-success`.
+`backup.sh` chạy lần lượt: `pg_dump` → chép tệp từ kho S3 → manifest (thời gian, phiên bản schema, SHA-256 từng tệp) → mã hóa bằng `age` → đẩy lên bucket sao lưu bằng `rclone` → **đọc lại từ bucket, so checksum** → xóa bản hết hạn → ghi `/status/last-success`. Trang Hệ thống của Portal đọc tệp này qua volume `apc-backup-status` (gắn chỉ đọc vào API) để hiện lần sao lưu gần nhất.
 
 - Mỗi bản gồm `apc-<UTC>.tar.age` và `apc-<UTC>.sha256`. File `.sha256` chỉ được ghi sau khi đọc lại khớp, nên có `.sha256` nghĩa là bản đã xác minh.
 - Giữ mọi bản trong 30 ngày; bản muộn nhất của mỗi tháng giữ 12 tháng. Ngày tính theo UTC. Bản dở dang (không có `.sha256`) không được tính vào hai mức này và bị dọn sau 30 ngày.

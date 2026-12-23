@@ -1,7 +1,7 @@
-// Kiểu dữ liệu và nhãn cho C3 (quản trị bài viết), khớp apps/api/src/modules/content/admin-posts.service.ts:
-// `adminPostListSelect` cho danh sách, `adminPostDetailSelect` cho chi tiết/sửa, `changeStatusBody` cho đổi trạng thái.
+// Kiểu dữ liệu và nhãn của trang quản trị bài viết, khớp apps/api/src/modules/content/admin-posts.service.ts.
 
 import type { Role } from '../../../lib/auth.js'
+import type { Page } from '../../../lib/api.js'
 
 export type ContentStatus = 'DRAFT' | 'PUBLISHED' | 'ARCHIVED'
 export type ContentScope = 'PUBLIC' | 'INTERNAL'
@@ -10,189 +10,143 @@ export type ContentScope = 'PUBLIC' | 'INTERNAL'
 export type PostAudience = 'ALL' | 'DEPARTMENT' | 'ROLES'
 
 export const AUDIENCE_LABEL: Record<PostAudience, string> = {
-  ALL: 'Toàn CLB',
-  DEPARTMENT: 'Theo Ban',
-  ROLES: 'Theo Vai trò',
+  ALL: 'Cả CLB',
+  DEPARTMENT: 'Một ban',
+  ROLES: 'Theo vai trò',
 }
 
 /** Các vai trò chọn làm đối tượng nhận (C5); MEMBER nghĩa là mọi thành viên đã đăng nhập. */
 export const AUDIENCE_ROLES = ['MEMBER', 'DEPARTMENT_MANAGER', 'BOARD', 'TECH_ADMIN'] as const satisfies readonly Role[]
 
-/** Trạng thái theo PRD mục 9.2: DRAFT → PUBLISHED → DRAFT, và DRAFT/PUBLISHED → ARCHIVED. */
-export type PostAction = 'PUBLISH' | 'UNPUBLISH' | 'ARCHIVE'
+export type PostView = 'all' | 'published' | 'draft' | 'review' | 'archived'
 
 export type AdminPostRow = {
   id: string
   title: string
   slug: string
-  summary: string
-  /** fileId của tệp đã tải lên (xem `fileSrc` bên dưới), không phải URL đầy đủ. */
+  /** mã tệp ảnh, xem `fileSrc` */
   thumbnailUrl: string | null
   category: string
   scope: ContentScope
   status: ContentStatus
-  /** Ban sở hữu bài; `null` là bài toàn CLB do BOARD tạo, chỉ BOARD thấy được. */
-  departmentId: string | null
-  /** Đối tượng nhận (C5); `null` khi bài Công khai. */
-  audience: PostAudience | null
-  /** Ban nhận thông báo khi audience = DEPARTMENT; null khi chọn khác. */
-  audienceDepartmentId: string | null
-  /** Vai trò nhận thông báo khi audience = ROLES; rỗng khi chọn khác. */
-  audienceRoles: Role[]
-  authorId: string
+  authorName: string
+  submittedAt: string | null
   publishedAt: string | null
-  createdAt: string
+  archivedAt: string | null
   updatedAt: string
+  pinned: boolean
+  /** bài đã đăng còn chỗ sửa chưa đưa lên web */
+  hasEdits: boolean
+  /** người đang xem tự đăng, cất, khôi phục được bài này */
+  canPublish: boolean
 }
 
-export type AdminPostDetail = AdminPostRow & {
-  content: string
-  metaTitle: string | null
-  metaDescription: string | null
-  publishedById: string | null
-}
+export type AdminPostPage = Page<AdminPostRow> & { counts: Record<PostView, number> }
 
-export const STATUS_LABEL: Record<ContentStatus, string> = {
-  DRAFT: 'Bản nháp',
-  PUBLISHED: 'Đã công bố',
-  ARCHIVED: 'Lưu trữ',
-}
-
-export const SCOPE_LABEL: Record<ContentScope, string> = {
-  PUBLIC: 'Công khai',
-  INTERNAL: 'Nội bộ',
-}
-
-export const ACTION_LABEL: Record<PostAction, string> = {
-  PUBLISH: 'Công bố',
-  UNPUBLISH: 'Gỡ để sửa',
-  ARCHIVE: 'Lưu trữ',
-}
-
-// Class literal đầy đủ để Tailwind JIT nhận diện (AGENTS.md): không nối chuỗi động từ biến trạng thái.
-const STATUS_CLASS: Record<ContentStatus, string> = {
-  DRAFT: 'admin-badge-gold',
-  PUBLISHED: 'admin-badge-blue',
-  ARCHIVED: '',
-}
-
-const SCOPE_CLASS: Record<ContentScope, string> = {
-  PUBLIC: '',
-  INTERNAL: '',
-}
-
-const BADGE_CLASS = 'admin-badge'
-
-export const statusBadgeClass = (status: ContentStatus) => `${BADGE_CLASS} ${STATUS_CLASS[status]}`
-export const scopeBadgeClass = (scope: ContentScope) => `${BADGE_CLASS} ${SCOPE_CLASS[scope]}`
-
-/**
- * Ảnh bài viết: `thumbnailUrl` lưu id tệp trả về từ `POST /portal/files` (D2). Ảnh `CONTENT_IMAGE` do quản lý
- * ban hoặc BOARD tải lên có visibility PUBLIC, nên hiện qua `/public/files/:id` — đi qua tiền tố `/api` như
- * `api(...)` trong src/lib/api.ts.
- */
-export const fileSrc = (fileId: string | null) => (fileId ? `/api/public/files/${fileId}` : null)
-
-/** Tên ban cho bài viết; bài không thuộc ban nào (BOARD tạo) là bài toàn CLB. */
-export const departmentLabel = (departments: { id: string; name: string }[], departmentId: string | null) =>
-  departmentId === null ? 'Toàn CLB' : (departments.find((department) => department.id === departmentId)?.name ?? 'Ban đã ngừng hoạt động')
-
-// Form và body gửi lên API tách khỏi PostForm.tsx để file đó chỉ export component (fast-refresh của oxlint).
-
-export type PostFormValues = {
+/** Phần người viết sửa được. */
+export type PostValues = {
   title: string
   summary: string
   content: string
   category: string
   scope: ContentScope
-  /** fileId ảnh bìa trả về từ `POST /portal/files`; `null` là không có ảnh. */
   thumbnailUrl: string | null
-  metaTitle: string
-  metaDescription: string
-  /** Đối tượng nhận (C5): chỉ dùng khi scope = INTERNAL; bài Công khai giữ giá trị mặc định. */
-  audience: PostAudience
+  metaTitle: string | null
+  metaDescription: string | null
+  audience: PostAudience | null
   audienceDepartmentId: string | null
   audienceRoles: Role[]
+  eventId: string | null
+  pinned: boolean
+  toFeed: boolean
 }
 
-/** Giá trị khởi tạo của form: từ bài đang sửa, hoặc rỗng cho bài mới. */
-export function initialPostValues(post?: AdminPostDetail | null): PostFormValues {
+export type PostEvent = { id: string; title: string; startAt: string }
+
+export type AdminPostDetail = PostValues & {
+  id: string
+  slug: string
+  status: ContentStatus
+  departmentName: string | null
+  authorName: string
+  submittedAt: string | null
+  publishedAt: string | null
+  archivedAt: string | null
+  updatedAt: string
+  readMinutes: number
+  event: (PostEvent & { slug: string }) | null
+  /** bản khách đang đọc; chỉ có khi bài đã đăng */
+  live: PostValues | null
+  canPublish: boolean
+  canEdit: boolean
+}
+
+/** Khớp RESTORE_DAYS của API. */
+const RESTORE_DAYS = 30
+/** Số ngày còn khôi phục được một bài đã cất, 0 là hết hạn. */
+export const restoreDaysLeft = (archivedAt: string | null, now = new Date()) =>
+  archivedAt === null ? 0 : Math.max(0, Math.ceil(RESTORE_DAYS - (now.getTime() - new Date(archivedAt).getTime()) / 86_400_000))
+
+/** Địa chỉ ảnh bài viết: `thumbnailUrl` lưu mã tệp trả về từ `POST /portal/files`, không phải URL đầy đủ. */
+export const fileSrc = (fileId: string | null) => (fileId ? `/api/public/files/${fileId}` : null)
+
+/** Tên ban cho dự án; không thuộc ban nào (BOARD tạo) là của toàn CLB. */
+export const departmentLabel = (departments: { id: string; name: string }[], departmentId: string | null) =>
+  departmentId === null ? 'Toàn CLB' : (departments.find((department) => department.id === departmentId)?.name ?? 'Ban đã ngừng hoạt động')
+
+/** Giá trị ban đầu của trang soạn: từ bài đang sửa, hoặc bài mới. */
+export function initialPostValues(post?: AdminPostDetail): PostValues {
   return {
     title: post?.title ?? '',
     summary: post?.summary ?? '',
     content: post?.content ?? '',
-    category: post?.category ?? '',
+    category: post?.category ?? 'Tin CLB',
     scope: post?.scope ?? 'PUBLIC',
     thumbnailUrl: post?.thumbnailUrl ?? null,
-    metaTitle: post?.metaTitle ?? '',
-    metaDescription: post?.metaDescription ?? '',
-    audience: post?.audience ?? 'ALL',
+    metaTitle: post?.metaTitle ?? null,
+    metaDescription: post?.metaDescription ?? null,
+    audience: post?.audience ?? null,
     audienceDepartmentId: post?.audienceDepartmentId ?? null,
     audienceRoles: post?.audienceRoles ?? [],
+    eventId: post?.eventId ?? null,
+    pinned: post?.pinned ?? false,
+    toFeed: post?.toFeed ?? true,
   }
 }
 
-/** Body `POST /admin/content/posts` — trường optional để trống thì bỏ hẳn (schema là `.optional()`, gửi null sẽ 422). */
-export function createPayload(values: PostFormValues) {
-  const metaTitle = values.metaTitle.trim()
-  const metaDescription = values.metaDescription.trim()
+/** Phần gửi lên API. Bài công khai không gửi đối tượng nhận, API tự bỏ trống. */
+export function postPayload({ audience, audienceDepartmentId, audienceRoles, ...values }: PostValues) {
   return {
-    title: values.title.trim(),
-    summary: values.summary.trim(),
-    content: values.content,
-    category: values.category,
-    scope: values.scope,
-    // C5: audience chỉ gửi kèm bài Nội bộ; bài Công khai server tự chuẩn hóa về null/rỗng.
-    ...(values.scope === 'INTERNAL'
-      ? {
-          audience: values.audience,
-          audienceDepartmentId: values.audienceDepartmentId,
-          audienceRoles: values.audienceRoles,
-        }
-      : {}),
-    ...(values.thumbnailUrl ? { thumbnailUrl: values.thumbnailUrl } : {}),
-    ...(metaTitle ? { metaTitle } : {}),
-    ...(metaDescription ? { metaDescription } : {}),
+    ...values,
+    metaTitle: values.metaTitle?.trim() || null,
+    metaDescription: values.metaDescription?.trim() || null,
+    ...(values.scope === 'INTERNAL' ? { ...(audience ? { audience } : {}), audienceDepartmentId, audienceRoles } : {}),
   }
 }
 
-/**
- * Body `PATCH /admin/content/posts/:id` — `updatedAt` của lần đọc gần nhất để server kiểm tra xung đột (OCC).
- * Trường optional để trống gửi `null` (schema là `.nullable()`) để xóa ảnh và xóa thẻ SEO.
- */
-export function updatePayload(values: PostFormValues, updatedAt: string) {
-  return {
-    title: values.title.trim(),
-    summary: values.summary.trim(),
-    content: values.content,
-    category: values.category,
-    scope: values.scope,
-    // C5: audience chỉ gửi kèm bài Nội bộ; đổi Nội bộ → Công khai thì bỏ hẳn, server tự chuẩn hóa.
-    ...(values.scope === 'INTERNAL'
-      ? {
-          audience: values.audience,
-          audienceDepartmentId: values.audienceDepartmentId,
-          audienceRoles: values.audienceRoles,
-        }
-      : {}),
-    thumbnailUrl: values.thumbnailUrl,
-    metaTitle: values.metaTitle.trim() || null,
-    metaDescription: values.metaDescription.trim() || null,
-    updatedAt,
-  }
+/** Đối tượng nhận chưa chọn xong thì API không lưu; câu này hiện ngay ở ô đó. */
+export function audienceError(values: PostValues): { field: 'audienceDepartmentId' | 'audienceRoles'; message: string } | null {
+  if (values.scope !== 'INTERNAL') return null
+  if (values.audience === 'DEPARTMENT' && !values.audienceDepartmentId) return { field: 'audienceDepartmentId', message: 'Bạn chọn ban nhận thông báo nhé.' }
+  if (values.audience === 'ROLES' && values.audienceRoles.length === 0) return { field: 'audienceRoles', message: 'Bạn chọn ít nhất một nhóm nhận thông báo nhé.' }
+  return null
 }
 
-/**
- * Kiểm tra đối tượng nhận ngay ở client để người dùng sửa trước khi gửi, không phải đợi server 422.
- * Nội dung lỗi khớp `normalizeAudience` bên backend (admin-posts.service.ts).
- */
-export function audienceErrors(values: PostFormValues): Record<string, string[]> {
-  if (values.scope !== 'INTERNAL') return {}
-  if (values.audience === 'DEPARTMENT' && !values.audienceDepartmentId) {
-    return { audienceDepartmentId: ['Chọn ban nhận thông báo.'] }
-  }
-  if (values.audience === 'ROLES' && values.audienceRoles.length === 0) {
-    return { audienceRoles: ['Chọn ít nhất một vai trò nhận thông báo.'] }
-  }
-  return {}
+const CHANGE_LABELS: [string, (keyof PostValues)[]][] = [
+  ['Tiêu đề', ['title']],
+  ['Nội dung', ['content']],
+  ['Câu mở đầu', ['summary']],
+  ['Ảnh bìa', ['thumbnailUrl']],
+  ['Mục', ['category']],
+  ['Buổi mà bài kể về', ['eventId']],
+  ['Ghim đầu trang tin', ['pinned']],
+  ['Thẻ trên Bảng tin', ['toFeed']],
+  ['Người nhận', ['audience', 'audienceDepartmentId', 'audienceRoles']],
+  ['Tên và mô tả trên Google', ['metaTitle', 'metaDescription']],
+]
+
+/** Những chỗ khác với bản khách đang đọc, để liệt kê trong hộp hỏi lại. */
+export function postChanges(values: PostValues, live: PostValues): { title: string }[] {
+  const plain = (value: unknown) => JSON.stringify(typeof value === 'string' ? value.trim() || null : (value ?? null))
+  return CHANGE_LABELS.filter(([, keys]) => keys.some((key) => plain(values[key]) !== plain(live[key]))).map(([title]) => ({ title }))
 }

@@ -1,11 +1,11 @@
 #!/usr/bin/env bash
 # Kiểm chứng compose.prod.yaml, ops/deploy.sh và cấu hình Nginx trên máy có Docker (local hoặc CI), không cần VPS.
 # Nginx chạy trong container dùng network của host nên đi đúng đường như Nginx cài trên VPS; chứng chỉ tự ký.
-#   ops/smoke.sh <api image:tag> <web image:tag>
+#   ops/smoke.sh <api image:tag> <web image:tag> <media image:tag>
 # ClamAV không bật ở đây (tải mẫu virus và ~1,5 GB RAM). Tự dọn container, volume, network khi xong.
 set -euo pipefail
 export MSYS_NO_PATHCONV=1
-api=$1; web=$2
+api=$1; web=$2; media=$3
 root=$(cd "$(dirname "$0")/.." && pwd)
 work=$(mktemp -d)
 project=apc-o4-smoke
@@ -17,7 +17,7 @@ cleanup() {
   [ "${KEEP:-}" = 1 ] && { echo "Giữ lại: $work"; return; }
   docker rm -f "$project-nginx" > /dev/null 2>&1 || true
   (cd "$work/base" && IMAGE_TAG=$tag $compose_cmd -f compose.prod.yaml down -v --remove-orphans > /dev/null 2>&1) || true
-  docker rmi "$project-api:smoke-1" "$project-api:smoke-2" "$project-api:smoke-bad" "$project-web:smoke-1" "$project-web:smoke-2" "$project-web:smoke-bad" > /dev/null 2>&1 || true
+  docker rmi "$project-api:smoke-1" "$project-api:smoke-2" "$project-api:smoke-bad" "$project-web:smoke-1" "$project-web:smoke-2" "$project-web:smoke-bad" "$project-media:smoke-1" "$project-media:smoke-2" > /dev/null 2>&1 || true
   rm -rf "$work"
 }
 docker compose version > /dev/null 2>&1 && compose_cmd="docker compose" || compose_cmd=docker-compose
@@ -34,12 +34,14 @@ if [ -f "$root/apps/web/public/maintenance.html" ]; then cp "$root/apps/web/publ
 else echo '<!doctype html><title>Bảo trì</title><h1>Đang bảo trì</h1>' > "$work/base/maintenance.html"; fi
 sed -e "s/^COMPOSE_PROJECT_NAME=.*/COMPOSE_PROJECT_NAME=$project/" \
   -e "s/^API_IMAGE=.*/API_IMAGE=$project-api/" -e "s/^WEB_IMAGE=.*/WEB_IMAGE=$project-web/" \
+  -e "s/^MEDIA_IMAGE=.*/MEDIA_IMAGE=$project-media/" \
   -e 's/^WEB_PORT=.*/WEB_PORT=18180/' -e 's/^API_PORT=.*/API_PORT=13100/' -e 's/172\.30\.10\./172.30.99./g' \
   -e 's|^WEB_URL=.*|WEB_URL=https://portal.test|' -e 's/^POSTGRES_PASSWORD=.*/POSTGRES_PASSWORD=smoke_only/' \
-  -e "s/^TOTP_ENCRYPTION_KEY=.*/TOTP_ENCRYPTION_KEY=$(printf 'ab%.0s' $(seq 32))/" "$root/ops/env.example" > "$work/base/.env"
+  -e 's/^S3_\(ACCESS\|SECRET\)_KEY=.*/S3_\1_KEY=smoke_only/' -e 's/^S3_BUCKET=.*/S3_BUCKET=smoke/' -e "s/^TOTP_ENCRYPTION_KEY=.*/TOTP_ENCRYPTION_KEY=$(printf 'ab%.0s' $(seq 32))/" "$root/ops/env.example" > "$work/base/.env"
+printf 'BACKUP_STATUS_VOLUME=%s\n' "$project-backup-status" >> "$work/base/.env"
 printf 'LOG_DRIVER=%s\nALLOW_SEED=true\nSEED_PASSWORD=smoke_seed_only\nSEED_TOTP_SECRET=JBSWY3DPEHPK3PXPJBSWY3DPEHPK3PXP\n' \
   "${LOG_DRIVER:-json-file}" >> "$work/base/.env"
-for t in smoke-1 smoke-2; do docker tag "$api" "$project-api:$t"; docker tag "$web" "$project-web:$t"; done
+for t in smoke-1 smoke-2; do docker tag "$api" "$project-api:$t"; docker tag "$web" "$project-web:$t"; docker tag "$media" "$project-media:$t"; done
 # Bản hỏng: container API thoát ngay khi khởi động.
 printf 'FROM %s\nCMD ["node","-e","process.exit(1)"]\n' "$api" | docker build -q -t "$project-api:smoke-bad" - > /dev/null
 docker tag "$web" "$project-web:smoke-bad"
@@ -63,6 +65,9 @@ echo "== Cô lập"
 [ -z "$(docker port "$project-postgres-1")" ] && ok "PostgreSQL không mở cổng" || fail "PostgreSQL mở cổng"
 [ "$(docker port "$project-api-1" | grep -vc '127.0.0.1')" = 0 ] && ok "API chỉ nghe 127.0.0.1" || fail "API mở cổng ra ngoài"
 grep -A22 '^  clamav:' "$root/compose.prod.yaml" | grep -q 'ports:' && fail "ClamAV mở cổng" || ok "ClamAV không khai báo cổng"
+[ -z "$(docker port "$project-media-1")" ] && ok "dịch vụ ảnh không mở cổng" || fail "dịch vụ ảnh mở cổng"
+media_status=$(docker exec "$project-api-1" wget -qO- http://media:8080/health || true)
+has "$media_status" '"status":"ok"' "API gọi được dịch vụ ảnh"
 
 echo "== Nginx"
 (cd "$work/certs/live/portal.test" && openssl req -x509 -newkey rsa:2048 -nodes -days 2 -subj /CN=portal.test \
@@ -83,7 +88,7 @@ home=$(req -i https://portal.test/news)
 has "$home" '^HTTP/2 200' "trang con trả index.html"
 check_headers() {
   for h in 'strict-transport-security: max-age=' 'content-security-policy: .*frame-ancestors' 'x-content-type-options: nosniff' \
-    'x-frame-options: deny' 'referrer-policy: ' 'x-request-id: [0-9a-f]{32}'; do has "$1" "^$h" "$2 có ${h%%:*}"; done
+    'x-frame-options: sameorigin' 'referrer-policy: ' 'x-request-id: [0-9a-f]{32}'; do has "$1" "^$h" "$2 có ${h%%:*}"; done
 }
 check_headers "$home" "web"
 health=$(req -i https://portal.test/api/health)

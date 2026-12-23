@@ -55,22 +55,66 @@ describe('GET /public/about', () => {
   it('trả thông tin CLB và ban ACTIVE, chỉ các trường công khai (không termEndsAt, không thông tin cá nhân)', async () => {
     const res = await app.inject({ method: 'GET', url: '/public/about' })
     expect(res.statusCode).toBe(200)
+    expect(res.headers['x-ratelimit-limit']).toBeDefined()
 
     const body = res.json()
     expect(Object.keys(body).sort()).toEqual(
-      ['contactEmail', 'departments', 'description', 'fanpage', 'mission', 'name', 'officialLinks'].sort(),
+      [
+        'contactEmail',
+        'departments',
+        'description',
+        'fanpage',
+        'foundedYear',
+        'memberCount',
+        'mission',
+        'name',
+        'office',
+        'officialLinks',
+        'privacyContacts',
+      ].sort(),
     )
     const dept = body.departments.find((d: { id: string }) => d.id === activeDeptId)
     // Ban chỉ có đầu mối liên hệ chung, không có trường thành viên (BR-20)
     expect(dept).toEqual({
       id: activeDeptId,
       name: 'Ban Test Active',
+      code: `test-active-${run}`,
       description: '',
+      fitFor: '',
+      memberCount: 0,
       contact: 'Email ban: test@example.com',
       order: 99,
     })
     const orders = body.departments.map((d: { order: number }) => d.order)
     expect(orders).toEqual([...orders].sort((a, b) => a - b))
+  })
+
+  it('đếm người đang hoạt động của từng ban, không tính người đã nghỉ, rời CLB hay tài khoản đã ngừng', async () => {
+    const users = await Promise.all(
+      (['ACTIVE', 'ACTIVE', 'PAUSED', 'LEFT', 'ALUMNI', 'ACTIVE'] as const).map((memberStatus, index) =>
+        db.user.create({
+          data: {
+            username: `gt-${index}-${run}`,
+            email: `gt-${index}-${run}@test.local`,
+            passwordHash: 'khong-dung',
+            fullName: `Người ${index} ${run}`,
+            departmentId: activeDeptId,
+            memberStatus,
+            status: index === 5 ? 'INACTIVE' : 'ACTIVE',
+          },
+        }),
+      ),
+    )
+    try {
+      const res = await app.inject({ method: 'GET', url: '/public/about' })
+      const dept = res.json().departments.find((d: { id: string }) => d.id === activeDeptId)
+      expect(dept.memberCount).toBe(2)
+      expect(res.json().memberCount).toBeGreaterThanOrEqual(2)
+      expect(res.body).not.toContain(run + '@test.local')
+      expect(res.body).not.toContain(`Người 0 ${run}`)
+    } finally {
+      await db.user.deleteMany({ where: { id: { in: users.map((user) => user.id) } } })
+    }
   })
 
   it('ban ARCHIVED bị loại khỏi danh sách departments', async () => {

@@ -1,323 +1,273 @@
-import { useState, type ReactNode } from 'react'
+import { type ReactNode, useEffect, useState } from 'react'
 import { Link, useParams } from 'react-router-dom'
 
-import { AdminPanel } from '../../../../components/AdminPanel'
 import { AsyncState } from '../../../../components/AsyncState'
 import { Button } from '../../../../components/Button'
-import { ConfirmDialog } from '../../../../components/ConfirmDialog'
-import { StatusScreen } from '../../../../components/StatusScreen'
 import { buttonClass } from '../../../../components/buttonClass'
-import { api, ApiError } from '../../../../lib/api'
-import { EVENT_STATUS_STYLES, eventPhoto, type EventCardStatus } from '../../../../lib/eventVisual'
-import { formatDate, formatDateTime, formatTime, vnParts } from '../../../../lib/format'
+import { ConfirmDialog } from '../../../../components/ConfirmDialog'
+import { Icon } from '../../../../components/Icon'
+import { MascotState } from '../../../../components/MascotState'
+import { PageTitle } from '../../../../components/Seo'
+import { StickyAction } from '../../../../components/StickyAction'
+import { WithSite } from '../../../../components/WithSite'
 import { useApi } from '../../../../hooks/useApi'
-import {
-  memberCancellationOpen,
-  memberRegistrationState,
-  type MemberCancellationResult,
-  type MemberRegistrationResult,
-  type PortalEventDetail,
-} from '../types'
+import { DOWNLOAD } from '../../../../hooks/usePrint'
+import { useToast } from '../../../../hooks/useToast'
+import { api, ApiError } from '../../../../lib/api'
+import { safeHttpUrl } from '../../../../lib/content'
+import { downloadIcs } from '../../../../lib/ics'
+import { hasPage, PORTAL_MENU } from '../../../../lib/menu'
+import { EventCover } from '../EventCover'
+import type { PortalEventDetail } from '../types'
+import { CheckInBox } from './CheckInBox'
+import { About, Album, Chips, Documents, EventBanner, Facts } from './EventInfo'
+import { MyPart } from './MyPart'
+import { nextMoment, type SessionView, sessionView } from './session'
+import { ContestCard } from './ContestCard'
+import { CancelButton, CancelledCard, CertificateBox, FreeCard, MeetingCard, PeopleCard, PresentCard, SeatsCard, SurveyBox, TicketCard } from './StatusCards'
 
-/** URL do người dùng nhập chỉ nhận http/https (Sitemap §7.2). */
-const safeHttpUrl = (value: string | null): string | null => (value && /^https?:\/\//.test(value) ? value : null)
+const DAY = 86_400_000
 
-const AUDIENCE_LABELS: Record<PortalEventDetail['audience'], string> = {
-  PUBLIC: 'Công khai',
-  CLUB: 'Toàn CLB',
-  DEPARTMENT: 'Nội bộ ban',
-}
-
-type RegistrationDelta = {
-  /** Độ lệch số người đã đăng ký so với dữ liệu server tải lần đầu (đăng ký +1, hủy −1). */
-  registeredCountDelta: number
-  myRegistration: NonNullable<PortalEventDetail['myRegistration']>
-}
-
-/** PAGE-MEM-05 — chi tiết và đăng ký sự kiện trong portal (E5, FLOW-14 luồng 1). */
+/** PAGE-MEM-05: trang sự kiện chính là vé. Trạng thái và nút chính do `sessionView` chọn. */
 export function PortalEventDetailPage() {
   const { id } = useParams()
-  if (!id) {
-    return (
-      <StatusScreen
-        compact
-        code="404"
-        title="Không tìm thấy sự kiện"
-        text="Sự kiện không tồn tại hoặc không thuộc phạm vi bạn được xem."
-        action={
-          <Link className={buttonClass('outline')} to="/portal/events">
-            Về danh sách sự kiện
-          </Link>
-        }
-      />
-    )
-  }
-  // key theo id: mở sự kiện khác là dựng lại từ đầu, trạng thái đăng ký tạm không dính sang sự kiện mới.
-  return <PortalEventDetail key={id} eventId={id} />
+  // key theo id: mở sự kiện khác là dựng lại từ đầu, dải "Giữ chỗ thành công" không dính sang sự kiện mới.
+  return <EventPage key={id} eventId={id!} />
 }
 
-function PortalEventDetail({ eventId }: { eventId: string }) {
-  const query = useApi<PortalEventDetail>(`/portal/events/${eventId}`)
-  // Kết quả đăng ký/hủy cập nhật thẳng từ phản hồi của API (như trang tra cứu), không phải tải lại trang;
-  // server vẫn là nguồn sự thật — query.reload() (nút Tải lại của hộp 409) lấy dữ liệu mới về.
-  const [delta, setDelta] = useState<RegistrationDelta | null>(null)
-  const [pending, setPending] = useState(false)
-  const [notice, setNotice] = useState<{ kind: 'success' | 'error'; text: string } | null>(null)
+function EventPage({ eventId }: { eventId: string }) {
+  const { data: event, loading, refreshing, error, reload } = useApi<PortalEventDetail>(`/portal/events/${eventId}`)
+  // Đổi số này là đọc lại giờ và tải lại dữ liệu cùng lúc.
+  const [now, setNow] = useState(() => new Date())
+  const refresh = () => {
+    setNow(new Date())
+    reload()
+  }
+
+  // Tới giờ mở link, giờ bắt đầu, giờ kết thúc thì trang tự đổi, không bắt người xem tải lại. Mốc xa hơn một ngày thì khỏi hẹn.
+  useEffect(() => {
+    const next = event && nextMoment(event, now)
+    const wait = next ? next.getTime() - Date.now() : Infinity
+    if (wait > DAY) return
+    const timer = setTimeout(refresh, Math.max(0, wait) + 1000)
+    return () => clearTimeout(timer)
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- `refresh` là hàm mới ở mỗi lần vẽ
+  }, [event, now])
+
+  const view = event && sessionView(event, now)
+  return (
+    <main>
+      <Link to={view?.state === 'past' ? '/portal/events?tab=past' : '/portal/events'} className="mb-1 inline-flex min-h-11 items-center gap-1.5 font-extrabold text-apc-blue hover:underline">
+        <Icon name="arrow_back" className="text-[20px]" />
+        Sự kiện
+      </Link>
+      {error?.status === 404 ? (
+        <>
+          <PageTitle title="Không tìm thấy buổi này" />
+          <MascotState
+            kind="search"
+            title="Không tìm thấy buổi này"
+            text="Buổi này có thể đã được gỡ, hoặc dành riêng cho một ban khác."
+            action={
+              <Link className={buttonClass('outline')} to="/portal/events">
+                Xem buổi khác
+              </Link>
+            }
+          />
+        </>
+      ) : (
+        <AsyncState loading={loading} skeleton="record" error={error} empty={false} onRetry={refresh}>
+          {event && view && <EventView event={event} view={view} now={now} refreshing={refreshing} reload={refresh} />}
+        </AsyncState>
+      )}
+    </main>
+  )
+}
+
+const MAIN = '!min-h-[52px] w-full !rounded-xl !text-[17px] !shadow-[0_4px_0_#9A2A16]'
+
+type ViewProps = { event: PortalEventDetail; view: SessionView; now: Date; refreshing: boolean; reload: () => void }
+
+function EventView({ event, view, now, refreshing, reload }: ViewProps) {
+  const toast = useToast()
+  const [justRegistered, setJustRegistered] = useState(false)
+  const [codeOpen, setCodeOpen] = useState(false)
   const [confirming, setConfirming] = useState(false)
+  const [pending, setPending] = useState(false)
+  const [problem, setProblem] = useState('')
 
-  const data = query.data
-  const detail: PortalEventDetail | null = data
-    ? {
-        ...data,
-        registeredCount: data.registeredCount + (delta?.registeredCountDelta ?? 0),
-        myRegistration: delta?.myRegistration ?? data.myRegistration,
-      }
-    : null
+  const { state, meeting } = view
+  const past = state === 'past'
+  const stopped = state === 'cancelled' || state === 'postponed'
+  const hasTicket = state === 'registered' || (state === 'postponed' && event.myRegistration?.status === 'REGISTERED')
+  const certificateTo = event.certificateId && hasPage(PORTAL_MENU, '/portal/certificates/:id') ? `/portal/certificates/${event.certificateId}` : null
+  const meetingUrl = safeHttpUrl(event.onlineUrl)
 
-  if (query.error?.status === 404) {
-    return (
-      <StatusScreen
-        compact
-        code="404"
-        title="Không tìm thấy sự kiện"
-        text="Sự kiện không tồn tại hoặc không thuộc phạm vi bạn được xem."
-        action={
-          <Link className={buttonClass('outline')} to="/portal/events">
-            Về danh sách sự kiện
-          </Link>
-        }
-      />
-    )
-  }
-  if (query.loading) {
-    return (
-      <AsyncState loading empty={false}>
-        {null}
-      </AsyncState>
-    )
-  }
-  if (query.error || !detail) {
-    return (
-      <AsyncState loading={false} error={query.error} empty={false} onRetry={query.reload}>
-        {null}
-      </AsyncState>
-    )
-  }
-
-  const statusStyle = EVENT_STATUS_STYLES[detail.status as EventCardStatus]
-  const registration = memberRegistrationState(detail)
-  const registered = detail.myRegistration?.status === 'REGISTERED'
-  const cancelled = detail.myRegistration?.status === 'CANCELLED'
-  const canCancel = registered && memberCancellationOpen(detail)
-  const start = vnParts(detail.startAt)
-  const end = vnParts(detail.endAt)
-  const sameDay = start.year === end.year && start.month === end.month && start.day === end.day
-  const timeText = sameDay
-    ? `${formatDateTime(detail.startAt)} – ${formatTime(detail.endAt)}`
-    : `${formatDateTime(detail.startAt)} – ${formatDateTime(detail.endAt)}`
-  const onlineUrl = safeHttpUrl(detail.onlineUrl)
-  const seatsLeft = detail.capacity === null ? null : Math.max(0, detail.capacity - detail.registeredCount)
-
-  async function handleRegister() {
+  async function register() {
     setPending(true)
-    setNotice(null)
+    setProblem('')
     try {
-      const result = await api<MemberRegistrationResult>(`/portal/events/${eventId}/registrations`, { method: 'POST' })
-      setDelta((current) => ({
-        registeredCountDelta: (current?.registeredCountDelta ?? 0) + (result.alreadyRegistered ? 0 : 1),
-        myRegistration: { status: 'REGISTERED', registeredAt: result.registeredAt, cancelledAt: null },
-      }))
-      setNotice({
-        kind: 'success',
-        text: result.alreadyRegistered
-          ? 'Bạn đã đăng ký sự kiện này từ trước.'
-          : 'Đã đăng ký thành công. Email xác nhận đã được gửi tới địa chỉ email trong hồ sơ của bạn.',
-      })
-    } catch (error) {
-      setNotice({ kind: 'error', text: error instanceof ApiError ? error.message : 'Đã có lỗi xảy ra. Vui lòng thử lại.' })
+      await api(`/portal/events/${event.id}/registrations`, { method: 'POST' })
+      setJustRegistered(true)
+      reload()
+    } catch (caught) {
+      setProblem(caught instanceof ApiError ? caught.message : 'Tụi mình chưa giữ được chỗ. Bạn thử lại giúp nhé.')
+      // Vừa hết chỗ hay vừa hết hạn: lấy tình trạng mới để nút đổi theo.
+      if (caught instanceof ApiError && caught.status === 409) reload()
     } finally {
       setPending(false)
     }
   }
 
-  async function handleCancel() {
-    const result = await api<MemberCancellationResult>(`/portal/events/${eventId}/registrations/cancel`, { method: 'POST' })
-    setDelta((current) => ({
-      registeredCountDelta: (current?.registeredCountDelta ?? 0) - 1,
-      myRegistration: {
-        status: 'CANCELLED',
-        registeredAt: current?.myRegistration.registeredAt ?? result.cancelledAt,
-        cancelledAt: result.cancelledAt,
-      },
-    }))
-    setNotice({ kind: 'success', text: 'Đã hủy đăng ký. Email xác nhận hủy đã được gửi tới địa chỉ email trong hồ sơ của bạn.' })
+  async function cancel() {
+    await api(`/portal/events/${event.id}/registrations/cancel`, { method: 'POST' })
+    setJustRegistered(false)
+    reload()
+    toast('Đã hủy giữ chỗ, hẹn bạn buổi khác nhé')
   }
 
-  const metaRows: { label: string; content: ReactNode }[] = [
-    { label: 'Thời gian', content: timeText },
-    {
-      label: detail.location ? 'Địa điểm' : 'Hình thức',
-      content: detail.location
-        ? detail.location
-        : onlineUrl
-          ? (
-              <a href={onlineUrl} target="_blank" rel="noopener noreferrer" className="text-apc-blue underline">
-                Trực tuyến ↗<span className="sr-only"> (mở tab mới)</span>
-              </a>
-            )
-          : 'Trực tuyến',
-    },
-    { label: 'Ban tổ chức', content: detail.departmentName ?? 'CLB APC' },
-    { label: 'Đầu mối liên hệ', content: detail.contactPoint ?? 'CLB APC' },
-    {
-      label: 'Đối tượng',
-      content:
-        detail.audience === 'DEPARTMENT' && detail.departmentName
-          ? `Nội bộ ${detail.departmentName}`
-          : AUDIENCE_LABELS[detail.audience],
-    },
-    ...(detail.registrationOpensAt || detail.registrationClosesAt
-      ? [
-          {
-            label: 'Nhận đăng ký',
-            content: `${detail.registrationOpensAt ? formatDate(detail.registrationOpensAt) : '—'} → ${detail.registrationClosesAt ? formatDateTime(detail.registrationClosesAt) : '—'}`,
-          },
-        ]
-      : []),
-  ]
+  function addToCalendar() {
+    downloadIcs([{ ...event, location: event.location ?? (event.isOnline ? 'Online' : null), url: `${location.origin}/portal/events/${event.id}` }], `${event.slug}.ics`)
+    toast('Đã tải tệp lịch, bạn mở tệp để thêm vào lịch nhé')
+  }
+
+  const mains: Record<NonNullable<SessionView['main']>, ReactNode> = {
+    register: (
+      <Button type="button" className={MAIN} disabled={pending || refreshing} onClick={register}>
+        <Icon name="confirmation_number" />
+        {pending ? 'Đang giữ chỗ…' : 'Giữ chỗ'}
+      </Button>
+    ),
+    calendar: (
+      <Button type="button" className={MAIN} onClick={addToCalendar}>
+        <Icon name="event_available" />
+        Thêm vào lịch
+      </Button>
+    ),
+    'update-calendar': (
+      <Button type="button" className={MAIN} onClick={addToCalendar}>
+        <Icon name="edit_calendar" />
+        Cập nhật lịch trong máy
+      </Button>
+    ),
+    meeting: meetingUrl && (
+      <a href={meetingUrl} target="_blank" rel="noopener noreferrer" className={buttonClass('primary', MAIN)}>
+        <Icon name="videocam" />
+        Vào họp
+        <span className="sr-only">(mở tab mới)</span>
+      </a>
+    ),
+    certificate: certificateTo && (
+      <Link to={certificateTo} state={DOWNLOAD} className={buttonClass('primary', MAIN)}>
+        <Icon name="download" />
+        Tải giấy xác nhận
+      </Link>
+    ),
+    others: (
+      <Link to="/portal/events" className={buttonClass('primary', MAIN)}>
+        <Icon name="event" />
+        Xem buổi khác
+      </Link>
+    ),
+  }
+  const main = view.main && mains[view.main]
+  // Trên máy tính hai việc này đã có nút ngay trong khối của nó.
+  const mainInCard = view.main === 'meeting' || view.main === 'certificate'
 
   return (
-    <main>
-      <AdminPanel
-        filters={
-          <>
-            <h1 className="admin-title">{detail.title}</h1>
-            <span className="admin-badge self-center">{detail.eventType}</span>
-            {statusStyle && detail.status !== 'PUBLISHED' && (
-              <span className={`admin-badge self-center ${detail.status === 'CANCELLED' ? 'admin-badge-red' : ''}`}>{statusStyle.label}</span>
-            )}
-          </>
-        }
-      >
-        <div className="admin-body">
-          {detail.status === 'CANCELLED' && detail.cancelReason && (
-            <p role="alert" className="admin-note admin-note-red">
-              Sự kiện đã bị hủy: {detail.cancelReason}
-            </p>
-          )}
-          {notice && (
-            <p
-              role={notice.kind === 'success' ? 'status' : 'alert'}
-              className={`admin-note ${notice.kind === 'success' ? '' : 'admin-note-red'}`}
-            >
-              {notice.text}
-            </p>
-          )}
+    <>
+      <PageTitle title={event.title} />
+      <EventBanner event={event} view={view} justRegistered={justRegistered && event.state === 'registered'} />
+      <div className="grid grid-cols-[minmax(0,1fr)] gap-x-[30px] lg:grid-cols-[minmax(0,1fr)_380px] lg:grid-rows-[auto_1fr]">
+        <div className="min-w-0">
+          <EventCover
+            event={event}
+            compact
+            className={`h-[104px] rounded-2xl sm:h-[220px] lg:rounded-[20px] ${past ? '' : 'lg:h-[290px]'} ${state === 'cancelled' ? 'opacity-60 grayscale' : ''}`}
+          />
+          <Chips event={event} view={view} />
+          <h1 className="mb-1.5 mt-2.5 text-balance font-display text-[28px] font-extrabold leading-[1.05] [overflow-wrap:anywhere] lg:mb-3 lg:mt-1.5 lg:text-[46px]">{event.title}</h1>
+          <Facts event={event} view={view} now={now} />
+        </div>
 
-          {/* Trạng thái đăng ký và nút nằm trên cùng để thấy ngay khi mở modal. */}
-          <div aria-live="polite" className="mb-3 flex flex-wrap items-center justify-between gap-x-4 gap-y-2 rounded-md bg-soft px-3 py-2">
-            <div className="min-w-0">
-              <p>
-                Đã đăng ký: <b>{detail.registeredCount}</b>
-                {detail.capacity !== null && (
-                  <>
-                    {' / '}
-                    {detail.capacity} chỗ{seatsLeft === 0 ? '' : ` (còn ${seatsLeft})`}
-                  </>
-                )}
-              </p>
-              {registered ? (
-                <>
-                  <p className="font-bold">
-                    Bạn đã đăng ký sự kiện này
-                    {detail.myRegistration?.registeredAt ? ` từ ${formatDateTime(detail.myRegistration.registeredAt)}` : ''}.
-                  </p>
-                  {!canCancel && (
-                    <p className="text-muted">
-                      Đã hết thời hạn hủy đăng ký cho sự kiện này. Vui lòng liên hệ đầu mối liên hệ nếu cần hỗ trợ.
-                    </p>
-                  )}
-                </>
-              ) : cancelled ? (
-                <p className="font-bold">
-                  Bạn đã hủy đăng ký
-                  {detail.myRegistration?.cancelledAt ? ` từ ${formatDateTime(detail.myRegistration.cancelledAt)}` : ''}.
-                </p>
-              ) : registration === null ? (
-                <p className="font-bold">
-                  {detail.status === 'CANCELLED' ? 'Sự kiện đã hủy, không nhận đăng ký.' : 'Sự kiện đã kết thúc, không nhận đăng ký.'}
-                </p>
-              ) : registration === 'not_open' ? (
-                <p className="font-bold">Đăng ký mở vào {formatDateTime(detail.registrationOpensAt ?? detail.startAt)}.</p>
-              ) : registration === 'closed' ? (
-                <p className="font-bold">
-                  Đã hết hạn đăng ký{detail.registrationClosesAt ? ` từ ${formatDateTime(detail.registrationClosesAt)}` : ''}.
-                </p>
-              ) : (
-                seatsLeft === 0 && <p className="font-bold">Sự kiện đã hết chỗ.</p>
-              )}
+        <div className="mt-2.5 grid grid-cols-[minmax(0,1fr)] content-start gap-2.5 lg:col-start-2 lg:row-span-2 lg:row-start-1 lg:mt-0 lg:gap-3.5">
+          {state === 'cancelled' && <CancelledCard event={event} />}
+          {meeting && <MeetingCard event={event} onEnterCode={event.canCheckIn && !codeOpen ? () => setCodeOpen(true) : undefined} />}
+          {event.canCheckIn && (
+            <div className={meeting === 'open' && !codeOpen ? 'lg:hidden' : ''}>
+              <CheckInBox eventId={event.id} live={state === 'live'} online={!!meeting} onDone={reload} />
             </div>
-            {canCancel ? (
-              <Button variant="outline" onClick={() => setConfirming(true)}>
-                Hủy đăng ký
-              </Button>
-            ) : (
-              !registered &&
-              registration === 'open' &&
-              seatsLeft !== 0 && (
-                <Button onClick={handleRegister} disabled={pending}>
-                  {pending ? 'Đang xử lý…' : cancelled ? 'Đăng ký lại' : 'Đăng ký'}
-                </Button>
-              )
-            )}
-          </div>
+          )}
+          {state === 'live' && !event.canCheckIn && <PresentCard event={event} />}
+          {event.contest && event.myRegistration?.status === 'REGISTERED' && !stopped && (
+            <WithSite>
+              <ContestCard contest={event.contest} />
+            </WithSite>
+          )}
+          {hasTicket && <TicketCard event={event} canCancel={view.canCancel} onCancel={() => setConfirming(true)} />}
+          {(state === 'open' || state === 'full' || state === 'not_open' || state === 'closed') && <SeatsCard event={event} />}
+          {state === 'free' && !meeting && <FreeCard event={event} />}
+          {past && event.askSurvey && <SurveyBox eventId={event.id} title={event.title} onAnswered={reload} />}
+          {past && certificateTo && <CertificateBox to={certificateTo} />}
 
-          <div className="grid items-start gap-3 sm:grid-cols-[200px_minmax(0,1fr)] sm:gap-4">
-            <img
-              alt=""
-              className={`aspect-[16/9] w-full max-w-[200px] rounded-md bg-soft object-cover ${detail.status === 'PUBLISHED' ? '' : 'opacity-60 grayscale'}`}
-              src={eventPhoto(detail.eventType, detail.coverImageUrl)}
-            />
-            <dl className="admin-fields">
-              {metaRows.map((row) => (
-                <div key={row.label}>
-                  <dt>{row.label}</dt>
-                  <dd>{row.content}</dd>
-                </div>
-              ))}
-            </dl>
-          </div>
-        </div>
-      </AdminPanel>
-
-      <AdminPanel>
-        <h2 className="admin-h2">Mô tả</h2>
-        <div className="admin-body flex flex-col gap-3 leading-relaxed">
-          {detail.description.split('\n\n').map((paragraph, index) => (
-            <p key={index} className="[overflow-wrap:anywhere]">
-              {paragraph}
+          {problem && (
+            <p role="alert" className="rounded-[14px] bg-apc-red-pale px-3.5 py-2.5 font-bold text-apc-red-deep">
+              {problem}
             </p>
-          ))}
+          )}
+          {main && (
+            // Dính đáy màn điện thoại thì không chiếm một hàng trong lưới.
+            <div className={`max-sm:contents ${mainInCard ? 'lg:hidden' : ''}`}>
+              <StickyAction>{main}</StickyAction>
+            </div>
+          )}
+          {/* Giữ, hủy chỗ, điểm danh xong hay buổi vừa chốt thì phần này đổi theo. */}
+          {!stopped && (
+            <MyPart
+              key={`${event.myRegistration?.status}-${event.myAttendance}-${event.canCheckIn}`}
+              eventId={event.id}
+              canCancel={view.canCancel}
+              calendar={
+                meeting === 'open' && (
+                  <Button type="button" variant="outline" className="!px-3" onClick={addToCalendar}>
+                    <Icon name="event_available" className="text-[20px]" />
+                    Thêm vào lịch
+                  </Button>
+                )
+              }
+            />
+          )}
+          {!stopped && <PeopleCard event={event} past={past} className="max-lg:hidden" />}
         </div>
-      </AdminPanel>
 
-      {/* Hộp xác nhận hành động nhạy cảm: nêu đối tượng và ảnh hưởng (STATE-07); lỗi 409 có nút Tải lại */}
+        <div className="mt-2.5 grid grid-cols-[minmax(0,1fr)] content-start gap-3 lg:mt-5 lg:gap-6">
+          {past && <Album albumUrl={event.albumUrl} />}
+          <About event={event} muted={state === 'cancelled'} />
+          <Documents event={event} past={past} />
+          {!past && !stopped && (
+            <p className="flex items-center gap-3 rounded-[14px] border-2 border-dashed border-[#9FB0C6] px-4 py-[13px] text-muted max-lg:hidden">
+              <Icon name="photo_library" className="text-[26px]" />
+              <span>
+                <b className="text-ink">Sau buổi</b> ảnh và giấy xác nhận sẽ hiện ngay ở đây.
+              </span>
+            </p>
+          )}
+          {hasTicket && view.canCancel && <CancelButton className="w-full lg:hidden" onClick={() => setConfirming(true)} />}
+        </div>
+      </div>
+
       <ConfirmDialog
         open={confirming}
-        title="Hủy đăng ký sự kiện?"
-        description={
-          <>
-            Bạn sẽ hủy đăng ký cho sự kiện <b>{detail.title}</b>. Hủy xong chỗ của bạn được trả lại cho người khác; trong
-            thời gian nhận đăng ký bạn có thể đăng ký lại.
-          </>
-        }
-        confirmLabel="Xác nhận hủy đăng ký"
         danger
         reason="none"
-        onConfirm={handleCancel}
+        title="Hủy giữ chỗ?"
+        description={`Chỗ của bạn ở ${event.title} sẽ nhường cho bạn khác. Nếu còn chỗ, bạn vẫn giữ lại được.`}
+        cancelLabel="Giữ lại"
+        confirmLabel="Hủy giữ chỗ"
+        onConfirm={cancel}
         onClose={() => setConfirming(false)}
-        onReload={query.reload}
+        onReload={reload}
       />
-    </main>
+    </>
   )
 }

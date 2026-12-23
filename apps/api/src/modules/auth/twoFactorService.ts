@@ -5,29 +5,41 @@ import { z } from 'zod'
 
 import type { AppConfig } from '../../config.js'
 import { db } from '../../db/client.js'
-import { conflict } from '../../lib/errors.js'
-import { verifyPassword } from '../../lib/password.js'
+import { conflict, forbidden } from '../../lib/errors.js'
 import {
   decryptTotpSecret,
   encryptTotpSecret,
   generateRecoveryCodes,
   hashRecoveryCode,
 } from '../../lib/totpCrypto.js'
+import { effectiveRoleWindow } from '../accounts/privileged.js'
 import { audit, AUDIT_ACTIONS, AuditCategory, AuditResult } from '../audit/service.js'
-import { fieldError } from './password-policy.js'
+import { fieldError, passwordString } from './password-policy.js'
+import { denied } from './rbac.js'
+import { auditFailure, clearAttempts, giveBackAttempt, requirePassword, startAttempt, twoFactorStep } from './service.js'
 import { markSessionTwoFactorVerified } from './session.js'
 
+const ALREADY_ENABLED = 'Tài khoản này đã bật xác minh 2 bước rồi.'
+const WRONG_CODE = 'Mã chưa đúng hoặc đã đổi. Bạn nhập lại 6 số đang hiện trong ứng dụng nhé.'
+
 export const setupTwoFactorSchema = z.object({
-  password: z.string().min(1, 'Vui lòng nhập mật khẩu hiện tại.').max(1024),
+  password: passwordString(1024).pipe(z.string().min(1, 'Bạn nhập mật khẩu đang dùng nhé.')),
 })
 
 export const confirmTwoFactorSchema = z.object({
-  code: z.string().trim().regex(/^\d{6}$/, 'Mã xác thực phải gồm 6 chữ số.'),
+  code: z.string().trim().regex(/^\d{6}$/, 'Mã gồm 6 số, bạn nhập đủ nhé.'),
 })
 
 export const verifyTwoFactorSchema = z.object({
-  code: z.string().trim().min(6, 'Vui lòng nhập mã xác thực hoặc mã khôi phục.').max(32),
+  code: z.string().trim().min(6, 'Bạn nhập mã 6 số hoặc mã dự phòng nhé.').max(32),
 })
+
+/** Chỉ người giữ (hoặc đang chờ nhận) vai Ban Chủ nhiệm, Kỹ thuật mới bật được (docs/02 §8.2). */
+async function requireSetupStep(userId: string, request: FastifyRequest) {
+  if ((await twoFactorStep(userId, false, new Date())) !== 'setup') {
+    throw await denied(request, forbidden('Xác minh 2 bước hiện chỉ dành cho Ban Chủ nhiệm và Kỹ thuật.'))
+  }
+}
 
 /**
  * Bước 1: Xác minh lại mật khẩu và khởi tạo secret TOTP cùng mã QR (FLOW-27).
@@ -36,19 +48,16 @@ export async function initiateTwoFactorSetup(
   userId: string,
   password: string,
   config: AppConfig,
+  request: FastifyRequest,
 ) {
   const user = await db.user.findUniqueOrThrow({
     where: { id: userId },
-    select: { id: true, username: true, passwordHash: true, totpEnabledAt: true },
+    select: { id: true, email: true, passwordHash: true, totpEnabledAt: true },
   })
 
-  if (user.totpEnabledAt) {
-    throw conflict('TOTP đã được kích hoạt, không thể thiết lập lại.')
-  }
-  const passwordValid = await verifyPassword(user.passwordHash, password)
-  if (!passwordValid) {
-    throw fieldError('password', 'Mật khẩu không chính xác.')
-  }
+  if (user.totpEnabledAt) throw conflict(ALREADY_ENABLED)
+  await requireSetupStep(userId, request)
+  await requirePassword(request, AUDIT_ACTIONS.AUTH_TWO_FACTOR_SETUP, user, password, 'password')
 
   // Sinh secret mới ngẫu nhiên bằng CSPRNG
   const secretInstance = new OTPAuth.Secret({ size: 20 })
@@ -56,7 +65,7 @@ export async function initiateTwoFactorSetup(
 
   const totp = new OTPAuth.TOTP({
     issuer: 'APC Portal',
-    label: user.username,
+    label: user.email,
     algorithm: 'SHA1',
     digits: 6,
     period: 30,
@@ -65,19 +74,16 @@ export async function initiateTwoFactorSetup(
 
   const otpauthUri = totp.toString()
   const qrCodeDataUrl = await qrcode.toDataURL(otpauthUri, {
-    margin: 2,
-    width: 256,
+    margin: 0, // khung bao quanh trên web đã chừa lề
+    width: 420,
+    color: { dark: '#081F3D', light: '#F3F6FA' },
   })
 
   // Lưu secret đã mã hóa tạm thời (chưa kích hoạt vì totpEnabledAt vẫn là null)
   const encryptedSecret = encryptTotpSecret(base32Secret, config.TOTP_ENCRYPTION_KEY)
-  await db.user.update({
-    where: { id: userId },
-    data: {
-      totpSecret: encryptedSecret,
-      totpEnabledAt: null, // Chưa bật chính thức cho đến khi xác nhận mã
-    },
-  })
+  // Điều kiện nằm ngay trong lệnh ghi: vừa bật xong ở tab khác thì không được ghi đè secret đang dùng.
+  const saved = await db.user.updateMany({ where: { id: userId, totpEnabledAt: null }, data: { totpSecret: encryptedSecret } })
+  if (saved.count === 0) throw conflict(ALREADY_ENABLED)
 
   return {
     qrCodeDataUrl,
@@ -97,12 +103,13 @@ export async function confirmTwoFactorSetup(
 ) {
   const user = await db.user.findUniqueOrThrow({
     where: { id: userId },
-    select: { id: true, username: true, totpSecret: true, totpEnabledAt: true },
+    select: { username: true, totpSecret: true, totpEnabledAt: true },
   })
 
-  if (!user.totpSecret || user.totpEnabledAt) {
-    throw conflict('Yêu cầu thiết lập không hợp lệ hoặc 2FA đã được kích hoạt trước đó.')
-  }
+  if (user.totpEnabledAt) throw conflict(ALREADY_ENABLED)
+  // Kiểm lại vai: có thể vừa bị thu hồi giữa lúc quét mã và lúc nhập mã.
+  await requireSetupStep(userId, request)
+  if (!user.totpSecret) throw conflict('Bạn quét mã trước rồi mới nhập 6 số nhé.')
 
   const base32Secret = decryptTotpSecret(user.totpSecret, config.TOTP_ENCRYPTION_KEY)
   const totp = new OTPAuth.TOTP({
@@ -114,23 +121,31 @@ export async function confirmTwoFactorSetup(
     secret: OTPAuth.Secret.fromBase32(base32Secret),
   })
 
+  const attempt = await startAttempt(request, AUDIT_ACTIONS.AUTH_TWO_FACTOR_SETUP, userId)
   const delta = totp.validate({ token: code, window: 1 })
   if (delta === null) {
-    throw fieldError('code', 'Mã xác thực 6 số không chính xác hoặc đã hết hạn.')
+    await auditFailure(request, AUDIT_ACTIONS.AUTH_TWO_FACTOR_SETUP, userId, 'Mã 6 số chưa đúng', attempt.locked)
+    throw fieldError('code', WRONG_CODE)
   }
+  // Mã đúng thì không phải lượt sai, kể cả khi lượt này về sau và nhận 409.
+  await giveBackAttempt(userId, attempt)
 
   const timeStep = BigInt(Math.floor(Date.now() / 1000 / 30) + delta)
   const recoveryCodes = generateRecoveryCodes(10)
 
   await db.$transaction(async (tx) => {
     // 1. Kích hoạt TOTP trên tài khoản
-    await tx.user.update({
-      where: { id: userId },
+    const enabled = await tx.user.updateMany({
+      where: { id: userId, totpEnabledAt: null, totpSecret: user.totpSecret },
       data: {
         totpEnabledAt: new Date(),
         totpLastTimeStep: timeStep,
+        failedLoginAttempts: 0,
+        lockoutUntil: null,
       },
     })
+    // Bấm hai lần hoặc hai tab: lượt sau không được thay bộ mã dự phòng mà lượt trước vừa đưa ra.
+    if (enabled.count === 0) throw conflict(ALREADY_ENABLED)
 
     // 2. Lưu hash của 10 mã khôi phục
     await tx.twoFactorRecoveryCode.deleteMany({ where: { userId } })
@@ -143,12 +158,14 @@ export async function confirmTwoFactorSetup(
       })
     }
 
-    // 3. Chuyển vai trò đặc quyền (BOARD, TECH_ADMIN) từ PENDING sang ACTIVE (RP-13, FLOW-27)
+    // 3. Chuyển vai trò đặc quyền (BOARD, TECH_ADMIN) từ PENDING sang ACTIVE (RP-13, FLOW-27). Lời giao vai đã quá hạn thì
+    // thôi: vai đặc quyền đang ACTIVE không tự tắt khi quá hạn, nên không được bật lên từ một nhiệm kỳ cũ.
     await tx.userRole.updateMany({
       where: {
         userId,
         role: { in: ['BOARD', 'TECH_ADMIN'] },
         status: 'PENDING',
+        ...effectiveRoleWindow(new Date()),
       },
       data: {
         status: 'ACTIVE',
@@ -171,7 +188,7 @@ export async function confirmTwoFactorSetup(
         targetId: userId,
         category: AuditCategory.SECURITY,
         result: AuditResult.SUCCESS,
-        reason: 'Thiết lập xác thực 2 lớp TOTP thành công',
+        reason: 'Đã bật xác minh 2 bước',
       },
       tx,
     )
@@ -184,6 +201,7 @@ export async function confirmTwoFactorSetup(
 /**
  * Xác thực 2 lớp khi đăng nhập: nhận mã TOTP 6 số hoặc mã khôi phục. Sai mã trả 422 gắn vào ô `code`, không trả
  * 401: web coi mọi 401 là phiên đã hết và đưa về trang đăng nhập.
+ * Sai 5 lần thì khóa theo tài khoản, chung bộ đếm với mật khẩu (`startAttempt`).
  */
 export async function verifyTwoFactorChallenge(
   sessionId: string,
@@ -199,13 +217,13 @@ export async function verifyTwoFactorChallenge(
       username: true,
       totpSecret: true,
       totpEnabledAt: true,
-      totpLastTimeStep: true,
     },
   })
 
   if (!user.totpSecret || !user.totpEnabledAt) {
-    throw conflict('Tài khoản chưa kích hoạt xác thực 2 lớp.')
+    throw conflict('Tài khoản này chưa bật xác minh 2 bước.')
   }
+  const attempt = await startAttempt(request, AUDIT_ACTIONS.AUTH_TWO_FACTOR_VERIFY, userId)
 
   const trimmed = codeOrRecovery.trim()
   const isSixDigitOtp = /^\d{6}$/.test(trimmed)
@@ -224,33 +242,21 @@ export async function verifyTwoFactorChallenge(
 
     const delta = totp.validate({ token: trimmed, window: 1 })
     if (delta === null) {
-      await audit(request, {
-        action: AUDIT_ACTIONS.AUTH_TWO_FACTOR_VERIFY,
-        targetType: 'USER',
-        targetId: userId,
-        category: AuditCategory.SECURITY,
-        result: AuditResult.FAILURE,
-        reason: 'Mã TOTP 6 số không hợp lệ',
-      })
-      throw fieldError('code', 'Mã xác thực 6 số không chính xác.')
+      await auditFailure(request, AUDIT_ACTIONS.AUTH_TWO_FACTOR_VERIFY, userId, 'Mã 6 số chưa đúng', attempt.locked)
+      throw fieldError('code', WRONG_CODE)
     }
 
     const timeStep = BigInt(Math.floor(Date.now() / 1000 / 30) + delta)
     // Ghi có điều kiện: hai request cùng một mã chạy song song thì chỉ một request cập nhật được (chống replay).
     const claimed = await db.user.updateMany({
       where: { id: userId, OR: [{ totpLastTimeStep: null }, { totpLastTimeStep: { lt: timeStep } }] },
-      data: { totpLastTimeStep: timeStep },
+      data: { totpLastTimeStep: timeStep, failedLoginAttempts: 0, lockoutUntil: null },
     })
     if (claimed.count === 0) {
-      await audit(request, {
-        action: AUDIT_ACTIONS.AUTH_TWO_FACTOR_VERIFY,
-        targetType: 'USER',
-        targetId: userId,
-        category: AuditCategory.SECURITY,
-        result: AuditResult.FAILURE,
-        reason: 'Mã TOTP đã được sử dụng trước đó (chống replay)',
-      })
-      throw fieldError('code', 'Mã xác thực đã được sử dụng. Vui lòng chờ mã kế tiếp.')
+      // Mã đúng, chỉ là đã dùng (vào hai máy trong 30 giây, gửi lại): không phải dò mã nên không tính lượt sai.
+      await giveBackAttempt(userId, attempt)
+      await auditFailure(request, AUDIT_ACTIONS.AUTH_TWO_FACTOR_VERIFY, userId, 'Mã 6 số này đã được dùng trước đó')
+      throw fieldError('code', 'Mã này vừa được dùng rồi. Bạn đợi ứng dụng đổi sang mã mới rồi nhập nhé.')
     }
 
     await markSessionTwoFactorVerified(sessionId)
@@ -261,10 +267,10 @@ export async function verifyTwoFactorChallenge(
       targetId: userId,
       category: AuditCategory.SECURITY,
       result: AuditResult.SUCCESS,
-      reason: 'Xác thực TOTP 6 số thành công',
+      reason: 'Đã nhập đúng mã 6 số',
     })
 
-    return { success: true, method: 'totp', requireRegenerate: false }
+    return
   }
 
   // Xác thực bằng mã khôi phục (Recovery Code)
@@ -275,19 +281,13 @@ export async function verifyTwoFactorChallenge(
   })
 
   if (used.count === 0) {
-    await audit(request, {
-      action: AUDIT_ACTIONS.AUTH_TWO_FACTOR_VERIFY,
-      targetType: 'USER',
-      targetId: userId,
-      category: AuditCategory.SECURITY,
-      result: AuditResult.FAILURE,
-      reason: 'Mã khôi phục không hợp lệ hoặc đã sử dụng',
-    })
-    throw fieldError('code', 'Mã khôi phục không hợp lệ hoặc đã qua sử dụng.')
+    await auditFailure(request, AUDIT_ACTIONS.AUTH_TWO_FACTOR_VERIFY, userId, 'Mã dự phòng chưa đúng hoặc đã dùng rồi', attempt.locked)
+    throw fieldError('code', 'Mã dự phòng chưa đúng hoặc đã dùng rồi. Bạn thử mã khác nhé.')
   }
 
   // FLOW-27: dùng mã khôi phục xong bắt buộc tạo bộ mới, nên bộ cũ hết hiệu lực luôn; /auth/me trả `regenerate`.
   await db.twoFactorRecoveryCode.updateMany({ where: { userId, usedAt: null }, data: { usedAt } })
+  await clearAttempts(userId)
   await markSessionTwoFactorVerified(sessionId)
 
   await audit(request, {
@@ -296,11 +296,17 @@ export async function verifyTwoFactorChallenge(
     targetId: userId,
     category: AuditCategory.SECURITY,
     result: AuditResult.SUCCESS,
-    reason: 'Đăng nhập thành công bằng mã khôi phục một lần',
+    reason: 'Đã đăng nhập bằng mã dự phòng dùng một lần',
   })
+}
 
-  // Theo FLOW-27: Sử dụng mã khôi phục xong bắt buộc phải tạo lại bộ mã mới
-  return { success: true, method: 'recovery_code', requireRegenerate: true }
+/** Khối "Xác minh 2 bước" ở trang bảo mật: bật từ khi nào, còn mấy mã dự phòng. */
+export async function twoFactorStatus(userId: string) {
+  const { totpEnabledAt, _count } = await db.user.findUniqueOrThrow({
+    where: { id: userId },
+    select: { totpEnabledAt: true, _count: { select: { recoveryCodes: { where: { usedAt: null } } } } },
+  })
+  return { enabledAt: totpEnabledAt, unusedRecoveryCodes: _count.recoveryCodes }
 }
 
 /**
@@ -318,17 +324,16 @@ export async function regenerateRecoveryCodes(
   })
 
   if (!user.totpEnabledAt) {
-    throw conflict('Tài khoản chưa bật xác thực 2 lớp.')
+    throw conflict('Tài khoản này chưa bật xác minh 2 bước.')
   }
 
-  const passwordValid = await verifyPassword(user.passwordHash, password)
-  if (!passwordValid) {
-    throw fieldError('password', 'Mật khẩu không chính xác.')
-  }
+  await requirePassword(request, AUDIT_ACTIONS.AUTH_TWO_FACTOR_RESET, user, password, 'password')
 
   const newCodes = generateRecoveryCodes(10)
 
   await db.$transaction(async (tx) => {
+    // Khóa dòng người dùng để hai lệnh cùng lúc chạy lần lượt, nếu không sẽ còn lại hai bộ mã cùng dùng được.
+    await tx.$queryRaw`SELECT id FROM users WHERE id = ${userId} FOR UPDATE`
     // Xóa bộ mã cũ và tạo bộ mã mới
     await tx.twoFactorRecoveryCode.deleteMany({ where: { userId } })
     for (const rawCode of newCodes) {
@@ -348,7 +353,7 @@ export async function regenerateRecoveryCodes(
         targetId: userId,
         category: AuditCategory.SECURITY,
         result: AuditResult.SUCCESS,
-        reason: 'Tạo lại bộ 10 mã khôi phục mới',
+        reason: 'Đã tạo lại bộ 10 mã dự phòng mới',
       },
       tx,
     )

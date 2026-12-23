@@ -149,12 +149,30 @@ describe('GET /portal/me/profile', () => {
       departmentId: testDepartmentId,
       department: { id: testDepartmentId },
       memberStatus: 'ACTIVE',
-      editableFields: ['avatarFileId', 'coverFileId', 'contactEmail', 'skills', 'interestAreas'],
+      showZalo: false,
+      projects: [],
+      web: { visible: false, shareCode: null },
     })
+    expect(body.editableFields).toEqual(expect.arrayContaining(['avatarFileId', 'skills', 'tagline', 'phoneNumber', 'showZalo']))
+    expect(body.editableFields).not.toEqual(expect.arrayContaining(['studentId']))
+    expect(body.editableFields).not.toContain('updatedAt')
     expect(Array.isArray(body.roles)).toBe(true)
     expect(body.roles.length).toBeGreaterThanOrEqual(1)
     expect(body.roles[0].role).toBe('MEMBER')
     expect(typeof body.updatedAt).toBe('string')
+  })
+
+  it('đang hiện trên web mà chưa có mã chia sẻ thì sinh mã, lưu hồ sơ sau đó không báo xung đột', async () => {
+    const user = await createUser('on-web')
+    const cookies = await userSession(user.id)
+    await db.consentRecord.create({ data: { subjectType: 'USER', subjectId: user.id, purpose: 'PUBLIC_NAME', policyVersion: 'test' } })
+    const { web, updatedAt } = (await app.inject({ method: 'GET', url: '/portal/me/profile', cookies })).json()
+    expect(web).toEqual({ visible: true, shareCode: expect.stringMatching(/^[\w-]{10}$/) })
+
+    const saved = await app.inject({ method: 'PATCH', url: '/portal/me/profile', cookies, headers: { origin: ORIGIN }, payload: { tagline: 'Mê làm web', updatedAt } })
+    expect(saved.statusCode).toBe(200)
+    expect(saved.json().web.shareCode).toBe(web.shareCode)
+    await db.consentRecord.deleteMany({ where: { subjectId: user.id } })
   })
 })
 
@@ -212,6 +230,58 @@ describe('PATCH /portal/me/profile', () => {
     expect(inDb.contactEmail).toBe('new-contact@local.test')
   })
 
+  it('sửa câu giới thiệu, link, lớp và số Zalo; ô xóa trắng thành null', async () => {
+    const user = await createUser('profile-more')
+    const cookies = await userSession(user.id)
+    const patch = async (payload: Record<string, unknown>) => {
+      const { updatedAt } = await db.user.findUniqueOrThrow({ where: { id: user.id } })
+      return app.inject({ method: 'PATCH', url: '/portal/me/profile', cookies, headers: { origin: ORIGIN }, payload: { ...payload, updatedAt: updatedAt.toISOString() } })
+    }
+    const saved = await patch({
+      tagline: '  Mê poster.  ',
+      bio: 'Vào APC từ năm nhất.',
+      linkUrl: 'behance.net/minhanh',
+      faculty: 'Công nghệ',
+      major: 'Kỹ thuật phần mềm',
+      className: 'SE23A',
+      phoneNumber: '+84 900 000 112',
+      showZalo: true,
+      skills: ['Figma', 'figma', 'React'],
+    })
+    expect(saved.statusCode).toBe(200)
+    expect(saved.json()).toMatchObject({
+      tagline: 'Mê poster.',
+      linkUrl: 'https://behance.net/minhanh',
+      className: 'SE23A',
+      phoneNumber: '0900000112',
+      showZalo: true,
+      skills: ['figma', 'React'],
+    })
+    expect((await patch({ tagline: '', linkUrl: '' })).json()).toMatchObject({ tagline: null, linkUrl: null, bio: 'Vào APC từ năm nhất.' })
+
+    for (const [field, value] of [
+      ['tagline', 'a'.repeat(101)],
+      ['linkUrl', 'javascript:alert(1)'],
+      ['linkUrl', 'mailto:ai-do@example.com'],
+      ['linkUrl', 'khong phai link'],
+      ['phoneNumber', '12345'],
+      // Đang chia sẻ số thì không bỏ trống số được.
+      ['phoneNumber', ''],
+      ['fullName', 'Tên Khác'],
+    ] as const) {
+      const refused = await patch({ [field]: value })
+      expect(refused.statusCode, `${field}=${value}`).toBe(422)
+    }
+    const off = await patch({ phoneNumber: '', showZalo: false })
+    expect(off.json()).toMatchObject({ phoneNumber: null, showZalo: false })
+    expect((await patch({ showZalo: true })).json().issues[0].path).toEqual(['phoneNumber'])
+
+    // Số nhập từ trước bị sai dạng: chưa chia sẻ được, sửa ô khác thì vẫn lưu bình thường.
+    await db.user.update({ where: { id: user.id }, data: { phoneNumber: '090020000005' } })
+    expect((await patch({ showZalo: true })).json().issues[0].path).toEqual(['phoneNumber'])
+    expect((await patch({ major: 'Kỹ thuật phần mềm' })).statusCode).toBe(200)
+  })
+
   it('allows member to set avatar using a CLEAN avatar file from D2', async () => {
     const user = await createUser('avatar-edit')
     const cookies = await userSession(user.id)
@@ -236,7 +306,7 @@ describe('PATCH /portal/me/profile', () => {
     expect(inDb.avatarUrl).toBe(`/api/portal/files/${cleanFile.id}`)
   })
 
-  it('does not change avatarUrl if uploaded file scanStatus is PENDING (FLOW-12)', async () => {
+  it('ảnh chưa quét xong thì không lưu và giữ ảnh cũ', async () => {
     const user = await createUser('avatar-pending')
     await db.user.update({ where: { id: user.id }, data: { avatarUrl: '/api/portal/files/old-avatar' } })
     const refreshed = await db.user.findUniqueOrThrow({ where: { id: user.id } })
@@ -255,10 +325,9 @@ describe('PATCH /portal/me/profile', () => {
       },
     })
 
-    expect(res.statusCode).toBe(200)
-    const body = res.json()
-    expect(body.avatarUrl).toBe('/api/portal/files/old-avatar')
-    expect(body.avatarProcessing).toBe(true)
+    expect(res.statusCode).toBe(422)
+    expect(res.json().issues[0].path).toEqual(['avatarFileId'])
+    expect((await db.user.findUniqueOrThrow({ where: { id: user.id } })).avatarUrl).toBe('/api/portal/files/old-avatar')
   })
 
   it('rejects avatar upload from another user or with REJECTED scan status', async () => {
@@ -319,7 +388,7 @@ describe('PATCH /portal/me/profile', () => {
     expect(inDb.avatarUrl).toBeNull()
   })
 
-  it('đặt, báo đang quét và gỡ ảnh bìa; từ chối tệp sai mục đích hoặc của người khác', async () => {
+  it('đặt và gỡ ảnh bìa; từ chối tệp chưa quét xong, sai mục đích hoặc của người khác', async () => {
     const user = await createUser('cover-edit')
     const other = await createUser('cover-other')
     const cookies = await userSession(user.id)
@@ -338,12 +407,9 @@ describe('PATCH /portal/me/profile', () => {
     const ok = await patch(clean.id)
     expect(ok.statusCode).toBe(200)
     expect(ok.json().coverUrl).toBe(`/api/portal/files/${clean.id}`)
-    expect(ok.json().coverProcessing).toBe(false)
 
     const pending = await createStoredFile(user.id, { purpose: 'COVER', scanStatus: 'PENDING' })
-    const waiting = await patch(pending.id)
-    expect(waiting.json().coverUrl).toBe(`/api/portal/files/${clean.id}`)
-    expect(waiting.json().coverProcessing).toBe(true)
+    expect((await patch(pending.id)).statusCode).toBe(422)
 
     const wrongPurpose = await createStoredFile(user.id, { purpose: 'AVATAR', scanStatus: 'CLEAN' })
     expect((await patch(wrongPurpose.id)).statusCode).toBe(422)
@@ -584,7 +650,9 @@ describe('GET /portal/me/activity', () => {
         slug: `workshop-react-${tag}`,
         description: 'Mô tả',
         eventType: 'Workshop',
+        status: 'PUBLISHED',
         location: 'Phòng 401',
+        onlineUrl: `https://hop.test/${tag}`,
         startAt: new Date(Date.now() + 86400000),
         endAt: new Date(Date.now() + 90000000),
         createdById: user1.id,
@@ -651,8 +719,19 @@ describe('GET /portal/me/activity', () => {
         title: `Workshop React ${tag}`,
         slug: `workshop-react-${tag}`,
         location: 'Phòng 401',
+        // chưa tới giờ mở họp
+        isOnline: true,
+        onlineUrl: null,
       },
     })
+
+    // Buổi thu về nội bộ một ban khác: còn tên trong lịch sử, không còn chỗ và link, kể cả lúc phòng họp đang mở.
+    await db.event.update({ where: { id: event1.id }, data: { audience: 'DEPARTMENT', startAt: new Date(Date.now() - 60_000) } })
+    const activity = async () => (await app.inject({ method: 'GET', url: '/portal/me/activity', cookies })).json()
+    expect((await activity()).items[0].event).toMatchObject({ title: event1.title, location: null, onlineUrl: null })
+    // Về lại bản nháp thì coi như chưa có.
+    await db.event.update({ where: { id: event1.id }, data: { status: 'DRAFT' } })
+    expect((await activity()).total).toBe(0)
 
     // User 1 cannot see User 2's registration
     const codes = body.items.map((i: { registrationCode: string }) => i.registrationCode)

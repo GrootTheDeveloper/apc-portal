@@ -31,15 +31,15 @@ jobs:
       DATABASE_URL: postgresql://apc:apc_ci_only@localhost:5432/apc_portal
     steps:
       - name: Checkout
-        uses: actions/checkout@v4
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
 
       - name: Setup pnpm
-        uses: pnpm/action-setup@v4
+        uses: pnpm/action-setup@b906affcce14559ad1aafd4ab0e942779e9f58b1 # v4.3.0
         with:
           version: 10.22.0
 
       - name: Setup Node.js
-        uses: actions/setup-node@v4
+        uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
         with:
           node-version: 22
           cache: pnpm
@@ -59,7 +59,12 @@ jobs:
   # Test giao diện tự động (Q2): DB trống → migrate → seed D1 → Playwright tự bật API và web.
   e2e:
     runs-on: ubuntu-latest
-    timeout-minutes: 15
+    timeout-minutes: 20
+    # Mỗi phần có database riêng nên chạy song song được.
+    strategy:
+      fail-fast: false
+      matrix:
+        shard: [1, 2, 3, 4]
     services:
       postgres:
         image: postgres:17-alpine
@@ -80,15 +85,15 @@ jobs:
       SEED_TOTP_SECRET: JBSWY3DPEHPK3PXPJBSWY3DPEHPK3PXP
     steps:
       - name: Checkout
-        uses: actions/checkout@v4
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
 
       - name: Setup pnpm
-        uses: pnpm/action-setup@v4
+        uses: pnpm/action-setup@b906affcce14559ad1aafd4ab0e942779e9f58b1 # v4.3.0
         with:
           version: 10.22.0
 
       - name: Setup Node.js
-        uses: actions/setup-node@v4
+        uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
         with:
           node-version: 22
           cache: pnpm
@@ -105,13 +110,13 @@ jobs:
         run: pnpm --filter @apc/web exec playwright install --with-deps chromium
 
       - name: Run Playwright
-        run: pnpm --filter @apc/web test:e2e
+        run: pnpm --filter @apc/web test:e2e --shard=${{ matrix.shard }}/4
 
       - name: Upload report
         if: failure()
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
         with:
-          name: playwright-report
+          name: playwright-report-${{ matrix.shard }}
           path: apps/web/playwright-report/
           retention-days: 7
 
@@ -121,15 +126,40 @@ jobs:
     timeout-minutes: 10
     steps:
       - name: Checkout
-        uses: actions/checkout@v4
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
 
       - name: Setup pnpm
-        uses: pnpm/action-setup@v4
+        uses: pnpm/action-setup@b906affcce14559ad1aafd4ab0e942779e9f58b1 # v4.3.0
         with:
           version: 10.22.0
 
       - name: Audit dependencies
         run: pnpm audit --audit-level high
+
+  # Dịch vụ ảnh viết bằng Rust, nằm ngoài workspace pnpm. Phiên bản Rust trùng với apps/media/Dockerfile.
+  media:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    defaults:
+      run:
+        working-directory: apps/media
+    steps:
+      - name: Checkout
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+
+      - name: Setup Rust
+        run: |
+          rustup toolchain install 1.100 --profile minimal --component clippy,rustfmt
+          rustup override set 1.100
+
+      - name: Format
+        run: cargo fmt --check
+
+      - name: Lint
+        run: cargo clippy --locked --all-targets -- -D warnings
+
+      - name: Test
+        run: cargo test --locked
 
   # Build, quét và chạy thử image ở mọi PR; chỉ lưu lại để đẩy khi push vào main.
   images:
@@ -137,12 +167,13 @@ jobs:
     timeout-minutes: 25
     steps:
       - name: Checkout
-        uses: actions/checkout@v4
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
 
       - name: Build images
         run: |
           docker build -f apps/api/Dockerfile -t apc-portal-api:${{ github.sha }} .
           docker build -f apps/web/Dockerfile -t apc-portal-web:${{ github.sha }} .
+          docker build -t apc-portal-media:${{ github.sha }} apps/media
 
       # Ghim theo SHA (v0.36.0): tag của action này từng bị chiếm để phát tán mã độc.
       - name: Scan API image
@@ -161,18 +192,36 @@ jobs:
           ignore-unfixed: true
           exit-code: '1'
 
+      - name: Scan media image
+        uses: aquasecurity/trivy-action@ed142fd0673e97e23eac54620cfb913e5ce36c25
+        with:
+          image-ref: apc-portal-media:${{ github.sha }}
+          severity: HIGH,CRITICAL
+          ignore-unfixed: true
+          exit-code: '1'
+
+      # Image chỉ có một tệp chạy tĩnh nên Trivy không thấy thư viện bên trong; quét thêm Cargo.lock.
+      - name: Scan media dependencies
+        uses: aquasecurity/trivy-action@ed142fd0673e97e23eac54620cfb913e5ce36c25
+        with:
+          scan-type: fs
+          scan-ref: apps/media
+          severity: HIGH,CRITICAL
+          ignore-unfixed: true
+          exit-code: '1'
+
       - name: Smoke test compose.prod, Nginx, rollback
         env:
           LOG_DRIVER: journald
-        run: ops/smoke.sh apc-portal-api:${{ github.sha }} apc-portal-web:${{ github.sha }}
+        run: ops/smoke.sh apc-portal-api:${{ github.sha }} apc-portal-web:${{ github.sha }} apc-portal-media:${{ github.sha }}
 
       - name: Save scanned images
         if: github.event_name == 'push' && github.ref == 'refs/heads/main'
-        run: docker save apc-portal-api:${{ github.sha }} apc-portal-web:${{ github.sha }} | gzip > images.tar.gz
+        run: docker save apc-portal-api:${{ github.sha }} apc-portal-web:${{ github.sha }} apc-portal-media:${{ github.sha }} | gzip > images.tar.gz
 
       - name: Upload scanned images
         if: github.event_name == 'push' && github.ref == 'refs/heads/main'
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
         with:
           name: images
           path: images.tar.gz
@@ -183,14 +232,14 @@ jobs:
   # Không triển khai: production chỉ đổi khi TECH_ADMIN chạy workflow "Deploy production".
   publish:
     if: github.event_name == 'push' && github.ref == 'refs/heads/main'
-    needs: [quality, e2e, audit, images]
+    needs: [quality, e2e, audit, media, images]
     runs-on: ubuntu-latest
     timeout-minutes: 15
     permissions:
       packages: write
     steps:
       - name: Download scanned images
-        uses: actions/download-artifact@v4
+        uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4.3.0
         with:
           name: images
 
@@ -200,7 +249,7 @@ jobs:
         run: |
           gunzip -c images.tar.gz | docker load
           echo "$TOKEN" | docker login ghcr.io -u "${{ github.actor }}" --password-stdin
-          for app in api web; do
+          for app in api web media; do
             target="ghcr.io/${GITHUB_REPOSITORY,,}-$app:$GITHUB_SHA"
             docker tag "apc-portal-$app:$GITHUB_SHA" "$target"
             docker push "$target"

@@ -1,0 +1,121 @@
+import { type CSSProperties, useEffect, useId, useRef, useState } from 'react'
+import { Link } from 'react-router-dom'
+
+import { buttonClass } from './buttonClass'
+import { Icon } from './Icon'
+
+export type ActionItem = { label: string; icon: string; danger?: boolean } & ({ to: string } | { onClick: () => void })
+
+type ActionMenuProps = {
+  /** chữ trên nút; khi `compact` thì chỉ trình đọc màn hình đọc, vd "Việc khác với Slide buổi 3" */
+  label: string
+  items: readonly ActionItem[]
+  /** nút vuông ba chấm */
+  compact?: boolean
+}
+
+/**
+ * Nút mở danh sách việc. Danh sách là popover của trình duyệt nên không bị bảng cuộn cắt mất, bấm ra ngoài thì tự đóng.
+ * Chọn một việc hoặc bấm Esc thì con trỏ về lại nút, để đóng hộp thoại vừa mở cũng quay về đúng chỗ này.
+ */
+export function ActionMenu({ label, items, compact = false }: ActionMenuProps) {
+  const id = useId()
+  const button = useRef<HTMLButtonElement>(null)
+  const menu = useRef<HTMLDivElement>(null)
+  const [open, setOpen] = useState(false)
+  const [place, setPlace] = useState<CSSProperties>({})
+
+  function close() {
+    menu.current?.hidePopover()
+    button.current?.focus()
+  }
+
+  // Danh sách đứng yên theo cửa sổ, nên trang cuộn thì đóng lại thay vì trôi khỏi nút.
+  useEffect(() => {
+    if (!open) return
+    const hide = () => menu.current?.hidePopover()
+    window.addEventListener('scroll', hide, { capture: true, passive: true })
+    window.addEventListener('resize', hide)
+    return () => {
+      window.removeEventListener('scroll', hide, { capture: true })
+      window.removeEventListener('resize', hide)
+    }
+  }, [open])
+
+  /** Mở xuống dưới, gần đáy cửa sổ thì mở lên; canh theo mép nút gần cạnh màn hình hơn. */
+  function placeMenu() {
+    const box = button.current!.getBoundingClientRect()
+    const { clientWidth, clientHeight } = document.documentElement
+    setPlace({
+      ...(box.bottom > clientHeight * 0.6 ? { bottom: clientHeight - box.top + 6 } : { top: box.bottom + 6 }),
+      ...(box.left > clientWidth / 2 ? { right: clientWidth - box.right } : { left: box.left }),
+    })
+  }
+
+  return (
+    <>
+      <button
+        ref={button}
+        type="button"
+        popoverTarget={id}
+        aria-expanded={open}
+        aria-label={compact ? label : undefined}
+        title={compact ? label : undefined}
+        className={buttonClass('outline', compact ? 'btn-square' : '')}
+      >
+        <Icon name="more_horiz" className="text-[20px]" />
+        {!compact && (
+          <>
+            {label}
+            <Icon name="expand_more" className="text-[20px]" />
+          </>
+        )}
+      </button>
+      <div
+        ref={menu}
+        id={id}
+        popover="auto"
+        style={place}
+        className="action-menu"
+        onBeforeToggle={(event) => event.newState === 'open' && placeMenu()}
+        onToggle={(event) => setOpen(event.newState === 'open')}
+        onKeyDown={(event) => {
+          if (event.key !== 'Escape') return
+          // Chặn lại để hộp thoại bên dưới không đóng theo.
+          event.preventDefault()
+          close()
+        }}
+      >
+        <ul aria-label={label}>
+          {items.map((item) => {
+            const content = (
+              <>
+                <Icon name={item.icon} className={`text-[21px] ${item.danger ? '' : 'text-apc-blue'}`} />
+                {item.label}
+              </>
+            )
+            return (
+              <li key={item.label} className={item.danger ? 'text-apc-red-deep' : ''}>
+                {'to' in item ? (
+                  <Link to={item.to} onClick={close}>
+                    {content}
+                  </Link>
+                ) : (
+                  <button
+                    type="button"
+                    onClick={() => {
+                      close()
+                      item.onClick()
+                    }}
+                  >
+                    {content}
+                  </button>
+                )}
+              </li>
+            )
+          })}
+        </ul>
+      </div>
+    </>
+  )
+}

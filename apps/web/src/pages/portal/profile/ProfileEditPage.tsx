@@ -1,0 +1,416 @@
+import { type FormEvent, type ReactNode, useContext, useEffect, useState } from 'react'
+import { Link, useNavigate } from 'react-router-dom'
+
+import { AsyncState } from '../../../components/AsyncState'
+import { Button } from '../../../components/Button'
+import { buttonClass, pillClass } from '../../../components/buttonClass'
+import { FieldError } from '../../../components/FieldError'
+import { FileUpload } from '../../../components/FileUpload'
+import { inputClass } from '../../../components/formClass'
+import { Icon } from '../../../components/Icon'
+import { PersonAvatar } from '../../../components/PersonAvatar'
+import { StickyAction } from '../../../components/StickyAction'
+import { Switch } from '../../../components/Switch'
+import { useApi } from '../../../hooks/useApi'
+import { useAuth } from '../../../hooks/useAuth'
+import { useFormErrors } from '../../../hooks/useFormErrors'
+import { useToast } from '../../../hooks/useToast'
+import { useUnsaved } from '../../../hooks/useUnsaved'
+import { MyProfileReloadContext } from '../../../layouts/myProfile'
+import { api } from '../../../lib/api'
+import { TAG_BLUE } from '../members/MemberBits'
+import { type DirectoryFilters, memberLine, phoneText } from '../members/types'
+import { CorrectionDialog } from './CorrectionDialog'
+import { linkText, type ProfileData, splitList } from './types'
+
+const PROFILE = '/portal/profile'
+const TAGLINE_MAX = 100
+/** Gợi ý thêm khi danh bạ còn ít kỹ năng. */
+const COMMON_SKILLS = ['Thiết kế', 'Lập trình', 'Viết nội dung', 'Dựng video', 'Chụp ảnh', 'Tổ chức']
+
+const TEXT_FIELDS = ['tagline', 'bio', 'linkUrl', 'faculty', 'major', 'className', 'phoneNumber', 'contactEmail'] as const
+type TextField = (typeof TEXT_FIELDS)[number]
+type Form = Record<TextField, string> & { showZalo: boolean; skills: string[]; interestAreas: string }
+
+/** Giá trị đang lưu, viết lại theo cách ô nhập hiện ra. */
+function savedForm(profile: ProfileData): Form {
+  const text = Object.fromEntries(TEXT_FIELDS.map((field) => [field, profile[field] ?? ''])) as Record<TextField, string>
+  return {
+    ...text,
+    linkUrl: linkText(text.linkUrl),
+    phoneNumber: phoneText(text.phoneNumber),
+    showZalo: profile.showZalo,
+    skills: profile.skills,
+    interestAreas: profile.interestAreas.join(', '),
+  }
+}
+
+const same = (a: unknown, b: unknown) => JSON.stringify(a) === JSON.stringify(b)
+const hasItem = (list: readonly string[], item: string) => list.some((entry) => entry.toLowerCase() === item.toLowerCase())
+
+/** Sửa hồ sơ (PAGE-MEM-23): phần mình tự sửa được; tên, MSSV thì gửi yêu cầu (MEM-02). */
+export function ProfileEditPage() {
+  const profile = useApi<ProfileData>('/portal/me/profile')
+  return (
+    <main>
+      <Link to={PROFILE} className="inline-flex min-h-11 items-center gap-1.5 font-extrabold text-apc-blue max-lg:hidden">
+        <Icon name="arrow_back" className="text-[21px]" />
+        Hồ sơ của tôi
+      </Link>
+      <div className="flex items-center max-lg:-mx-4 max-lg:mb-3 max-lg:gap-1.5 max-lg:border-b max-lg:border-[#D5DDE8] max-lg:px-2.5 max-lg:py-1.5 lg:mb-[18px] lg:mt-0.5">
+        <Link to={PROFILE} aria-label="Quay lại Hồ sơ của tôi" className="grid h-11 w-11 shrink-0 place-items-center rounded-full hover:bg-soft lg:hidden">
+          <Icon name="arrow_back" className="text-[24px]" />
+        </Link>
+        <h1 className="font-display text-[46px] font-extrabold leading-[1.05] max-lg:text-[22px] max-lg:font-bold">Sửa hồ sơ</h1>
+      </div>
+      <AsyncState loading={profile.loading} skeleton="record" error={profile.error} empty={!profile.data} onRetry={profile.reload}>
+        {profile.data && <Editor profile={profile.data} onReload={profile.reload} />}
+      </AsyncState>
+    </main>
+  )
+}
+
+function Editor({ profile, onReload }: { profile: ProfileData; onReload: () => void }) {
+  const alumni = useAuth().user?.alumni
+  // Chỉ giữ phần đã sửa, phủ lên bản đang lưu: tải lại bản mới nhất vẫn còn chữ đang gõ, và chỉ gửi những ô có đổi.
+  const saved = savedForm(profile)
+  const [edits, setEdits] = useState<Partial<Form>>({})
+  const form: Form = { ...saved, ...edits }
+  const [photo, setPhoto] = useState<{ id: string | null; preview: string | null } | null>(null)
+  const [draftSkill, setDraftSkill] = useState('')
+  const [saving, setSaving] = useState(false)
+  const [uploading, setUploading] = useState(false)
+  const [asking, setAsking] = useState(false)
+  const errors = useFormErrors()
+  const toast = useToast()
+  const navigate = useNavigate()
+  const reloadFrame = useContext(MyProfileReloadContext)
+
+  const changed = (Object.keys(edits) as (keyof Form)[]).filter((field) => !same(edits[field], saved[field]))
+  const dirty = changed.length > 0 || photo !== null || draftSkill.trim() !== ''
+  useUnsaved(dirty && !saving)
+  useEffect(() => () => {
+    if (photo?.preview) URL.revokeObjectURL(photo.preview)
+  }, [photo])
+
+  const set = (patch: Partial<Form>) => setEdits((current) => ({ ...current, ...patch }))
+  const field = (name: TextField | 'interestAreas') => ({
+    id: `profile-${name}`,
+    name,
+    value: form[name],
+    'aria-invalid': !!errors.fields[name],
+    'aria-describedby': errorId(name),
+    className: inputClass,
+    onChange: (event: { target: { value: string } }) => set({ [name]: event.target.value }),
+  })
+
+  async function submit(event: FormEvent) {
+    event.preventDefault()
+    if (saving || uploading) return
+    // Kỹ năng vừa gõ mà chưa bấm Thêm vẫn được tính.
+    const skills = [...form.skills, ...splitList(draftSkill).filter((item) => !hasItem(form.skills, item))]
+    const body: Record<string, unknown> = {}
+    for (const name of changed) body[name] = name === 'interestAreas' ? splitList(form.interestAreas) : form[name]
+    if (!same(skills, saved.skills)) body.skills = skills
+    if (photo) body.avatarFileId = photo.id
+    if (Object.keys(body).length === 0) return navigate(PROFILE)
+    setSaving(true)
+    try {
+      await api('/portal/me/profile', { method: 'PATCH', body: { ...body, updatedAt: profile.updatedAt } })
+      if (photo) reloadFrame()
+      navigate(PROFILE)
+      toast('Đã lưu hồ sơ của bạn')
+    } catch (caught) {
+      errors.fail(caught, 'Tụi mình chưa lưu được hồ sơ, bạn thử lại nhé.')
+      setSaving(false)
+    }
+  }
+
+  const hasPhoto = photo ? photo.id !== null : profile.avatarUrl !== null
+  const avatar = (size: number, className = '') =>
+    photo?.preview ? (
+      <img src={photo.preview} alt="" className={`shrink-0 rounded-full object-cover ${className}`} style={{ width: size, height: size }} />
+    ) : (
+      <PersonAvatar key={profile.avatarUrl} name={profile.fullName} src={photo ? null : profile.avatarUrl} size={size} className={className} />
+    )
+  const initial = profile.fullName.trim().split(/\s+/).at(-1)?.charAt(0).toUpperCase()
+
+  return (
+    <>
+      <form {...errors.form} onSubmit={submit} noValidate className="flex items-start gap-[34px] max-lg:flex-col max-lg:gap-6">
+        <div className="grid w-full min-w-0 flex-1 gap-6 max-sm:gap-5">
+          {errors.message && (
+            <div role="alert" className="admin-note admin-note-red flex flex-wrap items-center justify-between gap-2">
+              <p>{errors.message}</p>
+              {errors.stale && (
+                <Button
+                  type="button"
+                  variant="outline"
+                  onClick={() => {
+                    errors.reset()
+                    onReload()
+                  }}
+                >
+                  Tải bản mới nhất
+                </Button>
+              )}
+            </div>
+          )}
+
+          <section className="grid gap-2">
+            <h2 className={H2}>Ảnh của bạn</h2>
+            <div className="flex items-center gap-4 max-sm:flex-wrap max-sm:gap-x-3.5 max-sm:gap-y-2.5">
+              {avatar(96, 'max-sm:!h-[84px] max-sm:!w-[84px] max-sm:!text-[35px]')}
+              <div className="contents min-w-0 gap-1.5 sm:grid">
+                <div className="flex items-start gap-2 max-sm:flex-col max-sm:gap-1">
+                  <FileUpload compact purpose="AVATAR" label="Tải ảnh lên" disabled={saving} onBusy={setUploading} onUploaded={(id, file) => setPhoto({ id, preview: URL.createObjectURL(file) })} />
+                  {hasPhoto && (
+                    <Button type="button" variant="text" disabled={saving} onClick={() => setPhoto(profile.avatarUrl ? { id: null, preview: null } : null)}>
+                      Bỏ ảnh
+                    </Button>
+                  )}
+                </div>
+                <p className="max-w-[330px] text-[14.5px] text-muted max-sm:max-w-none">
+                  <span className="max-sm:hidden">Bạn chọn ảnh nào cũng được, ảnh sẽ tự cắt vuông ở giữa. </span>
+                  <span className="sm:hidden">Ảnh sẽ tự cắt vuông ở giữa. </span>
+                  Nếu bạn bỏ ảnh, hồ sơ sẽ hiện chữ {initial}.
+                </p>
+              </div>
+            </div>
+            <FieldError messages={errors.fields.avatarFileId} />
+          </section>
+
+          <Field name="tagline" label="Một câu về bạn" note="Cả CLB thấy câu này. Khi bạn chọn hiện cả hồ sơ trên web thì khách cũng thấy." errors={errors.fields.tagline}>
+            <div className="relative">
+              <textarea {...field('tagline')} rows={3} maxLength={TAGLINE_MAX} aria-describedby={`tagline-count ${errorId('tagline')}`} className={`${inputClass} !block !min-h-[104px] resize-none !pb-8`} />
+              <span id="tagline-count" className="pointer-events-none absolute bottom-2.5 right-3 text-[14.5px] font-bold text-muted">
+                {form.tagline.length}/{TAGLINE_MAX}
+              </span>
+            </div>
+          </Field>
+
+          <Field name="bio" label="Kể thêm về bạn" optional note="Phần này nằm trong hồ sơ của bạn, chưa hiện ở trang nào khác." errors={errors.fields.bio}>
+            <textarea {...field('bio')} rows={3} maxLength={1000} className={`${inputClass} !block !min-h-[104px]`} />
+          </Field>
+
+          <Skills
+            initial={saved.skills}
+            chosen={form.skills}
+            draft={draftSkill}
+            invalid={!!errors.fields.skills}
+            onDraft={setDraftSkill}
+            onChange={(skills) => {
+              set({ skills })
+              errors.edited('skills')
+            }}
+          >
+            <FieldError messages={errors.fields.skills} />
+          </Skills>
+
+          <section className="grid gap-2">
+            <h2 className={`${H2} max-sm:hidden`}>Link của bạn</h2>
+            <Field
+              name="linkUrl"
+              label={
+                <>
+                  <span className="max-sm:hidden">Behance, GitHub hay trang riêng</span>
+                  <span className="sm:hidden">Link của bạn</span>
+                </>
+              }
+              optional
+              errors={errors.fields.linkUrl}
+            >
+              <input {...field('linkUrl')} inputMode="url" autoComplete="url" autoCapitalize="off" maxLength={300} />
+            </Field>
+          </section>
+
+          <div className="grid gap-x-3 gap-y-5 max-sm:grid-cols-[4fr_3fr] sm:grid-cols-3">
+            <Field name="faculty" label="Khoa" errors={errors.fields.faculty} className="max-sm:col-span-2">
+              <input {...field('faculty')} maxLength={120} />
+            </Field>
+            <Field name="major" label="Ngành" errors={errors.fields.major}>
+              <input {...field('major')} maxLength={120} />
+            </Field>
+            <Field name="className" label="Lớp" errors={errors.fields.className}>
+              <input {...field('className')} maxLength={30} />
+            </Field>
+          </div>
+
+          <Field name="phoneNumber" label="Số Zalo" errors={errors.fields.phoneNumber}>
+            <input {...field('phoneNumber')} type="tel" inputMode="tel" autoComplete="tel" maxLength={30} />
+          </Field>
+
+          {!alumni && (
+            <Switch
+              label="Chia sẻ số Zalo với cả CLB"
+              note="Nếu bạn tắt mục này, chỉ Ban Chủ nhiệm và trưởng ban của bạn mới thấy số."
+              checked={form.showZalo}
+              onChange={(showZalo) => {
+                set({ showZalo })
+                errors.edited('phoneNumber')
+              }}
+            />
+          )}
+
+          <Extra open={!!errors.fields.contactEmail || !!errors.fields.interestAreas}>
+            <Field name="contactEmail" label="Email liên hệ" optional errors={errors.fields.contactEmail}>
+              <input {...field('contactEmail')} type="email" autoComplete="email" maxLength={254} />
+            </Field>
+            <Field name="interestAreas" label="Lĩnh vực quan tâm" optional note="Cách nhau bằng dấu phẩy, ví dụ: Làm web, Trí tuệ nhân tạo." errors={errors.fields.interestAreas}>
+              <input {...field('interestAreas')} />
+            </Field>
+          </Extra>
+
+          <p className="flex items-center gap-2 text-[15px] text-muted">
+            <Icon name="lock" className="text-[20px]" />
+            <span>
+              Bạn không tự sửa tên và MSSV được, hãy gửi yêu cầu để tụi mình sửa giúp nhé.{' '}
+              <button type="button" className="tap font-extrabold text-apc-blue underline" onClick={() => setAsking(true)}>
+                Yêu cầu sửa tên, MSSV
+              </button>
+            </span>
+          </p>
+        </div>
+
+        <aside className="w-full shrink-0 lg:sticky lg:top-24 lg:w-[340px]">
+          <div className="mb-4 max-lg:hidden">
+            <h2 className="mb-3.5 flex items-center gap-2 font-extrabold">
+              <Icon name="visibility" className="text-[21px] text-apc-blue" />
+              Mọi người thấy bạn thế này
+            </h2>
+            <div className="grid justify-items-center rounded-[18px] bg-soft p-4 text-center">
+              {avatar(92)}
+              <p className="mt-2.5 font-display text-[20px] font-bold leading-tight [overflow-wrap:anywhere]">{profile.fullName}</p>
+              <p className="text-[15px] text-muted">{memberLine(profile)}</p>
+              {form.tagline.trim() && <p className="mt-2 max-w-full [overflow-wrap:anywhere]">{form.tagline}</p>}
+              {form.skills.length > 0 && (
+                <ul className="mt-2 flex max-w-full flex-wrap justify-center gap-[5px]">
+                  {form.skills.map((item) => (
+                    <li key={item} className={TAG_BLUE}>
+                      {item}
+                    </li>
+                  ))}
+                </ul>
+              )}
+            </div>
+          </div>
+          <div className="max-sm:[&>.sticky-action]:flex-row-reverse lg:[&>.sticky-action]:flex-col lg:[&>.sticky-action]:gap-3.5">
+            <StickyAction>
+              <Button type="submit" disabled={saving || uploading} className="!min-h-[50px] !rounded-xl !text-[17px] !shadow-[0_4px_0_#9A2A16] max-sm:!flex-[2] sm:max-lg:flex-1">
+                {saving ? 'Đang lưu' : uploading ? 'Đang tải ảnh lên' : 'Lưu'}
+              </Button>
+              <Link to={PROFILE} className={buttonClass('outline', 'max-sm:!min-h-[50px]')}>
+                Quay lại
+              </Link>
+            </StickyAction>
+          </div>
+        </aside>
+      </form>
+      {asking && <CorrectionDialog onClose={() => setAsking(false)} />}
+    </>
+  )
+}
+
+const errorId = (name: string) => `profile-${name}-error`
+const H2 = 'font-display text-[21px] font-bold leading-[1.12]'
+
+function Field({ name, label, optional = false, note, errors, className = '', children }: { name: string; label: ReactNode; optional?: boolean; note?: string; errors?: string[] | undefined; className?: string; children: ReactNode }) {
+  return (
+    <div className={`min-w-0 ${className}`}>
+      <label htmlFor={`profile-${name}`} className="mb-[5px] block font-extrabold">
+        {label} {optional && <span className="text-[14.5px] font-semibold text-muted">(nếu có)</span>}
+      </label>
+      {note && <p className="mb-1.5 text-[14.5px] text-muted">{note}</p>}
+      {children}
+      <div id={errorId(name)}>
+        <FieldError messages={errors} />
+      </div>
+    </div>
+  )
+}
+
+/** Phần ít dùng, gập lại; có lỗi bên trong thì tự mở để thấy ô sai. */
+function Extra({ open, children }: { open: boolean; children: ReactNode }) {
+  const [shown, setShown] = useState(false)
+  return (
+    <details open={shown || open} onToggle={(event) => setShown(event.currentTarget.open)}>
+      <summary className="min-h-11 w-fit cursor-pointer py-2.5 font-extrabold text-apc-blue">Email liên hệ và lĩnh vực quan tâm</summary>
+      <div className="mt-2 grid gap-5">{children}</div>
+    </details>
+  )
+}
+
+type SkillsProps = {
+  /** kỹ năng đang lưu, luôn đứng đầu hàng kể cả khi vừa bỏ chọn */
+  initial: readonly string[]
+  chosen: readonly string[]
+  draft: string
+  invalid: boolean
+  onDraft: (text: string) => void
+  onChange: (skills: string[]) => void
+  children: ReactNode
+}
+
+function Skills({ initial, chosen, draft, invalid, onDraft, onChange, children }: SkillsProps) {
+  // Gợi ý lấy từ danh bạ, cựu thành viên không còn vào danh bạ.
+  const alumni = useAuth().user?.alumni
+  const popular = useApi<DirectoryFilters>(alumni ? null : '/portal/members/skills').data?.items.map((item) => item.name) ?? []
+  const [added, setAdded] = useState<string[]>([])
+  const [typing, setTyping] = useState(false)
+  const options: string[] = []
+  for (const item of [...initial, ...popular, ...COMMON_SKILLS, ...added, ...chosen]) if (!hasItem(options, item)) options.push(item)
+
+  const toggle = (item: string) => onChange(hasItem(chosen, item) ? chosen.filter((entry) => entry.toLowerCase() !== item.toLowerCase()) : [...chosen, item])
+  function add() {
+    const fresh = splitList(draft).filter((item) => !hasItem(chosen, item))
+    setAdded((current) => [...current, ...fresh])
+    onChange([...chosen, ...fresh])
+    onDraft('')
+  }
+
+  return (
+    <section className="grid gap-2">
+      <h2 className={H2}>Kỹ năng</h2>
+      <p className="-mt-1 text-muted max-sm:sr-only">Bạn chọn bao nhiêu kỹ năng cũng được để mọi người trong CLB dễ tìm thấy bạn hơn.</p>
+      <div role="group" aria-label="Kỹ năng của bạn" className="flex flex-wrap gap-[7px]">
+        {options.map((item) => {
+          const active = hasItem(chosen, item)
+          return (
+            <button key={item} type="button" aria-pressed={active} aria-invalid={invalid && active} onClick={() => toggle(item)} className={`${pillClass(active)} max-w-full`}>
+              {active && <Icon name="check" className="text-[19px]" />}
+              <span className="overflow-hidden text-ellipsis">{item}</span>
+            </button>
+          )
+        })}
+        {!typing && (
+          <button type="button" onClick={() => setTyping(true)} className="pill inline-flex items-center font-extrabold text-apc-blue shadow-[inset_0_0_0_1.5px_#9FB0C6] hover:bg-soft">
+            <Icon name="add" className="text-[19px]" />
+            Khác
+          </button>
+        )}
+      </div>
+      {typing && (
+        <div className="flex max-w-[460px] gap-2">
+          <input
+            autoFocus
+            aria-label="Kỹ năng khác"
+            placeholder="Ví dụ: Viết kịch bản"
+            maxLength={50}
+            value={draft}
+            onChange={(event) => onDraft(event.target.value)}
+            onKeyDown={(event) => {
+              if (event.key !== 'Enter' || event.nativeEvent.isComposing) return
+              event.preventDefault() // Enter là thêm kỹ năng, không gửi cả form
+              add()
+            }}
+            className={inputClass}
+          />
+          <Button type="button" variant="outline" disabled={!draft.trim()} onClick={add}>
+            Thêm
+          </Button>
+        </div>
+      )}
+      {children}
+    </section>
+  )
+}

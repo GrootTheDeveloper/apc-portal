@@ -35,7 +35,7 @@ async function createUser(name: string, data: { status?: 'ACTIVE' | 'LOCKED' | '
   return user
 }
 
-let deptA: { id: string }
+let deptA: { id: string; code: string }
 let deptB: { id: string }
 
 beforeAll(async () => {
@@ -68,7 +68,7 @@ describe('loadAuthUser', () => {
         { ...base, role: 'DEPARTMENT_MANAGER', departmentId: deptA.id, status: 'ACTIVE' },
         { ...base, role: 'DEPARTMENT_MANAGER', departmentId: deptB.id, status: 'REVOKED' },
         { ...base, role: 'BOARD', status: 'PENDING' }, // chưa cài 2 lớp (RP-13)
-        { ...base, role: 'TECH_ADMIN', status: 'ACTIVE', expiresAt: new Date(now.getTime() - 1000) }, // đã hết hạn
+        { ...base, role: 'DEPARTMENT_MANAGER', departmentId: deptB.id, status: 'ACTIVE', expiresAt: new Date(now.getTime() - 1000) }, // đã hết hạn; vai đặc quyền quá hạn: accounts/roleExpiry.test.ts
         { ...base, role: 'DEPARTMENT_MANAGER', departmentId: deptB.id, status: 'ACTIVE', startsAt: new Date(now.getTime() + DAY) }, // chưa tới ngày
       ],
     })
@@ -78,8 +78,9 @@ describe('loadAuthUser', () => {
       departmentId: deptA.id,
       roles: [
         { role: 'MEMBER', departmentId: deptA.id },
-        { role: 'DEPARTMENT_MANAGER', departmentId: deptA.id },
+        { role: 'DEPARTMENT_MANAGER', departmentId: deptA.id, departmentCode: deptA.code },
       ],
+      pendingTwoFactor: true, // BOARD chờ bật 2 lớp
     })
   })
 
@@ -112,7 +113,12 @@ describe('loadAuthUser', () => {
     for (const user of [board, tech]) {
       const unverified = await loadAuthUser(user.id, { twoFactorVerified: false }, now)
       expect(unverified?.roles.map((grant) => grant.role)).toEqual(['MEMBER'])
+      expect(unverified?.pendingTwoFactor).toBe(true)
     }
+    // Đã bật 2 lớp: phiên chưa nhập mã thì còn thiếu bước, nhập rồi thì hết.
+    await db.user.update({ where: { id: board.id }, data: { totpEnabledAt: now } })
+    expect((await loadAuthUser(board.id, { twoFactorVerified: false }, now))?.pendingTwoFactor).toBe(true)
+    expect(await loadAuthUser(board.id, VERIFIED, now)).not.toHaveProperty('pendingTwoFactor')
     expect((await loadAuthUser(board.id, VERIFIED, now))?.roles.map((grant) => grant.role)).toEqual(['MEMBER', 'BOARD'])
     expect((await loadAuthUser(tech.id, VERIFIED, now))?.roles.map((grant) => grant.role)).toEqual([
       'MEMBER',

@@ -1,0 +1,186 @@
+import { useEffect, useMemo, useState } from 'react'
+import { Link } from 'react-router-dom'
+
+import { AsyncState } from '../../components/AsyncState'
+import { Button } from '../../components/Button'
+import { buttonClass } from '../../components/buttonClass'
+import { Icon } from '../../components/Icon'
+import { PersonAvatar } from '../../components/PersonAvatar'
+import { useApi } from '../../hooks/useApi'
+import { useAuth } from '../../hooks/useAuth'
+import { useToast } from '../../hooks/useToast'
+import { api, type ApiError } from '../../lib/api'
+import type { Me } from '../../lib/auth'
+import { formatTime } from '../../lib/format'
+import { authLinkClass } from '../auth/authClass'
+import { shortName } from '../portal/feed/text'
+import { isCodeError, keepCode, keepEvent, keptCode, lookupBody, type MemberLookup, type MemberResult, milestone, placeLine, toApiError } from './checkIn'
+import { Blocked, BlueScreen, CodeEntry, Message, Offline, Stage, StepTitle } from './screens'
+import { quietClass } from './styles'
+
+const SEATS = { held: 'Đã giữ chỗ', none: 'Chưa giữ chỗ', free: 'Buổi này không cần giữ chỗ' }
+
+/** Thành viên: quét mã thì xem đúng buổi rồi bấm; mở tay thì gõ 6 số và ghi nhận luôn. */
+export function MemberCheckIn({ user }: { user: Me }) {
+  const { logout } = useAuth()
+  const toast = useToast()
+  const [code, setCode] = useState(keptCode)
+  const [done, setDone] = useState<MemberResult | null>(null)
+  const [failure, setFailure] = useState<{ error: ApiError; code: string } | null>(null)
+  const [pending, setPending] = useState(false)
+  const options = useMemo(() => ({ body: lookupBody(code) }), [code])
+  const lookup = useApi<MemberLookup>(code ? '/portal/check-in/lookup' : null, options)
+  const foundId = lookup.data?.event.id
+  useEffect(() => {
+    if (code && foundId) keepEvent(code, foundId)
+  }, [code, foundId])
+
+  // Tải sẵn hình của màn mất mạng: lúc cần tới nó thì không còn mạng để tải.
+  useEffect(() => {
+    new Image().src = '/assets/mascot/song_day.webp'
+  }, [])
+
+  async function send(value: string) {
+    if (pending) return
+    setPending(true)
+    try {
+      const eventId = lookup.data?.event.id
+      const result = await api<MemberResult>('/portal/check-in', { body: { code: value, ...(eventId ? { eventId } : {}) } })
+      keepCode(value)
+      setDone(result)
+    } catch (caught) {
+      setFailure({ error: toApiError(caught), code: value })
+    } finally {
+      setPending(false)
+    }
+  }
+
+  /** Dùng chung máy: đăng xuất, giữ mã lại cho bạn tiếp theo. */
+  async function leave() {
+    try {
+      await logout()
+    } catch {
+      toast('Tụi mình chưa đăng xuất được, bạn thử lại nhé.')
+    }
+  }
+
+  if (done?.first) return <Present count={done.presentCount} />
+  const presentSince = done?.checkedInAt ?? (lookup.data?.present ? lookup.data.checkedInAt : null)
+  if (done || lookup.data?.present) return <AlreadyPresent name={shortName(user.fullName)} since={presentSince} onLeave={() => void leave()} />
+
+  const error = failure?.error ?? (code ? lookup.error : undefined)
+  if (!code || isCodeError(error))
+    return (
+      <Stage>
+        <Link to="/portal/events" className="-mt-5 mb-4 flex min-h-11 w-fit items-center gap-1.5 font-extrabold text-apc-blue">
+          <Icon name="arrow_back" className="text-[20px]" />
+          Sự kiện
+        </Link>
+        <CodeEntry
+          initial={code ?? ''}
+          error={error?.message}
+          pending={pending}
+          submitLabel="Mình có mặt"
+          note={!error && 'Vì bạn đã đăng nhập sẵn, bấm nút là tụi mình ghi nhận ngay.'}
+          onEdit={() => {
+            setFailure(null)
+            keepCode(null)
+            setCode(null)
+          }}
+          onSubmit={(value) => void send(value)}
+        />
+      </Stage>
+    )
+  if (error)
+    return (
+      <Stage>
+        {error.status === 409 ? <Blocked error={error} member /> : <Offline pending={pending} onRetry={failure ? () => void send(failure.code) : lookup.reload} />}
+      </Stage>
+    )
+  if (!lookup.data)
+    return (
+      <Stage>
+        <AsyncState loading empty={false}>
+          {null}
+        </AsyncState>
+      </Stage>
+    )
+
+  const { event, seat } = lookup.data
+  return (
+    <Stage>
+      <div className="text-center">
+        <span aria-hidden className="mark-stack mx-auto mb-4 block w-10">
+          {['red', 'gold', 'blue'].map((color) => (
+            <img key={color} src={`/assets/home/mark/mark-${color}.png`} alt="" />
+          ))}
+        </span>
+        <p className="font-extrabold text-apc-blue">Bạn đang ở</p>
+        <StepTitle className="mb-1.5 mt-0.5 text-[34px]">{event.title}</StepTitle>
+        <p>{placeLine(event)}</p>
+        <img src="/assets/mascot/nang_comat.webp" alt="" className="mx-auto my-3.5 h-[250px] w-auto" />
+        <div className="flex items-center justify-center gap-2.5 text-left">
+          <PersonAvatar name={user.fullName} src={user.avatarUrl ?? null} size={42} />
+          <p className="leading-normal">
+            <b className="block">{user.fullName}</b>
+            <span className="text-[14.5px] text-muted">{SEATS[seat]}</span>
+          </p>
+        </div>
+        <button type="button" onClick={() => void leave()} className={`my-2.5 min-h-11 px-2 text-[15.5px] ${authLinkClass}`}>
+          Không phải bạn?
+        </button>
+        <Button type="button" className="!min-h-[58px] w-full !text-[20px]" disabled={pending} onClick={() => void send(code)}>
+          {pending ? 'Đang ghi nhận…' : 'Mình có mặt!'}
+        </Button>
+        {seat !== 'free' && <p className="mt-3 text-[14.5px] text-muted">Nếu chưa giữ chỗ trước, bạn vẫn bấm điểm danh được nhé.</p>}
+      </div>
+    </Stage>
+  )
+}
+
+function Present({ count }: { count: number }) {
+  const goal = milestone(count)
+  return (
+    <BlueScreen>
+      <StepTitle className="text-[42px]">Đã ghi nhận bạn có mặt!</StepTitle>
+      <p className="text-[17px]">Đây là buổi thứ {count} bạn đồng hành cùng APC.</p>
+      <img src="/assets/mascot/nhom_chung.webp" alt="" className="mx-auto mb-2.5 mt-3.5 h-[230px] w-auto" />
+      {goal && (
+        <div className="rounded-[18px] bg-paper p-4 text-left font-extrabold text-ink">
+          <p className="flex justify-between gap-3">
+            <span>{goal.text}</span>
+            <span>
+              {count}/{goal.need}
+            </span>
+          </p>
+          <div aria-hidden className="mt-2.5 h-[9px] overflow-hidden rounded-full bg-soft">
+            <div className="flex h-full overflow-hidden rounded-full" style={{ width: `${(count / goal.need) * 100}%` }}>
+              <span className="flex-1 bg-apc-red" />
+              <span className="flex-1 bg-apc-gold" />
+              <span className="flex-1 bg-apc-blue" />
+            </div>
+          </div>
+        </div>
+      )}
+      <Link to="/portal/feed" className={buttonClass('gold', 'mt-[18px] w-full')}>
+        Về Bảng tin
+      </Link>
+    </BlueScreen>
+  )
+}
+
+function AlreadyPresent({ name, since, onLeave }: { name: string; since: string | null; onLeave: () => void }) {
+  return (
+    <Stage>
+      <Message mascot="nang_ve" title={`${name} đã có mặt${since ? ` từ ${formatTime(since)}` : ''}`} text="Bạn cứ vào chỗ ngồi, không cần quét mã thêm lần nữa đâu.">
+        <Link to="/portal/feed" className={buttonClass('primary', 'w-full')}>
+          Về Bảng tin
+        </Link>
+        <button type="button" onClick={onLeave} className={quietClass}>
+          Mình không phải {name}
+        </button>
+        <p className="text-[14.5px] text-muted">Nếu đang dùng chung máy, bạn bấm nút này để điểm danh cho bạn tiếp theo.</p>
+      </Message>
+    </Stage>
+  )
+}

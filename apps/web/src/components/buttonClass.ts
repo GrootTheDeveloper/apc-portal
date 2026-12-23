@@ -6,6 +6,11 @@ const VARIANTS = {
   outline:
     'bg-paper text-ink shadow-[inset_0_0_0_2px_#081F3D,0_5px_0_#081F3D] hover:text-apc-red active:shadow-[inset_0_0_0_2px_#081F3D,0_1px_0_#081F3D]',
   light: 'bg-paper text-ink shadow-[0_5px_0_#B87A00] hover:text-apc-red active:shadow-[0_1px_0_#B87A00]',
+  gold: 'bg-apc-gold text-ink shadow-[0_5px_0_#B87A00] hover:bg-apc-gold-soft active:shadow-[0_1px_0_#B87A00]',
+  blue: 'bg-apc-blue text-paper shadow-[0_5px_0_#0F52A0] hover:bg-[#1259AD] active:shadow-[0_1px_0_#0F52A0]',
+  text: 'bg-transparent text-apc-blue hover:underline',
+  danger:
+    'bg-paper text-apc-red-deep shadow-[inset_0_0_0_2px_#C23B22,0_5px_0_#9A2A16] hover:bg-apc-red-pale active:shadow-[inset_0_0_0_2px_#C23B22,0_1px_0_#9A2A16]',
 } as const
 
 export type ButtonVariant = keyof typeof VARIANTS
@@ -16,12 +21,6 @@ export const buttonClass = (variant: ButtonVariant = 'primary', className = '') 
 
 /** Nút lọc dạng viên thuốc trên nền sáng; đang chọn thì nền xanh than. */
 export const pillClass = (active: boolean) =>
-  `pill inline-flex min-h-10 items-center rounded-full px-4 text-[15px] font-extrabold transition-colors ${
+  `pill inline-flex min-h-10 min-w-11 items-center justify-center rounded-full px-4 text-[15px] font-extrabold transition-colors ${
     active ? 'bg-ink text-paper' : 'bg-soft text-ink hover:bg-apc-blue-pale'
-  }`
-
-/** Tab của trang hồ sơ trên hàng trên cùng. */
-export const recordTabClass = (active: boolean) =>
-  `inline-flex min-h-9 items-center gap-1.5 whitespace-nowrap rounded-md px-3 text-[15px] font-bold transition-colors ${
-    active ? 'bg-apc-blue text-paper' : 'text-apc-blue hover:bg-soft'
   }`

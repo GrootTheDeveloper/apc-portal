@@ -47,7 +47,11 @@ rclone copy files "$new" --checksum --stats=0
 rclone check files "$new" --download --stats=0 || fail 'tệp trên bucket đích khác bản sao lưu'
 
 # Tham chiếu chéo: mọi tệp còn dùng trong database phải có trong bản sao lưu (tệp REJECTED đã bị xóa khỏi kho).
-sql "select \"storageKey\" from stored_files where \"scanStatus\" <> 'REJECTED'" | LC_ALL=C sort >"$work/expected"
+# Bản nhỏ của ảnh nằm cạnh bản chính, khóa thêm đuôi -<rộng> (modules/files/service.ts).
+# Đọc qua to_jsonb để bản sao lưu cũ chưa có cột này vẫn khôi phục được.
+sql "select \"storageKey\" from stored_files where \"scanStatus\" <> 'REJECTED'
+  union all select \"storageKey\" || '-' || small.suffix from stored_files,
+    jsonb_array_elements_text(coalesce(to_jsonb(stored_files) -> 'smallWidths', '[]')) small(suffix) where \"scanStatus\" <> 'REJECTED'" | LC_ALL=C sort >"$work/expected"
 (cd files && find . -type f | sed 's|^\./||') | LC_ALL=C sort >"$work/actual"
 missing="$(LC_ALL=C comm -23 "$work/expected" "$work/actual" | grep -c . || true)"
 log "Tệp trong database: $(wc -l <"$work/expected"), tệp đã khôi phục: $(wc -l <"$work/actual"), thiếu: $missing"

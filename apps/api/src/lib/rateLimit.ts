@@ -4,12 +4,22 @@ import { AppError, rateLimited } from './errors.js'
 /**
  * Khóa giới hạn tần suất theo cả địa chỉ nguồn lẫn email trong body (SEC-05):
  * Mỗi cặp (IP, email) có một ô đếm riêng. Cắt email ở 120 ký tự để tránh phình bộ nhớ cache.
+ * `field` là đúng ô mà route đọc: nhận ô khác thì gửi kèm ô đó với chữ bừa là né được giới hạn.
  */
-export function createBodyEmailRateLimitKey(prefix: string) {
+export function createBodyEmailRateLimitKey(prefix: string, field: 'email' | 'applicantEmail' = 'email') {
   return (request: FastifyRequest) => {
     const body = request.body && typeof request.body === 'object' ? (request.body as Record<string, unknown>) : {}
-    const email = String(body.email ?? body.applicantEmail ?? '')
-    return `${prefix}:${request.ip}:${email.toLowerCase().trim().slice(0, 120)}`
+    return `${prefix}:${request.ip}:${String(body[field] ?? '').toLowerCase().trim().slice(0, 120)}`
+  }
+}
+
+/** Khóa giới hạn theo mã 6 số trong body, tức là theo từng buổi điểm danh. Mã sai dạng thì tính theo địa chỉ nguồn. */
+export function createBodyCodeRateLimitKey(prefix: string) {
+  return (request: FastifyRequest) => {
+    const raw = (request.body as { code?: unknown } | null | undefined)?.code
+    // Bỏ dấu cách như lúc kiểm mã, để "482 917" và "482917" chung một ô đếm.
+    const code = typeof raw === 'string' ? raw.replace(/\s/g, '') : ''
+    return `${prefix}:${/^\d{6}$/.test(code) ? code : request.ip}`
   }
 }
 
@@ -29,7 +39,7 @@ export function createSourceIpLimiter(app: FastifyInstance, options?: SourceIpLi
   const prefix = options?.prefix ?? 'public'
   const max = options?.max ?? 30
   const timeWindow = options?.timeWindow ?? '15 minutes'
-  const message = options?.message ?? 'Bạn thao tác quá nhiều lần từ địa chỉ này. Vui lòng thử lại sau.'
+  const message = options?.message ?? 'Mạng bạn đang dùng vừa gửi nhiều lần liên tiếp. Bạn đợi một lát rồi thử lại nhé.'
 
   const limiter = app.createRateLimit({
     max,
@@ -40,7 +50,7 @@ export function createSourceIpLimiter(app: FastifyInstance, options?: SourceIpLi
   return async (request: FastifyRequest) => {
     const result = await limiter(request)
     if (!result.isAllowed && result.isExceeded) {
-      throw rateLimited(message)
+      throw rateLimited(message, result.ttlInSeconds)
     }
   }
 }
@@ -51,6 +61,8 @@ export type LookupAttemptLimiterOptions = {
   windowMs?: number
   message?: string
   extractEmail?: (request: FastifyRequest) => string
+  /** `false`: lượt đúng không xóa ô đếm, dùng khi một người có thể biết sẵn một mã đúng */
+  clearOnSuccess?: boolean
 }
 
 /**
@@ -64,11 +76,12 @@ export function createLookupAttemptLimiter(options: LookupAttemptLimiterOptions)
     prefix,
     maxAttempts,
     windowMs = 15 * 60_000,
-    message = `Bạn nhập sai quá ${maxAttempts} lần. Vui lòng thử lại sau 15 phút.`,
+    message = `Bạn nhập chưa đúng quá ${maxAttempts} lần. Bạn đợi 15 phút rồi thử lại nhé.`,
     extractEmail = (request: FastifyRequest) => {
       const body = request.body && typeof request.body === 'object' ? (request.body as Record<string, unknown>) : {}
       return String(body.email ?? body.applicantEmail ?? '')
     },
+    clearOnSuccess = true,
   } = options
 
   const failureBuckets = new Map<string, { count: number; resetAt: number }>()
@@ -82,7 +95,7 @@ export function createLookupAttemptLimiter(options: LookupAttemptLimiterOptions)
     const now = Date.now()
     const bucket = failureBuckets.get(keyOf(request))
     if (bucket && bucket.resetAt > now && bucket.count >= maxAttempts) {
-      throw rateLimited(message)
+      throw rateLimited(message, (bucket.resetAt - now) / 1000)
     }
   }
 
@@ -110,7 +123,7 @@ export function createLookupAttemptLimiter(options: LookupAttemptLimiterOptions)
     return async (request: FastifyRequest): Promise<T> => {
       try {
         const result = await handler(request)
-        clear(request)
+        if (clearOnSuccess) clear(request)
         return result
       } catch (error) {
         if (error instanceof AppError && error.statusCode === 404) {

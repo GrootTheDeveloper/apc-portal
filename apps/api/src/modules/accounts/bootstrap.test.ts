@@ -204,7 +204,7 @@ describe('bootstrap (RP-15, AC-RBAC-09)', () => {
     await onEmptyDatabase(async (tx) => {
       const setting = await tx.siteSetting.create({ data: { info: { name: 'APC' }, termEndsAt: null } })
       await runBootstrapInTx(tx, input())
-      const log = await tx.auditLog.findFirstOrThrow({ where: { action: 'org.update_info', targetId: setting.id } })
+      const log = await tx.auditLog.findFirstOrThrow({ where: { action: 'org.update_info', targetId: setting.id, serviceName: 'bootstrap' } })
       expect(log).toMatchObject({ actorType: 'SERVICE', serviceName: 'bootstrap', result: 'SUCCESS' })
       expect(log.metadata).toMatchObject({ field: 'termEndsAt', termEndsAt: endOfVnDay(TERM).toISOString() })
     })

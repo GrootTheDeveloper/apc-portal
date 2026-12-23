@@ -57,6 +57,20 @@ services:
     volumes:
       - clamav_data:/var/lib/clamav
 
+  # Thu nhỏ ảnh tải lên và bỏ EXIF, GPS (apps/media). Lần đầu phải build Rust vài phút nên không bật mặc định:
+  #   node scripts/compose.mjs --profile media up -d --build media   (rồi đặt MEDIA_URL=http://127.0.0.1:8090 trong .env)
+  media:
+    build: apps/media
+    profiles: [media]
+    restart: unless-stopped
+    init: true
+    read_only: true
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]
+    mem_limit: 512m
+    ports:
+      - "127.0.0.1:${MEDIA_PORT:-8090}:8080"
+
 volumes:
   postgres_data:
   storage_data:

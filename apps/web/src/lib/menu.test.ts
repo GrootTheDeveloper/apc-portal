@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 
-import { ADMIN_ROLES, hasAnyRole, hasRole, type Me, type RoleGrant } from './auth'
-import { ADMIN_MENU, ADMIN_RAIL, type MenuGroup, menuPages, PORTAL_ACCOUNT, PORTAL_BOTTOM, PORTAL_MENU, PORTAL_TABS, visibleMenu } from './menu'
+import { ADMIN_ROLES, hasAnyRole, hasRole, type Me, type RoleGrant, roleTitle } from './auth'
+import { ADMIN_MENU, isPortalLinkActive, landingPage, type MenuGroup, menuPages, PORTAL_ACCOUNT, PORTAL_BOTTOM, PORTAL_MENU, PORTAL_TABS, portalAccount, portalTabs, visibleMenu } from './menu'
 
 // Giống /auth/me: luôn có MEMBER kèm ban của người dùng.
 const person = (roles: RoleGrant[]): Me => ({
@@ -17,10 +17,11 @@ const person = (roles: RoleGrant[]): Me => ({
 
 const member = person([])
 const manager = person([{ role: 'DEPARTMENT_MANAGER', departmentId: 'dept-a' }])
-const board = person([{ role: 'BOARD', departmentId: null }])
+const press: Me = { ...manager, canPublishWeb: true }
+const board: Me = { ...person([{ role: 'BOARD', departmentId: null }]), canPublishWeb: true }
 const tech = person([{ role: 'TECH_ADMIN', departmentId: null }])
 const groups = (user: Me | null, menu: readonly MenuGroup[] = ADMIN_MENU) => visibleMenu(menu, user).map((g) => g.label)
-const pages = (user: Me | null) => visibleMenu(ADMIN_MENU, user).flatMap((g) => g.items.map((item) => item.to))
+const tabs = (user: Me | null) => Object.fromEntries(visibleMenu(ADMIN_MENU, user).map((g) => [g.label, g.items.map((item) => item.label)]))
 
 describe('roles', () => {
   it('gives every signed-in account MEMBER and nobody anything when signed out', () => {
@@ -28,6 +29,14 @@ describe('roles', () => {
     expect(hasRole(null, 'MEMBER')).toBe(false)
     expect(hasAnyRole(member, ADMIN_ROLES)).toBe(false)
     expect(hasAnyRole(manager, ADMIN_ROLES)).toBe(true)
+  })
+
+  it('names the highest role next to the person', () => {
+    expect(roleTitle(member)).toBe('Thành viên')
+    expect(roleTitle(manager, 'Ban Truyền thông')).toBe('Trưởng ban Truyền thông')
+    expect(roleTitle(manager)).toBe('Trưởng ban')
+    expect(roleTitle(board)).toBe('Ban Chủ nhiệm')
+    expect(roleTitle(tech)).toBe('Giữ quyền kỹ thuật')
   })
 })
 
@@ -44,48 +53,72 @@ describe('admin menu by role (Sitemap mục 10)', () => {
     expect(groups(null)).toEqual([])
   })
 
-  it('shows department managers their scoped groups, not BOARD-only ones', () => {
-    expect(groups(manager)).toEqual([
-      'Tổng quan quản trị',
-      'Tuyển thành viên',
-      'Thành viên',
-      'Sự kiện',
-      'Bài viết và thông báo',
-      'Dự án và sản phẩm',
-      'Tài liệu',
-      'Email giao dịch',
-    ])
-    for (const boardOnly of ['Tổ chức', 'Tài khoản', 'Phân quyền', 'Dữ liệu cá nhân', 'Audit log']) {
-      expect(groups(manager)).not.toContain(boardOnly)
-    }
-    // Nhóm Thành viên hiện nhưng chỉ mục danh sách; nhập CSV chỉ BOARD.
-    expect(pages(manager)).toContain('/admin/members')
-    expect(pages(manager)).not.toContain('/admin/members/import')
+  it('shows department managers their scoped pages, not BOARD-only ones, and no Email group', () => {
+    expect(tabs(manager)).toEqual({
+      'Tổng quan': ['Hôm nay', 'Kế hoạch năm', 'Đánh giá'],
+      'Thành viên': ['Danh sách', 'Tuyển'],
+      'Sự kiện': ['Sự kiện'],
+      Website: ['Bài viết', 'Dự án'],
+      'Tài liệu': ['Tài liệu'],
+    })
+    // Không có mục trên menu nhưng vẫn mở được thư của ban mình qua link.
+    const email = menuPages(ADMIN_MENU).find(({ page }) => page.to === '/admin/email-deliveries')!.page
+    expect(hasAnyRole(manager, email.roles)).toBe(true)
   })
 
-  it('shows TECH_ADMIN only technical groups', () => {
-    expect(groups(tech)).toEqual(['Tổng quan quản trị', 'Tài khoản', 'Phân quyền', 'Email giao dịch', 'Audit log'])
-    for (const business of ['Tuyển thành viên', 'Thành viên', 'Sự kiện', 'Bài viết và thông báo', 'Tổ chức']) {
-      expect(groups(tech)).not.toContain(business)
-    }
+  it('shows the website pages to a manager who may edit the website', () => {
+    expect(tabs(press).Website).toEqual(['Website', 'Bài viết', 'Dự án', 'Thiết lập'])
   })
 
-  it('shows the board every group, without the post-launch System and Retention pages', () => {
-    expect(groups(board)).toEqual(ADMIN_MENU.map((group) => group.label))
-    expect(pages(board).some((to) => to.startsWith('/admin/system') || to === '/admin/data-retention')).toBe(false)
+  it('shows TECH_ADMIN only technical pages', () => {
+    expect(tabs(tech)).toEqual({ 'Tổng quan': ['Hôm nay'], Email: ['Đã gửi'], 'Tài khoản': ['Tài khoản', 'Phân quyền', 'Nhật ký', 'Hệ thống'] })
+  })
+
+  it('shows the board every page that is built', () => {
+    expect(groups(board)).toEqual(['Tổng quan', 'Thành viên', 'Sự kiện', 'Website', 'Email', 'Tài liệu', 'Tài khoản'])
+    expect(Object.values(tabs(board)).flat()).toEqual(ADMIN_MENU.flatMap((group) => group.items.filter((item) => item.page).map((item) => item.label)))
+  })
+
+  it('keeps an entry without a page out of the menu until the page is added', () => {
+    const soon: MenuGroup[] = [{ label: 'Tổng quan', items: [{ label: 'Sắp có', to: '/admin/soon', roles: ['BOARD'] }] }]
+    expect(visibleMenu(soon, board)).toEqual([])
+    expect(visibleMenu([{ ...soon[0]!, items: [{ ...soon[0]!.items[0]!, page: async () => ({ Component: () => null }) }] }], board)).toHaveLength(1)
+  })
+
+  it('gives every group and top-level page an icon', () => {
+    for (const group of ADMIN_MENU) for (const entry of [group, ...group.items]) expect(entry.icon, entry.label).toBeTruthy()
   })
 })
 
-describe('rail', () => {
-  it('puts every admin menu item in exactly one section', () => {
-    const items = ADMIN_MENU.flatMap((group) => group.items.map((item) => item.to))
-    expect(ADMIN_RAIL.flatMap((section) => section.paths).sort()).toEqual(items.sort())
+describe('portal links', () => {
+  it('point only at pages declared in the portal menu', () => {
+    const items = PORTAL_MENU.flatMap((group) => group.items.map((item) => item.to))
+    for (const link of [...PORTAL_TABS, ...PORTAL_BOTTOM, ...PORTAL_ACCOUNT]) expect(items).toContain(link.to)
+    expect(PORTAL_BOTTOM.map((link) => link.label)).toEqual(['Bảng tin', 'Sự kiện', 'Ban'])
   })
 
-  it('reaches every portal page from the tabs or the account menu, exactly once', () => {
-    const items = PORTAL_MENU.flatMap((group) => group.items.map((item) => item.to))
-    expect([...PORTAL_TABS.map((tab) => tab.to), ...PORTAL_ACCOUNT.flatMap((group) => group.paths)].sort()).toEqual(items.sort())
-    for (const tab of PORTAL_BOTTOM) expect(items).toContain(tab.to)
+  it('lights up Ban on the club directory, and only one tab at a time', () => {
+    const active = (pathname: string) => PORTAL_TABS.filter((tab) => isPortalLinkActive(pathname, tab)).map((tab) => tab.label)
+    expect(active('/portal/members/abc')).toEqual(['Ban'])
+    expect(active('/portal/events/abc')).toEqual(['Sự kiện'])
+    expect(active('/portal/privacy')).toEqual([])
+  })
+
+  it('cựu thành viên chỉ thấy và chỉ mở được các trang riêng của mình', () => {
+    const alumna = { ...member, alumni: true }
+    const own = ['/portal/profile', '/portal/journey', '/portal/privacy', '/portal/account/security']
+    expect(portalAccount(alumna).map((link) => link.to)).toEqual(own)
+    expect(portalTabs(alumna).map((link) => link.to)).toEqual(own)
+    expect(portalTabs(member)).toBe(PORTAL_TABS)
+    const open = [...menuPages(PORTAL_MENU), ...menuPages(ADMIN_MENU)].filter(({ page }) => page.alumni).map(({ page }) => page.to)
+    expect(open.toSorted()).toEqual([...own, '/portal/alumni', '/portal/certificates/:id', '/portal/journey/summary', '/portal/me', '/portal/profile/edit'].toSorted())
+  })
+
+  it('cựu thành viên đăng nhập xong không rơi vào trang bị chặn', () => {
+    const alumna = { ...member, alumni: true }
+    for (const blocked of ['/portal', '/portal/feed?post=1', '/portal/events/abc', '/portal/certificates', '/admin/members']) expect(landingPage(alumna, blocked)).toBe('/portal/alumni')
+    for (const open of ['/portal/journey?tab=certificates', '/portal/certificates/abc', '/portal/privacy#requests', '/news?page=2', '/check-in']) expect(landingPage(alumna, open)).toBe(open)
+    expect(landingPage(member, '/portal/events/abc')).toBe('/portal/events/abc')
   })
 })
 

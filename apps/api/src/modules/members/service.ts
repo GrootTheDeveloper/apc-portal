@@ -1,76 +1,70 @@
 import { z } from 'zod'
 
 import type { Prisma } from '../../db/generated/client.js'
-import type { MemberStatus, Role } from '../../db/generated/enums.js'
+import type { MemberStatus, MemberStatusAction, OfficerPosition, Role } from '../../db/generated/enums.js'
 import { db } from '../../db/client.js'
+import { schoolYearOf, schoolYearRange } from '../../lib/clubYear.js'
 import { conflict, forbidden, notFound } from '../../lib/errors.js'
 import { pageArgs, pageQuery, toPage } from '../../lib/pagination.js'
 import { AUDIT_ACTIONS, audit, AuditCategory, AuditResult, type AuditRequestLike } from '../audit/service.js'
-import { deactivateAccount } from '../accounts/service.js'
-import { assertInScope, departmentScope, type AuthUser } from '../auth/rbac.js'
+import { activeRoleWhere } from '../accounts/privileged.js'
+import { SEAT_LABEL } from '../accounts/roles.js'
+import { fieldError } from '../auth/password-policy.js'
+import { assertInScope, departmentScope, hasRole, type AuthUser } from '../auth/rbac.js'
+import { countGroups } from '../contacts/service.js'
+import { attendanceSummary, followUpIds } from './attendance.js'
+import { memberFields } from './fields.js'
+import { memberTimeline } from './timeline.js'
 
 type Actor = AuditRequestLike & { user: AuthUser | null }
-type Options = { enforcePrivilegedMinimum: boolean; now?: Date }
 
-export const listMembersQuerySchema = pageQuery.extend({
-  q: z.string().trim().optional(),
+const memberFilterSchema = z.object({
+  q: z.string().trim().max(100).optional(),
   departmentId: z.string().trim().optional(),
   role: z.enum(['MEMBER', 'DEPARTMENT_MANAGER', 'BOARD', 'TECH_ADMIN']).optional(),
-  status: z.enum(['ACTIVE', 'PAUSED', 'LEFT']).optional(),
+  status: z.enum(['ACTIVE', 'PAUSED', 'LEFT', 'ALUMNI']).optional(),
+  /** chỉ những bạn cần hỏi thăm */
+  followUp: z.boolean().optional(),
 })
 
-export type ListMembersQuery = z.infer<typeof listMembersQuerySchema>
+const searchMembersSchema = pageQuery.extend({
+  ...memberFilterSchema.shape,
+  /** năm học để tính số buổi có mặt, 2026 là 2026-2027 */
+  year: z.number().int().min(2000).max(2100).optional(),
+  sort: z.enum(['newest', 'name']).default('newest'),
+})
 
 export const updateMemberSchema = z
-  .object({
-    studentId: z.string().trim().nullable().optional(),
-    email: z.string().trim().toLowerCase().email('Email không đúng định dạng.').optional(),
+  .strictObject({
+    fullName: memberFields.fullName.optional(),
+    studentId: z.preprocess((value) => (value === '' ? null : value), memberFields.studentId.nullish()),
+    className: z.preprocess((value) => (value === '' ? null : value), memberFields.className.nullish()),
+    cohort: memberFields.cohort,
+    faculty: memberFields.faculty,
+    major: memberFields.major,
+    phoneNumber: memberFields.phoneNumber,
+    email: memberFields.email.optional(),
+    /** người kèm bạn mới */
+    mentorId: z.string().trim().min(1).nullish(),
     departmentId: z.string().trim().nullable().optional(),
-    memberStatus: z.enum(['ACTIVE', 'PAUSED', 'LEFT']).optional(),
-    reason: z.string({ error: 'Nhập lý do.' }).trim().min(3, 'Nhập lý do (ít nhất 3 ký tự).').max(500, 'Lý do tối đa 500 ký tự.'),
+    reason: z.string({ error: 'Bạn ghi lý do giúp nhé.' }).trim().min(3, 'Bạn ghi lý do giúp nhé, ít nhất 3 ký tự.').max(500, 'Lý do dài tối đa 500 ký tự.'),
     /** `updatedAt` của bản đang xem: khác bản trên server thì 409, không ghi đè (STATE-09). */
-    updatedAt: z.iso.datetime({ error: 'Thiếu thời điểm cập nhật. Vui lòng tải lại trang.' }),
+    updatedAt: z.iso.datetime({ error: 'Tụi mình chưa rõ bạn đang sửa bản nào. Bạn tải lại trang rồi thử lại nhé.' }),
   })
-  .refine(
-    (data) =>
-      data.studentId !== undefined ||
-      data.email !== undefined ||
-      data.departmentId !== undefined ||
-      data.memberStatus !== undefined,
-    { message: 'Phải có ít nhất một trường thay đổi.' },
-  )
+  .refine(({ reason: _reason, updatedAt: _updatedAt, ...fields }) => Object.values(fields).some((value) => value !== undefined), {
+    message: 'Bạn chưa đổi thông tin nào.',
+  })
 
-export type UpdateMemberInput = z.infer<typeof updateMemberSchema>
-
-/**
- * Danh sách thành viên (FLOW-13, MEM-06, MEM-07).
- * BOARD: xem toàn bộ thành viên.
- * DEPARTMENT_MANAGER: chỉ xem thành viên thuộc ban của mình.
- */
-export async function listMembers(actor: Actor, rawQuery: unknown, now = new Date()) {
-  const query = listMembersQuerySchema.parse(rawQuery ?? {})
-  const user = actor.user
-  if (!user) throw notFound()
-
+/** Bộ lọc dùng chung cho danh sách và xuất CSV: cùng bộ lọc trên màn hình phải cho cùng những người đó. */
+export async function membersWhere(user: AuthUser, rawFilter: unknown, now = new Date()): Promise<Prisma.UserWhereInput> {
+  const query = memberFilterSchema.parse(rawFilter ?? {})
   const scope = departmentScope(user)
-  const where: Prisma.UserWhereInput = {}
-
-  // Giới hạn phạm vi ban
-  if (scope.departmentId) {
-    if (query.departmentId) {
-      if (scope.departmentId.in.includes(query.departmentId)) {
-        where.departmentId = query.departmentId
-      } else {
-        where.departmentId = '__NONE__' // Quản lý ban lọc ban ngoài phạm vi -> trả rỗng
-      }
-    } else {
-      where.departmentId = scope.departmentId
-    }
-  } else if (query.departmentId) {
-    where.departmentId = query.departmentId
+  const where: Prisma.UserWhereInput = {
+    AND: [scope, query.departmentId ? { departmentId: query.departmentId } : {}, query.followUp ? { id: { in: await followUpIds(scope, now) } } : {}],
+    // Người đã rời và cựu thành viên không còn trong CLB, chỉ hiện khi lọc đúng tình trạng đó.
+    memberStatus: query.status ?? { in: ['ACTIVE', 'PAUSED'] },
   }
 
-  // Lọc theo từ khóa (họ tên, MSSV). Không tìm theo email vì từ khóa nằm trên URL (OPS-11).
   if (query.q) {
     where.OR = [
       { fullName: { contains: query.q, mode: 'insensitive' } },
@@ -78,27 +72,20 @@ export async function listMembers(actor: Actor, rawQuery: unknown, now = new Dat
     ]
   }
 
-  // Lọc theo trạng thái thành viên
-  if (query.status) {
-    where.memberStatus = query.status
-  }
+  // Ai cũng có vai nền MEMBER nên lọc MEMBER là không lọc.
+  if (query.role && query.role !== 'MEMBER') where.roles = { some: { role: query.role, ...activeRoleWhere(now) } }
 
-  // Lọc theo vai trò
-  if (query.role) {
-    if (query.role === 'MEMBER') {
-      // Mọi user đều có vai trò nền MEMBER
-    } else {
-      where.roles = {
-        some: {
-          role: query.role,
-          status: 'ACTIVE',
-          startsAt: { lte: now },
-          OR: [{ expiresAt: null }, { expiresAt: { gt: now } }],
-        },
-      }
-    }
-  }
+  return where
+}
 
+/**
+ * Danh sách thành viên (FLOW-13, MEM-06, MEM-07).
+ * BOARD: xem toàn bộ thành viên.
+ * DEPARTMENT_MANAGER: chỉ xem thành viên thuộc ban của mình.
+ */
+export async function listMembers(user: AuthUser, input: unknown, now = new Date()) {
+  const query = searchMembersSchema.parse(input ?? {})
+  const where = await membersWhere(user, input, now)
   const { skip, take } = pageArgs(query)
 
   const [total, items] = await Promise.all([
@@ -107,60 +94,78 @@ export async function listMembers(actor: Actor, rawQuery: unknown, now = new Dat
       where,
       skip,
       take,
-      orderBy: { createdAt: 'desc' },
+      orderBy: [query.sort === 'name' ? { fullName: 'asc' } : { createdAt: 'desc' }, { id: 'asc' }],
       select: {
         id: true,
         fullName: true,
         studentId: true,
-        email: true,
+        className: true,
         avatarUrl: true,
         memberStatus: true,
         status: true,
-        createdAt: true,
-        department: { select: { id: true, name: true, code: true } },
-        roles: {
-          where: {
-            status: 'ACTIVE',
-            startsAt: { lte: now },
-            OR: [{ expiresAt: null }, { expiresAt: { gt: now } }],
-          },
-          select: {
-            id: true,
-            role: true,
-            departmentId: true,
-          },
-        },
+        updatedAt: true,
+        department: { select: { id: true, name: true } },
+        roles: { where: activeRoleWhere(now), select: { role: true, departmentId: true } },
       },
     }),
   ])
 
-  const mapped = items.map((item) => {
-    const roles: { role: Role; departmentId: string | null }[] = [
-      { role: 'MEMBER' as const, departmentId: item.department?.id ?? null },
-      ...item.roles.map((r) => ({ role: r.role, departmentId: r.departmentId })),
-    ]
-    return {
-      id: item.id,
-      fullName: item.fullName,
-      studentId: item.studentId,
-      email: item.email,
-      avatarUrl: item.avatarUrl,
-      memberStatus: item.memberStatus,
-      accountStatus: item.status,
-      createdAt: item.createdAt,
-      department: item.department,
-      roles,
-    }
-  })
+  const attendance = await attendanceSummary(items.map(({ id }) => id), schoolYearRange(query.year ?? schoolYearOf(now)))
+  const mapped = items.map(({ status, roles, ...item }) => ({
+    ...item,
+    accountStatus: status,
+    roles: [{ role: 'MEMBER' as Role, departmentId: item.department?.id ?? null }, ...roles],
+    /** null khi chưa có buổi nào được tính */
+    attendance: attendance.get(item.id) ?? null,
+  }))
 
   return toPage(mapped, total, query)
 }
 
+/** Số đếm trên hàng tab và viên lọc của trang danh sách, trong phạm vi ban của người xem. */
+export async function countMembers(user: AuthUser, now = new Date()) {
+  const [inside, followUp, around] = await Promise.all([
+    db.user.count({ where: await membersWhere(user, {}, now) }),
+    followUpIds(departmentScope(user), now),
+    // Người quanh CLB chỉ Ban Chủ nhiệm xem được.
+    hasRole(user, 'BOARD') ? countGroups() : null,
+  ])
+  return { inside, followUp: followUp.length, ...around }
+}
+
+const LEAVING = ['GRADUATE', 'LEAVE', 'EXPEL'] as const satisfies readonly MemberStatusAction[]
+const isLeaving = (action: MemberStatusAction) => LEAVING.some((item) => item === action)
+
+/** Tình trạng đang có và các lịch hẹn. `overdue`: đã tới ngày mà tác vụ nền chưa làm được. */
+function statusView(memberStatus: MemberStatus, changes: { id: string; action: MemberStatusAction; effectiveAt: Date; returnAt: Date | null; appliedAt: Date | null }[], now: Date) {
+  const applied = changes.filter((change) => change.appliedAt)
+  const pausedAt = applied.find((change) => change.action === 'PAUSE')?.effectiveAt ?? null
+  return {
+    pause: memberStatus === 'PAUSED' ? { from: pausedAt, returnAt: applied[0]?.returnAt ?? null } : null,
+    leftAt: memberStatus === 'LEFT' || memberStatus === 'ALUMNI' ? (applied.find((change) => isLeaving(change.action))?.effectiveAt ?? null) : null,
+    scheduled: changes
+      .filter((change) => !change.appliedAt)
+      .map(({ id, action, effectiveAt, returnAt }) => ({ id, action, effectiveAt, returnAt, overdue: now.getTime() - effectiveAt.getTime() > OVERDUE_MS }))
+      .reverse(),
+  }
+}
+
+/** Chức danh cao nhất đang giữ; thành viên thường là null. */
+function titleOf(roles: { role: Role; status: string; position: OfficerPosition | null }[]) {
+  const active = roles.filter((row) => row.status === 'ACTIVE')
+  const seat = active.find((row) => row.role === 'BOARD')
+  if (seat) return seat.position && seat.position !== 'DEPARTMENT_HEAD' ? SEAT_LABEL[seat.position] : 'Ban Chủ nhiệm'
+  return active.some((row) => row.role === 'DEPARTMENT_MANAGER') ? 'Trưởng ban' : null
+}
+
+/** Tác vụ nền chạy mỗi giờ, trễ hơn hẳn thì mới là hỏng. */
+const OVERDUE_MS = 2 * 60 * 60 * 1000
+
 /**
- * Chi tiết thành viên cho 3 tab quản lý (FLOW-13, PAGE-MGT-MEM-02).
- * Quản lý ban mở thành viên ngoài ban trả 404 (docs/02 §12).
+ * Hồ sơ một thành viên (FLOW-13, PAGE-MGT-MEM-02). Quản lý ban mở thành viên ngoài ban trả 404 (docs/02 §12); ghi chú và lý
+ * do nghỉ, rời chỉ trả cho Ban Chủ nhiệm.
  */
-export async function getMemberDetail(actor: Actor, id: string) {
+export async function getMemberDetail(actor: Actor, id: string, now = new Date()) {
   const user = actor.user
   if (!user) throw notFound()
 
@@ -175,8 +180,11 @@ export async function getMemberDetail(actor: Actor, id: string) {
       faculty: true,
       major: true,
       cohort: true,
+      className: true,
+      mentor: { select: { id: true, fullName: true } },
       avatarUrl: true,
       phoneNumber: true,
+      showZalo: true,
       skills: true,
       interestAreas: true,
       memberStatus: true,
@@ -184,6 +192,9 @@ export async function getMemberDetail(actor: Actor, id: string) {
       createdAt: true,
       updatedAt: true,
       deactivatedAt: true,
+      joinedAt: true,
+      shareCode: true,
+      contact: { select: { doNotContactAt: true } },
       departmentId: true,
       department: { select: { id: true, name: true, code: true, status: true } },
       roles: {
@@ -192,6 +203,7 @@ export async function getMemberDetail(actor: Actor, id: string) {
           id: true,
           role: true,
           status: true,
+          position: true,
           departmentId: true,
           department: { select: { id: true, name: true } },
           startsAt: true,
@@ -216,7 +228,16 @@ export async function getMemberDetail(actor: Actor, id: string) {
             },
           },
         },
-        orderBy: { registeredAt: 'desc' },
+        orderBy: { event: { startAt: 'desc' } },
+      },
+      certificates: {
+        where: { revokedAt: null },
+        orderBy: [{ issuedAt: 'desc' }, { id: 'asc' }],
+        select: { id: true, code: true, kind: true, roleLabel: true, issuedAt: true, registration: { select: { event: { select: { title: true } } } } },
+      },
+      statusChanges: {
+        orderBy: [{ effectiveAt: 'desc' }, { createdAt: 'desc' }],
+        select: { id: true, action: true, reasonKind: true, note: true, effectiveAt: true, returnAt: true, appliedAt: true, createdAt: true, createdBy: { select: { fullName: true } } },
       },
     },
   })
@@ -226,24 +247,56 @@ export async function getMemberDetail(actor: Actor, id: string) {
   // Kiểm tra phạm vi ban đối với DEPARTMENT_MANAGER (ngoài ban trả 404)
   assertInScope(user, target.departmentId)
 
+  const board = hasRole(user, 'BOARD')
+  const status = statusView(target.memberStatus, target.statusChanges, now)
+  const gone = target.memberStatus === 'LEFT' || target.memberStatus === 'ALUMNI'
+  const [timeline, name, notes] = await Promise.all([
+    memberTimeline({ ...target, leftAt: status.leftAt ?? (gone ? target.deactivatedAt : null), title: titleOf(target.roles) }, now),
+    db.consentRecord.findFirst({
+      where: { subjectType: 'USER', subjectId: id, purpose: 'PUBLIC_NAME', targetType: null, revokedAt: null },
+      orderBy: { grantedAt: 'asc' },
+      select: { grantedAt: true },
+    }),
+    board
+      ? db.memberNote.findMany({ where: { userId: id, archivedAt: null }, orderBy: [{ createdAt: 'desc' }, { id: 'asc' }], select: { id: true, body: true, createdAt: true, author: { select: { fullName: true } } } })
+      : null,
+  ])
+
   return {
+    status,
+    timeline,
+    /** đang hiện ở trang Gương mặt từ ngày nào; chỉ chính chủ bật tắt */
+    web: name && { since: name.grantedAt, code: target.shareCode },
+    certificates: target.certificates.map(({ registration, ...row }) => ({ ...row, eventTitle: registration?.event.title ?? null })),
+    ...(notes && {
+      notes: notes.map(({ body, author, ...note }) => ({ ...note, text: body, author: author.fullName })),
+      reasons: target.statusChanges
+        .filter((change) => change.reasonKind || change.note)
+        .map(({ createdBy, returnAt: _returnAt, appliedAt: _appliedAt, ...change }) => ({ ...change, author: createdBy.fullName })),
+    }),
     profile: {
       id: target.id,
       fullName: target.fullName,
       studentId: target.studentId,
-      email: target.email,
+      // Người đã ra trường hoặc rời CLB: email này chỉ còn để đăng nhập, không hiện ở quản trị.
+      email: gone ? null : target.email,
       contactEmail: target.contactEmail ?? null, // QĐ-8: email liên hệ thành viên tự cập nhật
       faculty: target.faculty,
       major: target.major,
       cohort: target.cohort,
+      className: target.className,
+      mentor: target.mentor,
       avatarUrl: target.avatarUrl,
-      phoneNumber: target.phoneNumber,
+      // Bạn ấy tắt chia sẻ số thì chỉ Ban Chủ nhiệm thấy.
+      phoneNumber: hasRole(user, 'BOARD') || target.showZalo ? target.phoneNumber : null,
       skills: target.skills,
       interestAreas: target.interestAreas,
       accountStatus: target.status,
       createdAt: target.createdAt,
       updatedAt: target.updatedAt,
       deactivatedAt: target.deactivatedAt,
+      joinedAt: target.joinedAt,
+      doNotContact: !!target.contact?.doNotContactAt,
     },
     organization: {
       department: target.department,
@@ -253,6 +306,7 @@ export async function getMemberDetail(actor: Actor, id: string) {
           id: 'base-member',
           role: 'MEMBER' as const,
           status: 'ACTIVE' as const,
+          position: null,
           departmentId: target.department?.id ?? null,
           department: target.department ? { id: target.department.id, name: target.department.name } : null,
           startsAt: target.createdAt,
@@ -268,16 +322,15 @@ export async function getMemberDetail(actor: Actor, id: string) {
 }
 
 /**
- * Cập nhật thông tin thành viên (FLOW-13, RP-08, QĐ-3, QĐ-8). Chỉ BOARD.
+ * Cập nhật thông tin thành viên (FLOW-13, RP-08, QĐ-8). Chỉ BOARD. Tạm nghỉ, ra trường, rời CLB nằm ở `status.service.ts`.
  */
 export async function updateMember(
   actor: Actor,
   id: string,
   rawInput: unknown,
-  options: Options,
-  now = options.now ?? new Date(),
+  now = new Date(),
 ) {
-  const body = updateMemberSchema.parse(rawInput)
+  const { reason, updatedAt, ...fields } = updateMemberSchema.parse(rawInput)
 
   return db.$transaction(async (tx) => {
     // Khóa dòng để kiểm `updatedAt` và ghi trong cùng một bước (STATE-09).
@@ -286,8 +339,15 @@ export async function updateMember(
       where: { id },
       select: {
         id: true,
+        fullName: true,
         email: true,
         studentId: true,
+        className: true,
+        cohort: true,
+        faculty: true,
+        major: true,
+        phoneNumber: true,
+        mentorId: true,
         departmentId: true,
         memberStatus: true,
         status: true,
@@ -297,50 +357,50 @@ export async function updateMember(
     })
     if (!user) throw notFound()
     // RP-05: không tự thao tác trên tài khoản của chính mình.
-    if (actor.user?.id === id) throw forbidden('Không thể thực hiện thao tác này trên tài khoản của chính bạn.')
-    if (new Date(body.updatedAt).getTime() !== user.updatedAt.getTime()) {
-      throw conflict('Thành viên vừa được người khác cập nhật. Vui lòng tải lại.')
+    if (actor.user?.id === id) throw forbidden('Bạn không tự sửa hồ sơ của mình ở đây được. Bạn nhờ một bạn khác trong Ban Chủ nhiệm giúp nhé.')
+    if (new Date(updatedAt).getTime() !== user.updatedAt.getTime()) {
+      throw conflict('Có người vừa sửa hồ sơ này. Bạn tải lại để xem bản mới nhất nhé.')
     }
     // Email đăng nhập của tài khoản đặc quyền là đường chiếm quyền: không đổi ở trang thành viên.
-    if (body.email && body.email !== user.email && user.roles.length > 0) {
-      throw forbidden('Không đổi email của tài khoản BOARD hoặc TECH_ADMIN tại trang thành viên.')
+    if (fields.email && fields.email !== user.email && user.roles.length > 0) {
+      throw forbidden('Bạn này đang giữ vai Ban Chủ nhiệm hoặc kỹ thuật nên tụi mình chưa cho đổi email ở đây.')
     }
 
     // 1. Kiểm tra MSSV trùng
-    if (body.studentId !== undefined && body.studentId !== user.studentId) {
-      if (body.studentId) {
+    if (fields.studentId !== undefined && fields.studentId !== user.studentId) {
+      if (fields.studentId) {
         const dupStudentId = await tx.user.findFirst({
-          where: { studentId: body.studentId, id: { not: id } },
+          where: { studentId: { equals: fields.studentId, mode: 'insensitive' }, id: { not: id } },
           select: { id: true },
         })
-        if (dupStudentId) throw conflict('Mã số sinh viên đã tồn tại.')
+        if (dupStudentId) throw conflict('MSSV này đã có trong CLB rồi, bạn kiểm tra lại nhé.', { field: 'studentId' })
       }
     }
 
     // 2. QĐ-8: Kiểm tra email tài khoản trùng
-    if (body.email && body.email !== user.email) {
+    if (fields.email && fields.email !== user.email) {
       const dupEmail = await tx.user.findFirst({
-        where: { email: body.email, id: { not: id } },
+        where: { email: fields.email, id: { not: id } },
         select: { id: true },
       })
-      if (dupEmail) throw conflict('Email tài khoản đã tồn tại.')
+      if (dupEmail) throw conflict('Email này đã có bạn khác dùng rồi, bạn kiểm tra lại nhé.', { field: 'email' })
     }
 
     // 3. Đổi ban (RP-08)
-    if (body.departmentId !== undefined && body.departmentId !== user.departmentId) {
-      if (body.departmentId !== null) {
+    if (fields.departmentId !== undefined && fields.departmentId !== user.departmentId) {
+      if (fields.departmentId !== null) {
         const dept = await tx.department.findUnique({
-          where: { id: body.departmentId },
+          where: { id: fields.departmentId },
           select: { id: true, name: true, status: true },
         })
-        if (!dept) throw notFound('Ban không tồn tại.')
+        if (!dept) throw fieldError('departmentId', 'Tụi mình không tìm thấy ban này.')
         if (dept.status === 'ARCHIVED') {
-          throw conflict('Không thể chuyển thành viên vào ban đã lưu trữ.')
+          throw conflict('Ban này đã lưu trữ, bạn chọn ban khác giúp nhé.', { field: 'departmentId' })
         }
       }
 
       // RP-08: thu hồi các vai trò DEPARTMENT_MANAGER gắn với ban cũ của người đó trước khi đổi
-      if (user.departmentId && user.departmentId !== body.departmentId) {
+      if (user.departmentId && user.departmentId !== fields.departmentId) {
         await tx.userRole.updateMany({
           where: {
             userId: id,
@@ -352,7 +412,7 @@ export async function updateMember(
             status: 'REVOKED',
             revokedAt: now,
             revokedById: actor.user?.id ?? null,
-            revokeReason: `Đổi ban: ${body.reason}`,
+            revokeReason: `Đổi ban: ${reason}`,
           },
         })
       }
@@ -365,62 +425,22 @@ export async function updateMember(
           targetId: id,
           category: AuditCategory.BUSINESS,
           result: AuditResult.SUCCESS,
-          reason: body.reason,
-          metadata: { oldDepartmentId: user.departmentId, newDepartmentId: body.departmentId },
+          reason,
+          metadata: { oldDepartmentId: user.departmentId, newDepartmentId: fields.departmentId },
         },
         tx,
       )
     }
 
-    // 4. Đổi trạng thái thành viên (PRD §9.2, QĐ-3, RP-09)
-    if (body.memberStatus && body.memberStatus !== user.memberStatus) {
-      const currentStatus = user.memberStatus
-      const nextStatus = body.memberStatus
-
-      const allowedTransitions: Record<MemberStatus, MemberStatus[]> = {
-        ACTIVE: ['PAUSED', 'LEFT'],
-        PAUSED: ['ACTIVE', 'LEFT'],
-        LEFT: [],
-      }
-
-      if (!allowedTransitions[currentStatus]?.includes(nextStatus)) {
-        throw conflict(`Không thể chuyển trạng thái từ ${currentStatus} sang ${nextStatus}.`)
-      }
-
-      if (nextStatus === 'LEFT') {
-        // QĐ-3, RP-09: thành viên chuyển Ngừng tham gia thì tài khoản chuyển Ngừng hoạt động,
-        // mọi phiên và vai trò quản lý bị thu hồi trong cùng transaction.
-        await deactivateAccount(
-          tx,
-          actor,
-          id,
-          {
-            reason: body.reason,
-            enforcePrivilegedMinimum: options.enforcePrivilegedMinimum,
-          },
-          now,
-        )
-      }
-
-      await audit(
-        actor,
-        {
-          action: AUDIT_ACTIONS.MEMBER_CHANGE_STATUS,
-          targetType: 'USER',
-          targetId: id,
-          category: AuditCategory.BUSINESS,
-          result: AuditResult.SUCCESS,
-          reason: body.reason,
-          metadata: { oldStatus: currentStatus, newStatus: nextStatus },
-        },
-        tx,
-      )
+    // 4. Người kèm phải còn trong CLB và là người khác
+    if (fields.mentorId && fields.mentorId !== user.mentorId) {
+      const mentor = await tx.user.findFirst({ where: { id: fields.mentorId, memberStatus: 'ACTIVE' }, select: { id: true } })
+      if (!mentor || mentor.id === id) throw fieldError('mentorId', 'Bạn chọn một bạn khác đang trong CLB làm người kèm nhé.')
     }
 
-    // 5. Audit cập nhật MSSV / email
-    const changedFields: string[] = []
-    if (body.studentId !== undefined && body.studentId !== user.studentId) changedFields.push('studentId')
-    if (body.email && body.email !== user.email) changedFields.push('email')
+    // 5. Audit thông tin hồ sơ: chỉ ghi tên ô đã đổi, không chép giá trị
+    const { departmentId: _departmentId, ...profile } = fields
+    const changedFields = (Object.keys(profile) as (keyof typeof profile)[]).filter((key) => profile[key] !== undefined && profile[key] !== user[key])
     if (changedFields.length > 0) {
       await audit(
         actor,
@@ -430,7 +450,7 @@ export async function updateMember(
           targetId: id,
           category: AuditCategory.BUSINESS,
           result: AuditResult.SUCCESS,
-          reason: body.reason,
+          reason,
           metadata: { changedFields },
         },
         tx,
@@ -440,12 +460,8 @@ export async function updateMember(
     // Cập nhật thông tin vào user
     const updated = await tx.user.update({
       where: { id },
-      data: {
-        ...(body.studentId !== undefined ? { studentId: body.studentId || null } : {}),
-        ...(body.email ? { email: body.email } : {}),
-        ...(body.departmentId !== undefined ? { departmentId: body.departmentId } : {}),
-        ...(body.memberStatus ? { memberStatus: body.memberStatus } : {}),
-      },
+      // Ô không gửi là undefined, Prisma bỏ qua.
+      data: fields as Prisma.UserUncheckedUpdateInput,
       select: {
         id: true,
         fullName: true,

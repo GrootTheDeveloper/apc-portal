@@ -7,6 +7,7 @@ import { loadConfig } from '../../config.js'
 import { db } from '../../db/client.js'
 import type { Prisma } from '../../db/generated/client.js'
 import type { AuthUser } from '../auth/rbac.js'
+import { summarize } from './describe.js'
 
 // B4: xem nhật ký. Postgres thật; mọi dòng mẫu mang targetId chứa `tag` để dọn và assert đúng phần của mình.
 const config = loadConfig({ NODE_ENV: 'test' })
@@ -20,7 +21,7 @@ const range = `from=${FROM}&to=${TO}&pageSize=100`
 const KEYS = ['board', 'tech', 'both', 'manager', 'member'] as const
 type Key = (typeof KEYS)[number]
 const users = {} as Record<Key, AuthUser>
-const ids = {} as Record<'business' | 'security' | 'operations' | 'before' | 'after', string>
+const ids = {} as Record<'business' | 'security' | 'operations' | 'before' | 'after' | 'account' | 'role', string>
 
 app.addHook('onRequest', async (request) => {
   const key = request.headers['x-test-user'] as Key | undefined
@@ -69,7 +70,10 @@ beforeAll(async () => {
     metadata: { changes: ['status'], contactEmail: 'lien.he@test.local', nested: { profileCode: 'ABCDEFGH2345', token: 'bi-mat' } },
   })
   await makeLog('security', { category: 'SECURITY', result: 'FAILURE', action: 'auth.denied', createdAt: new Date(FROM) })
-  await makeLog('operations', { category: 'OPERATIONS', action: 'role.expire', actorType: 'SERVICE', actorId: null, actorRole: null, serviceName: `job-${tag}` })
+  await makeLog('operations', { category: 'OPERATIONS', action: 'retention.dry_run', actorType: 'SERVICE', actorId: null, actorRole: null, serviceName: `job-${tag}` })
+  // Hai nhóm Ban Chủ nhiệm được xem dù thuộc loại bảo mật; người làm khác để không lẫn vào phép lọc theo người.
+  await makeLog('account', { category: 'SECURITY', actorId: users.tech.id, ipAddress: '203.0.113.9', userAgent: 'may-cua-ky-thuat' })
+  await makeLog('role', { category: 'SECURITY', actorId: users.tech.id, action: 'role.grant', metadata: { role: 'DEPARTMENT_MANAGER' } })
   await makeLog('before', { createdAt: new Date('2026-10-31T16:59:59.999Z') })
   await makeLog('after', { createdAt: new Date(TO) })
   await app.ready()
@@ -83,15 +87,20 @@ afterAll(async () => {
 })
 
 describe('GET /admin/audit-logs', () => {
-  it('BOARD chỉ thấy BUSINESS, TECH_ADMIN chỉ thấy SECURITY và OPERATIONS, có cả hai vai trò thì hợp quyền', async () => {
-    const expected = { board: [ids.business], tech: [ids.security, ids.operations], both: [ids.business, ids.security, ids.operations] }
+  it('BOARD thấy BUSINESS cùng nhóm tài khoản, vai; TECH_ADMIN thấy SECURITY và OPERATIONS; có cả hai vai thì hợp quyền', async () => {
+    const expected = {
+      board: [ids.business, ids.account, ids.role],
+      tech: [ids.security, ids.operations, ids.account, ids.role],
+      both: [ids.business, ids.security, ids.operations, ids.account, ids.role],
+    }
     for (const [user, rows] of Object.entries(expected)) {
       const response = await call('GET', `/admin/audit-logs?${range}`, user as Key)
       expect(response.statusCode).toBe(200)
       expect(mine(response)).toEqual([...rows].sort())
     }
     const board = (await call('GET', `/admin/audit-logs?${range}`, 'board')).json()
-    expect(board.items.every((item: { category: string }) => item.category === 'BUSINESS')).toBe(true)
+    expect(board.items.every((item: { category: string; action: string }) => item.category === 'BUSINESS' || /^(account|role)\./.test(item.action))).toBe(true)
+    for (const hidden of ['ipAddress', 'userAgent', 'metadata']) expect(board.items.some((item: object) => hidden in item)).toBe(false)
   })
 
   it('khoảng ngày giờ Việt Nam đúng với UTC trong database: lấy 00:00, không lấy 23:59:59.999 hôm trước và 00:00 hôm sau', async () => {
@@ -108,9 +117,45 @@ describe('GET /admin/audit-logs', () => {
     expect(await list(`actor=b4-member-${tag}&action=auth.denied`)).toEqual([ids.security])
     expect(await list(`targetType=USER&targetId=business-${tag}`)).toEqual([ids.business])
     expect(await list(`targetType=EVENT&targetId=business-${tag}`)).toEqual([])
+    expect(await list(`area=accounts&actor=b4-tech-${tag}`)).toEqual([ids.account, ids.role].sort())
+    expect(await list(`area=events&actor=b4-tech-${tag}`)).toEqual([])
+    expect(await list(`automatic=1&actor=job-${tag}`)).toEqual([ids.operations])
     expect(await list(`actor=b4-member-${tag}&result=SUCCESS`)).toEqual([ids.business])
     const paged = await call('GET', `/admin/audit-logs?from=${FROM}&to=${TO}&actor=b4-member-${tag}&page=2&pageSize=1`, 'both')
     expect(paged.json()).toMatchObject({ total: 2, page: 2, pageSize: 1, items: [{ id: ids.security }] })
+  })
+
+  it('mỗi dòng là một câu có tên đối tượng, tìm được theo tên người hoặc công việc, kèm người trong khoảng ngày', async () => {
+    const target = await db.user.create({ data: { username: `b4-dich-${tag}`, email: `b4-dich-${tag}@test.local`, passwordHash: 'khong-dung', fullName: `Đích ${tag}` } })
+    const row = await db.auditLog.create({
+      data: {
+        action: 'member.change_status', targetType: 'USER', targetId: target.id, category: 'BUSINESS', result: 'SUCCESS', actorId: users.board.id,
+        createdAt: new Date('2026-11-01T06:00:00.000Z'), metadata: { oldStatus: 'ACTIVE', newStatus: 'PAUSED' },
+      },
+    })
+    const search = async (q: string) => (await call('GET', `/admin/audit-logs?${range}&q=${encodeURIComponent(q)}`, 'board')).json()
+    const byName = await search(`Đích ${tag}`)
+    expect(byName.items).toEqual([
+      expect.objectContaining({
+        id: row.id, area: 'members', summary: `đã đổi trạng thái của Đích ${tag}`, change: { before: ['Đang hoạt động'], after: ['Tạm nghỉ'] },
+      }),
+    ])
+    expect(byName.actors).toContainEqual({ id: users.board.id, fullName: 'B4 board' })
+    expect((await search('đổi trạng thái')).items.map((item: { id: string }) => item.id)).toContain(row.id)
+    expect((await search(`không ai ${tag}`)).items).toEqual([])
+    expect((await call('GET', `/admin/audit-logs?${range}&q=a@test.local`, 'board')).statusCode).toBe(422)
+    await db.auditLog.delete({ where: { id: row.id } })
+    await db.user.delete({ where: { id: target.id } })
+  })
+
+  it('hẹn ngày đổi trạng thái, đánh dấu hỏi thăm và đưa trang lên web có câu riêng', () => {
+    const say = (action: string, targetType: string, targetId: string, metadata: object) => summarize({ action, targetType, targetId, result: 'SUCCESS', metadata }, new Map([['USER:a', 'An'], ['CONTACT:c', 'Chi'], ['SITE_PAGE:home', 'chủ']]))
+    expect(say('member.change_status', 'USER', 'a', { stage: 'scheduled' })).toBe('đã hẹn ngày đổi trạng thái của An')
+    expect(say('member.change_status', 'USER', 'a', { stage: 'cancelled' })).toBe('đã bỏ lịch hẹn đổi trạng thái của An')
+    expect(say('follow_up.update', 'USER', 'a', { step: 'marked' })).toBe('đã đánh dấu cần hỏi thăm An')
+    expect(say('contact.stop', 'CONTACT', 'c', { stop: true })).toBe('đã ghi Chi là Không liên hệ')
+    expect(say('contact.stop', 'CONTACT', 'c', { stop: false })).toBe('đã cho liên hệ lại với Chi')
+    expect(say('website.publish', 'SITE_PAGE', 'home', {})).toBe('đã đưa bản mới của trang chủ lên web')
   })
 
   it('thiếu khoảng thời gian, khoảng ngược hoặc quá 31 ngày trả 422; đúng 31 ngày thì được', async () => {
@@ -131,8 +176,16 @@ describe('GET /admin/audit-logs', () => {
 })
 
 describe('GET /admin/audit-logs/:id', () => {
+  it('BOARD không nhận IP và trình duyệt khi không có sự cố; người giữ quyền kỹ thuật thì có', async () => {
+    const board = await call('GET', `/admin/audit-logs/${ids.account}`, 'board')
+    expect(board.statusCode).toBe(200)
+    expect(board.body).not.toContain('203.0.113.9')
+    expect(board.body).not.toContain('may-cua-ky-thuat')
+    expect((await call('GET', `/admin/audit-logs/${ids.account}`, 'tech')).json()).toMatchObject({ ipAddress: '203.0.113.9', userAgent: 'may-cua-ky-thuat' })
+  })
+
   it('BOARD xem chi tiết dòng BUSINESS, dữ liệu nhạy cảm và email bị loại', async () => {
-    const response = await call('GET', `/admin/audit-logs/${ids.business}`, 'board')
+    const response = await call('GET', `/admin/audit-logs/${ids.business}`, 'both')
     expect(response.statusCode).toBe(200)
     expect(response.json()).toMatchObject({
       id: ids.business, ipAddress: '203.0.113.7', actorRole: 'BOARD', result: 'SUCCESS', reason: 'Gửi từ [email]',
@@ -150,7 +203,7 @@ describe('GET /admin/audit-logs/:id', () => {
   })
 
   it('có cả hai vai trò thì mở được mọi loại', async () => {
-    for (const id of [ids.business, ids.security, ids.operations]) {
+    for (const id of [ids.business, ids.security, ids.operations, ids.account]) {
       expect((await call('GET', `/admin/audit-logs/${id}`, 'both')).statusCode).toBe(200)
     }
   })

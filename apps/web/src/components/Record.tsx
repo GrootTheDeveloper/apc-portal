@@ -1,25 +1,26 @@
-import { Fragment, type ReactNode, useRef, useSyncExternalStore } from 'react'
+import { Fragment, type ReactNode, useEffect, useRef, useSyncExternalStore } from 'react'
 import { createPortal } from 'react-dom'
 import { Link } from 'react-router-dom'
 
-import { recordTabClass } from './buttonClass'
 import { Icon } from './Icon'
+import { revealActiveTab } from './revealActiveTab'
 
-// Trang hồ sơ (thành viên, sự kiện, đợt tuyển): hàng trên cùng là tab của hồ sơ và nút Thao tác; nội dung là một khung
-// hai cột, trái là nhận diện và thông tin nền, phải là các mục tóm tắt. Quy tắc: DESIGN.md.
+// Trang hồ sơ (thành viên, sự kiện, đợt tuyển): hàng trên cùng là nút về danh sách và tab của hồ sơ; dưới đó là đầu hồ sơ
+// (tên, một dòng thông tin, nút hay dùng, Thao tác), rồi tới nội dung. Quy tắc: DESIGN.md.
 
-export type RecordTab = { label: string; to: string; active: boolean; count?: number }
+export type RecordTab = { label: string; to: string; active: boolean; icon?: string; count?: number }
 export type RecordAction = { group: string; label: string; icon: string; danger?: boolean } & ({ to: string } | { onClick: () => void })
 
-export function TabCount({ value }: { value: number }) {
-  return <span className="grid h-6 min-w-6 place-items-center rounded-full bg-apc-blue-pale px-1.5 text-[13px] text-apc-blue-deep">{value}</span>
-}
-
-/** Nút Thao tác: gom mọi việc làm được trên hồ sơ, chia nhóm. */
+/** Nút Thao tác: gom mọi việc làm được trên hồ sơ. Từ hai nhóm trở lên thì hiện tên nhóm. */
 function ActionMenu({ actions }: { actions: readonly RecordAction[] }) {
   const menu = useRef<HTMLDetailsElement>(null)
   const close = () => {
     if (menu.current) menu.current.open = false
+  }
+  // Chọn một mục: con trỏ về nút Thao tác, để đóng modal vừa mở thì quay lại đúng chỗ này.
+  const pick = () => {
+    close()
+    menu.current?.querySelector('summary')?.focus()
   }
   const groups = [...new Set(actions.map((action) => action.group))]
   return (
@@ -34,36 +35,35 @@ function ActionMenu({ actions }: { actions: readonly RecordAction[] }) {
       }}
     >
       <summary>
-        <Icon name="bolt" className="text-[20px]" />
+        <Icon name="more_horiz" className="text-[20px]" />
         Thao tác
-        <span className="grid h-6 min-w-6 place-items-center rounded-full bg-paper/25 px-1.5 text-[13px]">{actions.length}</span>
-        <Icon name="arrow_drop_down" className="text-[20px]" />
+        <Icon name="expand_more" className="text-[20px]" />
       </summary>
       <div tabIndex={-1}>
         {groups.map((group) => (
           <Fragment key={group}>
-            <p>{group}</p>
+            {groups.length > 1 && <p>{group}</p>}
             <ul>
               {actions
                 .filter((action) => action.group === group)
                 .map((action) => {
                   const content = (
                     <>
-                      <Icon name={action.icon} className="text-[20px]" />
+                      <Icon name={action.icon} className={action.danger ? 'text-[21px]' : 'text-[21px] text-apc-blue'} />
                       {action.label}
                     </>
                   )
                   return (
-                    <li key={action.label} className={action.danger ? 'text-apc-red' : ''}>
+                    <li key={action.label} className={action.danger ? 'text-apc-red-deep' : ''}>
                       {'to' in action ? (
-                        <Link to={action.to} onClick={close}>
+                        <Link to={action.to} onClick={pick}>
                           {content}
                         </Link>
                       ) : (
                         <button
                           type="button"
                           onClick={() => {
-                            close()
+                            pick()
                             action.onClick()
                           }}
                         >
@@ -83,25 +83,59 @@ function ActionMenu({ actions }: { actions: readonly RecordAction[] }) {
 
 const noSubscribe = () => () => {}
 
-/** Đưa tab và nút Thao tác của hồ sơ lên hàng trên cùng của khung (AreaLayout chừa sẵn hai chỗ). */
-export function RecordBar({ tabs = [], actions }: { tabs?: readonly RecordTab[]; actions: readonly RecordAction[] }) {
+/** Đưa tab cùng trang (giữ trên URL bằng `?tab=`) lên hàng trên cùng của khung (AreaLayout chừa sẵn chỗ). */
+export function RecordBar({ tabs }: { tabs: readonly RecordTab[] }) {
   // useSyncExternalStore: lần vẽ đầu khung có thể chưa gắn xong, React tự đọc lại sau khi gắn.
-  const tabSlot = useSyncExternalStore(noSubscribe, () => document.getElementById('record-tabs'))
-  const actionSlot = useSyncExternalStore(noSubscribe, () => document.getElementById('record-actions'))
-  if (!tabSlot || !actionSlot) return null
+  const slot = useSyncExternalStore(noSubscribe, () => document.getElementById('record-tabs'))
+  const active = tabs.find((tab) => tab.active)?.to
+  useEffect(revealActiveTab, [slot, active])
+  if (!slot) return null
+  return createPortal(
+    tabs.map((tab) => (
+      <Link key={tab.label} to={tab.to} aria-current={tab.active ? 'page' : undefined}>
+        {tab.icon && <Icon name={tab.icon} className="text-[19px]" />}
+        <span>
+          {tab.label}
+          {!!tab.count && ` ${tab.count}`}
+        </span>
+      </Link>
+    )),
+    slot,
+  )
+}
+
+type RecordHeadProps = {
+  /** ảnh người hoặc ảnh buổi */
+  media?: ReactNode
+  title: string
+  /** một dòng thông tin dưới tên */
+  sub?: ReactNode
+  /** nhãn tình trạng */
+  badge?: ReactNode
+  /** tối đa hai nút hay dùng, đứng trước Thao tác */
+  children?: ReactNode
+  actions?: readonly RecordAction[]
+  /** có viền, dùng cho hồ sơ người */
+  boxed?: boolean
+}
+
+/** Đầu trang hồ sơ, đứng yên ở mọi tab. */
+export function RecordHead({ media, title, sub, badge, children, actions = [], boxed = false }: RecordHeadProps) {
   return (
-    <>
-      {createPortal(
-        tabs.map((tab) => (
-          <Link key={tab.label} to={tab.to} aria-current={tab.active ? 'page' : undefined} className={recordTabClass(tab.active)}>
-            {tab.label}
-            {!!tab.count && <TabCount value={tab.count} />}
-          </Link>
-        )),
-        tabSlot,
+    <header className={`record-head ${boxed ? 'record-head-boxed' : ''}`}>
+      {media}
+      <div className="min-w-0 flex-1 basis-[200px]">
+        <h1>{title}</h1>
+        {sub && <p className="text-muted">{sub}</p>}
+        {badge && <p className="mt-1.5 flex flex-wrap items-center gap-2">{badge}</p>}
+      </div>
+      {(children || actions.length > 0) && (
+        <div className="record-head-actions">
+          {children}
+          {actions.length > 0 && <ActionMenu actions={actions} />}
+        </div>
       )}
-      {actions.length > 0 && createPortal(<ActionMenu actions={actions} />, actionSlot)}
-    </>
+    </header>
   )
 }
 

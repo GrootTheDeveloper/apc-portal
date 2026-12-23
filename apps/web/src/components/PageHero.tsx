@@ -3,8 +3,8 @@ import type { CSSProperties, ReactNode } from 'react'
 // Mảng màu đặc tràn viền; chữ comment và chữ nhấn đổi theo nền để luôn đọc rõ (DESIGN.md mục Colors).
 const TONES = {
   ink: { field: 'bg-ink text-paper', comment: 'text-apc-gold-soft' },
-  red: { field: 'bg-apc-red text-paper', comment: 'text-paper/85' },
-  blue: { field: 'bg-apc-blue text-paper', comment: 'text-paper/85' },
+  red: { field: 'bg-apc-red text-paper', comment: 'text-paper' },
+  blue: { field: 'bg-apc-blue text-paper', comment: 'text-paper' },
   gold: { field: 'bg-apc-gold text-ink', comment: 'text-ink/75' },
 } as const
 

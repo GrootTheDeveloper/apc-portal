@@ -6,7 +6,7 @@ import { buildSitemap } from './sitemap.service.js'
 
 /** Route sitemap.xml / robots.txt (C6). Nginx và Vite chuyển `/sitemap.xml`, `/robots.txt` tới đây. */
 export const seoRoutes = (config: AppConfig) => async (app: FastifyInstance) => {
-  app.get('/public/sitemap.xml', async (_request, reply) => {
+  app.get('/public/sitemap.xml', { config: { rateLimit: { max: 30, timeWindow: '1 minute' } } }, async (_request, reply) => {
     const content = await buildSitemap(config)
     return reply.header('Content-Type', 'application/xml; charset=utf-8').send(content)
   })

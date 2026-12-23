@@ -1,5 +1,5 @@
 import type { EventListItem } from '../../events/types'
-import type { NewsItem, ProjectItem } from '../../../lib/content'
+import type { HomeProject, NewsItem } from '../../../lib/content'
 
 export type OfficialLink = {
   label: string
@@ -14,14 +14,14 @@ export type OrganizationProfile = {
   fanpage: string
   officialLinks: OfficialLink[]
   termEndsAt: string | null
+  foundedYear: number | null
+  office: { name: string; address: string } | null
+  privacyContacts: { userId: string; label: string }[]
+  /** lần sửa đang xem, gửi lại khi lưu để không đè lên bản của người khác */
+  updatedAt: string
 }
 
-export type ActiveMember = {
-  id: string
-  fullName: string
-  studentId: string | null
-  email: string
-}
+export type DepartmentPerson = { id: string; fullName: string; avatarUrl: string | null }
 
 export type AdminDepartment = {
   id: string
@@ -29,13 +29,16 @@ export type AdminDepartment = {
   code: string
   description: string
   contactPoint: string
+  zaloGroupUrl: string | null
+  jobDescriptionUrl: string | null
   status: 'ACTIVE' | 'ARCHIVED'
   order: number
-  activeMemberCount?: number
-  activeMembers?: ActiveMember[]
-  createdAt?: string
-  updatedAt?: string
+  leaders: DepartmentPerson[]
+  activeMemberCount: number
 }
+
+/** `year` khác `current` là năm cũ, chỉ xem lại. */
+export type DepartmentYear = { year: number; current: number; departments: AdminDepartment[]; board: DepartmentPerson[] }
 
 export type FeaturedCandidates = {
   posts: Array<{
@@ -71,8 +74,11 @@ export type FeaturedContentData = {
   candidates: FeaturedCandidates
 }
 
+/** `registeredCount` chỉ tính lượt còn giữ chỗ; `capacity` trống là không giới hạn. */
+export type HomeEvent = EventListItem & { capacity: number | null; registeredCount: number }
+
 export type HomeData = {
   news: NewsItem[]
-  events: EventListItem[]
-  projects: ProjectItem[]
+  events: HomeEvent[]
+  projects: HomeProject[]
 }

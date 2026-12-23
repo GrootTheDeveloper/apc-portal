@@ -1,0 +1,202 @@
+import { expect, type Page, test } from '@playwright/test'
+
+import { loginAsAdmin, loginAsUser } from './helpers.js'
+
+const PHONE = { width: 390, height: 844 }
+const noOverflow = async (page: Page) => expect(await page.evaluate('document.documentElement.scrollWidth <= window.innerWidth')).toBe(true)
+
+test('web khách trên điện thoại: mở menu, Esc đóng, tìm từ menu, trang không có thật', async ({ page }) => {
+  await page.setViewportSize(PHONE)
+  await page.goto('/events')
+  const toggle = page.getByRole('button', { name: 'Menu', exact: true })
+  await toggle.click()
+  const menu = page.locator('#mobile-menu')
+  await expect(menu.getByRole('link', { name: 'Đăng nhập' })).toBeVisible()
+  await expect(menu.getByRole('link', { name: 'Xem lại đơn, vé' })).toHaveAttribute('href', '/lookup')
+  await noOverflow(page)
+  await page.keyboard.press('Escape')
+  await expect(menu).toHaveCount(0)
+  await expect(toggle).toBeFocused()
+
+  await toggle.click()
+  await menu.getByRole('searchbox').fill('olympic')
+  await page.keyboard.press('Enter')
+  await expect(page).toHaveURL(/\/search\?q=olympic$/)
+  await expect(menu).toHaveCount(0)
+
+  await page.goto('/khong-co-trang-nay')
+  await expect(page.getByRole('heading', { name: 'Không tìm thấy trang bạn cần tìm.' })).toBeVisible()
+  await expect(page.locator('.round-banner')).toBeHidden()
+  await noOverflow(page)
+  await page.getByRole('main').getByRole('link', { name: 'Về trang chủ' }).click()
+  await expect(page).toHaveURL(/\/$/)
+})
+
+test('chân trang chỉ còn một link xem lại đơn và vé, dẫn tới trang tra cứu', async ({ page }) => {
+  await page.goto('/privacy')
+  await page.getByRole('contentinfo').getByRole('link', { name: 'Xem lại đơn, vé' }).click()
+  await expect(page).toHaveURL(/lookup/)
+  await expect(page.getByRole('textbox').first()).toBeVisible()
+})
+
+test('thành viên: menu dưới tên trên máy tính, trang Tôi trên điện thoại', async ({ page }) => {
+  await loginAsUser(page, 'member.a')
+  // /portal còn chuyển tiếp sang Bảng tin; mở menu trước lúc đó thì tiêu điểm về tiêu đề trang mới và menu tự đóng.
+  await page.waitForURL(/\/portal\/feed$/)
+  // Người không có vai quản trị thì không thấy nút chuyển khu.
+  await expect(page.getByRole('group', { name: 'Chuyển khu' })).toHaveCount(0)
+  const account = page.locator('.account-menu')
+  await account.locator('summary').click()
+  await expect(account.getByRole('link')).toHaveText([/Hồ sơ của tôi/, /Hành trình/, /Thẻ của tôi/, /Tài liệu/, /Quyền riêng tư/, /Mật khẩu và bảo mật/])
+  await page.keyboard.press('Escape')
+  await expect(account.getByRole('link')).toHaveCount(0)
+  await expect(account.locator('summary')).toBeFocused()
+
+  await page.setViewportSize(PHONE)
+  const bottom = page.getByRole('navigation', { name: 'Menu dưới' })
+  await expect(bottom.getByRole('link')).toHaveText([/Bảng tin/, /Sự kiện/, /Ban/, /Tôi/])
+  await bottom.getByRole('link', { name: 'Tôi' }).click()
+  await expect(page).toHaveURL(/\/portal\/me$/)
+  await expect(page.getByRole('link', { name: 'Vào khu quản trị' })).toHaveCount(0)
+  await noOverflow(page)
+  await page.getByRole('main').getByRole('link', { name: 'Quyền riêng tư' }).click()
+  await expect(bottom.getByRole('link', { name: 'Tôi' })).toHaveAttribute('aria-current', 'page')
+  await page.getByRole('link', { name: 'Tôi', exact: true }).first().click()
+  await expect(page).toHaveURL(/\/portal\/me$/)
+
+  // Đã đăng nhập thì trang công khai chỉ có nút vào Portal; đăng xuất ở trang Tôi.
+  await page.getByRole('main').getByRole('button', { name: 'Đăng xuất' }).click()
+  await page.getByRole('button', { name: 'Menu', exact: true }).click()
+  await expect(page.locator('#mobile-menu').getByRole('link', { name: 'Đăng nhập' })).toBeVisible()
+})
+
+test('quản trị: chuyển khu, menu điện thoại xổ mục đang mở và đóng bằng Esc', async ({ page }) => {
+  await loginAsAdmin(page, 'board')
+  await page.goto('/portal/feed')
+  await page.getByRole('group', { name: 'Chuyển khu' }).getByRole('link', { name: 'Quản trị' }).click()
+  await expect(page).toHaveURL(/\/admin$/)
+  const rail = page.getByRole('navigation', { name: 'Menu quản trị' })
+  await expect(rail.getByRole('link')).toHaveText([/^$/, /Tổng quan/, /Thành viên/, /Sự kiện/, /Website/, /Email/, /Tài liệu/, /Tài khoản/])
+
+  await page.setViewportSize(PHONE)
+  await page.goto('/admin/members')
+  const open = page.getByRole('button', { name: 'Mở menu quản trị' })
+  await open.click()
+  const drawer = page.getByRole('dialog', { name: 'Menu quản trị' })
+  await expect(drawer.getByRole('link', { name: 'Danh sách' })).toHaveAttribute('aria-current', 'page')
+  await page.keyboard.press('Escape')
+  await expect(drawer).toBeHidden()
+  await expect(open).toBeFocused()
+  await open.click()
+  await drawer.getByRole('link', { name: 'Tuyển' }).click()
+  await expect(page).toHaveURL(/\/admin\/recruitment$/)
+  await expect(drawer).toBeHidden()
+  await noOverflow(page)
+
+  // Máy tính bảng: mở menu rồi xoay ngang thì menu tự đóng, thanh trái bấm được ngay.
+  await page.setViewportSize({ width: 820, height: 1180 })
+  await open.click()
+  await expect(drawer).toBeVisible()
+  await page.setViewportSize({ width: 1180, height: 820 })
+  await expect(drawer).toBeHidden()
+  await rail.getByRole('link', { name: 'Thành viên' }).click()
+  await expect(page).toHaveURL(/\/admin\/members$/)
+
+  // Điện thoại: sang tab nằm ngoài tầm nhìn thì hàng tab tự cuộn tới.
+  await page.setViewportSize(PHONE)
+  await page.goto('/admin/members')
+  await page.getByLabel('Tên hoặc MSSV').fill('member.a')
+  const href = await page.locator('.admin-table').getByRole('link', { name: 'User member.a', exact: true }).getAttribute('href')
+  await page.goto(`${href}?tab=logs`)
+  await expect(page.locator('.area-tabs').getByRole('link', { name: 'Nhật ký' })).toBeInViewport({ ratio: 0.95 })
+
+  await page.goto('/')
+  await page.getByRole('button', { name: 'Menu', exact: true }).click()
+  await expect(page.locator('#mobile-menu').getByRole('link', { name: 'Vào Portal' })).toBeVisible()
+  await expect(page.locator('#mobile-menu').getByRole('link', { name: 'Đăng nhập' })).toHaveCount(0)
+})
+
+test('web khách: bấm Lùi hoặc mở rộng cửa sổ thì menu tự đóng, trang cuộn lại được', async ({ page }) => {
+  await page.setViewportSize(PHONE)
+  await page.goto('/news')
+  const toggle = page.getByRole('button', { name: 'Menu', exact: true })
+  const menu = page.locator('#mobile-menu')
+  await toggle.click()
+  await menu.getByRole('link', { name: 'Sự kiện' }).click()
+  await expect(page).toHaveURL(/\/events$/)
+  await toggle.click()
+  await expect(menu).toBeVisible()
+  await page.goBack()
+  await expect(page).toHaveURL(/\/news$/)
+  await expect(menu).toHaveCount(0)
+
+  await toggle.click()
+  await page.setViewportSize({ width: 1366, height: 1024 })
+  await expect(menu).toHaveCount(0)
+  expect(await page.evaluate('document.body.style.overflow')).not.toBe('hidden')
+})
+
+test('Gương mặt mở được trang riêng dù chưa ai bật công khai; trang gia nhập không gọi lại danh sách đợt tuyển', async ({ page }) => {
+  await page.route('**/api/public/members/featured', (route) => route.fulfill({ json: { items: [] } }))
+  await page.route('**/api/public/members', (route) => route.fulfill({ json: { memberCount: 0, board: [], departments: [], alumni: [] } }))
+  await page.goto('/')
+  await page.getByRole('navigation', { name: 'Menu chính' }).getByRole('link', { name: 'Gương mặt' }).click()
+  await expect(page).toHaveURL(/\/people$/)
+  await expect(page.getByRole('heading', { level: 1 })).toHaveText(/^Những người\s*làm nên APC\.$/)
+  await expect(page.getByText('Tụi mình đang hỏi từng anh chị khóa trước', { exact: false })).toBeVisible()
+
+  let calls = 0
+  page.on('request', (request) => request.url().endsWith('/api/public/recruitment-rounds') && calls++)
+  await page.getByRole('navigation', { name: 'Menu chính' }).getByRole('link', { name: 'Gia nhập APC' }).click()
+  await expect(page).toHaveURL(/\/recruitment$/)
+  await expect(page.getByRole('main').getByRole('heading', { level: 1 })).toBeVisible()
+  await page.waitForLoadState('networkidle')
+  expect(calls).toBe(0)
+})
+
+test('đổi ảnh đại diện xong thì ảnh trên thanh đầu đổi theo, không phải tải lại trang', async ({ page }) => {
+  await loginAsUser(page, 'member.b')
+  await page.waitForURL(/\/portal/)
+  await page.goto('/portal/profile/edit')
+  // Chỉ xét địa chỉ ảnh, không phụ thuộc kho tệp trả ảnh nhanh hay chậm.
+  await page.route('**/api/portal/files/*?*', (route) => route.fulfill({ path: 'public/favicon.png' }))
+  const answer = (method: string, path: string) => page.waitForResponse((response) => response.request().method() === method && response.url().endsWith(path))
+  // Đã có ảnh từ trước thì nút Bỏ ảnh hiện sẵn, nên chờ chính lượt tải lên.
+  const uploaded = answer('POST', '/api/portal/files')
+  await page.getByLabel('Tải ảnh lên').setInputFiles('public/assets/home/photos/award.jpg')
+  await uploaded
+  const saved = answer('PATCH', '/api/portal/me/profile')
+  await page.getByRole('button', { name: /^Lưu/ }).first().click()
+  const { avatarUrl } = (await (await saved).json()) as { avatarUrl: string }
+  await expect(page).toHaveURL(/\/portal\/profile$/)
+  await expect(page.locator('.account-menu summary img')).toHaveAttribute('src', new RegExp(`^${avatarUrl}`))
+})
+
+test('đăng xuất: còn phần chưa lưu thì hỏi trước, máy chủ lỗi thì ở lại và báo', async ({ page }) => {
+  await loginAsAdmin(page, 'board')
+  // Trang có nút Lưu, không tự lưu.
+  await page.goto('/portal/profile/edit')
+  const mission = page.getByLabel('Một câu về bạn')
+  await mission.fill('Đang gõ dở')
+  const account = page.locator('.account-menu')
+  const logout = async () => {
+    await account.locator('summary').click()
+    await account.getByRole('button', { name: 'Đăng xuất' }).click()
+  }
+  const ask = page.getByRole('alertdialog', { name: 'Bạn chưa lưu phần này' })
+  await logout()
+  await ask.getByRole('button', { name: 'Viết tiếp' }).click()
+  await expect(mission).toHaveValue('Đang gõ dở')
+  expect((await page.request.get('/api/auth/me')).ok()).toBe(true)
+
+  await page.route('**/api/auth/logout', (route) => route.fulfill({ status: 500, json: { error: 'internal', message: 'Lỗi hệ thống.' } }))
+  await logout()
+  await ask.getByRole('button', { name: 'Bỏ đi' }).click()
+  await expect(page.locator('.toast').getByText('Tụi mình chưa đăng xuất được, bạn thử lại nhé.').last()).toBeVisible()
+  await expect(mission).toHaveValue('Đang gõ dở')
+
+  await page.unrouteAll()
+  await page.getByRole('button', { name: 'Thử lại' }).click()
+  await expect(page).toHaveURL(/\/$/)
+  expect((await page.request.get('/api/auth/me')).status()).toBe(401)
+})

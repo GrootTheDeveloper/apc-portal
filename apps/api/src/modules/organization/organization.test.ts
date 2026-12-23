@@ -190,6 +190,7 @@ describe('T4 - Phân quyền quản trị thông tin APC', () => {
       ['PATCH', `/admin/organization/departments/${deptActive1}`],
       ['GET', '/admin/organization/featured-content'],
       ['PUT', '/admin/organization/featured-content'],
+      ['POST', '/admin/organization/featured-content/preview'],
     ]
     for (const [method, url] of routes) {
       const send = (user: UserKey | null) =>
@@ -234,7 +235,8 @@ describe('T4 - Quản lý thông tin APC & termEndsAt (/admin/organization/profi
     })
     expect(updateRes.statusCode).toBe(200)
     expect(updateRes.json().name).toBe(`APC Đổi Tên ${tag}`)
-    expect(updateRes.json().termEndsAt).toBe(newTerm)
+    // Người dùng chọn ngày 01/01/2028: nhiệm kỳ còn hiệu lực tới 23:59:59 ngày đó, giờ Việt Nam.
+    expect(updateRes.json().termEndsAt).toBe('2028-01-01T16:59:59.000Z')
 
     // Kiểm tra dòng audit log được ghi
     const auditLog = await db.auditLog.findFirst({
@@ -256,7 +258,75 @@ describe('T4 - Quản lý thông tin APC & termEndsAt (/admin/organization/profi
   })
 })
 
-describe('T4 - Quản lý Ban chuyên môn (/admin/organization/departments)', () => {
+describe('Năm bắt đầu, văn phòng, người phụ trách dữ liệu', () => {
+  const base = { name: 'APC Test', description: 'Mô tả', mission: 'Sứ mệnh', contactEmail: 'contact@apc.test', fanpage: 'https://facebook.com/apc.test', officialLinks: [] }
+  const about = async () => (await app.inject({ method: 'GET', url: '/public/about' })).json()
+
+  it('lưu xong thì hiện ở /public/about; lần lưu không gửi các mục này thì giữ nguyên', async () => {
+    const office = { name: 'Phòng thử', address: 'Tòa nhà thử' }
+    const saved = await put('board', '/admin/organization/profile', {
+      ...base,
+      foundedYear: 2020,
+      office,
+      privacyContacts: [{ userId: users.member.id, label: 'Người phụ trách' }],
+    })
+    expect(saved.statusCode).toBe(200)
+    expect(saved.json()).toMatchObject({ foundedYear: 2020, office, privacyContacts: [{ userId: users.member.id, label: 'Người phụ trách' }] })
+    expect((await put('board', '/admin/organization/profile', base)).statusCode).toBe(200)
+
+    // Chưa đồng ý công khai tên thì chỉ hiện vai, không lộ id.
+    expect(await about()).toMatchObject({ foundedYear: 2020, office })
+    expect((await about()).privacyContacts).toEqual([{ label: 'Người phụ trách', name: null }])
+    const consent = await db.consentRecord.create({
+      data: { subjectType: 'USER', subjectId: users.member.id, purpose: 'PUBLIC_NAME', policyVersion: 'test' },
+    })
+    expect((await about()).privacyContacts).toEqual([{ label: 'Người phụ trách', name: `User member ${tag}` }])
+    await db.consentRecord.delete({ where: { id: consent.id } })
+  })
+
+  it('năm sai hoặc người không có trong CLB: 422', async () => {
+    expect((await put('board', '/admin/organization/profile', { ...base, foundedYear: 99 })).statusCode).toBe(422)
+    const res = await put('board', '/admin/organization/profile', { ...base, privacyContacts: [{ userId: 'khong-ton-tai', label: 'Người phụ trách' }] })
+    expect(res.statusCode).toBe(422)
+  })
+
+  it('người phụ trách tạm nghỉ không làm kẹt các ô khác; chọn mới người tạm nghỉ thì vẫn 422; nhật ký ghi ai thay ai', async () => {
+    const url = '/admin/organization/profile'
+    const owner = [{ userId: users.member.id, label: 'Người phụ trách' }]
+    const next = [{ userId: users.manager.id, label: 'Người phụ trách' }]
+    await put('board', url, { ...base, privacyContacts: owner })
+    await db.user.update({ where: { id: users.member.id }, data: { memberStatus: 'PAUSED' } })
+    try {
+      expect((await put('board', url, { ...base, description: 'Mô tả khác', privacyContacts: owner })).statusCode).toBe(200)
+      expect((await put('board', url, { ...base, privacyContacts: next })).statusCode).toBe(200)
+      const log = await db.auditLog.findFirstOrThrow({ where: { action: AUDIT_ACTIONS.ORG_UPDATE_INFO, actorId: users.board.id }, orderBy: { createdAt: 'desc' } })
+      expect(log.metadata).toMatchObject({ privacyContacts: { before: owner, after: next } })
+      expect((await put('board', url, { ...base, privacyContacts: owner })).statusCode).toBe(422)
+    } finally {
+      await db.user.update({ where: { id: users.member.id }, data: { memberStatus: 'ACTIVE' } })
+    }
+  })
+
+  it('hai người cùng sửa: người lưu sau dựa trên bản cũ nhận 409, bản của người trước còn nguyên', async () => {
+    const url = '/admin/organization/profile'
+    const { updatedAt } = (await get('board', url)).json()
+    const first = await put('board', url, { ...base, description: 'Bản của người trước', updatedAt })
+    expect(first.statusCode).toBe(200)
+    const late = await put('board', url, { ...base, description: 'Bản của người sau', updatedAt })
+    expect(late.statusCode).toBe(409)
+    expect((await get('board', url)).json().description).toBe('Bản của người trước')
+    // Lưu tiếp bằng mốc vừa nhận thì được.
+    expect((await put('board', url, { ...base, updatedAt: first.json().updatedAt })).statusCode).toBe(200)
+  })
+
+  it('dòng "Hợp với bạn" của ban hiện ở /public/about', async () => {
+    const res = await patchReq('board', `/admin/organization/departments/${deptActive1}`, { fitFor: '  Hợp với bạn thích thử.  ' })
+    expect(res.json().fitFor).toBe('Hợp với bạn thích thử.')
+    expect((await about()).departments.find((dept: { id: string }) => dept.id === deptActive1)).toMatchObject({ fitFor: 'Hợp với bạn thích thử.', memberCount: 2 })
+  })
+})
+
+describe('T4 - Trưởng ban (/admin/organization/departments)', () => {
   it('Ban không tồn tại trả 404; đổi thứ tự với id lạ hoặc trùng trả 422', async () => {
     expect((await get('board', '/admin/organization/departments/khong-ton-tai')).statusCode).toBe(404)
     expect((await patchReq('board', '/admin/organization/departments/khong-ton-tai', { name: 'Ban X' })).statusCode).toBe(404)
@@ -303,6 +373,62 @@ describe('T4 - Quản lý Ban chuyên môn (/admin/organization/departments)', (
     expect(auditLog).toBeTruthy()
   })
 
+  it('link nhóm Zalo và mô tả công việc: tự thêm https, sai thì 422, không ra trang công khai, nhật ký không chép link', async () => {
+    const url = `/admin/organization/departments/${deptActive1}`
+    const saved = await patchReq('board', url, { zaloGroupUrl: `zalo.me/g/${tag}`, jobDescriptionUrl: 'https://drive.example.com/mo-ta' })
+    expect(saved.json()).toMatchObject({ zaloGroupUrl: `https://zalo.me/g/${tag}`, jobDescriptionUrl: 'https://drive.example.com/mo-ta' })
+    for (const zaloGroupUrl of ['javascript:alert(1)', 'chua co link']) {
+      const bad = await patchReq('board', url, { zaloGroupUrl })
+      expect(bad.statusCode, zaloGroupUrl).toBe(422)
+      expect(bad.json().issues[0].path).toEqual(['zaloGroupUrl'])
+    }
+    expect((await patchReq('board', url, { description: 'a'.repeat(121) })).statusCode).toBe(422)
+    expect((await app.inject({ method: 'GET', url: '/public/about' })).body).not.toContain(`zalo.me/g/${tag}`)
+    expect(JSON.stringify(await db.auditLog.findMany({ where: { targetId: deptActive1 } }))).not.toContain(`zalo.me/g/${tag}`)
+    expect((await patchReq('board', url, { zaloGroupUrl: '' })).json().zaloGroupUrl).toBeNull()
+  })
+
+  it('danh sách kèm trưởng ban đang giữ vai và Ban Chủ nhiệm; vai đã thu hồi thì không hiện', async () => {
+    const role = (userId: string, name: 'DEPARTMENT_MANAGER' | 'BOARD', departmentId: string | null, status: 'ACTIVE' | 'REVOKED' = 'ACTIVE') =>
+      db.userRole.create({ data: { userId, role: name, departmentId, status, startsAt: new Date(Date.now() - 1000), reason: 'Thử', grantedById: users.board.id } })
+    await db.user.updateMany({ where: { id: { in: userIds } }, data: { status: 'ACTIVE' } })
+    await role(users.manager.id, 'DEPARTMENT_MANAGER', deptActive1)
+    await role(users.member.id, 'DEPARTMENT_MANAGER', deptActive1, 'REVOKED')
+    await role(users.board.id, 'BOARD', null)
+
+    const data = (await get('board', '/admin/organization/departments')).json()
+    expect(data.year).toBe(data.current)
+    const dept = data.departments.find((item: { id: string }) => item.id === deptActive1)
+    expect(dept).toMatchObject({ activeMemberCount: 2, leaders: [{ id: users.manager.id, fullName: `User manager ${tag}`, avatarUrl: null }] })
+    expect(data.board.map((person: { id: string }) => person.id)).toContain(users.board.id)
+    expect(JSON.stringify(data)).not.toContain(`org-manager-${tag}@test.local`)
+    expect((await get('board', `/admin/organization/departments/${deptActive1}`)).json().leaders).toHaveLength(1)
+    await db.userRole.deleteMany({ where: { userId: { in: userIds } } })
+  })
+
+  it('năm cũ lấy người của năm đó, không lấy người đang giữ vai; năm sai dạng 422', async () => {
+    const year = 2001 // không năm nào khác dùng
+    await db.clubYear.create({ data: { startYear: year, isManual: true } })
+    await db.clubYearOfficer.createMany({
+      data: [
+        { year, position: 'DEPARTMENT_HEAD', departmentId: deptActive1, fullName: `Trưởng cũ ${tag}` },
+        { year, position: 'CHAIR', fullName: `Chủ nhiệm cũ ${tag}` },
+      ],
+    })
+    await db.clubYearMember.create({ data: { year, userId: users.member.id, departmentId: deptActive1 } })
+    try {
+      const data = (await get('board', `/admin/organization/departments?year=${year}`)).json()
+      expect(data.departments).toHaveLength(1)
+      expect(data.departments[0]).toMatchObject({ id: deptActive1, activeMemberCount: 1, leaders: [{ fullName: `Trưởng cũ ${tag}` }] })
+      expect(data.board).toMatchObject([{ fullName: `Chủ nhiệm cũ ${tag}` }])
+    } finally {
+      await db.clubYearMember.deleteMany({ where: { year } })
+      await db.clubYearOfficer.deleteMany({ where: { year } })
+      await db.clubYear.delete({ where: { startYear: year } })
+    }
+    expect((await get('board', '/admin/organization/departments?year=abc')).statusCode).toBe(422)
+  })
+
   it('Đổi thứ tự ban thì /about hiện đúng thứ tự mới', async () => {
     // Đảo thứ tự: deptActive2 lên trước deptActive1
     const res = await put('board', '/admin/organization/departments/order', {
@@ -325,9 +451,10 @@ describe('T4 - Quản lý Ban chuyên môn (/admin/organization/departments)', (
     expect(res.statusCode).toBe(409)
     const body = res.json()
     expect(body.error).toBe('conflict')
-    expect(body.message).toContain('Không thể lưu trữ ban còn thành viên đang hoạt động')
+    expect(body.message).toContain('bạn đang hoạt động')
     expect(Array.isArray(body.members)).toBe(true)
     expect(body.members.some((m: { id: string }) => m.id === users.member.id)).toBe(true)
+    expect(Object.keys(body.members[0]).sort()).toEqual(['fullName', 'id'])
   })
 
   it('Lưu trữ ban không có thành viên hoạt động thành công', async () => {
@@ -353,7 +480,7 @@ describe('T4 - API GET /public/home & QĐ-4, BR-11', () => {
         slug: `post-a-${tag}`,
         summary: 'Tóm tắt bài A',
         content: 'Nội dung bài A',
-        category: 'Thông báo',
+        category: 'Tin CLB',
         status: 'PUBLISHED',
         scope: 'PUBLIC',
         authorId: users.board.id,
@@ -450,6 +577,84 @@ describe('T4 - API GET /public/home & QĐ-4, BR-11', () => {
     expect(data2.news.length).toBeGreaterThan(0)
   })
 
+  it('sự kiện kèm sức chứa và số chỗ đã giữ, không tính lượt đã hủy, không lộ phần nội bộ', async () => {
+    const registrationOpensAt = new Date(Date.now() - 3_600_000)
+    const registrationClosesAt = new Date(Date.now() - 60_000)
+    await db.event.update({
+      where: { id: event1Id },
+      data: { capacity: 10, groupUrl: 'https://zalo.me/g/noi-bo', onlineUrl: 'https://meet.test/phong-kin', allowGuestRegistration: true, registrationOpensAt, registrationClosesAt },
+    })
+    await put('board', '/admin/organization/featured-content', { postIds: [], eventIds: [event1Id], projectIds: [] })
+    await db.eventRegistration.createMany({
+      data: [
+        { eventId: event1Id, userId: users.member.id, registrationCode: `a-${tag}` },
+        { eventId: event1Id, userId: users.manager.id, registrationCode: `b-${tag}`, status: 'CANCELLED' },
+      ],
+    })
+    const res = await app.inject({ method: 'GET', url: '/public/home' })
+    expect(res.json().events[0]).toMatchObject({
+      id: event1Id,
+      capacity: 10,
+      registeredCount: 1,
+      isOnline: true,
+      allowGuestRegistration: true,
+      registrationOpensAt: registrationOpensAt.toISOString(),
+      registrationClosesAt: registrationClosesAt.toISOString(),
+    })
+    expect(res.body).not.toContain('meet.test')
+    expect(res.body).not.toContain('zalo.me/g/noi-bo')
+    expect(res.json().events[0]).not.toHaveProperty('_count')
+    await db.eventRegistration.deleteMany({ where: { eventId: event1Id } })
+  })
+
+  it('sự kiện nổi bật đã qua, tạm hoãn hay đã hủy thì nhường chỗ, và không chọn lại được', async () => {
+    const home = async () => (await app.inject({ method: 'GET', url: '/public/home' })).json().events.map((event: { id: string }) => event.id)
+    const running = await db.event.findUniqueOrThrow({ where: { id: event1Id } })
+    const selection = { postIds: [], eventIds: [event1Id], projectIds: [] }
+    expect((await put('board', '/admin/organization/featured-content', selection)).statusCode).toBe(200)
+    expect((await home())[0]).toBe(event1Id)
+    try {
+      for (const data of [
+        { startAt: new Date(Date.now() - 7_200_000), endAt: new Date(Date.now() - 3_600_000) },
+        { postponedAt: new Date() },
+        { status: 'CANCELLED' as const },
+      ]) {
+        await db.event.update({ where: { id: event1Id }, data })
+        expect(await home()).not.toContain(event1Id)
+        expect((await get('board', '/admin/organization/featured-content')).json().selected.eventIds).toEqual([])
+        expect((await put('board', '/admin/organization/featured-content', selection)).statusCode).toBe(409)
+        await db.event.update({ where: { id: event1Id }, data: { startAt: running.startAt, endAt: running.endAt, postponedAt: null, status: 'PUBLISHED' } })
+      }
+    } finally {
+      await db.event.update({ where: { id: event1Id }, data: { startAt: running.startAt, endAt: running.endAt, postponedAt: null, status: 'PUBLISHED' } })
+    }
+  })
+
+  it('xem trước hiện lựa chọn đang đánh dấu, không lưu gì; mục không công khai thì bỏ qua', async () => {
+    const send = (user: 'board' | 'member', selection: Record<string, unknown>) => post(user, '/admin/organization/featured-content/preview', selection)
+    const other = await db.project.create({
+      data: { title: `Dự án B ${tag}`, slug: `project-b-${tag}`, description: 'Mô tả', status: 'PUBLISHED', publishedAt: new Date(0), order: -9999, createdById: users.board.id },
+    })
+    projectIds.push(other.id)
+    const addPost = (suffix: string, status: 'PUBLISHED' | 'DRAFT') =>
+      db.post.create({ data: { title: `Bài ${suffix} ${tag}`, slug: `preview-${suffix}-${tag}`, content: 'x', summary: 'x', category: 'Tin CLB', scope: 'PUBLIC', status, publishedAt: new Date(0), authorId: users.board.id } })
+    const latest = postIds[1]!
+    const [chosen, hidden] = [await addPost('chon', 'PUBLISHED'), await addPost('nhap', 'DRAFT')]
+    postIds.push(chosen.id, hidden.id)
+    await put('board', '/admin/organization/featured-content', { postIds: [latest], eventIds: [event1Id] })
+
+    expect((await send('member', { postIds: [chosen.id] })).statusCode).toBe(403)
+    const preview = await send('board', { postIds: [hidden.id, chosen.id] })
+    expect(preview.statusCode).toBe(200)
+    expect(preview.json().news.map((item: { id: string }) => item.id)).toEqual([chosen.id])
+    expect(preview.body).not.toContain(hidden.id)
+    const home = (await app.inject({ method: 'GET', url: '/public/home' })).json()
+    expect(home.news.map((item: { id: string }) => item.id)).toEqual([latest])
+    // Dự án theo thứ tự xếp ở trang Dự án, không theo lựa chọn nào.
+    for (const { projects } of [preview.json(), home]) expect(projects[0].id).toBe(other.id)
+    await db.project.update({ where: { id: other.id }, data: { order: 0 } })
+  })
+
   it('Mục đã chọn bị gỡ công khai không còn trong selected, lưu lại không bị 409 (BR-11)', async () => {
     // post1 đã bị gỡ ở test trước nhưng vẫn nằm trong cấu hình đã lưu.
     await db.post.update({ where: { id: post1Id }, data: { status: 'DRAFT' } })
@@ -473,6 +678,6 @@ describe('T4 - API GET /public/home & QĐ-4, BR-11', () => {
       projectIds: [],
     })
     expect(res.statusCode).toBe(409)
-    expect(res.json().message).toContain('Chỉ có thể chọn bài viết đang công khai')
+    expect(res.json().message).toContain('Có bài viết không còn công khai')
   })
 })

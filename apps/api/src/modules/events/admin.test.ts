@@ -1,6 +1,6 @@
 import { randomUUID } from 'node:crypto'
 
-import { afterAll, beforeAll, describe, expect, it } from 'vitest'
+import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest'
 
 import { buildApp } from '../../app.js'
 import { loadConfig } from '../../config.js'
@@ -38,7 +38,13 @@ async function post(user: UserKey | null, url: string, payload?: Record<string, 
     headers: { origin: ORIGIN, ...(user ? { 'x-test-user': user } : {}) },
   })
 }
+/** Sửa buổi thì tự kèm bản đang có trong database, như màn hình vừa mở; test tự gửi `updatedAt` thì giữ nguyên. */
 async function patchReq(user: UserKey | null, url: string, payload?: Record<string, unknown>) {
+  const eventId = /^\/admin\/events\/([^/]+)$/.exec(url)?.[1]
+  if (eventId && payload && !('updatedAt' in payload)) {
+    const event = await db.event.findUnique({ where: { id: eventId }, select: { updatedAt: true } })
+    payload = { ...payload, updatedAt: (event?.updatedAt ?? new Date()).toISOString() }
+  }
   return app.inject({
     method: 'PATCH',
     url,
@@ -67,13 +73,14 @@ async function createEventFixture(opts: {
   audience?: 'PUBLIC' | 'CLUB' | 'DEPARTMENT'
   capacity?: number | null
   createdBy?: string
+  startAt?: Date
 }) {
   const suffix = randomUUID().slice(0, 6)
-  const startAt = inHours(48)
+  const startAt = opts.startAt ?? inHours(48)
   const event = await db.event.create({
     data: {
       title: `Sự kiện E4 ${suffix}`,
-      slug: `evt-e4-${suffix}-${tag}`,
+      slug: `evt-e4-${randomUUID()}`,
       description: 'Mô tả sự kiện test.',
       eventType: 'Workshop',
       status: opts.status ?? 'PUBLISHED',
@@ -163,6 +170,22 @@ afterAll(async () => {
 // ─── GET /admin/events ──────────────────────────────────────────────────────
 
 describe('GET /admin/events', () => {
+  it('sắp tới lên trước (gần nhất ở trên), đã qua xuống sau (mới nhất ở trên), phân trang nối đúng', async () => {
+    const dept = await db.department.create({ data: { name: `Ban xếp ${tag}`, code: `evt4-xep-${tag}` } })
+    departmentIds.push(dept.id)
+    const ids: Record<string, string> = {}
+    for (const [key, hours] of [['cũ', -200], ['xa', 100], ['vừa qua', -50], ['gần', 5]] as const) {
+      ids[key] = (await createEventFixture({ departmentId: dept.id, startAt: inHours(hours) })).id
+    }
+    const order: string[] = []
+    for (const page of [1, 2]) {
+      const response = await get('board', `/admin/events?departmentId=${dept.id}&pageSize=3&page=${page}`)
+      expect(response.json().total).toBe(4)
+      order.push(...(response.json().items as { id: string }[]).map((item) => item.id))
+    }
+    expect(order).toEqual([ids['gần'], ids['xa'], ids['vừa qua'], ids['cũ']])
+  })
+
   it('board thấy mọi sự kiện, kể cả DRAFT và ARCHIVED', async () => {
     const draft = await createEventFixture({ departmentId: deptA, status: 'DRAFT' })
     const archived = await createEventFixture({ departmentId: deptA, status: 'PUBLISHED' })
@@ -221,6 +244,39 @@ describe('GET /admin/events', () => {
       expect(item.departmentId).toBe(deptA)
       expect(item.status).toBe('DRAFT')
     }
+  })
+
+  it('lọc theo tên, loại, năm học; số trên các mục không phụ thuộc mục đang chọn', async () => {
+    const dept = await db.department.create({ data: { name: `Ban lọc ${tag}`, code: `evt4-loc-${tag}` } })
+    departmentIds.push(dept.id)
+    const add = async (title: string, startAt: string, data: { eventType?: string; status?: 'DRAFT' } = {}) => {
+      const { id } = await createEventFixture({ departmentId: dept.id })
+      await db.event.update({ where: { id }, data: { title, startAt: new Date(startAt), endAt: new Date(new Date(startAt).getTime() + 3_600_000), ...data } })
+      return id
+    }
+    // 0 giờ ngày 01/09 giờ Việt Nam là ranh giới hai năm học.
+    const before = await add('Học Git', '2024-08-31T16:59:00Z')
+    const after = await add('Học GIT nâng cao', '2024-08-31T17:00:00Z', { eventType: 'Training' })
+    const draft = await add('Họp ban', '2024-10-01T10:00:00Z', { status: 'DRAFT' })
+
+    const list = async (query: string) => {
+      const response = await get('board', `/admin/events?departmentId=${dept.id}&${query}`)
+      expect(response.statusCode).toBe(200)
+      const body = response.json() as { items: { id: string }[]; viewCounts: Record<string, number> }
+      return { ids: body.items.map((item) => item.id).sort(), viewCounts: body.viewCounts }
+    }
+    expect((await list('q=git')).ids).toEqual([before, after].sort())
+    expect((await list('type=Training')).ids).toEqual([after])
+    expect((await list('year=2023')).ids).toEqual([before])
+    const drafts = await list('year=2024&view=draft')
+    expect(drafts.ids).toEqual([draft])
+    expect(drafts.viewCounts).toEqual({ upcoming: 0, draft: 1, done: 1, cancelled: 0, archived: 0 })
+
+    // Ban khác: không thấy dòng nào, số đếm cũng không để lộ.
+    const other = (await get('manager', `/admin/events?departmentId=${dept.id}`)).json()
+    expect(other.items).toEqual([])
+    expect(Object.values(other.viewCounts as Record<string, number>).every((count) => count === 0)).toBe(true)
+    expect((await get('board', '/admin/events?year=abc')).statusCode).toBe(422)
   })
 
   it('chưa đăng nhập trả 401, thành viên thường trả 403', async () => {
@@ -378,7 +434,17 @@ describe('PATCH /admin/events/:id', () => {
 
     const response = await patchReq('board', `/admin/events/${event.id}`, { capacity: 1 })
     expect(response.statusCode).toBe(422)
-    expect(response.json().message).toContain('đã đăng ký')
+    expect(response.json().message).toContain('bạn giữ chỗ')
+  })
+
+  it('gửi kèm updatedAt cũ thì 409 và không ghi đè; đúng bản đang có thì lưu được', async () => {
+    const event = (await post('manager', '/admin/events', validPayload())).json()
+    eventIds.push(event.id)
+    const saved = await patchReq('manager', `/admin/events/${event.id}`, { location: 'Phòng A', updatedAt: event.updatedAt })
+    expect(saved.statusCode).toBe(200)
+    const stale = await patchReq('manager', `/admin/events/${event.id}`, { location: 'Phòng B', updatedAt: event.updatedAt })
+    expect(stale.statusCode).toBe(409)
+    expect((await db.event.findUniqueOrThrow({ where: { id: event.id } })).location).toBe('Phòng A')
   })
 
   it('PATCH riêng startAt vẫn phải trước endAt đang có (kiểm trên dữ liệu gộp)', async () => {
@@ -524,6 +590,16 @@ describe('POST /admin/events/:id/publish', () => {
     expect(response.json().status).toBe('PUBLISHED')
   })
 
+  it('nháp vừa được sửa sau khi người duyệt mở thì 409 và vẫn là nháp; gửi đúng bản mới thì công bố được', async () => {
+    const event = await createEventFixture({ departmentId: deptA, status: 'DRAFT', audience: 'PUBLIC' })
+    const url = `/admin/events/${event.id}`
+    const { updatedAt } = (await get('board', url)).json()
+    const edited = await patchReq('manager', url, { onlineUrl: 'https://meet.example.com/moi' })
+    expect((await post('board', `${url}/publish`, { updatedAt })).statusCode).toBe(409)
+    expect((await db.event.findUniqueOrThrow({ where: { id: event.id } })).status).toBe('DRAFT')
+    expect((await post('board', `${url}/publish`, { updatedAt: edited.json().updatedAt })).statusCode).toBe(200)
+  })
+
   it('công bố khi không còn DRAFT trả 409', async () => {
     const event = await createEventFixture({ departmentId: deptA, status: 'PUBLISHED' })
     const response = await post('manager', `/admin/events/${event.id}/publish`)
@@ -627,5 +703,429 @@ describe('POST /admin/events/:id/archive', () => {
 
     const own = await createEventFixture({ departmentId: deptA, status: 'ENDED' })
     expect((await post('member', `/admin/events/${own.id}/archive`)).statusCode).toBe(403)
+  })
+})
+
+// ─── Bốn mục của danh sách ──────────────────────────────────────────────────
+
+describe('GET /admin/events?view=', () => {
+  it('xếp buổi vào đúng mục, buổi đang hoãn vẫn ở Sắp tới; kèm giấy còn thiếu và số bạn dự kiến', async () => {
+    const dept = await db.department.create({ data: { name: `Ban mục ${tag}`, code: `evt4-muc-${tag}` } })
+    departmentIds.push(dept.id)
+    const make = (opts: Parameters<typeof createEventFixture>[0]) => createEventFixture({ departmentId: dept.id, ...opts })
+    const next = await make({ audience: 'PUBLIC', capacity: 40 })
+    const inside = await make({ audience: 'DEPARTMENT', startAt: inHours(60) })
+    const postponed = await make({ startAt: inHours(-30) })
+    await db.event.update({ where: { id: postponed.id }, data: { postponedAt: new Date() } })
+    const passed = await make({ audience: 'PUBLIC', startAt: inHours(-20) })
+    const ended = await make({ audience: 'PUBLIC', status: 'ENDED', startAt: inHours(-90) })
+    await db.eventPaper.createMany({
+      data: [
+        { eventId: ended.id, kind: 'PLAN', status: 'APPROVED', statusDate: new Date() },
+        { eventId: ended.id, kind: 'PROPOSAL', status: 'RETURNED', statusDate: new Date() },
+      ],
+    })
+    const draft = await make({ status: 'DRAFT' })
+    const cancelled = await make({ status: 'CANCELLED' })
+
+    const view = async (name: string) => {
+      const response = await get('board', `/admin/events?departmentId=${dept.id}&view=${name}`)
+      expect(response.statusCode).toBe(200)
+      return response.json() as { items: { id: string; missingPapers: string[]; expectedCount: number | null; onlineUrl?: string; description?: string }[]; viewCounts: Record<string, number> }
+    }
+    const ids = (page: Awaited<ReturnType<typeof view>>) => page.items.map((item) => item.id)
+    const upcoming = await view('upcoming')
+    expect(ids(upcoming)).toEqual([next.id, inside.id, postponed.id])
+    expect(upcoming.viewCounts).toEqual({ upcoming: 3, draft: 1, done: 2, cancelled: 1, archived: 0 })
+    expect(upcoming.items.map((item) => item.expectedCount)).toEqual([null, 0, 0])
+    expect(upcoming.items[0]).not.toHaveProperty('description')
+    expect(upcoming.items[0]).not.toHaveProperty('onlineUrl')
+
+    const past = await view('done')
+    expect(ids(past)).toEqual([passed.id, ended.id])
+    expect(past.items[1]!.missingPapers).toEqual(['PROPOSAL', 'REPORT'])
+    expect(ids(await view('draft'))).toEqual([draft.id])
+    expect(ids(await view('cancelled'))).toEqual([cancelled.id])
+    expect((await get('board', '/admin/events?view=khac')).statusCode).toBe(422)
+  })
+
+  it('tháng 8 vẫn thấy buổi tháng 9: Sắp tới và Nháp gồm mọi năm, mục đã qua lấy năm học này; chọn năm thì lọc đúng năm đó', async () => {
+    const dept = await db.department.create({ data: { name: `Ban giao năm ${tag}`, code: `evt4-giao-${tag}` } })
+    departmentIds.push(dept.id)
+    const make = async (startAt: string, status: 'DRAFT' | 'PUBLISHED' | 'ENDED' | 'CANCELLED') =>
+      (await createEventFixture({ departmentId: dept.id, startAt: new Date(startAt), status })).id
+    const welcome = await make('2027-09-05T01:00:00Z', 'PUBLISHED')
+    const nextDraft = await make('2027-09-20T01:00:00Z', 'DRAFT')
+    const oldDraft = await make('2026-05-10T01:00:00Z', 'DRAFT')
+    const thisYear = await make('2027-03-10T01:00:00Z', 'ENDED')
+    const lastYear = await make('2026-03-10T01:00:00Z', 'ENDED')
+    const lastCancelled = await make('2026-04-10T01:00:00Z', 'CANCELLED')
+
+    // Chỉ giả đồng hồ, không giả bộ đếm giờ mà kết nối database cần.
+    vi.useFakeTimers({ toFake: ['Date'], now: new Date('2027-08-10T03:00:00Z') })
+    try {
+      const list = async (query: string) => {
+        const response = await get('board', `/admin/events?departmentId=${dept.id}&${query}`)
+        expect(response.statusCode).toBe(200)
+        const body = response.json() as { items: { id: string }[]; viewCounts: Record<string, number> }
+        return { ids: body.items.map((item) => item.id), viewCounts: body.viewCounts }
+      }
+      const upcoming = await list('view=upcoming')
+      expect(upcoming.ids).toEqual([welcome])
+      expect(upcoming.viewCounts).toEqual({ upcoming: 1, draft: 2, done: 1, cancelled: 0, archived: 0 })
+      expect((await list('view=draft')).ids.sort()).toEqual([nextDraft, oldDraft].sort())
+      expect((await list('view=done')).ids).toEqual([thisYear])
+
+      // Buổi chờ duyệt đứng đầu mục Nháp, dù ngày xa hơn hay đã qua.
+      await db.event.update({ where: { id: oldDraft }, data: { publishRequestedAt: new Date() } })
+      expect((await list('view=draft')).ids).toEqual([oldDraft, nextDraft])
+
+      const nextYear = await list('view=draft&year=2027')
+      expect(nextYear.ids).toEqual([nextDraft])
+      expect(nextYear.viewCounts).toEqual({ upcoming: 1, draft: 1, done: 0, cancelled: 0, archived: 0 })
+      expect((await list('view=done&year=2025')).ids).toEqual([lastYear])
+      expect((await list('view=cancelled&year=2025')).ids).toEqual([lastCancelled])
+    } finally {
+      vi.useRealTimers()
+    }
+  })
+
+  it('buổi gắn kế hoạch năm thì xếp theo năm của kế hoạch, dù diễn ra sang tháng 10 năm sau', async () => {
+    const dept = await db.department.create({ data: { name: `Ban kế hoạch ${tag}`, code: `evt4-kh-${tag}` } })
+    departmentIds.push(dept.id)
+    const event = await createEventFixture({ departmentId: dept.id, status: 'ENDED', startAt: new Date('2080-10-05T01:00:00Z') })
+    await db.clubYear.create({ data: { startYear: 2079 } })
+    const program = await db.yearProgram.create({ data: { year: 2079, title: 'Việc cuối năm', month: new Date('2080-10-01'), eventId: event.id } })
+    try {
+      const list = async (year: number) => ((await get('board', `/admin/events?departmentId=${dept.id}&view=done&year=${year}`)).json().items as { id: string }[]).map((item) => item.id)
+      expect(await list(2079)).toEqual([event.id])
+      expect(await list(2080)).toEqual([])
+    } finally {
+      await db.yearProgram.delete({ where: { id: program.id } })
+      await db.clubYear.delete({ where: { startYear: 2079 } })
+    }
+  })
+})
+
+// ─── Thêm tùy chọn, cuộc thi ────────────────────────────────────────────────
+
+describe('các trường thêm của buổi', () => {
+  it('lưu đủ khi tạo và sửa; đơn vị đồng hành bỏ được; trường trạng thái gửi kèm bị bỏ qua', async () => {
+    const response = await post('manager', '/admin/events', {
+      ...validPayload(),
+      arriveAt: inHours(47.5).toISOString(),
+      agenda: ['Cài Git', 'Mở pull request'],
+      speaker: 'Hồ Gia Long',
+      bringNote: '',
+      partner: { name: 'Quán cà phê Góc Sân', contribution: 'Mời nước' },
+      questions: [{ id: 'q1', type: 'scale', label: 'Bạn quen Git tới đâu?' }],
+      status: 'PUBLISHED',
+      cancelledAt: inHours(1).toISOString(),
+    })
+    expect(response.statusCode).toBe(201)
+    const body = response.json()
+    eventIds.push(body.id)
+    expect(body).toMatchObject({ status: 'DRAFT', cancelledAt: null, agenda: ['Cài Git', 'Mở pull request'], speaker: 'Hồ Gia Long', bringNote: null, surveyEnabled: true, guestCertificate: false })
+    expect(body.partner).toMatchObject({ name: 'Quán cà phê Góc Sân' })
+    expect(body.questions).toMatchObject([{ id: 'q1', type: 'scale' }])
+
+    const patched = await patchReq('manager', `/admin/events/${body.id}`, { partner: null, guestCertificate: true })
+    expect(patched.json()).toMatchObject({ partner: null, guestCertificate: true, speaker: 'Hồ Gia Long' })
+  })
+
+  it('người khác vừa lưu bản mới hơn thì 409, không ghi đè', async () => {
+    const event = await createEventFixture({ departmentId: deptA })
+    const url = `/admin/events/${event.id}`
+    const { updatedAt } = (await get('manager', url)).json()
+    expect((await patchReq('board', url, { speaker: 'Hồ Gia Long', updatedAt })).statusCode).toBe(200)
+    expect((await patchReq('manager', url, { speaker: 'Người khác', updatedAt })).statusCode).toBe(409)
+    // Không nói đang sửa bản nào thì không lưu.
+    expect((await patchReq('manager', url, { speaker: 'Người khác', updatedAt: undefined })).statusCode).toBe(422)
+    expect((await db.event.findUniqueOrThrow({ where: { id: event.id } })).speaker).toBe('Hồ Gia Long')
+  })
+
+  it('giờ có mặt sau giờ bắt đầu, sơ loại sau chung kết, link không phải http: 422 đúng ô', async () => {
+    const wrong = async (extra: Record<string, unknown>) => {
+      const response = await post('manager', '/admin/events', validPayload(extra))
+      expect(response.statusCode).toBe(422)
+      return response.json().issues[0].path[0]
+    }
+    expect(await wrong({ arriveAt: inHours(49).toISOString() })).toBe('arriveAt')
+    expect(await wrong({ qualifierStartAt: inHours(20).toISOString() })).toBe('qualifierEndAt')
+    expect(await wrong({ qualifierStartAt: inHours(47).toISOString(), qualifierEndAt: inHours(49).toISOString() })).toBe('qualifierEndAt')
+    expect(await wrong({ groupUrl: 'javascript:alert(1)' })).toBe('groupUrl')
+    expect(await wrong({ partner: { name: 'A', url: 'ftp://a' } })).toBe('partner')
+  })
+
+  it('thể lệ chỉ nhận tệp PDF thể lệ do chính mình tải lên', async () => {
+    const event = await createEventFixture({ departmentId: deptA })
+    const upload = (purpose: 'EVENT_RULES' | 'DOCUMENT', uploadedById: string) =>
+      db.storedFile.create({
+        data: { storageKey: `files/${randomUUID()}`, originalName: 'the-le.pdf', mimeType: 'application/pdf', size: 10, purpose, visibility: 'PUBLIC', scanStatus: 'CLEAN', uploadedById },
+      })
+    const mine = await upload('EVENT_RULES', users.manager.id)
+    const others = [await upload('EVENT_RULES', users.managerB.id), await upload('DOCUMENT', users.manager.id)]
+    try {
+      for (const file of others) expect((await patchReq('manager', `/admin/events/${event.id}`, { rulesFileId: file.id })).statusCode).toBe(422)
+      const ok = await patchReq('manager', `/admin/events/${event.id}`, { rulesFileId: mine.id })
+      expect(ok.json().rulesFile).toEqual({ id: mine.id, originalName: 'the-le.pdf' })
+    } finally {
+      await db.event.update({ where: { id: event.id }, data: { rulesFileId: null } })
+      await db.storedFile.deleteMany({ where: { id: { in: [mine, ...others].map((file) => file.id) } } })
+    }
+  })
+})
+
+// ─── Đổi giờ, báo cho khách ─────────────────────────────────────────────────
+
+describe('đổi giờ hoặc địa điểm', () => {
+  it('buổi đã công bố: giữ giờ cũ, hết hoãn, kéo hạn nhận theo giờ mới và liệt kê khách chưa báo', async () => {
+    const event = await createEventFixture({ departmentId: deptA, audience: 'PUBLIC' })
+    await db.event.update({
+      where: { id: event.id },
+      data: { postponedAt: new Date(), postponeReason: 'Trùng lịch thi', registrationClosesAt: event.startAt, arriveAt: new Date(event.startAt.getTime() - HOUR_MS) },
+    })
+    const email = `doi-gio-${randomUUID().slice(0, 6)}@test.local`
+    await createGuestRegistration(event.id, email)
+
+    const startAt = inHours(24)
+    const response = await patchReq('manager', `/admin/events/${event.id}`, { startAt: startAt.toISOString(), endAt: inHours(26).toISOString() })
+    expect(response.statusCode).toBe(200)
+    expect(response.json()).toMatchObject({
+      previousStartAt: event.startAt.toISOString(),
+      postponedAt: null,
+      postponeReason: null,
+      registrationClosesAt: startAt.toISOString(),
+      arriveAt: new Date(startAt.getTime() - HOUR_MS).toISOString(),
+    })
+    expect(await db.auditLog.count({ where: { targetId: event.id, action: 'event.reschedule', result: 'SUCCESS' } })).toBe(1)
+    expect((await get('manager', `/admin/events/${event.id}`)).json().pendingNotices).toBe(1)
+
+    const notices = (await get('manager', `/admin/events/${event.id}/notices`)).json()
+    expect(notices.guests).toHaveLength(1)
+    expect(notices.guests[0]).toMatchObject({ fullName: 'Khách test', email, notified: false })
+    const guestId = notices.guests[0].id as string
+    expect((await post('managerB', `/admin/events/${event.id}/notices/${guestId}`, { noticeAt: notices.noticeAt })).statusCode).toBe(404)
+    const { noticeAt } = notices as { noticeAt: string }
+    expect((await post('manager', `/admin/events/${event.id}/notices/khong-co`, { noticeAt })).statusCode).toBe(404)
+    expect((await post('manager', `/admin/events/${event.id}/notices/${guestId}`)).statusCode).toBe(422)
+    // Tin vừa nhắn là của lần đổi trước: không đánh dấu đã báo.
+    expect((await post('manager', `/admin/events/${event.id}/notices/${guestId}`, { noticeAt: inHours(-1).toISOString() })).statusCode).toBe(409)
+    expect((await get('manager', `/admin/events/${event.id}`)).json().pendingNotices).toBe(1)
+    expect((await post('manager', `/admin/events/${event.id}/notices/${guestId}`, { noticeAt })).statusCode).toBe(200)
+    expect((await get('manager', `/admin/events/${event.id}`)).json().pendingNotices).toBe(0)
+
+    expect((await get('manager', `/admin/events/${event.id}`)).json().lastChange).toEqual({ startAt: true, endAt: true, place: false })
+
+    // Đổi phòng: báo lại từ đầu, giờ cũ không đổi.
+    const room = await patchReq('manager', `/admin/events/${event.id}`, { location: 'Phòng 402' })
+    expect(room.json().lastChange).toEqual({ startAt: false, endAt: false, place: true })
+    expect(room.json().previousStartAt).toBe(event.startAt.toISOString())
+    expect((await get('manager', `/admin/events/${event.id}`)).json().pendingNotices).toBe(1)
+  })
+
+  it('hạn nhận riêng dời theo số ngày: hoãn quá hạn rồi đặt ngày mới thì khách giữ chỗ và hủy được', async () => {
+    const event = await createEventFixture({ departmentId: deptA, audience: 'PUBLIC', startAt: inHours(24) })
+    const closesAt = inHours(-24)
+    await db.event.update({ where: { id: event.id }, data: { allowGuestRegistration: true, postponedAt: new Date(), registrationClosesAt: closesAt } })
+    const move = 20 * 24 * HOUR_MS
+    const response = await patchReq('manager', `/admin/events/${event.id}`, {
+      startAt: new Date(event.startAt.getTime() + move).toISOString(),
+      endAt: new Date(event.endAt.getTime() + move).toISOString(),
+    })
+    expect(response.json()).toMatchObject({ postponedAt: null, registrationClosesAt: new Date(closesAt.getTime() + move).toISOString() })
+
+    const email = `dat-lai-${randomUUID().slice(0, 6)}@test.local`
+    const seat = await post(null, `/public/events/${event.slug}/registrations`, { fullName: 'Khách mới', email, studentId: 'S1234', consent: true })
+    expect(seat.statusCode).toBe(201)
+    expect((await post(null, '/public/event-registrations/cancel', { email, code: seat.json().registrationCode })).statusCode).toBe(200)
+  })
+
+  it('dời sớm hơn thì hạn nhận không vượt giờ bắt đầu; dời chung kết không kéo sơ loại, trừ khi cả cuộc thi đang hoãn', async () => {
+    const event = await createEventFixture({ departmentId: deptA, startAt: inHours(96) })
+    await db.event.update({ where: { id: event.id }, data: { registrationClosesAt: inHours(72) } })
+    const sooner = inHours(48).toISOString()
+    expect((await patchReq('manager', `/admin/events/${event.id}`, { startAt: sooner })).json().registrationClosesAt).toBe(sooner)
+
+    const contest = await createEventFixture({ departmentId: deptA, startAt: inHours(240) })
+    const qualifier = { qualifierStartAt: inHours(120), qualifierEndAt: inHours(122), registrationClosesAt: inHours(120) }
+    await db.event.update({ where: { id: contest.id }, data: { eventType: 'Cuộc thi', ...qualifier } })
+    const later = (by: number) => ({ startAt: inHours(240 + by).toISOString(), endAt: inHours(242 + by).toISOString() })
+    const kept = (await patchReq('manager', `/admin/events/${contest.id}`, later(48))).json()
+    expect(kept.qualifierStartAt).toBe((await db.event.findUniqueOrThrow({ where: { id: contest.id } })).qualifierStartAt!.toISOString())
+    expect(kept.qualifierStartAt).toBe(qualifier.qualifierStartAt.toISOString())
+    expect(kept.registrationClosesAt).toBe(qualifier.registrationClosesAt.toISOString())
+
+    expect((await post('manager', `/admin/events/${contest.id}/postpone`, {})).statusCode).toBe(200)
+    const moved = (await patchReq('manager', `/admin/events/${contest.id}`, later(48 + 240))).json()
+    expect(moved.qualifierStartAt).toBe(new Date(qualifier.qualifierStartAt.getTime() + 240 * HOUR_MS).toISOString())
+    expect(moved.registrationClosesAt).toBe(moved.qualifierStartAt)
+  })
+
+  it('buổi đang hoãn: đổi phòng hoặc giữ lịch cũ là hết hoãn; chỉ sửa chữ thì vẫn hoãn', async () => {
+    for (const [body, postponed] of [
+      [{ location: 'Phòng 503' }, false],
+      [{ reopen: true }, false],
+      [{ description: 'Mô tả mới', startAt: undefined }, true],
+    ] as const) {
+      const event = await createEventFixture({ departmentId: deptA })
+      await db.event.update({ where: { id: event.id }, data: { postponedAt: new Date(), postponeReason: 'Trùng phòng' } })
+      const response = await patchReq('manager', `/admin/events/${event.id}`, { ...body, startAt: event.startAt.toISOString() })
+      expect(response.statusCode).toBe(200)
+      expect(response.json().postponedAt === null).toBe(!postponed)
+      expect(response.json().noticeAt === null).toBe(postponed)
+      expect(response.json().previousStartAt).toBeNull()
+    }
+  })
+
+  it('đổi về giờ đã qua, hoặc mở lại lịch cũ đã qua: 422 ở ô kết thúc và không đổi gì', async () => {
+    const live = await createEventFixture({ departmentId: deptA })
+    const past = await patchReq('manager', `/admin/events/${live.id}`, { startAt: inHours(-5).toISOString(), endAt: inHours(-3).toISOString() })
+    expect(past.statusCode).toBe(422)
+    expect(past.json().issues).toMatchObject([{ path: ['endAt'] }])
+    expect((await db.event.findUniqueOrThrow({ where: { id: live.id } })).startAt).toEqual(live.startAt)
+
+    const waiting = await createEventFixture({ departmentId: deptA, startAt: inHours(-10) })
+    await db.event.update({ where: { id: waiting.id }, data: { postponedAt: new Date() } })
+    expect((await patchReq('manager', `/admin/events/${waiting.id}`, { reopen: true })).statusCode).toBe(422)
+    // Chỉ đổi phòng khi ngày cũ đã qua: lưu được, vẫn chờ ngày mới.
+    expect((await patchReq('manager', `/admin/events/${waiting.id}`, { location: 'Phòng 503' })).json().postponedAt).toEqual(expect.any(String))
+  })
+
+  it('bản nháp hoặc chỉ sửa chữ thì không có gì phải báo; ban khác xem danh sách báo nhận 404', async () => {
+    const draft = await createEventFixture({ departmentId: deptA, status: 'DRAFT' })
+    await patchReq('manager', `/admin/events/${draft.id}`, { location: 'Phòng 1' })
+    const live = await createEventFixture({ departmentId: deptA })
+    await patchReq('manager', `/admin/events/${live.id}`, { description: 'Mô tả mới' })
+    for (const { id } of [draft, live]) {
+      const notices = await get('manager', `/admin/events/${id}/notices`)
+      expect(notices.json()).toEqual({ noticeAt: null, memberCount: 0, guests: [] })
+    }
+    expect((await post('manager', `/admin/events/${live.id}/notices/x`, { noticeAt: new Date().toISOString() })).statusCode).toBe(409)
+    expect((await get('managerB', `/admin/events/${live.id}/notices`)).statusCode).toBe(404)
+  })
+})
+
+// ─── Gửi duyệt, hoãn, lấy lại, lặp lại ──────────────────────────────────────
+
+describe('POST /admin/events/:id/request-publish', () => {
+  it('quản lý ban gửi duyệt buổi công khai: vẫn là nháp, gửi lại giữ nguyên lần đầu; công bố xong thì hết chờ', async () => {
+    const event = await createEventFixture({ departmentId: deptA, status: 'DRAFT', audience: 'PUBLIC' })
+    const first = (await post('manager', `/admin/events/${event.id}/request-publish`)).json()
+    expect(first.status).toBe('DRAFT')
+    expect(first.publishRequestedAt).toEqual(expect.any(String))
+    expect((await post('manager', `/admin/events/${event.id}/request-publish`)).json().publishRequestedAt).toBe(first.publishRequestedAt)
+    expect((await post('board', `/admin/events/${event.id}/publish`)).json().publishRequestedAt).toBeNull()
+    expect((await post('manager', `/admin/events/${event.id}/request-publish`)).statusCode).toBe(409)
+  })
+
+  it('buổi trong ban không cần gửi (409); ban khác 404', async () => {
+    const event = await createEventFixture({ departmentId: deptA, status: 'DRAFT' })
+    expect((await post('manager', `/admin/events/${event.id}/request-publish`)).statusCode).toBe(409)
+    expect((await post('managerB', `/admin/events/${event.id}/request-publish`)).statusCode).toBe(404)
+  })
+})
+
+describe('POST /admin/events/:id/postpone', () => {
+  it('hoãn: vẫn là đã công bố, giữ chỗ cũ, không nhận chỗ mới', async () => {
+    const event = await createEventFixture({ departmentId: deptA, audience: 'PUBLIC' })
+    await db.event.update({ where: { id: event.id }, data: { allowGuestRegistration: true } })
+    await createGuestRegistration(event.id, `hoan-${randomUUID().slice(0, 6)}@test.local`)
+    const response = await post('manager', `/admin/events/${event.id}/postpone`, { reason: 'Phòng trùng lịch thi' })
+    expect(response.statusCode).toBe(200)
+    expect(response.json()).toMatchObject({ status: 'PUBLISHED', postponeReason: 'Phòng trùng lịch thi', registeredCount: 1, postponedAt: expect.any(String) })
+
+    const guest = await post(null, `/public/events/${event.slug}/registrations`, { fullName: 'Khách mới', email: 'moi@test.local', studentId: 'S1234', consent: true })
+    expect(guest.statusCode).toBe(409)
+    expect(guest.json().message).toContain('tạm hoãn')
+    expect((await post('manager', `/admin/events/${event.id}/postpone`, {})).statusCode).toBe(409)
+  })
+
+  it('bản nháp 409 và không đổi; buổi đã qua 409; ban khác 404; thành viên 403', async () => {
+    const draft = await createEventFixture({ departmentId: deptA, status: 'DRAFT' })
+    expect((await post('manager', `/admin/events/${draft.id}/postpone`, {})).statusCode).toBe(409)
+    expect((await db.event.findUniqueOrThrow({ where: { id: draft.id } })).postponedAt).toBeNull()
+    const past = await createEventFixture({ departmentId: deptA, startAt: inHours(-10) })
+    expect((await post('manager', `/admin/events/${past.id}/postpone`, {})).statusCode).toBe(409)
+    expect((await post('managerB', `/admin/events/${draft.id}/postpone`, {})).statusCode).toBe(404)
+    expect((await post('member', `/admin/events/${draft.id}/postpone`, {})).statusCode).toBe(403)
+  })
+})
+
+describe('POST /admin/events/:id/restore', () => {
+  it('buổi vừa hủy về bản nháp, giữ chỗ, không gửi thêm thư nào', async () => {
+    const event = await createEventFixture({ departmentId: deptA })
+    await createGuestRegistration(event.id, `lay-lai-${randomUUID().slice(0, 6)}@test.local`)
+    expect((await post('manager', `/admin/events/${event.id}/cancel`, { reason: 'Người đứng lớp bận' })).json().cancelledAt).toEqual(expect.any(String))
+    const mails = await db.notificationDelivery.count({ where: { refId: event.id } })
+
+    const response = await post('manager', `/admin/events/${event.id}/restore`)
+    expect(response.statusCode).toBe(200)
+    expect(response.json()).toMatchObject({ status: 'DRAFT', cancelReason: null, cancelledAt: null, registeredCount: 1 })
+    // Không xếp thêm thư nào, và thư báo hủy còn chờ thì dừng.
+    expect(await db.notificationDelivery.count({ where: { refId: event.id } })).toBe(mails)
+    expect(await db.notificationDelivery.count({ where: { refId: event.id, status: { in: ['PENDING', 'RETRY'] } } })).toBe(0)
+    expect(await db.auditLog.count({ where: { targetId: event.id, action: 'event.restore', result: 'SUCCESS' } })).toBe(1)
+    expect((await post('manager', `/admin/events/${event.id}/restore`)).statusCode).toBe(409)
+  })
+
+  it('quá 30 ngày 409; buổi công khai chỉ Ban Chủ nhiệm; ban khác 404', async () => {
+    const old = await createEventFixture({ departmentId: deptA, status: 'CANCELLED' })
+    await db.event.update({ where: { id: old.id }, data: { cancelledAt: inHours(-31 * 24) } })
+    expect((await post('manager', `/admin/events/${old.id}/restore`)).statusCode).toBe(409)
+    expect((await db.event.findUniqueOrThrow({ where: { id: old.id } })).status).toBe('CANCELLED')
+
+    const open = await createEventFixture({ departmentId: deptA, status: 'CANCELLED', audience: 'PUBLIC' })
+    await db.event.update({ where: { id: open.id }, data: { cancelledAt: inHours(-29 * 24) } })
+    expect((await post('manager', `/admin/events/${open.id}/restore`)).statusCode).toBe(403)
+    expect((await post('managerB', `/admin/events/${open.id}/restore`)).statusCode).toBe(404)
+    expect((await post('board', `/admin/events/${open.id}/restore`)).statusCode).toBe(200)
+  })
+})
+
+describe('POST /admin/events/:id/repeat', () => {
+  const day = (days: number) => new Date(Date.now() + 7 * HOUR_MS + days * 24 * HOUR_MS).toISOString().slice(0, 10)
+
+  it('mỗi ngày một bản nháp cùng giờ, chép ban tổ chức; gửi lại hay gửi song song không tạo trùng ngày', async () => {
+    const event = await createEventFixture({ departmentId: deptA, audience: 'PUBLIC', capacity: 40 })
+    await db.event.update({ where: { id: event.id }, data: { partner: { name: 'Góc Sân' }, noticeAt: new Date() } })
+    await db.eventOrganizer.create({ data: { eventId: event.id, userId: users.member.id, label: 'Đứng lớp', isLead: true } })
+    const body = { dates: [day(16), day(9), day(9)], seriesName: `Chuỗi ${tag}` }
+    const responses = await Promise.all([1, 2].map(() => post('manager', `/admin/events/${event.id}/repeat`, body)))
+    const results = responses.map((response) => response.json() as { created: { id: string; startAt: string }[]; skipped: string[] })
+    eventIds.push(...results.flatMap((result) => result.created.map((item) => item.id)))
+    expect(responses.map((response) => response.statusCode)).toEqual([201, 201])
+    expect(results.map((result) => result.created.length).sort()).toEqual([0, 2])
+
+    const copies = await db.event.findMany({ where: { seriesName: body.seriesName, id: { not: event.id } }, orderBy: { startAt: 'asc' }, include: { organizers: true } })
+    expect(copies).toHaveLength(2)
+    for (const [index, copy] of copies.entries()) {
+      expect(copy).toMatchObject({ status: 'DRAFT', title: event.title, capacity: 40, noticeAt: null, partner: { name: 'Góc Sân' } })
+      expect(copy.startAt.toISOString().slice(11)).toBe(event.startAt.toISOString().slice(11))
+      expect(new Date(copy.startAt.getTime() + 7 * HOUR_MS).toISOString().slice(0, 10)).toBe(day([9, 16][index]!))
+      expect(copy.organizers).toMatchObject([{ userId: users.member.id, label: 'Đứng lớp', isLead: true }])
+    }
+    expect((await db.event.findUniqueOrThrow({ where: { id: event.id } })).seriesName).toBe(body.seriesName)
+  })
+
+  it('lặp cuộc thi thì sơ loại, giờ mở và hạn nhận dời theo cùng số ngày', async () => {
+    const event = await createEventFixture({ departmentId: deptA, startAt: inHours(120) })
+    const dates = { registrationOpensAt: inHours(24), registrationClosesAt: inHours(72), qualifierStartAt: inHours(72), qualifierEndAt: inHours(74) }
+    await db.event.update({ where: { id: event.id }, data: { eventType: 'Cuộc thi', ...dates } })
+    const response = await post('manager', `/admin/events/${event.id}/repeat`, { dates: [day(40)], seriesName: `Thi ${tag}` })
+    const [copy] = response.json().created as { id: string; startAt: string }[]
+    eventIds.push(copy!.id)
+    const by = new Date(copy!.startAt).getTime() - event.startAt.getTime()
+    const expected = Object.fromEntries(Object.entries(dates).map(([field, value]) => [field, new Date(value.getTime() + by)]))
+    expect(await db.event.findUniqueOrThrow({ where: { id: copy!.id } })).toMatchObject({ status: 'DRAFT', ...expected })
+  })
+
+  it('ngày đã qua, quá 30 ngày hoặc thiếu tên chuỗi 422; ban khác 404', async () => {
+    const event = await createEventFixture({ departmentId: deptA })
+    const url = `/admin/events/${event.id}/repeat`
+    expect((await post('manager', url, { dates: [day(-1)], seriesName: 'A' })).statusCode).toBe(422)
+    expect((await post('manager', url, { dates: Array.from({ length: 31 }, (_, index) => day(index + 1)), seriesName: 'A' })).statusCode).toBe(422)
+    expect((await post('manager', url, { dates: [day(9)], seriesName: ' ' })).statusCode).toBe(422)
+    expect((await post('managerB', url, { dates: [day(9)], seriesName: 'A' })).statusCode).toBe(404)
   })
 })

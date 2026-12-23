@@ -6,6 +6,8 @@ import { useEffect } from 'react'
 export interface SeoProps {
   /** Tiêu đề trang, tự thêm "— CLB APC" phía sau */
   title: string
+  /** `title` đã là tên đầy đủ, không nối thêm tên CLB */
+  fullTitle?: boolean
   /** Mô tả ngắn cho description và og:description */
   description?: string | null
   /** Đường dẫn trang, vd. `/news/abc` (tự ghép origin cho canonical và og:url) */
@@ -25,23 +27,42 @@ function addTag(tag: 'meta' | 'link', attrs: Record<string, string>) {
   return el
 }
 
+// Tiêu đề của mọi trang đang mở, trang mở sau nằm cuối: modal chi tiết đè lên danh sách, đóng lại thì về tên danh sách.
+const open: { title: string; description?: string }[] = []
+const descriptionTag = () => document.head.querySelector('meta[name="description"]')
+const base = typeof document === 'undefined' ? undefined : { title: document.title, description: descriptionTag()?.getAttribute('content') ?? '' }
+
+function show(entry: (typeof open)[number]) {
+  const apply = () => {
+    document.title = open.at(-1)?.title ?? base?.title ?? ''
+    // index.html luôn có sẵn <meta name="description">: sửa rồi trả lại, không tạo thẻ trùng.
+    descriptionTag()?.setAttribute('content', open.findLast((item) => item.description !== undefined)?.description ?? base?.description ?? '')
+  }
+  open.push(entry)
+  apply()
+  return () => {
+    open.splice(open.indexOf(entry), 1)
+    apply()
+  }
+}
+
+/** Chỉ đặt tên tab, cho trang không cần thẻ chia sẻ. Trang portal, quản trị đã có sẵn tên theo menu (routes.tsx). */
+export function PageTitle({ title }: { title: string }) {
+  useEffect(() => show({ title: `${title} — ${SITE_NAME}` }), [title])
+  return null
+}
+
 /**
  * Đặt thẻ <head> cho trang đang xem; rời trang thì trả <head> về như cũ để trang sau không mang thẻ của bài trước.
  *   <Seo title={item.metaTitle || item.title} description={item.metaDescription || item.summary}
  *        path={`/news/${slug}`} imageUrl={item.thumbnailUrl} />
  */
-export function Seo({ title, description, path, imageUrl, robots }: SeoProps) {
+export function Seo({ title, fullTitle: whole = false, description, path, imageUrl, robots }: SeoProps) {
   useEffect(() => {
-    const fullTitle = `${title} — ${SITE_NAME}`
+    const fullTitle = whole ? title : `${title} — ${SITE_NAME}`
     const url = new URL(path, window.location.origin).href
     const desc = description ?? ''
-    // index.html luôn có sẵn <title> và <meta name="description">: sửa rồi trả lại, không tạo thẻ trùng.
-    const descTag = document.head.querySelector('meta[name="description"]')
-    const prevTitle = document.title
-    const prevDesc = descTag?.getAttribute('content')
-
-    document.title = fullTitle
-    descTag?.setAttribute('content', desc)
+    const hide = show({ title: fullTitle, description: desc })
     const added = [
       addTag('link', { rel: 'canonical', href: url }),
       addTag('meta', { property: 'og:title', content: fullTitle }),
@@ -54,11 +75,10 @@ export function Seo({ title, description, path, imageUrl, robots }: SeoProps) {
     ]
 
     return () => {
-      document.title = prevTitle
-      if (prevDesc != null) descTag?.setAttribute('content', prevDesc)
+      hide()
       for (const el of added) el.remove()
     }
-  }, [title, description, path, imageUrl, robots])
+  }, [title, whole, description, path, imageUrl, robots])
 
   return null
 }

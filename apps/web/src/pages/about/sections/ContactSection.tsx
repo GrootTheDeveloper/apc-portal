@@ -1,72 +1,60 @@
+import { Icon } from '../../../components/Icon'
+import { useSiteText } from '../../../hooks/useSite'
+import { safeHttpUrl } from '../../../lib/content'
 import type { AboutData } from '../types'
-import { Eyebrow } from '../../../components/Eyebrow'
 
-export function ContactSection({ data }: { data: AboutData }) {
+/** "https://www.facebook.com/apc.umt/" → "facebook.com/apc.umt" */
+const shortUrl = (url: string) => url.replace(/^https?:\/\/(www\.)?/i, '').replace(/\/$/, '')
+
+export function ContactSection({ data }: { data: Partial<AboutData> }) {
+  const t = useSiteText('about')
+  const { contactEmail, office } = data
+  const fanpage = safeHttpUrl(data.fanpage)
+  const rows = [
+    ...(fanpage ? [{ icon: 'chat', title: 'Fanpage APC', text: shortUrl(fanpage), href: fanpage }] : []),
+    ...(contactEmail ? [{ icon: 'mail', title: 'Email CLB', text: contactEmail, href: `mailto:${contactEmail}` }] : []),
+    ...(office
+      ? [
+          {
+            icon: 'location_on',
+            title: office.name,
+            text: office.address,
+            href: `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(office.address || office.name)}`,
+          },
+        ]
+      : []),
+  ]
   return (
-    <section className="px-4 py-[clamp(56px,10vh,120px)] md:px-8">
-      <div className="mx-auto grid w-full max-w-container-max gap-14 lg:grid-cols-2 lg:gap-16">
-        <div className="min-w-0">
-          <Eyebrow data-rv className="text-apc-red">
-            liên hệ
-          </Eyebrow>
-          <h2 data-rv className="mt-3 font-display text-[clamp(36px,4.4vw,64px)] font-extrabold leading-[0.95] tracking-[-0.03em]">
-            Nhắn cho APC
+    <section className="px-4 pb-6 pt-10 md:px-8 lg:pb-10 lg:pt-[72px]">
+      <div className="mx-auto w-full max-w-container-max">
+        <div className="max-w-[560px]">
+          <h2 data-rv className="font-display text-[31px] font-extrabold leading-[1.05] tracking-[-0.02em] [text-wrap:balance] lg:text-[44px]">
+            {t('contact.title')} <span className="text-apc-red">{t('contact.mark')}</span>
           </h2>
-          <dl className="mt-8 border-t-2 border-ink">
-            <div className="border-b-2 border-ink py-5">
-              <dt className="font-code text-[13px] font-bold text-muted">email</dt>
-              <dd className="mt-1">
-                <a
-                  className="break-all font-display text-[clamp(24px,2.6vw,36px)] font-bold text-apc-red underline decoration-2 underline-offset-4 hover:text-apc-red-deep"
-                  href={`mailto:${data.contactEmail}`}
-                >
-                  {data.contactEmail}
-                </a>
-              </dd>
-            </div>
-            <div className="border-b-2 border-ink py-5">
-              <dt className="font-code text-[13px] font-bold text-muted">fanpage</dt>
-              <dd className="mt-1">
-                <ExternalLink href={data.fanpage} label={data.fanpage} className="break-all text-[18px] font-bold text-apc-blue underline decoration-2 underline-offset-4" />
-              </dd>
-            </div>
-          </dl>
-        </div>
-        <div className="min-w-0">
-          <Eyebrow data-rv className="text-apc-blue">
-            liên kết chính thức
-          </Eyebrow>
-          <h2 data-rv className="mt-3 font-display text-[clamp(36px,4.4vw,64px)] font-extrabold leading-[0.95] tracking-[-0.03em]">
-            Kênh và hệ thống
-          </h2>
-          <ul className="mt-8 border-t-2 border-ink">
-            {data.officialLinks.map((link) => (
-              <li key={link.url} className="border-b-2 border-ink">
-                <ExternalLink
-                  href={link.url}
-                  label={link.label}
-                  className="flex min-h-16 w-full justify-between py-4 font-display text-[22px] font-bold hover:text-apc-red"
-                />
-              </li>
-            ))}
+          <ul className="mt-[18px] grid gap-2.5">
+            {rows.map((row) => {
+              const external = row.href.startsWith('http')
+              return (
+                <li key={row.icon} data-rv>
+                  <a
+                    href={row.href}
+                    {...(external ? { target: '_blank', rel: 'noopener noreferrer' } : {})}
+                    className="group flex items-center gap-3.5 rounded-[20px] bg-soft px-4 py-3 transition-colors hover:bg-apc-blue-pale lg:px-5 lg:py-[15px]"
+                  >
+                    <Icon name={row.icon} className="text-[28px] text-apc-blue" />
+                    <span className="min-w-0 flex-1">
+                      <b className="block font-display text-[19px] font-bold leading-[1.12] lg:text-[20px]">{row.title}</b>
+                      <span className="text-[15px] [overflow-wrap:anywhere] lg:text-[16px]">{row.text}</span>
+                      {external && <span className="sr-only"> (mở tab mới)</span>}
+                    </span>
+                    <Icon name="arrow_forward" className="text-[22px] text-muted transition-[translate] group-hover:translate-x-1" />
+                  </a>
+                </li>
+              )
+            })}
           </ul>
         </div>
       </div>
     </section>
-  )
-}
-
-function ExternalLink({ href, label, className }: { href: string; label: string; className?: string }) {
-  return (
-    <a
-      className={`inline-flex items-center gap-2 transition-colors ${className ?? ''}`}
-      href={href}
-      target="_blank"
-      rel="noopener noreferrer"
-    >
-      {label}
-      <span aria-hidden="true">↗</span>
-      <span className="sr-only"> (mở tab mới)</span>
-    </a>
   )
 }

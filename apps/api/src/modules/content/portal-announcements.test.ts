@@ -88,7 +88,7 @@ async function seedPost(opts: {
       slug: `ann-${suffix}-${tag}`,
       summary: 'Tóm tắt thông báo',
       content: 'Nội dung thông báo.',
-      category: 'Thông báo',
+      category: 'Tin CLB',
       status: opts.status,
       scope: 'INTERNAL',
       audience: opts.audience ?? 'ALL',
@@ -256,6 +256,16 @@ describe('GET /portal/announcements/:id', () => {
     expect(res.json()).toHaveProperty('content')
     expect(res.json()).not.toHaveProperty('audience')
     expect(res.json()).not.toHaveProperty('authorId')
+  })
+
+  it('cựu thành viên không đọc được thông báo nội bộ → 403', async () => {
+    await db.user.update({ where: { id: users.memberB.id }, data: { memberStatus: 'ALUMNI' } })
+    try {
+      expect((await req('GET', '/portal/announcements', 'memberB')).statusCode).toBe(403)
+      expect((await req('GET', `/portal/announcements/${postAllId}`, 'memberB')).statusCode).toBe(403)
+    } finally {
+      await db.user.update({ where: { id: users.memberB.id }, data: { memberStatus: 'ACTIVE' } })
+    }
   })
 
   it('member.a mở thông báo DRAFT → 404', async () => {

@@ -1,6 +1,6 @@
 # Chạy thử retention (dry-run)
 
-Đếm bản ghi đã hết hạn lưu giữ theo từng nhóm ([PRD](../01-prd.md) §10.5), **không sửa hay xóa dữ liệu nghiệp vụ**; mỗi lần chạy chỉ ghi thêm một dòng nhật ký `retention.dry_run`. Phần thực thi xóa/ẩn danh thuộc giai đoạn sau phát hành (PRD §13.1). Code: `apps/api/src/modules/retention/service.ts`.
+Đếm bản ghi đã hết hạn lưu giữ theo từng nhóm ([PRD](../01-prd.md) §10.5), **không sửa hay xóa dữ liệu nghiệp vụ**; mỗi lần chạy chỉ ghi thêm một dòng nhật ký `retention.dry_run`. Riêng đơn ứng tuyển, lời mời nộp đơn và danh sách nhắc được tác vụ `retention` xử lý thật mỗi đêm (mục cuối trang); các nhóm còn lại thuộc giai đoạn sau phát hành (PRD §13.1). Code: `apps/api/src/modules/retention/service.ts`.
 
 > Repository công khai: file này chỉ ghi số lượng. Không ghi tên, email, mã hồ sơ hay địa chỉ máy chủ.
 
@@ -14,13 +14,28 @@ Sau khi chạy, kiểm tra nhật ký có dòng `retention.dry_run` với `actor
 
 | Nhóm in ra | Khóa trong `metadata` | Hết hạn khi |
 | --- | --- | --- |
-| Hồ sơ không trúng tuyển hoặc đã rút | `unsuccessfulApplications` | 12 tháng sau khi đợt tuyển đóng |
+| Hồ sơ dự bị, không trúng tuyển hoặc đã rút | `unsuccessfulApplications` | 12 tháng sau khi đợt tuyển đóng |
+| Lời mời nộp đơn chưa dùng | `unusedInvites` | Khi lời mời hết hạn |
 | Câu trả lời của hồ sơ được chấp nhận | `acceptedApplications` | 12 tháng sau khi đợt tuyển đóng |
 | Đăng ký sự kiện của khách | `guestRegistrations` | 12 tháng sau khi sự kiện kết thúc |
-| Liên hệ của tài khoản ngừng hoạt động | `inactiveAccounts` | 12 tháng sau khi ngừng hoạt động |
+| Liên hệ của tài khoản ngừng hoạt động còn email liên hệ hoặc số Zalo | `inactiveAccounts` | 12 tháng sau khi ngừng hoạt động |
 | Bản ghi gửi email | `emailDeliveries` | 90 ngày sau khi tạo |
 
-Hồ sơ còn ở trạng thái Mới, Đang xét hoặc Phỏng vấn khi đợt đã đóng quá 12 tháng không thuộc nhóm nào nên không được đếm.
+Hồ sơ còn ở trạng thái Mới, Đang xét hoặc Phỏng vấn khi đợt đã đóng quá 12 tháng không thuộc nhóm nào nên không được đếm. Dòng đã ẩn danh, khách và người cũ đã đồng ý cho giữ liên hệ (`CONTACT_KEEP`) cũng không được đếm.
+
+## Tác vụ mỗi đêm `retention`
+
+Tác vụ `retention` trong process API kiểm tra mỗi giờ và làm việc một lần mỗi ngày, ở lượt đầu tiên sau 0 giờ Việt Nam (RP-20). Tất cả nằm trong một transaction, chạy lại không đổi gì thêm, xong thì ghi một dòng nhật ký `retention.run` với `actorType = SERVICE`, chỉ có số lượng:
+
+| Khóa trong `metadata` | Việc đã làm |
+| --- | --- |
+| `applications` | Đơn đã có kết quả của đợt đóng quá 12 tháng: xóa email, số Zalo, câu trả lời, ghi chú, phiếu phỏng vấn, thư đi kèm và thu hồi đồng ý. Đơn đã thành tài khoản giữ lại họ tên và MSSV vì hồ sơ thành viên cũng có |
+| `invites` | Lời mời nộp đơn hết hạn mà chưa dùng: xóa tên và số Zalo |
+| `reminders` | Tên trong danh sách nhắc đã được nhắn từ hôm trước: xóa hẳn (REC-20) |
+
+Email liên hệ và số Zalo của người đã rời CLB hoặc ra trường quá 12 tháng, không đồng ý cho giữ, do tác vụ `member-status` xóa mỗi giờ. Tác vụ này cũng ghi `retention.run` khi có người bị xóa, với `serviceName = member-status` và số người ở `formerMemberContacts`.
+
+Không thấy dòng `retention.run` có `serviceName = retention` của hôm nay thì xem log API có lỗi của tác vụ `retention` không. Lượt lỗi không đổi dữ liệu, giờ sau tác vụ tự thử lại.
 
 ## Kết quả trên staging
 

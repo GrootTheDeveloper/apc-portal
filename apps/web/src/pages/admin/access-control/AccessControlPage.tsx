@@ -1,141 +1,181 @@
 import { useState } from 'react'
-import { Link } from 'react-router-dom'
+import { Link, useSearchParams } from 'react-router-dom'
 
-import { AdminPanel } from '../../../components/AdminPanel'
 import { AsyncState } from '../../../components/AsyncState'
 import { Button } from '../../../components/Button'
-import { ConfirmDialog, type ConfirmValues } from '../../../components/ConfirmDialog'
+import { Icon } from '../../../components/Icon'
+import { PersonAvatar } from '../../../components/PersonAvatar'
 import { useApi } from '../../../hooks/useApi'
 import { useAuth } from '../../../hooks/useAuth'
-import { api } from '../../../lib/api'
 import { hasRole } from '../../../lib/auth'
-import { formatDate, formatDateTime } from '../../../lib/format'
-import { ROLE_LABEL, type RoleDecision } from '../accounts/accountTypes'
-import { TwoFactorResetQueue } from './TwoFactorResetQueue'
+import { bareDepartment, expiryNote, type ManagedRole, type RoleDecision, type RoleHolder, type RoleHolders, SEAT_SHORT, shortName } from '../accounts/accountTypes'
+import { GrantDialog } from './GrantDialog'
+import { PendingStrip, ReviewDialog } from './PendingRequests'
+import { PermissionTable } from './PermissionTable'
+import { fromDecision, fromReset, type TwoFactorReset } from './requests'
 
-type Decisions = { pending: RoleDecision[]; recent: RoleDecision[] }
+const CARDS: { role: ManagedRole; label: string; icon: string; tone: string; note: string }[] = [
+  {
+    role: 'BOARD',
+    label: 'Ban Chủ nhiệm',
+    icon: 'workspace_premium',
+    tone: 'bg-apc-blue-pale text-apc-blue',
+    note: 'Các bạn trong Ban Chủ nhiệm có thể xem và sửa mọi mục, xét đơn tuyển và giao vai cho người khác.',
+  },
+  {
+    role: 'DEPARTMENT_MANAGER',
+    label: 'Trưởng ban',
+    icon: 'diversity_3',
+    tone: 'bg-apc-blue-pale text-apc-blue',
+    note: 'Các Trưởng ban quản lý thành viên, bài viết, sự kiện và tài liệu trong ban mình. Riêng Trưởng ban Truyền thông có thêm quyền chỉnh sửa website.',
+  },
+  {
+    role: 'TECH_ADMIN',
+    label: 'Giữ quyền kỹ thuật',
+    icon: 'build',
+    tone: 'bg-apc-gold-pale text-[#6b4700]',
+    note: 'Các bạn giữ vai này có thể xem tình trạng máy chủ, bản sao lưu và nhật ký, nhưng không xem được đơn tuyển.',
+  },
+]
 
-const STATUS = { PENDING: 'Đang chờ', EXECUTED: 'Đã thực hiện', CANCELLED: 'Đã hủy' } as const
+/** Hạn của một vai: mọi người cùng hạn thì ghi một lần, không thì ghi người hết hạn sớm nhất. */
+function cardExpiry(holders: readonly RoleHolder[]) {
+  const [first] = holders.toSorted((a, b) => (a.expiresAt ?? '9').localeCompare(b.expiresAt ?? '9'))
+  if (!first) return null
+  const same = holders.every((holder) => holder.expiresAt?.slice(0, 10) === first.expiresAt?.slice(0, 10))
+  return { text: `${same ? '' : `${shortName(first.fullName)}: `}${expiryNote(first)}`, urgent: first.warning !== null }
+}
 
-const describe = (decision: RoleDecision) =>
-  `${decision.action === 'GRANT' ? 'Gán' : 'Thu hồi'} ${ROLE_LABEL[decision.role]} cho ${decision.user?.fullName ?? '—'} (${decision.user?.username ?? ''})`
+function HolderChip({ holder }: { holder: RoleHolder }) {
+  const note = [
+    holder.position ? SEAT_SHORT[holder.position] : holder.department && bareDepartment(holder.department.name),
+    holder.status === 'PENDING' && 'chờ bật 2 bước',
+    holder.accountStatus === 'LOCKED' && 'đang khóa',
+    holder.warning === 'overdue' && 'quá hạn',
+    holder.warning === 'soon' && 'sắp hết hạn',
+  ].filter(Boolean)
+  return (
+    <Link
+      to={`/admin/access-control/${holder.userId}`}
+      className={`inline-flex min-h-11 max-w-full items-center gap-2 rounded-full py-1 pl-1.5 pr-3.5 font-bold hover:bg-apc-blue-pale ${holder.warning ? 'bg-apc-red-pale text-apc-red-deep' : 'bg-soft'}`}
+    >
+      <PersonAvatar name={holder.fullName} src={holder.avatarUrl} size={30} />
+      <span className="min-w-0">
+        {shortName(holder.fullName)}
+        {note.length > 0 && <span className={`ml-2 text-[14px] font-semibold ${holder.warning ? '' : 'text-muted'}`}>{note.join(', ')}</span>}
+      </span>
+    </Link>
+  )
+}
 
 /**
- * PAGE-MGT-MEM-07 — hàng đợi quyết định gán/thu hồi TECH_ADMIN (DUAL, Vai trò & quyền §8.6).
- * BOARD theo dõi và hủy; một TECH_ADMIN khác đang hoạt động bấm thực hiện.
+ * PAGE-MGT-MEM-07: ai đang giữ vai nào, việc nào chờ người thứ hai duyệt, và bảng "Ai làm được gì".
+ * `?review=<id>` mở thẳng yêu cầu cần duyệt, `?grant=<vai>&at=<ban hoặc ghế>` mở hộp Giao vai.
  */
 export function AccessControlPage() {
   const { user } = useAuth()
   const board = hasRole(user, 'BOARD')
   const tech = hasRole(user, 'TECH_ADMIN')
-  const decisions = useApi<Decisions>('/admin/access-control')
-  const [action, setAction] = useState<{ kind: 'execute' | 'cancel'; decision: RoleDecision } | null>(null)
-  const [done, setDone] = useState<string | null>(null)
+  const viewerId = user?.id ?? ''
+  const [searchParams, setSearchParams] = useSearchParams()
+  const roles = useApi<RoleHolders>('/admin/access-control/roles')
+  const decisions = useApi<{ pending: RoleDecision[] }>('/admin/access-control')
+  const resets = useApi<{ items: TwoFactorReset[] }>('/admin/access-control/two-factor-resets')
+  const [showTable, setShowTable] = useState(false)
 
-  async function confirm(values: ConfirmValues) {
-    if (!action) return
-    const url = `/admin/access-control/${action.decision.id}/${action.kind}`
-    await api(url, { body: action.kind === 'cancel' ? { reason: values.reason } : {} })
-    setDone(action.kind === 'execute' ? 'Đã thực hiện quyết định.' : 'Đã hủy quyết định.')
-    setAction(null)
+  const holders = roles.data?.holders ?? []
+  const techCount = holders.filter((holder) => holder.role === 'TECH_ADMIN' && holder.status === 'ACTIVE' && holder.accountStatus === 'ACTIVE').length
+  const requests = [...(decisions.data?.pending ?? []).map((decision) => fromDecision(decision, techCount)), ...(resets.data?.items ?? []).map(fromReset)]
+  const review = tech ? requests.find((request) => request.id === searchParams.get('review') && request.from.id !== viewerId && request.about.id !== viewerId) : undefined
+  const granting = board ? CARDS.find((card) => card.role === searchParams.get('grant')) : undefined
+
+  const reload = () => {
+    roles.reload()
     decisions.reload()
+    resets.reload()
   }
+  const closeDialog = () => setSearchParams({}, { replace: true })
 
   return (
     <main>
       <h1 className="sr-only">Phân quyền</h1>
-      <p className="admin-note">Cần hai người: Ban Chủ nhiệm ghi quyết định tại <Link className="underline" to="/admin/accounts">Tài khoản</Link>, một quản trị viên kỹ thuật khác thực hiện.</p>
+      <AsyncState loading={roles.loading || decisions.loading || resets.loading} error={roles.error ?? decisions.error ?? resets.error} empty={false} onRetry={reload}>
+        <div className="mb-3.5 flex justify-end">
+          <Button variant="outline" aria-expanded={showTable} onClick={() => setShowTable(!showTable)}>
+            <Icon name={showTable ? 'expand_less' : 'expand_more'} className="text-[20px]" />
+            {showTable ? 'Ẩn bảng quyền' : 'Xem bảng quyền'}
+          </Button>
+        </div>
 
-      {done && (
-        <p role="status" className="admin-note">
-          {done}
-        </p>
-      )}
+        {searchParams.get('review') && tech && !review && <p className="admin-note">Yêu cầu này đã được duyệt hoặc đã rút lại rồi, bạn không cần làm gì thêm.</p>}
+        {requests.map((request) => (
+          <PendingStrip
+            key={request.id}
+            request={request}
+            holders={holders}
+            viewerId={viewerId}
+            canCancel={board}
+            canApprove={tech}
+            onReview={() => setSearchParams({ review: request.id }, { replace: true })}
+            onChanged={reload}
+          />
+        ))}
 
-      <AsyncState
-        loading={decisions.loading}
-        error={decisions.error}
-        empty={false}
-        onRetry={decisions.reload}
-      >
-        <AdminPanel>
-          <h2 id="pending" className="admin-h2">Đang chờ thực hiện</h2>
-          {decisions.data?.pending.length === 0 ? (
-            <p className="admin-body text-muted">Không có quyết định nào đang chờ.</p>
-          ) : (
-            <div className="admin-scroll"><table className="admin-table"><thead><tr><th>Yêu cầu</th><th>Thao tác / trạng thái</th></tr></thead><tbody>
-              {decisions.data?.pending.map((decision) => {
-                const own = decision.user?.id === user?.id
-                // Quyết định gán đã quá ngày hết hạn của vai trò: API trả 409, nên không cho bấm Thực hiện.
-                const expired = decision.action === 'GRANT' && !!decision.expiresAt && new Date(decision.expiresAt) <= new Date()
-                return (
-                  <tr key={decision.id}><td>
-                    <span className="min-w-0">
-                      <span className="block font-bold">{describe(decision)}</span>
-                      <span className="block text-[14px] text-muted">
-                        {decision.decidedBy?.fullName} quyết định lúc {formatDateTime(decision.createdAt)}
-                        {decision.expiresAt ? ` · hết hạn ${formatDate(decision.expiresAt)}` : ''} · {decision.reason}
-                      </span>
-                    </span>
-                    </td><td><span className="flex flex-wrap gap-2">
-                      {tech && !own && !expired && <Button onClick={() => setAction({ kind: 'execute', decision })}>Thực hiện</Button>}
-                      {expired && <span className="text-[14px] font-bold text-apc-red">Đã quá ngày hết hạn: Ban Chủ nhiệm cần hủy và ghi quyết định mới.</span>}
-                      {tech && own && <span className="text-[14px] text-muted">Quyết định về chính bạn: cần người khác thực hiện.</span>}
-                      {board && (
-                        <Button variant="outline" onClick={() => setAction({ kind: 'cancel', decision })}>
-                          Hủy quyết định
-                        </Button>
-                      )}
-                    </span>
-                  </td></tr>
-                )
-              })}
-            </tbody></table></div>
+        <ul className="overflow-hidden rounded-[14px] border border-[#d5dde8]">
+          {CARDS.filter((card) => board || card.role === 'TECH_ADMIN').map((card) => {
+            const people = holders.filter((holder) => holder.role === card.role)
+            const expiry = cardExpiry(people)
+            return (
+              <li key={card.role} className="role-card">
+                <span className={`role-icon ${card.tone}`}>
+                  <Icon name={card.icon} className="text-[28px]" />
+                </span>
+                <h2 className="admin-title">{card.label}</h2>
+                <div className="role-side">
+                  {expiry && <span className={`text-[14.5px] ${expiry.urgent ? 'font-extrabold text-apc-red-deep' : 'text-muted'}`}>{expiry.text}</span>}
+                  {board && (
+                    <Button variant="outline" onClick={() => setSearchParams({ grant: card.role }, { replace: true })}>
+                      <Icon name="person_add" className="text-[20px]" />
+                      Giao vai<span className="sr-only"> {card.label}</span>
+                    </Button>
+                  )}
+                </div>
+                <div className="role-main">
+                  <p>{card.note}</p>
+                  <div className="mt-2.5 flex flex-wrap gap-2">
+                    {people.map((holder) => (
+                      <HolderChip key={holder.roleId} holder={holder} />
+                    ))}
+                    {people.length === 0 && <span className="text-muted">Chưa có ai giữ vai này.</span>}
+                  </div>
+                </div>
+              </li>
+            )
+          })}
+          {board && (
+            <li className="role-card">
+              <span className="role-icon bg-apc-blue-pale text-apc-blue">
+                <Icon name="person" className="text-[28px]" />
+              </span>
+              <h2 className="admin-title">Thành viên</h2>
+              <p className="role-side text-[14.5px] text-muted">Không có hạn, tự động có khi vào CLB</p>
+              <div className="role-main">
+                <p>Mọi thành viên đều có thể xem Lịch, giữ chỗ, đọc tài liệu và chỉnh sửa hồ sơ của mình.</p>
+                <p className="mt-2.5 inline-flex min-h-10 items-center rounded-full bg-soft px-3.5 font-bold">
+                  Cả CLB<span className="ml-2 text-[14px] font-semibold text-muted">Cả {roles.data?.memberCount} bạn đều có</span>
+                </p>
+              </div>
+            </li>
           )}
-        </AdminPanel>
+        </ul>
 
-        <TwoFactorResetQueue />
+        {showTable && <PermissionTable holders={holders} memberCount={roles.data?.memberCount ?? 0} />}
 
-        <AdminPanel>
-          <h2 id="recent" className="admin-h2">Đã xử lý gần đây</h2>
-          {decisions.data?.recent.length === 0 ? (
-            <p className="admin-body text-muted">Chưa có.</p>
-          ) : (
-            <div className="admin-scroll"><table className="admin-table"><thead><tr><th>Yêu cầu</th><th>Thao tác / trạng thái</th></tr></thead><tbody>
-              {decisions.data?.recent.map((decision) => (
-                <tr key={decision.id}><td>
-                  <span className="font-bold">{describe(decision)}</span>
-                  </td><td><span className="block text-muted">
-                    {STATUS[decision.status]} · quyết định: {decision.decidedBy?.fullName}
-                    {decision.executedBy ? ` · thực hiện: ${decision.executedBy.fullName}` : ''}
-                    {decision.executedAt ? ` lúc ${formatDateTime(decision.executedAt)}` : ''}
-                  </span>
-                </td></tr>
-              ))}
-            </tbody></table></div>
-          )}
-        </AdminPanel>
+        {granting && roles.data && (
+          <GrantDialog key={granting.role} role={granting.role} place={searchParams.get('at')} data={roles.data} viewerId={viewerId} onClose={closeDialog} onChanged={reload} />
+        )}
+        {review && <ReviewDialog request={review} onClose={closeDialog} onChanged={reload} />}
       </AsyncState>
-
-
-      <ConfirmDialog
-        open={!!action}
-        title={action?.kind === 'execute' ? 'Thực hiện quyết định?' : 'Hủy quyết định?'}
-        description={
-          <>
-            <strong className="text-ink">{action ? describe(action.decision) : ''}</strong>
-            <br />
-            {action?.kind === 'execute'
-              ? 'Vai trò có hiệu lực (hoặc bị thu hồi) ngay; người nhận bị đăng xuất. Nhật ký ghi cả người quyết định và bạn.'
-              : 'Quyết định không còn hiệu lực; muốn làm lại phải ghi quyết định mới.'}
-          </>
-        }
-        confirmLabel={action?.kind === 'execute' ? 'Thực hiện' : 'Hủy quyết định'}
-        danger={action?.kind === 'execute'}
-        reason={action?.kind === 'execute' ? 'none' : 'required'}
-        onConfirm={confirm}
-        onClose={() => setAction(null)}
-      />
     </main>
   )
 }

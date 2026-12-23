@@ -15,17 +15,17 @@ type RoleItem = {
 }
 
 const ROLE_NAMES: Record<string, string> = {
-  MEMBER: 'Thành viên CLB',
-  DEPARTMENT_MANAGER: 'Quản lý Ban chuyên môn',
+  MEMBER: 'Thành viên',
+  DEPARTMENT_MANAGER: 'Trưởng ban',
   BOARD: 'Ban Chủ nhiệm',
-  TECH_ADMIN: 'Quản trị viên kỹ thuật',
+  TECH_ADMIN: 'Giữ quyền kỹ thuật',
 }
 
 const ROLE_DESCRIPTIONS: Record<string, string> = {
-  MEMBER: 'Vai trò nền tảng của mọi tài khoản. Có quyền xem thông tin cá nhân và tài nguyên nội bộ được phân quyền.',
-  DEPARTMENT_MANAGER: 'Quản lý thành viên, tài liệu và hoạt động trong phạm vi ban chuyên môn được chỉ định.',
-  BOARD: 'Toàn quyền quản trị nghiệp vụ câu lạc bộ trong nhiệm kỳ.',
-  TECH_ADMIN: 'Vận hành kỹ thuật hệ thống, cấu hình và giám sát hạ tầng.',
+  MEMBER: 'Ai trong CLB cũng có vai này: xem Bảng tin, sự kiện, danh bạ, tài liệu và sửa hồ sơ của mình.',
+  DEPARTMENT_MANAGER: 'Lo thành viên, bài viết, sự kiện và tài liệu của ban mình.',
+  BOARD: 'Lo mọi việc của CLB trong nhiệm kỳ.',
+  TECH_ADMIN: 'Lo phần kỹ thuật của trang web và tài khoản.',
 }
 
 const STATUS_BADGES: Record<string, { label: string; className: string }> = {
@@ -56,13 +56,13 @@ export function MyRolesPage() {
 
   return (
     <main>
-      <h1 className="portal-title">Vai trò và phạm vi của tôi</h1>
+      <h1 className="portal-title">Vai trò của tôi</h1>
       <AdminPanel>
         <AsyncState
           loading={loading}
           error={error}
           empty={!roles || roles.length === 0}
-          emptyText="Không tìm thấy thông tin vai trò."
+          emptyText="Tụi mình chưa thấy vai trò nào của bạn"
           onRetry={reload}
         >
           <div className="admin-scroll">
@@ -85,11 +85,11 @@ export function MyRolesPage() {
                       <td>
                         <div className="flex flex-wrap items-center gap-2 font-bold">
                           {ROLE_NAMES[role.role] ?? role.role}
-                          {role.isBaseRole && <span className="admin-badge">Vai trò nền</span>}
+                          {role.isBaseRole && <span className="admin-badge">Ai cũng có</span>}
                         </div>
-                        <div className="text-[13px] text-muted">{ROLE_DESCRIPTIONS[role.role] ?? 'Vai trò trong tổ chức APC.'}</div>
+                        <div className="text-[13px] text-muted">{ROLE_DESCRIPTIONS[role.role]}</div>
                       </td>
-                      <td>{role.department ? `${role.department.name} (${role.department.code})` : '—'}</td>
+                      <td>{role.department?.name ?? 'Cả CLB'}</td>
                       <td>
                         <span className={`admin-badge ${statusBadge.className}`}>{statusBadge.label}</span>
                       </td>

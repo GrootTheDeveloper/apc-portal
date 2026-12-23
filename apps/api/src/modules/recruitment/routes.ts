@@ -8,6 +8,11 @@ import {
   createLookupAttemptLimiter,
   createSourceIpLimiter,
 } from '../../lib/rateLimit.js'
+import { interviewRoutes } from './interviews.routes.js'
+import { resultRoutes } from './results.routes.js'
+import { commitImport, importState, markImportCleaned, validateImport } from './import.service.js'
+import { cancelInvite, createInvite, listInvites, openInvite } from './invites.service.js'
+import { cancelReminder, createReminder, listReminders, markReminded } from './reminders.service.js'
 import {
   changeApplicationStatus,
   changeRecruitmentRoundStatus,
@@ -20,13 +25,14 @@ import {
   listAdminApplications,
   listAdminRecruitmentRounds,
   listPublicRecruitmentRounds,
-  lookupApplication,
+  replyToOffer,
+  previewRecruitmentRound,
   submitApplication,
-  suggestApplicationUsername,
   updateApplicationReview,
   updateRecruitmentRound,
   withdrawApplication,
 } from './service.js'
+import { publishQuestions, saveQuestionsDraft } from './questions.service.js'
 
 export function recruitmentRoutes(config: AppConfig, deps?: { storage?: FileStorage }) {
   const storage = deps?.storage ?? createS3Storage(config)
@@ -36,6 +42,9 @@ export function recruitmentRoutes(config: AppConfig, deps?: { storage?: FileStor
      * Một IP xoay nhiều email vẫn chỉ gửi được tối đa 30 lượt/15 phút trên toàn bộ route công khai (E3, R3, R4).
      */
     const limitPerSourceIp = createSourceIpLimiter(app, { prefix: 'recruitment-public' })
+
+    // Nộp đơn và ghi tên chờ nhắc đếm riêng, để người xem lại đơn không bị vạ lây khi cả phòng cùng nộp.
+    const limitForms = createSourceIpLimiter(app, { prefix: 'recruitment-apply', max: config.APPLY_MAX_PER_IP })
 
     /**
      * Chặn dò mã của ứng viên (SEC-05, cùng quy tắc E3): CHỈ lượt SAI (404 — sai email hoặc sai mã) mới tính
@@ -62,13 +71,13 @@ export function recruitmentRoutes(config: AppConfig, deps?: { storage?: FileStor
     app.post(
       '/public/recruitment-rounds/:slug/applications',
       {
-        preHandler: limitPerSourceIp, // Lớp 2: chặn IP xoay email (> 30 lần/15p)
+        preHandler: limitForms, // Lớp 2: chặn IP xoay email
         config: {
           rateLimit: {
             max: 10, // Lớp 1: mỗi cặp (IP, email) tối đa 10 lần/15p
             timeWindow: '15 minutes',
             hook: 'preHandler',
-            keyGenerator: createBodyEmailRateLimitKey('recruitment-apply'),
+            keyGenerator: createBodyEmailRateLimitKey('recruitment-apply', 'applicantEmail'),
           },
         },
       },
@@ -79,7 +88,7 @@ export function recruitmentRoutes(config: AppConfig, deps?: { storage?: FileStor
         const rawKey = request.headers['idempotency-key']
         const idempotencyKey =
           typeof rawKey === 'string' && rawKey.trim() !== ''
-            ? z.string().trim().uuid('Header Idempotency-Key phải có định dạng UUID hợp lệ.').parse(rawKey)
+            ? z.string().trim().uuid('Lần gửi này gặp trục trặc nhỏ. Bạn tải lại trang rồi thử lại nhé.').parse(rawKey)
             : undefined
 
         const user = request.user
@@ -88,12 +97,12 @@ export function recruitmentRoutes(config: AppConfig, deps?: { storage?: FileStor
       },
     )
 
-    // Tra cứu hồ sơ (R4, FLOW-05, SEC-05)
-    app.post(
-      '/public/applications/lookup',
-      { preHandler: [limitPerSourceIp, lookupAttempts.limit] },
-      lookupAttempts.wrap(async (request) => lookupApplication(request.body)),
-    )
+    // Nhắc khi mở đợt: ghi tên, và tự xóa tên bằng mã đã nhận (REC-20)
+    app.post('/public/recruitment-reminders', { preHandler: limitForms }, async (request, reply) => reply.code(201).send(await createReminder(request.body)))
+    app.post('/public/recruitment-reminders/cancel', { preHandler: limitForms }, async (request) => cancelReminder(request.body))
+
+    // Mở link mời: mã nằm sau dấu # của link nên không vào log, web gửi lên bằng body (REC-22, OPS-11)
+    app.post('/public/recruitment-invites/lookup', { preHandler: limitPerSourceIp }, async (request) => openInvite(request.body))
 
     // Rút hồ sơ ứng tuyển (R4, FLOW-05, SEC-05)
     app.post(
@@ -101,6 +110,14 @@ export function recruitmentRoutes(config: AppConfig, deps?: { storage?: FileStor
       { preHandler: [limitPerSourceIp, lookupAttempts.limit] },
       lookupAttempts.wrap(async (request) => withdrawApplication(request, request.body)),
     )
+
+    // Bạn được nhận trả lời có vào CLB hay không (REC-18)
+    app.post(
+      '/public/applications/reply',
+      { preHandler: [limitPerSourceIp, lookupAttempts.limit] },
+      lookupAttempts.wrap(async (request) => replyToOffer(request, request.body)),
+    )
+
   // ─── ADMIN ROUTES ─────────────────────────────────────────────────────────
 
   // Danh sách đợt tuyển: BOARD hoặc DEPARTMENT_MANAGER
@@ -112,6 +129,11 @@ export function recruitmentRoutes(config: AppConfig, deps?: { storage?: FileStor
       return listAdminRecruitmentRounds(user, request.query)
     },
   )
+
+  // Danh sách chờ nhắc khi mở đợt (REC-20): Chỉ BOARD
+  const board = { preHandler: requireRole('BOARD') }
+  app.get('/admin/recruitment/reminders', board, async () => listReminders())
+  app.post<{ Params: { reminderId: string } }>('/admin/recruitment/reminders/:reminderId/contacted', board, async (request) => markReminded(request.params.reminderId))
 
   // Chi tiết đợt tuyển & Xem trước: BOARD hoặc DEPARTMENT_MANAGER (theo ban có hồ sơ)
   app.get(
@@ -130,7 +152,7 @@ export function recruitmentRoutes(config: AppConfig, deps?: { storage?: FileStor
     async (request) => {
       const { id } = request.params as { id: string }
       const user = currentUser(request)
-      return getAdminRecruitmentRoundById(id, user)
+      return previewRecruitmentRound(id, user)
     },
   )
 
@@ -154,6 +176,18 @@ export function recruitmentRoutes(config: AppConfig, deps?: { storage?: FileStor
       const { id } = request.params as { id: string }
       return updateRecruitmentRound(request, id, request.body)
     },
+  )
+
+  // Câu hỏi của đơn: tự lưu bản đang soạn, rồi đưa lên web. Chỉ BOARD
+  app.patch<{ Params: { id: string } }>(
+    '/admin/recruitment/:id/questions-draft',
+    { preHandler: [requireAuth, requireRole('BOARD')] },
+    async (request) => saveQuestionsDraft(request.params.id, request.body),
+  )
+  app.post<{ Params: { id: string } }>(
+    '/admin/recruitment/:id/questions/publish',
+    { preHandler: [requireAuth, requireRole('BOARD')] },
+    async (request) => publishQuestions(request, request.params.id, request.body),
   )
 
   // Chuyển trạng thái (OPEN, CLOSED, ARCHIVED): Chỉ BOARD
@@ -201,7 +235,7 @@ export function recruitmentRoutes(config: AppConfig, deps?: { storage?: FileStor
     },
   )
 
-  // Chi tiết hồ sơ ứng tuyển (PAGE-MGT-REC-07, FLOW-07)
+  // Chi tiết đơn tuyển (PAGE-MGT-REC-07, FLOW-07)
   app.get(
     '/admin/recruitment/:id/applications/:applicationId',
     { preHandler: [requireAuth, requireRole('BOARD', 'DEPARTMENT_MANAGER')] },
@@ -234,26 +268,30 @@ export function recruitmentRoutes(config: AppConfig, deps?: { storage?: FileStor
     },
   )
 
+  // Mời thẳng vào phỏng vấn (REC-22): theo quyền chuyển trạng thái trung gian
+  type RoundParams = { Params: { id: string } }
+  const inviters = { preHandler: requireRole('BOARD', 'DEPARTMENT_MANAGER') }
+  app.get<RoundParams>('/admin/recruitment/:id/invites', inviters, async (request) => listInvites(currentUser(request), request.params.id))
+  app.post<RoundParams>('/admin/recruitment/:id/invites', inviters, async (request, reply) =>
+    reply.code(201).send(await createInvite(request, currentUser(request), request.params.id, request.body)),
+  )
+  app.post<{ Params: { id: string; inviteId: string } }>('/admin/recruitment/:id/invites/:inviteId/cancel', inviters, async (request) =>
+    cancelInvite(request, currentUser(request), request.params.id, request.params.inviteId),
+  )
+
+  // Nhập đơn từ tệp CSV của biểu mẫu ngoài (REC-21): Chỉ BOARD. Tệp có câu trả lời dài nên cần hơn 1 MB mặc định.
+  const bodyLimit = 4 * 1024 * 1024
+  app.get<RoundParams>('/admin/recruitment/:id/import', board, async (request) => importState(request.params.id))
+  app.post<RoundParams>('/admin/recruitment/:id/import/validate', { ...board, bodyLimit }, async (request) => validateImport(request.params.id, request.body))
+  app.post<RoundParams>('/admin/recruitment/:id/import/commit', { ...board, bodyLimit }, async (request) => commitImport(request, request.params.id, request.body))
+  app.post<RoundParams>('/admin/recruitment/:id/import/cleanup', board, async (request) => markImportCleaned(request, request.params.id))
+
+  interviewRoutes(app)
+
+  // Chốt, báo, ghi trả lời, sửa kết quả
+  await app.register(resultRoutes)
+
   // ─── CHUYỂN HỒ SƠ THÀNH THÀNH VIÊN (R6, FLOW-08, BR-06, STATE-03) ────────────
-
-  // Đề xuất tên đăng nhập duy nhất: Chỉ BOARD
-  app.get(
-    '/admin/recruitment/:id/applications/:applicationId/suggest-username',
-    { preHandler: [requireAuth, requireRole('BOARD')] },
-    async (request) => {
-      const { id, applicationId } = request.params as { id: string; applicationId: string }
-      return suggestApplicationUsername(id, applicationId)
-    },
-  )
-
-  app.get(
-    '/admin/recruitment/rounds/:id/applications/:applicationId/suggest-username',
-    { preHandler: [requireAuth, requireRole('BOARD')] },
-    async (request) => {
-      const { id, applicationId } = request.params as { id: string; applicationId: string }
-      return suggestApplicationUsername(id, applicationId)
-    },
-  )
 
   // Chuyển ứng viên thành thành viên: Chỉ BOARD
   app.post(
@@ -261,16 +299,7 @@ export function recruitmentRoutes(config: AppConfig, deps?: { storage?: FileStor
     { preHandler: [requireAuth, requireRole('BOARD')] },
     async (request) => {
       const { id, applicationId } = request.params as { id: string; applicationId: string }
-      return convertApplicationToMember(request, id, applicationId, request.body)
-    },
-  )
-
-  app.post(
-    '/admin/recruitment/rounds/:id/applications/:applicationId/convert',
-    { preHandler: [requireAuth, requireRole('BOARD')] },
-    async (request) => {
-      const { id, applicationId } = request.params as { id: string; applicationId: string }
-      return convertApplicationToMember(request, id, applicationId, request.body)
+      return convertApplicationToMember(request, id, applicationId)
     },
   )
   }

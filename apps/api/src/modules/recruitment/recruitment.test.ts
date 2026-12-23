@@ -7,8 +7,9 @@ import { db } from '../../db/client.js'
 import { AUDIT_ACTIONS } from '../audit/service.js'
 import { createSession, SESSION_COOKIE } from '../auth/session.js'
 import { closeExpiredRecruitmentRounds } from './service.js'
-import { APPLICATION_STATUS_LABELS, EMAIL_TEMPLATES } from '../email/templates.js'
-import { publicCode } from '../../lib/ids.js'
+import { EMAIL_TEMPLATES } from '../email/templates.js'
+import { formatCode, publicCode } from '../../lib/ids.js'
+import { LOOKUP_NOT_FOUND } from '../lookup/input.js'
 import { createMemoryStorage } from '../files/storage.js'
 import { passTwoFactor } from '../../../test/twoFactor.js'
 
@@ -627,13 +628,11 @@ describe('Recruitment Module (R2)', () => {
 
     const basePayload = {
       applicantName: 'Nguyễn Văn Test',
-      applicantEmail: `applicant-${tag}@example.com`,
+      applicantEmail: `applicant-${tag}@st.umt.edu.vn`,
       studentId: `24${tag.slice(0, 6)}`,
-      faculty: 'Công nghệ thông tin',
       major: 'Kỹ thuật phần mềm',
-      cohort: 'K24',
-      skills: 'TypeScript, React',
-      experience: 'Đã làm một số project nhỏ',
+      cohort: 'Khóa 3',
+      phoneNumber: '0900 000 101',
       consent: true,
     }
 
@@ -705,14 +704,14 @@ describe('Recruitment Module (R2)', () => {
         },
         payload: {
           ...basePayload,
-          applicantEmail: `invalid-uuid-${tag}@example.com`,
+          applicantEmail: `invalid-uuid-${tag}@st.umt.edu.vn`,
           studentId: `IU${tag.slice(0, 6)}`,
           desiredDepartmentId: deptAId,
           answers: { q_github: 'https://github.com/test' },
         },
       })
       expect(res.statusCode).toBe(422)
-      expect(res.json().issues[0].message).toContain('Header Idempotency-Key')
+      expect(res.json().issues[0].message).toContain('Bạn tải lại trang')
     })
 
     it('Nộp đơn thành công 201; câu hidden bắt buộc không chặn nộp đơn; gửi lặp Idempotency-Key trả kết quả cũ', async () => {
@@ -736,7 +735,7 @@ describe('Recruitment Module (R2)', () => {
       expect(res1.statusCode).toBe(201)
       const data1 = res1.json()
       expect(data1).toHaveProperty('profileCode')
-      expect(data1.applicantName).toBe(basePayload.applicantName)
+      expect(data1).toMatchObject({ applicantEmail: basePayload.applicantEmail, phoneNumber: '0900000101' })
 
       // Lần 2: Gửi lặp cùng Idempotency-Key
       const res2 = await app.inject({
@@ -787,20 +786,18 @@ describe('Recruitment Module (R2)', () => {
         },
       })
       expect(emailDelivery).not.toBeNull()
-      expect(emailDelivery?.status).toBe('PENDING')
 
       // Kiểm tra nội dung email: phải chứa mã hồ sơ và link tra cứu không kèm mã trên URL (OPS-11)
       const renderedEmail = await EMAIL_TEMPLATES.APPLICATION_SUBMITTED(appRecord.id)
       expect(renderedEmail).not.toBeNull()
-      expect(renderedEmail?.text).toContain(data1.profileCode)
-      expect(renderedEmail?.html).toContain(data1.profileCode)
-      expect(renderedEmail?.html).toMatch(/href="[^"]*\/recruitment\/application-lookup"/)
-      expect(renderedEmail?.html).not.toContain(data1.profileCode + '/') // Không để mã lên query hay URL
+      expect(renderedEmail?.text).toContain(formatCode(data1.profileCode))
+      expect(renderedEmail?.html).toContain(formatCode(data1.profileCode))
+      expect(renderedEmail?.html).toMatch(/href="[^"]*\/lookup"/) // Không để mã lên query hay URL
     })
 
     it('Hai request gửi song song cùng Idempotency-Key đều trả về 201 với cùng một mã hồ sơ', async () => {
       const parallelKey = randomUUID()
-      const parallelEmail = `parallel-${tag}@example.com`
+      const parallelEmail = `parallel-${tag}@st.umt.edu.vn`
       const parallelPayload = {
         ...basePayload,
         applicantEmail: parallelEmail,
@@ -852,9 +849,7 @@ describe('Recruitment Module (R2)', () => {
       })
 
       expect(res.statusCode).toBe(409)
-      expect(res.json().message).toBe(
-        'Không thể nộp đơn với thông tin này. Nếu đã nộp, vui lòng dùng trang tra cứu.',
-      )
+      expect(res.json()).toMatchObject({ error: 'conflict', reason: 'duplicate', message: expect.stringContaining('không tạo thêm đơn mới') })
     })
 
     it('Nộp đơn trùng MSSV trong đợt trả 409 với câu thông báo bảo mật chung', async () => {
@@ -864,16 +859,14 @@ describe('Recruitment Module (R2)', () => {
         headers: { origin: ORIGIN },
         payload: {
           ...basePayload,
-          applicantEmail: `different-${tag}@example.com`, // Email khác
+          applicantEmail: `different-${tag}@st.umt.edu.vn`, // Email khác
           desiredDepartmentId: deptAId,
           answers: { q_github: 'https://github.com/test' },
         },
       })
 
       expect(res.statusCode).toBe(409)
-      expect(res.json().message).toBe(
-        'Không thể nộp đơn với thông tin này. Nếu đã nộp, vui lòng dùng trang tra cứu.',
-      )
+      expect(res.json()).toMatchObject({ error: 'conflict', reason: 'duplicate', message: expect.stringContaining('không tạo thêm đơn mới') })
     })
         it('Nộp đơn vào đợt ở trạng thái DRAFT trả 404', async () => {
       const draftRound = await db.recruitmentRound.create({
@@ -898,7 +891,7 @@ describe('Recruitment Module (R2)', () => {
         headers: { origin: ORIGIN },
         payload: {
           ...basePayload,
-          applicantEmail: `draft-${tag}@example.com`,
+          applicantEmail: `draft-${tag}@st.umt.edu.vn`,
           studentId: `DR${tag.slice(0, 6)}`,
           desiredDepartmentId: deptAId,
         },
@@ -929,13 +922,13 @@ describe('Recruitment Module (R2)', () => {
         headers: { origin: ORIGIN },
         payload: {
           ...basePayload,
-          applicantEmail: `future-${tag}@example.com`,
+          applicantEmail: `future-${tag}@st.umt.edu.vn`,
           studentId: `FU${tag.slice(0, 6)}`,
           desiredDepartmentId: deptAId,
         },
       })
       expect(res.statusCode).toBe(409)
-      expect(res.json().message).toContain('không trong thời gian nhận đơn')
+      expect(res.json().message).toContain('không nhận đơn')
     })
 
     it('Nộp đơn vào đợt OPEN nhưng đã quá hạn đóng nhận đơn trả 409', async () => {
@@ -961,13 +954,13 @@ describe('Recruitment Module (R2)', () => {
         headers: { origin: ORIGIN },
         payload: {
           ...basePayload,
-          applicantEmail: `expired-${tag}@example.com`,
+          applicantEmail: `expired-${tag}@st.umt.edu.vn`,
           studentId: `EX${tag.slice(0, 6)}`,
           desiredDepartmentId: deptAId,
         },
       })
       expect(res.statusCode).toBe(409)
-      expect(res.json().message).toContain('không trong thời gian nhận đơn')
+      expect(res.json().message).toContain('không nhận đơn')
     })
 
         it('Chọn lựa chọn không nằm trong danh sách câu hỏi trắc nghiệm trả 422', async () => {
@@ -977,7 +970,7 @@ describe('Recruitment Module (R2)', () => {
         headers: { origin: ORIGIN },
         payload: {
           ...basePayload,
-          applicantEmail: `invalid-opt-${tag}@example.com`,
+          applicantEmail: `invalid-opt-${tag}@st.umt.edu.vn`,
           studentId: `IO${tag.slice(0, 6)}`,
           desiredDepartmentId: deptAId,
           answers: {
@@ -995,7 +988,7 @@ describe('Recruitment Module (R2)', () => {
     })
 
         it('Hai request gửi song song cùng email (không có key) chỉ 1 request thành công 201, request kia 409', async () => {
-      const concurrentEmail = `concurrent-${tag}@example.com`
+      const concurrentEmail = `concurrent-${tag}@st.umt.edu.vn`
       const payload = {
         ...basePayload,
         applicantEmail: concurrentEmail,
@@ -1025,7 +1018,7 @@ describe('Recruitment Module (R2)', () => {
 
         it('Gửi quá 10 lần trong 15 phút từ cùng cặp (IP, email) nhận 429 rate_limited (SEC-05)', async () => {
       const ip = nextIp()
-      const floodEmail = `flood-${tag}@example.com`
+      const floodEmail = `flood-${tag}@st.umt.edu.vn`
       const floodPayload = {
         ...basePayload,
         applicantEmail: floodEmail,
@@ -1055,12 +1048,12 @@ describe('Recruitment Module (R2)', () => {
     let testAppCode: string
     let lookupRoundId: string
     let lookupRoundSlug: string
-    const applicantEmail = `lookup-${tag}@example.com`
+    const applicantEmail = `lookup-${tag}@st.umt.edu.vn`
 
     const postLookup = (payload: Record<string, unknown>, options?: { ip?: string }) =>
       app.inject({
         method: 'POST',
-        url: '/public/applications/lookup',
+        url: '/public/lookup',
         headers: { origin: ORIGIN },
         remoteAddress: options?.ip ?? nextIp(),
         payload,
@@ -1103,6 +1096,9 @@ describe('Recruitment Module (R2)', () => {
           applicantName: 'Nguyễn Văn Tra Cứu',
           applicantEmail,
           studentId: `88${tag.slice(0, 6)}`,
+          major: 'Kỹ thuật phần mềm',
+          cohort: 'Khóa 3',
+          phoneNumber: '0900000102',
           desiredDepartmentId: deptAId,
           consent: true,
         },
@@ -1171,7 +1167,7 @@ describe('Recruitment Module (R2)', () => {
     })
 
     it('Tra cứu sai email hoặc sai mã đều trả 404 với cùng một thông báo chung (FLOW-05)', async () => {
-      const expectedMessage = 'Không tìm thấy hồ sơ với thông tin đã cung cấp.'
+      const expectedMessage = LOOKUP_NOT_FOUND
 
       // Case 1: Đúng mã nhưng sai email
       const resWrongEmail = await postLookup({
@@ -1191,7 +1187,7 @@ describe('Recruitment Module (R2)', () => {
     })
 
     it('Rút đơn sai email hoặc sai mã đều trả 404 với cùng một thông báo chung (FLOW-05)', async () => {
-      const expectedMessage = 'Không tìm thấy hồ sơ với thông tin đã cung cấp.'
+      const expectedMessage = LOOKUP_NOT_FOUND
 
       // Case 1: Đúng mã nhưng sai email
       const resWrongEmail = await postWithdraw({
@@ -1218,7 +1214,7 @@ describe('Recruitment Module (R2)', () => {
       for (let i = 0; i < 6; i++) {
         const res = await app.inject({
           method: 'POST',
-          url: '/public/applications/lookup',
+          url: '/public/lookup',
           remoteAddress: ip,
           headers: { origin: ORIGIN },
           payload: {
@@ -1279,7 +1275,7 @@ describe('Recruitment Module (R2)', () => {
         const wrongLookup = (email: string) =>
           testApp.inject({
             method: 'POST',
-            url: '/public/applications/lookup',
+            url: '/public/lookup',
             payload: { email, code: 'XXXXXXXXXXXX' },
             headers: { origin: ORIGIN },
             remoteAddress: testIp,
@@ -1313,7 +1309,7 @@ describe('Recruitment Module (R2)', () => {
       })
 
       expect(res.statusCode).toBe(409)
-      expect(res.json().message).toContain('không ở trạng thái có thể rút')
+      expect(res.json().message).toContain('không rút được nữa')
     })
 
     it('Rút đơn thành công chuyển status sang WITHDRAWN, ghi audit không lộ mã và gửi email thông báo', async () => {
@@ -1349,7 +1345,6 @@ describe('Recruitment Module (R2)', () => {
         },
       })
       expect(email).not.toBeNull()
-      expect(email?.status).toBe('PENDING')
       expect(email?.departmentId).toBe(deptAId) // Truyền đúng departmentId vào hàng đợi
 
       // Lịch sử trạng thái (R4/R5): ghi nhận ứng viên tự rút đơn với changedById là null
@@ -1362,40 +1357,26 @@ describe('Recruitment Module (R2)', () => {
       expect(history).not.toBeNull()
       expect(history?.fromStatus).toBe('NEW')
       expect(history?.toStatus).toBe('WITHDRAWN')
-      expect(history?.reason).toBe('Ứng viên tự rút đơn')
+      expect(history?.reason).toBe('Bạn ấy tự rút đơn')
       expect(history?.changedById).toBeNull()
 
       // Kiểm tra nội dung email: không để mã trên URL hay thông báo rút (QĐ-7 & OPS-11), nhãn tiếng Việt
       const renderedEmail = await EMAIL_TEMPLATES.APPLICATION_STATUS(updated.id)
       expect(renderedEmail).not.toBeNull()
-      expect(renderedEmail?.html).toMatch(/href="https?:\/\/[^"]*\/recruitment\/application-lookup"/)
-      expect(renderedEmail?.html).toContain('Đã rút đơn')
-      expect(renderedEmail?.text).toContain('Đã rút đơn')
+      expect(renderedEmail?.subject).toBe('[APC] Bạn đã rút đơn')
+      expect(renderedEmail?.text).toContain('dừng xét đơn')
       expect(renderedEmail?.html).not.toContain(testAppCode)
     })
 
-    it('Template APPLICATION_STATUS đổi các trạng thái sang nhãn tiếng Việt và link tuyệt đối', async () => {
-      const dummyApp = await db.membershipApplication.create({
-        data: {
-          profileCode: publicCode(12),
-          recruitmentRoundId: lookupRoundId,
-          applicantName: 'Nguyễn Ứng Viên Test',
-          applicantEmail: `template-test-${tag}@test.local`,
-          studentId: `TT${tag.slice(0, 6)}`,
-          status: 'INTERVIEW',
-        },
+    it('Đang ở danh sách dự bị vẫn rút đơn được (REC-13)', async () => {
+      const code = publicCode(12)
+      const email = `withdraw-waitlist-${tag}@test.local`
+      await db.membershipApplication.create({
+        data: { profileCode: code, recruitmentRoundId: lookupRoundId, applicantName: 'Bạn Dự Bị', applicantEmail: email, studentId: `DB${tag.slice(0, 6)}`, status: 'WAITLISTED' },
       })
-
-      const rendered = await EMAIL_TEMPLATES.APPLICATION_STATUS(dummyApp.id)
-      expect(rendered).not.toBeNull()
-      expect(rendered?.text).toContain('Mời phỏng vấn')
-      expect(rendered?.html).toContain('Mời phỏng vấn')
-      expect(rendered?.text).not.toContain('INTERVIEW') // Không in nguyên enum tiếng Anh
-      expect(rendered?.html).toMatch(/href="https?:\/\/[^"]*\/recruitment\/application-lookup"/)
-
-      // REC-08: REJECTED hiển thị "Không chấp nhận"
-      expect(APPLICATION_STATUS_LABELS.REJECTED).toBe('Không chấp nhận')
-      expect(APPLICATION_STATUS_LABELS.ACCEPTED).toBe('Đã chấp nhận')
+      const res = await postWithdraw({ email, code })
+      expect(res.statusCode).toBe(200)
+      expect(res.json().status).toBe('WITHDRAWN')
     })
 
     it('Hồ sơ đã ở trạng thái WITHDRAWN không được rút tiếp (409)', async () => {
@@ -1405,7 +1386,7 @@ describe('Recruitment Module (R2)', () => {
       })
 
       expect(res.statusCode).toBe(409)
-      expect(res.json().message).toContain('không ở trạng thái có thể rút')
+      expect(res.json().message).toContain('không rút được nữa')
     })
 
     it('Hai request rút đơn gửi song song chỉ 1 request thành công 200, request kia trả 409, chỉ ghi 1 dòng audit và 1 email', async () => {
@@ -1552,6 +1533,45 @@ describe('Recruitment Module (R2)', () => {
       expect(dataManager.total).toBe(1)
       expect(dataManager.items[0]?.id).toBe(appDeptAId)
       expect(dataManager.items[0]?.desiredDepartmentId).toBe(deptAId)
+    })
+
+    it('Dự bị: Ban Chủ nhiệm đưa vào và nhận ra; trưởng ban 403; từ Mới sang thẳng 409; lọc và xuất được', async () => {
+      const waiting = await db.membershipApplication.create({
+        data: { profileCode: publicCode(), recruitmentRoundId: r5RoundId, applicantName: 'Bạn Chờ', applicantEmail: `wait-${tag}@test.local`, studentId: `SV-W-${tag}`, desiredDepartmentId: deptAId, status: 'NEW' },
+      })
+      const move = async (token: string, status: string) => {
+        const { updatedAt } = await db.membershipApplication.findUniqueOrThrow({ where: { id: waiting.id } })
+        const res = await app.inject({ method: 'POST', url: `/admin/recruitment/${r5RoundId}/applications/${waiting.id}/status`, cookies: { [SESSION_COOKIE]: token }, headers: { origin: ORIGIN }, payload: { status, updatedAt: updatedAt.toISOString() } })
+        return res.statusCode
+      }
+      expect(await move(boardToken, 'WAITLISTED')).toBe(409)
+      expect(await move(boardToken, 'REVIEWING')).toBe(200)
+      expect(await move(managerAToken, 'WAITLISTED')).toBe(403)
+      expect(await move(boardToken, 'WAITLISTED')).toBe(200)
+      expect(await db.notificationDelivery.count({ where: { refId: waiting.id, type: 'APPLICATION_STATUS' } })).toBe(1)
+
+      const url = `/admin/recruitment/${r5RoundId}/applications`
+      const list = await app.inject({ method: 'GET', url: `${url}?status=WAITLISTED`, cookies: { [SESSION_COOKIE]: boardToken } })
+      expect(list.json().items.map((item: { id: string }) => item.id)).toEqual([waiting.id])
+      const file = await app.inject({ method: 'POST', url: `${url}/export`, cookies: { [SESSION_COOKIE]: boardToken }, headers: { origin: ORIGIN }, payload: { status: 'WAITLISTED' } })
+      expect(file.statusCode).toBeLessThan(300)
+
+      expect(await move(boardToken, 'INTERVIEW')).toBe(409)
+      expect(await move(boardToken, 'ACCEPTED')).toBe(200)
+      await db.notificationDelivery.deleteMany({ where: { refId: waiting.id } })
+      await db.membershipApplication.delete({ where: { id: waiting.id } })
+    })
+
+    it('Trưởng ban không thấy câu hỏi đang soạn, chỉ tiêu, số nhập tay của đợt; danh sách không kéo cột nặng', async () => {
+      const get = async (url: string, token: string) => (await app.inject({ method: 'GET', url, cookies: { [SESSION_COOKIE]: token } })).json()
+      const seen = await get(`/admin/recruitment/${r5RoundId}`, managerAToken)
+      expect(seen.id).toBe(r5RoundId)
+      for (const key of ['questionsDraft', 'targetCount', 'importedStats', 'createdById']) expect(seen).not.toHaveProperty(key)
+      expect(await get(`/admin/recruitment/${r5RoundId}`, boardToken)).toHaveProperty('questionsDraft')
+      const { items } = await get('/admin/recruitment?status=OPEN&pageSize=100', managerAToken)
+      const item = items.find((round: { id: string }) => round.id === r5RoundId)
+      for (const key of ['questions', 'interviewQuestions', 'questionsDraft', 'description']) expect(item).not.toHaveProperty(key)
+      expect((await get('/admin/recruitment?status=DRAFT&pageSize=100', managerAToken)).items.map((round: { id: string }) => round.id)).not.toContain(r5RoundId)
     })
 
     it('Trưởng ban mở đợt tuyển chưa có hồ sơ nào nộp vào ban mình nhận danh sách rỗng 200 (total = 0, items = []) thay vì 404 (Task 6)', async () => {
@@ -1919,6 +1939,9 @@ describe('Recruitment Module (R2)', () => {
       expect(dlManager.body.startsWith('\uFEFF')).toBe(true)
       expect(dlManager.body).toContain('Ứng viên Ban A')
       expect(dlManager.body).not.toContain('Ứng viên Ban B')
+      // Mã hồ sơ đi cùng email là khóa để rút đơn, trả lời thay ứng viên, nên không có trong tệp của ai.
+      const { profileCode } = await db.membershipApplication.findUniqueOrThrow({ where: { id: appDeptAId }, select: { profileCode: true } })
+      expect(dlManager.body).not.toContain(profileCode)
 
       // BOARD xuất được cả Ban A và Ban B
       const resBoard = await app.inject({
@@ -1940,6 +1963,7 @@ describe('Recruitment Module (R2)', () => {
       })
       expect(dlBoard.statusCode).toBe(200)
       expect(dlBoard.body.startsWith('\uFEFF')).toBe(true)
+      expect(dlBoard.body).not.toContain(profileCode)
       expect(dlBoard.body).toContain('Ứng viên Ban A')
       expect(dlBoard.body).toContain('Ứng viên Ban B')
 
@@ -1959,20 +1983,18 @@ describe('Recruitment Module (R2)', () => {
       expect(resGet.statusCode).toBe(404)
     })
 
-    it('Tích hợp Email & Audit (QĐ-7, NTF-01, B1): mẫu email tiếng Việt không lộ mã hồ sơ, audit không lưu thông tin nhạy cảm', async () => {
+    it('Tích hợp Email & Audit (QĐ-7, NTF-01, B1): thư báo kết quả không lộ ghi chú, audit không lưu thông tin nhạy cảm', async () => {
       // 1. Kiểm tra mẫu email APPLICATION_STATUS
       const emailContent = await EMAIL_TEMPLATES.APPLICATION_STATUS(appDeptAId)
       expect(emailContent).toBeDefined()
-      expect(emailContent?.subject).toContain('Cập nhật trạng thái hồ sơ tuyển thành viên')
-      expect(emailContent?.text).toContain('Đã chấp nhận')
-      expect(emailContent?.text).toContain('/recruitment/application-lookup')
-      // Tuyệt đối không chứa mã tra cứu profileCode hay ghi chú nội bộ (BR-07, QĐ-7)
+      expect(emailContent?.subject).toContain('Chúc mừng')
+      expect(emailContent?.html).toMatch(/href="[^"]*\/lookup"/)
+      // Không có ghi chú nội bộ trong thư (BR-07); mã chỉ nằm trong lời thư, không nằm trên link.
       const appRecord = await db.membershipApplication.findUniqueOrThrow({
         where: { id: appDeptAId },
         select: { profileCode: true, internalNote: true },
       })
-      expect(emailContent?.text).not.toContain(appRecord.profileCode)
-      expect(emailContent?.html).not.toContain(appRecord.profileCode)
+      expect(emailContent?.text).toContain(formatCode(appRecord.profileCode))
       if (appRecord.internalNote) {
         expect(emailContent?.text).not.toContain(appRecord.internalNote)
         expect(emailContent?.html).not.toContain(appRecord.internalNote)
@@ -2011,7 +2033,7 @@ describe('Recruitment Module (R2)', () => {
       expect(histories.every((h) => Boolean(h.changedById))).toBe(true)
     })
 
-    it('Ghi chú nội bộ và thông tin đánh giá không bị lộ trong API tra cứu công khai POST /public/applications/lookup (BR-07)', async () => {
+    it('Ghi chú nội bộ và thông tin đánh giá không bị lộ trong API tra cứu công khai POST /public/lookup (BR-07)', async () => {
       const appRecord = await db.membershipApplication.findUniqueOrThrow({
         where: { id: appDeptAId },
         select: { applicantEmail: true, profileCode: true, internalNote: true },
@@ -2020,7 +2042,7 @@ describe('Recruitment Module (R2)', () => {
 
       const res = await app.inject({
         method: 'POST',
-        url: '/public/applications/lookup',
+        url: '/public/lookup',
         headers: { origin: ORIGIN, 'x-forwarded-for': nextIp() },
         payload: {
           email: appRecord.applicantEmail,
@@ -2175,7 +2197,7 @@ describe('Recruitment Module (R2)', () => {
         data: {
           profileCode: publicCode(),
           recruitmentRoundId: r6RoundId,
-          applicantName: 'Nguyễn Văn An',
+          applicantName: `Nguyễn Văn An ${tag}`,
           applicantEmail: r6AppEmail,
           studentId: r6AppStudentId,
           faculty: 'Công nghệ thông tin',
@@ -2185,58 +2207,19 @@ describe('Recruitment Module (R2)', () => {
           skills: 'TypeScript, React, Node.js',
           answers: { phone: '0901234567' },
           status: 'ACCEPTED',
+          offerReply: 'JOIN',
         },
       })
       acceptedAppId = acceptedApp.id
     })
 
     // ─── 1. PHÂN QUYỀN RBAC ─────────────────────────────────────────────────
-    it('Chỉ BOARD mới có quyền gọi suggest-username; Manager và Member nhận 403, khách nhận 401', async () => {
-      // Khách không phiên -> 401
-      const resGuest = await app.inject({
-        method: 'GET',
-        url: `/admin/recruitment/${r6RoundId}/applications/${acceptedAppId}/suggest-username`,
-        headers: { origin: ORIGIN },
-      })
-      expect(resGuest.statusCode).toBe(401)
-
-      // Member -> 403
-      const resMember = await app.inject({
-        method: 'GET',
-        url: `/admin/recruitment/${r6RoundId}/applications/${acceptedAppId}/suggest-username`,
-        cookies: { [SESSION_COOKIE]: memberToken },
-        headers: { origin: ORIGIN },
-      })
-      expect(resMember.statusCode).toBe(403)
-
-      // Manager -> 403
-      const resManager = await app.inject({
-        method: 'GET',
-        url: `/admin/recruitment/${r6RoundId}/applications/${acceptedAppId}/suggest-username`,
-        cookies: { [SESSION_COOKIE]: managerAToken },
-        headers: { origin: ORIGIN },
-      })
-      expect(resManager.statusCode).toBe(403)
-
-      // BOARD -> 200
-      const resBoard = await app.inject({
-        method: 'GET',
-        url: `/admin/recruitment/${r6RoundId}/applications/${acceptedAppId}/suggest-username`,
-        cookies: { [SESSION_COOKIE]: boardToken },
-        headers: { origin: ORIGIN },
-      })
-      expect(resBoard.statusCode).toBe(200)
-    })
-
     it('Chỉ BOARD mới có quyền convert hồ sơ; Manager và Member nhận 403, khách nhận 401', async () => {
-      const payload = { username: `user-test-${tag}` }
-
       // Khách -> 401
       const resGuest = await app.inject({
         method: 'POST',
         url: `/admin/recruitment/${r6RoundId}/applications/${acceptedAppId}/convert`,
         headers: { origin: ORIGIN },
-        payload,
       })
       expect(resGuest.statusCode).toBe(401)
 
@@ -2246,7 +2229,6 @@ describe('Recruitment Module (R2)', () => {
         url: `/admin/recruitment/${r6RoundId}/applications/${acceptedAppId}/convert`,
         cookies: { [SESSION_COOKIE]: memberToken },
         headers: { origin: ORIGIN },
-        payload,
       })
       expect(resMember.statusCode).toBe(403)
 
@@ -2256,87 +2238,24 @@ describe('Recruitment Module (R2)', () => {
         url: `/admin/recruitment/${r6RoundId}/applications/${acceptedAppId}/convert`,
         cookies: { [SESSION_COOKIE]: managerAToken },
         headers: { origin: ORIGIN },
-        payload,
       })
       expect(resManager.statusCode).toBe(403)
     })
 
-    // ─── 2. ĐỀ XUẤT TÊN ĐĂNG NHẬP (API 1) ──────────────────────────────────
-    it('Đề xuất tên đăng nhập chuẩn hóa họ tên không dấu và tự động thêm số nếu đã trùng trong bảng User', async () => {
-      // Ứng viên Nguyễn Văn An -> nguyen.van.an
-      const res1 = await app.inject({
-        method: 'GET',
-        url: `/admin/recruitment/${r6RoundId}/applications/${acceptedAppId}/suggest-username`,
-        cookies: { [SESSION_COOKIE]: boardToken },
-        headers: { origin: ORIGIN },
-      })
-      expect(res1.statusCode).toBe(200)
-      expect(res1.json()).toEqual({ suggestedUsername: 'nguyen.van.an' })
-
-      // Tạo một user đã có tên nguyen.van.an
-      const conflictUser1 = await db.user.create({
-        data: {
-          username: 'nguyen.van.an',
-          email: `temp-an1-${tag}@test.local`,
-          fullName: 'Nguyen Van An Da Co',
-          passwordHash: 'dummy',
-          status: 'ACTIVE',
-        },
-      })
-      createdUserIds.push(conflictUser1.id)
-
-      // Gọi lại -> đề xuất nguyen.van.an1
-      const res2 = await app.inject({
-        method: 'GET',
-        url: `/admin/recruitment/${r6RoundId}/applications/${acceptedAppId}/suggest-username`,
-        cookies: { [SESSION_COOKIE]: boardToken },
-        headers: { origin: ORIGIN },
-      })
-      expect(res2.statusCode).toBe(200)
-      expect(res2.json()).toEqual({ suggestedUsername: 'nguyen.van.an1' })
-
-      // Tạo tiếp nguyen.van.an1
-      const conflictUser2 = await db.user.create({
-        data: {
-          username: 'nguyen.van.an1',
-          email: `temp-an2-${tag}@test.local`,
-          fullName: 'Nguyen Van An 1 Da Co',
-          passwordHash: 'dummy',
-          status: 'ACTIVE',
-        },
-      })
-      createdUserIds.push(conflictUser2.id)
-
-      // Gọi lại -> đề xuất nguyen.van.an2
-      const res3 = await app.inject({
-        method: 'GET',
-        url: `/admin/recruitment/${r6RoundId}/applications/${acceptedAppId}/suggest-username`,
-        cookies: { [SESSION_COOKIE]: boardToken },
-        headers: { origin: ORIGIN },
-      })
-      expect(res3.statusCode).toBe(200)
-      expect(res3.json()).toEqual({ suggestedUsername: 'nguyen.van.an2' })
-
-      // Test ứng viên có tên chữ đ: Đỗ Đức Đạt
-      const datApp = await db.membershipApplication.create({
-        data: {
-          profileCode: publicCode(),
-          recruitmentRoundId: r6RoundId,
-          applicantName: 'Đỗ Đức Đạt',
-          applicantEmail: `dat-${tag}@test.local`,
-          studentId: `SV-DAT-${tag}`,
-          desiredDepartmentId: deptAId,
-          status: 'ACCEPTED',
-        },
-      })
-      const resDat = await app.inject({
-        method: 'GET',
-        url: `/admin/recruitment/${r6RoundId}/applications/${datApp.id}/suggest-username`,
-        cookies: { [SESSION_COOKIE]: boardToken },
-        headers: { origin: ORIGIN },
-      })
-      expect(resDat.statusCode).toBe(200)
-      expect(resDat.json().suggestedUsername).toBe('do.duc.dat')
+    // ─── 2. TÊN ĐĂNG NHẬP TỰ SINH ──────────────────────────────────────────
+    it('tên đăng nhập tự sinh từ họ tên không dấu, trùng thì thêm số', async () => {
+      const name = `Đỗ Đức Đạt ${tag}`
+      const usernames: string[] = []
+      for (const index of [1, 2]) {
+        const { id } = await db.membershipApplication.create({
+          data: { profileCode: publicCode(), recruitmentRoundId: r6RoundId, applicantName: name, applicantEmail: `dat-${index}-${tag}@test.local`, studentId: `DAT${index}-${tag}`, desiredDepartmentId: deptAId, status: 'ACCEPTED', offerReply: 'JOIN' },
+        })
+        const res = await app.inject({ method: 'POST', url: `/admin/recruitment/${r6RoundId}/applications/${id}/convert`, cookies: { [SESSION_COOKIE]: boardToken }, headers: { origin: ORIGIN } })
+        expect(res.statusCode).toBe(200)
+        createdUserIds.push(res.json().user.id)
+        usernames.push(res.json().user.username)
+      }
+      expect(usernames).toEqual([`do.duc.dat.${tag}`, `do.duc.dat.${tag}1`])
     })
 
     // ─── 3. VALIDATION VÀ ĐIỀU KIỆN LỖI CHUYỂN THÀNH VIÊN (API 2) ───────────
@@ -2361,11 +2280,10 @@ describe('Recruitment Module (R2)', () => {
           url: `/admin/recruitment/${r6RoundId}/applications/${testApp.id}/convert`,
           cookies: { [SESSION_COOKIE]: boardToken },
           headers: { origin: ORIGIN },
-          payload: { username: `user.${st.toLowerCase()}-${tag}` },
         })
         expect(res.statusCode).toBe(409)
         expect(res.json().error).toBe('conflict')
-        expect(res.json().message).toContain('Chỉ hồ sơ ở trạng thái Đã chấp nhận mới có thể chuyển thành viên.')
+        expect(res.json().message).toContain('chưa được báo nhận')
       }
     })
 
@@ -2392,6 +2310,7 @@ describe('Recruitment Module (R2)', () => {
           studentId: `SV-UNIQUE-1-${tag}`,
           desiredDepartmentId: deptAId,
           status: 'ACCEPTED',
+          offerReply: 'JOIN',
         },
       })
 
@@ -2400,11 +2319,10 @@ describe('Recruitment Module (R2)', () => {
         url: `/admin/recruitment/${r6RoundId}/applications/${dupEmailApp.id}/convert`,
         cookies: { [SESSION_COOKIE]: boardToken },
         headers: { origin: ORIGIN },
-        payload: { username: `valid.user-${tag}` },
       })
       expect(resEmail.statusCode).toBe(409)
       expect(resEmail.json().existingUserId).toBe(dupEmailUser.id)
-      expect(resEmail.json().message).toContain(dupEmailUser.username)
+      expect(resEmail.json().message).toContain(dupEmailUser.fullName)
 
       // 2. Trùng studentId: tạo user có studentId trùng với hồ sơ
       const dupStudentUser = await db.user.create({
@@ -2428,6 +2346,7 @@ describe('Recruitment Module (R2)', () => {
           studentId: `SV-DUP-${tag}`,
           desiredDepartmentId: deptAId,
           status: 'ACCEPTED',
+          offerReply: 'JOIN',
         },
       })
 
@@ -2436,66 +2355,26 @@ describe('Recruitment Module (R2)', () => {
         url: `/admin/recruitment/${r6RoundId}/applications/${dupStudentApp.id}/convert`,
         cookies: { [SESSION_COOKIE]: boardToken },
         headers: { origin: ORIGIN },
-        payload: { username: `valid.user2-${tag}` },
       })
       expect(resStudent.statusCode).toBe(409)
       expect(resStudent.json().existingUserId).toBe(dupStudentUser.id)
-      expect(resStudent.json().message).toContain(dupStudentUser.username)
-    })
-
-    it('Validate input username không hợp lệ (có dấu tiếng Việt, chữ hoa, ký tự lạ) trả 422', async () => {
-      const invalidApp = await db.membershipApplication.create({
-        data: {
-          profileCode: publicCode(),
-          recruitmentRoundId: r6RoundId,
-          applicantName: 'Ứng viên Test Validation',
-          applicantEmail: `val-${tag}@test.local`,
-          studentId: `SV-VAL-${tag}`,
-          desiredDepartmentId: deptAId,
-          status: 'ACCEPTED',
-        },
-      })
-
-      const invalidUsernames = [
-        'NguyễnVănAn', // có dấu
-        'NGUYEN_AN', // chữ hoa
-        'an', // quá ngắn (< 3)
-        'an@name', // ký tự @ không hợp lệ
-        'an space', // có khoảng trắng
-      ]
-
-      for (const username of invalidUsernames) {
-        const res = await app.inject({
-          method: 'POST',
-          url: `/admin/recruitment/${r6RoundId}/applications/${invalidApp.id}/convert`,
-          cookies: { [SESSION_COOKIE]: boardToken },
-          headers: { origin: ORIGIN },
-          payload: { username },
-        })
-        expect(res.statusCode).toBe(422)
-      }
+      expect(resStudent.json().message).toContain(dupStudentUser.fullName)
     })
 
     // ─── 4. CHUYỂN THÀNH VIÊN THÀNH CÔNG VÀ KIỂM TRA MẬT KHẨU TẠM (STATE-03) ──
     it('Chuyển thành viên thành công: User được tạo ở PENDING_ACTIVATION, trả mật khẩu tạm một lần, ghi audit log an toàn', async () => {
-      const convertPayload = {
-        username: `an.nguyen.${tag}`,
-        departmentId: deptAId,
-      }
-
       const res = await app.inject({
         method: 'POST',
         url: `/admin/recruitment/${r6RoundId}/applications/${acceptedAppId}/convert`,
         cookies: { [SESSION_COOKIE]: boardToken },
         headers: { origin: ORIGIN },
-        payload: convertPayload,
       })
 
       expect(res.statusCode).toBe(200)
       const data = res.json()
       expect(data.alreadyConverted).toBe(false)
       expect(data.user).toBeDefined()
-      expect(data.user.username).toBe(convertPayload.username)
+      expect(data.user.username).toBe(`nguyen.van.an.${tag}`)
       expect(data.user.email).toBe(r6AppEmail)
 
       // Kiểm tra mật khẩu tạm được trả về trong API response
@@ -2522,6 +2401,7 @@ describe('Recruitment Module (R2)', () => {
       expect(dbUser.departmentId).toBe(deptAId)
       expect(dbUser.phoneNumber).toBe('0901234567')
       expect(dbUser.skills).toEqual(['TypeScript', 'React', 'Node.js'])
+      expect(dbUser.joinedAt).not.toBeNull()
 
       // Kiểm tra đơn ứng tuyển đã được liên kết
       const dbApp = await db.membershipApplication.findUniqueOrThrow({
@@ -2541,7 +2421,7 @@ describe('Recruitment Module (R2)', () => {
       expect(convertAudits.length).toBe(1)
       expect(convertAudits[0]?.metadata).toEqual({
         userId: createdUserId,
-        username: convertPayload.username,
+        username: `nguyen.van.an.${tag}`,
       })
 
       // STATE-03: Tuyệt đối không lưu mật khẩu tạm vào bất kỳ audit log nào
@@ -2567,13 +2447,13 @@ describe('Recruitment Module (R2)', () => {
     })
 
     it('Đăng nhập bằng mật khẩu tạm: Tài khoản PENDING_ACTIVATION đăng nhập được, có mustChangePassword: true, bị chặn tại route bảo vệ và kích hoạt thành công qua /auth/activate', async () => {
-      // 1. Đăng nhập bằng username và mật khẩu tạm vừa được cấp
+      // 1. Đăng nhập bằng email và mật khẩu tạm vừa được cấp
       const loginRes = await app.inject({
         method: 'POST',
         url: '/auth/login',
         headers: { origin: ORIGIN },
         payload: {
-          username: `an.nguyen.${tag}`,
+          username: r6AppEmail,
           password: r6TempPassword,
         },
       })
@@ -2596,7 +2476,7 @@ describe('Recruitment Module (R2)', () => {
       })
       expect(portalRes.statusCode).toBe(403)
       expect(portalRes.json().error).toBe('forbidden')
-      expect(portalRes.json().message).toContain('Bạn cần đổi mật khẩu tạm thời')
+      expect(portalRes.json().message).toContain('Bạn đang dùng mật khẩu tạm')
 
       // 3. /auth/me vẫn cho phép truy cập để lấy thông tin phiên
       const meRes = await app.inject({
@@ -2608,7 +2488,7 @@ describe('Recruitment Module (R2)', () => {
       expect(meRes.json().status).toBe('PENDING_ACTIVATION')
       expect(meRes.json().mustChangePassword).toBe(true)
 
-      // 4. Kích hoạt tài khoản qua /auth/activate: đổi mật khẩu mới (yêu cầu ít nhất 15 ký tự và confirmPassword)
+      // 4. Kích hoạt tài khoản qua /auth/activate: đổi Mật khẩu mới (yêu cầu ít nhất 15 ký tự và confirmPassword)
       const newPassword = 'MatKhauMoiCucKyBaoMat2026!'
       const activateRes = await app.inject({
         method: 'POST',
@@ -2637,7 +2517,7 @@ describe('Recruitment Module (R2)', () => {
         headers: { origin: ORIGIN },
       })
       expect(portalResAfter.statusCode).toBe(200)
-      expect(portalResAfter.json().username).toBe(`an.nguyen.${tag}`)
+      expect(portalResAfter.json().username).toBe(`nguyen.van.an.${tag}`)
     })
 
     it('Nếu có lỗi xảy ra trong quá trình tạo (vd ban không ACTIVE): rollback toàn bộ transaction, không tạo dở dang bản ghi', async () => {
@@ -2658,29 +2538,24 @@ describe('Recruitment Module (R2)', () => {
           applicantName: 'Ứng viên Test Rollback',
           applicantEmail: `rollback-${tag}@test.local`,
           studentId: `SV-ROLLBACK-${tag}`,
-          desiredDepartmentId: deptAId,
+          decidedDepartmentId: archivedDept.id, // ban đã lưu trữ thì tạo tài khoản lỗi
           status: 'ACCEPTED',
+          offerReply: 'JOIN',
         },
       })
-
-      const targetUsername = `rollback.user.${tag}`
 
       const res = await app.inject({
         method: 'POST',
         url: `/admin/recruitment/${r6RoundId}/applications/${rollbackApp.id}/convert`,
         cookies: { [SESSION_COOKIE]: boardToken },
         headers: { origin: ORIGIN },
-        payload: {
-          username: targetUsername,
-          departmentId: archivedDept.id, // Ban ARCHIVED -> createAccount ném lỗi
-        },
       })
 
       expect(res.statusCode).toBe(422)
 
       // Kiểm tra User không hề tồn tại trong database (đã rollback)
       const userInDb = await db.user.findUnique({
-        where: { username: targetUsername },
+        where: { email: `rollback-${tag}@test.local` },
       })
       expect(userInDb).toBeNull()
 
@@ -2709,16 +2584,13 @@ describe('Recruitment Module (R2)', () => {
         url: `/admin/recruitment/${r6RoundId}/applications/${acceptedAppId}/convert`,
         cookies: { [SESSION_COOKIE]: boardToken },
         headers: { origin: ORIGIN },
-        payload: {
-          username: `an.nguyen.different.${tag}`,
-        },
       })
 
       expect(res.statusCode).toBe(200)
       const data = res.json()
       expect(data.alreadyConverted).toBe(true)
       expect(data.user).toBeDefined()
-      expect(data.user.username).toBe(`an.nguyen.${tag}`)
+      expect(data.user.username).toBe(`nguyen.van.an.${tag}`)
       // Không cấp lại mật khẩu tạm khi đã convert
       expect(data.temporaryPassword).toBeUndefined()
     })

@@ -1,127 +1,61 @@
 import type { FastifyInstance } from 'fastify'
 
 import { db } from '../../db/client.js'
-import { currentUser, requireRole, requireScope } from '../auth/rbac.js'
+import { currentUser, requireAuth, requireRole, requireScope } from '../auth/rbac.js'
 import {
   changeProjectStatus,
   createAdminProject,
   getAdminProject,
   listAdminProjects,
   listProjectMemberOptions,
+  reorderProjects,
   updateAdminProject,
 } from './admin-projects.service.js'
+import {
+  addMilestone,
+  addProjectLog,
+  addProjectMember,
+  getMyProject,
+  getProjectInternal,
+  updateMilestone,
+  updateOperations,
+  updateProjectMember,
+} from './project-internal.service.js'
+
+type Params = { id: string; milestoneId: string; userId: string }
 
 export function adminProjectsRoutes() {
   return async function registerAdminProjectsRoutes(app: FastifyInstance) {
-    // Tất cả route /admin/content/projects yêu cầu tối thiểu DEPARTMENT_MANAGER hoặc BOARD
-    const requireManager = requireRole('DEPARTMENT_MANAGER', 'BOARD')
+    const manager = { preHandler: requireRole('DEPARTMENT_MANAGER', 'BOARD') }
+    const board = { preHandler: requireRole('BOARD') }
+    // Dự án của ban khác trả 404 như không tồn tại (docs/02 §12.4).
+    const inScope = {
+      preHandler: [manager.preHandler, requireScope(({ id }) => db.project.findUnique({ where: { id }, select: { departmentId: true } }))],
+    }
+    const base = '/admin/content/projects'
 
-    // ── GET /admin/content/projects ────────────────────────────────────────────
-    /**
-     * Danh sách dự án quản trị, lọc theo phạm vi ban người gọi.
-     * DEPARTMENT_MANAGER chỉ thấy dự án của ban mình; BOARD thấy tất cả.
-     * Filters: status, type, departmentId (tùy chọn).
-     */
-    app.get(
-      '/admin/content/projects',
-      { preHandler: requireManager },
-      async (request) => {
-        const user = currentUser(request)
-        return listAdminProjects(user, request.query)
-      },
-    )
+    app.get(base, manager, (request) => listAdminProjects(currentUser(request), request.query))
+    app.post(base, manager, async (request, reply) => reply.code(201).send(await createAdminProject(currentUser(request), request.body)))
+    // Đăng ký trước /:id để không bị hiểu là mã dự án.
+    app.get(`${base}/member-options`, manager, () => listProjectMemberOptions())
+    app.put(`${base}/order`, board, (request) => reorderProjects(request))
 
-    // ── GET /admin/content/projects/member-options ────────────────────────────
-    /**
-     * Danh sách thành viên ACTIVE cho ô chọn thành viên trong form dự án (chỉ id + fullName).
-     * Đăng ký TRƯỚC /admin/content/projects/:id để Fastify không khớp nhầm :id = 'member-options'.
-     */
-    app.get(
-      '/admin/content/projects/member-options',
-      { preHandler: requireManager },
-      async () => listProjectMemberOptions(),
-    )
+    app.get<{ Params: Params }>(`${base}/:id`, inScope, (request) => getAdminProject(currentUser(request), request.params.id))
+    app.patch<{ Params: Params }>(`${base}/:id`, inScope, (request) => updateAdminProject(currentUser(request), request.params.id, request.body))
+    /** publish, unpublish, archive: chỉ BOARD. */
+    app.patch<{ Params: Params }>(`${base}/:id/status`, board, (request) => changeProjectStatus(request, currentUser(request), request.params.id, request.body))
 
-    // ── GET /admin/content/projects/:id ────────────────────────────────────────
-    /**
-     * Chi tiết dự án quản trị, kèm members và trạng thái consent (chỉ đọc).
-     * requireScope đảm bảo 404 nếu dự án không thuộc phạm vi ban người gọi (docs/02 §12.4).
-     */
-    app.get(
-      '/admin/content/projects/:id',
-      {
-        preHandler: [
-          requireManager,
-          requireScope(({ id }) =>
-            db.project.findUnique({ where: { id }, select: { departmentId: true } }),
-          ),
-        ],
-      },
-      async (request) => {
-        const user = currentUser(request)
-        const { id } = request.params as { id: string }
-        return getAdminProject(user, id)
-      },
-    )
+    // ─── NỘI BỘ ────────────────────────────────────────────────────────────
 
-    // ── POST /admin/content/projects ───────────────────────────────────────────
-    /**
-     * Tạo dự án mới (DRAFT). createdById = người đang đăng nhập.
-     * departmentId: MANAGER tự gán ban mình; BOARD chọn (bỏ trống là toàn CLB).
-     */
-    app.post(
-      '/admin/content/projects',
-      { preHandler: requireManager },
-      async (request, reply) => {
-        const user = currentUser(request)
-        const project = await createAdminProject(user, request.body)
-        return reply.code(201).send(project)
-      },
-    )
+    app.get<{ Params: Params }>(`${base}/:id/internal`, inScope, (request) => getProjectInternal(currentUser(request), request.params.id))
+    app.patch<{ Params: Params }>(`${base}/:id/internal`, inScope, (request) => updateOperations(request, request.params.id))
+    app.post<{ Params: Params }>(`${base}/:id/milestones`, inScope, (request) => addMilestone(request.params.id, request.body))
+    app.patch<{ Params: Params }>(`${base}/:id/milestones/:milestoneId`, inScope, (request) => updateMilestone(request.params.id, request.params.milestoneId, request.body))
+    app.post<{ Params: Params }>(`${base}/:id/members`, inScope, (request) => addProjectMember(request, request.params.id))
+    app.patch<{ Params: Params }>(`${base}/:id/members/:userId`, inScope, (request) => updateProjectMember(request, request.params.id, request.params.userId))
 
-    // ── PATCH /admin/content/projects/:id ──────────────────────────────────────
-    /**
-     * Cập nhật dự án với OCC bằng updatedAt.
-     * Body phải có trường `updatedAt` (ISO string từ lần đọc gần nhất).
-     * Đổi title KHÔNG đổi slug (spec C4).
-     */
-    app.patch(
-      '/admin/content/projects/:id',
-      {
-        preHandler: [
-          requireManager,
-          requireScope(({ id }) =>
-            db.project.findUnique({ where: { id }, select: { departmentId: true } }),
-          ),
-        ],
-      },
-      async (request) => {
-        const user = currentUser(request)
-        const { id } = request.params as { id: string }
-        return updateAdminProject(user, id, request.body)
-      },
-    )
-
-    // ── PATCH /admin/content/projects/:id/status ───────────────────────────────
-    /**
-     * Đổi trạng thái dự án: publish / unpublish / archive — CHỈ BOARD.
-     * Ghi audit log trong cùng transaction với thao tác nghiệp vụ.
-     * Manager gọi bất kỳ action nào cũng nhận 403.
-     */
-    app.patch(
-      '/admin/content/projects/:id/status',
-      {
-        preHandler: [
-          requireRole('BOARD'),
-          requireScope(({ id }) =>
-            db.project.findUnique({ where: { id }, select: { departmentId: true } }),
-          ),
-        ],
-      },
-      async (request) => {
-        const { id } = request.params as { id: string }
-        return changeProjectStatus(request, id, request.body)
-      },
-    )
+    // Người đang làm dự án: quyền kiểm trong service vì tùy từng dự án, không theo vai.
+    app.get<{ Params: Params }>('/portal/projects/:id', { preHandler: requireAuth }, (request) => getMyProject(currentUser(request), request.params.id))
+    app.post<{ Params: Params }>('/portal/projects/:id/logs', { preHandler: requireAuth }, (request) => addProjectLog(currentUser(request), request.params.id, request.body))
   }
 }

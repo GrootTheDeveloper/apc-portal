@@ -1,39 +1,95 @@
 import { z } from 'zod'
 
 import { db } from '../../db/client.js'
+import type { Prisma } from '../../db/generated/client.js'
 import { AppError, conflict, notFound } from '../../lib/errors.js'
 import { type PageQuery, pageArgs, toPage } from '../../lib/pagination.js'
+import { isZaloPhone, plainPhone, ZALO_RULE } from '../../lib/phone.js'
+import { hasActiveConsent } from '../consent/service.js'
+import { openMeetingUrl } from '../events/seats.js'
+import { ensureShareCode } from '../faces/people.js'
+import { memberProjects } from './directory.js'
 
-// Schema Zod strict: chỉ nhận avatarFileId, coverFileId, contactEmail, skills, interestAreas, và updatedAt (đối chiếu xung đột).
-// Bất kỳ trường nào khác (studentId, email, departmentId, role, memberStatus...) đều bị từ chối 422 (FLOW-12, T3).
+/** Ô chữ tùy chọn: xóa trắng là bỏ hẳn (null). */
+const optionalText = (max: number) =>
+  z
+    .string()
+    .trim()
+    .max(max, `Bạn viết gọn trong ${max} ký tự giúp tụi mình nhé.`)
+    .transform((value) => value || null)
+    .nullable()
+    .optional()
+
+/** Link cá nhân: gõ thiếu https:// thì tự thêm; chỉ nhận địa chỉ web thật, không nhận javascript:, mailto:. */
+const personalLink = z
+  .string()
+  .trim()
+  .max(300, 'Link này dài quá 300 ký tự, bạn dùng link ngắn hơn nhé.')
+  .transform((value) => (!value || /^https?:\/\//i.test(value) ? value : `https://${value}`))
+  .refine((value) => {
+    if (!value) return true
+    const url = URL.canParse(value) ? new URL(value) : null
+    return !!url && url.hostname.includes('.') && !url.username && !url.password
+  }, 'Link chưa đúng, bạn thử lại dạng github.com/ten-cua-ban nhé.')
+  .transform((value) => value || null)
+  .nullable()
+  .optional()
+
+/** Số Zalo lưu gọn 10 chữ số: "0900 000 112" và "+84 900 000 112" đều thành "0900000112". */
+const zaloPhone = z
+  .string()
+  .max(30, ZALO_RULE)
+  .transform(plainPhone)
+  .refine((value) => value === '' || isZaloPhone(value), ZALO_RULE)
+  .transform((value) => value || null)
+  .nullable()
+  .optional()
+
+// Schema Zod strict: chỉ nhận các trường ở MEM-03 và updatedAt (đối chiếu xung đột).
+// Bất kỳ trường nào khác (fullName, studentId, cohort, email, departmentId, role...) đều bị từ chối 422 (FLOW-12, T3).
 export const updateProfileSchema = z
   .object({
-    avatarFileId: z.string().cuid('Mã tệp không đúng định dạng.').nullable().optional(),
-    coverFileId: z.string().cuid('Mã tệp không đúng định dạng.').nullable().optional(),
+    avatarFileId: z.string().cuid('Tụi mình không dùng được ảnh này, bạn tải ảnh khác lên giúp nhé.').nullable().optional(),
+    coverFileId: z.string().cuid('Tụi mình không dùng được ảnh này, bạn tải ảnh khác lên giúp nhé.').nullable().optional(),
     contactEmail: z
       .string()
       .trim()
-      .max(254, 'Email liên hệ không được vượt quá 254 ký tự.')
-      .email('Email liên hệ không đúng định dạng.')
+      .max(254, 'Email này dài quá 254 ký tự.')
+      .email('Email chưa đúng, ví dụ ten@gmail.com.')
       .nullable()
       .optional()
       .or(z.literal('')),
     skills: z
-      .array(z.string().trim().min(1, 'Kỹ năng không được để trống.').max(50, 'Mỗi kỹ năng tối đa 50 ký tự.'))
-      .max(20, 'Tối đa 20 kỹ năng.')
+      .array(z.string().trim().min(1, 'Bạn điền tên kỹ năng giúp tụi mình nhé.').max(50, 'Mỗi kỹ năng tối đa 50 ký tự.'))
+      .max(20, 'Bạn chọn tối đa 20 kỹ năng giúp tụi mình nhé.')
+      // "Figma" và "figma" là một.
+      .transform((items) => [...new Map(items.map((item) => [item.toLowerCase(), item])).values()])
       .optional(),
     interestAreas: z
-      .array(z.string().trim().min(1, 'Lĩnh vực không được để trống.').max(50, 'Mỗi lĩnh vực tối đa 50 ký tự.'))
-      .max(20, 'Tối đa 20 lĩnh vực quan tâm.')
+      .array(z.string().trim().min(1, 'Bạn điền tên lĩnh vực giúp tụi mình nhé.').max(50, 'Mỗi lĩnh vực tối đa 50 ký tự.'))
+      .max(20, 'Bạn chọn tối đa 20 lĩnh vực giúp tụi mình nhé.')
       .optional(),
-    updatedAt: z.string().datetime({ message: 'updatedAt phải là định dạng ISO 8601.' }),
+    tagline: optionalText(100),
+    bio: optionalText(1000),
+    linkUrl: personalLink,
+    faculty: optionalText(120),
+    major: optionalText(120),
+    className: optionalText(30),
+    phoneNumber: zaloPhone,
+    showZalo: z.boolean().optional(),
+    updatedAt: z.string().datetime({ message: 'Tụi mình chưa rõ bạn đang sửa bản nào. Bạn tải lại trang rồi thử lại nhé.' }),
   })
   .strict()
+
+const EDITABLE_FIELDS = Object.keys(updateProfileSchema.shape).filter((field) => field !== 'updatedAt')
 
 export type UpdateProfileInput = z.infer<typeof updateProfileSchema>
 
 export async function getProfile(userId: string) {
-  const [user, roles, pendingFiles] = await Promise.all([
+  // Đồng ý từ trước khi có mã chia sẻ thì sinh mã ở đây; làm trước khi đọc hồ sơ vì lệnh ghi này đổi updatedAt.
+  const onWeb = await hasActiveConsent({ subjectType: 'USER', subjectId: userId, purpose: 'PUBLIC_NAME' })
+  const shareCode = onWeb ? await ensureShareCode(userId) : null
+  const [user, roles, projects] = await Promise.all([
     db.user.findUnique({
       where: { id: userId },
       include: {
@@ -43,14 +99,7 @@ export async function getProfile(userId: string) {
       },
     }),
     getRoles({ id: userId }),
-    db.storedFile.findMany({
-      where: {
-        uploadedById: userId,
-        purpose: { in: ['AVATAR', 'COVER'] },
-        scanStatus: 'PENDING',
-      },
-      select: { purpose: true },
-    }),
+    memberProjects(userId, true),
   ])
   if (!user) throw notFound()
 
@@ -61,44 +110,56 @@ export async function getProfile(userId: string) {
     email: user.email,
     contactEmail: user.contactEmail,
     avatarUrl: user.avatarUrl,
-    avatarProcessing: pendingFiles.some((f) => f.purpose === 'AVATAR'),
     coverUrl: user.coverUrl,
-    coverProcessing: pendingFiles.some((f) => f.purpose === 'COVER'),
     studentId: user.studentId,
     faculty: user.faculty,
     major: user.major,
     cohort: user.cohort,
+    className: user.className,
     phoneNumber: user.phoneNumber,
+    showZalo: user.showZalo,
+    tagline: user.tagline,
+    bio: user.bio,
+    linkUrl: user.linkUrl,
     skills: Array.isArray(user.skills) ? (user.skills as string[]) : [],
     interestAreas: Array.isArray(user.interestAreas) ? (user.interestAreas as string[]) : [],
     departmentId: user.departmentId,
     department: user.department,
     memberStatus: user.memberStatus,
     roles,
+    projects,
+    /** Trang công khai của mình: đang hiện hay không, và mã trên link /people/:code. */
+    web: { visible: onWeb, shareCode },
     updatedAt: user.updatedAt.toISOString(),
-    editableFields: ['avatarFileId', 'coverFileId', 'contactEmail', 'skills', 'interestAreas'] as const,
+    editableFields: EDITABLE_FIELDS,
   }
 }
 
 export async function updateProfile(userId: string, input: UpdateProfileInput) {
   const current = await db.user.findUnique({
     where: { id: userId },
-    select: { id: true, updatedAt: true, avatarUrl: true },
+    select: { phoneNumber: true, showZalo: true },
   })
   if (!current) throw notFound()
 
-  const updateData: {
-    avatarUrl?: string | null
-    coverUrl?: string | null
-    contactEmail?: string | null
-    skills?: string[]
-    interestAreas?: string[]
-  } = {}
+  const zalo = { ...current, ...(input.phoneNumber !== undefined && { phoneNumber: input.phoneNumber }), ...(input.showZalo !== undefined && { showZalo: input.showZalo }) }
+  if ((input.phoneNumber !== undefined || input.showZalo !== undefined) && zalo.showZalo && !isZaloPhone(plainPhone(zalo.phoneNumber ?? ''))) {
+    // Số nhập từ trước có thể sai dạng: bật chia sẻ thì phải sửa lại, không thì cả CLB vẫn không nhắn được.
+    const message = zalo.phoneNumber ? ZALO_RULE : 'Bạn thêm số Zalo trước, hoặc tắt chia sẻ số nhé.'
+    throw new z.ZodError([{ code: 'custom', path: ['phoneNumber'], message, input: null }])
+  }
 
-  // Ảnh đại diện và ảnh bìa dùng chung cơ chế: tệp phải do chính mình tải, đúng mục đích; đang quét thì giữ ảnh cũ.
+  const { avatarFileId, coverFileId, updatedAt, contactEmail, ...fields } = input
+  const updateData = {
+    ...fields, // khóa undefined thì Prisma giữ nguyên cột đó
+    ...(contactEmail === undefined ? {} : { contactEmail: contactEmail || null }),
+    updatedAt: new Date(), // luôn có cột để ghi: updateMany với data rỗng trả count 0, tưởng nhầm là xung đột
+  } as Prisma.UserUpdateManyMutationInput
+
+  // Ảnh đại diện và ảnh bìa dùng chung cơ chế: tệp phải do chính mình tải, đúng mục đích và đã quét xong.
   for (const [fileId, purpose, field] of [
-    [input.avatarFileId, 'AVATAR', 'avatarUrl'],
-    [input.coverFileId, 'COVER', 'coverUrl'],
+    [avatarFileId, 'AVATAR', 'avatarUrl'],
+    [coverFileId, 'COVER', 'coverUrl'],
   ] as const) {
     if (fileId === undefined) continue
     if (fileId === null) {
@@ -107,45 +168,22 @@ export async function updateProfile(userId: string, input: UpdateProfileInput) {
     }
     const file = await db.storedFile.findUnique({ where: { id: fileId } })
     if (!file || file.uploadedById !== userId || file.purpose !== purpose) {
-      throw new AppError(422, 'validation', 'Tệp ảnh không hợp lệ.')
+      throw new AppError(422, 'validation', 'Tụi mình không dùng được ảnh này, bạn tải ảnh khác lên giúp nhé.')
     }
     if (file.scanStatus === 'REJECTED') {
-      throw new AppError(422, 'validation', 'Tệp ảnh bị từ chối do chứa mã độc.')
+      throw new AppError(422, 'validation', 'Ảnh này không qua được bước kiểm tra an toàn, bạn chọn ảnh khác giúp nhé.')
     }
-    if (file.scanStatus === 'CLEAN') {
-      updateData[field] = `/api/portal/files/${file.id}`
+    // Không nơi nào gán ảnh sau khi quét xong, nên báo để bạn ấy lưu lại thay vì lưu mà mất ảnh.
+    if (file.scanStatus === 'PENDING') {
+      const message = 'Tụi mình chưa kiểm tra xong ảnh này. Bạn đợi một phút rồi bấm Lưu lại, hoặc bỏ ảnh để lưu phần khác trước nhé.'
+      throw new z.ZodError([{ code: 'custom', path: [purpose === 'AVATAR' ? 'avatarFileId' : 'coverFileId'], message, input: fileId }])
     }
-    // Khi scanStatus === 'PENDING': không đổi URL, giữ ảnh cũ (FLOW-12)
-  }
-
-  if (input.contactEmail !== undefined) {
-    updateData.contactEmail = input.contactEmail === '' ? null : input.contactEmail
-  }
-  if (input.skills !== undefined) {
-    updateData.skills = input.skills
-  }
-  if (input.interestAreas !== undefined) {
-    updateData.interestAreas = input.interestAreas
+    updateData[field] = `/api/portal/files/${file.id}`
   }
 
   // STATE-09: Kiểm tra xung đột phiên bản nguyên tử bằng updateMany
-  if (Object.keys(updateData).length > 0) {
-    const result = await db.user.updateMany({
-      where: {
-        id: userId,
-        updatedAt: new Date(input.updatedAt),
-      },
-      data: updateData,
-    })
-
-    if (result.count === 0) {
-      throw conflict('Dữ liệu hồ sơ đã thay đổi từ một phiên khác. Vui lòng tải lại trang.')
-    }
-  } else {
-    if (current.updatedAt.toISOString() !== input.updatedAt) {
-      throw conflict('Dữ liệu hồ sơ đã thay đổi từ một phiên khác. Vui lòng tải lại trang.')
-    }
-  }
+  const { count } = await db.user.updateMany({ where: { id: userId, updatedAt: new Date(updatedAt) }, data: updateData })
+  if (count === 0) throw conflict('Hồ sơ của bạn vừa được cập nhật ở nơi khác. Bạn tải bản mới nhất rồi lưu lại nhé.')
 
   return getProfile(userId)
 }
@@ -210,29 +248,37 @@ export async function getRoles(user: { id: string }) {
 }
 
 export async function getActivity(userId: string, query: PageQuery = { page: 1, pageSize: 20 }) {
-  const where = { userId }
+  // Buổi hủy rồi lấy lại đang là bản nháp: với thành viên coi như chưa có.
+  const where: Prisma.EventRegistrationWhereInput = { userId, event: { status: { not: 'DRAFT' } } }
   const [registrations, total] = await Promise.all([
     db.eventRegistration.findMany({
       where,
       include: {
+        user: { select: { departmentId: true } },
         event: {
           select: {
             id: true,
             title: true,
             slug: true,
+            audience: true,
+            departmentId: true,
             startAt: true,
             endAt: true,
             location: true,
             onlineUrl: true,
+            status: true,
+            postponedAt: true,
           },
         },
       },
-      orderBy: { registeredAt: 'desc' },
+      orderBy: [{ registeredAt: 'desc' }, { id: 'desc' }],
       ...pageArgs(query),
     }),
     db.eventRegistration.count({ where }),
   ])
 
+  // Buổi đã thu về nội bộ một ban khác thì chỉ còn tên và ngày.
+  const inScope = (r: (typeof registrations)[number]) => r.event.audience !== 'DEPARTMENT' || (r.event.departmentId !== null && r.event.departmentId === r.user?.departmentId)
   const items = registrations.map((r) => ({
     id: r.id,
     registrationCode: r.registrationCode,
@@ -246,8 +292,9 @@ export async function getActivity(userId: string, query: PageQuery = { page: 1, 
       slug: r.event.slug,
       startAt: r.event.startAt.toISOString(),
       endAt: r.event.endAt.toISOString(),
-      location: r.event.location,
-      onlineUrl: r.event.onlineUrl,
+      location: inScope(r) ? r.event.location : null,
+      isOnline: r.event.onlineUrl !== null,
+      onlineUrl: openMeetingUrl(r.event, r.status === 'REGISTERED' && inScope(r)),
     },
   }))
 

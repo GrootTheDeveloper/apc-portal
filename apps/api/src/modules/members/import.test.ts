@@ -43,32 +43,24 @@ app.addHook('onRequest', async (request) => {
   request.user = key ? users[key] ?? null : null
 })
 
-function multipart(file: string, fields: Record<string, string> = {}) {
-  const boundary = `----apc-d5-${randomUUID()}`
-  const chunks: Buffer[] = []
-  for (const [name, value] of Object.entries(fields)) {
-    chunks.push(Buffer.from(`--${boundary}\r\nContent-Disposition: form-data; name="${name}"\r\n\r\n${value}\r\n`))
-  }
-  chunks.push(Buffer.from(`--${boundary}\r\nContent-Disposition: form-data; name="file"; filename="members.csv"\r\nContent-Type: text/csv\r\n\r\n${file}\r\n--${boundary}--\r\n`))
-  return { payload: Buffer.concat(chunks), contentType: `multipart/form-data; boundary=${boundary}` }
-}
+const post = (url: string, user: 'board' | 'manager' | null, payload: object = {}) =>
+  app.inject({ method: 'POST', url, headers: { origin: config.WEB_URL, ...(user ? { 'x-test-user': user } : {}) }, payload })
+const validate = (payload: object, user: 'board' | 'manager' | null = 'board') => post('/admin/members/import/validate', user, payload)
+const commit = (payload: object, user: 'board' | 'manager' | null = 'board') => post('/admin/members/import/commit', user, payload)
 
-function postCsv(url: string, user: 'board' | 'manager' | null, csv: string, fields: Record<string, string> = {}) {
-  const body = multipart(csv, fields)
-  return app.inject({
-    method: 'POST',
-    url,
-    headers: {
-      origin: config.WEB_URL,
-      'content-type': body.contentType,
-      ...(user ? { 'x-test-user': user } : {}),
-    },
-    payload: body.payload,
-  })
-}
-
-const csv = (username = `csv-${tag}`, studentId = `D5-${tag.toUpperCase()}`, departmentCode = `d5-${tag}`) =>
-  `fullName,username,email,studentId,faculty,major,cohort,departmentCode\r\nNguyễn Văn D5,${username},${username}@example.com,${studentId},Khoa mẫu,Ngành mẫu,K29,${departmentCode}\r\n`
+const HEADER = ['Họ và tên', 'MSSV', 'Lớp', 'Khóa', 'Khoa', 'Ngành', 'Số Zalo', 'Email', 'Ban']
+const row = (n: string, changes: Record<string, string> = {}) => ({
+  fullName: `Tô Gia ${n}`,
+  studentId: `D5${n}-${tag}`.toUpperCase(),
+  className: 'SE26C',
+  cohort: 'Khóa 5',
+  faculty: 'Công nghệ',
+  major: 'Kỹ thuật phần mềm',
+  phoneNumber: '0900000180',
+  email: `d5-${n.toLowerCase()}-${tag}@example.com`,
+  department: `D5 Active ${tag}`,
+  ...changes,
+})
 
 beforeAll(async () => {
   await app.ready()
@@ -82,7 +74,7 @@ beforeAll(async () => {
 })
 
 afterAll(async () => {
-  const users = await db.user.findMany({ where: { username: { endsWith: `-${tag}` } }, select: { id: true } })
+  const users = await db.user.findMany({ where: { OR: [{ username: { endsWith: `-${tag}` } }, { email: { endsWith: `-${tag}@example.com` } }] }, select: { id: true } })
   const ids = users.map(({ id }) => id)
   const exports = await db.exportFile.findMany({ where: { createdById: { in: ids } }, select: { id: true, storageKey: true } })
   for (const file of exports) objects.delete(file.storageKey)
@@ -94,99 +86,129 @@ afterAll(async () => {
   await app.close()
 })
 
-describe('D5: nhập/xuất CSV thành viên', () => {
-  it('BOARD tải mẫu; người không có quyền bị từ chối', async () => {
-    const allowed = await app.inject({ method: 'GET', url: '/admin/members/import/template', headers: { 'x-test-user': 'board' } })
+describe('nhập nhiều thành viên', () => {
+  it('tệp mẫu có tên cột tiếng Việt, đọc lại được; người không có quyền bị từ chối', async () => {
+    const template = (user: string) => app.inject({ method: 'GET', url: '/admin/members/import/template', headers: { 'x-test-user': user } })
+    const allowed = await template('board')
     expect(allowed.statusCode).toBe(200)
     expect(allowed.headers['content-type']).toContain('text/csv')
-    expect(allowed.body).toContain('fullName,username,email,studentId,faculty,major,cohort,departmentCode')
-    const denied = await app.inject({ method: 'GET', url: '/admin/members/import/template', headers: { 'x-test-user': 'manager' } })
-    expect(denied.statusCode).toBe(403)
+    expect(allowed.body).toContain(HEADER.join(','))
+    const read = await validate({ text: allowed.body })
+    expect(read.json()).toMatchObject({ rows: [{ fullName: 'Nguyễn Văn A', studentId: '20260001', phoneNumber: '0900000001' }] })
+    expect((await template('manager')).statusCode).toBe(403)
   })
 
-  it('kiểm tra CSV không ghi database, báo chính xác dòng/cột; chỉ BOARD được kiểm tra', async () => {
-    const candidate = `csv-${tag}`
-    const before = await db.user.count({ where: { username: candidate } })
-    const allowed = await postCsv('/admin/members/import/validate', 'board', csv(candidate))
-    expect(allowed.statusCode).toBe(200)
-    expect(allowed.json()).toMatchObject({ validRows: 1, totalRows: 1, errors: [] })
-    expect(allowed.json().fileHash).toMatch(/^[a-f0-9]{64}$/)
-    expect(allowed.json().batchId).toMatch(/^[a-f0-9]{64}$/)
-    expect(await db.user.count({ where: { username: candidate } })).toBe(before)
+  it('đọc bảng dán từ Excel và CSV dấu chấm phẩy, cột đổi chỗ, tên ban viết tắt; chưa ghi gì', async () => {
+    const pasted = await validate({ text: `Ban\tEmail\tHọ tên\tMã số sinh viên\tLớp\tSĐT\r\nd5 active ${tag}\td5-dan-${tag}@example.com\tMạc Thu Trang\tDAN-${tag}\tKT26B\t900000181\r\n\t\t\t\t\t\r\n` })
+    expect(pasted.statusCode).toBe(200)
+    expect(pasted.json()).toEqual({
+      errors: [],
+      rows: [expect.objectContaining({ fullName: 'Mạc Thu Trang', department: `D5 Active ${tag}`, className: 'KT26B', cohort: '' })],
+    })
+    const semicolon = await validate({ text: `﻿Họ và tên;MSSV;Lớp;Ngành;Email;Ban\nHứa Bảo Châu;CHAU-${tag};SE26A;Kinh tế, quản trị;d5-chau-${tag}@example.com;d5-${tag}\n` })
+    expect(semicolon.json()).toMatchObject({ errors: [], rows: [{ major: 'Kinh tế, quản trị', department: `D5 Active ${tag}` }] })
+    expect(await db.user.count({ where: { email: { endsWith: `-${tag}@example.com` } } })).toBe(0)
 
-    const invalid = await postCsv('/admin/members/import/validate', 'board', csv(candidate, 'bad student id', `d5-${tag}`))
-    expect(invalid.statusCode).toBe(200)
-    expect(invalid.json().errors).toContainEqual(expect.objectContaining({ row: 2, column: 'studentId' }))
-    const badEmailCsv = csv(candidate, `D5-${tag.toUpperCase()}`).replace(`${candidate}@example.com`, 'invalid-email')
-    const badEmailCheck = await postCsv('/admin/members/import/validate', 'board', badEmailCsv)
-    const rejectedCommit = await postCsv('/admin/members/import/commit', 'board', badEmailCsv, { batchId: badEmailCheck.json().batchId })
-    expect(rejectedCommit.statusCode).toBe(422)
-    expect(await db.user.count({ where: { username: candidate } })).toBe(before)
-    const denied = await postCsv('/admin/members/import/validate', 'manager', csv())
-    expect(denied.statusCode).toBe(403)
+    expect((await validate({ rows: [row('A')] }, 'manager')).statusCode).toBe(403)
+    expect((await validate({ rows: [row('A')] }, null)).statusCode).toBe(401)
   })
 
-  it('từ chối header sai, quá 500 dòng và ban ARCHIVED trước khi nhập', async () => {
-    const wrongHeader = await postCsv('/admin/members/import/validate', 'board', 'name,username\r\nA,b\r\n')
-    expect(wrongHeader.statusCode).toBe(422)
-
-    const overLimit = `fullName,username,email,studentId,faculty,major,cohort,departmentCode\r\n${Array.from({ length: 501 }, (_, i) => `A,over-${i}-${tag},over-${i}@example.com,ID-${i}-X,,,,d5-${tag}`).join('\r\n')}`
-    const tooMany = await postCsv('/admin/members/import/validate', 'board', overLimit)
-    expect(tooMany.statusCode).toBe(422)
-
-    const tooLarge = await postCsv('/admin/members/import/validate', 'board', 'x'.repeat(2 * 1024 * 1024 + 1))
-    expect(tooLarge.statusCode).toBe(422)
-
-    const archived = await postCsv('/admin/members/import/validate', 'board', csv(`archive-${tag}`, `AR-${tag.toUpperCase()}`, `d5-old-${tag}`))
-    expect(archived.statusCode).toBe(200)
-    expect(archived.json().errors).toContainEqual(expect.objectContaining({ row: 2, column: 'departmentCode', message: 'Ban đã lưu trữ, không thể gán thành viên mới.' }))
+  it('thiếu cột, quá 500 dòng hoặc bảng trống thì báo rõ (422)', async () => {
+    const wrong = await validate({ text: 'name,username\r\nA,b\r\n' })
+    expect(wrong.statusCode).toBe(422)
+    expect(wrong.json().issues[0].message).toContain('thiếu cột Họ và tên, MSSV, Lớp, Email, Ban')
+    expect((await validate({ rows: Array.from({ length: 501 }, () => row('A')) })).statusCode).toBe(422)
+    expect((await validate({ text: HEADER.join(',') })).statusCode).toBe(422)
+    expect((await validate({})).statusCode).toBe(422)
   })
 
-  it('nhập nguyên lô trong một transaction, idempotent và audit có hash/mã lô', async () => {
-    const username = `commit-${tag}`
-    const content = csv(username, `CM-${tag.toUpperCase()}`)
-    const checked = await postCsv('/admin/members/import/validate', 'board', content)
-    const { batchId, fileHash } = checked.json<{ batchId: string; fileHash: string }>()
+  it('chỉ đúng dòng, đúng ô sai: thiếu lớp, MSSV ngắn, số Zalo sai, trùng trong bảng, trùng trong CLB, ban không dùng được', async () => {
+    const response = await validate({
+      rows: [
+        row('A'),
+        row('B', { className: '', studentId: '12', phoneNumber: '0900' }),
+        row('C', { email: row('A').email.toUpperCase() }),
+        row('D', { email: `d5-board-${tag}@test.local` }),
+        row('E', { department: `D5 Archived ${tag}` }),
+        row('F', { department: 'Ban Lạ' }),
+      ],
+    })
+    expect(response.json().errors).toEqual([
+      { row: 1, column: 'studentId', message: 'MSSV cần ít nhất 4 ký tự.' },
+      { row: 1, column: 'className', message: 'Lớp còn trống.' },
+      { row: 1, column: 'phoneNumber', message: 'Số Zalo cần đủ 10 số, bắt đầu bằng 0.' },
+      { row: 2, column: 'email', message: 'Email trùng với dòng 1.' },
+      { row: 3, column: 'email', message: 'Email này đã có trong CLB.' },
+      { row: 4, column: 'department', message: `D5 Archived ${tag} đã lưu trữ.` },
+      { row: 5, column: 'department', message: 'Chưa có ban tên “Ban Lạ”.' },
+    ])
+  })
 
-    const imported = await postCsv('/admin/members/import/commit', 'board', content, { batchId })
+  it('nhập cả danh sách: mật khẩu tạm trả đúng một lần, gửi lại không tạo thêm, nhật ký không có dữ liệu cá nhân', async () => {
+    // Hai bạn trùng tên: tên đăng nhập tự thêm số.
+    const rows = [row('Huy', { phoneNumber: '900000182' }), row('Huy2', { fullName: 'Tô Gia Huy', phoneNumber: '' })]
+    const imported = await commit({ rows })
     expect(imported.statusCode).toBe(201)
-    expect(imported.json()).toMatchObject({ batchId, importedRows: 1, alreadyImported: false })
-    const user = await db.user.findUniqueOrThrow({ where: { username } })
-    expect(user).toMatchObject({
-      status: 'PENDING_ACTIVATION',
-      isTemporaryPassword: true,
-      mustChangePassword: true,
-      studentId: `CM-${tag.toUpperCase()}`,
-      faculty: 'Khoa mẫu',
-      major: 'Ngành mẫu',
-      cohort: 'K29',
-      departmentId,
-    })
-    expect(imported.json()).not.toHaveProperty('temporaryPassword')
-    expect(await db.userRole.count({ where: { userId: user.id } })).toBe(0)
+    const { items } = imported.json()
+    expect(items).toMatchObject([
+      { fullName: 'Tô Gia Huy', department: `D5 Active ${tag}`, phoneNumber: '0900000182', temporaryPassword: expect.stringMatching(/^\w{5}(-\w{5}){3}$/) },
+      { fullName: 'Tô Gia Huy', phoneNumber: null },
+    ])
+    const [first, second] = await Promise.all(items.map(({ id }: { id: string }) => db.user.findUniqueOrThrow({ where: { id } })))
+    expect(first).toMatchObject({ status: 'PENDING_ACTIVATION', mustChangePassword: true, studentId: rows[0]!.studentId, className: 'SE26C', cohort: 'Khóa 5', faculty: 'Công nghệ', major: 'Kỹ thuật phần mềm', departmentId })
+    expect(first.username).toMatch(/^to\.gia\.huy\d*$/)
+    expect(second.username).not.toBe(first.username)
+    expect(await db.userRole.count({ where: { userId: first.id } })).toBe(0)
 
-    const replay = await postCsv('/admin/members/import/commit', 'board', content, { batchId })
-    expect(replay.statusCode).toBe(201)
-    expect(replay.json()).toMatchObject({ batchId, alreadyImported: true })
-    expect(await db.user.count({ where: { username } })).toBe(1)
-    const audit = await db.auditLog.findFirstOrThrow({
-      where: { actorId: boardId, action: 'member.import', targetType: 'MEMBER_IMPORT_BATCH', targetId: batchId },
-    })
-    expect(audit.metadata).toMatchObject({ batchId, fileHash, rowCount: 1 })
+    const replay = await commit({ rows })
+    expect(replay.json()).toEqual({ alreadyImported: true, items: [] })
+    const logs = await db.auditLog.findMany({ where: { actorId: boardId } })
+    expect(logs.find((log) => log.action === 'member.import')?.metadata).toMatchObject({ rowCount: 2, fileHash: expect.stringMatching(/^[a-f0-9]{64}$/) })
+    for (const secret of [items[0].temporaryPassword, rows[0]!.email, rows[0]!.studentId]) expect(JSON.stringify(logs)).not.toContain(secret)
 
-    const denied = await postCsv('/admin/members/import/commit', 'manager', content, { batchId })
-    expect(denied.statusCode).toBe(403)
+    expect((await commit({ rows: [row('X')] }, 'manager')).statusCode).toBe(403)
   })
 
-  it('xuất CSV qua D6 có audit và manager bị từ chối', async () => {
-    const allowed = await app.inject({ method: 'POST', url: '/admin/members/export', headers: { origin: config.WEB_URL, 'x-test-user': 'board' } })
-    expect(allowed.statusCode).toBe(201)
-    const created = allowed.json<{ id: string }>()
-    const audit = await db.auditLog.findFirstOrThrow({ where: { targetType: 'EXPORT_FILE', targetId: created.id, action: 'member.export' } })
-    expect(audit.actorId).toBe(boardId)
-    expect(audit.metadata).toMatchObject({ kind: 'member', rowCount: expect.any(Number) })
+  it('còn một dòng sai thì không ai được tạo (422)', async () => {
+    const rows = [row('Dung'), row('Sai', { className: '' })]
+    const response = await commit({ rows })
+    expect(response.statusCode).toBe(422)
+    expect(response.json().issues).toMatchObject([{ path: ['rows', 1, 'className'], message: 'Lớp còn trống.' }])
+    expect(await db.user.count({ where: { email: rows[0]!.email } })).toBe(0)
+  })
+})
 
-    const denied = await app.inject({ method: 'POST', url: '/admin/members/export', headers: { origin: config.WEB_URL, 'x-test-user': 'manager' } })
-    expect(denied.statusCode).toBe(403)
+describe('tải danh sách', () => {
+  const download = async (payload: object = {}) => {
+    const created = await post('/admin/members/export', 'board', payload)
+    expect(created.statusCode).toBe(201)
+    const file = await db.exportFile.findUniqueOrThrow({ where: { id: created.json().id } })
+    return { ...created.json(), text: objects.get(file.storageKey)!.toString('utf8') as string }
+  }
+
+  it('tải theo bộ lọc hoặc đúng những bạn đang chọn; danh sách gửi trường chỉ có bốn cột', async () => {
+    await db.user.update({ where: { id: users.manager.id }, data: { studentId: `QL-${tag}`, className: 'SE24A' } })
+    const full = await download({ departmentId })
+    expect(full.text).toContain(HEADER.join(','))
+    const audit = await db.auditLog.findFirstOrThrow({ where: { targetType: 'EXPORT_FILE', targetId: full.id, action: 'member.export' } })
+    expect(audit).toMatchObject({ actorId: boardId, metadata: { kind: 'member', rowCount: await db.user.count({ where: { departmentId } }) } })
+
+    const school = await download({ ids: [users.manager.id], format: 'school' })
+    expect(school.filename).toMatch(/^danh-sach-gui-truong-/)
+    expect(school.text.replace('﻿', '').trim().split('\r\n')).toEqual(['Họ và tên,MSSV,Lớp,Email', `D5 d5-manager,QL-${tag},SE24A,d5-manager-${tag}@test.local`])
+  })
+
+  it('người đã rời: tệp chỉ có email liên hệ, không có email đăng nhập', async () => {
+    const left = await db.user.create({
+      data: { username: `da-roi-${tag}`, email: `da-roi-${tag}@test.local`, contactEmail: `lien-he-${tag}@test.local`, fullName: 'D5 đã rời', passwordHash: 'not-used', status: 'INACTIVE', memberStatus: 'LEFT' },
+    })
+    const { text } = await download({ ids: [left.id], status: 'LEFT' })
+    expect(text).toContain(`lien-he-${tag}@test.local`)
+    expect(text).not.toContain(left.email)
+  })
+
+  it('lọc sai kiểu thì 422; quản lý ban bị từ chối', async () => {
+    expect((await post('/admin/members/export', 'board', { status: 'SAI' })).statusCode).toBe(422)
+    expect((await post('/admin/members/export', 'manager')).statusCode).toBe(403)
   })
 })

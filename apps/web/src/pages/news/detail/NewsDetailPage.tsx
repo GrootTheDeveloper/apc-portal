@@ -1,82 +1,70 @@
 import { Link, useLocation, useParams } from 'react-router-dom'
 
 import { AsyncState } from '../../../components/AsyncState'
-import { Breadcrumb } from '../../../components/Breadcrumb'
-import { PageHero } from '../../../components/PageHero'
+import { NewsCard } from '../../../components/NewsCard'
 import { Seo } from '../../../components/Seo'
+import { ShareButtons } from '../../../components/ShareButtons'
 import { useApi } from '../../../hooks/useApi'
-import type { NewsDetailItem } from '../../../lib/content'
-import { formatDate } from '../../../lib/format'
+import type { Page } from '../../../lib/api'
+import type { NewsDetailItem, NewsItem } from '../../../lib/content'
 import { NotFound } from '../../NotFound'
+import { NewsArticle } from './NewsArticle'
 
-/** Trang chi tiết tin tức */
+/** Ba bài khác ở cuối bài; đang tải, lỗi hay chưa có bài nào khác thì không hiện. */
+function MoreNews({ slug }: { slug: string }) {
+  const { data } = useApi<Page<NewsItem> & { pinned?: NewsItem | null }>('/public/news?pageSize=4')
+  const items = [...(data?.items ?? []), ...(data?.pinned ? [data.pinned] : [])].filter((item) => item.slug !== slug).slice(0, 3)
+  if (items.length === 0) return null
+  return (
+    <section aria-labelledby="more-news" className="px-4 pt-10 md:px-8 md:pt-16">
+      <div className="mx-auto max-w-container-max">
+        <div className="mb-4 flex items-end justify-between gap-5 md:mb-6">
+          <h2 id="more-news" className="font-display text-[27px] font-extrabold leading-[1.04] tracking-[-0.02em] md:text-[44px]">
+            Đọc tiếp <span className="text-apc-red">bài khác</span>
+          </h2>
+          <Link to="/news" className="inline-flex min-h-11 items-center whitespace-nowrap text-[17px] font-extrabold text-apc-red underline underline-offset-4 max-md:hidden">
+            Về Tin tức →
+          </Link>
+        </div>
+        <div className="grid gap-x-[26px] gap-y-5 md:grid-cols-3">
+          {items.map((item) => (
+            <NewsCard key={item.id} item={item} />
+          ))}
+        </div>
+      </div>
+    </section>
+  )
+}
+
+/** Trang đọc một bài. */
 export function NewsDetailPage() {
   const { slug } = useParams<{ slug: string }>()
-  const location = useLocation()
-  const backTo = (location.state as { from?: string } | null)?.from ?? '/news'
+  const from = (useLocation().state as { from?: string } | null)?.from
   const { data: item, loading, error, reload } = useApi<NewsDetailItem>(slug ? `/public/news/${slug}` : null)
 
-  // Bài không tồn tại, nháp, lưu trữ hay nội bộ đều trả 404 (docs/02 §12)
-  if (!slug || error?.status === 404) {
-    return <NotFound />
-  }
+  // Bài không tồn tại, nháp, đã cất hay nội bộ đều trả 404 (docs/02 §12)
+  if (!slug || error?.status === 404) return <NotFound />
 
   return (
     <main>
-      <AsyncState loading={loading} error={error} empty={false} onRetry={reload}>
+      <AsyncState loading={loading} skeleton="record" error={error} empty={false} onRetry={reload}>
         {item && (
-          <article>
-            {/* metaTitle/metaDescription để trống thì dùng tiêu đề/tóm tắt */}
-            {/* Map fileId từ D2 thành URL public để hiển thị ảnh đúng */}
+          <>
+            {/* metaTitle/metaDescription để trống thì dùng tiêu đề/câu mở đầu */}
             <Seo
               title={item.metaTitle || item.title}
               description={item.metaDescription || item.summary}
               path={`/news/${slug}`}
               imageUrl={item.thumbnailUrl ? `/api/public/files/${item.thumbnailUrl}` : null}
             />
-            <PageHero
-              tone="gold"
-              top={
-                <Breadcrumb
-                  items={[
-                    { label: 'trang chủ', to: '/' },
-                    { label: 'tin tức', to: backTo },
-                    { label: item.title },
-                  ]}
-                />
-              }
-              compact
-              comment={item.category.toLowerCase()}
-              title={item.title}
-              lede={item.summary}
-            >
-              {item.publishedAt && <p className="mt-6 font-code text-[14px] font-bold opacity-75">{formatDate(item.publishedAt)}</p>}
-            </PageHero>
-
-            <section className="px-4 py-[clamp(40px,7vh,80px)] md:px-8">
-              <div className="mx-auto w-full max-w-[760px]">
-                {item.thumbnailUrl && (
-                  <div data-rv className="photo mb-10 aspect-[16/9] bg-soft">
-                    {/* Map fileId từ D2 thành URL public để hiển thị ảnh đúng */}
-                    <img alt="" className="h-full" src={`/api/public/files/${item.thumbnailUrl}`} />
-                  </div>
-                )}
-                {/* Tách đoạn theo dòng trống, giữ xuống dòng trong đoạn */}
-                <div className="flex flex-col gap-5 text-[18px] leading-relaxed">
-                  {item.content.split('\n\n').map((paragraph, index) => (
-                    <p key={index} className="whitespace-pre-line">
-                      {paragraph}
-                    </p>
-                  ))}
-                </div>
-                <div className="mt-12 border-t-2 border-ink pt-6">
-                  <Link to={backTo} className="inline-flex min-h-12 items-center text-[17px] font-extrabold text-apc-red underline decoration-2 underline-offset-4">
-                    ← Về danh sách tin tức
-                  </Link>
-                </div>
+            <NewsArticle item={item} back={from ? { to: from, label: 'Kết quả tìm kiếm' } : { to: '/news', label: 'Tin tức' }}>
+              <div className="mt-6 flex items-center justify-between gap-6 md:mt-[30px]">
+                <p className="font-display text-[22px] font-bold leading-[1.12] max-md:hidden">Nếu thấy bài viết hay, bạn gửi cho bạn bè cùng đọc nhé.</p>
+                <ShareButtons title={item.title} path={`/news/${slug}`} />
               </div>
-            </section>
-          </article>
+            </NewsArticle>
+            <MoreNews slug={slug} />
+          </>
         )}
       </AsyncState>
     </main>

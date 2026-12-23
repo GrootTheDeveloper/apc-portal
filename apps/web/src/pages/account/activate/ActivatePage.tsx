@@ -1,106 +1,97 @@
 import { type FormEvent, useState } from 'react'
-import { Navigate, useNavigate } from 'react-router-dom'
 
 import { Button } from '../../../components/Button'
-import { Eyebrow } from '../../../components/Eyebrow'
+import { Icon } from '../../../components/Icon'
 import { PasswordField } from '../../../components/PasswordField'
 import { useAuth } from '../../../hooks/useAuth'
+import { useLogout } from '../../../layouts/useLogout'
 import { api, ApiError } from '../../../lib/api'
 import { type Me, needsActivation } from '../../../lib/auth'
-import { fieldErrors } from '../../../lib/formErrors'
-import { PasswordRules } from '../PasswordRules'
-
-type Submit = { phase: 'idle' | 'submitting' } | { phase: 'error'; message: string; fields: Record<string, string[]> }
+import { PASSWORD_MIN, passwordLength } from '../../../lib/passwordLength'
+import { authTitleClass, logoutClass } from '../../auth/authClass'
+import { AuthScreen } from '../../auth/AuthScreen'
+import { Continue } from '../../auth/Continue'
+import { useAuthErrors } from '../../auth/useAuthErrors'
+import { useReturnTo } from '../../auth/useReturnTo'
 
 /**
- * PAGE-AUTH-02 — FLOW-09: tài khoản chờ kích hoạt đổi mật khẩu tạm thành mật khẩu riêng.
- * Đây là trang duy nhất (cùng Đăng xuất) tài khoản đó được mở; xong thì vào /portal với phiên mới.
+ * PAGE-AUTH-02 — FLOW-09: đổi mật khẩu tạm thành mật khẩu riêng. Đây là trang duy nhất (cùng Đăng xuất) tài khoản đó được mở;
+ * xong thì vào Bảng tin, ai giữ vai bắt buộc 2 lớp thì route guard đưa sang Xác minh 2 bước trước.
  */
 export function ActivatePage() {
-  const { user, setMe, logout } = useAuth()
-  const navigate = useNavigate()
+  const { user, setMe, refresh } = useAuth()
+  const { logout } = useLogout()
+  const returnTo = useReturnTo()
+  const errors = useAuthErrors()
   const [newPassword, setNewPassword] = useState('')
-  const [confirmPassword, setConfirmPassword] = useState('')
-  const [submit, setSubmit] = useState<Submit>({ phase: 'idle' })
+  const [submitting, setSubmitting] = useState(false)
 
-  // Đã kích hoạt (kể cả ngay sau khi gửi thành công): sang trang thành viên.
-  if (user && !needsActivation(user)) return <Navigate to="/portal" replace />
+  if (user && !needsActivation(user)) return <Continue returnTo={returnTo} />
 
   async function handleSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault()
-    setSubmit({ phase: 'submitting' })
+    if (submitting) return
+    setSubmitting(true)
+    errors.reset()
     try {
-      setMe(await api<Me>('/auth/activate', { body: { newPassword, confirmPassword } }))
-    } catch (error) {
-      const message =
-        error instanceof ApiError && error.status !== 422 ? error.message : 'Mật khẩu mới chưa đạt điều kiện. Xem lỗi ở từng ô.'
-      setSubmit({ phase: 'error', message, fields: fieldErrors(error) })
+      // Chỉ một ô vì chữ đang hiện rõ; API vẫn nhận hai trường.
+      setMe(await api<Me>('/auth/activate', { body: { newPassword, confirmPassword: newPassword } }))
+    } catch (caught) {
+      errors.fail(caught)
+      setSubmitting(false)
+      // Mật khẩu đã đặt xong ở lần gửi trước hoặc ở tab khác: hỏi lại rồi đi tiếp.
+      if (caught instanceof ApiError && caught.status === 409) void refresh()
     }
   }
 
-  const submitting = submit.phase === 'submitting'
-  const fields = submit.phase === 'error' ? submit.fields : {}
+  const { enough, text } = passwordLength(newPassword)
+  const name = user?.fullName.trim().split(/\s+/).at(-1)
+  /** thành viên cũ quên mật khẩu, vừa được cấp mật khẩu tạm */
+  const returning = user?.status === 'ACTIVE'
 
   return (
-    <main className="px-4 py-16 md:px-8">
-      <div className="mx-auto w-full max-w-[560px]">
-        <Eyebrow className="text-apc-blue">kích hoạt tài khoản</Eyebrow>
-        <h1 className="mt-3 font-display text-[clamp(40px,5vw,64px)] font-extrabold leading-[0.95] tracking-[-0.035em]">
-          Đặt mật khẩu của bạn
-        </h1>
-        <p className="mt-4 text-[18px] leading-relaxed text-muted">
-          Xin chào {user?.fullName}. Bạn đang dùng mật khẩu tạm do Ban Chủ nhiệm cấp. Hãy đặt mật khẩu riêng để bắt đầu
-          dùng Portal.
+    <AuthScreen>
+      <img src="/assets/mascot/lua_chao.webp" alt="" width={165} height={182} className="mx-auto mb-3" />
+      <h1 className={`${authTitleClass} text-[34px]`}>
+        Chào {name}, {returning ? 'bạn đặt mật khẩu mới nhé!' : 'mừng bạn đến với CLB!'}
+      </h1>
+      <p className="mb-5 mt-1.5">
+        Mật khẩu tạm chỉ dùng được một lần. {returning ? 'Đặt xong, bạn vẫn đăng nhập bằng' : 'Bạn đặt mật khẩu riêng của mình nhé, từ giờ bạn sẽ đăng nhập bằng'} <b className="break-words">{user?.email}</b>.
+      </p>
+
+      <form className="flex flex-col" onSubmit={handleSubmit} {...errors.form} noValidate aria-busy={submitting}>
+        {/* Cho trình quản lý mật khẩu biết mật khẩu mới thuộc tài khoản nào. */}
+        <input type="text" name="email" autoComplete="username" value={user?.email ?? ''} readOnly hidden />
+        <PasswordField
+          label="Đặt mật khẩu"
+          name="newPassword"
+          autoComplete="new-password"
+          shownAtFirst
+          describedBy="password-hint"
+          value={newPassword}
+          onChange={setNewPassword}
+          errors={errors.fields.newPassword}
+        />
+        <p className="mt-3 flex items-center gap-2 font-bold">
+          <span className={`grid size-[26px] shrink-0 place-items-center rounded-full ${enough ? 'bg-apc-blue text-paper' : 'bg-soft text-muted'}`}>
+            <Icon name={enough ? 'check' : 'edit'} className="text-[18px]" />
+          </span>
+          {text}
         </p>
-
-        <div className="mt-8">
-          <PasswordRules extra="Khác mật khẩu tạm thời." />
-        </div>
-
-        <form className="mt-8 flex flex-col gap-6" onSubmit={handleSubmit} noValidate aria-busy={submitting}>
-          <PasswordField
-            label="mật khẩu mới"
-            name="newPassword"
-            autoComplete="new-password"
-            value={newPassword}
-            onChange={setNewPassword}
-            errors={fields.newPassword}
-            disabled={submitting}
-          />
-          <PasswordField
-            label="nhập lại mật khẩu mới"
-            name="confirmPassword"
-            autoComplete="new-password"
-            value={confirmPassword}
-            onChange={setConfirmPassword}
-            errors={fields.confirmPassword}
-            disabled={submitting}
-          />
-
-          {submit.phase === 'error' && (
-            <p role="alert" className="rounded-xl bg-apc-red/10 px-4 py-3 text-[15px] font-bold text-apc-red">
-              {submit.message}
-            </p>
-          )}
-
-          <div className="mt-2 flex flex-wrap gap-3">
-            <Button type="submit" disabled={submitting || !newPassword || !confirmPassword}>
-              {submitting ? 'Đang lưu…' : 'Lưu và vào Portal →'}
-            </Button>
-            <Button
-              type="button"
-              variant="outline"
-              disabled={submitting}
-              onClick={async () => {
-                navigate('/', { replace: true })
-                await logout()
-              }}
-            >
-              Đăng xuất
-            </Button>
-          </div>
-        </form>
-      </div>
-    </main>
+        <p id="password-hint" className="mb-4 mt-1 text-muted">
+          Mật khẩu cần có từ {PASSWORD_MIN} ký tự trở lên. Bạn chọn một câu dễ nhớ là tốt nhất.
+        </p>
+        {errors.expired}
+        {errors.alert}
+        <Button type="submit" className="mt-1 w-full" disabled={submitting}>
+          {submitting ? 'Đang lưu…' : 'Lưu và vào Portal'}
+        </Button>
+      </form>
+      <p className="mt-4 text-center">
+        <button type="button" disabled={submitting} onClick={logout} className={logoutClass}>
+          Đăng xuất
+        </button>
+      </p>
+    </AuthScreen>
   )
 }

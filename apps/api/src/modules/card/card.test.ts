@@ -6,10 +6,10 @@ import { buildApp } from '../../app.js'
 import { loadConfig } from '../../config.js'
 import { db } from '../../db/client.js'
 import type { AuthUser } from '../auth/rbac.js'
-import { recordConsent, revokeConsent } from '../consent/service.js'
+import { recordConsent } from '../consent/service.js'
 import { createMemoryStorage } from '../files/storage.js'
 
-// Thẻ thành viên và hồ sơ công khai theo mã. Đăng nhập giả bằng header `x-test-user`.
+// Thẻ thành viên của chính mình. Đăng nhập giả bằng header `x-test-user`.
 const tag = randomUUID().slice(0, 8)
 const { storage } = createMemoryStorage()
 const app = buildApp(loadConfig({ NODE_ENV: 'test' }), { storage })
@@ -21,9 +21,8 @@ app.addHook('onRequest', async (request) => {
 
 let departmentId: string
 const userIds: string[] = []
-const fileIds: string[] = []
 
-const call = (user: 'me' | 'other' | null, method: 'GET' | 'POST', url: string, payload?: object) =>
+const call = (user: 'me' | 'other' | null, method: 'GET' | 'POST' | 'PUT', url: string, payload?: object) =>
   app.inject({
     method,
     url,
@@ -31,7 +30,7 @@ const call = (user: 'me' | 'other' | null, method: 'GET' | 'POST', url: string, 
     headers: { origin: 'http://localhost:5173', ...(user ? { 'x-test-user': user } : {}) },
   })
 
-const consent = (userId: string, purpose: 'PUBLIC_NAME' | 'PUBLIC_PHOTO' | 'PUBLIC_PROFILE') =>
+const consent = (userId: string, purpose: 'PUBLIC_NAME') =>
   db.$transaction((tx) => recordConsent(tx, { subjectType: 'USER', subjectId: userId, purpose }))
 
 const lookup = (code: string) => call(null, 'POST', '/public/members/by-code', { code })
@@ -61,9 +60,9 @@ async function makeUser(key: 'me' | 'other') {
 async function openCard(user: 'me' | 'other') {
   const response = await call(user, 'GET', '/portal/me/card')
   expect(response.statusCode).toBe(200)
-  return response.json<{ shareUrl: string; qrSvg: string }>()
+  return response.json<{ shareUrl: string | null; qrSvg: string | null }>()
 }
-const codeOf = (shareUrl: string) => shareUrl.split('/m/')[1]!
+const codeOf = (shareUrl: string | null) => shareUrl!.split('/m/')[1]!
 
 beforeAll(async () => {
   await app.ready()
@@ -74,19 +73,38 @@ beforeAll(async () => {
 
 afterAll(async () => {
   await db.consentRecord.deleteMany({ where: { subjectId: { in: userIds } } })
+  await db.faceCard.deleteMany({ where: { userId: { in: userIds } } })
   await db.auditLog.deleteMany({ where: { actorId: { in: userIds } } })
-  await db.storedFile.deleteMany({ where: { id: { in: fileIds } } })
+  await db.userRole.deleteMany({ where: { userId: { in: userIds } } })
   await db.user.deleteMany({ where: { id: { in: userIds } } })
   await db.department.delete({ where: { id: departmentId } })
   await app.close()
 })
 
 describe('GET /portal/me/card', () => {
-  it('trả thẻ kèm QR, giữ nguyên mã giữa hai lần mở', async () => {
+  it('trang đang ẩn thì chưa có mã QR và xem thẻ không ghi gì', async () => {
+    expect(await openCard('me')).toMatchObject({ shareCode: null, shareUrl: null, qrSvg: null })
+    expect((await db.user.findUniqueOrThrow({ where: { id: users.me.id } })).shareCode).toBeNull()
+  })
+
+  it('bật trang thì có mã QR, giữ nguyên mã giữa hai lần mở, tắt rồi bật lại vẫn mã cũ', async () => {
+    const setLevel = (level: string) => call('me', 'PUT', '/portal/privacy/consents', { level })
+    expect((await setLevel('NAME_PHOTO')).statusCode).toBe(200)
     const first = await openCard('me')
     expect(first.shareUrl).toMatch(/^http:\/\/localhost:5173\/m\/[\w-]{10}$/)
-    expect(first.qrSvg.startsWith('<svg')).toBe(true)
+    expect(first.qrSvg).toMatch(/^<svg/)
     expect((await openCard('me')).shareUrl).toBe(first.shareUrl)
+    await setLevel('OFF')
+    expect((await openCard('me')).qrSvg).toBeNull()
+    await setLevel('NAME_PHOTO')
+    expect((await openCard('me')).shareUrl).toBe(first.shareUrl)
+    await setLevel('OFF')
+  })
+
+  it('không có MSSV, cho biết vai và khách đang thấy gì', async () => {
+    const response = await call('me', 'GET', '/portal/me/card')
+    expect(response.json()).toMatchObject({ title: `Ban thẻ ${tag}`, cohort: 'K2026', web: { name: false, photo: false, profile: false }, invited: false })
+    expect(response.body).not.toContain(`MSSV-me-${tag}`)
   })
 
   it('401 khi chưa đăng nhập', async () => {
@@ -111,85 +129,5 @@ describe('POST /portal/me/card/rotate', () => {
 
   it('401 khi chưa đăng nhập', async () => {
     expect((await call(null, 'POST', '/portal/me/card/rotate')).statusCode).toBe(401)
-  })
-})
-
-describe('POST /public/members/by-code', () => {
-  it('chỉ trả phần đã đồng ý, không lộ email, MSSV, SĐT', async () => {
-    const code = codeOf((await openCard('me')).shareUrl)
-    await consent(users.me.id, 'PUBLIC_NAME')
-
-    let body = (await lookup(code)).json()
-    expect(body).toMatchObject({ fullName: `Người me ${tag}`, faculty: null, cohort: null, skills: [], avatarUrl: null })
-
-    await consent(users.me.id, 'PUBLIC_PROFILE')
-    const response = await lookup(code)
-    body = response.json()
-    expect(body).toMatchObject({ faculty: 'Khoa Công nghệ', cohort: 'K2026', skills: ['Thiết kế'] })
-    expect(response.body).not.toContain(`MSSV-me-${tag}`)
-    expect(response.body).not.toContain(`the-me-${tag}@test.local`)
-    expect(response.body).not.toContain(`0900-me-${tag}`)
-  })
-
-  it('mã sai, chưa đồng ý tên và đã INACTIVE đều 404 giống nhau', async () => {
-    const wrong = await lookup('khong-co-ma')
-    expect(wrong.statusCode).toBe(404)
-
-    const stranger = await db.user.create({
-      data: { username: `the-x-${tag}`, email: `the-x-${tag}@test.local`, passwordHash: 'h', fullName: 'Chưa đồng ý', shareCode: `x${tag}`, departmentId },
-    })
-    userIds.push(stranger.id)
-    const noConsent = await lookup(`x${tag}`)
-    expect(noConsent.statusCode).toBe(404)
-    expect(noConsent.json()).toEqual(wrong.json())
-
-    await consent(stranger.id, 'PUBLIC_NAME')
-    expect((await lookup(`x${tag}`)).statusCode).toBe(200)
-    await db.user.update({ where: { id: stranger.id }, data: { status: 'INACTIVE' } })
-    expect((await lookup(`x${tag}`)).json()).toEqual(wrong.json())
-  })
-
-  it('422 khi thiếu code', async () => {
-    expect((await call(null, 'POST', '/public/members/by-code', {})).statusCode).toBe(422)
-  })
-})
-
-describe('ảnh và gương mặt APC', () => {
-  it('featured chỉ có người đồng ý tên và ảnh, đã có ảnh và mã; ảnh tải được', async () => {
-    const code = codeOf((await openCard('me')).shareUrl)
-    const inList = async () =>
-      (await call(null, 'GET', '/public/members/featured')).json<{ items: { shareCode: string; avatarUrl: string }[] }>().items.some(
-        (item) => item.shareCode === code,
-      )
-
-    // Mới đồng ý tên: chưa vào danh sách, ảnh 404.
-    expect(await inList()).toBe(false)
-    expect((await call(null, 'GET', `/public/members/${code}/avatar`)).statusCode).toBe(404)
-
-    const storageKey = `files/${randomUUID()}`
-    await storage.put(storageKey, Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]), 'image/png')
-    const file = await db.storedFile.create({
-      data: { storageKey, originalName: 'a.png', mimeType: 'image/png', size: 8, purpose: 'AVATAR', visibility: 'INTERNAL', scanStatus: 'CLEAN', uploadedById: users.me.id },
-    })
-    fileIds.push(file.id)
-    await db.user.update({ where: { id: users.me.id }, data: { avatarUrl: `/api/portal/files/${file.id}` } })
-    await consent(users.me.id, 'PUBLIC_PHOTO')
-
-    expect(await inList()).toBe(true)
-    // Featured trả ban; niên khóa chỉ khi đồng ý PUBLIC_PROFILE; không bao giờ có MSSV.
-    const mine = async () =>
-      (await call(null, 'GET', '/public/members/featured')).json<{ items: Record<string, unknown>[] }>().items.find(
-        (item) => item.shareCode === code,
-      )!
-    await db.$transaction((tx) => revokeConsent(tx, { subjectType: 'USER', subjectId: users.me.id, purpose: 'PUBLIC_PROFILE' }))
-    expect(await mine()).toMatchObject({ department: `Ban thẻ ${tag}`, cohort: null })
-    await consent(users.me.id, 'PUBLIC_PROFILE')
-    const shown = await mine()
-    expect(shown.cohort).toBe('K2026')
-    expect(JSON.stringify(shown)).not.toContain('MSSV')
-    const avatar = await call(null, 'GET', `/public/members/${code}/avatar`)
-    expect(avatar.statusCode).toBe(200)
-    expect(avatar.headers['content-type']).toContain('image/png')
-    expect((await lookup(code)).json().avatarUrl).toBe(`/api/public/members/${code}/avatar`)
   })
 })

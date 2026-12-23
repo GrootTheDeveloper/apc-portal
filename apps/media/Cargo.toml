@@ -1,0 +1,22 @@
+[package]
+name = "apc-media"
+version = "0.1.0"
+edition = "2024"
+publish = false
+
+[dependencies]
+base64 = "0.23"
+fast_image_resize = { version = "6", features = ["image"] }
+httparse = "1"
+image = { version = "0.25", default-features = false, features = ["gif", "jpeg", "png", "webp"] }
+# Đã nằm sẵn trong crate `image`; dùng để đổi ảnh Display P3 của điện thoại về sRGB trước khi bỏ hồ sơ màu.
+moxcms = "0.8"
+webp = { version = "0.3", default-features = false }
+
+[profile.release]
+lto = true
+codegen-units = 1
+strip = true
+
+[lints.rust]
+unsafe_code = "forbid"

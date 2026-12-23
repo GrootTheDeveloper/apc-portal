@@ -1,226 +1,260 @@
+import { useState } from 'react'
 import { Link, useSearchParams } from 'react-router-dom'
 
-import { AdminPanel } from '../../../components/AdminPanel'
+import { ActionMenu, type ActionItem } from '../../../components/ActionMenu'
 import { AsyncState } from '../../../components/AsyncState'
 import { Button } from '../../../components/Button'
-import { buttonClass } from '../../../components/buttonClass'
-import { inputClass, labelClass } from '../../../components/formClass'
+import { buttonClass, pillClass } from '../../../components/buttonClass'
+import { ConfirmDialog } from '../../../components/ConfirmDialog'
+import { Icon } from '../../../components/Icon'
+import { ListHead } from '../../../components/ListHead'
 import { Pagination } from '../../../components/Pagination'
+import { SearchField } from '../../../components/SearchField'
+import { YearSelect } from '../../../components/YearSelect'
 import { useApi } from '../../../hooks/useApi'
 import { useAuth } from '../../../hooks/useAuth'
-import type { Page } from '../../../lib/api'
+import { useSchoolYear } from '../../../hooks/useSchoolYear'
+import { useToast } from '../../../hooks/useToast'
+import { api, ApiError } from '../../../lib/api'
+import { yearLabel } from '../../../lib/clubYear'
 import { hasRole } from '../../../lib/auth'
-import { NEWS_CATEGORIES } from '../../../lib/content'
-import { formatDateTime } from '../../../lib/format'
-import type { AboutData } from '../../about/types'
-import {
-  type AdminPostRow,
-  type ContentScope,
-  type ContentStatus,
-  SCOPE_LABEL,
-  STATUS_LABEL,
-  departmentLabel,
-  scopeBadgeClass,
-  statusBadgeClass,
-} from './postTypes'
+import { formatDate } from '../../../lib/format'
+import { uploadedImage } from '../../../lib/image'
+import { copyText } from '../../../lib/zalo'
+import { type AdminPostPage, type AdminPostRow, fileSrc, type PostView, restoreDaysLeft } from './postTypes'
 
 const PAGE_SIZE = 20
-const STATUSES = Object.keys(STATUS_LABEL) as ContentStatus[]
-const SCOPES = Object.keys(SCOPE_LABEL) as ContentScope[]
+const VIEWS: { view: PostView; label: string }[] = [
+  { view: 'all', label: 'Tất cả' },
+  { view: 'published', label: 'Đã đăng' },
+  { view: 'draft', label: 'Nháp' },
+  { view: 'review', label: 'Chờ duyệt' },
+  { view: 'archived', label: 'Đã cất' },
+]
 
-// Bộ lọc nằm trên URL (status, scope, category, departmentId, page) để tải lại trang hay chia sẻ link vẫn giữ
-// nguyên kết quả; khớp query mà `adminPostListQuery` chấp nhận.
+/** Việc gần nhất của bài, ngày của việc đó và nhãn trạng thái. */
+function postState(post: AdminPostRow) {
+  if (post.status === 'ARCHIVED') return { label: 'Đã cất', tone: 'bg-soft text-muted', did: 'đã cất', at: post.archivedAt ?? post.updatedAt }
+  if (post.status === 'PUBLISHED') return { label: 'Đã đăng', tone: 'bg-apc-blue-pale text-[#0B4A94]', did: 'đã đăng', at: post.publishedAt ?? post.updatedAt }
+  if (post.submittedAt) return { label: 'Chờ duyệt', tone: 'bg-apc-gold-pale text-[#6B4700]', did: 'đã gửi duyệt', at: post.submittedAt }
+  return { label: 'Nháp', tone: 'bg-soft text-muted', did: 'đã sửa', at: post.updatedAt }
+}
 
-function FilterSelect({
-  id,
-  label,
-  value,
-  options,
-  onChange,
-}: {
-  id: string
-  label: string
-  value: string
-  options: { value: string; label: string }[]
-  onChange: (value: string) => void
-}) {
+type RowProps = { post: AdminPostRow; board: boolean; busy: boolean; onAct: (action: 'PIN' | 'UNPIN' | 'RESTORE') => void; onArchive: () => void }
+
+function PostRow({ post, board, busy, onAct, onArchive }: RowProps) {
+  const toast = useToast()
+  const state = postState(post)
+  const archived = post.status === 'ARCHIVED'
+  const onWeb = post.status === 'PUBLISHED' && post.scope === 'PUBLIC'
+  const editable = post.status === 'DRAFT' || (post.status === 'PUBLISHED' && post.canPublish)
+  const edit = `/admin/content/posts/${post.id}`
+  const preview = onWeb ? `/news/${post.slug}` : `${edit}/preview`
+  const daysLeft = restoreDaysLeft(post.archivedAt)
+  const cover = fileSrc(post.thumbnailUrl)
+
+  const menu: ActionItem[] = [
+    { label: 'Xem như khách', icon: 'visibility', to: preview },
+    ...(onWeb
+      ? [
+          {
+            label: 'Chép link',
+            icon: 'link',
+            onClick: async () => toast((await copyText(`${window.location.origin}/news/${post.slug}`)) ? 'Đã chép link bài viết' : 'Trình duyệt chưa cho chép. Bạn mở bài rồi chép link trên thanh địa chỉ giúp nhé.'),
+          },
+        ]
+      : []),
+    ...(onWeb && board ? [post.pinned ? { label: 'Bỏ ghim khỏi đầu trang tin', icon: 'keep_off', onClick: () => onAct('UNPIN') } : { label: 'Ghim đầu trang tin', icon: 'keep', onClick: () => onAct('PIN') }] : []),
+    ...(post.canPublish ? [{ label: 'Cất bài', icon: 'inventory_2', danger: true, onClick: onArchive }] : []),
+  ]
+
   return (
-    <label className={labelClass} htmlFor={id}>
-      {label}
-      <select id={id} className={inputClass} value={value} onChange={(event) => onChange(event.target.value)}>
-        <option value="">Tất cả</option>
-        {options.map((option) => (
-          <option key={option.value} value={option.value}>
-            {option.label}
-          </option>
-        ))}
-      </select>
-    </label>
+    <li className={`grid grid-cols-[84px_minmax(0,1fr)] items-center gap-x-3.5 gap-y-2.5 rounded-xl border border-[#D5DDE8] p-2.5 md:grid-cols-[112px_minmax(0,1fr)_120px_auto] md:gap-x-4 md:pr-3.5 ${archived ? 'bg-soft' : 'bg-paper'}`}>
+      {cover ? (
+        <img {...uploadedImage(cover, '140px')} alt="" width={112} height={76} loading="lazy" className="h-16 w-full rounded-[10px] bg-soft object-cover object-[50%_40%] md:h-[76px]" />
+      ) : (
+        <span className="grid h-16 place-items-center rounded-[10px] bg-soft text-[#9FB0C6] md:h-[76px]">
+          <Icon name="image" className="text-[30px]" />
+        </span>
+      )}
+      <div className="min-w-0">
+        <h2 className="font-display text-[18px] font-bold leading-[1.2] [overflow-wrap:anywhere] md:text-[20px]">
+          <Link to={archived || !editable ? `${edit}/preview` : edit} className="tap hover:text-apc-blue hover:underline">
+            {post.title}
+          </Link>
+          {post.pinned && <Mark className="bg-apc-gold text-ink">Đang ghim</Mark>}
+          {post.scope === 'INTERNAL' && <Mark className="bg-ink text-paper">Nội bộ</Mark>}
+          {post.hasEdits && <Mark className="bg-apc-gold-pale text-[#6B4700]">Có chỗ chưa đưa lên web</Mark>}
+        </h2>
+        <p className="mt-1 flex flex-wrap items-center gap-x-2 gap-y-1 text-[15px] text-muted">
+          <span className="rounded-[7px] bg-apc-blue-pale px-[9px] py-0.5 text-[14px] font-extrabold text-[#0B4A94]">{post.category}</span>
+          {post.authorName} {state.did} ngày {formatDate(state.at).slice(0, 5)}
+        </p>
+      </div>
+      <p className="max-md:justify-self-start">
+        <span className={`inline-flex items-center gap-1.5 whitespace-nowrap rounded-full px-[11px] py-[3px] text-[14px] font-extrabold ${state.tone}`}>
+          {archived && <Icon name="inventory_2" className="text-[16px]" />}
+          {state.label}
+        </span>
+      </p>
+      <div className="flex items-center justify-end gap-2 md:min-w-[176px]">
+        {archived ? (
+          <>
+            <span className="whitespace-nowrap text-[14.5px] font-bold text-muted">{daysLeft > 0 ? `Còn ${daysLeft} ngày` : 'Hết hạn khôi phục'}</span>
+            {post.canPublish && daysLeft > 0 && (
+              <Button type="button" variant="blue" disabled={busy} onClick={() => onAct('RESTORE')}>
+                <Icon name="undo" className="text-[20px]" />
+                Khôi phục
+              </Button>
+            )}
+          </>
+        ) : (
+          <>
+            {editable && (
+              <Link to={edit} className={buttonClass('blue')}>
+                <Icon name="edit" className="text-[20px]" />
+                {post.status === 'PUBLISHED' ? 'Sửa' : post.submittedAt && board ? 'Duyệt bài' : 'Viết tiếp'}
+                <span className="sr-only">: {post.title}</span>
+              </Link>
+            )}
+            <ActionMenu compact label={`Việc khác với ${post.title}`} items={menu} />
+          </>
+        )}
+      </div>
+    </li>
   )
 }
 
-/** PAGE-MGT-CMS-01 — danh sách bài viết quản trị (C3): lọc trạng thái, phạm vi, chuyên mục, ban; phân trang. */
+const Mark = ({ className, children }: { className: string; children: string }) => (
+  <span className={`ml-2 inline-block whitespace-nowrap rounded-[7px] px-[9px] py-0.5 align-middle font-body text-[14px] font-extrabold ${className}`}>{children}</span>
+)
+
+/** PAGE-MGT-CMS-01: mọi bài viết và thông báo theo năm học. API tự thu hẹp theo quyền: trưởng ban thấy bài của ban mình. */
 export function AdminPostListPage() {
   const { user } = useAuth()
-  const board = hasRole(user, 'BOARD')
+  const toast = useToast()
   const [searchParams, setSearchParams] = useSearchParams()
+  const year = useSchoolYear()
+  const { view, label } = VIEWS.find((option) => option.view === searchParams.get('view')) ?? VIEWS[0]!
+  const q = searchParams.get('q') ?? ''
   const page = Math.max(1, Number(searchParams.get('page')) || 1)
-  const status = searchParams.get('status') ?? ''
-  const scope = searchParams.get('scope') ?? ''
-  const category = searchParams.get('category') ?? ''
-  const departmentId = searchParams.get('departmentId') ?? ''
+  const [archiving, setArchiving] = useState<AdminPostRow | null>(null)
+  const [busy, setBusy] = useState(false)
 
-  // Danh sách ban lấy từ API công khai để quản lý ban cũng lọc được (route /admin/accounts/departments chỉ BOARD).
-  const about = useApi<AboutData>('/public/about')
-  const departments = about.data?.departments ?? []
+  const query = new URLSearchParams({ view, year: String(year), page: String(page), pageSize: String(PAGE_SIZE) })
+  if (q) query.set('q', q)
+  const { data, loading, refreshing, error, reload } = useApi<AdminPostPage>(`/admin/content/posts?${query}`, undefined, { keepPrevious: true })
+  const posts = data?.items ?? []
 
-  const query = new URLSearchParams({ page: String(page), pageSize: String(PAGE_SIZE) })
-  if (status) query.set('status', status)
-  if (scope) query.set('scope', scope)
-  if (category) query.set('category', category)
-  if (departmentId) query.set('departmentId', departmentId)
-  const posts = useApi<Page<AdminPostRow>>(`/admin/content/posts?${query}`)
-
-  function update(changes: Record<string, string>) {
+  function update(changes: Record<string, string>, replace = false) {
     const next = new URLSearchParams(searchParams)
+    next.delete('page')
     for (const [key, value] of Object.entries(changes)) {
       if (value) next.set(key, value)
       else next.delete(key)
     }
-    // Đổi bộ lọc thì về trang 1; chỉ giữ trang khi chính nút phân trang đổi nó.
-    if (!('page' in changes)) next.delete('page')
-    setSearchParams(next)
+    setSearchParams(next, { replace })
   }
 
-  const filtered = !!status || !!scope || !!category || !!departmentId
-  const items = posts.data?.items ?? []
-  const totalPages = Math.ceil((posts.data?.total ?? 0) / PAGE_SIZE)
+  const send = (post: AdminPostRow, action: string) => api(`/admin/content/posts/${post.id}/status`, { method: 'PATCH', body: { action, updatedAt: post.updatedAt } })
+
+  async function act(post: AdminPostRow, action: 'PIN' | 'UNPIN' | 'RESTORE') {
+    if (busy) return
+    setBusy(true)
+    try {
+      await send(post, action)
+      toast(action === 'PIN' ? 'Đã ghim bài lên đầu trang tin' : action === 'UNPIN' ? 'Đã bỏ ghim bài' : 'Bài đã về mục Nháp')
+    } catch (caught) {
+      toast(caught instanceof ApiError ? caught.message : 'Tụi mình chưa làm được. Bạn thử lại giúp nhé.')
+    } finally {
+      setBusy(false)
+      // Lỗi cũng tải lại: thường là vì danh sách đang hiện bản cũ.
+      reload()
+    }
+  }
 
   return (
     <main>
       <h1 className="sr-only">Bài viết và thông báo</h1>
-      <AdminPanel
-        filters={
-          <>
-            <FilterSelect
-              id="post-status"
-              label="trạng thái"
-              value={status}
-              options={STATUSES.map((value) => ({ value, label: STATUS_LABEL[value] }))}
-              onChange={(value) => update({ status: value })}
-            />
-            <FilterSelect
-              id="post-scope"
-              label="phạm vi"
-              value={scope}
-              options={SCOPES.map((value) => ({ value, label: SCOPE_LABEL[value] }))}
-              onChange={(value) => update({ scope: value })}
-            />
-            <FilterSelect
-              id="post-category"
-              label="chuyên mục"
-              value={category}
-              options={NEWS_CATEGORIES.map((value) => ({ value, label: value }))}
-              onChange={(value) => update({ category: value })}
-            />
-            <FilterSelect
-              id="post-department"
-              label="ban"
-              value={departmentId}
-              options={departments.map((department) => ({ value: department.id, label: department.name }))}
-              onChange={(value) => update({ departmentId: value })}
-            />
-            {filtered && (
-              <Button variant="outline" onClick={() => setSearchParams(new URLSearchParams())}>
-                Xóa bộ lọc
-              </Button>
-            )}
-          </>
+      <ListHead
+        tabs={
+          <div className="flex min-w-0 flex-wrap items-center gap-2">
+            <div className="post-search">
+              <SearchField label="Tìm bài" value={q} onSearch={(value) => update({ q: value }, true)} />
+            </div>
+            <div role="group" aria-label="Lọc theo trạng thái" className="flex max-w-full gap-2 overflow-x-auto [scrollbar-width:none]">
+              {VIEWS.map((option) => (
+                <button key={option.view} type="button" aria-pressed={option.view === view} className={`${pillClass(option.view === view)} shrink-0`} onClick={() => update({ view: option.view === 'all' ? '' : option.view })}>
+                  {option.label} {data?.counts[option.view]}
+                </button>
+              ))}
+            </div>
+          </div>
         }
-        actions={
-          <Link to="/admin/content/posts/new" className={buttonClass('primary')}>
-            + Viết bài mới
+        extra={<YearSelect />}
+        action={
+          <Link to="/admin/content/posts/new" className={buttonClass()}>
+            <Icon name="edit_note" className="text-[20px]" />
+            Viết bài
           </Link>
         }
+      />
+
+      <AsyncState
+        loading={loading}
+        error={error}
+        refreshing={refreshing}
+        empty={posts.length === 0}
+        filtered={!!q}
+        emptyText={q ? `Không thấy bài nào tên “${q}”` : view === 'all' ? 'Chưa có bài viết nào' : `Mục ${label} đang trống`}
+        emptyNote={`Bạn đang xem năm học ${yearLabel(year)}.`}
+        emptyAction={
+          q ? (
+            <Button variant="blue" onClick={() => update({ q: '' })}>
+              Bỏ tìm
+            </Button>
+          ) : (
+            view !== 'all' && (
+              <Button variant="blue" onClick={() => update({ view: '' })}>
+                Xem tất cả bài
+              </Button>
+            )
+          )
+        }
+        onRetry={reload}
       >
-        <AsyncState
-          loading={posts.loading}
-          error={posts.error}
-          empty={items.length === 0}
-          emptyText={filtered ? 'Không có bài viết khớp bộ lọc.' : 'Chưa có bài viết nào.'}
-          onRetry={posts.reload}
-        >
-          <div className="admin-scroll">
-            <table className="admin-table">
-              <caption className="sr-only">Danh sách bài viết, sắp theo ngày tạo mới nhất</caption>
-              <thead>
-                <tr>
-                  <th scope="col">
-                    Bài viết
-                  </th>
-                  <th scope="col">
-                    Trạng thái
-                  </th>
-                  <th scope="col">
-                    Phạm vi
-                  </th>
-                  <th scope="col">
-                    Ban
-                  </th>
-                  <th scope="col">
-                    Cập nhật
-                  </th>
-                  <th scope="col" className="text-right">
-                    <span className="sr-only">Thao tác</span>
-                  </th>
-                </tr>
-              </thead>
-              <tbody>
-                {items.map((post) => (
-                  <tr key={post.id}>
-                    <td>
-                      <Link
-                        to={`/admin/content/posts/${post.id}`}
-                       
-                      >
-                        {post.title}
-                      </Link>
-                      <span className="block truncate text-[13px] text-muted">/{post.slug}</span>
-                      <span className="block text-[13px] text-muted">{post.category}</span>
-                    </td>
-                    <td>
-                      <span className={statusBadgeClass(post.status)}>{STATUS_LABEL[post.status]}</span>
-                    </td>
-                    <td>
-                      <span className={scopeBadgeClass(post.scope)}>{SCOPE_LABEL[post.scope]}</span>
-                    </td>
-                    <td>{departmentLabel(departments, post.departmentId)}</td>
-                    <td>
-                      <span className="block">{formatDateTime(post.updatedAt)}</span>
-                      {post.publishedAt ? (
-                        <span className="block text-[13px] text-muted">công bố {formatDateTime(post.publishedAt)}</span>
-                      ) : null}
-                    </td>
-                    <td className="text-right">
-                      <span className="whitespace-nowrap">
-                        <Link to={`/admin/content/posts/${post.id}/preview`}>
-                          Xem trước
-                        </Link>
-                      </span>
-                    </td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
+        <ul className="grid gap-2.5">
+          {posts.map((post) => (
+            <PostRow key={post.id} post={post} board={hasRole(user, 'BOARD')} busy={busy} onAct={(action) => void act(post, action)} onArchive={() => setArchiving(post)} />
+          ))}
+        </ul>
+        {data && data.total > PAGE_SIZE && (
+          <div className="mt-4">
+            <Pagination currentPage={page} totalPages={Math.ceil(data.total / PAGE_SIZE)} onPageChange={(next) => update({ page: String(next) })} />
           </div>
-          {totalPages > 1 && (
-              <div className="admin-body">
-                <Pagination currentPage={page} totalPages={totalPages} onPageChange={(next) => update({ page: String(next) })} />
-              </div>
-          )}
-        </AsyncState>
-      </AdminPanel>
-      {!board && <p className="mt-2 text-[14px] text-muted">Chỉ gồm nội dung của ban bạn quản lý.</p>}
+        )}
+      </AsyncState>
+
+      <ConfirmDialog
+        open={archiving !== null}
+        danger
+        title="Cất bài này?"
+        description={
+          archiving?.status === 'PUBLISHED'
+            ? `“${archiving.title}” sẽ rời khỏi web và Bảng tin. Bạn khôi phục được trong 30 ngày, khi đó bài về mục Nháp.`
+            : `“${archiving?.title}” sẽ chuyển sang mục Đã cất. Bạn khôi phục được trong 30 ngày.`
+        }
+        confirmLabel="Cất bài"
+        cancelLabel="Giữ lại"
+        reason="none"
+        onConfirm={async () => {
+          await send(archiving!, 'ARCHIVE')
+          toast('Đã cất bài. Bạn khôi phục được trong 30 ngày.')
+          reload()
+        }}
+        onClose={() => setArchiving(null)}
+        onReload={reload}
+      />
     </main>
   )
 }

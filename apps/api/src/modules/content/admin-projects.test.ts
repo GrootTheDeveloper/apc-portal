@@ -98,7 +98,7 @@ async function seedProject(opts: {
 
 /** Inject helper dùng chung, tự gán origin và x-test-user. */
 async function req(
-  method: 'GET' | 'POST' | 'PATCH' | 'DELETE',
+  method: 'GET' | 'POST' | 'PATCH' | 'PUT' | 'DELETE',
   url: string,
   user: UserKey | null,
   body?: unknown,
@@ -166,9 +166,10 @@ beforeAll(async () => {
 afterAll(async () => {
   // Xóa theo thứ tự phụ thuộc
   await db.consentRecord.deleteMany({ where: { id: { in: createdConsentIds } } })
-  await db.auditLog.deleteMany({ where: { targetType: 'PROJECT', targetId: { in: createdProjectIds } } })
+  await db.auditLog.deleteMany({ where: { OR: [{ targetType: 'PROJECT', targetId: { in: createdProjectIds } }, { actorId: { in: createdUserIds } }] } })
   await db.projectMember.deleteMany({ where: { projectId: { in: createdProjectIds } } })
   await db.project.deleteMany({ where: { id: { in: createdProjectIds } } })
+  await db.storedFile.deleteMany({ where: { uploadedById: { in: createdUserIds } } })
   await db.user.deleteMany({ where: { id: { in: createdUserIds } } })
   await db.department.deleteMany({ where: { id: { in: createdDeptIds } } })
   await app.close()
@@ -245,13 +246,36 @@ describe('GET /admin/content/projects', () => {
   })
 })
 
+describe('xếp thứ tự dự án', () => {
+  const order = (user: UserKey | null, ids: string[]) => req('PUT', '/admin/content/projects/order', user, { ids })
+  const currentIds = async () => (await db.project.findMany({ where: { status: { not: 'ARCHIVED' } }, orderBy: [{ order: 'asc' }, { id: 'asc' }], select: { id: true } })).map((row) => row.id)
+
+  it('Ban Chủ nhiệm xếp lại: danh sách theo thứ tự mới, không đổi updatedAt, có nhật ký', async () => {
+    const [first, second] = [await seedProject({ createdById: users.board.id }), await seedProject({ createdById: users.board.id })]
+    const save = async () => (await order('board', [second.id, first.id, ...(await currentIds()).filter((id) => id !== first.id && id !== second.id)])).statusCode
+    // Tệp test khác có thể vừa thêm hoặc xóa dự án giữa lúc đọc và lúc ghi, khi đó API đòi đọc lại.
+    await expect.poll(save).toBe(200)
+    const items = (await req('GET', '/admin/content/projects?pageSize=100', 'board')).json().items as { id: string; updatedAt: string }[]
+    const mine = items.filter((item) => item.id === first.id || item.id === second.id)
+    expect(mine.map((item) => item.id)).toEqual([second.id, first.id])
+    expect(mine[1]!.updatedAt).toBe(first.updatedAt.toISOString())
+    expect(await db.auditLog.count({ where: { action: 'project.reorder', actorId: users.board.id } })).toBe(1)
+  })
+
+  it('trưởng ban không xếp được; danh sách thiếu dự án thì 409', async () => {
+    const { id } = await seedProject({ createdById: users.board.id })
+    await seedProject({ createdById: users.board.id })
+    expect((await order('manager', [id])).statusCode).toBe(403)
+    expect((await order('board', [id])).statusCode).toBe(409)
+  })
+})
+
 // ─── POST /admin/content/projects ─────────────────────────────────────────────
 
 describe('POST /admin/content/projects', () => {
   const validBody = {
-    type: 'PROJECT',
     title: `Dự án mới ${tag}`,
-    description: 'Mô tả dự án mới.',
+    summary: 'Một câu cho thẻ dự án.',
     technologies: ['React', 'Node.js'],
   }
 
@@ -265,27 +289,17 @@ describe('POST /admin/content/projects', () => {
     expect(res.statusCode).toBe(403)
   })
 
-  it('BOARD tạo với 2 member ACTIVE → 201, DB có 2 dòng ProjectMember', async () => {
-    const memberA = await createUser('member-a', dept1Id)
-    const memberB = await createUser('member-b', dept1Id)
-
-    const res = await req('POST', '/admin/content/projects', 'board', {
-      ...validBody,
-      title: `Board Project ${tag}`,
-      memberIds: [memberA.id, memberB.id],
-    })
+  it('BOARD tạo dự án của cả CLB: chưa lên web, xếp cuối danh sách, không nhận người làm', async () => {
+    const before = await seedProject({ createdById: users.board.id })
+    await db.project.update({ where: { id: before.id }, data: { order: 50 } })
+    const res = await req('POST', '/admin/content/projects', 'board', { ...validBody, title: `Board Project ${tag}`, memberIds: [users.member.id] })
     expect(res.statusCode).toBe(201)
     const body = res.json()
-    expect(body.status).toBe('DRAFT')
-    expect(body.departmentId).toBeNull()
-    expect(body.createdById).toBe(users.board.id)
-    expect(body).toHaveProperty('slug')
     createdProjectIds.push(body.id)
-
-    const rows = await db.projectMember.findMany({ where: { projectId: body.id } })
-    expect(rows).toHaveLength(2)
-    const memberIds = rows.map((r) => r.userId).sort()
-    expect(memberIds).toEqual([memberA.id, memberB.id].sort())
+    expect(body).toMatchObject({ status: 'DRAFT', departmentId: null, summary: validBody.summary, technologies: validBody.technologies, stage: 'BUILDING', members: [], live: null, canPublish: true, canEdit: true })
+    expect(body).not.toHaveProperty('createdById')
+    const saved = await db.project.findUniqueOrThrow({ where: { id: body.id }, select: { order: true } })
+    expect(saved.order).toBeGreaterThan(50)
   })
 
   it('MANAGER gửi departmentId = ban B → DB vẫn lưu ban của mình (ban A)', async () => {
@@ -301,21 +315,6 @@ describe('POST /admin/content/projects', () => {
 
     const saved = await db.project.findUnique({ where: { id: body.id }, select: { departmentId: true } })
     expect(saved?.departmentId).toBe(dept1Id)
-  })
-
-  it('422 khi memberIds chứa id không phải user ACTIVE', async () => {
-    const pendingUser = await createUser('pending', dept1Id, 'PENDING_ACTIVATION')
-    const res = await req('POST', '/admin/content/projects', 'board', {
-      ...validBody,
-      title: `Member check ${tag}`,
-      memberIds: [pendingUser.id],
-    })
-    expect(res.statusCode).toBe(422)
-    expect(res.json().error).toBe('validation')
-    // Lỗi nằm trong issues, liệt kê id sai
-    const issues = res.json().issues as { path: (string | number)[]; message: string }[]
-    const memberIssue = issues.find((i) => i.path.includes('memberIds'))
-    expect(memberIssue?.message).toContain(pendingUser.id)
   })
 
   it('422 khi thumbnailUrl là cuid không tồn tại trong stored_files', async () => {
@@ -334,11 +333,56 @@ describe('POST /admin/content/projects', () => {
 
 // ─── PATCH /admin/content/projects/:id ────────────────────────────────────────
 
+describe('ảnh bìa dự án', () => {
+  const file = (uploadedById: string, purpose: 'CONTENT_IMAGE' | 'AVATAR', scanStatus: 'CLEAN' | 'PENDING' = 'CLEAN') =>
+    db.storedFile.create({
+      data: { storageKey: `project-test/${randomUUID()}`, originalName: 'a.png', mimeType: 'image/png', size: 1, purpose, uploadedById, scanStatus },
+    })
+  const create = (thumbnailUrl: string) =>
+    req('POST', '/admin/content/projects', 'board', { title: `Có ảnh ${randomUUID().slice(0, 6)}`, thumbnailUrl })
+
+  it('nhận ảnh nội dung do chính mình tải; từ chối tệp của người khác, sai loại hoặc chưa quét xong', async () => {
+    const mine = await file(users.board.id, 'CONTENT_IMAGE')
+    const ok = await create(mine.id)
+    expect(ok.statusCode).toBe(201)
+    createdProjectIds.push(ok.json().id)
+    const bad = [
+      await file(users.manager.id, 'CONTENT_IMAGE'),
+      await file(users.board.id, 'AVATAR'),
+      await file(users.board.id, 'CONTENT_IMAGE', 'PENDING'),
+    ]
+    for (const { id } of bad) {
+      const res = await create(id)
+      expect(res.statusCode).toBe(422)
+      expect(res.json().issues[0].path).toEqual(['thumbnailUrl'])
+    }
+  })
+
+  it('lưu lại dự án giữ nguyên ảnh người khác đã đặt thì vẫn được', async () => {
+    const theirs = await file(users.manager.id, 'CONTENT_IMAGE')
+    const project = await seedProject({ createdById: users.manager.id, departmentId: dept1Id, thumbnailUrl: theirs.id })
+    const res = await req('PATCH', `/admin/content/projects/${project.id}`, 'board', {
+      summary: 'Sửa câu trên thẻ',
+      thumbnailUrl: theirs.id,
+      updatedAt: project.updatedAt.toISOString(),
+    })
+    expect(res.statusCode).toBe(200)
+  })
+})
+
 describe('PATCH /admin/content/projects/:id', () => {
+  it('hai người lưu cùng lúc trên cùng một bản: một lượt được, một lượt 409', async () => {
+    const project = await seedProject({ createdById: users.board.id, departmentId: null })
+    const save = (summary: string) =>
+      req('PATCH', `/admin/content/projects/${project.id}`, 'board', { summary, updatedAt: project.updatedAt.toISOString() })
+    const results = await Promise.all([save('A'), save('B')])
+    expect(results.map((res) => res.statusCode).sort()).toEqual([200, 409])
+  })
+
   it('401 khi không đăng nhập', async () => {
     const project = await seedProject({ createdById: users.board.id })
     const res = await req('PATCH', `/admin/content/projects/${project.id}`, null, {
-      description: 'mới',
+      summary: 'mới',
       updatedAt: project.updatedAt.toISOString(),
     })
     expect(res.statusCode).toBe(401)
@@ -347,7 +391,7 @@ describe('PATCH /admin/content/projects/:id', () => {
   it('404 khi MANAGER mở dự án ban B', async () => {
     const project = await seedProject({ createdById: users.otherManager.id, departmentId: dept2Id })
     const res = await req('PATCH', `/admin/content/projects/${project.id}`, 'manager', {
-      description: 'mới',
+      summary: 'mới',
       updatedAt: project.updatedAt.toISOString(),
     })
     expect(res.statusCode).toBe(404)
@@ -361,7 +405,7 @@ describe('PATCH /admin/content/projects/:id', () => {
       status: 'PUBLISHED',
     })
     const res = await req('PATCH', `/admin/content/projects/${project.id}`, 'manager', {
-      description: 'mới',
+      summary: 'mới',
       updatedAt: project.updatedAt.toISOString(),
     })
     expect(res.statusCode).toBe(403)
@@ -372,7 +416,7 @@ describe('PATCH /admin/content/projects/:id', () => {
     const project = await seedProject({ createdById: users.board.id, departmentId: null })
     const staleTimestamp = new Date(project.updatedAt.getTime() - 5000).toISOString()
     const res = await req('PATCH', `/admin/content/projects/${project.id}`, 'board', {
-      description: 'cập nhật',
+      summary: 'cập nhật',
       updatedAt: staleTimestamp,
     })
     expect(res.statusCode).toBe(409)
@@ -414,6 +458,46 @@ describe('PATCH /admin/content/projects/:id', () => {
     expect(res.json().error).toBe('validation')
   })
 
+  it('link thiếu https:// được thêm vào; để trống thì bỏ link', async () => {
+    const project = await seedProject({ createdById: users.board.id })
+    const res = await req('PATCH', `/admin/content/projects/${project.id}`, 'board', { projectUrl: 'du-an.example.com', sourceUrl: '', updatedAt: project.updatedAt.toISOString() })
+    expect(res.statusCode).toBe(200)
+    expect(res.json()).toMatchObject({ projectUrl: 'https://du-an.example.com/', sourceUrl: null })
+  })
+
+  it('dự án đang trên web: sửa chỉ vào bản nháp, khách thấy khi đưa lên lần nữa', async () => {
+    const project = await seedProject({ createdById: users.board.id, status: 'PUBLISHED' })
+    const publicTitle = async () => (await req('GET', `/public/projects/${project.slug}`, null)).json().title
+    const saved = await req('PATCH', `/admin/content/projects/${project.id}`, 'board', { title: 'Tên đang sửa', updatedAt: project.updatedAt.toISOString() })
+    expect(saved.json()).toMatchObject({ title: 'Tên đang sửa', live: { title: project.title } })
+    expect(await publicTitle()).toBe(project.title)
+
+    const published = await req('PATCH', `/admin/content/projects/${project.id}/status`, 'board', { action: 'publish', updatedAt: saved.json().updatedAt })
+    expect(published.statusCode).toBe(200)
+    expect(await publicTitle()).toBe('Tên đang sửa')
+    // Không còn gì mới để đưa lên thì bấm lần nữa bị từ chối.
+    const again = await req('PATCH', `/admin/content/projects/${project.id}/status`, 'board', { action: 'publish', updatedAt: published.json().updatedAt })
+    expect(again.statusCode).toBe(409)
+  })
+
+  it('sửa rồi trả về như cũ thì hết bản nháp', async () => {
+    const project = await seedProject({ createdById: users.board.id, status: 'PUBLISHED' })
+    const save = (title: string, updatedAt: string) => req('PATCH', `/admin/content/projects/${project.id}`, 'board', { title, updatedAt })
+    const first = await save('Khác', project.updatedAt.toISOString())
+    await save(project.title, first.json().updatedAt)
+    expect((await db.project.findUniqueOrThrow({ where: { id: project.id }, select: { draft: true } })).draft).toBeNull()
+  })
+
+  it('dự án đã cất thì 409; ban phụ trách chỉ Ban Chủ nhiệm đổi được', async () => {
+    const archived = await seedProject({ createdById: users.board.id, status: 'ARCHIVED' })
+    expect((await req('PATCH', `/admin/content/projects/${archived.id}`, 'board', { title: 'x', updatedAt: archived.updatedAt.toISOString() })).statusCode).toBe(409)
+
+    const project = await seedProject({ createdById: users.manager.id, departmentId: dept1Id })
+    const move = (user: UserKey) => req('PATCH', `/admin/content/projects/${project.id}`, user, { departmentId: dept2Id, updatedAt: project.updatedAt.toISOString() })
+    expect((await move('manager')).statusCode).toBe(403)
+    expect((await move('board')).json().departmentId).toBe(dept2Id)
+  })
+
   it('xóa ảnh bằng thumbnailUrl: "" → DB lưu null', async () => {
     const project = await seedProject({
       createdById: users.board.id,
@@ -447,7 +531,7 @@ describe('GET /admin/content/projects/:id', () => {
     expect(res.json().error).toBe('not_found')
   })
 
-  it('detail trả members với publicNameConsent/publicPhotoConsent đúng', async () => {
+  it('detail trả người làm kèm ai cho hiện tên, hiện ảnh', async () => {
     const project = await seedProject({ createdById: users.manager.id, departmentId: dept1Id })
     // memberA: đồng ý riêng cho dự án này; memberB: chỉ đồng ý chung PUBLIC_NAME
     const memberA = await createUser('consent-a', dept1Id)
@@ -494,17 +578,17 @@ describe('GET /admin/content/projects/:id', () => {
     expect(res.statusCode).toBe(200)
     const members = res.json().members as {
       userId: string
-      name: string
-      publicNameConsent: boolean
-      publicPhotoConsent: boolean
+      fullName: string
+      showsName: boolean
+      showsPhoto: boolean
     }[]
     expect(members).toHaveLength(2)
 
     const a = members.find((m) => m.userId === memberA.id)
     const b = members.find((m) => m.userId === memberB.id)
-    expect(a).toMatchObject({ publicNameConsent: true, publicPhotoConsent: true })
-    expect(a?.name).toBe(`Test consent-a`)
-    expect(b).toMatchObject({ publicNameConsent: true, publicPhotoConsent: false })
+    expect(a).toMatchObject({ showsName: true, showsPhoto: true })
+    expect(a?.fullName).toBe(`Test consent-a`)
+    expect(b).toMatchObject({ showsName: true, showsPhoto: false })
   })
 })
 
@@ -546,7 +630,7 @@ describe('PATCH /admin/content/projects/:id/status', () => {
     const project = await seedProject({ createdById: users.board.id, departmentId: null })
     const res = await statusReq(project.id, 'board', 'publish', project.updatedAt.toISOString())
     expect(res.statusCode).toBe(200)
-    expect(res.json()).toEqual({ id: project.id, status: 'PUBLISHED' })
+    expect(res.json()).toMatchObject({ id: project.id, status: 'PUBLISHED' })
 
     const saved = await db.project.findUnique({
       where: { id: project.id },
@@ -570,7 +654,7 @@ describe('PATCH /admin/content/projects/:id/status', () => {
     const publishedAtBefore = project.publishedAt?.getTime()
     const res = await statusReq(project.id, 'board', 'unpublish', project.updatedAt.toISOString())
     expect(res.statusCode).toBe(200)
-    expect(res.json()).toEqual({ id: project.id, status: 'DRAFT' })
+    expect(res.json()).toMatchObject({ id: project.id, status: 'DRAFT' })
 
     const saved = await db.project.findUnique({
       where: { id: project.id },
@@ -588,10 +672,18 @@ describe('PATCH /admin/content/projects/:id/status', () => {
     })
     const res = await statusReq(project.id, 'board', 'archive', project.updatedAt.toISOString())
     expect(res.statusCode).toBe(200)
-    expect(res.json()).toEqual({ id: project.id, status: 'ARCHIVED' })
+    expect(res.json()).toMatchObject({ id: project.id, status: 'ARCHIVED' })
 
     const saved = await db.project.findUnique({ where: { id: project.id }, select: { status: true } })
     expect(saved?.status).toBe('ARCHIVED')
+  })
+
+  it('422 khi chưa có câu cho thẻ', async () => {
+    const project = await seedProject({ createdById: users.board.id })
+    await db.project.update({ where: { id: project.id }, data: { description: '', updatedAt: project.updatedAt } })
+    const res = await statusReq(project.id, 'board', 'publish', project.updatedAt.toISOString())
+    expect(res.statusCode).toBe(422)
+    expect(res.json().issues[0].path).toEqual(['summary'])
   })
 
   it('409 khi publish dự án đã ARCHIVED (bước chuyển sai)', async () => {
@@ -599,6 +691,13 @@ describe('PATCH /admin/content/projects/:id/status', () => {
     const res = await statusReq(project.id, 'board', 'publish', project.updatedAt.toISOString())
     expect(res.statusCode).toBe(409)
     expect(res.json().error).toBe('conflict')
+  })
+
+  it('bấm công bố hai lần cùng lúc: một lượt được, một lượt 409', async () => {
+    const project = await seedProject({ createdById: users.board.id, departmentId: null })
+    const publish = () => statusReq(project.id, 'board', 'publish', project.updatedAt.toISOString())
+    const results = await Promise.all([publish(), publish()])
+    expect(results.map((res) => res.statusCode).sort()).toEqual([200, 409])
   })
 
   it('409 khi publish với updatedAt cũ (OCC conflict)', async () => {

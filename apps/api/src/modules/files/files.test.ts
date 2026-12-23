@@ -1,4 +1,5 @@
 import { randomUUID } from 'node:crypto'
+import { createServer as createHttpServer } from 'node:http'
 import { createServer, type Server } from 'node:net'
 
 import type { FastifyBaseLogger } from 'fastify'
@@ -9,7 +10,7 @@ import { type AppConfig, loadConfig } from '../../config.js'
 import { db } from '../../db/client.js'
 import type { AuthUser } from '../auth/rbac.js'
 import { clamdScan, createScanner } from './scan.js'
-import { contentDisposition, rescanPendingFiles } from './service.js'
+import { contentDisposition, rescanPendingFiles, shrinkOriginals } from './service.js'
 import { createMemoryStorage } from './storage.js'
 
 // Test tích hợp với Postgres thật, kho tệp trong bộ nhớ (CI không có S3). clamd giả dựng bằng node:net.
@@ -126,6 +127,29 @@ async function closedPort() {
   const { server, port } = await fakeClamd('OK')
   await new Promise((resolve) => server.close(resolve))
   return port
+}
+
+/** Dịch vụ ảnh giả: ghi lại ảnh nhận được rồi trả `answer`. */
+async function fakeMedia(status: number, answer: unknown) {
+  const received: Buffer[] = []
+  const server = createHttpServer((request, response) => {
+    const chunks: Buffer[] = []
+    request.on('data', (chunk: Buffer) => chunks.push(chunk))
+    request.on('end', () => {
+      received.push(Buffer.concat(chunks))
+      response.writeHead(status, { 'content-type': 'application/json' }).end(JSON.stringify(answer))
+    })
+  })
+  await new Promise<void>((resolve) => server.listen(0, '127.0.0.1', resolve))
+  const address = server.address()
+  const port = typeof address === 'object' && address ? address.port : 0
+  return { url: `http://127.0.0.1:${port}`, received, close: () => new Promise((resolve) => server.close(resolve)) }
+}
+
+const threeSizes = {
+  width: 1600,
+  height: 1200,
+  variants: [480, 960, 1600].map((width) => ({ width, height: (width * 3) / 4, data: Buffer.from(`ban-${width}`).toString('base64') })),
 }
 
 let main: TestApp
@@ -249,6 +273,24 @@ describe('POST /portal/files', () => {
 })
 
 describe('GET /public/files/:id và /portal/files/:id', () => {
+  it('tải dồn dập từ một địa chỉ thì bị chặn 429', async () => {
+    const { app: limited } = await createTestApp()
+    const codes: number[] = []
+    for (let i = 0; i < 301; i += 1) codes.push((await limited.inject({ method: 'GET', url: '/public/files/khong-co' })).statusCode)
+    await limited.close()
+    expect(codes.slice(0, 300).every((code) => code === 404)).toBe(true)
+    expect(codes[300]).toBe(429)
+  }, 30_000)
+
+  it('ảnh thành viên trên trang dự án công khai cũng giới hạn lượt theo địa chỉ', async () => {
+    const codes: number[] = []
+    for (let index = 0; index < 301; index += 1) {
+      const url = '/public/projects/khong-co/members/khong-co/avatar'
+      codes.push((await main.app.inject({ method: 'GET', url, remoteAddress: '203.0.113.78' })).statusCode)
+    }
+    expect([codes[0], codes[299], codes[300]]).toEqual([404, 404, 429])
+  }, 30_000)
+
   it('ảnh đại diện (kể cả BOARD tải lên) luôn INTERNAL: public 404, portal 200 khi đã đăng nhập', async () => {
     const response = await upload(main, 'board', 'AVATAR', { name: 'me.jpg', type: 'image/jpeg', content: jpeg() })
     const { id } = response.json()
@@ -332,6 +374,199 @@ describe('GET /public/files/:id và /portal/files/:id', () => {
   })
 })
 
+describe('Thu nhỏ ảnh', () => {
+  it('lưu các bản nhỏ, không lưu bản gốc; ?w= trả bản nhỏ nhất đủ rộng', async () => {
+    const media = await fakeMedia(200, threeSizes)
+    const testApp = await createTestApp({ MEDIA_URL: media.url })
+    try {
+      const response = await upload(testApp, 'manager', 'CONTENT_IMAGE', { name: 'ảnh bìa.jpg', type: 'image/jpeg', content: jpeg() })
+      expect(response.statusCode).toBe(201)
+      expect(media.received[0]?.equals(jpeg())).toBe(true)
+      const { id } = response.json()
+      const stored = await db.storedFile.findUniqueOrThrow({ where: { id } })
+      expect(stored).toMatchObject({ width: 1600, height: 1200, smallWidths: [480, 960], mimeType: 'image/webp', size: 8, originalName: 'ảnh bìa.webp' })
+      expect([...testApp.objects.values()].map(String).sort()).toEqual(['ban-1600', 'ban-480', 'ban-960'])
+
+      const get = (query: string, headers = {}) => testApp.app.inject({ method: 'GET', url: `/public/files/${id}${query}`, headers })
+      for (const [query, body] of [['', 'ban-1600'], ['?w=1', 'ban-480'], ['?w=480', 'ban-480'], ['?w=481', 'ban-960'], ['?w=2000', 'ban-1600']] as const) {
+        expect((await get(query)).body).toBe(body)
+      }
+      expect((await get('?w=abc')).statusCode).toBe(422)
+
+      const first = await get('?w=480')
+      expect(first.headers).toMatchObject({ 'content-type': 'image/webp', 'cache-control': 'public, max-age=86400' })
+      const again = await get('?w=480', { 'if-none-match': first.headers.etag })
+      expect(again.statusCode).toBe(304)
+      expect(again.body).toBe('')
+      expect((await get('?w=960', { 'if-none-match': first.headers.etag })).statusCode).toBe(200)
+    } finally {
+      await testApp.app.close()
+      await media.close()
+    }
+  })
+
+  it('ảnh riêng: ?w= và If-None-Match không vượt được kiểm quyền, bộ nhớ đệm chỉ ở máy người xem', async () => {
+    const media = await fakeMedia(200, threeSizes)
+    const testApp = await createTestApp({ MEDIA_URL: media.url })
+    try {
+      const { id } = (await upload(testApp, 'member', 'AVATAR', { name: 'me.jpg', type: 'image/jpeg', content: jpeg() })).json()
+      const mine = await testApp.app.inject({ method: 'GET', url: `/portal/files/${id}?w=100`, headers: { 'x-test-user': 'member' } })
+      expect(mine.body).toBe('ban-480')
+      expect(mine.headers['cache-control']).toBe('private, max-age=300')
+      const cached = { 'if-none-match': mine.headers.etag as string }
+      expect((await testApp.app.inject({ method: 'GET', url: `/portal/files/${id}?w=100`, headers: cached })).statusCode).toBe(401)
+      expect((await testApp.app.inject({ method: 'GET', url: `/public/files/${id}?w=100`, headers: cached })).statusCode).toBe(404)
+    } finally {
+      await testApp.app.close()
+      await media.close()
+    }
+  })
+
+  it('mã tệp lạ: 404 hoặc 422, không bao giờ 500; bấm hai lần ra hai tệp riêng', async () => {
+    const get = async (id: string) => (await main.app.inject({ method: 'GET', url: `/public/files/${id}` })).statusCode
+    expect([await get('khong-co'), await get('%00'), await get('a%20b')]).toEqual([404, 422, 422])
+    const send = () => upload(main, 'member', 'AVATAR', { name: 'me.jpg', type: 'image/jpeg', content: jpeg() })
+    const [first, second] = await Promise.all([send(), send()])
+    expect(first.json().id).not.toBe(second.json().id)
+  })
+
+  it('ảnh hỏng: 422 có câu dễ hiểu, không lưu gì', async () => {
+    const media = await fakeMedia(422, { error: 'invalid_image' })
+    const testApp = await createTestApp({ MEDIA_URL: media.url })
+    try {
+      const response = await upload(testApp, 'manager', 'CONTENT_IMAGE', { name: 'hong.jpg', type: 'image/jpeg', content: jpeg() })
+      expect(response.statusCode).toBe(422)
+      expect(response.json()).toMatchObject({ error: 'validation', message: expect.stringContaining('chưa đọc được ảnh này') })
+      expect(testApp.objects.size).toBe(0)
+      expect(await db.storedFile.count({ where: { uploadedById: users.manager.id, originalName: { startsWith: 'hong' } } })).toBe(0)
+    } finally {
+      await testApp.app.close()
+      await media.close()
+    }
+  })
+
+  it('dịch vụ tắt, báo bận hoặc trả lời lạ: vẫn tải lên được, lưu nguyên bản', async () => {
+    const busy = await fakeMedia(503, { error: 'busy' })
+    const strange = await fakeMedia(200, { hello: 'world' })
+    try {
+      for (const url of [`http://127.0.0.1:${await closedPort()}`, busy.url, strange.url]) {
+        const testApp = await createTestApp({ MEDIA_URL: url })
+        const response = await upload(testApp, 'manager', 'CONTENT_IMAGE', { name: 'a.jpg', type: 'image/jpeg', content: jpeg() })
+        expect(response.statusCode).toBe(201)
+        const stored = await db.storedFile.findUniqueOrThrow({ where: { id: response.json().id } })
+        expect(stored).toMatchObject({ mimeType: 'image/jpeg', width: null, smallWidths: [] })
+        const download = await testApp.app.inject({ method: 'GET', url: `/public/files/${stored.id}?w=480` })
+        expect(download.rawPayload.equals(jpeg())).toBe(true)
+        await testApp.app.close()
+      }
+    } finally {
+      await busy.close()
+      await strange.close()
+    }
+  })
+
+  it('tài liệu không đi qua dịch vụ ảnh, kể cả khi là ảnh', async () => {
+    const media = await fakeMedia(200, threeSizes)
+    const testApp = await createTestApp({ MEDIA_URL: media.url })
+    try {
+      const response = await upload(testApp, 'manager', 'DOCUMENT', { name: 'scan.jpg', type: 'image/jpeg', content: jpeg() })
+      expect(response.statusCode).toBe(201)
+      expect(media.received).toHaveLength(0)
+    } finally {
+      await testApp.app.close()
+      await media.close()
+    }
+  })
+
+  it('thể lệ PDF và ảnh GIF không đi qua dịch vụ ảnh, lưu đúng từng byte', async () => {
+    const media = await fakeMedia(422, { error: 'invalid_image' })
+    const testApp = await createTestApp({ MEDIA_URL: media.url })
+    const files = [
+      { purpose: 'EVENT_RULES', name: 'the-le.pdf', type: 'application/pdf', content: Buffer.concat([Buffer.from('%PDF-1.7\n'), Buffer.alloc(64, 0x20)]) },
+      { purpose: 'FEED_IMAGE', name: 'dong.gif', type: 'image/gif', content: Buffer.concat([Buffer.from('GIF89a'), Buffer.alloc(64)]) },
+    ]
+    try {
+      for (const { purpose, ...file } of files) {
+        const response = await upload(testApp, 'manager', purpose, file)
+        expect(response.statusCode).toBe(201)
+        const stored = await db.storedFile.findUniqueOrThrow({ where: { id: response.json().id } })
+        expect(stored).toMatchObject({ mimeType: file.type, originalName: file.name, width: null })
+        expect(testApp.objects.get(stored.storageKey)?.equals(file.content)).toBe(true)
+      }
+      expect(media.received).toHaveLength(0)
+      expect((await upload(testApp, 'manager', 'EVENT_RULES', { name: 'a.jpg', type: 'image/jpeg', content: jpeg() })).statusCode).toBe(422)
+    } finally {
+      await testApp.app.close()
+      await media.close()
+    }
+  })
+
+  it('ảnh lưu nguyên bản lúc dịch vụ nghỉ được thu nhỏ lại, xóa bản gốc; ảnh không đọc được thì để yên', async () => {
+    const testApp = await createTestApp()
+    const media = await fakeMedia(200, threeSizes)
+    const broken = await fakeMedia(422, { error: 'invalid_image' })
+    const scanner = createScanner(testApp.config)
+    const context = { storage: testApp.storage, scanner }
+    const send = async (name: string) =>
+      (await upload(testApp, 'manager', 'CONTENT_IMAGE', { name, type: 'image/jpeg', content: jpeg() })).json().id as string
+    const stored = (id: string) => db.storedFile.findUniqueOrThrow({ where: { id } })
+    try {
+      const id = await send('goc.jpg')
+      const before = await stored(id)
+      await shrinkOriginals({ ...context, mediaUrl: `http://127.0.0.1:${await closedPort()}` }, silentLog, { batchSize: 1 })
+      expect(await stored(id)).toMatchObject({ storageKey: before.storageKey, mimeType: 'image/jpeg' })
+
+      await shrinkOriginals({ ...context, mediaUrl: media.url }, silentLog, { batchSize: 1 })
+      expect(await stored(id)).toMatchObject({ mimeType: 'image/webp', originalName: 'goc.webp', smallWidths: [480, 960] })
+      expect(testApp.objects.has(before.storageKey)).toBe(false)
+      expect((await testApp.app.inject({ method: 'GET', url: `/public/files/${id}?w=480` })).body).toBe('ban-480')
+
+      const bad = await send('hong.jpg')
+      await shrinkOriginals({ ...context, mediaUrl: broken.url }, silentLog, { batchSize: 1 })
+      expect(await stored(bad)).toMatchObject({ mimeType: 'image/jpeg', width: null })
+      // Lượt sau không gửi lại ảnh này.
+      await shrinkOriginals({ ...context, mediaUrl: broken.url }, silentLog, { batchSize: 1 })
+      expect(broken.received).toHaveLength(1)
+    } finally {
+      await testApp.app.close()
+      await media.close()
+      await broken.close()
+    }
+  })
+
+  it('nhiều lượt tải cùng lúc đều xong; tệp quá lớn không giữ mất chỗ', async () => {
+    const testApp = await createTestApp()
+    try {
+      const big = await Promise.all(
+        Array.from({ length: 5 }, () => upload(testApp, 'member', 'AVATAR', { name: 'to.jpg', type: 'image/jpeg', content: jpeg(20 * 1024 * 1024 + 1) })),
+      )
+      expect(big.map((response) => response.statusCode)).toEqual(Array(5).fill(422))
+      const small = await Promise.all(
+        Array.from({ length: 9 }, () => upload(testApp, 'member', 'AVATAR', { name: 'nho.jpg', type: 'image/jpeg', content: jpeg() })),
+      )
+      expect(small.map((response) => response.statusCode)).toEqual(Array(9).fill(201))
+    } finally {
+      await testApp.app.close()
+    }
+  })
+
+  it('phát hiện mã độc thì xóa hết các bản', async () => {
+    const media = await fakeMedia(200, threeSizes)
+    const clamd = await fakeClamd('Eicar-Test-Signature FOUND')
+    const testApp = await createTestApp({ MEDIA_URL: media.url, FILE_SCAN_MODE: 'clamav', CLAMAV_PORT: clamd.port })
+    try {
+      const response = await upload(testApp, 'manager', 'CONTENT_IMAGE', { name: 'virus.jpg', type: 'image/jpeg', content: jpeg() })
+      expect(response.statusCode).toBe(422)
+      expect(clamd.received[0]?.equals(jpeg())).toBe(true)
+      expect(testApp.objects.size).toBe(0)
+    } finally {
+      await testApp.app.close()
+      await media.close()
+      await new Promise((resolve) => clamd.server.close(resolve))
+    }
+  })
+})
+
 describe('Quét mã độc (ClamAV)', () => {
   it('clamd trả FOUND: 422, tệp không còn trong kho, REJECTED, có nhật ký SECURITY', async () => {
     const clamd = await fakeClamd('Eicar-Test-Signature FOUND')
@@ -383,8 +618,7 @@ describe('Quét mã độc (ClamAV)', () => {
 
   it('production không có FILE_SCAN_MODE=clamav: API không khởi động', () => {
     expect(() => loadConfig({ NODE_ENV: 'production' })).toThrow()
-    expect(() => loadConfig({ NODE_ENV: 'production', FILE_SCAN_MODE: 'skip' })).toThrow()
-    expect(loadConfig({ NODE_ENV: 'production', FILE_SCAN_MODE: 'clamav', TOTP_ENCRYPTION_KEY: 'a'.repeat(64) }).FILE_SCAN_MODE).toBe('clamav')
+    expect(() => loadConfig({ NODE_ENV: 'production', FILE_SCAN_MODE: 'skip' })).toThrow('FILE_SCAN_MODE')
   })
 
   // Chạy với ClamAV thật: `node scripts/compose.mjs --profile scan up -d clamav` rồi `CLAMAV_E2E=1 pnpm --filter @apc/api test`.

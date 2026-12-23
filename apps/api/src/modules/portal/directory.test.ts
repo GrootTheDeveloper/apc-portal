@@ -24,21 +24,26 @@ let memberAId = ''
 let memberBId = ''
 let leftMemberId = ''
 let inactiveMemberId = ''
+let alumniId = ''
+let lockedId = ''
 
 const SENSITIVE_EMAIL = `secret-acc-${tag}@test.local`
 const SENSITIVE_CONTACT_EMAIL = `secret-contact-${tag}@test.local`
 const SENSITIVE_STUDENT_ID = `SV-SECRET-${tag}`
-const SENSITIVE_PHONE = `0987${tag.slice(0, 6)}`
+const SENSITIVE_PHONE = `0987${String(Number.parseInt(tag, 16) % 1_000_000).padStart(6, '0')}`
 
 const ALLOWED_MEMBER_KEYS = [
   'avatarUrl',
+  'cohort',
   'department',
   'fullName',
   'id',
-  'interestAreas',
+  'newSince',
   'roles',
   'skills',
+  'zaloPhone',
 ].sort()
+const DETAIL_KEYS = [...ALLOWED_MEMBER_KEYS, 'className', 'jobDescriptionUrl', 'projects', 'tagline', 'teammates'].sort()
 
 const FORBIDDEN_MEMBER_KEYS = [
   'studentId',
@@ -48,7 +53,10 @@ const FORBIDDEN_MEMBER_KEYS = [
   'username',
   'faculty',
   'major',
-  'cohort',
+  'bio',
+  'interestAreas',
+  'joinedAt',
+  'showZalo',
   'passwordHash',
   'totpSecret',
   'status',
@@ -60,7 +68,7 @@ async function makeUser(opts: {
   fullName: string
   departmentId?: string | null
   status?: 'ACTIVE' | 'PENDING_ACTIVATION' | 'LOCKED' | 'INACTIVE'
-  memberStatus?: 'ACTIVE' | 'PAUSED' | 'LEFT'
+  memberStatus?: 'ACTIVE' | 'PAUSED' | 'LEFT' | 'ALUMNI'
   mustChangePassword?: boolean
   avatarUrl?: string | null
   skills?: string[]
@@ -101,8 +109,8 @@ async function sessionCookies(userId: string) {
   return { [SESSION_COOKIE]: await passTwoFactor(token) }
 }
 
-function assertMinimalMemberPayload(member: Record<string, unknown>) {
-  expect(Object.keys(member).sort()).toEqual(ALLOWED_MEMBER_KEYS)
+function assertMinimalMemberPayload(member: Record<string, unknown>, keys = ALLOWED_MEMBER_KEYS) {
+  expect(Object.keys(member).sort()).toEqual(keys)
   for (const key of FORBIDDEN_MEMBER_KEYS) {
     expect(member).not.toHaveProperty(key)
   }
@@ -127,7 +135,7 @@ beforeAll(async () => {
   deptBId = deptB.id
   createdDeptIds.push(deptAId, deptBId)
 
-  const [viewer, pending, memberA, memberB, leftMember, inactiveMember] = await Promise.all([
+  const [viewer, pending, memberA, memberB, leftMember, inactiveMember, alumni, locked] = await Promise.all([
     makeUser({ key: 'viewer', fullName: `Người Xem Danh Bạ ${tag}`, departmentId: deptAId }),
     makeUser({
       key: 'pending',
@@ -169,12 +177,16 @@ beforeAll(async () => {
       memberStatus: 'ACTIVE',
       status: 'INACTIVE',
     }),
+    makeUser({ key: 'alumni', fullName: `Đã Ra Trường ${tag}`, departmentId: deptAId, memberStatus: 'ALUMNI' }),
+    makeUser({ key: 'locked', fullName: `Đang Bị Khóa ${tag}`, departmentId: deptAId, status: 'LOCKED' }),
   ])
 
   memberAId = memberA.id
   memberBId = memberB.id
   leftMemberId = leftMember.id
   inactiveMemberId = inactiveMember.id
+  alumniId = alumni.id
+  lockedId = locked.id
 
   // Gán thêm vai trò hiệu lực, vai trò đã thu hồi và vai trò quá hạn cho memberA
   await db.userRole.createMany({
@@ -198,8 +210,8 @@ beforeAll(async () => {
       },
       {
         userId: memberAId,
-        role: 'TECH_ADMIN',
-        departmentId: null,
+        role: 'DEPARTMENT_MANAGER',
+        departmentId: deptBId,
         status: 'ACTIVE',
         startsAt: new Date(Date.now() - 120_000),
         expiresAt: new Date(Date.now() - 10_000),
@@ -264,19 +276,76 @@ describe('T6: Danh bạ thành viên (/portal/members)', () => {
         avatarUrl: '/api/portal/files/avatar-clean-1',
         department: { id: deptAId, name: `Ban Học Thuật ${tag}`, code: `dir-a-${tag}` },
         skills: ['TypeScript', 'React'],
-        interestAreas: ['Web', 'Thuật toán'],
+        cohort: 'K28',
+        newSince: null,
+        zaloPhone: null,
       })
 
       const roleNames = memberA.roles.map((r: { role: string }) => r.role)
       expect(roleNames).toContain('MEMBER')
       expect(roleNames).toContain('DEPARTMENT_MANAGER')
       expect(roleNames).not.toContain('BOARD')
-      expect(roleNames).not.toContain('TECH_ADMIN')
+      expect(roleNames.filter((role: string) => role === 'DEPARTMENT_MANAGER')).toHaveLength(1) // vai ở ban B đã hết hạn
 
-      // Thành viên LEFT và INACTIVE không xuất hiện trong danh bạ
+      // Người đã rời, đã ngừng, cựu thành viên, tài khoản bị khóa không xuất hiện trong danh bạ
       const ids = body.items.map((item: { id: string }) => item.id)
       expect(ids).not.toContain(leftMemberId)
       expect(ids).not.toContain(inactiveMemberId)
+      expect(ids).not.toContain(alumniId)
+      expect(ids).not.toContain(lockedId)
+    })
+
+    it('số Zalo chỉ ra khi chính chủ bật, tắt lại là mất ngay', async () => {
+      const zaloOf = async () => {
+        const [list, detail] = await Promise.all([
+          app.inject({ method: 'GET', url: `/portal/members?q=${encodeURIComponent(`minh anh ${tag}`)}`, cookies: viewerCookies }),
+          app.inject({ method: 'GET', url: `/portal/members/${memberAId}`, cookies: viewerCookies }),
+        ])
+        return [list.json().items[0].zaloPhone, detail.json().zaloPhone]
+      }
+      expect(await zaloOf()).toEqual([null, null])
+      await db.user.update({ where: { id: memberAId }, data: { showZalo: true } })
+      expect(await zaloOf()).toEqual([SENSITIVE_PHONE, SENSITIVE_PHONE])
+      await db.user.update({ where: { id: memberAId }, data: { showZalo: false } })
+      expect(await zaloOf()).toEqual([null, null])
+    })
+
+    it('gõ không dấu vẫn ra tên và kỹ năng; tên so từ đầu chữ', async () => {
+      const search = async (q: string) => {
+        const res = await app.inject({ method: 'GET', url: `/portal/members?departmentId=${deptBId}&q=${encodeURIComponent(q)}`, cookies: viewerCookies })
+        expect(res.statusCode).toBe(200)
+        return res.json().items.map((item: { id: string }) => item.id)
+      }
+      await db.user.update({ where: { id: memberBId }, data: { skills: ['Figma', 'Dựng phim ở Đà Lạt'] } })
+      for (const q of ['tran bao', 'TRẦN BẢO', 'bao binh', 'dung phim', 'da lat']) expect(await search(q), q).toEqual([memberBId])
+      expect(await search('ran bao')).toEqual([])
+      expect(await search('khong co ai')).toEqual([])
+    })
+
+    it('board=1 chỉ ra người đang giữ vai Ban Chủ nhiệm', async () => {
+      const search = async () => {
+        const res = await app.inject({ method: 'GET', url: `/portal/members?board=1&departmentId=${deptBId}`, cookies: viewerCookies })
+        expect(res.statusCode).toBe(200)
+        return res.json().items.map((item: { id: string }) => item.id)
+      }
+      expect(await search()).toEqual([])
+      const grant = await db.userRole.create({ data: { userId: memberBId, role: 'BOARD', status: 'ACTIVE', startsAt: new Date(Date.now() - 1000), reason: 'test' } })
+      expect(await search()).toEqual([memberBId])
+      await db.userRole.update({ where: { id: grant.id }, data: { status: 'REVOKED', revokedAt: new Date() } })
+      expect(await search()).toEqual([])
+    })
+
+    it('newSince chỉ có trong hai tuần đầu kể từ ngày vào CLB', async () => {
+      const newSince = async (joinedAt: Date | null) => {
+        await db.user.update({ where: { id: memberBId }, data: { joinedAt } })
+        const res = await app.inject({ method: 'GET', url: `/portal/members/${memberBId}`, cookies: viewerCookies })
+        return res.json().newSince
+      }
+      const day = 86_400_000
+      const yesterday = new Date(Date.now() - day)
+      expect(await newSince(yesterday)).toBe(yesterday.toISOString())
+      expect(await newSince(new Date(Date.now() - 15 * day))).toBeNull()
+      expect(await newSince(null)).toBeNull()
     })
 
     it('lọc theo kỹ năng không phân biệt hoa thường; ký tự % không khớp mọi người', async () => {
@@ -378,16 +447,20 @@ describe('T6: Danh bạ thành viên (/portal/members)', () => {
   })
 
   describe('GET /portal/members/skills', () => {
-    it('chưa đăng nhập nhận 401; đã đăng nhập nhận tối đa 8 kỹ năng phổ biến kèm số người', async () => {
+    it('chưa đăng nhập nhận 401; đã đăng nhập nhận tối đa 8 kỹ năng phổ biến và số người từng ban', async () => {
       const unauth = await app.inject({ method: 'GET', url: '/portal/members/skills' })
       expect(unauth.statusCode).toBe(401)
 
       const res = await app.inject({ method: 'GET', url: '/portal/members/skills', cookies: viewerCookies })
       expect(res.statusCode).toBe(200)
-      const { items } = res.json() as { items: { name: string; count: number }[] }
+      const { items, total, departments } = res.json() as { items: { name: string; count: number }[]; total: number; departments: { id: string; count: number }[] }
+      // Ban A: người xem, chờ kích hoạt, Minh Anh; không tính người đã rời, đã ngừng, bị khóa, cựu thành viên.
+      expect(departments.find((item) => item.id === deptAId)?.count).toBe(3)
+      expect(departments.find((item) => item.id === deptBId)?.count).toBe(1)
+      expect(total).toBeGreaterThanOrEqual(4)
       expect(items.length).toBeLessThanOrEqual(8)
       expect(items.every((item) => item.count >= 1)).toBe(true)
-      expect(items.map((item) => item.count)).toEqual([...items.map((item) => item.count)].sort((a, b) => b - a))
+      expect(items.map((item) => item.count)).toEqual(items.map((item) => item.count).sort((a, b) => b - a))
     })
   })
 
@@ -413,12 +486,29 @@ describe('T6: Danh bạ thành viên (/portal/members)', () => {
 
       expect(res.statusCode).toBe(200)
       const body = res.json()
-      assertMinimalMemberPayload(body)
+      assertMinimalMemberPayload(body, DETAIL_KEYS)
       expect(res.body).not.toContain(SENSITIVE_EMAIL)
       expect(res.body).not.toContain(SENSITIVE_CONTACT_EMAIL)
       expect(res.body).not.toContain(SENSITIVE_STUDENT_ID)
       expect(res.body).not.toContain(SENSITIVE_PHONE)
       expect(body.fullName).toBe(`Nguyễn Minh Anh ${tag}`)
+      expect(body.teammates.total).toBe(2)
+      expect(Object.keys(body.teammates.items[0]).sort()).toEqual(['avatarUrl', 'fullName', 'id'])
+    })
+
+    it('chỉ kể dự án đã công bố và còn tham gia, kèm phần việc', async () => {
+      const project = (key: string, status: 'PUBLISHED' | 'DRAFT', leftAt: Date | null = null) =>
+        db.project.create({
+          data: {
+            title: `Dự án ${key} ${tag}`, slug: `dir-${key}-${tag}`, description: 'x', status, stage: 'COMING_SOON', createdById: memberAId,
+            members: { create: { userId: memberAId, part: 'Phụ trách hình ảnh', leftAt } },
+          },
+        })
+      const shown = await project('hien', 'PUBLISHED')
+      const others = [await project('nhap', 'DRAFT'), await project('roi', 'PUBLISHED', new Date())]
+      const res = await app.inject({ method: 'GET', url: `/portal/members/${memberAId}`, cookies: viewerCookies })
+      expect(res.json().projects).toEqual([{ id: shown.id, title: shown.title, slug: shown.slug, stage: 'COMING_SOON', part: 'Phụ trách hình ảnh' }])
+      await db.project.deleteMany({ where: { id: { in: [shown.id, ...others.map((item) => item.id)] } } })
     })
 
     it('trả 404 khi id không tồn tại hoặc thành viên đã rời CLB / ngừng hoạt động', async () => {
@@ -442,6 +532,10 @@ describe('T6: Danh bạ thành viên (/portal/members)', () => {
         cookies: viewerCookies,
       })
       expect(inactiveRes.statusCode).toBe(404)
+
+      const alumniRes = await app.inject({ method: 'GET', url: `/portal/members/${alumniId}`, cookies: viewerCookies })
+      expect(alumniRes.statusCode).toBe(404)
+      expect((await app.inject({ method: 'GET', url: `/portal/members/${lockedId}`, cookies: viewerCookies })).statusCode).toBe(404)
     })
   })
 })

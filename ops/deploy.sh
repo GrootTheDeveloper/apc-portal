@@ -26,6 +26,8 @@ previous=$(read_tag previous-tag)
 healthy() {
   # ClamAV khởi động vài phút nên không chờ; tệp tải lên trong lúc đó giữ PENDING và được quét lại.
   [ "${SKIP_CLAMAV:-}" = 1 ] || compose "$1" up -d clamav || return 1
+  # Thiếu dịch vụ ảnh thì API vẫn chạy (lưu ảnh nguyên bản); bản cũ hơn dịch vụ này còn không có image để kéo.
+  compose "$1" up -d --wait --wait-timeout 60 media || echo "CẢNH BÁO: dịch vụ ảnh chưa chạy, ảnh tải lên sẽ được lưu nguyên bản." >&2
   compose "$1" up -d --wait --wait-timeout 120 web api || return 1
   curl -fsS --max-time 10 -o /dev/null "http://127.0.0.1:$(env_value API_PORT)/public/events?pageSize=1" || return 1
   curl -fsS --max-time 10 -o /dev/null "http://127.0.0.1:$(env_value WEB_PORT)/" || return 1
@@ -52,6 +54,7 @@ case "${1:-}" in
     tag=${2:-}; by=${3:-$(id -un)}
     [[ $tag =~ ^[A-Za-z0-9_][A-Za-z0-9_.-]{0,127}$ ]] || die "Tag không hợp lệ" 2
     [ "${SKIP_PULL:-}" = 1 ] || compose "$tag" pull --quiet web api
+    [ "${SKIP_PULL:-}" = 1 ] || compose "$tag" pull --quiet media || echo "CẢNH BÁO: không kéo được image dịch vụ ảnh." >&2
     compose "$tag" up -d --wait --wait-timeout 120 postgres
 
     if ! status=$(compose "$tag" run --rm -T api node_modules/.bin/prisma migrate status 2>&1); then
@@ -71,7 +74,7 @@ case "${1:-}" in
       exit 0
     fi
 
-    compose "$tag" logs --tail 80 api web || true
+    compose "$tag" logs --tail 80 api web media || true
     log "deploy tag=$tag by=$by FAILURE"
     if [ -n "$current" ] && [ "$current" != "$tag" ]; then
       healthy "$current" || die "Bản $tag lỗi và quay lại $current cũng lỗi: bật bảo trì ngay (docs/ops/maintenance.md)"

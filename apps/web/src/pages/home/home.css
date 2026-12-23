@@ -3,11 +3,12 @@
 /* máy tính: mỗi phần cao đúng một màn hình và cuộn luôn hít trọn vào một phần (bật bằng class snap-home trên <html>).
    Phần nào lỡ cao hơn màn hình thì trình duyệt vẫn cho cuộn tự do bên trong phần đó. */
 @media (min-width: 1024px) and (min-height: 640px) {
-  html.snap-home { scroll-snap-type: y mandatory; }
+  /* đang xem bản nháp hay bản cũ thì cuộn thường, để dải trên cùng không bị hít ra khỏi màn hình */
+  html.snap-home:not(:has(.site-preview-bar)) { scroll-snap-type: y mandatory; }
   .snap-home main > section { scroll-snap-align: start; scroll-snap-stop: always; }
   /* hero nằm dưới thanh nav: điểm hít là đầu trang để nav không che hero */
   .snap-home main > section:first-child { scroll-margin-top: 72px; }
-  /* footer dính đáy nên trình duyệt tính sai điểm hít của nó; dùng mốc rỗng ở cuối trang thay thế */
+  /* dải gia nhập và chân trang thấp hơn một màn hình: mốc rỗng ở cuối trang là điểm hít cuối */
   .snap-home .snap-end { scroll-snap-align: end; }
   .screen { min-height: 100svh; }
 }
@@ -49,8 +50,8 @@
 /* ---------- hoạt động: bốn chặng, chặng đang chọn mở mô tả, thanh tiến trình chạy như CI rồi sang chặng sau ---------- */
 .stage-photo { opacity: 0; scale: 1.08; transition: opacity 900ms var(--ease-out), scale 1600ms var(--ease-out); }
 .stage-photo.is-on { opacity: 1; scale: 1; }
-.stage-row .stage-word { color: rgb(255 255 255 / 0.4); transition: color 300ms ease, translate 450ms var(--ease-out); }
-.stage-row:hover .stage-word { color: rgb(255 255 255 / 0.75); }
+.stage-row .stage-word { color: var(--paper); transition: color 300ms ease, translate 450ms var(--ease-out); }
+.stage-row:hover .stage-word { color: var(--gold-soft); }
 .stage-row.is-on .stage-word { color: var(--gold); translate: 6px 0; }
 .stage-body { display: grid; grid-template-rows: 0fr; transition: grid-template-rows 500ms var(--ease-out); }
 .stage-body.is-on { grid-template-rows: 1fr; }
@@ -58,34 +59,6 @@
 @keyframes stage-run { to { transform: scaleX(1); } }
 .in .stage-bar { animation: stage-run 6s linear forwards; }
 .stages:hover .stage-bar, .stages:focus-within .stage-bar { animation-play-state: paused; }
-
-/* ---------- sự kiện: bảng lịch, rê vào hàng thì màu quét ngang và ảnh bật ra ---------- */
-.agenda-row { position: relative; isolation: isolate; }
-.agenda-row::before {
-  content: '';
-  position: absolute;
-  inset: 0;
-  z-index: -1;
-  background: var(--sweep, var(--red));
-  transform: scaleX(0);
-  transform-origin: left;
-  transition: transform 450ms var(--ease-out);
-}
-.agenda-row:hover::before, .agenda-row:focus-within::before { transform: none; }
-.agenda-row:hover .agenda-ink, .agenda-row:focus-within .agenda-ink { color: var(--paper); }
-.agenda-row .agenda-ink { transition: color 250ms ease; }
-.agenda-photo {
-  left: var(--mx, 60%);
-  top: var(--my, 50%);
-  transform: translate(-50%, -115%);
-  opacity: 0;
-  scale: 0.85;
-  rotate: -6deg;
-  transition: opacity 300ms ease, scale 450ms var(--ease-out), rotate 450ms var(--ease-out), left 180ms var(--ease-out), top 180ms var(--ease-out);
-}
-.agenda-row:hover .agenda-photo { opacity: 1; scale: 1; rotate: 4deg; }
-.agenda-row .agenda-arrow { transition: translate 300ms var(--ease-out); }
-.agenda-row:hover .agenda-arrow { translate: 8px 0; }
 
 /* ---------- UMTOJ: nền xanh kẻ ô như trang sổ năm 1947 ---------- */
 .field-graph {
@@ -110,9 +83,9 @@
 .git-log::before {
   content: '';
   position: absolute;
-  left: 12px;
+  left: 8px;
   top: 10px;
-  bottom: 10px;
+  bottom: 32px;
   width: 4px;
   border-radius: 999px;
   background: var(--ink);
@@ -122,14 +95,4 @@
 .rv-on section:not(.in) .git-log::before { transform: scaleY(0); }
 .git-dot { transition: scale 380ms cubic-bezier(0.34, 1.56, 0.64, 1); }
 .git-log li:hover .git-dot { scale: 1.35; }
-.git-arrow { opacity: 0; translate: -8px 0; transition: opacity 250ms ease, translate 300ms var(--ease-out); }
-.git-log li:hover .git-arrow { opacity: 1; translate: none; }
 
-/* ---------- gia nhập: số giây lật, đường lộ trình nét đứt, đoạn đã qua tô đỏ chạy xuống khi cuộn tới, logo APC ở bước hiện tại nhún nhẹ ---------- */
-@keyframes tick { from { opacity: 0; translate: 0 -40%; } to { opacity: 1; translate: none; } }
-.tick { animation: tick 380ms var(--ease-out) both; }
-.tl-line { background: repeating-linear-gradient(180deg, rgb(8 31 61 / 0.25) 0 8px, transparent 8px 15px); }
-.tl-done { transform-origin: top; transition: transform 900ms var(--ease-io) 450ms; }
-.rv-on section:not(.in) .tl-done { transform: scaleY(0); }
-@keyframes tl-bob { 50% { translate: 0 -3px; } }
-.tl-bob { animation: tl-bob 1.6s ease-in-out infinite; }

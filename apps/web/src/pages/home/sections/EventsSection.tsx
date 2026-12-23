@@ -1,121 +1,89 @@
-import type { CSSProperties, MouseEvent } from 'react'
+import type { CSSProperties } from 'react'
 import { Link } from 'react-router-dom'
 
-import { eventPhoto } from '../../../lib/eventVisual'
-import { formatDateTime, formatTime, vnParts } from '../../../lib/format'
 import { Eyebrow } from '../../../components/Eyebrow'
-import { useApi } from '../../../hooks/useApi'
-import type { EventListItem } from '../../events/types'
-import type { HomeData } from '../../admin/organization/types'
+import { Icon } from '../../../components/Icon'
+import { useSiteText } from '../../../hooks/useSite'
+import { eventIcon, eventWhen } from '../../../lib/eventVisual'
+import { vnParts } from '../../../lib/format'
+import type { HomeEvent } from '../../admin/organization/types'
+import { shortTitle, typeLabel } from '../../events/text'
+import { seatChip } from '../../events/types'
 
-// Màu quét ngang khi rê vào từng hàng, xoay vòng theo bộ ba màu logo (gold thay bằng xanh than để chữ trắng đọc rõ).
-const SWEEPS = ['#C23B22', '#1568C9', '#081F3D']
 const WEEKDAYS = ['CN', 'T2', 'T3', 'T4', 'T5', 'T6', 'T7']
 
-/** Ảnh minh hoạ của hàng đi theo con trỏ chuột (CSS đọc --mx, --my). */
-function followPointer(event: MouseEvent<HTMLElement>) {
-  const row = event.currentTarget
-  const rect = row.getBoundingClientRect()
-  row.style.setProperty('--mx', `${event.clientX - rect.left}px`)
-  row.style.setProperty('--my', `${event.clientY - rect.top}px`)
-}
-
-type EventsSectionProps = {
-  items?: EventListItem[]
-}
-
-export function EventsSection({ items }: EventsSectionProps = {}) {
-  // 3 sự kiện nổi bật hoặc sắp diễn ra gần nhất từ GET /public/home (QĐ-4).
-  const home = useApi<HomeData>(items !== undefined ? null : '/public/home')
-  const events = items ?? home.data?.events ?? []
-
-  // Đang tải, lỗi hoặc chưa có sự kiện sắp diễn ra: ẩn cả khối, không để khoảng trống (FLOW-01, QĐ-4)
-  if (events.length === 0) return null
+/** Ba sự kiện nổi bật hoặc sắp tới. Đang tải, lỗi hoặc chưa có sự kiện nào thì ẩn cả khối (FLOW-01, QĐ-4). */
+export function EventsSection({ items = [] }: { items?: HomeEvent[] }) {
+  const t = useSiteText('home')
+  if (items.length === 0) return null
 
   return (
-    <section className="screen flex items-center bg-paper px-4 py-[clamp(40px,8vh,96px)] md:px-8">
-      <div className="mx-auto w-full max-w-container-max">
-        <div className="flex flex-wrap items-end justify-between gap-4">
-          <div>
-            <Eyebrow data-rv className="text-apc-blue">
-              lịch sắp tới
-            </Eyebrow>
-            <h2
-              data-rv
-              className="mt-3 font-display text-[clamp(40px,min(4.8vw,8vh),76px)] font-extrabold leading-[0.95] tracking-[-0.03em] text-apc-red"
-              style={{ '--d': '60ms' } as CSSProperties}
-            >
-              Sắp diễn ra ở APC
-            </h2>
-          </div>
-          <Link
+    <section className="screen flex items-center bg-soft px-4 py-[clamp(40px,8vh,96px)] md:px-8">
+      <div className="mx-auto grid w-full max-w-container-max lg:grid-cols-[1fr_auto] lg:items-end">
+        <div>
+          <Eyebrow data-rv className="text-apc-blue">
+            lịch sắp tới
+          </Eyebrow>
+          <h2
             data-rv
-            className="inline-flex min-h-12 items-center text-[17px] font-extrabold text-apc-red underline decoration-2 underline-offset-4 hover:text-apc-red-deep"
-            to="/events"
+            className="mt-2 font-display text-[clamp(36px,min(4.4vw,8vh),68px)] font-extrabold leading-[1.05] tracking-[-0.02em]"
+            style={{ '--d': '60ms' } as CSSProperties}
           >
-            Xem tất cả sự kiện →
-          </Link>
+            {t('events.title')} <span className="text-apc-red">{t('events.mark')}</span>
+          </h2>
         </div>
 
-        {events.length === 0 ? (
-          <p className="mt-10 text-[18px]">Tạm thời chưa có sự kiện nào sắp tới. Hôm khác ghé lại hoặc qua trang Sự kiện ngó lịch nha.</p>
-        ) : (
-          <ul className="mt-[clamp(20px,4.5vh,48px)] border-t-2 border-ink">
-            {events.map((event, index) => {
-              const start = vnParts(event.startAt)
-              const end = vnParts(event.endAt)
-              const weekday = WEEKDAYS[new Date(Date.UTC(start.year, start.month - 1, start.day)).getUTCDay()]
-              // Sự kiện kéo qua ngày khác (hackathon) thì ghi cả ngày.
-              const when =
-                start.day === end.day && start.month === end.month && start.year === end.year
-                  ? `${formatTime(event.startAt)} – ${formatTime(event.endAt)}`
-                  : `${formatDateTime(event.startAt)} – ${formatDateTime(event.endAt)}`
-              return (
-                <li
-                  key={event.slug}
-                  data-rv
-                  className="border-b-2 border-ink"
-                  style={{ '--d': `${120 + index * 90}ms`, '--sweep': SWEEPS[index % SWEEPS.length] } as CSSProperties}
+        <ul className="mt-3.5 grid gap-3 lg:col-span-2 lg:row-start-2 lg:mt-[clamp(18px,3.5vh,32px)]">
+          {items.map((event, index) => {
+            const start = vnParts(event.startAt)
+            const weekday = WEEKDAYS[new Date(Date.UTC(start.year, start.month - 1, start.day)).getUTCDay()]
+            const icon = eventIcon(event.eventType)
+            const chip = seatChip(event)
+            return (
+              <li key={event.slug} data-rv style={{ '--d': `${120 + index * 90}ms` } as CSSProperties}>
+                <Link
+                  className="group grid grid-cols-[76px_minmax(0,1fr)] items-center gap-3.5 rounded-[20px] bg-paper p-3 md:p-3.5 lg:grid-cols-[84px_84px_minmax(0,1fr)_220px_110px_30px] lg:gap-5 lg:pr-6"
+                  to={`/events/${event.slug}`}
                 >
-                  <Link
-                    className="agenda-row grid grid-cols-[84px_1fr] items-center gap-x-5 gap-y-1 px-2 py-6 md:grid-cols-[130px_1fr_minmax(0,300px)_48px] md:px-4 lg:py-[clamp(10px,2.2vh,28px)]"
-                    onMouseMove={followPointer}
-                    to={`/events/${event.slug}`}
-                  >
-                    <span className="agenda-ink row-span-2 md:row-span-1">
-                      <span className="block font-display text-[clamp(44px,min(5vw,7.5vh),72px)] font-extrabold leading-[0.85]">
-                        {String(start.day).padStart(2, '0')}
+                  <span className="rounded-xl bg-apc-blue pb-[9px] pt-[11px] text-center text-paper">
+                    <b className="block font-display text-[35px] font-extrabold leading-[0.95] lg:text-[38px]">{String(start.day).padStart(2, '0')}</b>
+                    <span className="text-[14px] font-extrabold">
+                      {weekday}, Th{start.month}
+                    </span>
+                  </span>
+                  <img alt="" loading="lazy" src={icon.src} width={icon.width} height={220} className="mx-auto h-20 w-auto max-w-[84px] object-contain max-lg:hidden" />
+                  {/* Màn rộng thì các phần bên trong đứng thành từng cột của hàng */}
+                  <span className="min-w-0 lg:contents">
+                    <span className="block min-w-0">
+                      <span className="flex items-center gap-[7px] font-code text-[13.5px] font-bold text-muted">
+                        <img alt="" loading="lazy" src={icon.src} width={icon.width} height={220} className="h-[30px] w-auto max-w-8 object-contain lg:hidden" />
+                        {typeLabel(event.eventType)}
                       </span>
-                      <span className="mt-1 block font-code text-[14px] font-bold">
-                        th{start.month} · {weekday}
-                      </span>
+                      <b className="mt-0.5 block font-display text-[21px] font-extrabold leading-[1.1] transition-colors group-hover:text-apc-red lg:text-[26px]">{shortTitle(event)}</b>
                     </span>
-                    <span className="agenda-ink">
-                      <span className="block font-code text-[14px] font-bold opacity-75">{event.eventType}</span>
-                      <span className="mt-1 block font-display text-[clamp(21px,2vw,30px)] font-bold leading-[1.15]">
-                        {event.title}
-                      </span>
+                    <span className="mt-1 block lg:mt-0">
+                      <b className="lg:block">{eventWhen(event)}</b>
+                      <span className="lg:hidden">, </span>
+                      <span className="lg:text-muted">{event.location ?? (event.isOnline ? 'Online' : 'Chưa có địa điểm')}</span>
                     </span>
-                    <span className="agenda-ink text-[16px] max-md:col-start-2">
-                      <b className="block">{when}</b>
-                      {event.location ?? 'Trực tuyến'}
+                    <span className="block max-lg:empty:hidden">
+                      {chip && <span className={`mt-1.5 inline-block whitespace-nowrap rounded-[7px] px-2.5 py-[3px] text-[14.5px] font-extrabold lg:mt-0 ${chip.className}`}>{chip.label}</span>}
                     </span>
-                    <span aria-hidden className="agenda-ink agenda-arrow text-[28px] font-extrabold max-md:hidden">
-                      →
-                    </span>
-                    <img
-                      alt=""
-                      aria-hidden
-                      className="agenda-photo pointer-events-none absolute z-10 hidden aspect-[3/2] w-[240px] rounded-2xl object-cover lg:block"
-                      loading="lazy"
-                      src={eventPhoto(event.eventType, event.coverImageUrl)}
-                    />
-                  </Link>
-                </li>
-              )
-            })}
-          </ul>
-        )}
+                    <Icon name="arrow_forward" className="text-[26px] transition-[translate] duration-300 group-hover:translate-x-1.5 max-lg:!hidden" />
+                  </span>
+                </Link>
+              </li>
+            )
+          })}
+        </ul>
+
+        <Link
+          data-rv
+          className="mt-4 inline-flex min-h-11 items-center justify-self-start text-[17px] font-extrabold text-apc-red underline decoration-2 underline-offset-4 hover:text-apc-red-deep lg:col-start-2 lg:row-start-1 lg:mt-0"
+          to="/events"
+        >
+          Xem tất cả sự kiện →
+        </Link>
       </div>
     </section>
   )

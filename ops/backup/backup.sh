@@ -106,4 +106,6 @@ rclone lsf --files-only "$dst" --include '/apc-*.tar.age' | sed 's/\.tar\.age$//
 # Netdata (filecheck) cảnh báo khi file này quá 26 giờ không đổi, kể cả khi cron không chạy.
 step='ghi trạng thái'
 printf '%s\n' "$name" >"${STATUS_DIR:-/status}/last-success"
+# API chạy bằng uid khác cần đọc được; tệp chỉ có tên bản sao lưu.
+chmod 644 "${STATUS_DIR:-/status}/last-success"
 log "Hoàn tất $name, xóa $count bản hết hạn"

@@ -1,38 +1,31 @@
-// Kiểu dữ liệu cho trang dự án công khai (C4), khớp apps/api/src/modules/content/service.ts:
-// `projectSelect` trả về cho danh sách lẫn chi tiết, `getPublishedProjectBySlug` gắn thêm `members`.
-// Kế thừa ProjectItem của C2 (src/lib/content.ts) để không lệch khi bên API thêm trường.
+// Khớp GET /public/projects/:slug (apps/api/src/modules/content/service.ts).
 
-import type { ProjectItem as BaseProjectItem } from '../../lib/content.js'
+import type { ProjectItem } from '../../lib/content'
+import { capitalize, countWord, ordinalWord, type ProjectFeature } from '../../lib/project'
 
-export type ProjectType = 'PROJECT' | 'PRODUCT'
-
-/** Mục danh sách dự án công khai: như C2, thêm `type` (P5) cho bộ lọc loại. */
-export type ProjectItem = BaseProjectItem & {
-  type: ProjectType
-}
-
-/**
- * Thành viên hiển thị trên trang chi tiết. API đã lọc sẵn: chỉ trả về thành viên có đồng ý công bố tên
- * (PUBLIC_NAME) cho chính dự án này hoặc toàn CLB — web KHÔNG tự lọc lại.
- */
+/** API chỉ trả người còn đồng ý hiện tên, web không tự lọc lại. */
 export type ProjectMember = {
   userId: string
   name: string
-  /** Đồng ý công bố ảnh (PUBLIC_PHOTO): true thì ảnh tải từ route avatar, false thì không tải. */
-  hasPhoto: boolean
+  /** phần việc trong dự án; null khi chưa ghi hoặc bạn ấy không cho hiện thông tin hồ sơ */
+  part: string | null
+  departmentCode: string | null
+  /** null khi chưa có ảnh hoặc chưa đồng ý hiện ảnh */
+  avatarUrl: string | null
+  /** mã trang riêng ở Gương mặt; null khi chỉ đồng ý hiện tên trong dự án này */
+  shareCode: string | null
 }
 
-export type ProjectDetail = ProjectItem & {
+export type ProjectDetail = Pick<ProjectItem, 'slug' | 'title' | 'summary' | 'stage' | 'stageNote' | 'thumbnailUrl' | 'technologies' | 'projectUrl' | 'sourceUrl'> & {
+  problem: string | null
+  features: ProjectFeature[]
+  /** cả nhóm, gồm người chưa hiện tên */
+  memberCount: number
   members: ProjectMember[]
 }
 
-export const PROJECT_TYPE_LABEL: Record<ProjectType, string> = {
-  PROJECT: 'Dự án',
-  PRODUCT: 'Sản phẩm',
-}
+/** "Chín bạn", quá mười thì "12 bạn". */
+export const peopleCount = (count: number) => `${capitalize(countWord(count))} bạn`
 
-// Class literal đầy đủ để Tailwind JIT nhận diện (AGENTS.md): không nối chuỗi động từ biến.
-export const PROJECT_TYPE_BADGE: Record<ProjectType, string> = {
-  PROJECT: 'bg-ink text-paper',
-  PRODUCT: 'bg-soft text-ink',
-}
+/** "Chỗ thứ mười" sau nhóm chín bạn. */
+export const nextSeat = (count: number) => `Chỗ thứ ${ordinalWord(count + 1)}`

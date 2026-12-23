@@ -1,21 +1,11 @@
-import { Link } from 'react-router-dom'
+import { DeniedState } from '../components/DeniedState'
+import type { Role } from '../lib/auth'
 
-import { buttonClass } from '../components/buttonClass'
-import { StatusScreen } from '../components/StatusScreen'
-
-/** PAGE-SYS-03: đã đăng nhập nhưng không có quyền mở trang này. `compact` khi nằm trong khung portal/quản trị. */
-export function Forbidden({ compact = false }: { compact?: boolean }) {
+/** PAGE-SYS-03: đã đăng nhập nhưng vai hiện có không mở được trang này. `compact` khi nằm trong khung portal, quản trị. */
+export function Forbidden({ compact = false, roles }: { compact?: boolean; roles?: readonly Role[] | undefined }) {
   return (
-    <StatusScreen
-      compact={compact}
-      code="403"
-      title="Không có quyền truy cập"
-      text="Tài khoản của bạn không có quyền mở trang này."
-      action={
-        <Link className={buttonClass()} to="/portal">
-          Về trang thành viên
-        </Link>
-      }
-    />
+    <main className={compact ? '' : 'grid min-h-[calc(100svh-72px)] place-items-center px-4 py-10'}>
+      <DeniedState roles={roles} heading="h1" />
+    </main>
   )
 }

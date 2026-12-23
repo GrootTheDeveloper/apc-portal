@@ -1,26 +1,36 @@
 import { db } from '../../db/client.js'
-import { loadConfig } from '../../config.js'
+import type { ApplicationStatus, Prisma } from '../../db/generated/client.js'
+import { calendarUrl } from '../../lib/calendar.js'
+import { formatCode } from '../../lib/ids.js'
+import { givenName, shortName } from '../../lib/names.js'
+import { formatVnDateTime, formatVnDay, formatVnTime, vnDay } from '../../lib/vnTime.js'
+import { getClubContact } from '../about/service.js'
 import { ROLE_LABEL } from '../accounts/privileged.js'
-import { formatVnDateTime } from '../../lib/vnTime.js'
+import { CONTEST_TYPE } from '../events/certificates.js'
+import { type EmailAction, emailLayout, escapeHtml, type RenderedEmail, WEB_BASE_URL } from './layout.js'
+import { compose, MESSAGE_KEYS, messageOf, PROFILE_CODE_NOTE, SEAT_CODE_NOTE, tryCompose, tryFill, vnMoment } from './messages.js'
 
-export type RenderedEmail = { subject: string; text: string; html: string }
+export type { RenderedEmail } from './layout.js'
+
+/** Tên ban trong câu, luôn có chữ "Ban". */
+export const departmentLabel = (name: string | undefined) => name && (/^ban\s/i.test(name) ? name : `Ban ${name}`)
+
+/** Tên do khách tự gõ, gửi tới email cũng tự gõ: bỏ dạng link để không ai mượn thư của CLB phát link lạ. */
+const withoutLinks = (name: string) => name.replaceAll('://', ' ').replace(/\.(?=\S)/g, '. ')
+const callName = (fullName: string) => givenName(withoutLinks(fullName))
+
 type Template = (refId: string) => Promise<RenderedEmail | null>
-
-export const escapeHtml = (value: string) => value.replace(/[&<>"']/g, (char) => `&#${char.charCodeAt(0)};`)
 
 /** URL do quản trị nhập chỉ nhận http/https (FLOW-18); không đạt thì coi như trực tuyến thuần. */
 const safeHttpUrl = (value: string | null) => (value && /^https?:\/\//.test(value) ? value : null)
 
-// Đọc cấu hình đúng một lần khi nạp module (server.ts đã nạp .env trước khi import app);
-// không gọi loadConfig() lại trong từng lần render email.
-const WEB_BASE_URL = loadConfig().WEB_URL.replace(/\/+$/, '')
-const REGISTRATION_LOOKUP_URL = `${WEB_BASE_URL}/events/registration-lookup`
+// Trang Xem lại đơn, vé. Link không kèm mã hay email (OPS-11), người nhận gõ mã có trong thư.
+export const LOOKUP_URL = `${WEB_BASE_URL}/lookup`
+const EVENTS_URL = `${WEB_BASE_URL}/events`
 const PORTAL_EVENT_URL_BASE = `${WEB_BASE_URL}/portal/events`
-const APPLICATION_LOOKUP_URL = `${WEB_BASE_URL}/recruitment/application-lookup`
 /**
  * Tham chiếu đăng ký của khách đọc theo refId của email; mã đăng ký chỉ lấy ở đây,
- * không truyền qua hàng đợi (FLOW-26, OPS-11). Email tạm của E3 chỉ dành cho khách;
- * thành viên (E5) nối mẫu riêng bên dưới. O2 thay bằng khung email chung sau khi merge.
+ * không truyền qua hàng đợi (FLOW-26, OPS-11). Lượt của thành viên trả null, có mẫu riêng bên dưới.
  */
 async function guestRegistrationEmailData(refId: string) {
   const registration = await db.eventRegistration.findUnique({
@@ -29,11 +39,10 @@ async function guestRegistrationEmailData(refId: string) {
       registrationCode: true,
       guestFullName: true,
       event: {
-        select: { title: true, status: true, startAt: true, endAt: true, location: true, onlineUrl: true },
+        select: { title: true, status: true, startAt: true, endAt: true, location: true, onlineUrl: true, eventType: true, qualifierStartAt: true },
       },
     },
   })
-  // Email tạm của E3 chỉ dành cho khách; dòng thành viên (E5) guestFullName rỗng → trả null.
   if (!registration || registration.guestFullName === null) return null
   return { ...registration, guestFullName: registration.guestFullName }
 }
@@ -57,108 +66,264 @@ async function memberRegistrationEmailData(refId: string) {
   return { fullName: registration.user.fullName, event: registration.event }
 }
 
-export const APPLICATION_STATUS_LABELS: Record<string, string> = {
-  NEW: 'Mới nộp',
-  REVIEWING: 'Đang xét duyệt',
-  INTERVIEW: 'Mời phỏng vấn',
-  ACCEPTED: 'Đã chấp nhận',
-  REJECTED: 'Không chấp nhận',
-  WITHDRAWN: 'Đã rút đơn',
+type EventInfo = { title: string; startAt: Date; endAt: Date; location: string | null; onlineUrl: string | null }
+
+function eventPlace({ location, onlineUrl }: Pick<EventInfo, 'location' | 'onlineUrl'>) {
+  const url = safeHttpUrl(onlineUrl)
+  return location?.trim() || (url ? `${url} (trực tuyến)` : 'tụi mình sẽ báo bạn sau')
 }
 
-/**
- * Mẫu email tạm (E3, trước khi O2 có khung chung): xác nhận và hủy đăng ký sự kiện của khách (NTF-01).
- * Mọi dữ liệu người dùng nhập đều qua escapeHtml trước khi chèn vào HTML.
- */
+/** "18:00 đến 20:00 thứ Sáu 08/01"; buổi qua ngày khác thì ghi đủ cả hai ngày. */
+const eventTime = (startAt: Date, endAt: Date) =>
+  vnDay(startAt) === vnDay(endAt) ? `${formatVnTime(startAt)} đến ${vnMoment(endAt)}` : `${vnMoment(startAt)} đến ${vnMoment(endAt)}`
+
+function registrationValues(fullName: string, event: EventInfo) {
+  return {
+    'Tên': callName(fullName),
+    'Tên buổi': event.title,
+    'Thời gian': eventTime(event.startAt, event.endAt),
+    'Địa điểm': eventPlace(event),
+  }
+}
+
+/** "Nguyễn Minh Anh" và "Trần An Khang" → "Minh Anh và An Khang". */
+const joinNames = (names: string[]) => {
+  const short = names.map(shortName)
+  return short.length > 1 ? `${short.slice(0, -1).join(', ')} và ${short.at(-1)}` : (short[0] ?? '')
+}
+
+const applicationSelect = {
+  applicantName: true,
+  profileCode: true,
+  status: true,
+  decision: true,
+  replyDueAt: true,
+  desiredDepartment: { select: { name: true } },
+  decidedDepartment: { select: { name: true } },
+  recruitmentRound: { select: { title: true, replyDueAt: true, firstMeetingAt: true } },
+  interviews: {
+    where: { status: 'SCHEDULED' },
+    orderBy: { startAt: 'desc' },
+    take: 1,
+    select: { id: true },
+  },
+} as const
+
+const RESULT_MESSAGES = {
+  ACCEPTED: 'APPLICATION_ACCEPTED',
+  WAITLISTED: 'APPLICATION_WAITLISTED',
+  REJECTED: 'APPLICATION_REJECTED',
+} as const
+
+/** Dòng mã đơn, chia nhóm bốn cho dễ gõ lại. */
+const codeLine = (code: string) => ['Mã đơn của bạn: ', { bold: formatCode(code) }]
+
+async function fanpageLink(): Promise<EmailAction[]> {
+  const contact = await getClubContact()
+  return contact ? [{ label: 'Nhắn fanpage', url: contact.fanpage, kind: 'link' }] : []
+}
+
+/** Trạng thái của đơn sau khi báo từng kết quả. */
+export const DECISION_STATUS = { ACCEPT: 'ACCEPTED', WAITLIST: 'WAITLISTED', REJECT: 'REJECTED' } as const
+
+/** `decided`: soạn theo kết quả đã chốt, dù chưa báo; chỉ dùng cho người của Ban Chủ nhiệm xem, không dùng để gửi thư. */
+async function applicationResult(applicationId: string, render: typeof compose | typeof tryCompose, decided = false) {
+  const app = await db.membershipApplication.findUnique({ where: { id: applicationId }, select: applicationSelect })
+  const status = decided ? app?.decision && DECISION_STATUS[app.decision] : app?.status
+  if (!app || !status || !(status in RESULT_MESSAGES)) return null
+  const key = RESULT_MESSAGES[status as keyof typeof RESULT_MESSAGES]
+  const { firstMeetingAt, replyDueAt: roundDueAt, title } = app.recruitmentRound
+  const replyDueAt = app.replyDueAt ?? roundDueAt
+  return render(
+    key,
+    {
+      'Tên': callName(app.applicantName),
+      'Đợt tuyển': title,
+      'Ban': departmentLabel((app.decidedDepartment ?? app.desiredDepartment)?.name),
+      'Buổi đầu tiên': firstMeetingAt && vnMoment(firstMeetingAt),
+      'Hạn trả lời': replyDueAt && formatVnDay(replyDueAt),
+    },
+    key === 'APPLICATION_REJECTED'
+      ? { button: { url: EVENTS_URL, kind: 'outline' } }
+      : { lines: [codeLine(app.profileCode)], button: { url: LOOKUP_URL }, links: key === 'APPLICATION_ACCEPTED' ? await fanpageLink() : [] },
+  )
+}
+
+/** Lời báo kết quả đã chốt để chép sang Zalo, chung lời với thư. */
+export const decidedResultText = async (applicationId: string) => (await applicationResult(applicationId, compose, true))?.zalo ?? null
+
+const interviewInviteSelect = {
+  id: true,
+  startAt: true,
+  endAt: true,
+  mode: true,
+  location: true,
+  onlineUrl: true,
+  status: true,
+  inviteText: true,
+  assessments: { select: { interviewer: { select: { fullName: true } } }, orderBy: { interviewer: { fullName: 'asc' } } },
+  application: { select: {
+    applicantName: true, profileCode: true, status: true, replyDueAt: true, desiredDepartment: { select: { name: true } },
+    recruitmentRound: { select: { replyDueAt: true } },
+  } },
+} satisfies Prisma.InterviewSelect
+
+const interviewUrl = ({ mode, onlineUrl }: { mode: string; onlineUrl: string | null }) => (mode === 'ONLINE' ? safeHttpUrl(onlineUrl) : null)
+
+function interviewValues(interview: Prisma.InterviewGetPayload<{ select: typeof interviewInviteSelect }>) {
+  const { application } = interview
+  const replyDueAt = application.replyDueAt ?? application.recruitmentRound.replyDueAt
+  const onlineUrl = interviewUrl(interview)
+  return {
+    'Tên': callName(application.applicantName),
+    'Giờ hẹn': vnMoment(interview.startAt),
+    'Địa điểm hoặc link': interview.mode === 'ONLINE' ? onlineUrl && `online: ${onlineUrl}` : interview.location,
+    'Người phỏng vấn': joinNames(interview.assessments.map((row) => row.interviewer.fullName)),
+    'Ban': departmentLabel(application.desiredDepartment?.name),
+    'Hạn trả lời': replyDueAt && formatVnDay(replyDueAt),
+  }
+}
+
+async function interviewInvite(interviewId: string, render: typeof compose | typeof tryCompose) {
+  const interview = await db.interview.findUnique({ where: { id: interviewId }, select: interviewInviteSelect })
+  // Đơn đã rút, đã có kết quả hoặc giờ hẹn đã qua thì lời mời không còn đúng.
+  if (!interview || interview.status !== 'SCHEDULED' || interview.application.status !== 'INTERVIEW' || interview.startAt < new Date()) return null
+  const place = interviewUrl(interview) ?? interview.location
+  return render('APPLICATION_INTERVIEW', interviewValues(interview), {
+    body: interview.inviteText,
+    lines: [codeLine(interview.application.profileCode)],
+    button: { url: LOOKUP_URL },
+    links: [{ label: 'Thêm vào lịch', url: calendarUrl({ title: 'Phỏng vấn vào APC', startAt: interview.startAt, endAt: interview.endAt, place }), kind: 'link' }],
+  })
+}
+
+/** Lời mời phỏng vấn đang dùng: bản Ban Chủ nhiệm đã sửa, hoặc lời gốc (`updatedAt` trống). */
+export async function interviewTemplate() {
+  const saved = await db.messageTemplate.findUnique({ where: { key: 'APPLICATION_INTERVIEW' }, select: { subject: true, body: true, updatedAt: true } })
+  const { subject, body } = saved ?? messageOf('APPLICATION_INTERVIEW')
+  return { subject, body, updatedAt: saved?.updatedAt ?? null }
+}
+
+/** Tin hẹn để nhắn Zalo, theo id lịch hẹn, cùng lời với email. Lịch chưa đủ dữ liệu để điền thì không có trong kết quả. */
+export async function interviewMessages(ids: string[]) {
+  if (ids.length === 0) return new Map<string, string>()
+  const [interviews, template] = await Promise.all([
+    db.interview.findMany({ where: { id: { in: ids }, status: 'SCHEDULED' }, select: interviewInviteSelect }),
+    interviewTemplate(),
+  ])
+  return new Map(
+    interviews.flatMap((interview) => {
+      const values = interviewValues(interview)
+      const text = (interview.inviteText && tryFill(interview.inviteText, values)) || tryFill(template.body, values)
+      return text ? [[interview.id, text] as const] : []
+    }),
+  )
+}
+
+/** Lời cho các trạng thái không có mẫu, hoặc mẫu còn thiếu dữ liệu (chưa xếp giờ, đợt chưa có hạn trả lời). */
+async function plainStatus({ applicantName, profileCode, status }: { applicantName: string; profileCode: string; status: ApplicationStatus }) {
+  const hello = `Thân chào bạn ${callName(applicantName)},\n`
+  const open = { label: 'Xem đơn của mình', url: LOOKUP_URL }
+  switch (status) {
+    case 'INTERVIEW':
+      return emailLayout({
+        subject: '[APC] Mời bạn phỏng vấn',
+        paragraphs: [`${hello}Bạn đã qua vòng đơn rồi! Tụi mình sẽ nhắn Zalo để hẹn giờ nói chuyện với bạn, khoảng 15 tới 30 phút thôi.`, codeLine(profileCode)],
+        actions: [open],
+        image: 'song_ok',
+      })
+    case 'ACCEPTED':
+      return emailLayout({
+        subject: `[APC] Chúc mừng ${callName(applicantName)}, bạn đã đậu vào APC!`,
+        paragraphs: [`${hello}Chúc mừng bạn đã đậu vào APC. Bạn trả lời sớm để tụi mình giữ chỗ cho bạn nhé. Sau khi bạn trả lời, tụi mình sẽ nhắn riêng mật khẩu Portal qua Zalo.`, codeLine(profileCode)],
+        actions: [{ label: 'Trả lời', url: LOOKUP_URL }, ...(await fanpageLink())],
+        image: 'lua_the',
+      })
+    case 'WITHDRAWN':
+      return emailLayout({
+        subject: '[APC] Bạn đã rút đơn',
+        paragraphs: [`${hello}Tụi mình đã dừng xét đơn vào APC của bạn. Nếu bạn không phải là người rút đơn, bạn trả lời thư này giúp tụi mình nhé.`],
+        actions: [{ label: 'Xem sự kiện mở cho mọi người', url: EVENTS_URL, kind: 'outline' }],
+        image: 'song_vay',
+      })
+    default:
+      return emailLayout({
+        subject: '[APC] Tụi mình đang đọc đơn của bạn',
+        paragraphs: [`${hello}Tụi mình đang đọc đơn của bạn. Khi có tin mới, tụi mình sẽ báo cho bạn ngay.`, codeLine(profileCode)],
+        actions: [open],
+        image: 'nang_thu',
+      })
+  }
+}
+
+/** Mọi dữ liệu người dùng nhập đều qua escapeHtml trước khi chèn vào HTML. */
 export const EMAIL_TEMPLATES = {
   /** Xác nhận đăng ký sự kiện của khách; refId là id EventRegistration. */
   EVENT_REGISTRATION_CONFIRMED: async (refId) => {
     const data = await guestRegistrationEmailData(refId)
     if (!data) return null
-    const { guestFullName: name, registrationCode: code, event } = data
-    const title = event.title
-    const time = `${formatVnDateTime(event.startAt)} – ${formatVnDateTime(event.endAt)}`
-    const onlineUrl = safeHttpUrl(event.onlineUrl)
-    const place = event.location ?? (onlineUrl ? `${onlineUrl} (trực tuyến)` : 'Trực tuyến')
-    const lookupUrl = REGISTRATION_LOOKUP_URL
-    const subject = `Xác nhận đăng ký sự kiện: ${title}`
-    const text = [
-      `Xin chào ${name},`,
-      `Bạn đã đăng ký thành công sự kiện "${title}" của CLB APC.`,
-      `Thời gian: ${time}`,
-      `Địa điểm: ${place}`,
-      `Mã đăng ký của bạn: ${code}`,
-      `Dùng mã kèm email này để tra cứu hoặc hủy đăng ký tại: ${lookupUrl}`,
-      'Email gửi tự động, vui lòng không trả lời.',
-    ].join('\n')
-    const html = [
-      `<p>Xin chào ${escapeHtml(name)},</p>`,
-      `<p>Bạn đã đăng ký thành công sự kiện <strong>${escapeHtml(title)}</strong> của CLB APC.</p>`,
-      `<p>Thời gian: ${escapeHtml(time)}<br>Địa điểm: ${escapeHtml(place)}</p>`,
-      `<p>Mã đăng ký của bạn: <strong>${escapeHtml(code)}</strong> — hãy lưu lại để tra cứu hoặc hủy đăng ký tại <a href="${escapeHtml(lookupUrl)}">trang tra cứu đăng ký</a>.</p>`,
-      '<p><small>Email gửi tự động, vui lòng không trả lời.</small></p>',
-    ].join('\n')
-    return { subject, text, html }
+    const { guestFullName, registrationCode, event } = data
+    return compose('REGISTRATION_CONFIRMED', registrationValues(guestFullName, event), {
+      lines: [
+        // Thời gian trong lời nhắn là của vòng chung kết.
+        ...(event.eventType === CONTEST_TYPE && event.qualifierStartAt ? [`Vòng sơ loại online diễn ra trước, vào ${formatVnDateTime(event.qualifierStartAt)}.`] : []),
+        ['Mã giữ chỗ của bạn: ', { bold: formatCode(registrationCode) }],
+        SEAT_CODE_NOTE,
+      ],
+      button: { url: LOOKUP_URL },
+    })
+  },
+
+  /** Giấy của cuộc thi đã sẵn sàng, gửi cho thí sinh không có tài khoản; refId là id EventRegistration. */
+  CONTEST_CERTIFICATE: async (refId) => {
+    const data = await guestRegistrationEmailData(refId)
+    if (!data) return null
+    return emailLayout({
+      subject: `[APC] Giấy xác nhận ${data.event.title} của bạn đã có`,
+      paragraphs: [
+        `Thân chào bạn ${givenName(data.guestFullName)},\nCảm ơn bạn đã tham gia ${data.event.title}. Giấy xác nhận của bạn đã sẵn sàng, bạn mở đăng ký của mình rồi bấm Tải giấy nhé.`,
+        ['Mã đăng ký của bạn: ', { bold: formatCode(data.registrationCode) }],
+      ],
+      actions: [{ label: 'Xem đăng ký của mình', url: LOOKUP_URL }],
+      image: 'nang_ve',
+    })
   },
 
   /** Xác nhận hủy đăng ký sự kiện của khách; refId là id EventRegistration. */
   EVENT_REGISTRATION_CANCELLED: async (refId) => {
     const data = await guestRegistrationEmailData(refId)
     if (!data) return null
-    const { guestFullName: name, event } = data
+    const { event } = data
+    const name = withoutLinks(data.guestFullName)
     const title = event.title
     const time = formatVnDateTime(event.startAt)
-    const subject = `Đã hủy đăng ký sự kiện: ${title}`
+    const subject = `[APC] Bạn đã hủy giữ chỗ: ${title}`
     const text = [
-      `Xin chào ${name},`,
-      `Bạn đã hủy đăng ký sự kiện "${title}" (diễn ra lúc ${time}).`,
-      event.status === 'PUBLISHED' ? `Muốn tham gia lại, hãy đăng ký lại trên trang sự kiện trước khi hết hạn.` : 'Vui lòng theo dõi thông báo của CLB APC.',
-      'Email gửi tự động, vui lòng không trả lời.',
+      `Thân chào bạn ${name},`,
+      `Bạn đã hủy giữ chỗ ở buổi "${title}" (diễn ra lúc ${time}).`,
+      event.status === 'PUBLISHED' ? `Nếu bạn muốn tham gia lại, bạn có thể giữ chỗ lần nữa trên trang Sự kiện trước khi hết hạn.` : 'Bạn theo dõi thông báo của CLB để biết tin mới nhé.',
     ].join('\n')
     const html = [
-      `<p>Xin chào ${escapeHtml(name)},</p>`,
-      `<p>Bạn đã hủy đăng ký sự kiện <strong>${escapeHtml(title)}</strong> (diễn ra lúc ${escapeHtml(time)}).</p>`,
+      `<p>Thân chào bạn ${escapeHtml(name)},</p>`,
+      `<p>Bạn đã hủy giữ chỗ ở buổi <strong>${escapeHtml(title)}</strong> (diễn ra lúc ${escapeHtml(time)}).</p>`,
       event.status === 'PUBLISHED'
-        ? '<p>Muốn tham gia lại, hãy đăng ký lại trên trang sự kiện trước khi hết hạn.</p>'
-        : '<p>Vui lòng theo dõi thông báo của CLB APC.</p>',
-      '<p><small>Email gửi tự động, vui lòng không trả lời.</small></p>',
+        ? '<p>Nếu bạn muốn tham gia lại, bạn có thể giữ chỗ lần nữa trên trang Sự kiện trước khi hết hạn.</p>'
+        : '<p>Bạn theo dõi thông báo của CLB để biết tin mới nhé.</p>',
     ].join('\n')
     return { subject, text, html }
   },
 
-  /**
-   * [E5 tạm trước khi O2 merge] Xác nhận đăng ký sự kiện của thành viên (NTF-01); refId là id EventRegistration.
-   * Không kèm mã đăng ký: thành viên quản lý đăng ký ngay trong portal, không tra cứu bằng mã như khách.
-   */
+  /** Xác nhận đăng ký sự kiện của thành viên; không kèm mã đăng ký vì thành viên quản lý ngay trong Portal. */
   EVENT_REGISTRATION_CONFIRMED_MEMBER: async (refId) => {
     const data = await memberRegistrationEmailData(refId)
     if (!data) return null
     const { fullName, event } = data
-    const title = event.title
-    const time = `${formatVnDateTime(event.startAt)} – ${formatVnDateTime(event.endAt)}`
-    const onlineUrl = safeHttpUrl(event.onlineUrl)
-    const place = event.location ?? (onlineUrl ? `${onlineUrl} (trực tuyến)` : 'Trực tuyến')
-    const portalUrl = `${PORTAL_EVENT_URL_BASE}/${event.id}`
-    const subject = `Xác nhận đăng ký sự kiện: ${title}`
-    const text = [
-      `Xin chào ${fullName},`,
-      `Bạn đã đăng ký thành công sự kiện "${title}" của CLB APC.`,
-      `Thời gian: ${time}`,
-      `Địa điểm: ${place}`,
-      `Xem chi tiết hoặc hủy đăng ký (trước khi hết hạn) trong portal tại: ${portalUrl}`,
-      'Email gửi tự động, vui lòng không trả lời.',
-    ].join('\n')
-    const html = [
-      `<p>Xin chào ${escapeHtml(fullName)},</p>`,
-      `<p>Bạn đã đăng ký thành công sự kiện <strong>${escapeHtml(title)}</strong> của CLB APC.</p>`,
-      `<p>Thời gian: ${escapeHtml(time)}<br>Địa điểm: ${escapeHtml(place)}</p>`,
-      `<p>Xem chi tiết hoặc hủy đăng ký (trước khi hết hạn) trong <a href="${escapeHtml(portalUrl)}">portal của CLB APC</a>.</p>`,
-      '<p><small>Email gửi tự động, vui lòng không trả lời.</small></p>',
-    ].join('\n')
-    return { subject, text, html }
+    return compose('REGISTRATION_CONFIRMED', registrationValues(fullName, event), {
+      button: { url: `${PORTAL_EVENT_URL_BASE}/${event.id}` },
+    })
   },
 
-  /** [E5 tạm trước khi O2 merge] Xác nhận hủy đăng ký sự kiện của thành viên (AC-09); refId là id EventRegistration. */
+  /** Xác nhận hủy đăng ký sự kiện của thành viên (AC-09); refId là id EventRegistration. */
   EVENT_REGISTRATION_CANCELLED_MEMBER: async (refId) => {
     const data = await memberRegistrationEmailData(refId)
     if (!data) return null
@@ -166,22 +331,20 @@ export const EMAIL_TEMPLATES = {
     const title = event.title
     const time = formatVnDateTime(event.startAt)
     const portalUrl = `${PORTAL_EVENT_URL_BASE}/${event.id}`
-    const subject = `Đã hủy đăng ký sự kiện: ${title}`
+    const subject = `[APC] Bạn đã hủy giữ chỗ: ${title}`
     const text = [
-      `Xin chào ${fullName},`,
-      `Bạn đã hủy đăng ký sự kiện "${title}" (diễn ra lúc ${time}).`,
+      `Thân chào bạn ${fullName},`,
+      `Bạn đã hủy giữ chỗ ở buổi "${title}" (diễn ra lúc ${time}).`,
       event.status === 'PUBLISHED'
-        ? `Muốn tham gia lại, hãy đăng ký lại trong portal trước khi hết hạn: ${portalUrl}`
-        : 'Vui lòng theo dõi thông báo của CLB APC.',
-      'Email gửi tự động, vui lòng không trả lời.',
+        ? `Nếu bạn muốn tham gia lại, bạn có thể giữ chỗ lần nữa trong Portal trước khi hết hạn: ${portalUrl}`
+        : 'Bạn theo dõi thông báo của CLB để biết tin mới nhé.',
     ].join('\n')
     const html = [
-      `<p>Xin chào ${escapeHtml(fullName)},</p>`,
-      `<p>Bạn đã hủy đăng ký sự kiện <strong>${escapeHtml(title)}</strong> (diễn ra lúc ${escapeHtml(time)}).</p>`,
+      `<p>Thân chào bạn ${escapeHtml(fullName)},</p>`,
+      `<p>Bạn đã hủy giữ chỗ ở buổi <strong>${escapeHtml(title)}</strong> (diễn ra lúc ${escapeHtml(time)}).</p>`,
       event.status === 'PUBLISHED'
-        ? `<p>Muốn tham gia lại, hãy <a href="${escapeHtml(portalUrl)}">đăng ký lại trong portal</a> trước khi hết hạn.</p>`
-        : '<p>Vui lòng theo dõi thông báo của CLB APC.</p>',
-      '<p><small>Email gửi tự động, vui lòng không trả lời.</small></p>',
+        ? `<p>Nếu bạn muốn tham gia lại, bạn có thể <a href="${escapeHtml(portalUrl)}">giữ chỗ lần nữa trong Portal</a> trước khi hết hạn.</p>`
+        : '<p>Bạn theo dõi thông báo của CLB để biết tin mới nhé.</p>',
     ].join('\n')
     return { subject, text, html }
   },
@@ -190,47 +353,62 @@ export const EMAIL_TEMPLATES = {
   TEST: async (userId) => {
     const user = await db.user.findUnique({ where: { id: userId }, select: { fullName: true } })
     if (!user) return null
-    const body = 'Đây là email thử từ APC Portal. Nhận được email này nghĩa là cấu hình gửi email đang hoạt động.'
+    const body = 'Đây là email thử từ APC Portal. Bạn nhận được email này nghĩa là phần gửi email đang chạy tốt.'
     return {
       subject: 'APC Portal: email thử',
-      text: `Xin chào ${user.fullName},\n\n${body}`,
-      html: `<p>Xin chào ${escapeHtml(user.fullName)},</p><p>${body}</p>`,
+      text: `Thân chào bạn ${user.fullName},\n\n${body}`,
+      html: `<p>Thân chào bạn ${escapeHtml(user.fullName)},</p><p>${body}</p>`,
     }
   },
 
+  /** Gửi thử một lời nhắn với dữ liệu mẫu; refId là khóa mẫu. Mẫu chỉ dành cho Zalo không bao giờ thành email. */
+  TEMPLATE_TEST: async (refId) => {
+    const key = MESSAGE_KEYS.find((item) => item === refId)
+    if (!key || messageOf(key).channel !== 'EMAIL') return null
+    const { samples, note, button } = messageOf(key)
+    return compose(key, samples, { lines: note?.split('\n') ?? [], ...(button ? { button: { url: WEB_BASE_URL } } : {}) })
+  },
+
   /**
-   * [E4 tạm trước khi O2 merge] Email báo hủy sự kiện cho người còn đăng ký (NTF-01, EVT-09);
+   * Email báo hủy sự kiện cho người còn đăng ký (NTF-01, EVT-09);
    * refId là id sự kiện. Mỗi người nhận một dòng NotificationDelivery riêng, cùng refId.
    */
   EVENT_CANCELLED: async (eventId) => {
     const event = await db.event.findUnique({
       where: { id: eventId },
-      select: { title: true, startAt: true, location: true, onlineUrl: true, cancelReason: true },
+      select: { title: true, status: true, startAt: true, location: true, onlineUrl: true, cancelReason: true },
     })
-    if (!event) return null
-    // Giờ Việt Nam (BR-14): dùng nguồn định dạng chung formatVnDateTime (lib/vnTime), như các mẫu của E3.
-    const when = formatVnDateTime(event.startAt)
-    const onlineUrl = safeHttpUrl(event.onlineUrl)
-    const place = event.location ?? (onlineUrl ? `${onlineUrl} (trực tuyến)` : 'sẽ được thông báo sau')
+    // Buổi đã được lấy lại thì không còn gì để báo hủy.
+    if (!event || event.status === 'DRAFT') return null
+    const when = vnMoment(event.startAt)
+    // Không in link họp: buổi có thể vẫn diễn ra trong nội bộ.
+    const place = event.location?.trim() || (event.onlineUrl ? 'Trực tuyến' : 'tụi mình sẽ báo bạn sau')
     const reason = event.cancelReason ?? ''
+    // Buổi chỉ rút khỏi web khách thì không có lý do hủy: khi đó gửi câu chung bên dưới.
+    const custom = await tryCompose(
+      'EVENT_CANCELLED',
+      { 'Tên buổi': event.title, 'Thời gian': when, 'Địa điểm': place, 'Lý do': reason },
+      { button: { url: EVENTS_URL, kind: 'outline' } },
+    )
+    if (custom) return custom
     const body = [
-      `Sự kiện "${event.title}" đã bị hủy.`,
+      `Tụi mình đành hủy buổi "${event.title}", rất xin lỗi bạn.`,
       `Thời gian dự kiến: ${when}.`,
       reason ? `Lý do: ${reason}` : null,
-      `Đăng ký của bạn không cần thao tác gì thêm; dữ liệu đăng ký vẫn được lưu lại.`,
+      `Bạn không cần làm gì thêm với chỗ đã giữ, tụi mình vẫn lưu lại thông tin giữ chỗ của bạn.`,
     ]
       .filter((line) => line !== null)
       .join('\n')
     const html = [
-      `<p>Sự kiện <strong>${escapeHtml(event.title)}</strong> đã bị hủy.</p>`,
+      `<p>Tụi mình đành hủy buổi <strong>${escapeHtml(event.title)}</strong>, rất xin lỗi bạn.</p>`,
       `<p>Thời gian dự kiến: ${escapeHtml(when)}. Địa điểm: ${escapeHtml(place)}.</p>`,
       reason ? `<p>Lý do: ${escapeHtml(reason)}</p>` : null,
-      `<p>Đăng ký của bạn không cần thao tác gì thêm; dữ liệu đăng ký vẫn được lưu lại.</p>`,
+      `<p>Bạn không cần làm gì thêm với chỗ đã giữ, tụi mình vẫn lưu lại thông tin giữ chỗ của bạn.</p>`,
     ]
       .filter((line) => line !== null)
       .join('')
     return {
-      subject: `APC Portal: sự kiện "${event.title}" đã bị hủy`,
+      subject: `[APC] Thông báo hủy ${event.title}`,
       text: body,
       html,
     }
@@ -240,48 +418,44 @@ export const EMAIL_TEMPLATES = {
   APPLICATION_SUBMITTED: async (applicationId) => {
     const app = await db.membershipApplication.findUnique({
       where: { id: applicationId },
-      include: { recruitmentRound: true },
+      select: { applicantName: true, profileCode: true, recruitmentRound: { select: { title: true } } },
     })
     if (!app) return null
-
-    const applicantName = escapeHtml(app.applicantName)
-    const roundTitle = escapeHtml(app.recruitmentRound.title)
-    const profileCode = app.profileCode
-    const lookupUrl = APPLICATION_LOOKUP_URL
-
-    return {
-      subject: `[APC] Xác nhận nộp đơn tuyển: ${app.recruitmentRound.title}`,
-      text: `Xin chào ${app.applicantName},\n\nBạn đã nộp đơn ứng tuyển thành công cho đợt tuyển "${app.recruitmentRound.title}".\n\nMã tra cứu hồ sơ của bạn: ${profileCode}\n\nBạn có thể tra cứu trạng thái hồ sơ tại: ${lookupUrl}\n\nTrân trọng,\nCâu lạc bộ Lập trình ứng dụng (APC)`,
-      html: `<p>Xin chào <strong>${applicantName}</strong>,</p>
-<p>Bạn đã nộp đơn ứng tuyển thành công cho đợt tuyển <strong>${roundTitle}</strong>.</p>
-<p>Mã tra cứu hồ sơ của bạn: <strong style="font-size: 18px; color: #C23B22;">${profileCode}</strong></p>
-<p>Vui lòng lưu lại mã hồ sơ này để tra cứu kết quả tại: <a href="${escapeHtml(lookupUrl)}">${escapeHtml(lookupUrl)}</a></p>
-<p>Trân trọng,<br>Câu lạc bộ Lập trình ứng dụng (APC)</p>`,
-    }
+    return compose(
+      'APPLICATION_SUBMITTED',
+      { 'Tên': callName(app.applicantName), 'Đợt tuyển': app.recruitmentRound.title },
+      {
+        lines: [codeLine(app.profileCode), PROFILE_CODE_NOTE],
+        button: { url: LOOKUP_URL },
+      },
+    )
   },
 
-  /** Email thông báo cập nhật trạng thái hồ sơ (R4, R5, NTF-01) */
+  /** Lịch phỏng vấn; refId là id Interview. */
+  APPLICATION_INTERVIEW: (interviewId) => interviewInvite(interviewId, compose),
+
+  /** Kết quả đã báo (Nhận, Dự bị, Không nhận); refId là id đơn. */
+  APPLICATION_RESULT: (applicationId) => applicationResult(applicationId, compose),
+
+  /**
+   * Đơn đổi trạng thái; refId là id đơn. Đủ dữ liệu thì dùng lời nhắn tương ứng, chưa đủ (chưa xếp lịch, đợt chưa
+   * có hạn trả lời) thì gửi câu không cần dữ liệu đó, không bao giờ để chỗ trống.
+   */
   APPLICATION_STATUS: async (applicationId) => {
     const app = await db.membershipApplication.findUnique({
       where: { id: applicationId },
-      include: { recruitmentRound: true },
+      select: applicationSelect,
     })
     if (!app) return null
+    const interview = app.status === 'INTERVIEW' ? app.interviews[0] : undefined
+    const custom = interview
+      ? await interviewInvite(interview.id, tryCompose)
+      : await applicationResult(applicationId, tryCompose)
+    if (custom) return custom
 
-    const applicantName = escapeHtml(app.applicantName)
-    const roundTitle = escapeHtml(app.recruitmentRound.title)
-    const statusText = APPLICATION_STATUS_LABELS[app.status] ?? app.status
-    const lookupUrl = APPLICATION_LOOKUP_URL
-
-    return {
-      subject: `[APC] Cập nhật trạng thái hồ sơ tuyển thành viên: ${app.recruitmentRound.title}`,
-      text: `Xin chào ${app.applicantName},\n\nHồ sơ ứng tuyển của bạn cho đợt "${app.recruitmentRound.title}" đã được chuyển sang trạng thái: ${statusText}.\n\nBạn có thể kiểm tra chi tiết tại: ${lookupUrl}\n\nTrân trọng,\nCâu lạc bộ Lập trình ứng dụng (APC)`,
-      html: `<p>Xin chào <strong>${applicantName}</strong>,</p>
-<p>Hồ sơ ứng tuyển của bạn cho đợt tuyển <strong>${roundTitle}</strong> đã được chuyển sang trạng thái: <strong>${escapeHtml(statusText)}</strong>.</p>
-<p>Bạn có thể kiểm tra chi tiết tại: <a href="${escapeHtml(lookupUrl)}">${escapeHtml(lookupUrl)}</a></p>
-<p>Trân trọng,<br>Câu lạc bộ Lập trình ứng dụng (APC)</p>`,
-    }
+    return plainStatus(app)
   },
+
   /** Cảnh báo vai trò đặc quyền sắp hết hạn (O6, RP-03, NTF-01); refId là id UserRole. Không kèm link đăng nhập. */
   ROLE_EXPIRING: async (refId) => {
     const row = await db.userRole.findUnique({
@@ -292,14 +466,13 @@ export const EMAIL_TEMPLATES = {
     const role = ROLE_LABEL[row.role]
     const name = row.user.fullName
     const date = formatVnDateTime(row.expiresAt)
-    const action = 'Vui lòng bàn giao cho người kế nhiệm hoặc gia hạn vai trò theo quy trình của Ban Chủ nhiệm trước ngày này.'
+    const action = 'Trước ngày này, bạn giúp tụi mình bàn giao cho người kế nhiệm hoặc gia hạn vai theo quy trình của Ban Chủ nhiệm nhé.'
     return {
-      subject: `[APC] Vai trò ${role} sắp hết hạn: ${name}`,
-      text: [`Vai trò ${role} của ${name} sẽ hết hạn lúc ${date}.`, action, 'Email gửi tự động, vui lòng không trả lời.'].join('\n'),
+      subject: `[APC] Vai ${role} sắp hết hạn: ${name}`,
+      text: [`Vai ${role} của ${name} sẽ hết hạn lúc ${date}.`, action].join('\n'),
       html: [
-        `<p>Vai trò <strong>${escapeHtml(role)}</strong> của <strong>${escapeHtml(name)}</strong> sẽ hết hạn lúc <strong>${escapeHtml(date)}</strong>.</p>`,
+        `<p>Vai <strong>${escapeHtml(role)}</strong> của <strong>${escapeHtml(name)}</strong> sẽ hết hạn lúc <strong>${escapeHtml(date)}</strong>.</p>`,
         `<p>${action}</p>`,
-        '<p><small>Email gửi tự động, vui lòng không trả lời.</small></p>',
       ].join('\n'),
     }
   },

@@ -1,3 +1,5 @@
+import type { MouseEvent } from 'react'
+
 type PaginationProps = {
   currentPage: number
   totalPages: number
@@ -10,11 +12,18 @@ const IDLE = `${KEY} bg-paper text-ink shadow-[inset_0_0_0_2px_#081F3D,0_4px_0_#
 /** Phân trang kiểu phím bàn phím (cùng họ với buttonClass); trang hiện tại là phím đã nhấn, nền xanh than. */
 export function Pagination({ currentPage, totalPages, onPageChange }: PaginationProps) {
   if (totalPages <= 1) return null
+  /** Danh sách giữ nguyên chỗ trong lúc tải trang mới (AsyncState), nên tự đưa người xem về đầu danh sách. */
+  const go = (page: number) => (event: MouseEvent<HTMLButtonElement>) => {
+    const list = event.currentTarget.closest('[data-list]')
+    onPageChange(page)
+    list?.querySelector('.admin-scroll')?.scrollTo({ top: 0 })
+    if (list && list.getBoundingClientRect().top < 0) list.scrollIntoView({ block: 'start' })
+  }
   const pages = Array.from({ length: totalPages }, (_, index) => index + 1)
 
   return (
     <nav aria-label="Phân trang" className="flex flex-wrap items-center justify-center gap-2">
-      <button type="button" disabled={currentPage <= 1} onClick={() => onPageChange(currentPage - 1)} className={IDLE} aria-label="Trang trước">
+      <button type="button" disabled={currentPage <= 1} onClick={go(currentPage - 1)} className={IDLE} aria-label="Trang trước">
         ←
       </button>
       {pages.map((page) =>
@@ -23,7 +32,7 @@ export function Pagination({ currentPage, totalPages, onPageChange }: Pagination
             {page}
           </span>
         ) : (
-          <button key={page} type="button" onClick={() => onPageChange(page)} className={IDLE}>
+          <button key={page} type="button" onClick={go(page)} className={IDLE}>
             {page}
           </button>
         ),
@@ -31,7 +40,7 @@ export function Pagination({ currentPage, totalPages, onPageChange }: Pagination
       <button
         type="button"
         disabled={currentPage >= totalPages}
-        onClick={() => onPageChange(currentPage + 1)}
+        onClick={go(currentPage + 1)}
         className={IDLE}
         aria-label="Trang sau"
       >

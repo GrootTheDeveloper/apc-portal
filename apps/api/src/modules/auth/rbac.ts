@@ -3,7 +3,6 @@ import type { FastifyInstance, FastifyRequest } from 'fastify'
 import type { Role } from '../../db/generated/enums.js'
 import { type AppError, forbidden, notFound, unauthenticated } from '../../lib/errors.js'
 import { AUDIT_ACTIONS, audit, AuditCategory, AuditResult } from '../audit/service.js'
-import { db } from '../../db/client.js'
 import { SESSION_COOKIE } from './session.js'
 
 // Phân quyền dùng chung cho mọi API (docs/02 mục 12). Không tự viết kiểm quyền riêng trong module.
@@ -23,13 +22,22 @@ import { SESSION_COOKIE } from './session.js'
  * `roles` luôn có `{ role: 'MEMBER', departmentId: <ban của người dùng> }` (RP-01, MEMBER không lưu trong database),
  * cộng các dòng user_roles đang hiệu lực. Cách tính nằm ở `loadAuthUser` (service.ts).
  */
-export type RoleGrant = { role: Role; departmentId: string | null }
+export type RoleGrant = {
+  role: Role
+  departmentId: string | null
+  /** mã ban của vai có phạm vi, để nhận ra ban có thêm quyền (`canPublishWeb`) */
+  departmentCode?: string
+}
 export type AuthUser = {
   id: string
   departmentId: string | null
   roles: RoleGrant[]
   /** Có khi tài khoản chờ kích hoạt hoặc phải đổi mật khẩu tạm (FLOW-09): chỉ dùng được các API `requireSession`. */
   pendingActivation?: true
+  /** Cựu thành viên: chỉ dùng được các API `requireSelf`, không giữ vai trò quản lý nào (docs/02 mục 8.9). */
+  alumni?: true
+  /** Có khi phiên mới qua mật khẩu mà còn phải nhập mã hoặc thiết lập 2 lớp (FLOW-10): chỉ dùng được API `requireSession`, `requirePasswordSession`. */
+  pendingTwoFactor?: true
 }
 
 declare module 'fastify' {
@@ -67,13 +75,19 @@ export async function denied(request: FastifyRequest, error: AppError): Promise<
 }
 
 /**
- * Người đang đăng nhập, hoặc ghi audit rồi ném 401. Dùng trong preHandler.
- * Tài khoản chưa kích hoạt chỉ qua được khi `allowPending` (FLOW-09 bước 2: chỉ được đổi mật khẩu), còn lại 403.
+ * Người đang đăng nhập, hoặc ghi audit rồi ném 401. Dùng trong preHandler. Còn thiếu bước nào của việc đăng nhập (đổi mật
+ * khẩu tạm, xác minh 2 bước) thì 403, trừ khi route thuộc chính bước đó. Cựu thành viên chỉ qua được khi `allow.alumni`.
  */
-async function authedUser(request: FastifyRequest, allowPending = false): Promise<AuthUser> {
+async function authedUser(request: FastifyRequest, allow: { activation?: true; twoFactor?: true; alumni?: true } = {}): Promise<AuthUser> {
   if (!request.user) throw await denied(request, unauthenticated())
-  if (request.user.pendingActivation && !allowPending) {
-    throw await denied(request, forbidden('Bạn cần đổi mật khẩu tạm thời trước khi dùng tài khoản.'))
+  if (request.user.pendingActivation && !allow.activation) {
+    throw await denied(request, forbidden('Bạn đang dùng mật khẩu tạm. Bạn đặt mật khẩu riêng trước rồi dùng tiếp nhé.'))
+  }
+  if (request.user.pendingTwoFactor && !allow.twoFactor) {
+    throw await denied(request, forbidden('Bạn cần xác minh 2 bước trước khi dùng tài khoản.'))
+  }
+  if (request.user.alumni && !allow.alumni) {
+    throw await denied(request, forbidden('Phần này dành cho các bạn đang sinh hoạt ở CLB. Hồ sơ, hành trình và giấy của bạn thì vẫn xem được nhé.'))
   }
   return request.user
 }
@@ -99,6 +113,15 @@ export function canAccessDepartment(user: AuthUser, departmentId: string | null)
   return user.roles.some((grant) => grant.role === 'DEPARTMENT_MANAGER' && grant.departmentId === departmentId)
 }
 
+const MEDIA_DEPARTMENT = 'truyen-thong'
+
+/** Tự đăng bài công khai và sửa website, không chờ duyệt (quyền WEB, docs/02 mục 7): BOARD và Trưởng ban Truyền thông. */
+export function canPublishWeb(user: AuthUser): boolean {
+  return user.roles.some(
+    (grant) => grant.role === 'BOARD' || (grant.role === 'DEPARTMENT_MANAGER' && grant.departmentCode === MEDIA_DEPARTMENT),
+  )
+}
+
 /** Bộ lọc Prisma cho danh sách theo phạm vi ban — lọc ngay ở database (docs/02 mục 12.2). */
 export function departmentScope(user: AuthUser): { departmentId?: { in: string[] } } {
   if (hasRole(user, 'BOARD')) return {}
@@ -113,31 +136,30 @@ export function assertInScope(user: AuthUser, departmentId: string | null) {
   if (!canAccessDepartment(user, departmentId)) throw notFound()
 }
 
-/** preHandler: bắt buộc đã đăng nhập (401) và tài khoản đã kích hoạt (403). */
+/** preHandler: bắt buộc đã đăng nhập (401), tài khoản đã kích hoạt, phiên đã qua 2 lớp nếu cần và còn sinh hoạt ở CLB (403). */
 export async function requireAuth(request: FastifyRequest) {
   await authedUser(request)
 }
 
-/** preHandler: phiên phải đã qua bước 2 lớp (B3), dùng sau `requireAuth`. */
-export async function requireTwoFactorVerified(request: FastifyRequest) {
-  if (!request.sessionId) {
-    throw unauthenticated()
-  }
-  const session = await db.session.findUnique({
-    where: { id: request.sessionId },
-    select: { twoFactorVerified: true },
-  })
-  if (!session?.twoFactorVerified) {
-    throw await denied(request, forbidden('Cần xác thực 2 lớp trước khi thực hiện thao tác này.'))
-  }
+/**
+ * preHandler: như `requireAuth` nhưng cựu thành viên cũng dùng được. Chỉ dành cho API trả dữ liệu của chính người gọi: hồ sơ,
+ * hành trình, giấy, quyền riêng tư, bảo mật (docs/02 mục 8.9). Thêm route thì sửa danh sách trong auth/alumni.test.ts.
+ */
+export async function requireSelf(request: FastifyRequest) {
+  await authedUser(request, { alumni: true })
+}
+
+/** preHandler: đã qua mật khẩu, còn bước 2 lớp cũng được. Chỉ dành cho /auth/two-factor/setup, confirm, verify. */
+export async function requirePasswordSession(request: FastifyRequest) {
+  await authedUser(request, { twoFactor: true, alumni: true })
 }
 
 /**
- * preHandler: chỉ cần có phiên, kể cả tài khoản chưa kích hoạt. Chỉ dành cho /auth/me, /auth/logout,
+ * preHandler: chỉ cần có phiên, kể cả tài khoản chưa kích hoạt hay chưa nhập mã 2 lớp. Chỉ dành cho /auth/me, /auth/logout,
  * /auth/activate — mọi API khác dùng `requireAuth`/`requireRole`.
  */
 export async function requireSession(request: FastifyRequest) {
-  await authedUser(request, true)
+  await authedUser(request, { activation: true, twoFactor: true, alumni: true })
 }
 
 /** preHandler: có ít nhất một trong các vai trò (403). Chưa đăng nhập vẫn là 401. */
@@ -146,6 +168,11 @@ export function requireRole(...roles: [Role, ...Role[]]) {
     const user = await authedUser(request)
     if (!roles.some((role) => hasRole(user, role))) throw await denied(request, forbidden())
   }
+}
+
+/** preHandler: người được sửa website (`canPublishWeb`). */
+export async function requireWebEditor(request: FastifyRequest) {
+  if (!canPublishWeb(await authedUser(request))) throw await denied(request, forbidden())
 }
 
 /**

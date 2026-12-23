@@ -1,0 +1,51 @@
+/* Tờ giấy A4 ngang. Mọi cỡ tính theo bề rộng tờ giấy (--u = 1/1000 bề rộng), nên trên điện thoại, trên máy tính và khi in
+   đều cùng một bố cục. */
+.paper-frame { container-type: inline-size; width: 100%; }
+.paper { --u: 0.1cqw; position: relative; box-sizing: border-box; height: calc(var(--u) * 707); overflow: hidden; background: #fff; color: #081f3d; font-size: calc(var(--u) * 18); line-height: 1.4; }
+.paper :is(p, h2) { margin: 0; }
+.paper-stripes { display: grid; grid-template-columns: repeat(3, 1fr); height: calc(var(--u) * 14); }
+.paper-stripes > :nth-child(1) { background: #c23b22; }
+.paper-stripes > :nth-child(2) { background: #f0a202; }
+.paper-stripes > :nth-child(3) { background: #1568c9; }
+.paper-body { padding: calc(var(--u) * 48) calc(var(--u) * 70) 0; }
+.paper-club { display: flex; align-items: center; gap: calc(var(--u) * 14); font-size: calc(var(--u) * 16.5); line-height: 1.25; color: #4b5b73; }
+.paper-club > .mark-stack { flex: none; width: calc(var(--u) * 46); }
+.paper-club b { display: block; color: #081f3d; }
+.paper .paper-title { margin-top: calc(var(--u) * 34); font: 800 calc(var(--u) * 50) / 1.15 'Baloo 2', sans-serif; letter-spacing: -0.01em; }
+.paper-to { color: #4b5b73; }
+.paper .paper-name, .summary h2 { max-width: calc(var(--u) * 640); font: 800 calc(var(--u) * 41) / 1.08 'Baloo 2', sans-serif; color: #1568c9; overflow-wrap: anywhere; }
+.paper-id { font-weight: 800; font-size: calc(var(--u) * 17); }
+.paper-text { max-width: calc(var(--u) * 600); padding-top: calc(var(--u) * 20); font-size: calc(var(--u) * 19); line-height: 1.5; overflow-wrap: anywhere; }
+.paper-text.long { font-size: calc(var(--u) * 16); line-height: 1.4; }
+.paper-role { padding-top: calc(var(--u) * 8); font-size: calc(var(--u) * 19); }
+.paper-friends { position: absolute; right: calc(var(--u) * 54); top: calc(var(--u) * 50); width: calc(var(--u) * 222); }
+.paper-periods { width: calc(var(--u) * 720); margin-top: calc(var(--u) * 14); border-collapse: collapse; }
+.paper-periods :is(th, td) { height: calc(var(--u) * var(--row)); padding: 0; border-top: calc(var(--u) * 1) solid #d5dde8; text-align: left; font-size: calc(var(--u) * min(17.5, var(--row) * 0.55)); font-weight: 600; line-height: 1.2; }
+.paper-periods th { width: 34%; font-weight: 800; }
+.paper-periods td:last-child { width: 16%; color: #4b5b73; }
+.paper-foot { position: absolute; inset: auto calc(var(--u) * 70) calc(var(--u) * 46); display: flex; align-items: flex-end; gap: calc(var(--u) * 18); }
+.paper-foot > img { width: calc(var(--u) * 104); height: calc(var(--u) * 104); }
+.paper-check { align-self: center; flex: 1; font-size: calc(var(--u) * 16); line-height: 1.5; color: #4b5b73; }
+.paper-check b { display: block; font-size: calc(var(--u) * 17); color: #081f3d; }
+.paper-stamp { display: grid; place-items: center; width: calc(var(--u) * 116); height: calc(var(--u) * 116); margin: 0 calc(var(--u) * 8) calc(var(--u) * 9) 0; border: calc(var(--u) * 2) dashed #9fb0c6; border-radius: 50%; text-align: center; font-size: calc(var(--u) * 14); line-height: 1.4; color: #4b5b73; }
+.paper-sign { width: calc(var(--u) * 210); text-align: center; font-size: calc(var(--u) * 15); line-height: 1.45; color: #4b5b73; }
+.paper-sign b { display: block; font-size: calc(var(--u) * 16.5); color: #081f3d; }
+.paper-sign b:last-child { min-height: 1.9em; margin-top: calc(var(--u) * 58); padding-top: calc(var(--u) * 6); border-top: calc(var(--u) * 1.2) solid #081f3d; }
+/* Bản tóm tắt hoạt động: A4 dọc, cùng cách tính cỡ. */
+.paper.summary { height: calc(var(--u) * 1414); font-size: calc(var(--u) * 21); }
+.summary h2 { margin-top: calc(var(--u) * 8); font-size: calc(var(--u) * 46); }
+.summary h3 { margin: calc(var(--u) * 34) 0 calc(var(--u) * 8); font: 700 calc(var(--u) * 28) / 1.2 'Baloo 2', sans-serif; }
+.summary-stats { display: grid; grid-template-columns: repeat(3, 1fr); gap: calc(var(--u) * 14); margin-top: calc(var(--u) * 28); }
+.summary-stats > li { padding: calc(var(--u) * 12) calc(var(--u) * 20); border-radius: calc(var(--u) * 16); background: #f3f6fa; font-weight: 800; }
+.summary-stats > :first-child { background: #1568c9; color: #fff; }
+.summary-stats > :nth-child(2) { background: #fceaca; }
+.summary-stats b { display: block; font: 800 calc(var(--u) * 48) / 1.15 'Baloo 2', sans-serif; }
+.summary-rows > li { display: flex; justify-content: space-between; gap: calc(var(--u) * 24); padding: calc(var(--u) * 8) 0; border-top: calc(var(--u) * 1) solid #d5dde8; }
+.summary-rows > li > span:first-child { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-weight: 700; }
+.summary-rows > li > span:last-child { flex: none; max-width: 45%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: #4b5b73; }
+.summary-foot { position: absolute; inset: auto calc(var(--u) * 70) calc(var(--u) * 48); font-size: calc(var(--u) * 17); color: #4b5b73; }
+@media print {
+  .paper.summary { height: 296mm; }
+  /* Thấp hơn khổ giấy một chút để làm tròn số không đẩy ra trang trắng thứ hai. */
+  .paper:not(.summary) { height: 209mm; }
+}

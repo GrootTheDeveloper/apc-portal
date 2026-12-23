@@ -1,130 +1,221 @@
-import { type FormEvent, useState } from 'react'
+import { type FormEvent, useEffect, useRef, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
 
 import { Button } from '../../../components/Button'
-import { Eyebrow } from '../../../components/Eyebrow'
-import { inputClass, labelClass } from '../../../components/formClass'
+import { Icon } from '../../../components/Icon'
+import { PasswordField } from '../../../components/PasswordField'
 import { useAuth } from '../../../hooks/useAuth'
+import { useLogout } from '../../../layouts/useLogout'
 import { api, ApiError } from '../../../lib/api'
-import { RECOVERY_CODES_PATH } from '../../../lib/auth'
+import { type Me, RECOVERY_CODES_PATH } from '../../../lib/auth'
+import { authLinkClass, authTitleClass, logoutClass } from '../authClass'
+import { AuthScreen } from '../AuthScreen'
+import { Continue } from '../Continue'
+import { useAuthErrors } from '../useAuthErrors'
+import { useReturnTo } from '../useReturnTo'
+import { ClockHint, CodeHelp, CodeInput } from './CodeInput'
+import { RecoveryCodes } from './RecoveryCodes'
 
 type Setup = { qrCodeDataUrl: string; manualKey: string }
 
-/** Thiết lập 2 lớp (FLOW-27): nhập lại mật khẩu → quét QR → nhập mã 6 số đầu tiên → xem mã khôi phục một lần. */
+const PREPARE = [
+  { title: 'Cài ứng dụng xác thực', text: 'Google Authenticator, Microsoft Authenticator hoặc Authy', tone: 'bg-apc-blue-pale' },
+  { title: 'Quét mã trên màn hình', text: 'Chỉ làm một lần trên mỗi điện thoại', tone: 'bg-apc-gold-pale' },
+  { title: 'Lưu mã dự phòng', text: 'Để bạn vẫn đăng nhập được khi mất điện thoại', tone: 'bg-apc-red-pale' },
+]
+
+/**
+ * Xác minh 2 bước cho hai vai bắt buộc (FLOW-27): vì sao cần và nhập lại mật khẩu → quét mã → nhập 6 số → cất mã dự phòng.
+ * Bốn bước nằm trong một trang vì khóa và mã dự phòng chỉ được giữ trong bộ nhớ; tải lại trang thì làm lại từ đầu.
+ */
 export function SetupTwoFactorPage() {
+  const { user, setMe, refresh } = useAuth()
+  const { logout } = useLogout()
   const navigate = useNavigate()
-  const { refresh, logout } = useAuth()
+  const returnTo = useReturnTo()
+  const errors = useAuthErrors()
+  const [step, setStep] = useState<1 | 2 | 3 | 4>(1)
   const [password, setPassword] = useState('')
   const [setup, setSetup] = useState<Setup | null>(null)
   const [code, setCode] = useState('')
-  const [loading, setLoading] = useState(false)
-  const [error, setError] = useState<string | null>(null)
+  const [recoveryCodes, setRecoveryCodes] = useState<string[]>([])
+  const [sending, setSending] = useState(false)
+  const [copied, setCopied] = useState('')
+  const title = useRef<HTMLHeadingElement>(null)
 
-  async function run(action: () => Promise<void>, messages: Record<number, string>) {
-    setError(null)
-    setLoading(true)
+  // Sang bước mới thì về đầu trang và báo tên bước cho trình đọc màn hình; bước 3 con trỏ đã nằm sẵn ở ô mã.
+  useEffect(() => {
+    if (step === 1) return
+    window.scrollTo({ top: 0, behavior: 'instant' })
+    if (step !== 3) title.current?.focus({ preventScroll: true })
+  }, [step])
+
+  // Đã bật rồi (mở lại link này, bật xong ở tab khác) hoặc vai không cần nữa.
+  if (step === 1 && user?.twoFactor !== 'setup') return <Continue returnTo={returnTo} />
+
+  async function send(action: () => Promise<void>) {
+    if (sending) return
+    setSending(true)
+    errors.reset()
     try {
       await action()
-    } catch (err) {
-      setError(err instanceof ApiError ? (messages[err.status] ?? err.message) : 'Có lỗi xảy ra, vui lòng thử lại.')
+    } catch (caught) {
+      // Rớt mạng thì giữ mã để bấm lại được ngay.
+      if (caught instanceof ApiError && caught.status === 422) setCode('')
+      // Lần bấm trước máy chủ đã bật xong mà mạng rớt lúc trả lời: sang tạo bộ mã dự phòng, đừng để kẹt ở bước này.
+      if (caught instanceof ApiError && caught.status === 409) {
+        if ((await refresh())?.twoFactorEnabled) {
+          navigate(RECOVERY_CODES_PATH, { replace: true, state: { returnTo, missed: true } })
+          return
+        }
+        setStep(1)
+      }
+      errors.fail(caught)
     } finally {
-      setLoading(false)
+      setSending(false)
     }
   }
 
-  function start(e: FormEvent) {
-    e.preventDefault()
-    void run(async () => setSetup(await api<Setup>('/auth/two-factor/setup', { body: { password } })), {
-      422: 'Mật khẩu không chính xác.',
+  function start(event: FormEvent) {
+    event.preventDefault()
+    if (!password) return errors.reject({ password: ['Bạn nhập mật khẩu đang dùng nhé.'] })
+    void send(async () => {
+      setSetup(await api<Setup>('/auth/two-factor/setup', { body: { password } }))
+      setPassword('')
+      setStep(2)
     })
   }
 
-  function confirm(e: FormEvent) {
-    e.preventDefault()
-    void run(
-      async () => {
-        const { recoveryCodes } = await api<{ recoveryCodes: string[] }>('/auth/two-factor/confirm', { body: { code } })
-        await refresh()
-        // Mã khôi phục chỉ đi qua state của router: tải lại trang là mất, không lưu vào trình duyệt.
-        navigate(RECOVERY_CODES_PATH, { replace: true, state: { recoveryCodes } })
-      },
-      { 422: 'Mã 6 số không đúng hoặc đã hết hạn.' },
-    )
+  function confirm(event: FormEvent) {
+    event.preventDefault()
+    if (code.length !== 6) return errors.reject({ code: ['Bạn nhập đủ 6 số nhé.'] })
+    void send(async () => {
+      const result = await api<{ recoveryCodes: string[]; me: Me }>('/auth/two-factor/confirm', { body: { code } })
+      setRecoveryCodes(result.recoveryCodes)
+      setMe(result.me)
+      setStep(4)
+    })
   }
 
+  async function copyKey(key: string) {
+    try {
+      await navigator.clipboard.writeText(key)
+      setCopied('Đã chép')
+    } catch {
+      setCopied('Chưa chép được, bạn gõ tay giúp nhé')
+    }
+  }
+
+  const board = user?.privilegedRole !== 'TECH_ADMIN'
+
   return (
-    <main className="mx-auto max-w-[560px] px-4 py-12 md:py-20">
-      <div className="flex flex-col gap-6 rounded-2xl bg-soft p-6 md:p-10">
-        <div>
-          <Eyebrow className="mb-2 text-apc-primary">Bảo mật tài khoản đặc quyền</Eyebrow>
-          <h1 className="font-heading text-2xl font-bold text-ink md:text-3xl">Thiết lập xác thực 2 lớp</h1>
-          <p className="mt-2 text-[15px] text-muted">
-            Tài khoản Ban Chủ nhiệm và Quản trị kỹ thuật cần mã 2 lớp trước khi dùng quyền quản trị.
-          </p>
-        </div>
-
-        {error && (
-          <p role="alert" className="rounded-xl bg-apc-red/10 px-4 py-3 text-[15px] font-bold text-apc-red">
-            {error}
-          </p>
-        )}
-
-        {!setup ? (
-          <form onSubmit={start} className="flex flex-col gap-5">
-            <label className={labelClass}>
-              Nhập lại mật khẩu để tiếp tục
-              <input
-                type="password"
-                autoComplete="current-password"
-                required
-                value={password}
-                onChange={(e) => setPassword(e.target.value)}
-                className={inputClass}
-              />
-            </label>
-            <Button type="submit" disabled={loading || !password}>
-              {loading ? 'Đang kiểm tra…' : 'Tiếp tục'}
-            </Button>
-          </form>
-        ) : (
-          <form onSubmit={confirm} className="flex flex-col gap-5">
-            <div className="flex flex-col items-center gap-3 rounded-xl bg-paper p-4">
-              <img src={setup.qrCodeDataUrl} alt="Mã QR thiết lập xác thực 2 lớp" className="h-56 w-56" />
-              <p className="text-center text-[14px] text-muted">Quét bằng Google Authenticator hoặc Microsoft Authenticator.</p>
-            </div>
-            <div className="flex flex-col gap-2">
-              <span className="font-code text-[13px] font-bold">Hoặc nhập khóa thủ công</span>
-              <code className="break-all rounded-xl bg-paper px-4 py-3 font-code text-[15px] font-bold tracking-wider text-apc-primary">
-                {setup.manualKey}
-              </code>
-            </div>
-            <label className={labelClass}>
-              Mã 6 số trong ứng dụng
-              <input
-                inputMode="numeric"
-                autoComplete="one-time-code"
-                maxLength={6}
-                required
-                autoFocus
-                value={code}
-                onChange={(e) => setCode(e.target.value.replace(/\D/g, ''))}
-                className={`${inputClass} text-center font-code text-2xl tracking-[0.4em]`}
-              />
-            </label>
-            <Button type="submit" disabled={loading || code.length !== 6}>
-              {loading ? 'Đang kích hoạt…' : 'Xác nhận và kích hoạt'}
-            </Button>
-          </form>
-        )}
-
-        <button
-          type="button"
-          onClick={() => void logout()}
-          className="self-center font-code text-[13px] text-muted hover:text-ink hover:underline"
-        >
-          Đăng xuất
-        </button>
+    <AuthScreen>
+      <div aria-hidden className="mb-2.5 flex gap-1.5">
+        {[1, 2, 3, 4].map((index) => (
+          <span key={index} className={`h-[7px] flex-1 rounded-full ${index <= step ? 'bg-apc-blue' : 'bg-soft'}`} />
+        ))}
       </div>
-    </main>
+      <p className="mb-3.5 font-bold text-muted">Bước {step}/4</p>
+
+      {step === 1 && (
+        <>
+          <img src="/assets/mascot/lua_the.webp" alt="" width={80} height={140} className="mx-auto mb-2.5" />
+          <h1 className={`${authTitleClass} text-[31px]`}>Thêm một lớp bảo vệ cho tài khoản {board ? 'Ban Chủ nhiệm' : 'Kỹ thuật'}</h1>
+          <p className="mb-3.5 mt-2">
+            Vì tài khoản này {board ? 'xem được dữ liệu cá nhân của thành viên' : 'quản lý được tài khoản của mọi người'}, tụi mình cần bật xác minh 2 bước. Ngoài mật khẩu,
+            mỗi lần đăng nhập bạn điền thêm 6 số từ điện thoại.
+          </p>
+          <ol className="mb-4 grid gap-2.5">
+            {PREPARE.map((item) => (
+              <li key={item.title} className={`rounded-[14px] px-3.5 py-3 ${item.tone}`}>
+                <b className="block font-display text-[19px] font-bold leading-[1.12]">{item.title}</b>
+                {item.text}
+              </li>
+            ))}
+          </ol>
+          <form className="flex flex-col gap-4" onSubmit={start} {...errors.form} noValidate aria-busy={sending}>
+            <PasswordField
+              label="Mật khẩu của bạn"
+              name="password"
+              autoComplete="current-password"
+              value={password}
+              onChange={setPassword}
+              errors={errors.fields.password}
+            />
+            {errors.alert}
+            <Button type="submit" className="w-full" disabled={sending}>
+              {sending ? 'Đang kiểm tra…' : 'Đã cài xong, tiếp tục'}
+            </Button>
+          </form>
+          <p className="mt-3 text-center">
+            <button type="button" onClick={logout} className={logoutClass}>
+              Đăng xuất
+            </button>
+          </p>
+        </>
+      )}
+
+      {step === 2 && setup && (
+        <>
+          <h1 ref={title} tabIndex={-1} className={`${authTitleClass} text-[30px]`}>
+            Quét mã QR trên màn hình
+          </h1>
+          <p className="mb-3.5 mt-1.5">Bạn mở ứng dụng xác thực, chọn dấu cộng rồi hướng camera vào mã QR trên màn hình nhé.</p>
+          <div className="grid place-items-center rounded-[20px] bg-soft p-5">
+            <img src={setup.qrCodeDataUrl} alt="Mã QR để thêm APC Portal vào ứng dụng xác thực" width={210} height={210} className="[image-rendering:pixelated]" />
+          </div>
+          <div className="mb-[18px] mt-3.5 rounded-[14px] border-2 border-dashed border-[#9FB0C6] px-3.5 pb-1.5 pt-2.5">
+            <p className="text-[15px] text-muted">Nếu không quét được, bạn nhập mã này vào ứng dụng thay thế.</p>
+            <p className="mt-0.5 break-words font-code text-[17px] font-bold tracking-[0.5px]">{setup.manualKey.match(/.{1,4}/g)?.join(' ')}</p>
+            <div className="flex items-center gap-3">
+              <button
+                type="button"
+                onClick={() => void copyKey(setup.manualKey)}
+                className="inline-flex min-h-11 items-center gap-1.5 font-extrabold text-apc-blue hover:text-apc-blue-deep"
+              >
+                <Icon name="content_copy" className="text-[20px]" />
+                Chép mã
+              </button>
+              <span role="status" className="text-[15px] text-muted">
+                {copied}
+              </span>
+            </div>
+          </div>
+          <Button type="button" className="w-full" onClick={() => setStep(3)}>
+            Quét xong, tiếp tục
+          </Button>
+        </>
+      )}
+
+      {step === 3 && (
+        <>
+          <h1 className={`${authTitleClass} text-[30px]`}>Nhập mã 6 số từ ứng dụng</h1>
+          <p className="mb-5 mt-1.5">Ứng dụng sẽ hiện mã 6 số cho APC Portal, và mã này tự đổi sau mỗi 30 giây.</p>
+          <form className="flex flex-col gap-5" onSubmit={confirm} {...errors.form} noValidate aria-busy={sending}>
+            <CodeInput value={code} onChange={setCode} errors={errors.fields.code} />
+            <CodeHelp />
+            {errors.alert}
+            <Button type="submit" className="w-full" disabled={sending}>
+              {sending ? 'Đang kiểm tra…' : 'Xác nhận'}
+            </Button>
+          </form>
+          <ClockHint />
+          <p className="mt-1 text-center">
+            <button type="button" onClick={() => setStep(2)} className={`${authLinkClass} min-h-11 px-3`}>
+              Xem lại mã QR
+            </button>
+          </p>
+        </>
+      )}
+
+      {step === 4 && (
+        <>
+          <h1 ref={title} tabIndex={-1} className={`${authTitleClass} text-[30px]`}>
+            Lưu mã dự phòng
+          </h1>
+          <RecoveryCodes codes={recoveryCodes} returnTo={returnTo} />
+        </>
+      )}
+    </AuthScreen>
   )
 }
