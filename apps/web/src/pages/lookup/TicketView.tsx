@@ -148,6 +148,7 @@ function Seated({ ticket, credentials, fanpage, onChange, onReload, fresh }: Tic
   const onlineUrl = safeHttpUrl(event.onlineUrl)
   const groupUrl = safeHttpUrl(event.groupUrl)
   const cancellable = cancellationOpen(ticket)
+  const here = ticket.attendanceStatus === 'PRESENT'
   const notice = event.postponedAt ? 'Buổi này đang hoãn, khi có giờ mới tụi mình sẽ báo bạn' : timeChange(event.previousStartAt, event.startAt)
 
   async function invite() {
@@ -171,7 +172,7 @@ function Seated({ ticket, credentials, fanpage, onChange, onReload, fresh }: Tic
           </div>
         </div>
       ) : (
-        <h1 className={`${titleClass} mb-3 max-w-[8em]`}>Chỗ của bạn vẫn được giữ</h1>
+        <h1 className={`${titleClass} mb-3 max-w-[8em]`}>{here ? 'Bạn đã được ghi có mặt' : 'Chỗ của bạn vẫn được giữ'}</h1>
       )}
       {notice && (
         <p className="mb-2 flex items-center gap-2 rounded-[14px] bg-apc-gold px-3.5 py-2.5 font-extrabold">
@@ -181,7 +182,7 @@ function Seated({ ticket, credentials, fanpage, onChange, onReload, fresh }: Tic
       )}
       <TicketCard event={event} code={credentials.code} />
       <div className="mt-[18px] grid gap-3">
-        {!event.postponedAt && (
+        {!event.postponedAt && !here && (
           <a href={calendarUrl({ title: event.title, startAt: event.startAt, endAt: event.endAt, place: event.location ?? onlineUrl })} target="_blank" rel="noopener noreferrer" className={buttonClass('primary', 'w-full')}>
             <Icon name="event_available" />
             Thêm vào lịch
@@ -216,12 +217,12 @@ function Seated({ ticket, credentials, fanpage, onChange, onReload, fresh }: Tic
             <FanpageButton href={fanpage} className="!px-2" />
           )}
         </div>
-        {!cancellable && <p className="text-balance text-center text-[14.5px] text-muted">Hạn tự hủy chỗ của buổi này đã qua. Nếu không đi được, bạn nhắn fanpage giúp tụi mình nhé.</p>}
+        {!cancellable && !here && <p className="text-balance text-center text-[14.5px] text-muted">Hạn tự hủy chỗ của buổi này đã qua. Nếu không đi được, bạn nhắn fanpage giúp tụi mình nhé.</p>}
       </div>
       <ul className="mt-4 grid gap-2 text-[14.5px] text-muted">
         <li className="flex gap-2">
           <Icon name="confirmation_number" className="text-[20px]" />
-          Bạn có thể dùng mã trên vé để xem lại hoặc hủy giữ chỗ.
+          Bạn có thể dùng mã trên vé để xem lại{cancellable && ' hoặc hủy giữ chỗ'}.
         </li>
         <li className="flex gap-2">
           <Icon name="photo_camera" className="text-[20px]" />
