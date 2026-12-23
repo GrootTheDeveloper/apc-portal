@@ -1,6 +1,7 @@
-import { useState } from 'react'
+import { type ReactNode, useState } from 'react'
 import { Link, useSearchParams } from 'react-router-dom'
 
+import { AdminModal } from '../../../../components/AdminModal'
 import { AsyncState } from '../../../../components/AsyncState'
 import { Button } from '../../../../components/Button'
 import { buttonClass, pillClass } from '../../../../components/buttonClass'
@@ -10,6 +11,7 @@ import { PersonAvatar } from '../../../../components/PersonAvatar'
 import { SearchField } from '../../../../components/SearchField'
 import { Seo } from '../../../../components/Seo'
 import { useApi } from '../../../../hooks/useApi'
+import { usePortalMobile } from '../../../../hooks/usePortalMobile'
 import type { Page } from '../../../../lib/api'
 import { zaloLink } from '../../../../lib/zalo'
 import { ClubTabs, TAG_BLUE } from '../MemberBits'
@@ -24,7 +26,7 @@ const SEARCH_LABEL = 'Tìm bạn biết Figma hoặc nhập tên thành viên'
 /** Danh bạ (PAGE-MEM-09, MEM-10): tìm theo tên hoặc kỹ năng, lọc theo ban; số Zalo chỉ có khi chính chủ chia sẻ. */
 export function MemberDirectoryListPage() {
   const [params, setParams] = useSearchParams()
-  const [narrow] = useState(() => window.matchMedia('(max-width: 639px)').matches)
+  const narrow = usePortalMobile()
   const q = params.get('q') ?? ''
   const departmentId = params.get('departmentId') ?? ''
   const board = params.get('board') === '1'
@@ -62,6 +64,27 @@ export function MemberDirectoryListPage() {
   const isSkill = (name: string) => skill.toLowerCase() === name.toLowerCase()
   const rest = total - items.length
 
+  function skillOptions(close?: () => void) {
+    return (
+      <div role="group" aria-label="Lọc theo kỹ năng" className="flex flex-wrap gap-2 sm:contents max-sm:[&>button]:min-h-11 max-sm:[&>button]:max-w-full max-sm:[&>button]:whitespace-normal max-sm:[&>button]:[overflow-wrap:anywhere]">
+        {filters?.items.map(({ name }) => (
+          <button
+            key={name}
+            type="button"
+            aria-pressed={isSkill(name)}
+            onClick={() => {
+              update({ skill: isSkill(name) ? null : name })
+              close?.()
+            }}
+            className={isSkill(name) ? pillClass(true) : SKILL_CHIP}
+          >
+            {name}
+          </button>
+        ))}
+      </div>
+    )
+  }
+
   return (
     <main>
       <Seo title="Danh bạ thành viên" description="Danh bạ nội bộ thành viên CLB APC." path="/portal/members" robots="noindex, nofollow" />
@@ -74,7 +97,7 @@ export function MemberDirectoryListPage() {
       </div>
 
       {filters && (
-        <div className="grid sm:mb-4 sm:flex sm:flex-wrap sm:items-center sm:gap-2">
+        <div className="flex min-w-0 items-center gap-2 max-sm:mb-2 sm:mb-4 sm:flex-wrap">
           <div role="group" aria-label="Lọc theo ban" className={CHIP_ROW}>
             <button type="button" aria-pressed={!departmentId && !board && !skill} onClick={() => update({ departmentId: null, board: null, skill: null })} className={pillClass(!departmentId && !board && !skill)}>
               Tất cả <span className="max-sm:hidden">{filters.total}</span>
@@ -94,16 +117,14 @@ export function MemberDirectoryListPage() {
             )}
           </div>
           {filters.items.length > 0 && (
-            <>
-              <span aria-hidden className="mx-1 h-7 w-0.5 bg-[#D5DDE8] max-sm:hidden" />
-              <div role="group" aria-label="Lọc theo kỹ năng" className={CHIP_ROW}>
-                {filters.items.map(({ name }) => (
-                  <button key={name} type="button" aria-pressed={isSkill(name)} onClick={() => update({ skill: isSkill(name) ? null : name })} className={isSkill(name) ? pillClass(true) : SKILL_CHIP}>
-                    {name}
-                  </button>
-                ))}
-              </div>
-            </>
+            narrow ? (
+              <SkillSheet skill={skill}>{skillOptions}</SkillSheet>
+            ) : (
+              <>
+                <span aria-hidden className="mx-1 h-7 w-0.5 bg-[#D5DDE8] max-sm:hidden" />
+                {skillOptions()}
+              </>
+            )
           )}
         </div>
       )}
@@ -153,19 +174,47 @@ export function MemberDirectoryListPage() {
   )
 }
 
-// Điện thoại: mỗi nhóm một hàng cuộn ngang sát mép màn; từ 640px thì hai nhóm nối nhau và tự xuống dòng.
-const CHIP_ROW = '-mx-4 flex gap-2 overflow-x-auto px-4 py-1 [scrollbar-width:none] sm:contents [&>button]:shrink-0'
+// Hàng ban cuộn riêng để nút kỹ năng luôn trong tầm tay.
+const CHIP_ROW = 'flex min-w-0 flex-1 snap-x snap-proximity gap-2 overflow-x-auto overscroll-x-contain py-1 [scrollbar-width:none] motion-safe:scroll-smooth sm:contents [&>button]:shrink-0 max-sm:[&>button]:min-h-11 max-sm:[&>button]:snap-start'
 const SKILL_CHIP = 'pill inline-flex items-center bg-apc-blue-pale font-bold text-[#0B4A94] hover:bg-[#C9DEF7]'
+
+function SkillSheet({ skill, children }: { skill: string; children: (close: () => void) => ReactNode }) {
+  const [open, setOpen] = useState(false)
+  const close = () => setOpen(false)
+  return (
+    <>
+      <button
+        type="button"
+        aria-label="Kỹ năng"
+        aria-haspopup="dialog"
+        aria-expanded={open}
+        onClick={() => setOpen(true)}
+        className={`inline-flex min-h-11 max-w-[42%] shrink-0 items-center gap-1 rounded-xl px-3 py-1.5 text-[15px] font-extrabold ${skill ? 'bg-apc-blue text-paper' : 'bg-apc-blue-pale text-[#0B4A94]'}`}
+      >
+        <span className="min-w-0 text-left leading-tight">
+          Kỹ năng
+          {skill && <span className="block truncate text-[13px] font-semibold">{skill}</span>}
+        </span>
+        <Icon name="expand_more" className="shrink-0 text-[20px]" />
+      </button>
+      {open && (
+        <AdminModal sheet title="Kỹ năng" onClose={close}>
+          {children(close)}
+        </AdminModal>
+      )}
+    </>
+  )
+}
 
 /** Điện thoại là một dòng có nút Zalo bên phải, màn rộng là thẻ đứng. */
 function MemberCard({ member, search }: { member: DirectoryMember; search: string }) {
   const zalo = zaloLink(member.zaloPhone)
   return (
-    <li className="flex items-center gap-3 border-b border-[#D5DDE8] py-3 sm:flex-col sm:gap-0 sm:rounded-[18px] sm:border-0 sm:bg-soft sm:p-4 sm:text-center">
+    <li className="flex items-center gap-3 py-3 sm:flex-col sm:gap-0 sm:rounded-[18px] sm:border-0 sm:bg-soft sm:p-4 sm:text-center">
       <PersonAvatar name={member.fullName} src={member.avatarUrl} size={92} className="max-sm:!h-[52px] max-sm:!w-[52px] max-sm:!text-[22px]" />
       <div className="min-w-0 flex-1 sm:mt-2.5 sm:w-full">
         <h2 className="text-[16.5px] font-extrabold leading-tight [overflow-wrap:anywhere] sm:font-display sm:text-[20px] sm:font-bold">
-          <Link to={`/portal/members/${member.id}`} state={{ search }} className="tap hover:text-apc-blue hover:underline">
+          <Link to={`/portal/members/${member.id}`} state={{ search }} className="tap hover:text-apc-blue hover:underline max-sm:flex max-sm:min-h-11 max-sm:items-center">
             {member.fullName}
           </Link>
         </h2>
@@ -188,7 +237,7 @@ function MemberCard({ member, search }: { member: DirectoryMember; search: strin
           target="_blank"
           rel="noreferrer"
           aria-label={`Nhắn Zalo cho ${member.fullName}, mở tab mới`}
-          className={buttonClass('outline', 'shrink-0 max-sm:!bg-apc-blue max-sm:!px-3.5 max-sm:!text-paper max-sm:!shadow-none sm:mt-3.5 sm:w-full')}
+          className={buttonClass('outline', 'shrink-0 max-sm:!min-h-11 max-sm:!bg-apc-blue max-sm:!px-3.5 max-sm:!text-paper max-sm:!shadow-none sm:mt-3.5 sm:w-full')}
         >
           <Icon name="chat" className="text-[20px]" />
           <span>
@@ -196,12 +245,10 @@ function MemberCard({ member, search }: { member: DirectoryMember; search: strin
           </span>
         </a>
       ) : (
-        <p className="flex min-h-11 shrink-0 items-center justify-center gap-[7px] text-[15px] font-semibold text-muted max-sm:rounded-[9px] max-sm:bg-soft max-sm:px-3.5 max-sm:font-extrabold sm:mt-3.5">
-          <Icon name="chat" className="text-[19px]" />
-          <span className="max-sm:sr-only">Bạn ấy chưa chia sẻ Zalo</span>
-          <span aria-hidden className="sm:hidden">
-            Zalo
-          </span>
+        <p className="shrink-0 text-muted max-sm:w-[88px] max-sm:text-right max-sm:text-[14px] max-sm:leading-snug sm:mt-3.5 sm:flex sm:min-h-11 sm:items-center sm:justify-center sm:gap-[7px] sm:text-[15px] sm:font-semibold">
+          <span className="sm:hidden">Chưa chia sẻ Zalo</span>
+          <Icon name="chat" className="text-[19px] max-sm:hidden" />
+          <span className="max-sm:hidden">Bạn ấy chưa chia sẻ Zalo</span>
         </p>
       )}
     </li>

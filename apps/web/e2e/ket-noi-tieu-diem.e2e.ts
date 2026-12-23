@@ -101,9 +101,9 @@ test('đơn ứng tuyển: chưa chọn ban thì ô ban đọc được lỗi; m
 
 test('trang chờ dữ liệu: tiêu đề hiện ra sau thì tiêu điểm vẫn tới đó', async ({ page }) => {
   await openRound(page)
-  await page.goto('/recruitment/dot-thu')
-  // Trang này tải xong rồi mới giữ lượt gọi sau, kẻo giữ luôn dữ liệu của chính nó.
-  const apply = page.locator('main a[href="/recruitment/dot-thu/apply"]').first()
+  // Đi từ trang chưa tải đợt này, vì đợt đã tải thì mở lại hiện ngay.
+  await page.goto('/about')
+  const apply = page.locator('a[href="/recruitment/dot-thu/apply"]:visible').first()
   await expect(apply).toBeVisible()
   let release = () => {}
   const held = new Promise<void>((resolve) => (release = resolve))

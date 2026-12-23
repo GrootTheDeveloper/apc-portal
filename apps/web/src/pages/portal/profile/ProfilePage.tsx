@@ -46,22 +46,22 @@ function Profile({ profile: loaded, onReload }: { profile: ProfileData; onReload
   const link = safeHttpUrl(profile.linkUrl)
 
   return (
-    <>
-      <section className="relative overflow-hidden rounded-[20px] border border-[#D5DDE8] max-sm:-mx-4 max-sm:rounded-none max-sm:border-0">
+    <div className="relative -mx-4 -mt-1.5 sm:contents">
+      <section className="max-sm:contents sm:relative sm:overflow-hidden sm:rounded-[20px] sm:border sm:border-[#D5DDE8]">
         <Cover profile={profile} onSaved={setSaved} onStale={onReload} />
-        <div className="relative flex flex-wrap items-end gap-x-[22px] px-[26px] pb-[22px] max-sm:px-4 max-sm:pb-0">
+        <div className="relative flex flex-wrap items-end gap-x-[22px] px-[26px] pb-[22px] max-sm:z-10 max-sm:-mt-6 max-sm:grid max-sm:grid-cols-[minmax(0,1fr)_92px] max-sm:items-start max-sm:gap-x-3 max-sm:rounded-t-[24px] max-sm:bg-paper max-sm:px-4 max-sm:pb-0">
           <PersonAvatar
             key={profile.avatarUrl}
             name={profile.fullName}
             src={profile.avatarUrl}
             size={150}
-            className="-mt-[62px] shadow-[0_0_0_6px_#fff] max-sm:-mt-11 max-sm:!h-[100px] max-sm:!w-[100px] max-sm:!text-[42px]"
+            className="-mt-[62px] max-sm:col-start-2 max-sm:row-start-1 max-sm:-mt-[46px] max-sm:!h-[92px] max-sm:!w-[92px] max-sm:border-[5px] max-sm:border-paper max-sm:!text-[38px] sm:shadow-[0_0_0_6px_#fff]"
           />
-          <div className="min-w-0 flex-1 pb-1 max-sm:order-3 max-sm:mt-1.5 max-sm:basis-full">
+          <div className="min-w-0 flex-1 pb-1 max-sm:col-start-1 max-sm:row-start-1 max-sm:pt-4 max-sm:[overflow-wrap:anywhere]">
             <h1 className="font-display text-[42px] font-extrabold leading-[1.05] [overflow-wrap:anywhere] max-lg:text-[34px] max-sm:text-[29px]">{profile.fullName}</h1>
             <p className="text-[17px] text-muted max-sm:text-[16px]">{about.join(', ')}</p>
           </div>
-          <Link to={PROFILE_EDIT} className={buttonClass('primary', 'max-sm:mb-1 max-sm:ml-auto sm:!min-h-[50px] sm:!rounded-xl sm:!px-5 sm:!text-[17px] sm:!shadow-[0_4px_0_#9A2A16]')}>
+          <Link to={PROFILE_EDIT} className={buttonClass('primary', 'max-sm:col-span-2 max-sm:mt-2 max-sm:justify-self-start max-sm:!shadow-none sm:!min-h-[50px] sm:!rounded-xl sm:!px-5 sm:!text-[17px] sm:!shadow-[0_4px_0_#9A2A16]')}>
             <Icon name="edit" className="text-[21px]" />
             Sửa hồ sơ
           </Link>
@@ -69,7 +69,7 @@ function Profile({ profile: loaded, onReload }: { profile: ProfileData; onReload
       </section>
 
       {/* Điện thoại xếp một cột: Liên hệ lên trước Dự án. */}
-      <div className="mt-6 grid items-start gap-x-[34px] gap-y-6 max-sm:mt-4 lg:grid-cols-[minmax(0,1fr)_380px]">
+      <div className="mt-6 grid items-start gap-x-[34px] gap-y-6 max-sm:relative max-sm:z-10 max-sm:mt-0 max-sm:bg-paper max-sm:px-4 max-sm:pt-4 lg:grid-cols-[minmax(0,1fr)_380px]">
         <div className="contents lg:grid lg:gap-6">
           <Block title="Giới thiệu" className="min-w-0">
             {profile.tagline || profile.bio ? (
@@ -117,7 +117,7 @@ function Profile({ profile: loaded, onReload }: { profile: ProfileData; onReload
           </div>
         </div>
       </div>
-    </>
+    </div>
   )
 }
 
@@ -141,14 +141,17 @@ function Cover({ profile, onSaved, onStale }: { profile: ProfileData; onSaved: (
 
   return (
     <>
-      {profile.coverUrl ? (
-        <img {...uploadedImage(profile.coverUrl, '(min-width: 1024px) 1000px, 100vw')} alt="Ảnh bìa của bạn" className="block aspect-[4/1] w-full object-cover" />
-      ) : (
-        <div aria-hidden className="relative h-[190px] overflow-hidden bg-apc-blue max-sm:h-24">
-          <span className="absolute -right-[30px] -top-[70px] h-[285px] w-[285px] rounded-full bg-apc-gold max-sm:-right-[30px] max-sm:top-[-70px] max-sm:h-36 max-sm:w-36" />
-          <span className="absolute -bottom-[133px] right-[265px] h-[209px] w-[209px] rounded-full bg-apc-red max-sm:-bottom-[67px] max-sm:right-[124px] max-sm:h-[106px] max-sm:w-[106px]" />
-        </div>
-      )}
+      <div className="sticky top-[60px] z-0 bg-apc-blue sm:contents">
+        {profile.coverUrl ? (
+          <img {...uploadedImage(profile.coverUrl, '(min-width: 1024px) 1000px, 100vw')} alt="Ảnh bìa của bạn" className="block aspect-[4/1] w-full object-cover max-sm:aspect-[3/1] max-sm:min-h-[148px]" />
+        ) : (
+          <div aria-hidden className="relative h-[190px] overflow-hidden bg-apc-blue max-sm:h-[148px]">
+            <span className="absolute -right-[30px] -top-[70px] h-[285px] w-[285px] rounded-full bg-apc-gold max-sm:-right-[30px] max-sm:top-[-70px] max-sm:h-36 max-sm:w-36" />
+            <span className="absolute -bottom-[133px] right-[265px] h-[209px] w-[209px] rounded-full bg-apc-red max-sm:-bottom-[67px] max-sm:right-[124px] max-sm:h-[106px] max-sm:w-[106px]" />
+          </div>
+        )}
+      </div>
+      {/* Các nút cuộn cùng nội dung để không bị thẻ che khi nhận tiêu điểm. */}
       <div className="absolute right-3 top-3 z-10 flex max-w-[calc(100%-24px)] items-start justify-end gap-2 max-sm:right-2 max-sm:top-2 [&_.btn]:!min-h-11 [&_.btn]:!bg-paper [&_.btn]:!px-4 [&_.btn]:!text-[15px]">
         <FileUpload compact purpose="COVER" label={profile.coverUrl ? 'Đổi ảnh bìa' : 'Thêm ảnh bìa'} crop={COVER_CROP} disabled={saving} onUploaded={(id) => void save(id)} />
         {profile.coverUrl && (

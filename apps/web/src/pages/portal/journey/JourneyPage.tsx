@@ -6,10 +6,12 @@ import { buttonClass } from '../../../components/buttonClass'
 import { DateBox } from '../../../components/DateBox'
 import { Icon } from '../../../components/Icon'
 import { MascotState } from '../../../components/MascotState'
+import { ShortList } from '../../../components/ShortList'
 import { SubTabs } from '../../../components/SubTabs'
 import { YearSelect } from '../../../components/YearSelect'
 import { useApi } from '../../../hooks/useApi'
 import { useAuth } from '../../../hooks/useAuth'
+import { usePortalMobile } from '../../../hooks/usePortalMobile'
 import { useSchoolYear } from '../../../hooks/useSchoolYear'
 import { calendarUrl } from '../../../lib/calendar'
 import { schoolYearOf, yearLabel } from '../../../lib/clubYear'
@@ -156,6 +158,39 @@ const SHOWN = 6
 const chip = 'whitespace-nowrap rounded-[7px] px-2.5 py-1 text-[14px] font-extrabold'
 
 function EventList({ items, alumni }: { items: readonly JourneyItem[]; alumni: boolean }) {
+  const mobile = usePortalMobile()
+  if (!mobile) return <EventHistory items={items} alumni={alumni} />
+
+  // API trả buổi mới nhất trước, đảo riêng nhóm giữ chỗ để hiện buổi gần nhất.
+  const upcoming = items.filter((item) => item.state === 'HELD').reverse()
+  const history = items.filter((item) => item.state !== 'HELD')
+  return (
+    <div className="grid min-w-0 gap-5">
+      {upcoming.length > 0 && (
+        <section className="min-w-0">
+          <h2 className="mb-1 font-display text-[18px] font-bold">Sắp tới, bạn đã giữ chỗ</h2>
+          <ShortList items={upcoming} limit={3} strictLimit noun="buổi">
+            {(shown) => (
+              <ul>
+                {shown.map((item) => (
+                  <EventRow key={item.eventId} item={item} alumni={alumni} />
+                ))}
+              </ul>
+            )}
+          </ShortList>
+        </section>
+      )}
+      {history.length > 0 && (
+        <section className="min-w-0">
+          <h2 className="mb-1 font-display text-[18px] font-bold">Đã tham gia</h2>
+          <EventHistory items={history} alumni={alumni} />
+        </section>
+      )}
+    </div>
+  )
+}
+
+function EventHistory({ items, alumni }: { items: readonly JourneyItem[]; alumni: boolean }) {
   const [all, setAll] = useState(false)
   const shown = all ? items : items.slice(0, SHOWN)
   return (
@@ -180,13 +215,13 @@ function EventRow({ item, alumni }: { item: JourneyItem; alumni: boolean }) {
   const { label, tone } = STATE_CHIP[item.state]
   const appeal = !alumni && item.state === 'ABSENT' && item.finalized && !item.appealed && hasPage(PORTAL_MENU, '/portal/events/:id/appeal')
   return (
-    <li className="flex items-center gap-3 border-b border-[#D5DDE8] py-3">
+    <li className="flex items-center gap-2 py-3 sm:gap-3 sm:border-b sm:border-[#D5DDE8]">
       <DateBox date={item.startAt} className="bg-soft" />
       <div className="min-w-0 flex-1 leading-snug">
         {alumni ? (
           <b className="font-extrabold [overflow-wrap:anywhere]">{item.title}</b>
         ) : (
-          <Link to={`/portal/events/${item.eventId}`} className="tap font-extrabold text-ink [overflow-wrap:anywhere] hover:underline">
+          <Link to={`/portal/events/${item.eventId}`} className="tap font-extrabold text-ink [overflow-wrap:anywhere] hover:underline max-sm:flex max-sm:min-h-11 max-sm:items-center">
             {item.title}
           </Link>
         )}
@@ -199,7 +234,7 @@ function EventRow({ item, alumni }: { item: JourneyItem; alumni: boolean }) {
       </div>
       <span className={`${chip} ${tone}`}>{label}</span>
       {item.certificateId && (
-        <Link to={`/portal/certificates/${item.certificateId}`} aria-label={`Giấy của buổi ${item.title}`} className="inline-flex min-h-11 items-center px-1.5 font-extrabold text-apc-blue hover:underline">
+        <Link to={`/portal/certificates/${item.certificateId}`} aria-label={`Giấy của buổi ${item.title}`} className="inline-flex min-h-11 items-center px-1.5 font-extrabold text-apc-blue hover:underline max-sm:min-w-11 max-sm:shrink-0 max-sm:justify-center">
           Giấy
         </Link>
       )}
@@ -311,7 +346,7 @@ function AllTime({ data }: { data: JourneyData }) {
           <ul className="mt-2">
             {years.map((year) => (
               <li key={year} className="flex justify-between gap-4 border-t border-[#D5DDE8] py-2.5">
-                <Link to={`/portal/journey?year=${year}`} className="font-extrabold text-apc-blue hover:underline">
+                <Link to={`/portal/journey?year=${year}`} className="font-extrabold text-apc-blue hover:underline max-sm:inline-flex max-sm:min-h-11 max-sm:items-center">
                   Năm học {yearLabel(year)}
                 </Link>
                 {present.filter((item) => item.year === year).length} buổi có mặt

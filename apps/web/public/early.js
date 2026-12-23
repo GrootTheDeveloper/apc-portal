@@ -1,13 +1,28 @@
-// Chạy trước gói mã chính: gọi sẵn những gì trang đang mở chắc chắn cần, khỏi đợi mã tải và chạy xong mới gọi.
-// Địa chỉ phải giống hệt chỗ dùng (RootLayout, AuthProvider, HomePage, HeroSection), lệch một chữ là tải hai lần.
+// Tải song song với gói chính. URL và chế độ gửi cookie phải khớp với chỗ dùng.
 {
   const preload = (as, href) => {
-    const link = Object.assign(document.createElement('link'), { rel: 'preload', as, href })
-    if (as === 'fetch') link.crossOrigin = 'anonymous'
+    const rel = as === 'script' ? 'modulepreload' : 'preload'
+    const link = Object.assign(document.createElement('link'), { rel, as, href })
+    if (as === 'fetch' || as === 'script') link.crossOrigin = 'anonymous'
     else link.fetchPriority = 'high'
     document.head.append(link)
   }
+
+  // Bật CSS phông ngay khi tải xong. main.tsx xử lý nếu đã lỡ sự kiện load.
+  for (const link of document.querySelectorAll('link[rel="preload"][as="style"]')) {
+    link.addEventListener('load', () => {
+      if (link.rel === 'preload') link.rel = 'stylesheet'
+    }, { once: true })
+  }
+
   const { pathname } = location
+  const pages = JSON.parse(document.currentScript?.dataset.pages ?? '{}')
+  const path = pathname.toLowerCase().replace(/\/+$/, '') || '/'
+  const route = path.replace(/^\/(portal|admin)\/.*$/, '/$1')
+  // Ưu tiên đường dẫn tĩnh trước :slug và :code.
+  const href = pages[route] ?? pages[route.replace(/^(\/[^/]+)\/[^/]+/, '$1/:')]
+  if (href) preload('script', href)
+
   if (/^\/(portal|admin)(\/|$)/.test(pathname)) preload('fetch', '/api/auth/me')
   else if (!/^\/(check-in|vao|survey|certificates)(\/|$)/.test(pathname)) {
     preload('fetch', '/api/public/recruitment-rounds')

@@ -26,9 +26,9 @@ export function MemberDirectoryDetailPage() {
   if (error?.status === 404) return <NotFound compact home="/portal/members" />
 
   return (
-    <main>
+    <main className="max-sm:relative max-sm:-mt-1.5">
       {/* Về lại danh bạ đúng bộ lọc lúc nãy. */}
-      <Link to={`/portal/members${state?.search ? `?${state.search}` : ''}`} className="mb-1 inline-flex min-h-11 items-center gap-1.5 font-extrabold text-apc-blue">
+      <Link to={`/portal/members${state?.search ? `?${state.search}` : ''}`} className={`mb-1 inline-flex min-h-11 items-center gap-1.5 font-extrabold text-apc-blue ${member && !loading && !error ? 'max-sm:absolute max-sm:left-0 max-sm:top-2 max-sm:z-10 max-sm:rounded-xl max-sm:bg-paper max-sm:px-3' : ''}`}>
         <Icon name="arrow_back" className="text-[21px]" />
         Cả CLB
       </Link>
@@ -44,13 +44,25 @@ function Profile({ member }: { member: DirectoryProfile }) {
   const cohort = cohortLabel(member.cohort)
   const jobUrl = safeHttpUrl(member.jobDescriptionUrl)
   const { teammates } = member
+  const [failedCover, setFailedCover] = useState<string | null>(null)
+  const cover = member.coverUrl === failedCover ? null : member.coverUrl
   return (
-    <div className="flex items-start gap-[30px] max-lg:flex-col max-lg:gap-5">
+    <div className="flex items-start gap-[30px] max-lg:flex-col max-lg:gap-5 max-sm:-mx-4 max-sm:block">
       <Seo title={member.fullName} description="Hồ sơ danh bạ thành viên CLB APC." path={`/portal/members/${member.id}`} robots="noindex, nofollow" />
-      <aside className="w-full shrink-0 overflow-hidden rounded-[20px] lg:w-[340px]">
-        <Photo key={member.id} name={member.fullName} src={member.avatarUrl} />
-        <div className="bg-ink px-5 pb-5 pt-4 text-paper max-sm:px-4 max-sm:pt-3.5">
-          <h1 className="font-display text-[34px] font-extrabold leading-[1.05] [overflow-wrap:anywhere] max-sm:text-[28px]">{member.fullName}</h1>
+      <aside className="w-full shrink-0 rounded-[20px] max-sm:contents sm:overflow-hidden lg:w-[340px]">
+        <div className="sticky top-[60px] z-0 bg-soft sm:contents">
+          {cover && (
+            <img {...uploadedImage(cover, '100vw')} alt="" onError={() => setFailedCover(cover)} className="block aspect-[3/1] min-h-[148px] w-full object-cover sm:hidden" />
+          )}
+          <div className={cover ? 'hidden sm:contents' : 'contents'}>
+            <Photo key={member.id} name={member.fullName} src={member.avatarUrl} />
+          </div>
+        </div>
+        <div className="bg-ink px-5 pb-5 pt-4 text-paper max-sm:relative max-sm:z-10 max-sm:-mt-6 max-sm:rounded-t-[24px] max-sm:px-4 max-sm:pt-4">
+          {cover && (
+            <PersonAvatar key={member.id} name={member.fullName} src={member.avatarUrl} size={92} className="absolute -top-[46px] right-4 border-[5px] border-ink sm:hidden" />
+          )}
+          <h1 className={`font-display text-[34px] font-extrabold leading-[1.05] [overflow-wrap:anywhere] max-sm:text-[28px] ${cover ? 'max-sm:min-h-[38px] max-sm:pr-[104px]' : ''}`}>{member.fullName}</h1>
           <p className="text-[17px] font-extrabold text-apc-gold-soft">
             {memberTitle(member)}
             <span className="sm:hidden">{[cohort, member.className && `lớp ${member.className}`].filter(Boolean).map((item) => `, ${item}`)}</span>
@@ -95,8 +107,8 @@ function Profile({ member }: { member: DirectoryProfile }) {
         </div>
       </aside>
 
-      <div className="grid w-full min-w-0 flex-1 gap-6">
-        {member.coverUrl && <img {...uploadedImage(member.coverUrl, '(min-width: 1024px) 700px, 100vw')} alt={`Ảnh bìa của ${member.fullName}`} className="block aspect-[4/1] w-full rounded-[20px] object-cover" />}
+      <div className="grid w-full min-w-0 flex-1 gap-6 max-sm:relative max-sm:z-10 max-sm:bg-paper max-sm:px-4 max-sm:pt-5">
+        {member.coverUrl && <img {...uploadedImage(member.coverUrl, '(min-width: 1024px) 700px, 100vw')} alt={`Ảnh bìa của ${member.fullName}`} className="block aspect-[4/1] w-full rounded-[20px] object-cover max-sm:hidden" />}
         {member.tagline && (
           <div className="flex items-center gap-3 rounded-[14px] bg-apc-gold-pale px-4 py-3.5">
             <Icon name="format_quote" className="text-[28px] text-[#8A5B00]" />

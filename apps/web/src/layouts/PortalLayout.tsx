@@ -15,7 +15,7 @@ import { NoticesContext, useLoadNotices } from './notices'
 /**
  * Khung các trang /portal/* (Sitemap mục 7). Máy tính: logo, năm mục, nút chuyển khu, chuông, menu dưới tên. Điện thoại
  * (dưới 1024px): logo, chuông, ảnh ở trên và thanh dưới bốn mục; các trang riêng của mình gom vào trang Tôi. Nội dung rộng
- * tối đa 1280px. Cựu thành viên chỉ có các trang riêng của mình: không chuông, không thanh dưới. Các mục sửa ở src/lib/menu.ts. Quy tắc bố cục: DESIGN.md.
+ * tối đa 1520px. Cựu thành viên chỉ có các trang riêng của mình: không chuông, không thanh dưới. Các mục sửa ở src/lib/menu.ts. Quy tắc bố cục: DESIGN.md.
  */
 export function PortalLayout() {
   const { user } = useAuth()
@@ -39,7 +39,7 @@ export function PortalLayout() {
           Tới nội dung
         </a>
         <header className={`sticky top-0 z-20 bg-paper ${focused ? 'max-lg:hidden' : ''}`}>
-          <div className="mx-auto flex max-w-[1280px] items-center gap-3 px-4 py-2 lg:px-8 lg:pb-3 lg:pt-5">
+          <div className="mx-auto flex max-w-[1520px] items-center gap-3 px-4 py-2 lg:box-content lg:px-8 lg:pb-3 lg:pt-5 2xl:px-10">
             <Link to={portalHome(user)} className="flex min-h-11 min-w-11 shrink-0 items-center lg:-mr-2.5" aria-label={alumni ? 'Về trang của bạn' : 'Về Bảng tin'}>
               <span className="mark-stack block w-7 lg:w-8">
                 {['red', 'gold', 'blue'].map((color) => (
@@ -74,7 +74,7 @@ export function PortalLayout() {
             </div>
           </div>
         </header>
-        <div id="area-content" tabIndex={-1} className="mx-auto max-w-[1280px] px-4 pb-24 pt-1.5 outline-none lg:px-8 lg:pb-10">
+        <div id="area-content" tabIndex={-1} className="mx-auto max-w-[1520px] px-4 pb-24 pt-1.5 outline-none lg:box-content lg:px-8 lg:pb-10 2xl:px-10">
           {/* Thành tích đã có nút về Hồ sơ của tôi. */}
           {mine && !onMe && !focused && pathname !== '/portal/profile/achievements' && (
             <Link to="/portal/me" className="mb-1 inline-flex min-h-11 items-center gap-1.5 font-extrabold text-apc-blue lg:hidden">

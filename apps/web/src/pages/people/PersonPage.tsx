@@ -1,4 +1,4 @@
-import { type CSSProperties, useMemo, useState } from 'react'
+import { type CSSProperties, type ReactNode, useMemo, useState } from 'react'
 import { Link, useParams } from 'react-router-dom'
 
 import { AsyncState } from '../../components/AsyncState'
@@ -6,6 +6,7 @@ import { Button } from '../../components/Button'
 import { FacePhoto } from '../../components/FacePhoto'
 import { Icon } from '../../components/Icon'
 import { JoinStrip } from '../../components/JoinBand'
+import { RoundBanner } from '../../components/RoundBanner'
 import { Seo } from '../../components/Seo'
 import { useApi } from '../../hooks/useApi'
 import { useToast } from '../../hooks/useToast'
@@ -30,45 +31,77 @@ export function PersonPage() {
   const options = useMemo(() => ({ method: 'POST' as const, body: { code } }), [code])
   const { data: person, loading, error, reload } = useApi<Person>(code ? '/public/members/by-code' : null, options)
   const { round } = useSiteContext()
+  const [failedCover, setFailedCover] = useState<string | null>(null)
+  const banner = round && <RoundBanner round={round} />
 
-  if (!code || error?.status === 404) return <NotFound />
+  if (!code || error?.status === 404) return <>{banner}<NotFound /></>
   if (!person) {
     return (
-      <main className="mx-auto w-full max-w-container-max px-4 py-10 md:px-8">
-        <Seo title="Gương mặt APC" path={`/people/${code}`} robots="noindex, nofollow" />
-        <AsyncState loading={loading} error={error} empty={false} onRetry={reload}>
-          {null}
-        </AsyncState>
-      </main>
+      <>
+        {banner}
+        <main className="mx-auto w-full max-w-container-max px-4 py-10 md:px-8">
+          <Seo title="Gương mặt APC" path={`/people/${code}`} robots="noindex, nofollow" />
+          <AsyncState loading={loading} error={error} empty={false} onRetry={reload}>
+            {null}
+          </AsyncState>
+        </main>
+      </>
     )
   }
+
+  const coverUrl = person.coverUrl
+  const cover = coverUrl && coverUrl !== failedCover ? (
+    <img {...uploadedImage(coverUrl, '100vw')} alt="" onError={() => setFailedCover(coverUrl)} className="absolute inset-0 block h-full w-full object-cover" />
+  ) : null
+
   return (
-    <>
-      <main key={code}>
-        <Seo title={person.fullName} path={`/people/${code}`} robots="noindex, nofollow" />
-        <Hero person={person} />
-        {person.journey && <Journey journey={person.journey} cohort={cohortLabel(person.cohort)} />}
-        <Peers person={person} />
-      </main>
-      <JoinStrip band={{ lead: 'Bạn muốn sinh hoạt cùng tụi mình?', mark: 'Vào APC nhé.', image: 'nang_comat', width: 318, height: 420 }} round={round} />
-    </>
+    <div key={code} className="max-sm:-mt-[72px] sm:contents">
+      {/* Ảnh phủ cả phần nằm dưới thanh đầu trang. */}
+      <div className="sticky top-0 z-0 bg-ink pt-[72px] sm:contents">
+        {cover && <div className="absolute inset-0 sm:hidden">{cover}</div>}
+        {banner && <div className="relative sm:contents">{banner}</div>}
+        {cover ? (
+          <div aria-hidden className="aspect-[3/1] w-full sm:hidden" />
+        ) : (
+          <div className="grid overflow-clip px-4 sm:hidden">
+            <Portrait person={person} mobile />
+          </div>
+        )}
+      </div>
+
+      {/* Khung dính kết thúc sau dải mời, trước chân trang. */}
+      <div className="relative z-10 -mt-6 flow-root sm:contents">
+        <main>
+          <Seo title={person.fullName} path={`/people/${code}`} robots="noindex, nofollow" />
+          <Hero person={person} cover={cover} />
+          <div className="flow-root bg-paper sm:contents">
+            {person.journey && <Journey journey={person.journey} cohort={cohortLabel(person.cohort)} />}
+            <Peers person={person} />
+          </div>
+        </main>
+        <div className="flow-root bg-paper sm:contents">
+          <JoinStrip band={{ lead: 'Bạn muốn sinh hoạt cùng tụi mình?', mark: 'Vào APC nhé.', image: 'nang_comat', width: 318, height: 420 }} round={round} />
+        </div>
+      </div>
+    </div>
   )
 }
 
 /** Ảnh tách nền đứng trước vòng tròn vàng, ảnh thường nằm trong khung bo góc, chưa có ảnh thì linh vật mở cửa. */
-function Portrait({ person }: { person: Person }) {
+function Portrait({ person, mobile = false }: { person: Person; mobile?: boolean }) {
   const [broken, setBroken] = useState(false)
-  const alt = `Ảnh của ${person.fullName}`
+  const alt = mobile ? '' : `Ảnh của ${person.fullName}`
+  const reveal = mobile ? undefined : true
   if (person.avatarUrl && !person.avatarCutout) {
     return (
-      <div data-rv className={`mb-6 h-[290px] self-center overflow-hidden rounded-[20px] border-[7px] border-paper sm:my-6 lg:h-[440px] ${departmentLook(person.department?.code).card}`}>
+      <div data-rv={reveal} className={`mb-6 h-[290px] self-center overflow-hidden rounded-[20px] border-[7px] border-paper sm:my-6 lg:h-[440px] ${departmentLook(person.department?.code).card}`}>
         <FacePhoto src={person.avatarUrl} sizes="(min-width: 1024px) 440px, 100vw" seed={person.fullName} alt={alt} eager />
       </div>
     )
   }
   const cutout = person.avatarUrl && !broken
   return (
-    <div data-rv className={`relative flex w-full max-w-[358px] items-end justify-center justify-self-center self-end sm:max-w-none lg:h-[452px] ${cutout ? 'max-sm:h-[370px]' : 'max-sm:h-[310px]'}`}>
+    <div data-rv={reveal} className={`relative flex w-full max-w-[358px] items-end justify-center justify-self-center self-end sm:max-w-none lg:h-[452px] ${cutout ? 'max-sm:h-[370px]' : 'max-sm:h-[310px]'}`}>
       {/* Vòng tròn bị mép dưới của phần đầu cắt bớt. */}
       <span aria-hidden className={`absolute -bottom-9 left-[4%] aspect-square w-[92%] rounded-full lg:-bottom-10 lg:left-5 lg:w-[400px] ${cutout ? 'bg-apc-gold' : 'bg-apc-blue-pale'}`} />
       {cutout ? (
@@ -79,17 +112,15 @@ function Portrait({ person }: { person: Person }) {
           className="relative aspect-square w-full object-contain object-bottom lg:w-[440px]"
         />
       ) : (
-        <img alt="Linh vật đứng thay ảnh" src="/assets/mascot/lua_chao.webp" className="relative h-[300px] w-auto max-w-full object-contain object-bottom lg:h-[390px]" />
+        <img alt={mobile ? '' : 'Linh vật đứng thay ảnh'} src="/assets/mascot/lua_chao.webp" className="relative h-[300px] w-auto max-w-full object-contain object-bottom lg:h-[390px]" />
       )}
     </div>
   )
 }
 
-function Hero({ person }: { person: Person }) {
+function Hero({ person, cover }: { person: Person; cover: ReactNode }) {
   const toast = useToast()
   const cohort = cohortLabel(person.cohort)
-  const [broken, setBroken] = useState(false)
-  const cover = broken ? null : person.coverUrl
 
   async function share() {
     const url = window.location.href
@@ -102,42 +133,52 @@ function Hero({ person }: { person: Person }) {
   }
 
   return (
-    <section className="relative overflow-hidden bg-ink text-paper">
+    <section className="relative bg-ink text-paper max-sm:rounded-t-[24px] sm:overflow-hidden">
       {cover ? (
-        <>
-          {/* Điện thoại: bìa là dải riêng phía trên, chữ không đè lên ảnh. Màn rộng: bìa làm nền dưới lớp phủ xanh than. */}
-          <img {...uploadedImage(cover, '100vw')} alt="" onError={() => setBroken(true)} className="block aspect-[3/1] w-full object-cover sm:absolute sm:inset-0 sm:aspect-auto sm:h-full" />
-          <span aria-hidden className="absolute inset-0 bg-ink/75 max-sm:hidden" />
-        </>
+        <div className="hidden sm:contents">
+          {cover}
+          <span aria-hidden className="absolute inset-0 bg-ink/75" />
+        </div>
       ) : (
         <img aria-hidden alt="" src="/assets/mascot/manh_dam.webp" width={484} height={600} className="pointer-events-none absolute -right-10 -top-8 w-[400px] max-w-none max-md:hidden" />
       )}
       <div className={`${wrap} relative grid items-center sm:grid-cols-[minmax(0,320px)_minmax(0,1fr)] sm:gap-x-8 lg:grid-cols-[440px_minmax(0,1fr)] lg:gap-x-12`}>
-        <Portrait person={person} />
-        <div className="min-w-0 pb-5 pt-6 max-sm:order-first sm:py-11">
-          {(cohort || person.major) && (
-            <p className="flex flex-wrap items-center gap-x-3 gap-y-1.5 max-sm:flex-col max-sm:items-start">
-              {cohort && <span className="rounded-md bg-apc-gold px-2.5 py-px text-[15px] font-extrabold text-ink">{cohort}</span>}
-              {person.major && <span className="text-[16px] font-bold">Ngành {person.major.replace(/^ngành\s+/i, '')}</span>}
-            </p>
-          )}
-          <h1 className="mb-1 mt-2 font-display text-[clamp(38px,5vw,66px)] font-extrabold leading-[1.08] tracking-[-0.015em] [overflow-wrap:anywhere]">{person.fullName}</h1>
-          <p className="inline-block rounded-lg bg-apc-red px-3 py-0.5 font-display text-[21px] font-extrabold leading-[1.35] lg:text-[24px]">{roleTag(person)}</p>
-          {person.quote && <p className="mt-4 font-display text-[20px] font-semibold leading-[1.35] [overflow-wrap:anywhere] lg:text-[22px]">“{person.quote}”</p>}
-          <div className="mt-5 flex flex-wrap items-center justify-between gap-x-8 gap-y-[18px]">
-            {person.skills.length > 0 && (
-              <ul aria-label="Kỹ năng" className="flex min-w-0 flex-wrap gap-2">
-                {person.skills.map((skill) => (
-                  <li key={skill} className="rounded-md bg-paper px-3 py-1.5 text-[15px] font-extrabold leading-snug text-[#0B4A94] [overflow-wrap:anywhere]">
-                    {skill}
-                  </li>
-                ))}
-              </ul>
+        <div className="hidden sm:contents">
+          <Portrait person={person} />
+        </div>
+        {cover && (
+          <div className={`absolute -top-[46px] right-4 h-[92px] w-[92px] overflow-hidden rounded-full border-[5px] border-ink sm:hidden ${person.avatarCutout ? 'bg-apc-gold' : 'bg-apc-blue-pale'}`}>
+            <FacePhoto src={person.avatarUrl} sizes="92px" seed={person.fullName} eager />
+          </div>
+        )}
+        <div className="min-w-0 pb-5 pt-6 sm:py-11">
+          <div className={cover ? 'max-sm:pr-[104px] sm:contents' : 'contents'}>
+            {(cohort || person.major) && (
+              <p className="flex flex-wrap items-center gap-x-3 gap-y-1.5 max-sm:flex-col max-sm:items-start max-sm:[overflow-wrap:anywhere]">
+                {cohort && <span className="rounded-md bg-apc-gold px-2.5 py-px text-[15px] font-extrabold text-ink">{cohort}</span>}
+                {person.major && <span className="text-[16px] font-bold">Ngành {person.major.replace(/^ngành\s+/i, '')}</span>}
+              </p>
             )}
-            <Button type="button" variant="light" className="!min-h-[46px] !px-5 !text-[16px] max-sm:w-full" onClick={() => void share()}>
-              <Icon name="share" className="text-[21px]" />
-              Chia sẻ trang này
-            </Button>
+            <h1 className="mb-1 mt-2 font-display text-[clamp(38px,5vw,66px)] font-extrabold leading-[1.08] tracking-[-0.015em] [overflow-wrap:anywhere] max-sm:text-[30px]">{person.fullName}</h1>
+          </div>
+          <div className="grid grid-cols-[minmax(0,1fr)_46px] items-center gap-x-3 sm:contents">
+            <p className="inline-block rounded-lg bg-apc-red px-3 py-0.5 font-display text-[21px] font-extrabold leading-[1.35] max-sm:justify-self-start max-sm:[overflow-wrap:anywhere] lg:text-[24px]">{roleTag(person)}</p>
+            {person.quote && <p className="mt-4 font-display text-[20px] font-semibold leading-[1.35] [overflow-wrap:anywhere] max-sm:col-span-2 lg:text-[22px]">“{person.quote}”</p>}
+            <div className="mt-5 flex flex-wrap items-center justify-between gap-x-8 gap-y-[18px] max-sm:contents">
+              {person.skills.length > 0 && (
+                <ul aria-label="Kỹ năng" className="flex min-w-0 flex-wrap gap-2 max-sm:col-span-2 max-sm:mt-4">
+                  {person.skills.map((skill) => (
+                    <li key={skill} className="rounded-md bg-paper px-3 py-1.5 text-[15px] font-extrabold leading-snug text-[#0B4A94] [overflow-wrap:anywhere]">
+                      {skill}
+                    </li>
+                  ))}
+                </ul>
+              )}
+              <Button type="button" variant="light" aria-label="Chia sẻ trang này" className="!min-h-[46px] !text-[16px] max-sm:col-start-2 max-sm:row-start-1 max-sm:!h-[46px] max-sm:!w-[46px] max-sm:!min-w-0 max-sm:!p-0 max-sm:!shadow-none sm:!px-5" onClick={() => void share()}>
+                <Icon name="share" className="text-[21px]" />
+                <span className="max-sm:hidden">Chia sẻ trang này</span>
+              </Button>
+            </div>
           </div>
         </div>
       </div>

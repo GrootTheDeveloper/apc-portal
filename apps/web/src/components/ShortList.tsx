@@ -5,6 +5,8 @@ import { Icon } from './Icon'
 type ShortListProps<T> = {
   items: readonly T[]
   limit: number
+  /** Giữ đúng giới hạn kể cả khi chỉ dư một dòng. */
+  strictLimit?: boolean
   /** "bạn", "tài liệu": nút ghi "Xem cả 15 bạn" */
   noun: string
   /** đang tìm, đang lọc: hiện hết để khỏi sót */
@@ -13,9 +15,9 @@ type ShortListProps<T> = {
 }
 
 /** Danh sách dài thì hiện vài dòng đầu kèm nút xem hết. Chỉ dư một dòng thì hiện luôn, khỏi bắt bấm. */
-export function ShortList<T>({ items, limit, noun, all = false, children }: ShortListProps<T>) {
+export function ShortList<T>({ items, limit, noun, all = false, strictLimit = false, children }: ShortListProps<T>) {
   const [open, setOpen] = useState(false)
-  const long = !all && items.length > limit + 1
+  const long = !all && items.length > limit + (strictLimit ? 0 : 1)
   return (
     <>
       {children(long && !open ? items.slice(0, limit) : items)}
