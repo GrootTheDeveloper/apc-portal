@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest'
 
-import { audienceError, initialPostValues, postChanges, postPayload, restoreDaysLeft } from './postTypes'
+import type { Me } from '../../../lib/auth'
+import { audienceError, initialPostValues, postChanges, postPayload, restoreDaysLeft, scopePatch } from './postTypes'
 
 const values = { ...initialPostValues(), title: 'Bài', content: 'Chữ' }
 
@@ -15,6 +16,15 @@ describe('post editor values', () => {
     expect(postPayload({ ...values, scope: 'INTERNAL', audience: 'ALL' })).toMatchObject({ audience: 'ALL', audienceRoles: [] })
     expect(audienceError({ ...values, scope: 'INTERNAL', audience: 'ROLES' })?.field).toBe('audienceRoles')
     expect(audienceError({ ...values, audience: 'ROLES' })).toBeNull()
+  })
+
+  it('switches to an internal post with the audience and options the API will store', () => {
+    const user = (role: Me['roles'][number]['role']) => ({ roles: [{ role: 'MEMBER', departmentId: 'khac' }, { role, departmentId: role === 'BOARD' ? null : 'ban-a' }] }) as unknown as Me
+    const internal = { ...values, pinned: true, ...scopePatch('INTERNAL', user('DEPARTMENT_MANAGER')) }
+    expect(internal).toMatchObject({ audience: 'DEPARTMENT', audienceDepartmentId: 'ban-a', pinned: false, toFeed: false })
+    expect(audienceError(internal)).toBeNull()
+    expect(scopePatch('INTERNAL', user('BOARD'))).toMatchObject({ audience: 'ALL', audienceDepartmentId: null })
+    expect(postChanges({ ...internal, ...scopePatch('PUBLIC', user('BOARD')) }, values)).toEqual([])
   })
 
   it('counts the days left to restore an archived post', () => {
