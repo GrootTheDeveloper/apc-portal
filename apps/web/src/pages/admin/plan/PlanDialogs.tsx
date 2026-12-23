@@ -90,6 +90,8 @@ export function ProgramDialog({ mode, year, program, onClose, onDone, onReload }
   // Người đã rời CLB vẫn phải hiện đúng tên khi mở lại việc cũ.
   const owner = program?.owner
   const missingOwner = owner && !people.some(({ id }) => id === owner.id) ? owner : null
+  // Dự án đã cất cũng vậy: ô chọn không có dòng này thì lưu là mất phần gắn.
+  const missingProject = program?.project && !projects.some(({ id }) => id === program.project!.id) ? program.project : null
 
   return (
     <AdminModal narrow title={full ? TITLES[mode] : `${TITLES[mode]}: ${program?.title}`} onClose={onClose}>
@@ -168,6 +170,7 @@ export function ProgramDialog({ mode, year, program, onClose, onDone, onReload }
                     ))}
                   </optgroup>
                   <optgroup label="Dự án">
+                    {missingProject && <option value={link}>{missingProject.title}</option>}
                     {projects.map((project) => (
                       <option key={project.id} value={`project:${project.id}`}>
                         {project.title}
