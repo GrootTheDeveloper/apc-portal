@@ -1,11 +1,12 @@
 import { randomUUID } from 'node:crypto'
-import { afterAll, beforeAll, describe, expect, it } from 'vitest'
+import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest'
 
 import { buildApp } from '../../app.js'
 import { loadConfig } from '../../config.js'
 import { db } from '../../db/client.js'
 import type { AuthUser } from '../auth/rbac.js'
 import { AUDIT_ACTIONS } from '../audit/service.js'
+import { listAdminDepartments } from './service.js'
 
 const config = loadConfig({ NODE_ENV: 'test' })
 const ORIGIN = 'http://localhost:5173'
@@ -427,6 +428,18 @@ describe('T4 - Trưởng ban (/admin/organization/departments)', () => {
       await db.clubYear.delete({ where: { startYear: year } })
     }
     expect((await get('board', '/admin/organization/departments?year=abc')).statusCode).toBe(422)
+  })
+
+  it('qua 01/09 mà chưa sang năm: năm đang chạy vẫn hiện người đang có, không thành trang năm cũ trống', async () => {
+    const { startYear: year } = await db.clubYear.findFirstOrThrow({ where: { status: 'RUNNING' } })
+    vi.useFakeTimers({ now: new Date(`${year + 1}-09-15T00:00:00Z`), toFake: ['Date'] })
+    try {
+      const data = await listAdminDepartments({ year })
+      expect(data).toMatchObject({ year, current: year })
+      expect(data.departments.map((item) => item.id)).toContain(deptActive1)
+    } finally {
+      vi.useRealTimers()
+    }
   })
 
   it('Đổi thứ tự ban thì /about hiện đúng thứ tự mới', async () => {

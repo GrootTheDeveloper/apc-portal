@@ -3,7 +3,6 @@ import { z } from 'zod'
 
 import { db } from '../../db/client.js'
 import type { Prisma } from '../../db/generated/client.js'
-import { schoolYearOf } from '../../lib/clubYear.js'
 import { conflict, notFound } from '../../lib/errors.js'
 import { slugify } from '../../lib/ids.js'
 import { endOfVnDay } from '../../lib/vnTime.js'
@@ -11,6 +10,7 @@ import { activeRoleWhere } from '../accounts/privileged.js'
 import { AUDIT_ACTIONS, AuditCategory, AuditResult, audit } from '../audit/service.js'
 import { listHomeProjects, projectOrder } from '../content/service.js'
 import { eventListSelect, hideOnlineUrl } from '../events/service.js'
+import { currentYear } from '../years/clubYears.js'
 
 const httpUrl = z
   .string()
@@ -331,10 +331,10 @@ const departmentsQuery = z.object({ year: z.coerce.number().int().min(2000).max(
 
 /**
  * GET /admin/organization/departments (chỉ BOARD)
- * Năm học này lấy theo người và vai đang có; năm cũ lấy theo danh sách đã lưu của năm đó, chỉ để xem lại.
+ * Năm đang chạy lấy theo người và vai đang có; năm cũ lấy theo danh sách lưu lại lúc sang năm, chỉ để xem lại.
  */
 export async function listAdminDepartments(rawQuery: unknown) {
-  const current = schoolYearOf(new Date())
+  const current = await currentYear()
   const year = departmentsQuery.parse(rawQuery).year ?? current
   const departments = await db.department.findMany({
     orderBy: [{ order: 'asc' }, { name: 'asc' }],
