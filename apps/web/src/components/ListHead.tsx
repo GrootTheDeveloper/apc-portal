@@ -22,7 +22,7 @@ export function ListHead({ tabs, extra, action, more, children }: ListHeadProps)
       <div className="list-head-row">
         {/* Điện thoại: nội dung hai bên xếp chung một dòng chảy, không giành chỗ của nhau. */}
         <div className="min-w-0 max-w-full flex-1 max-sm:contents">{tabs}</div>
-        {extra && <div className="flex items-center gap-2">{extra}</div>}
+        {extra && <div className="flex flex-wrap items-center gap-2">{extra}</div>}
         {action && <StickyAction>{action}</StickyAction>}
         {more}
       </div>

@@ -18,7 +18,7 @@ import { type AccountRow, accountState, lastSeen, matchesAccount, roleTitle, sor
 import { AccountAction, type AccountActionKey, StateBadge } from '../shared'
 
 /** Lấy một lần tối đa chừng này rồi tìm, lọc, xếp ngay trên máy: gõ là ra, và email đang tìm không nằm trên URL gọi API. */
-const LIMIT = 100
+const LIMIT = 1000
 const FIRST_ROWS = 10
 
 const GROUPS = [

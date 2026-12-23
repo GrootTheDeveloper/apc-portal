@@ -23,7 +23,7 @@ export function PortalDocumentsListPage() {
   const [params, setParams] = useSearchParams()
   const q = params.get('q') ?? ''
   const chip = params.get('muc') ?? ''
-  const { data, loading, error, reload } = useApi<Page<DocumentItem>>('/portal/documents?pageSize=100')
+  const { data, loading, error, reload } = useApi<Page<DocumentItem>>('/portal/documents?pageSize=1000')
 
   function update(changes: Record<string, string>, replace = false) {
     const next = new URLSearchParams(params)
