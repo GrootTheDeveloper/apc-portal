@@ -560,6 +560,7 @@ describe('Thu nhỏ ảnh', () => {
   it('ảnh đại diện cũ được thêm bản 160, các bản khác giữ nguyên; làm một lần là xong', async () => {
     const testApp = await createTestApp()
     const media = await fakeMedia(200, { ...threeSizes, variants: [160, 480, 960, 1600].map((width) => ({ width, height: width, data: Buffer.from(`moi-${width}`).toString('base64') })) })
+    const oldMedia = await fakeMedia(200, threeSizes)
     const scanner = createScanner(testApp.config)
     const context = { storage: testApp.storage, scanner, mediaUrl: media.url }
     const storageKey = `files/cu-${randomUUID()}`
@@ -569,6 +570,8 @@ describe('Thu nhỏ ảnh', () => {
     })
     await testApp.storage.put(storageKey, Buffer.from('chinh'), 'image/webp')
     try {
+      // Dịch vụ ảnh bản cũ chưa có cỡ 160: chưa làm gì, lượt sau vẫn thử lại ảnh này.
+      expect(await addTinyAvatars({ ...context, mediaUrl: oldMedia.url }, silentLog, { batchSize: 1 })).toEqual({ added: 0 })
       await addTinyAvatars(context, silentLog, { batchSize: 1 })
       expect(await db.storedFile.findUniqueOrThrow({ where: { id } })).toMatchObject({ storageKey, smallWidths: [160, 480, 960] })
       expect(String(testApp.objects.get(`${storageKey}-160`))).toBe('moi-160')
@@ -580,6 +583,7 @@ describe('Thu nhỏ ảnh', () => {
       await db.storedFile.delete({ where: { id } })
       await testApp.app.close()
       await media.close()
+      await oldMedia.close()
     }
   })
 

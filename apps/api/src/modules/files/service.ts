@@ -310,7 +310,8 @@ export async function addTinyAvatars(context: FilesContext, log: FastifyBaseLogg
     try {
       const { small } = await shrinkImage(context.mediaUrl, await readAll(await context.storage.get(file.storageKey)))
       const tiny = small.find((item) => item.width === TINY)
-      if (!tiny) throw new Error('Dịch vụ ảnh chưa trả bản 160')
+      // Dịch vụ còn là bản cũ, chưa dựng cỡ này: chờ lượt sau, không đánh dấu ảnh hỏng.
+      if (!tiny) break
       await context.storage.put(smallKey(file.storageKey, TINY), tiny.content, 'image/webp')
       // Ảnh vừa được đổi ở nơi khác thì khóa kho đã khác, bỏ qua.
       const { count } = await db.storedFile.updateMany({ where: { id: file.id, storageKey: file.storageKey }, data: { smallWidths: [TINY, ...file.smallWidths] } })
