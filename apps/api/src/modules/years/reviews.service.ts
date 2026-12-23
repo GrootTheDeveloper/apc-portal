@@ -20,12 +20,15 @@ import { praiseSuggestion, workSummary } from './workSummary.js'
 const personSelect = { id: true, fullName: true, avatarUrl: true, memberStatus: true, joinedAt: true } satisfies Prisma.UserSelect
 const departmentSelect = { select: { id: true, name: true } } satisfies Prisma.User$departmentArgs
 
-/** Người để đánh giá: năm đang chạy là thành viên hiện tại, năm đã qua là danh sách ghi lại của năm đó. */
-async function loadPeople(client: Client, user: AuthUser, year: number, current: number, userId?: string) {
+/**
+ * Người để đánh giá: năm đang chạy là thành viên hiện tại, trừ bạn vào CLB sau lúc kỳ đó kết thúc (`until`); năm đã qua là
+ * danh sách ghi lại của năm đó.
+ */
+async function loadPeople(client: Client, user: AuthUser, year: number, current: number, { userId, until }: { userId?: string; until?: Date | undefined } = {}) {
   const scope = departmentScope(user)
   if (year === current) {
     const rows = await client.user.findMany({
-      where: { ...scope, ...(userId && { id: userId }), memberStatus: { in: ['ACTIVE', 'PAUSED'] }, status: { not: 'INACTIVE' } },
+      where: { ...scope, ...(userId && { id: userId }), ...(until && { OR: [{ joinedAt: null }, { joinedAt: { lt: until } }] }), memberStatus: { in: ['ACTIVE', 'PAUSED'] }, status: { not: 'INACTIVE' } },
       select: { ...personSelect, department: departmentSelect },
     })
     return rows.map(({ memberStatus, ...person }) => ({ ...person, paused: memberStatus === 'PAUSED' }))
@@ -99,7 +102,7 @@ export async function listReviews(request: FastifyRequest) {
   if (term === 0) throw notFound('Tụi mình chỉ đánh giá theo từng học kỳ, bạn chọn một học kỳ nhé.')
   assertTermOpen(term, semesters)
   const [people, reviews, row, periods] = await Promise.all([
-    loadPeople(db, user, year, current),
+    loadPeople(db, user, year, current, { until: termRange(year, term, semesters)?.to }),
     db.memberReview.findMany({ where: { year, term, ...(hasRole(user, 'BOARD') ? {} : { user: departmentScope(user) }) }, select: { userId: true, level: true, praise: true, praised: true, updatedAt: true, certificate: certificateSelect } }),
     db.clubYear.findUnique({ where: { startYear: year }, select: { lockedAt: true, reports: { where: { term }, select: { reviewsFinalizedAt: true } } } }),
     listPeriods(current),
@@ -161,7 +164,7 @@ export async function setReview(request: FastifyRequest) {
   const { updatedAt, ...input } = reviewSchema.parse(request.body)
   const current = await currentYear()
   // Kiểm phạm vi trước khi khóa năm: người ngoài ban và người không có đều là 404.
-  const [person] = await loadPeople(db, user, year, current, userId)
+  const [person] = await loadPeople(db, user, year, current, { userId })
   if (!person) throw notFound('Tụi mình không tìm thấy bạn này.')
   if (person.paused) throw conflict('Bạn này đang tạm nghỉ nên để kỳ sau đánh giá nhé.')
   return db.$transaction(async (tx) => {
@@ -199,7 +202,8 @@ export async function fillReviews(request: FastifyRequest) {
   const year = yearParam(request.params)
   const term = termParam(request.params)
   const { departmentId } = fillSchema.parse(request.body ?? {})
-  const people = await loadPeople(db, user, year, await currentYear())
+  const { current, semesters } = await readPeriod(db, request.params)
+  const people = await loadPeople(db, user, year, current, { until: termRange(year, term, semesters)?.to })
   const chosen = people.filter((person) => !person.paused && (!departmentId || person.department?.id === departmentId))
   // Không có ai để đánh giá thì dừng: `lockYear` tạo dòng năm học, mà quản lý ban không được mở năm mới.
   if (chosen.length === 0) return { count: 0 }

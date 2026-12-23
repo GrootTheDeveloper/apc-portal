@@ -347,6 +347,18 @@ describe('đánh giá học kỳ', () => {
     expect(response.statusCode).toBe(409)
   })
 
+  it('bạn vào CLB sau khi kỳ đó kết thúc thì không nằm trong danh sách, cũng không bị đặt Đều đặn', async () => {
+    const { startYear } = await db.clubYear.findFirstOrThrow({ where: { status: 'RUNNING' } })
+    await db.user.update({ where: { id: users.member.id }, data: { joinedAt: new Date(`${startYear + 1}-10-03T00:00:00Z`) } })
+    const { items } = await list('manager', 1, startYear)
+    expect(items.map((item) => item.id)).toContain(users.paused.id)
+    expect(items.map((item) => item.id)).not.toContain(users.member.id)
+    expect((await call('manager', 'POST', `${reviews(1, startYear)}/fill`, {})).statusCode).toBe(200)
+    expect((await db.memberReview.findMany({ where: { year: startYear, user: { departmentId: departments[0]! } }, select: { userId: true } })).map(({ userId }) => userId)).not.toContain(users.member.id)
+    await db.memberReview.deleteMany({ where: { reviewerId: users.manager.id, year: startYear } })
+    await db.user.update({ where: { id: users.member.id }, data: { joinedAt: null } })
+  })
+
   it('năm đã chốt và học kỳ chưa mở thì không chọn được', async () => {
     expect(await list('board', 1, LOCKED)).toMatchObject({ canEdit: false, canFinalize: false })
     expect((await call('board', 'PUT', `${reviews(1, LOCKED)}/${users.member.id}`, { level: 'LOW', updatedAt: null })).statusCode).toBe(409)
