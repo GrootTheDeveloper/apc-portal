@@ -30,10 +30,10 @@ const latestCohort = (now: Date) => schoolYearOf(now) - YEAR_BEFORE_FIRST_COHORT
 /** Mới nhất đứng trước: "Khóa 5", "Khóa 4"… */
 export const cohortOptions = (now = new Date()) => Array.from({ length: latestCohort(now) }, (_, index) => `Khóa ${latestCohort(now) - index}`)
 
-/** "20260156" → "Khóa 5". Không đúng dạng năm vào học cùng bốn số thì để trống cho bạn ấy tự chọn. */
+/** "2601700156" hoặc "20260156" → "Khóa 5". Không đúng hai dạng này thì để trống cho bạn ấy tự chọn. */
 export function cohortFromStudentId(studentId: string, now = new Date()): string {
-  const year = Number(/^(20\d{2})\d{4}$/.exec(studentId.trim())?.[1])
-  const cohort = year - YEAR_BEFORE_FIRST_COHORT
+  const [, short, long] = /^(?:(\d{2})\d{8}|20(\d{2})\d{4})$/.exec(studentId.trim()) ?? []
+  const cohort = 2000 + Number(short ?? long) - YEAR_BEFORE_FIRST_COHORT
   return cohort >= 1 && cohort <= latestCohort(now) ? `Khóa ${cohort}` : ''
 }
 
