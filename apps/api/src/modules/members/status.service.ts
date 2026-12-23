@@ -13,6 +13,7 @@ import { fieldError } from '../auth/password-policy.js'
 import { recordConsent, revokeConsent } from '../consent/service.js'
 import { applyWebLevel, lockUser, webConsents } from '../privacy/consents.service.js'
 import { shiftYears } from '../retention/service.js'
+import { currentYear } from '../years/clubYears.js'
 import { handOver, type HandoverActor } from './handover.js'
 
 // Tạm nghỉ, nghỉ thêm, đi lại, ra trường, rời CLB, xóa tư cách. Mỗi lần đổi là một dòng `member_status_changes`; ngày còn ở
@@ -119,7 +120,8 @@ async function saveAlumnus(tx: Tx, userId: string, pastRole: string | null, keep
   const data = {
     cohort: user.cohort,
     major: user.major,
-    graduatedYear: schoolYearOf(effectiveAt) + 1,
+    // Từ tháng 9 tới lúc sang năm, CLB vẫn đang khép năm cũ nên tính là ra trường cuối năm đó.
+    graduatedYear: Math.min(schoolYearOf(effectiveAt), await currentYear(tx, now)) + 1,
     pastRole: user.contact?.pastRole ?? pastRole,
     ...(keepContact === 'NOT_ASKED' ? {} : { doNotContactAt: keepContact === 'NO' ? now : null }),
   }
