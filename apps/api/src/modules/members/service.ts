@@ -7,6 +7,7 @@ import { schoolYearOf, schoolYearRange } from '../../lib/clubYear.js'
 import { conflict, forbidden, notFound } from '../../lib/errors.js'
 import { pageArgs, toPage, wholeListQuery } from '../../lib/pagination.js'
 import { idsWith } from '../../lib/searchText.js'
+import { startOfVnDay, vnDay } from '../../lib/vnTime.js'
 import { AUDIT_ACTIONS, audit, AuditCategory, AuditResult, type AuditRequestLike } from '../audit/service.js'
 import { activeRoleWhere } from '../accounts/privileged.js'
 import { SEAT_LABEL } from '../accounts/roles.js'
@@ -45,6 +46,12 @@ export const updateMemberSchema = z
     major: memberFields.major,
     phoneNumber: memberFields.phoneNumber,
     email: memberFields.email.optional(),
+    /** ngày vào CLB, dạng "2025-10-09"; bạn nhập từ danh sách cũ thì chưa có */
+    joinedAt: z.iso
+      .date('Bạn chọn ngày giúp tụi mình nhé.')
+      .refine((day) => day >= '2000-01-01' && day <= vnDay(new Date()), 'Ngày này chưa tới hoặc xa quá, bạn xem lại giúp nhé.')
+      .transform(startOfVnDay)
+      .nullish(),
     /** người kèm bạn mới */
     mentorId: z.string().trim().min(1).nullish(),
     departmentId: z.string().trim().nullable().optional(),
@@ -343,6 +350,7 @@ export async function updateMember(
         faculty: true,
         major: true,
         phoneNumber: true,
+        joinedAt: true,
         mentorId: true,
         departmentId: true,
         memberStatus: true,
@@ -436,7 +444,7 @@ export async function updateMember(
 
     // 5. Audit thông tin hồ sơ: chỉ ghi tên ô đã đổi, không chép giá trị
     const { departmentId: _departmentId, ...profile } = fields
-    const changedFields = (Object.keys(profile) as (keyof typeof profile)[]).filter((key) => profile[key] !== undefined && profile[key] !== user[key])
+    const changedFields = (Object.keys(profile) as (keyof typeof profile)[]).filter((key) => profile[key] !== undefined && profile[key]?.valueOf() !== user[key]?.valueOf())
     if (changedFields.length > 0) {
       await audit(
         actor,

@@ -10,11 +10,12 @@ import { useFormErrors } from '../../../hooks/useFormErrors'
 import { useUnsaved } from '../../../hooks/useUnsaved'
 import { api, type Page } from '../../../lib/api'
 import { departmentLabel, shortName } from '../../portal/feed/text'
+import { vnDate } from '../accounts/accountTypes'
 import { phoneText } from '../../portal/members/types'
 import { DepartmentPills } from './DepartmentPills'
 import type { MemberDetail, MemberListItem } from './members.types'
 
-type Values = Record<'fullName' | 'studentId' | 'faculty' | 'major' | 'className' | 'cohort' | 'phoneNumber' | 'email' | 'mentorId' | 'departmentId', string>
+type Values = Record<'fullName' | 'studentId' | 'faculty' | 'major' | 'className' | 'cohort' | 'phoneNumber' | 'email' | 'joinedAt' | 'mentorId' | 'departmentId', string>
 
 const TEXT_FIELDS = [
   { name: 'fullName', label: 'Họ và tên', type: 'text' },
@@ -25,6 +26,7 @@ const TEXT_FIELDS = [
   { name: 'cohort', label: 'Khóa', type: 'text' },
   { name: 'phoneNumber', label: 'Số Zalo', type: 'tel' },
   { name: 'email', label: 'Email', type: 'email' },
+  { name: 'joinedAt', label: 'Ngày vào CLB', type: 'date' },
 ] as const
 
 type Props = {
@@ -46,6 +48,7 @@ export function MemberEditForm({ detail: { profile, organization }, departments,
     cohort: profile.cohort ?? '',
     phoneNumber: phoneText(profile.phoneNumber ?? ''),
     email: profile.email ?? '',
+    joinedAt: profile.joinedAt ? vnDate(profile.joinedAt) : '',
     mentorId: profile.mentor?.id ?? '',
     departmentId: organization.department?.id ?? '',
   })
@@ -67,8 +70,8 @@ export function MemberEditForm({ detail: { profile, organization }, departments,
     event.preventDefault()
     if (pending) return
     if (changed.length === 0) return errors.reject({ form: ['Bạn chưa đổi thông tin nào.'] })
-    // Hai ô chọn để trống là bỏ chọn; ô chữ thì gửi chuỗi trống để API báo nếu ô đó bắt buộc.
-    const changes = Object.fromEntries(changed.map((field) => [field, field === 'mentorId' || field === 'departmentId' ? values[field] || null : values[field].trim()]))
+    // Ô chọn và ô ngày để trống là bỏ; ô chữ thì gửi chuỗi trống để API báo nếu ô đó bắt buộc.
+    const changes = Object.fromEntries(changed.map((field) => [field, values[field].trim() || (['mentorId', 'departmentId', 'joinedAt'].includes(field) ? null : '')]))
     setPending(true)
     try {
       await api(`/admin/members/${profile.id}`, { method: 'PATCH', body: { ...changes, reason, updatedAt: profile.updatedAt } })

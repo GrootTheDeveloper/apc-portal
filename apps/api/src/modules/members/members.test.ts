@@ -7,6 +7,7 @@ import { loadConfig } from '../../config.js'
 import { db } from '../../db/client.js'
 import { schoolYearOf, schoolYearRange } from '../../lib/clubYear.js'
 import { hashPassword } from '../../lib/password.js'
+import { vnDay } from '../../lib/vnTime.js'
 import { SESSION_COOKIE } from '../auth/session.js'
 import { passTwoFactor } from '../../../test/twoFactor.js'
 import { memberTimeline } from './timeline.js'
@@ -403,6 +404,21 @@ describe('T5: Quản lý thành viên (FLOW-13, RP-08, QĐ-3, QĐ-8)', () => {
       expect(log.metadata).toEqual({ changedFields: ['fullName', 'className', 'cohort', 'faculty', 'phoneNumber', 'mentorId'] })
       const detail = await call('GET', `/admin/members/${target.id}`, tokens.board)
       expect(detail.json().profile).toMatchObject({ className: 'SE22B', mentor: { id: memberAUser.id } })
+    })
+
+    it('bạn nhập từ danh sách chưa có ngày vào CLB: Ban Chủ nhiệm bổ sung thì bạn ấy lấy được giấy xác nhận', async () => {
+      const paper = () => call('POST', '/portal/certificates', tokens.memberA, { kind: 'TENURE' })
+      expect((await paper()).statusCode).toBe(409)
+      const tomorrow = vnDay(new Date(Date.now() + 86_400_000))
+      expect((await patch(memberAUser.id, tokens.board, { joinedAt: tomorrow, reason: 'Gõ nhầm ngày' })).json().issues[0].path).toEqual(['joinedAt'])
+      expect((await patch(memberAUser.id, tokens.board, { joinedAt: '2025-10-09', reason: 'Theo danh sách cũ' })).statusCode).toBe(200)
+      expect(await db.user.findUnique({ where: { id: memberAUser.id } })).toMatchObject({ joinedAt: new Date('2025-10-09T00:00:00+07:00') })
+      expect((await paper()).statusCode).toBe(200)
+      // Lưu lại đúng ngày đó thì không tính là đã đổi.
+      expect((await patch(memberAUser.id, tokens.board, { joinedAt: '2025-10-09', reason: 'Bấm lưu lần nữa' })).statusCode).toBe(200)
+      expect(await db.auditLog.count({ where: { targetId: memberAUser.id, action: 'member.update_managed_data', metadata: { path: ['changedFields'], array_contains: ['joinedAt'] } } })).toBe(1)
+      await db.certificate.deleteMany({ where: { userId: memberAUser.id } })
+      await db.user.update({ where: { id: memberAUser.id }, data: { joinedAt: null } })
     })
 
     it('số Zalo sai, tự kèm chính mình hoặc người kèm đã rời thì báo đúng ô (422)', async () => {
