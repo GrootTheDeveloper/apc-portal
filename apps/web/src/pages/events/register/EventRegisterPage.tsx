@@ -53,7 +53,15 @@ export function EventRegisterPage() {
   const [failed, setFailed] = useState(false)
   const screen = useRef<HTMLDivElement>(null)
 
-  const refresh = () => void (seat && api<RegistrationLookupResult>('/public/lookup', { body: seat.credentials }).then((ticket) => setSeat({ ...seat, ticket }), () => undefined))
+  const refresh = () =>
+    void (
+      seat &&
+      api<RegistrationLookupResult>('/public/lookup', { body: seat.credentials }).then(
+        // Đã sang trang khác thì thôi, kẻo kéo ngược về đây.
+        (ticket) => window.location.pathname === pathname && setSeat({ ...seat, ticket }),
+        () => undefined,
+      )
+    )
 
   const shown = seat && `${seat.credentials.code} ${seat.ticket.status}`
   useEffect(() => {
@@ -154,7 +162,8 @@ function GuestForm({ event, onDone, onConflict }: GuestFormProps) {
   const [consent, setConsent] = useState(false)
   const [keepContact, setKeepContact] = useState(false)
   const [pending, setPending] = useState(false)
-  useUnsaved(!pending && (Object.values(values).some(Boolean) || Object.keys(answers).length > 0))
+  // Đang gửi vẫn hỏi, vì chưa thấy vé thì chưa biết đã giữ được chỗ hay chưa.
+  useUnsaved(Object.values(values).some(Boolean) || Object.keys(answers).length > 0)
 
   const said = guestConsent(kind, event.questions.length > 0)
 

@@ -138,7 +138,7 @@ function ContestForm({ event, onDone, onConflict }: Pick<Props, 'event' | 'onDon
   const [publicName, setPublicName] = useState(false)
   const [consent, setConsent] = useState(false)
   const [pending, setPending] = useState(false)
-  useUnsaved(!pending && Object.values(values).some(Boolean))
+  useUnsaved(Object.values(values).some(Boolean))
 
   async function submit(submitted: FormEvent) {
     submitted.preventDefault()

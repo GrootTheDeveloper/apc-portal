@@ -82,7 +82,8 @@ test('đơn ứng tuyển: chưa chọn ban thì ô ban đọc được lỗi; m
   await page.route('**/api/public/recruitment-rounds/dot-thu/applications', (route) =>
     route.fulfill({ status: 422, json: { error: 'validation', message: 'Có phần chưa đúng, bạn xem lại giúp tụi mình nhé.', issues: [{ path: ['studentId'], message: 'MSSV này chưa đúng.' }] } }),
   )
-  await page.goto('/recruitment/dot-thu/apply')
+  await page.goto('/recruitment/dot-thu')
+  await page.locator('main a[href="/recruitment/dot-thu/apply"]').first().click()
   await page.getByLabel('Họ và tên').fill('Nguyễn Văn Thử')
   await page.getByLabel('Email sinh viên UMT').fill('thu.2401010999@st.umt.edu.vn')
   await page.getByLabel('Mã số sinh viên').fill('2401010999')
@@ -100,6 +101,15 @@ test('đơn ứng tuyển: chưa chọn ban thì ô ban đọc được lỗi; m
   await page.getByRole('button', { name: 'Gửi đơn' }).click()
   await expect(page.getByLabel('Mã số sinh viên')).toBeFocused()
   await expect(page.getByLabel('Mã số sinh viên')).toHaveAccessibleDescription(/MSSV này chưa đúng/)
+
+  // Đang gửi mà lỡ bấm Lùi thì vẫn được hỏi, vì lần gửi có thể hỏng.
+  await page.route('**/api/public/recruitment-rounds/dot-thu/applications', () => {})
+  await page.getByLabel('Mã số sinh viên').fill('2401010998')
+  await page.getByRole('button', { name: 'Tiếp tục' }).click()
+  await page.getByRole('button', { name: 'Gửi đơn' }).click()
+  await page.evaluate(() => history.back())
+  await page.getByRole('alertdialog', { name: 'Bạn chưa lưu phần này' }).getByRole('button', { name: 'Viết tiếp' }).click()
+  await expect(page).toHaveURL(/\/dot-thu\/apply$/)
 })
 
 test('đợt vừa được gia hạn: quay lại trang nộp đơn thì thấy biểu mẫu, không kẹt ở màn đã đóng', async ({ page }) => {

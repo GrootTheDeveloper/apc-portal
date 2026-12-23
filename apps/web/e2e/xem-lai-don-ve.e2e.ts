@@ -82,6 +82,22 @@ test('trọn luồng khách: từ danh sách tới vé, hủy ở Xem lại đơ
 
   const second = await take()
   expect(second).not.toBe(first)
+  // Rời trang vé khi còn đang hỏi lại vé: không bị kéo ngược về.
+  let release = () => {}
+  const held = new Promise<void>((resolve) => (release = resolve))
+  await page.route('**/api/public/lookup', async (route) => {
+    await held
+    await route.fallback()
+  })
+  await page.reload()
+  await page.getByRole('contentinfo').getByRole('link', { name: 'Gương mặt APC' }).click()
+  await expect(page).toHaveURL(/\/people$/)
+  const answered = page.waitForResponse('**/api/public/lookup')
+  release()
+  await answered
+  await page.waitForTimeout(300)
+  await expect(page).toHaveURL(/\/people$/)
+  await page.unroute('**/api/public/lookup')
   await page.goto('/lookup')
   await look(page, first, email)
   await expect(main.getByRole('alert')).toContainText('chưa tìm thấy đơn hay vé nào khớp')

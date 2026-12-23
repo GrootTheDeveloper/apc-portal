@@ -52,7 +52,8 @@ export function ApplyForm({ round, invite, deadInvite }: ApplyFormProps) {
   const errors = useFormErrors({ applicantEmail: email?.message })
 
   const dirty = JSON.stringify(values) !== JSON.stringify(start)
-  useUnsaved(dirty && !sending)
+  // Đang gửi vẫn hỏi: rời trang lúc này mà lần gửi hỏng thì mất cả đơn. Gửi xong ở nguyên đường dẫn nên không bị hỏi.
+  useUnsaved(dirty)
   useEffect(() => {
     if (dirty) saveDraft(round.slug, draft)
   }, [round.slug, dirty, draft])
