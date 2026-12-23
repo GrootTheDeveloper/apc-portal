@@ -1525,6 +1525,8 @@ export async function updateEvent(request: FastifyRequest, id: string, rawBody: 
     const shift = startAt.getTime() - event.startAt.getTime()
     const retimed = shift !== 0 || endAt.getTime() !== event.endAt.getTime()
     if (retimed) moveDeadlines(event, patch, startAt, endAt)
+    const later = daysLater(event.startAt, startAt)
+    if (later > 0) await tx.$executeRaw`UPDATE department_tasks SET "dueAt" = "dueAt" + make_interval(days => ${later}::int) WHERE "eventId" = ${id} AND "doneAt" IS NULL AND "archivedAt" IS NULL`
 
     // Kiểm chéo thời gian trên dữ liệu đã gộp; sai thì ZodError tự thành 422. Schema giờ nhận chuỗi
     // ISO 8601 (không còn coerce.date), nên đưa Date của bản ghi và của patch (sau transform) về chuỗi ISO.
@@ -1611,10 +1613,14 @@ export async function updateEvent(request: FastifyRequest, id: string, rawBody: 
 
 type Deadlines = Record<'arriveAt' | 'registrationOpensAt' | 'registrationClosesAt' | 'qualifierStartAt' | 'qualifierEndAt', Date | null>
 
+const DAY_MS = 86_400_000
+/** Buổi dời lui mấy ngày, theo ngày ở Việt Nam. Hạn nhận và việc chuẩn bị dời theo chừng đó; dời sớm lên thì đứng yên. */
+const daysLater = (from: Date, to: Date) => Math.max(0, Date.parse(vnDay(to)) - Date.parse(vnDay(from))) / DAY_MS
+
 /** Các mốc đi theo giờ bắt đầu mới khi người sửa không tự đặt. Hạn nhận dời theo số ngày, giữ nguyên giờ trong ngày. */
 function moveDeadlines(event: Deadlines & { startAt: Date; postponedAt: Date | null }, patch: { [K in keyof Deadlines]?: Date | null | undefined }, startAt: Date, endAt: Date) {
   const same = (left: Date | null, right: Date | null) => left?.getTime() === right?.getTime()
-  const later = Math.max(0, Date.parse(vnDay(startAt)) - Date.parse(vnDay(event.startAt)))
+  const later = daysLater(event.startAt, startAt) * DAY_MS
   if (patch.arriveAt === undefined && event.arriveAt) patch.arriveAt = new Date(event.arriveAt.getTime() + startAt.getTime() - event.startAt.getTime())
 
   // Dời chung kết không kéo sơ loại theo, trừ khi cả cuộc thi đang hoãn mà sơ loại chưa xong.

@@ -100,6 +100,7 @@ export async function getPrep(request: FastifyRequest, id: string) {
       partner: true,
       clubRole: true,
       budget: true,
+      postponedAt: true,
       checkInOpenedAt: true,
       attendanceFinalizedAt: true,
       tasks: {
@@ -144,8 +145,8 @@ export async function getPrep(request: FastifyRequest, id: string) {
   const editable = isEditableStatus(event.status)
   const tasks = event.tasks.map(({ assignee, auto, ...task }) => {
     const doneAt = auto ? autoDoneAt[auto] : task.doneAt
-    // Buổi đã hủy hay lưu trữ thì không còn việc nào trễ để nhắc.
-    const late = editable && !doneAt && task.dueAt !== null && task.dueAt < now
+    // Buổi đã hủy hay lưu trữ thì không còn việc nào trễ để nhắc; đang hoãn thì chờ ngày mới.
+    const late = editable && !event.postponedAt && !doneAt && task.dueAt !== null && task.dueAt < now
     // Số Zalo chỉ để nhắc việc trễ, và chỉ của người trong ban mình quản lý hoặc người đã cho xem.
     const phone = late && assignee && (assignee.showZalo || canAccessDepartment(user, assignee.departmentId)) ? assignee.phoneNumber : null
     return { ...task, auto, doneAt, late, assignee: assignee && { id: assignee.id, fullName: assignee.fullName, avatarUrl: assignee.avatarUrl, phone } }
