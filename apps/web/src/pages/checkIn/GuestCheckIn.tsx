@@ -71,6 +71,12 @@ export function GuestCheckIn() {
     }
   }
 
+  function forgetCode() {
+    keepCode(null)
+    setBlocked(null)
+    setCode(null)
+  }
+
   const error = blocked ?? (code ? lookup.error : undefined)
   const enteringCode = !code || isCodeError(error)
   const guide: FormGuide | undefined = enteringCode || (!error && lookup.data && !asking) ? {
@@ -93,10 +99,7 @@ export function GuestCheckIn() {
           pending={lookup.loading}
           submitLabel="Tiếp tục"
           note={loginLine}
-          onEdit={() => {
-            keepCode(null)
-            setCode(null)
-          }}
+          onEdit={forgetCode}
           onSubmit={(value) => {
             // Bấm lại đúng mã đang báo lỗi (vừa hết giờ chờ chẳng hạn) thì hỏi lại máy chủ.
             if (value === code) return lookup.reload()
@@ -105,7 +108,7 @@ export function GuestCheckIn() {
           }}
         />
       )
-    if (error) return error.status === 409 ? <Blocked error={error} member={false} /> : <Offline onRetry={lookup.reload} />
+    if (error) return error.status === 409 ? <Blocked error={error} member={false} onOther={forgetCode} /> : <Offline onRetry={lookup.reload} />
     if (!lookup.data)
       return (
         <AsyncState loading empty={false}>

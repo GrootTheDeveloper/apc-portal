@@ -85,12 +85,16 @@ test('thành viên quét mã, bấm một lần là có mặt, quét lại thì 
   await member.goto(`/check-in/${code}`)
   await expect(member.getByRole('heading', { name: /đã có mặt từ \d{2}:\d{2}$/ })).toBeVisible()
   await expect(member).toHaveURL(/\/check-in$/)
+  await expect(member.getByText(`ở buổi ${title}`)).toBeVisible()
+  await member.getByRole('button', { name: 'Nhập mã khác' }).click()
+  await expect(member.getByLabel('Mã 6 số')).toHaveValue('')
+  await member.goto(`/check-in#${code}`)
 })
 
 test('gõ tay 6 số ở /vao: sai thì báo ngay dưới ô, sửa xong gửi được', async () => {
   const { id } = await createEvent(-1)
   const code = await openCode(id)
-  await member.evaluate(() => sessionStorage.clear())
+  // Tab còn nhớ mã của buổi trước (test trên): gõ /vao vẫn ra ô nhập mã.
   await member.goto('/vao')
   await expect(member).toHaveURL(/\/check-in$/)
   const digits = member.getByLabel('Mã 6 số')

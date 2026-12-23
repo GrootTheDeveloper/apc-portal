@@ -15,7 +15,7 @@ import { formatTime } from '../../lib/format'
 import { authLinkClass } from '../auth/authClass'
 import { shortName } from '../portal/feed/text'
 import { isCodeError, keepCode, keepEvent, keptCode, lookupBody, type MemberLookup, type MemberResult, milestone, placeLine, toApiError } from './checkIn'
-import { Blocked, BlueScreen, CodeEntry, Message, Offline, Stage, StepTitle } from './screens'
+import { Blocked, BlueScreen, CodeEntry, Message, Offline, OtherCode, Stage, StepTitle } from './screens'
 import { quietClass } from './styles'
 
 const SEATS = { held: 'Đã giữ chỗ', none: 'Chưa giữ chỗ', free: 'Buổi này không cần giữ chỗ' }
@@ -37,7 +37,9 @@ export function MemberCheckIn({ user }: { user: Me }) {
   const [pending, setPending] = useState(false)
   const options = useMemo(() => ({ body: lookupBody(code) }), [code])
   const lookup = useApi<MemberLookup>(code ? '/portal/check-in/lookup' : null, options)
-  const foundId = lookup.data?.event.id
+  // Bỏ mã rồi thì buổi vừa tra không còn liên quan tới mã sắp gõ.
+  const found = code ? lookup.data : undefined
+  const foundId = found?.event.id
   useEffect(() => {
     if (code && foundId) keepEvent(code, foundId)
   }, [code, foundId])
@@ -51,8 +53,7 @@ export function MemberCheckIn({ user }: { user: Me }) {
     if (pending) return
     setPending(true)
     try {
-      const eventId = lookup.data?.event.id
-      const result = await api<MemberResult>('/portal/check-in', { body: { code: value, ...(eventId ? { eventId } : {}) } })
+      const result = await api<MemberResult>('/portal/check-in', { body: { code: value, ...(foundId ? { eventId: foundId } : {}) } })
       keepCode(value)
       setDone(result)
     } catch (caught) {
@@ -60,6 +61,13 @@ export function MemberCheckIn({ user }: { user: Me }) {
     } finally {
       setPending(false)
     }
+  }
+
+  function forgetCode() {
+    setDone(null)
+    setFailure(null)
+    keepCode(null)
+    setCode(null)
   }
 
   /** Dùng chung máy: đăng xuất, giữ mã lại cho bạn tiếp theo. */
@@ -72,8 +80,9 @@ export function MemberCheckIn({ user }: { user: Me }) {
   }
 
   if (done?.first) return <Present count={done.presentCount} />
-  const presentSince = done?.checkedInAt ?? (lookup.data?.present ? lookup.data.checkedInAt : null)
-  if (done || lookup.data?.present) return <AlreadyPresent name={shortName(user.fullName)} since={presentSince} onLeave={() => void leave()} />
+  const presentSince = done?.checkedInAt ?? (found?.present ? found.checkedInAt : null)
+  if (done || found?.present)
+    return <AlreadyPresent name={shortName(user.fullName)} since={presentSince} title={(done ?? found)?.event.title} onLeave={() => void leave()} onOther={forgetCode} />
 
   const error = failure?.error ?? (code ? lookup.error : undefined)
   if (!code || isCodeError(error))
@@ -86,11 +95,7 @@ export function MemberCheckIn({ user }: { user: Me }) {
           pending={pending}
           submitLabel="Mình có mặt"
           note={!error && 'Vì bạn đã đăng nhập sẵn, bấm nút là tụi mình ghi nhận ngay.'}
-          onEdit={() => {
-            setFailure(null)
-            keepCode(null)
-            setCode(null)
-          }}
+          onEdit={forgetCode}
           onSubmit={(value) => void send(value)}
         />
       </Stage>
@@ -99,7 +104,7 @@ export function MemberCheckIn({ user }: { user: Me }) {
     return (
       <Stage>
         {error.status === 409 ? (
-          <Blocked error={error} member />
+          <Blocked error={error} member onOther={forgetCode} />
         ) : (
           <>
             <BackToEvents />
@@ -108,7 +113,7 @@ export function MemberCheckIn({ user }: { user: Me }) {
         )}
       </Stage>
     )
-  if (!lookup.data)
+  if (!found)
     return (
       <Stage>
         <BackToEvents />
@@ -118,7 +123,7 @@ export function MemberCheckIn({ user }: { user: Me }) {
       </Stage>
     )
 
-  const { event, seat } = lookup.data
+  const { event, seat } = found
   return (
     <Stage>
       <BackToEvents />
@@ -184,13 +189,14 @@ function Present({ count }: { count: number }) {
   )
 }
 
-function AlreadyPresent({ name, since, onLeave }: { name: string; since: string | null; onLeave: () => void }) {
+function AlreadyPresent({ name, since, title, onLeave, onOther }: { name: string; since: string | null; title: string | undefined; onLeave: () => void; onOther: () => void }) {
   return (
     <Stage>
-      <Message mascot="nang_ve" title={`${name} đã có mặt${since ? ` từ ${formatTime(since)}` : ''}`} text="Bạn cứ vào chỗ ngồi, không cần quét mã thêm lần nữa đâu.">
+      <Message mascot="nang_ve" title={`${name} đã có mặt${since ? ` từ ${formatTime(since)}` : ''}`} text={`Tụi mình đã ghi nhận bạn ở buổi ${title}. Bạn cứ vào chỗ ngồi, không cần quét mã thêm lần nữa đâu.`}>
         <Link to="/portal/feed" className={buttonClass('primary', 'w-full')}>
           Về Bảng tin
         </Link>
+        <OtherCode onClick={onOther} />
         <button type="button" onClick={onLeave} className={quietClass}>
           Mình không phải {name}
         </button>
