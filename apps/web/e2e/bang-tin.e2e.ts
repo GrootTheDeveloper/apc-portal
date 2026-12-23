@@ -52,6 +52,7 @@ test.describe('Bảng tin (docs/09-feed.md)', () => {
     await boardCard.getByLabel(/^Trả lời (?!bình luận)/).fill('Trả lời thử');
     await boardCard.getByLabel(/^Trả lời (?!bình luận)/).press('Enter');
     await expect(boardCard.getByText('Trả lời thử')).toBeVisible();
+    await expect(boardCard.getByRole('button', { name: /^Trả lời bình luận của/ }).first()).toBeFocused();
 
     await boardCard.getByRole('button', { name: /^Ẩn bình luận của/ }).first().click();
     await boardPage.getByRole('button', { name: 'Ẩn bình luận', exact: true }).click();

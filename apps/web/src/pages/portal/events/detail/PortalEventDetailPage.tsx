@@ -104,6 +104,7 @@ function EventView({ event, view, now, refreshing, reload }: ViewProps) {
   const meetingUrl = safeHttpUrl(event.onlineUrl)
 
   async function register() {
+    if (pending || refreshing) return
     setPending(true)
     setProblem('')
     try {
@@ -133,7 +134,8 @@ function EventView({ event, view, now, refreshing, reload }: ViewProps) {
 
   const mains: Record<NonNullable<SessionView['main']>, ReactNode> = {
     register: (
-      <Button type="button" className={MAIN} disabled={pending || refreshing} onClick={register}>
+      // aria-disabled: khóa hẳn lúc chờ là mất tiêu điểm, xong việc bàn phím bị đẩy ra khỏi trang.
+      <Button type="button" className={MAIN} aria-disabled={pending || refreshing} onClick={register}>
         <Icon name="confirmation_number" />
         {pending ? 'Đang giữ chỗ…' : 'Giữ chỗ'}
       </Button>

@@ -138,6 +138,8 @@ export function PostCard({ post, onChanged, expanded = false }: { post: FeedPost
   const [draft, setDraft] = useState('')
   const [replyTo, setReplyTo] = useState<FeedComment | null>(null)
   const [replyDraft, setReplyDraft] = useState('')
+  /** nút Trả lời vừa bấm, để ô trả lời đóng thì tiêu điểm quay về */
+  const replyButton = useRef<HTMLButtonElement>(null)
   const [error, setError] = useState('')
   const [action, setAction] = useState<Action | null>(null)
   const [editing, setEditing] = useState(false)
@@ -202,6 +204,12 @@ export function PostCard({ post, onChanged, expanded = false }: { post: FeedPost
     // oxlint-disable-next-line react-hooks/exhaustive-deps -- chỉ chạy khi mở bài khác hoặc bấm lại link của bài
   }, [expanded, post.id, post.hidden, visit])
 
+  function closeReply() {
+    setReplyTo(null)
+    setReplyDraft('')
+    replyButton.current?.focus()
+  }
+
   async function send(event: FormEvent, text: string, parentId?: string) {
     event.preventDefault()
     if (busy || text.trim() === '') return
@@ -210,10 +218,8 @@ export function PostCard({ post, onChanged, expanded = false }: { post: FeedPost
       const created = await api<FeedComment>(`/portal/feed/${post.id}/comments`, { method: 'POST', body: { body: text, ...(parentId ? { parentId } : {}) } })
       setComments((all) => [...all, created])
       setCommentCount((count) => count + 1)
-      if (parentId) {
-        setReplyTo(null)
-        setReplyDraft('')
-      } else setDraft('')
+      if (parentId) closeReply()
+      else setDraft('')
     })
     setBusy(false)
   }
@@ -352,7 +358,8 @@ export function PostCard({ post, onChanged, expanded = false }: { post: FeedPost
               type="button"
               className={`${smallButton} text-apc-blue`}
               aria-label={`Trả lời bình luận của ${comment.author.name}`}
-              onClick={() => {
+              onClick={(event) => {
+                replyButton.current = event.currentTarget
                 setReplyTo(comment)
                 setReplyDraft('')
               }}
@@ -379,7 +386,7 @@ export function PostCard({ post, onChanged, expanded = false }: { post: FeedPost
                     busy={busy}
                     onChange={setReplyDraft}
                     onSubmit={(event) => void send(event, replyDraft, replyTo.id)}
-                    onCancel={() => setReplyTo(null)}
+                    onCancel={closeReply}
                   />
                 </li>
               )}

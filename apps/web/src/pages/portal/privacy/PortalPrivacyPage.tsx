@@ -124,6 +124,7 @@ function WebSettings({ card, consents: initial, onReportPhoto }: { card: MyCard;
   const level = webLevel(web)
   const projects = consents.targets.filter((target) => target.project !== null)
 
+  // Lần bấm trong lúc đang lưu thì bỏ qua; không khóa hẳn công tắc và ô chọn, vì khóa là mất tiêu điểm bàn phím.
   async function save(body: object, optimistic: () => void) {
     if (pending) return
     const before = { web, consents }
@@ -161,7 +162,7 @@ function WebSettings({ card, consents: initial, onReportPhoto }: { card: MyCard;
         </SwitchRow>
         {web.name && (
           <div className="pb-4">
-            <LevelChoice value={level} onChange={setLevel} disabled={pending} className="sm:grid-cols-2" />
+            <LevelChoice value={level} onChange={setLevel} className="sm:grid-cols-2" />
             {level === null && <p className="mt-2 text-[15px] text-muted">Hiện web chỉ có tên của bạn, chưa có ảnh. Bạn chọn một mức ở trên nếu muốn đổi nhé.</p>}
           </div>
         )}
@@ -248,7 +249,7 @@ function SwitchRow({ title, checked, disabled, onChange, small = false, children
           {children}
         </p>
       </div>
-      <button type="button" role="switch" aria-checked={checked} aria-labelledby={id} aria-describedby={`${id}-note`} disabled={disabled} onClick={() => onChange(!checked)} className="-mr-1 grid min-w-[66px] shrink-0 justify-items-center gap-[3px] rounded-lg p-1 disabled:cursor-default">
+      <button type="button" role="switch" aria-checked={checked} aria-labelledby={id} aria-describedby={`${id}-note`} aria-disabled={disabled} onClick={() => onChange(!checked)} className="-mr-1 grid min-w-[66px] shrink-0 justify-items-center gap-[3px] rounded-lg p-1 aria-disabled:cursor-default">
         <span aria-hidden className={`block h-[33px] w-[57px] rounded-full p-1 transition-colors ${checked ? 'bg-apc-blue' : 'bg-[#8093AD]'}`}>
           <span className={`block h-[25px] w-[25px] rounded-full bg-paper transition-[translate] ${checked ? 'translate-x-6' : ''}`} />
         </span>

@@ -58,8 +58,8 @@ export function PortalLayout() {
                     key={tab.to}
                     to={tab.to}
                     aria-current={active ? 'page' : undefined}
-                    className={`inline-flex min-h-11 items-center whitespace-nowrap rounded-lg px-3.5 text-[16px] font-bold transition-colors focus-visible:outline-offset-[-3px] ${
-                      active ? 'bg-apc-blue text-paper' : 'text-apc-blue hover:bg-soft'
+                    className={`inline-flex min-h-11 items-center whitespace-nowrap rounded-lg px-3.5 text-[16px] font-bold transition-colors ${
+                      active ? 'bg-apc-blue text-paper focus-visible:outline-offset-[-6px] focus-visible:outline-paper' : 'text-apc-blue hover:bg-soft focus-visible:outline-offset-[-3px]'
                     }`}
                   >
                     {tab.label}

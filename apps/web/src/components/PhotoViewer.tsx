@@ -21,7 +21,7 @@ export function PhotoViewer({ photos, start, alt, onClose }: Props) {
       aria-label="Ảnh minh chứng"
       className="m-auto h-fit max-h-[92dvh] w-fit max-w-[92vw] overflow-hidden rounded-xl bg-paper p-0 text-ink backdrop:bg-ink/70"
       onClose={onClose}
-      onClick={(event) => event.target === ref.current && onClose()}
+      onClick={(event) => event.target === ref.current && ref.current.close()}
       onKeyDown={(event) => {
         if (many && event.key === 'ArrowLeft') go(-1)
         if (many && event.key === 'ArrowRight') go(1)
@@ -41,7 +41,7 @@ export function PhotoViewer({ photos, start, alt, onClose }: Props) {
             </button>
           </>
         )}
-        <button type="button" aria-label="Đóng" className={`${BUTTON} ml-auto`} onClick={onClose}>
+        <button type="button" aria-label="Đóng" className={`${BUTTON} ml-auto`} onClick={() => ref.current?.close()}>
           <Icon name="close" />
         </button>
       </div>

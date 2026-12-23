@@ -26,17 +26,12 @@ export function Pagination({ currentPage, totalPages, onPageChange }: Pagination
       <button type="button" disabled={currentPage <= 1} onClick={go(currentPage - 1)} className={IDLE} aria-label="Trang trước">
         ←
       </button>
-      {pages.map((page) =>
-        page === currentPage ? (
-          <span key={page} aria-current="page" className={`${KEY} translate-y-1 bg-ink text-paper`}>
-            {page}
-          </span>
-        ) : (
-          <button key={page} type="button" onClick={go(page)} className={IDLE}>
-            {page}
-          </button>
-        ),
-      )}
+      {/* Trang đang xem vẫn là nút, để phím vừa bấm không mất tiêu điểm. */}
+      {pages.map((page) => (
+        <button key={page} type="button" aria-current={page === currentPage ? 'page' : undefined} onClick={go(page)} className={page === currentPage ? `${KEY} translate-y-1 bg-ink text-paper` : IDLE}>
+          {page}
+        </button>
+      ))}
       <button
         type="button"
         disabled={currentPage >= totalPages}

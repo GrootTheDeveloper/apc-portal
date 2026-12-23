@@ -163,7 +163,7 @@ function Contest({ contest }: { contest: PublicContest | null }) {
               ))}
             </div>
             <p className="mt-3">
-              Bạn còn thắc mắc? <FanpageLink url={fanpage} className="inline-flex min-h-8 items-center font-extrabold text-apc-blue underline underline-offset-2" />
+              Bạn còn thắc mắc? <FanpageLink url={fanpage} className="inline-flex min-h-11 items-center font-extrabold text-apc-blue underline underline-offset-2" />
             </p>
           </div>
           {contest?.previous && <Previous contest={contest.previous} />}
@@ -186,7 +186,7 @@ function Contest({ contest }: { contest: PublicContest | null }) {
 }
 
 const Eyebrow = ({ children }: { children: ReactNode }) => (
-  <p className="font-code text-[15px] font-bold text-apc-gold-soft">
+  <p className="font-code text-[15px] font-bold text-apc-gold-pale">
     <span aria-hidden className="opacity-60">
       {'// '}
     </span>

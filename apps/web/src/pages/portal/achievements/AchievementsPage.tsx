@@ -69,6 +69,7 @@ function Lists({ data, refreshing, reload, onAdd, onEdit }: ListsProps) {
   const approved = data.items.filter((item) => item.status === 'APPROVED')
 
   async function save(next: Picks) {
+    if (busy) return
     setSaving(true)
     setError('')
     try {
@@ -117,7 +118,8 @@ function Lists({ data, refreshing, reload, onAdd, onEdit }: ListsProps) {
                 type="button"
                 aria-pressed={pinned}
                 aria-label={`${pinned ? 'Đang ghim' : 'Ghim'} ${item.title}`}
-                disabled={busy || (!pinned && (!shown || picks.pins.length >= MAX_PINS))}
+                aria-disabled={busy}
+                disabled={!pinned && (!shown || picks.pins.length >= MAX_PINS)}
                 onClick={() => save(togglePin(picks, item.key))}
                 className={`inline-flex min-h-11 items-center gap-1.5 rounded-full px-4 text-[15px] font-extrabold disabled:opacity-60 ${pinned ? 'bg-ink text-paper' : 'bg-paper text-ink disabled:text-muted'}`}
               >
