@@ -246,7 +246,7 @@ function TaskRow({ task, startAt, editable, onToggle, onEdit, onRemind }: TaskRo
       </div>
       <div className="flex items-center gap-x-3 max-sm:w-full max-sm:flex-wrap max-sm:gap-y-1.5 max-sm:pb-2 max-sm:pl-[50px] sm:min-h-11">
         {task.late && editable && task.assignee && task.assignee.id !== user?.id && (
-          <Button type="button" variant="outline" className="max-sm:order-last" onClick={onRemind}>
+          <Button type="button" variant="outline" title="Nhắc việc" className="max-sm:order-last" onClick={onRemind}>
             <Icon name="chat" className="text-[20px]" />
             <span className="lg:max-xl:sr-only">Nhắc việc</span>
           </Button>

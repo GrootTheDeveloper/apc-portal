@@ -38,7 +38,12 @@ export function AdminRecruitmentPage() {
   const list = applications.data
   // Mật khẩu tạm chỉ hiện một lần: đổi tab, đổi đợt vẫn còn, chưa chép, chưa nhắn mà rời trang thì hỏi lại.
   const [accounts, setAccounts] = useState<NewAccounts>({})
-  useUnsaved(Object.values(accounts).some(({ sent }) => !sent))
+  useUnsaved(Object.values(accounts).some(({ sent }) => !sent), undefined, {
+    title: 'Còn mật khẩu tạm chưa nhắn',
+    text: 'Mật khẩu tạm chỉ hiện ở tab Báo kết quả. Bạn rời trang Tuyển thì cần cấp lại mật khẩu cho người chưa được nhắn.',
+    leave: 'Đi tiếp',
+    stay: 'Quay lại nhắn',
+  })
   const error = rounds.error ?? applications.error
 
   function reload() {

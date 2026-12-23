@@ -17,7 +17,7 @@ import { projectImage, STAGES } from '../../../lib/project'
 import { CONTEST_TYPE } from '../../events/types'
 
 const PAGE_SIZE = 13
-const LEAD = 'relative z-[2] mx-auto -mt-[62px] max-w-[calc(1520px-64px)] overflow-hidden rounded-[20px] bg-apc-blue text-paper md:-mt-[106px] md:grid md:min-h-[384px] md:grid-cols-[1.22fr_1fr]'
+const LEAD = 'relative z-[2] mx-auto -mt-[62px] max-w-container-max overflow-hidden rounded-[20px] bg-apc-blue text-paper md:-mt-[106px] md:grid md:min-h-[384px] md:grid-cols-[1.22fr_1fr]'
 
 /** Dự án đứng đầu danh sách: thẻ lớn đè lên mép dưới của mảng xanh than. */
 function LeadProject({ item }: { item: ProjectItem }) {

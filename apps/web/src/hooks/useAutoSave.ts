@@ -1,6 +1,6 @@
 import { useContext, useEffect, useRef, useState } from 'react'
 
-import { ApiError, isOffline } from '../lib/api'
+import { ApiError } from '../lib/api'
 import { UnsavedContext, useUnsavedCheck } from './useUnsaved'
 
 export type AutoSave = {
@@ -15,6 +15,9 @@ export type AutoSave = {
   /** nhận `value` làm bản đã lưu, vd khi trang đổi ô nhập theo bản của người khác */
   accept: (value: unknown) => void
 }
+
+/** Rớt mạng, quá hạn hoặc máy chủ đang thay bản mới: chưa biết đã lưu chưa, thử lại được. */
+const noAnswer = (error: unknown) => error instanceof ApiError && ['network', 'timeout'].includes(error.code)
 
 /**
  * Tự lưu nháp của trang soạn: ngừng sửa 1 giây thì lưu, mỗi lúc chỉ một lần gửi, đang gửi mà sửa tiếp thì lưu thêm lần nữa.
@@ -51,7 +54,7 @@ export function useAutoSave<T>(value: T, save: (value: T) => Promise<unknown>, r
         try {
           await current.save(current.value)
         } catch (caught) {
-          if (caught instanceof ApiError && ['network', 'timeout'].includes(caught.code)) unsure.current = current
+          if (noAnswer(caught)) unsure.current = current
           // Bản cũ bị từ chối thì thôi, còn bản đang hiện trên màn.
           else if (again) continue
           throw caught
@@ -101,9 +104,9 @@ export function useAutoSave<T>(value: T, save: (value: T) => Promise<unknown>, r
     () => (ready && !stale ? flush : undefined),
   )
 
-  const offline = isOffline(error ?? undefined)
+  const waiting = ready && noAnswer(error)
   useEffect(() => {
-    if (!offline) return
+    if (!waiting) return
     const again = () => void flushRef.current().catch(() => {})
     window.addEventListener('online', again)
     // Sóng yếu thì máy vẫn tưởng còn mạng nên không có sự kiện `online`: cứ 10 giây tự thử lại.
@@ -112,7 +115,7 @@ export function useAutoSave<T>(value: T, save: (value: T) => Promise<unknown>, r
       window.removeEventListener('online', again)
       clearInterval(timer)
     }
-  }, [offline])
+  }, [waiting])
 
   return { savedAt: saved.at, saving, dirty, error, flush, accept }
 }

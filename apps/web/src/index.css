@@ -51,10 +51,20 @@ body { min-width: 320px; min-height: 100vh; margin: 0; overflow-wrap: break-word
 /* ô nhập một dòng ở trang khách cao tối thiểu 48px; ô nhiều dòng tự đặt chiều cao riêng */
 :where(.field) { min-height: 48px; }
 
-:where(a, button, input, select, textarea, [tabindex]):focus-visible {
-  outline: 3px solid var(--blue);
+:where(a, button, input, select, textarea, summary, [tabindex]):focus-visible {
+  outline: 3px solid var(--ring, var(--blue));
   outline-offset: 3px;
   border-radius: 10px;
+}
+/* Vòng nằm ngoài mép nên lấy màu theo nền của khối chứa nó: xanh trên đỏ, xanh, vàng thì không thấy. */
+:where(.bg-apc-red, .bg-apc-blue, .bg-ink) > * { --ring: var(--gold-soft); }
+:where(.bg-apc-gold) > * { --ring: var(--ink); }
+:where(.bg-paper, .bg-soft, .bg-apc-blue-pale, .bg-apc-gold-pale, .bg-apc-red-pale, .sticky-action) > * { --ring: var(--blue); }
+/* Đi bằng bàn phím: chừa chỗ cho thanh đầu trang và thanh dưới, để chỗ đang đứng không nằm khuất phía sau. */
+html:has(:focus-visible) { scroll-padding: 92px 0 16px; }
+@media (max-width: 1023px) {
+  html:has(:focus-visible) { scroll-padding-bottom: calc(84px + env(safe-area-inset-bottom)); }
+  html:has(:focus-visible):has(.portal-area .sticky-action) { scroll-padding-bottom: calc(150px + env(safe-area-inset-bottom)); }
 }
 
 /* ---------- khung trang công khai: menu ẩn khi cuộn xuống, hiện lại khi cuộn lên hoặc khi có tiêu điểm bên trong ---------- */
