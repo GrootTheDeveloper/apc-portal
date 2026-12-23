@@ -16,6 +16,11 @@ it('dán thừa dấu cách hay dấu chấm cuối câu thì bỏ phần thừa
   for (const text of [` ${PASSWORD}`, `${PASSWORD} `, `${PASSWORD}.`]) expect(readMessage(text)).toEqual({ password: PASSWORD, email: undefined })
 })
 
+it('CLB sửa mẫu tin, viết sát dấu hai chấm hay để trong ngoặc kép, vẫn tách được', () => {
+  const found = { password: PASSWORD, email: 'han.le@st.umt.edu.vn' }
+  for (const text of [`Email:han.le@st.umt.edu.vn Mật khẩu:${PASSWORD}`, `Đăng nhập bằng "han.le@st.umt.edu.vn", mật khẩu "${PASSWORD}" nhé`]) expect(readMessage(text)).toEqual(found)
+})
+
 it('mật khẩu tự đặt thì giữ nguyên', () => {
-  for (const text of [PASSWORD, `${PASSWORD}-Blue7`, 'con mèo thích ngủ trưa', ' có dấu cách ', '']) expect(readMessage(text)).toBeNull()
+  for (const text of [PASSWORD, `${PASSWORD}-Blue7`, `${PASSWORD}-Blue7 x`, 'con mèo thích ngủ trưa', ' có dấu cách ', '']) expect(readMessage(text)).toBeNull()
 })
