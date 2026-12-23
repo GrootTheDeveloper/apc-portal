@@ -186,6 +186,43 @@ for (const [who, start] of [['member.a', '/portal/feed'], ['manager.a', '/admin/
   })
 }
 
+test('hết phiên lúc đang viết: trang ở yên, đăng nhập lại ở thẻ khác rồi lưu tiếp được', async ({ page, context }) => {
+  await loginAsUser(page, 'member.a')
+  await page.waitForURL(/\/portal/)
+  await page.goto('/portal/profile/edit')
+  const about = page.getByLabel('Một câu về bạn')
+  const text = `Viết dở ${Date.now()}`
+  await about.fill(text)
+  await context.clearCookies()
+  await page.getByRole('button', { name: 'Lưu', exact: true }).first().click()
+  const dialog = page.getByRole('alertdialog', { name: 'Bạn cần đăng nhập lại' })
+  await expect(dialog).toBeVisible()
+  await page.keyboard.press('Escape')
+  await expect(dialog).toBeVisible()
+  await dialog.getByRole('button', { name: 'Mình đăng nhập rồi' }).click()
+  await expect(dialog.getByRole('status')).toContainText('chưa thấy bạn đăng nhập')
+
+  const [tab] = await Promise.all([context.waitForEvent('page'), dialog.getByRole('link', { name: /^Đăng nhập lại/ }).click()])
+  await expect(tab).toHaveURL(/\/login$/)
+  await loginAsUser(tab, 'member.a')
+  await tab.waitForURL(/\/portal/)
+  await tab.close()
+  await dialog.getByRole('button', { name: 'Mình đăng nhập rồi' }).click()
+  await expect(dialog).toHaveCount(0)
+  await expect(about).toHaveValue(text)
+  await page.getByRole('button', { name: 'Lưu', exact: true }).first().click()
+  await expect.poll(async () => (await (await page.request.get('/api/portal/me/profile')).json()).tagline).toBe(text)
+})
+
+test('hết phiên mà không viết gì dở thì sang trang đăng nhập, xong về đúng chỗ', async ({ page, context }) => {
+  await loginAsUser(page, 'member.a')
+  await page.waitForURL(/\/portal/)
+  await page.goto('/portal/events')
+  await context.clearCookies()
+  await page.locator('a[href="/portal/feed"]:visible').first().click()
+  await expect(page).toHaveURL(/\/login\?returnTo=%2Fportal%2Ffeed$/)
+})
+
 test('đăng xuất: còn phần chưa lưu thì hỏi trước, máy chủ lỗi thì ở lại và báo', async ({ page }) => {
   await loginAsAdmin(page, 'board')
   // Trang có nút Lưu, không tự lưu.

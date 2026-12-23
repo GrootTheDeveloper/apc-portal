@@ -80,9 +80,10 @@ export function AccountDetailPage() {
         {board && !self && (
           <ActionRow
             title="Cấp lại mật khẩu"
-            note="Web sẽ tạo một mật khẩu tạm mới để bạn nhắn Zalo cho bạn ấy"
+            note={state === 'locked' ? 'Bạn mở khóa tài khoản trước, rồi cấp lại mật khẩu nhé' : 'Web sẽ tạo một mật khẩu tạm mới để bạn nhắn Zalo cho bạn ấy'}
             label="Cấp lại"
             icon="lock_reset"
+            disabled={state === 'locked'}
             variant={state === 'waiting' ? 'primary' : 'outline'}
             onClick={ask('reset-password')}
           />
@@ -136,6 +137,7 @@ export function AccountDetailPage() {
             </div>
 
             {data.id === user?.id && <p className="admin-note">Đây là tài khoản của bạn. Việc khóa hay cấp lại mật khẩu cần một bạn khác làm giúp.</p>}
+            {!board && data.status === 'LOCKED' && <p className="admin-note">Tài khoản này đang bị khóa. Chỉ Ban Chủ nhiệm mở khóa được.</p>}
             {board && data.status === 'LOCKED' && (
               <section className="mb-3 rounded-[14px] border border-[#d5dde8] p-4">
                 <h2 className="font-extrabold">Lý do khóa</h2>

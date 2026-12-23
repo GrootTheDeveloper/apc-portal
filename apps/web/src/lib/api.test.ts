@@ -19,7 +19,7 @@ it('stops waiting when the server never answers, and warns that a write may have
     return new Response('{}')
   })
   await expect(api('/public/news')).rejects.toMatchObject({ status: 0, code: 'timeout', message: expect.stringContaining('thử lại') })
-  await expect(api('/portal/feed', { body: {} })).rejects.toMatchObject({ code: 'timeout', message: expect.stringContaining('chưa chắc') })
+  await expect(api('/admin/members/1', { method: 'PATCH', body: {} })).rejects.toMatchObject({ code: 'timeout', message: expect.stringContaining('chưa chắc') })
   await expect(api('/portal/files', { body: new FormData() })).rejects.toMatchObject({ code: 'timeout' })
   // Tra cứu là POST nhưng không ghi gì; đơn có khóa chống trùng thì cứ gửi lại, không bảo tải lại trang.
   await expect(api('/public/lookup', { body: {} })).rejects.toMatchObject({ message: expect.not.stringContaining('chưa chắc') })
@@ -28,6 +28,33 @@ it('stops waiting when the server never answers, and warns that a write may have
   })
   expect(waited).toEqual([30_000, 30_000, 300_000, 30_000, 30_000])
   vi.restoreAllMocks()
+  vi.unstubAllGlobals()
+})
+
+it('rớt mạng rồi bấm lại đúng nội dung đó thì gửi cùng khóa; có câu trả lời hoặc đổi nội dung thì khóa mới', async () => {
+  const keys: (string | null)[] = []
+  let reply: 'lost' | 'updating' | 'ok' | 'refused' = 'lost'
+  vi.stubGlobal('fetch', async (_url: string, init: RequestInit) => {
+    keys.push(new Headers(init.headers).get('idempotency-key'))
+    if (reply === 'lost') throw new TypeError('Failed to fetch')
+    return reply === 'updating' ? new Response('<html>', { status: 502 }) : Response.json({ id: 1 }, { status: reply === 'ok' ? 201 : 409 })
+  })
+  const send = async (next: typeof reply, amount = 1) => {
+    reply = next
+    await api('/admin/ledger', { body: { amount } }).catch(() => undefined)
+    return keys.at(-1)
+  }
+  const first = await send('lost')
+  expect(first).toMatch(/^[\w-]{36}$/)
+  expect(await send('lost', 2)).not.toBe(first)
+  expect(await send('updating')).toBe(first)
+  expect(await send('refused')).toBe(first)
+  const next = await send('ok')
+  expect(next).not.toBe(first)
+  expect(await send('ok')).not.toBe(next)
+  // Tìm kiếm, sửa và phần công khai không cần khóa.
+  for (const [path, method] of [['/admin/events/1/registrations/search', 'POST'], ['/admin/members/1', 'PATCH'], ['/public/lookup', 'POST']] as const) await api(path, { method, body: {} })
+  expect(keys.slice(-3)).toEqual([null, null, null])
   vi.unstubAllGlobals()
 })
 

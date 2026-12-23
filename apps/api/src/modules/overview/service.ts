@@ -221,7 +221,7 @@ export async function getToday(request: FastifyRequest) {
       load('roles', board, () => expiringRoles(now)),
       load('mail', board, () => mailAndAssets(now)),
       load('decisions', tech, () => pendingDecisions(user)),
-      load('locked', tech, () => lockedAccounts()),
+      load('locked', board || tech, () => lockedAccounts()),
     ]),
     department ? departmentPeople(user, managed, now) : null,
     department ? departmentUpcoming(managed, now) : null,
