@@ -196,7 +196,7 @@ export function YearsPage() {
             </h1>
             <p className="mt-3 max-w-[520px] text-[16.5px] leading-normal text-[#D3DEEC] max-lg:max-w-[52%] lg:mt-[18px] lg:text-[19px]">
               <span className="lg:hidden">Từ GDSC-UMT tới APC.</span>
-              <span className="max-lg:hidden">Từ GDSC-UMT đến APC. Bấm vào từng năm để xem.</span>
+              <span className="max-lg:hidden">APC tiếp nối từ GDSC-UMT. Bạn bấm vào từng năm để xem lại nhé.</span>
             </p>
           </div>
         </div>
@@ -213,8 +213,8 @@ export function YearsPage() {
         loading={years.loading}
         error={years.error}
         empty={items.length === 0}
-        emptyText="Chưa có dữ liệu các năm trước"
-        emptyNote="Bạn xem các buổi đã qua trước nhé."
+        emptyText="Tụi mình chưa cập nhật các năm trước"
+        emptyNote="Trong lúc đó, bạn xem các buổi đã qua trước nhé."
         emptyAction={<Link to="/events?tab=past" className={buttonClass('outline')}>Xem sự kiện đã qua</Link>}
         onRetry={years.reload}
       >

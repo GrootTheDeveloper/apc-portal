@@ -90,8 +90,8 @@ export function NewsListPage() {
               <span className="mt-[0.09em] inline-block rounded-[0.12em] bg-apc-red px-[0.15em] pb-[0.05em] text-paper">ở APC?</span>
             </h1>
             <p className="mt-[13px] max-w-[230px] text-[16.5px] leading-normal md:mt-[18px] md:max-w-[300px] md:text-[19px]">
-              <span className="md:hidden">Thông báo và bài viết của CLB.</span>
-              <span className="max-md:hidden">Thông báo và bài viết của CLB.</span>
+              <span className="md:hidden">Thông báo và bài viết từ tụi mình.</span>
+              <span className="max-md:hidden">Thông báo và bài viết từ tụi mình.</span>
             </p>
           </div>
         </div>
@@ -117,7 +117,7 @@ export function NewsListPage() {
               refreshing={refreshing}
               empty={!lead}
               emptyText={pinned ? 'Chưa có bài nào khác' : 'Chưa có bài viết nào'}
-              emptyNote={category ? `Bạn đang xem mục ${category}.` : 'Khi có bài mới, bài sẽ hiện ở đây.'}
+              emptyNote={category ? `Bạn đang xem mục ${category}.` : 'Khi có bài mới, tụi mình sẽ đăng ở đây.'}
               emptyAction={
                 category && (
                   <Button variant="outline" onClick={() => update({ category: '' })}>

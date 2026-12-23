@@ -44,7 +44,7 @@ export function SiteFooter({ email, fanpage }: { email: string; fanpage: string 
               văn phòng ở {place.charAt(0).toLowerCase() + place.slice(1)}
             </p>
             <p className="mt-2 font-display text-balance text-[clamp(21px,2vw,24px)] font-bold leading-tight">
-              Có ý tưởng? <span className="text-apc-gold lg:block">Nhắn tụi mình.</span>
+              Bạn có ý tưởng? <span className="text-apc-gold lg:block">Nhắn cho tụi mình.</span>
             </p>
             <a className="mt-3 inline-block max-lg:hidden border-b-[3px] border-apc-red font-display text-[21px] font-bold hover:text-apc-gold-soft" href={`mailto:${email}`}>
               {email}

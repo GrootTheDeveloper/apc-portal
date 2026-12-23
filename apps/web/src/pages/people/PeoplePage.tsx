@@ -57,7 +57,7 @@ export function PeoplePage() {
               <br />
               <span className="mt-[0.09em] inline-block whitespace-nowrap rounded-[0.12em] bg-apc-red px-[0.15em] pb-[0.05em] text-paper">CLB APC</span>
             </h1>
-            <p className="mt-3 min-h-[1.5em] text-[17px] leading-normal lg:mt-[18px] lg:text-[19px]">{data && `${data.memberCount} bạn, ${numberWord(departments.length)} ban.`}</p>
+            <p className="mt-3 min-h-[1.5em] text-[17px] leading-normal lg:mt-[18px] lg:text-[19px]">{data && `Hiện có ${data.memberCount} bạn ở ${numberWord(departments.length)} ban.`}</p>
             {chips && (
               <div role="group" aria-label="Lọc theo ban" className="-mx-4 mt-4 flex gap-2 overflow-x-auto px-4 pb-1 [scrollbar-width:none] md:mx-0 md:flex-wrap md:px-0 lg:mt-6">
                 {chips.map((chip) => (
@@ -95,7 +95,7 @@ export function PeoplePage() {
                 <img alt="Tranh 3D: ba linh vật Lửa, Nắng, Sóng nằm cạnh nhau trên một bàn phím khổng lồ giữa trời đêm" loading="lazy" src="/assets/home/photos/hackathon.jpg" width={1200} height={800} className="h-[200px] w-full object-cover object-[50%_38%] md:h-[300px] lg:h-[380px]" />
                 <figcaption className="px-4 py-3">
                   <b className="block font-display text-[22px] font-bold leading-[1.12]">Sinh hoạt hằng tuần</b>
-                  Mỗi tuần một buổi.
+                  Mỗi tuần tụi mình gặp nhau một buổi.
                 </figcaption>
               </figure>
             )}
@@ -174,7 +174,7 @@ function Departments({ departments, open }: { departments: StyledDepartment[]; /
               <MemberCard key={face.shareCode} face={face} look={department.look} seed={index * 3 + position} />
             ))}
             {department.faces.length === 0 && (
-              <p className="col-span-full rounded-[20px] bg-soft p-4 text-muted lg:col-span-2">Các bạn trong ban chưa hiện trên web.</p>
+              <p className="col-span-full rounded-[20px] bg-soft p-4 text-muted lg:col-span-2">Các bạn trong ban chưa lên web, hẹn gặp bạn ở buổi sinh hoạt.</p>
             )}
             {more && (
               <button type="button" aria-expanded={isOpen} onClick={() => toggle(department.code)} className="grid min-h-[120px] place-content-center justify-items-center gap-2 rounded-[20px] bg-apc-gold p-3 font-display text-[18px] font-bold text-ink lg:hidden">
@@ -228,7 +228,7 @@ function Alumni({ items }: { items: Alumnus[] }) {
             ))}
           </ul>
         ) : (
-          <p className="mt-4 text-[17px] text-muted">Chưa có ai. Tụi mình chỉ hiện những anh chị đã đồng ý.</p>
+          <p className="mt-4 text-[17px] text-muted">Hiện chưa có ai, vì tụi mình chỉ đăng những anh chị đã đồng ý.</p>
         )}
         <div className="mt-5 flex flex-wrap items-center justify-between gap-x-6 gap-y-2">
           <p className="flex items-center gap-2 text-muted">
