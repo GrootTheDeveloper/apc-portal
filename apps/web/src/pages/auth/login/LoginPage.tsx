@@ -17,6 +17,7 @@ import { authLinkClass, authTitleClass } from '../authClass'
 import { AuthScreen } from '../AuthScreen'
 import { Continue } from '../Continue'
 import { useAuthErrors } from '../useAuthErrors'
+import { readMessage } from './pasted'
 
 /** PAGE-AUTH-01 — FLOW-09, FLOW-10. Không tự đăng ký; quên mật khẩu thì sang trang riêng. */
 export function LoginPage() {
@@ -28,6 +29,15 @@ export function LoginPage() {
   const [username, setUsername] = useState('')
   const [password, setPassword] = useState('')
   const [submitting, setSubmitting] = useState(false)
+
+  /** Dán cả tin nhắn Zalo vào ô nào cũng được: tự điền mật khẩu tạm, và email nếu trong tin có. */
+  function edit(text: string, setField: (value: string) => void) {
+    const found = readMessage(text)
+    if (found) {
+      setPassword(found.password)
+      if (found.email) setUsername(found.email)
+    } else setField(text)
+  }
 
   // Lần hỏi phiên trước bị lỗi thì hỏi lại một lần, có khi bạn ấy vẫn còn đăng nhập.
   useEffect(() => {
@@ -65,7 +75,9 @@ export function LoginPage() {
       <Seo title="Đăng nhập" path="/login" robots="noindex, nofollow" />
       <AsyncState loading={status === 'loading'} empty={false}>
         <h1 className={`${authTitleClass} text-[34px]`}>Đăng nhập</h1>
-        <p className="mb-7 mt-1.5 text-muted">Chào bạn, đây là chỗ dành cho thành viên APC.</p>
+        <p className="mb-7 mt-1.5 text-muted">
+          Chào bạn, đây là chỗ dành cho thành viên APC. Lần đầu vào, bạn chép cả tin nhắn Zalo rồi dán vào ô mật khẩu là được.
+        </p>
 
         <form className="flex flex-col gap-[18px]" onSubmit={handleSubmit} {...errors.form} noValidate aria-busy={submitting}>
           {errors.expired}
@@ -87,7 +99,7 @@ export function LoginPage() {
               maxLength={254}
               value={username}
               onChange={(event) => {
-                setUsername(event.target.value)
+                edit(event.target.value, setUsername)
                 errors.edited('password')
               }}
               aria-invalid={!!errors.fields.username}
@@ -100,7 +112,7 @@ export function LoginPage() {
             name="password"
             autoComplete="current-password"
             value={password}
-            onChange={setPassword}
+            onChange={(value) => edit(value, setPassword)}
             errors={errors.fields.password}
             action={
               <Link to={`/forgot-password${search}`} className={`${authLinkClass} inline-flex min-h-11 items-end`}>
