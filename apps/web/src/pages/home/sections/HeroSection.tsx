@@ -69,10 +69,10 @@ export function HeroSection({ children }: { children?: ReactNode }) {
               </span>
             </span>
           </h1>
-          <p className="rise mt-7 max-w-[44ch] text-[clamp(17px,1.3vw,20px)] leading-normal lg:text-paper/90" style={delay(240)}>
+          <p className="rise mt-7 max-w-[44ch] text-[clamp(17px,1.3vw,20px)] leading-normal lg:max-xl:max-w-[36ch] lg:text-paper/90" style={delay(240)}>
             {t('hero.text')}
           </p>
-          <div className="rise mt-9 flex flex-wrap items-center gap-x-7 gap-y-4" style={delay(320)}>
+          <div className="rise mt-9 flex flex-wrap items-center gap-x-7 gap-y-4 lg:max-xl:flex-col lg:max-xl:items-start" style={delay(320)}>
             <Link className={buttonClass('primary', 'px-8 max-md:w-full')} to="/recruitment">
               Gia nhập APC →
             </Link>
