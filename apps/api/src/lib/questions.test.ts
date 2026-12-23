@@ -51,7 +51,7 @@ describe('câu trả lời', () => {
     const check = (value: unknown, allowOther: boolean) => checkAnswers([q('1', 'multiple_choice', { options, allowOther })], { 1: value }, null)
     expect(check(['a', 'other: chiều thứ Tư ', 'a'], true).clean).toEqual({ 1: ['a', 'other:chiều thứ Tư'] })
     expect(check(['a', 'other:x'], false).issues).toHaveLength(1)
-    expect(check(['other:  '], true).issues).toHaveLength(1)
+    expect(check(['other:  '], true).issues).toEqual([expect.objectContaining({ message: expect.stringContaining('chưa ghi gì') })])
   })
 
   it('đọc lại thành chữ', () => {
