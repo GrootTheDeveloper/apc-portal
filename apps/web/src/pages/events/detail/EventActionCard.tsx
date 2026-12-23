@@ -174,7 +174,7 @@ export function EventActionCard({ event, fanpage, onChanged, preview = false }: 
 
   return (
     <div className="rounded-[20px] bg-ink p-[18px] text-paper lg:p-[26px]">
-      <When event={event} off={state === 'cancelled'} />
+      <When event={event} off={state === 'cancelled' || state === 'postponed'} />
       {body()}
     </div>
   )
@@ -366,14 +366,14 @@ function Live({ event, member }: { event: EventDetail; member: boolean }) {
         <div className="max-sm:contents">
           <StickyAction>
             <Link to="/check-in" state={{ eventTitle: event.title }} className={buttonClass('gold', 'w-full')}>
-              <Icon name="qr_code_scanner" />
-              Quét mã điểm danh
+              <Icon name="dialpad" />
+              Nhập mã điểm danh
             </Link>
           </StickyAction>
         </div>
       }
     >
-      Bạn cứ đến thẳng {event.location} rồi quét mã trên màn chiếu để điểm danh.
+      Bạn cứ đến thẳng {event.location}. Để điểm danh, bạn mở camera quét mã trên màn chiếu, hoặc bấm nút dưới đây rồi nhập 6 số.
     </Panel>
   )
 }
