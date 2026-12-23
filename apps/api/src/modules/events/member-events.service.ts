@@ -6,7 +6,7 @@ import type { Prisma } from '../../db/generated/client.js'
 import { schoolYearOf } from '../../lib/clubYear.js'
 import { notFound } from '../../lib/errors.js'
 import { pageQuery } from '../../lib/pagination.js'
-import { type AuthUser, currentUser, hasRole } from '../auth/rbac.js'
+import { type AuthUser, currentUser, isTechOnly } from '../auth/rbac.js'
 import { consentedSubjects } from '../consent/service.js'
 import { portalAccessWhere } from '../documents/service.js'
 import { CONTEST_TYPE } from './certificates.js'
@@ -280,7 +280,7 @@ async function findPeople(event: { id: string; audience: string; departmentId: s
 
 /** Tài liệu gắn với sự kiện mà người xem mở được, theo đúng quyền của kho tài liệu. */
 async function findDocuments(user: AuthUser, eventId: string) {
-  if (hasRole(user, 'TECH_ADMIN')) return []
+  if (isTechOnly(user)) return []
   // Cựu thành viên không vào thư viện tài liệu.
   if (await db.user.count({ where: { id: user.id, memberStatus: 'ALUMNI' } })) return []
   const clean = { storedFile: { scanStatus: 'CLEAN' } } satisfies Prisma.DocumentVersionWhereInput

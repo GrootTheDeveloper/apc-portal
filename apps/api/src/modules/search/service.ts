@@ -6,7 +6,7 @@ import { Prisma } from '../../db/generated/client.js'
 import { schoolYearOf } from '../../lib/clubYear.js'
 import { foldVi } from '../../lib/ids.js'
 import { foldSql as fold, hasWords } from '../../lib/searchText.js'
-import { currentUser, departmentScope, hasRole } from '../auth/rbac.js'
+import { currentUser, departmentScope, hasRole, isTechOnly } from '../auth/rbac.js'
 import { currentYear, eventTurnout } from '../years/clubYears.js'
 
 // Tìm trong quản trị (PAGE-MGT-02): mỗi nhóm lọc phạm vi ngay trong truy vấn, đúng những gì người đó mở được ở khu quản trị.
@@ -252,7 +252,7 @@ export async function searchAdmin(request: FastifyRequest) {
     inYear: (column) => (year === null ? sql`TRUE` : sql`${column} = ${year}`),
   }
   // Giữ quyền kỹ thuật không đọc giấy tờ nghiệp vụ, kể cả khi còn quản lý một ban.
-  const papers = !hasRole(user, 'TECH_ADMIN')
+  const papers = !isTechOnly(user)
   const [events, programs, members, contacts, documents, eventPapers, posts, partners] = await Promise.all([
     findEvents(query),
     findPrograms(query),

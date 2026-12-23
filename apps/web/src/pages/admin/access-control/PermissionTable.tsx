@@ -52,7 +52,7 @@ export function PermissionTable({ holders, memberCount }: { holders: readonly Ro
                 <div className="flex items-end gap-3">
                   <img src="/assets/mascot/song_quen.webp" alt="" width={72} height={108} className="h-[108px] w-auto max-md:hidden" />
                   <p className="max-w-[260px] pb-1.5 text-muted">
-                    Nếu một bạn giữ nhiều vai, bạn ấy sẽ có đầy đủ quyền của tất cả các vai đó. Riêng Ban Chủ nhiệm và quyền kỹ thuật thì không giữ cùng lúc.
+                    Nếu một bạn giữ nhiều vai, bạn ấy sẽ có đầy đủ quyền của tất cả các vai đó. Việc cần hai người đồng ý thì vẫn phải có hai người.
                   </p>
                 </div>
               </td>

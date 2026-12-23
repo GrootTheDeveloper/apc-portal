@@ -374,7 +374,7 @@ Mức **Bắt buộc** là điều kiện của lần phát hành đầu (mục 
 | BR-18 | Import thành viên phải dùng transaction toàn lô: một dòng lỗi làm toàn bộ lô không được ghi vào database |
 | BR-19 | Vai trò đặc quyền chỉ có hiệu lực sau khi tài khoản hoàn tất TOTP; thu hồi vai trò phải vô hiệu hóa các phiên đặc quyền hiện có |
 | BR-20 | Thông tin cá nhân trong dự án hoặc nội dung công khai phải có bản ghi đồng ý còn hiệu lực |
-| BR-21 | Cùng một tài khoản không được đồng thời mang `BOARD` và `TECH_ADMIN` |
+| BR-21 | Một tài khoản được mang cả `BOARD` và `TECH_ADMIN`; thao tác `DUAL` vẫn cần hai người khác nhau |
 | BR-22 | Nhiệm kỳ tính từ 01/11 đến 31/10, dùng cho vai trò, Ban Chủ nhiệm và bàn giao. Năm học tính từ 01/09 đến 31/08, dùng để xếp sự kiện, bài viết, số liệu và giấy. Sự kiện gắn với kế hoạch năm thì theo năm của kế hoạch |
 | BR-23 | Bài đã lưu trữ và sự kiện đã hủy về Bản nháp, tài liệu đã lưu trữ về Đang sử dụng, trong 30 ngày. Quá hạn thì không còn nút Lấy lại, dữ liệu vẫn được giữ. Lấy lại sự kiện không tự báo cho người đã đăng ký, hộp xác nhận phải nói rõ điều này |
 

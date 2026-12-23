@@ -107,6 +107,11 @@ describe('D4 document library', () => {
     expect((await call('GET', '/admin/documents', 'tech')).statusCode).toBe(404)
     expect((await call('GET', `/admin/documents/${document.id}`, 'tech')).statusCode).toBe(404)
     expect((await call('GET', '/portal/documents', 'tech')).statusCode).toBe(404)
+    // Vừa giữ quyền kỹ thuật vừa ở Ban Chủ nhiệm thì đọc như Ban Chủ nhiệm (RP-19).
+    users.tech.roles.push({ role: 'BOARD', departmentId: null })
+    expect((await call('GET', `/admin/documents/${document.id}`, 'tech')).statusCode).toBe(200)
+    expect((await call('GET', `/portal/documents/${document.id}`, 'tech')).statusCode).toBe(200)
+    users.tech.roles.pop()
 
     expect((await call('PATCH', `/admin/documents/${document.id}`, 'managerA', {
       title: 'Tài liệu CLB', category: 'Quy trình', departmentId: null, scope: 'CLUB', allowedRoles: [],

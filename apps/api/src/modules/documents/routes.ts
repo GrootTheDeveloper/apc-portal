@@ -1,6 +1,6 @@
 import type { FastifyInstance } from 'fastify'
 
-import { currentUser, hasRole, requireAuth, requireRole } from '../auth/rbac.js'
+import { currentUser, isTechOnly, requireAuth, requireRole } from '../auth/rbac.js'
 import { notFound } from '../../lib/errors.js'
 import type { FilesContext } from '../files/service.js'
 import {
@@ -25,7 +25,7 @@ const techAdmin = requireRole('TECH_ADMIN')
 
 // TECH_ADMIN không được biết tài liệu nghiệp vụ tồn tại (docs/02 §8.5).
 async function hideDocumentContentFromTech(request: Parameters<typeof currentUser>[0]) {
-  if (hasRole(currentUser(request), 'TECH_ADMIN')) throw notFound()
+  if (isTechOnly(currentUser(request))) throw notFound()
 }
 
 export function documentsRoutes(context: FilesContext) {

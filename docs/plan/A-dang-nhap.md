@@ -11,7 +11,7 @@ Portal không cho tự đăng ký: Ban Chủ nhiệm tạo tài khoản và cấ
 | `BOARD` (Ban Chủ nhiệm) | Toàn bộ dữ liệu nghiệp vụ |
 | `TECH_ADMIN` | Vận hành kỹ thuật; không xem dữ liệu nghiệp vụ |
 
-`BOARD` và `TECH_ADMIN` là **vai trò đặc quyền**: chỉ có hiệu lực khi tài khoản đã thiết lập xác thực 2 lớp và phiên hiện tại đã nhập mã 2 lớp (BR-19, RP-13). Một tài khoản không giữ cùng lúc hai vai trò này (BR-21).
+`BOARD` và `TECH_ADMIN` là **vai trò đặc quyền**: chỉ có hiệu lực khi tài khoản đã thiết lập xác thực 2 lớp và phiên hiện tại đã nhập mã 2 lớp (BR-19, RP-13). Một tài khoản giữ được cả hai vai trò này, nhưng thao tác `DUAL` vẫn cần hai người (BR-21).
 
 Mảng này làm phần nền cho mọi API cần đăng nhập: hàm kiểm quyền, phiên đăng nhập, khung trang, kích hoạt tài khoản, quản lý tài khoản và vai trò.
 
@@ -254,7 +254,7 @@ Mảng này làm phần nền cho mọi API cần đăng nhập: hàm kiểm quy
 **Làm:**
 
 - Script `apps/api/src/scripts/bootstrap.ts`, lệnh `pnpm --filter @apc/api bootstrap`. Chỉ chạy từ console VPS trong container API; **không có endpoint HTTP**.
-- Tham số: tên đăng nhập, email, họ tên của hai người và ngày kết thúc nhiệm kỳ. Hai người phải khác nhau (khác tên đăng nhập, khác email) (BR-21).
+- Tham số: tên đăng nhập, email, họ tên của hai người và ngày kết thúc nhiệm kỳ. Hai người phải khác nhau (khác tên đăng nhập, khác email) (RP-15).
 - Script **dừng và không đổi gì** nếu database đã có dòng `user_roles` `BOARD` hoặc `TECH_ADMIN` ở trạng thái `ACTIVE`. Đây là cơ chế "không chạy lại sau khi hoàn tất" (FLOW-27: bootstrap chỉ bị vô hiệu khi hai người đã thiết lập bảo mật).
 - Đã có hai tài khoản bootstrap nhưng chưa ai `ACTIVE` (ví dụ mật khẩu tạm quá 72 giờ): script không tạo tài khoản mới, chỉ cấp lại mật khẩu tạm cho hai tài khoản đó và ghi audit.
 - Trong một transaction:

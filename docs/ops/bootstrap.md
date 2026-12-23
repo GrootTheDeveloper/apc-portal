@@ -12,7 +12,7 @@ Tạo `BOARD` đầu tiên và `TECH_ADMIN` đầu tiên trên production còn t
 
 ## Chuẩn bị
 
-1. Trưởng dự án và Ban Chủ nhiệm chọn **hai người khác nhau**: một người nhận `BOARD`, một người nhận `TECH_ADMIN` (BR-21). Báo trong nhóm riêng, không ghi vào repository.
+1. Trưởng dự án và Ban Chủ nhiệm chọn **hai người khác nhau**: một người nhận `BOARD`, một người nhận `TECH_ADMIN` (RP-15). Báo trong nhóm riêng, không ghi vào repository.
 2. Có của mỗi người: tên đăng nhập (chữ không dấu, số, `.`, `_`, `-`), email tài khoản, họ tên.
 3. Ngày kết thúc nhiệm kỳ hiện tại (`YYYY-MM-DD`). Vai trò đặc quyền hết hạn lúc 23:59:59 giờ Việt Nam ngày đó (RP-03). Thông tin APC (`site_settings`) đã có `termEndsAt` thì ngày nhập **không được muộn hơn** ngày đó (lệnh từ chối; QĐ-6 một nguồn duy nhất). Có dòng mà `termEndsAt` đang trống thì lệnh ghi luôn giá trị này (có audit `org.update_info`). Chưa có dòng đó (database hoàn toàn trống) thì lệnh **không** tạo, vì thông tin giới thiệu bắt buộc đủ nội dung (tạo rỗng làm `/public/about` lỗi 500); lệnh in nhắc để Ban Chủ nhiệm nhập ở trang Thông tin APC sau khi kích hoạt.
 4. Hai người có mặt (trực tiếp hoặc gọi riêng) để nhận mật khẩu tạm ngay. **Không gửi mật khẩu tạm qua email hay nhóm chat chung.**

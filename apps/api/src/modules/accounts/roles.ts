@@ -101,27 +101,11 @@ async function parseExpiry(tx: Tx, role: Role, expiresAt: string | null | undefi
   return expiry
 }
 
-/**
- * BR-21, RP-19: không vừa BOARD vừa TECH_ADMIN (kể cả dòng PENDING hoặc quyết định đang chờ),
- * và không gán trùng một vai trò đặc quyền đang có.
- */
-async function assertPrivilegedExclusive(tx: Tx, actor: Actor, userId: string, role: 'BOARD' | 'TECH_ADMIN', now: Date) {
-  const held = await tx.userRole.findMany({
-    where: { userId, role: { in: ['BOARD', 'TECH_ADMIN'] }, status: { in: ['PENDING', 'ACTIVE'] }, ...effectiveRoleWindow(now) },
-    select: { role: true },
-  })
-  const pendingGrant = await tx.roleDecision.findFirst({
-    where: { userId, action: 'GRANT', status: 'PENDING' },
-    select: { role: true },
-  })
-  const roles = new Set([...held.map((grant) => grant.role), ...(pendingGrant ? [pendingGrant.role] : [])])
-  const other = role === 'BOARD' ? 'TECH_ADMIN' : 'BOARD'
-  if (roles.has(other)) {
-    const message = 'Một bạn không giữ cùng lúc Ban Chủ nhiệm và quyền kỹ thuật được.'
-    await recordDenied(actor, userId, message, { rule: 'BR-21', role })
-    throw conflict(message)
-  }
-  if (roles.has(role)) throw conflict(`Bạn này đã có hoặc đang chờ nhận vai ${ROLE_LABEL[role]} rồi.`)
+/** Không giao trùng một vai trò đặc quyền đang có hoặc đang chờ. Giữ cả hai vai thì được (BR-21, RP-19). */
+async function assertNotHeld(tx: Tx, userId: string, role: 'BOARD' | 'TECH_ADMIN', now: Date) {
+  const held = await tx.userRole.count({ where: { userId, role, status: { in: ['PENDING', 'ACTIVE'] }, ...effectiveRoleWindow(now) } })
+  const waiting = await tx.roleDecision.count({ where: { userId, role, action: 'GRANT', status: 'PENDING' } })
+  if (held + waiting > 0) throw conflict(`Bạn này đã có hoặc đang chờ nhận vai ${ROLE_LABEL[role]} rồi.`)
 }
 
 /**
@@ -205,7 +189,7 @@ export async function grantRoleInTx(tx: Tx, actor: Actor, userId: string, input:
   }
 
   const expiresAt = await parseExpiry(tx, body.role, body.expiresAt, now)
-  await assertPrivilegedExclusive(tx, actor, userId, body.role, now)
+  await assertNotHeld(tx, userId, body.role, now)
 
   if (body.role === 'TECH_ADMIN') {
     if (body.replaceRoleId) throw fieldError('replaceRoleId', 'Quyền kỹ thuật cần giao cho người mới trước, rồi mới gỡ người cũ.')
@@ -256,7 +240,7 @@ async function loadRoleRow(tx: Tx, userId: string, roleId: string) {
 }
 
 /**
- * Vai đã quá hạn thì phải giao lại, không kéo dài: từ lúc đó người này, hoặc ghế này, có thể đã nhận vai khác (RP-19). Riêng
+ * Vai đã quá hạn thì phải giao lại, không kéo dài: từ lúc đó người này, hoặc ghế này, có thể đã nhận vai khác. Riêng
  * BOARD, TECH_ADMIN đang giữ thì quá hạn vẫn còn hiệu lực nên kéo dài được.
  */
 async function assertExtendable(tx: Tx, roleId: string, now: Date) {
@@ -427,7 +411,7 @@ export async function executeDecisionInTx(tx: Tx, actor: Actor, decisionId: stri
 
   if (decision.action === 'GRANT') {
     await loadTarget(tx, actor, decision.userId, { mustBeActive: true })
-    await assertPrivilegedExclusive(tx, actor, decision.userId, 'TECH_ADMIN', now)
+    await assertNotHeld(tx, decision.userId, 'TECH_ADMIN', now)
     await assertDecisionExpiry(tx, decision.expiresAt, now)
     const enrolled = await hasTwoFactorEnrolled(tx, decision.userId)
     const row = await tx.userRole.create({
