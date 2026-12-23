@@ -26,6 +26,30 @@ const OWN_FRAME = /^\/(admin|portal|check-in|vao|survey|certificates)(\/|$)/
 // Trang chủ có dải lớn riêng; trang tuyển, đăng nhập và tài khoản không cần nhắc nộp đơn. Trang 404 tự ẩn dải bằng CSS.
 const NO_BANNER = /^\/($|(recruitment|login|forgot-password|reset-password|account)(\/|$))/
 
+/**
+ * Ảnh còn đang tải làm đổi bố cục thì trình duyệt ngắt cuộn mượt: trang đứng lại mà chưa tới đầu thì nhảy nốt lên. Người dùng tự
+ * cuộn, bấm phím, hoặc trang tự cuộn xuống chỗ khác thì thôi.
+ */
+function settleAtTop() {
+  const own = ['wheel', 'touchstart', 'pointerdown', 'keydown'] as const
+  let before = window.scrollY
+  const stop = () => {
+    clearInterval(timer)
+    for (const type of own) window.removeEventListener(type, stop)
+  }
+  const timer = setInterval(() => {
+    const now = window.scrollY
+    if (now > 0 && now < before) {
+      before = now
+      return
+    }
+    if (now > 0 && now === before) window.scrollTo({ top: 0, behavior: 'instant' })
+    stop()
+  }, 150)
+  for (const type of own) window.addEventListener(type, stop, { passive: true })
+  return stop
+}
+
 /** Layout dùng chung của trang công khai: menu, dải đợt tuyển, nội dung route, dải mời gia nhập, chân trang. */
 export function RootLayout() {
   const { pathname, search, hash, key } = useLocation()
@@ -57,6 +81,8 @@ export function RootLayout() {
     if (/^\/(admin|portal)\/./.test(pathname) && samePage(previous.pathname, pathname)) return
     // Không ghi `behavior`: CSS đã đặt cuộn mượt và tự tắt khi máy bật giảm chuyển động.
     window.scrollTo({ top: 0 })
+    // Có hash thì trang mới tự cuộn tới mục đó khi tải xong.
+    return hash ? undefined : settleAtTop()
   }, [pathname, search, hash, key, navigationType])
 
   if (ownFrame)

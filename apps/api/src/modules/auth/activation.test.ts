@@ -73,7 +73,8 @@ async function changedMeanwhile(userId: string, data: { status?: 'LOCKED'; passw
         answered = true
         return res
       })
-      const waiting = async () => (await tx.$queryRaw<unknown[]>`SELECT 1 FROM pg_stat_activity WHERE pg_backend_pid() = ANY(pg_blocking_pids(pid))`).length > 0
+      // Trong một giao dịch, pg_stat_activity giữ danh sách kết nối của lần đọc đầu nên không thấy kết nối mở sau đó; pg_locks thì luôn mới.
+      const waiting = async () => (await tx.$queryRaw<unknown[]>`SELECT 1 FROM pg_locks WHERE NOT granted AND pg_backend_pid() = ANY(pg_blocking_pids(pid))`).length > 0
       // Trả lời sớm thì để bài so mã trạng thái; không trả lời cũng không chờ ghi thì báo lỗi, đừng giữ khóa làm treo cả tệp.
       for (let tries = 0; !answered && !(await waiting()); tries++) {
         if (tries > 150) throw new Error('Yêu cầu chưa trả lời mà cũng chưa chờ ghi')
