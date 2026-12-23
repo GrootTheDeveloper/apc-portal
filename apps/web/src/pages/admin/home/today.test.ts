@@ -52,6 +52,11 @@ describe('dòng việc', () => {
     expect(line({ ...draft, count: 3 }).action?.to).toBe('/admin/events?view=draft')
   })
 
+  it('báo bị ghi vắng nhầm: mở thẳng điểm danh của buổi cũ nhất', () => {
+    const appeal = { kind: 'APPEALS', count: 2, dueAt: null, first: { id: 'e4', title: 'Seminar Học máy' }, names: ['Đặng Gia Minh', 'Trịnh Mai Chi'] } as const
+    expect(line({ ...appeal, names: [...appeal.names] })).toMatchObject({ title: 'Báo bị ghi vắng nhầm', note: 'Gia Minh và Mai Chi chờ bạn xem lại, buổi Seminar Học máy', action: { to: '/admin/events/e4/attendance' } })
+  })
+
   it('trang chưa có thì lùi về trang gần nhất, hoặc bỏ dòng khi không còn chỗ xử lý', () => {
     const proposal: TodayTask = { kind: 'PROPOSALS', count: 1, dueAt: '2026-12-29T01:00:00Z', first: { id: 'e3', title: 'Ôn Olympic Tin', startAt: '2026-12-29T01:00:00Z', returned: false } }
     expect(line(proposal)).toMatchObject({ note: 'Ôn Olympic Tin, còn 7 ngày nữa tới buổi', action: { to: '/admin/events/e3/prep' } })

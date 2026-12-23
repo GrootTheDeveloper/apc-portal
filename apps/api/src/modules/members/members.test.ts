@@ -168,6 +168,8 @@ describe('T5: Quản lý thành viên (FLOW-13, RP-08, QĐ-3, QĐ-8)', () => {
     it('tìm theo tên, MSSV; không tìm theo email; bộ lọc sai kiểu trả 422', async () => {
       const found = ids(await search(tokens.board, { q: `sv-mem-a-${tag}` }))
       expect(found).toEqual([memberAUser.id])
+      await db.user.update({ where: { id: memberAUser.id }, data: { fullName: `Phạm Đức Khánh ${tag}` } })
+      expect(ids(await search(tokens.board, { q: `duc pham ${tag}` }))).toEqual([memberAUser.id])
       expect((await search(tokens.board, { q: `mem-a-${tag}@test.local` })).json().total).toBe(0)
       expect((await search(tokens.board, { status: 'SAI' })).statusCode).toBe(422)
     })

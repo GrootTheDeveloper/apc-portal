@@ -2,9 +2,10 @@ import type { FastifyRequest } from 'fastify'
 import { z } from 'zod'
 
 import { db } from '../../db/client.js'
-import type { AuditCategory as Category, Prisma } from '../../db/generated/client.js'
+import { type AuditCategory as Category, Prisma } from '../../db/generated/client.js'
 import { AppError, forbidden, notFound } from '../../lib/errors.js'
 import { pageArgs, pageQuery, toPage } from '../../lib/pagination.js'
+import { idsWith } from '../../lib/searchText.js'
 import { incidentIdSchema, reasonSchema } from '../accounts/service.js'
 import { type AuthUser, currentUser, denied, hasRole } from '../auth/rbac.js'
 import { actionsIn, actionsMatching, areaOf, AREAS, changeOf, resolveNames, summarize } from './describe.js'
@@ -93,18 +94,8 @@ function mask<T>(value: T): T {
 
 /** Người trùng tên đang tìm, là người làm hoặc là đối tượng; thêm buổi trùng tên và các việc có câu chứa từ đó. */
 async function searchWhere(q: string): Promise<Prisma.AuditLogWhereInput> {
-  const contains = { contains: q, mode: 'insensitive' as const }
-  const [users, events] = await Promise.all([
-    db.user.findMany({ where: { fullName: contains }, select: { id: true }, take: 100 }),
-    db.event.findMany({ where: { title: contains }, select: { id: true }, take: 100 }),
-  ])
-  return {
-    OR: [
-      { actor: { fullName: contains } },
-      { action: { in: actionsMatching(q) } },
-      { targetId: { in: [...users, ...events].map((row) => row.id) } },
-    ],
-  }
+  const [users, events] = await Promise.all([idsWith(Prisma.sql`users t`, Prisma.sql`t."fullName"`, q), idsWith(Prisma.sql`events t`, Prisma.sql`t.title`, q)])
+  return { OR: [{ actorId: { in: users } }, { action: { in: actionsMatching(q) } }, { targetId: { in: [...users, ...events] } }] }
 }
 
 /** Người từng làm việc gì đó trong khoảng ngày, cho ô "Mọi người". */

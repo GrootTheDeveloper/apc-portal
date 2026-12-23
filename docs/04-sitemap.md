@@ -459,7 +459,7 @@ flowchart TB
 `PAGE-MGT-01` không dùng một dashboard giống nhau cho mọi vai trò:
 
 - `DEPARTMENT_MANAGER` thấy việc của ban mình: điểm danh hôm nay, đơn mới, lịch phỏng vấn của mình, bài chờ đọc, tờ trình và bản nháp sự kiện, đánh giá học kỳ, bạn chưa đăng nhập; kèm lịch sắp tới và thành viên trong ban.
-- `BOARD` thấy sự kiện hôm nay và việc toàn câu lạc bộ xếp theo hạn: điểm danh chưa chốt, đơn mới, yêu cầu về dữ liệu cá nhân, tờ trình, bài và sự kiện chờ duyệt, bạn cần hỏi thăm, vai trò sắp hết hạn, thư lỗi và đồ chung sắp hết hạn. Buổi nội bộ của một ban là việc của ban đó.
+- `BOARD` thấy sự kiện hôm nay và việc toàn câu lạc bộ xếp theo hạn: điểm danh chưa chốt, đơn mới, yêu cầu về dữ liệu cá nhân, lời báo bị ghi vắng nhầm, tờ trình, bài và sự kiện chờ duyệt, bạn cần hỏi thăm, vai trò sắp hết hạn, tài khoản đang bị khóa, thư lỗi và đồ chung sắp hết hạn. Buổi nội bộ của một ban là việc của ban đó.
 - `TECH_ADMIN` thấy quyết định phân quyền, khôi phục 2 lớp đang chờ và tài khoản bị khóa; không thấy số liệu nghiệp vụ. Tình trạng máy chủ nằm ở trang Hệ thống.
 
 Mọi loại việc lấy từ một API `GET /admin/today`; hết việc thì dòng tự mất.

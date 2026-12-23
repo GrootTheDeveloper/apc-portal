@@ -50,7 +50,11 @@ export function CodeInput({ value, onChange, label, look = 'small', split = fals
         autoComplete={autoComplete}
         autoFocus={autoFocus}
         value={value}
-        onChange={(event) => onChange(event.target.value.replace(/\D/g, '').slice(0, 6))}
+        onChange={(event) => {
+          const digits = event.target.value.replace(/\D/g, '')
+          // Mã vừa báo sai còn đủ 6 số: gõ tiếp là nhập lại từ đầu.
+          onChange(invalid && value.length === 6 && digits.length > 6 ? digits.slice(6, 12) : digits.slice(0, 6))
+        }}
         // Dán đủ một mã thì thay hẳn mã cũ, không nối vào sau.
         onPaste={(event) => event.clipboardData.getData('text').replace(/\D/g, '').length >= 6 && event.currentTarget.select()}
         // Con trỏ luôn ở cuối, khớp với ô đang sáng viền.

@@ -65,6 +65,9 @@ test('trọn luồng khách: từ danh sách tới vé, hủy ở Xem lại đơ
     await page.getByRole('checkbox', { name: 'Mình đồng ý' }).check()
     await main.getByRole('button', { name: 'Giữ chỗ', exact: true }).click()
     await expect(page.getByRole('heading', { name: 'Bạn đã giữ được chỗ rồi!' })).toBeVisible()
+    // Tải lại trang thì vé và mã vẫn còn.
+    await page.reload()
+    await expect(page.getByRole('heading', { name: 'Bạn đã giữ được chỗ rồi!' })).toBeVisible()
     return (await main.getByText('Mã giữ chỗ', { exact: true }).locator('xpath=following-sibling::p').textContent())!
   }
 

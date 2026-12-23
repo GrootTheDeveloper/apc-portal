@@ -5,6 +5,7 @@ import { db } from '../../db/client.js'
 import { Prisma } from '../../db/generated/client.js'
 import { schoolYearOf } from '../../lib/clubYear.js'
 import { foldVi } from '../../lib/ids.js'
+import { foldSql as fold, hasWords } from '../../lib/searchText.js'
 import { currentUser, departmentScope, hasRole } from '../auth/rbac.js'
 import { currentYear, eventTurnout } from '../years/clubYears.js'
 
@@ -17,10 +18,8 @@ const searchSchema = z.strictObject({
 })
 
 type Sql = Prisma.Sql
-const { sql, join } = Prisma
+const { sql } = Prisma
 
-/** Cùng cách bỏ dấu với `foldVi`, chạy trong Postgres. */
-const fold = (text: Sql) => sql`lower(translate(regexp_replace(normalize(${text}, NFD), '[\\u0300-\\u036f]', '', 'g'), 'đĐ', 'dd'))`
 /** Năm học của một cột giờ UTC: lùi 8 tháng thì 01/09 thành 01/01. */
 const schoolYearSql = (at: Sql) => sql`EXTRACT(YEAR FROM ${at} + interval '7 hours' - interval '8 months')::int`
 
@@ -240,14 +239,13 @@ export async function searchAdmin(request: FastifyRequest) {
   const user = currentUser(request)
   const { q, year = null } = searchSchema.parse(request.body)
   const phrase = foldVi(q).replace(/\s+/g, ' ')
-  const words = phrase.split(' ')
   const digits = /^[\d\s.+()-]+$/.test(q) ? q.replace(/\D/g, '').replace(/^84/, '0') : ''
   const managed = departmentScope(user).departmentId?.in
   const query: Query = {
     board: hasRole(user, 'BOARD'),
     current: await currentYear(),
     year,
-    has: (folded) => sql`(${join(words.map((word) => sql`strpos(${folded}, ${word}) > 0`), ' AND ')})`,
+    has: hasWords(q),
     phrase: (folded) => sql`(strpos(${folded}, ${phrase}) > 0)`,
     hasPhone: (column) => (digits.length < 4 ? sql`FALSE` : sql`COALESCE(strpos(regexp_replace(regexp_replace(${column}, '\\D', '', 'g'), '^84', '0'), ${digits}) > 0, FALSE)`),
     inScope: (department) => (managed ? sql`COALESCE(${department} = ANY(${managed}::text[]), FALSE)` : sql`TRUE`),

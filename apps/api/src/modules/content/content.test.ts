@@ -316,6 +316,15 @@ describe('GET /public/search', () => {
     expect(response.json().projects).toHaveLength(1)
   })
 
+  it('gõ không dấu, thiếu chữ, sai thứ tự vẫn ra; thiếu một từ khóa thì không', async () => {
+    const event = await createEvent({ suffix: `Ôn Đệ Quy ${tag}`, createdById: authorId })
+    const post = await createPost({ suffix: `Nhật ký đệ quy ${tag}`, authorId, status: 'PUBLISHED' })
+    const search = async (q: string) => (await app.inject({ method: 'GET', url: `/public/search?q=${encodeURIComponent(q)}` })).json()
+    for (const q of [`on de quy ${tag}`, `ĐỆ QUY ${tag} ôn`, `quy  ${tag} on`]) expect((await search(q)).events.map((item: { slug: string }) => item.slug), q).toEqual([event.slug])
+    expect((await search(`de quy ${tag}`)).news.map((item: { id: string }) => item.id)).toEqual([post.id])
+    expect((await search(`de quy ${tag} khong-co`)).events).toEqual([])
+  })
+
   it('coi %, _ và \\ là ký tự thường trong từ khóa', async () => {
     const percentPost = await createPost({ suffix: `like-percent-${tag}%-tail`, authorId, status: 'PUBLISHED' })
     await createPost({ suffix: `like-percent-${tag}X-tail`, authorId, status: 'PUBLISHED' })

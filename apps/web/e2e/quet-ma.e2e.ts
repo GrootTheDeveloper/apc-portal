@@ -101,6 +101,9 @@ test('gõ tay 6 số ở /vao: sai thì báo ngay dưới ô, sửa xong gửi �
   await member.getByRole('button', { name: 'Mình có mặt' }).click()
   await expect(member.getByRole('alert')).toContainText('Mã này chưa khớp')
   await noOverflow(member)
+  // Gõ luôn mã mới, không phải xóa sáu số cũ.
+  await digits.pressSequentially(code)
+  await expect(digits).toHaveValue(code)
   await digits.fill(`${code.slice(0, 3)} ${code.slice(3)}`)
   await expect(member.getByRole('alert')).toHaveCount(0)
   await digits.press('Enter')

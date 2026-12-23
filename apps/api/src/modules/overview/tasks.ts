@@ -71,6 +71,18 @@ export async function openFollowUps(user: AuthUser, now: Date) {
   return rows.length === 0 ? null : { kind: 'FOLLOW_UPS' as const, count: rows.length, dueAt: null, names: rows.map((row) => row.fullName) }
 }
 
+/** Lời báo bị ghi vắng nhầm chưa ai trả lời (EVT-17): Ban Chủ nhiệm quyết định, kể cả buổi nội bộ của ban. */
+export async function openAppeals() {
+  const rows = await db.eventRegistration.findMany({
+    where: { appealAt: { not: null }, appealResolvedAt: null },
+    orderBy: [{ appealAt: 'asc' }, { id: 'asc' }],
+    take: MANY,
+    select: { user: { select: { fullName: true } }, event: { select: { id: true, title: true } } },
+  })
+  if (!rows[0]) return null
+  return { kind: 'APPEALS' as const, count: rows.length, dueAt: null, first: rows[0].event, names: [...new Set(rows.flatMap((row) => row.user?.fullName ?? []))] }
+}
+
 /** Yêu cầu về dữ liệu cá nhân đang mở. Yêu cầu của chính mình phải để người khác xử lý nên không tính. */
 export async function dataRequests(user: AuthUser) {
   const rows = await db.dataRequest.findMany({
