@@ -89,7 +89,7 @@ export function PortalDocumentsListPage() {
                     {group.category}
                     <span className="text-[15px] text-muted">{group.items.length}</span>
                   </h2>
-                  <ShortList items={group.items} limit={4} noun="tài liệu" all={!!(q || chip)}>
+                  <ShortList items={group.items} limit={4} noun="tài liệu" name={group.category} all={!!(q || chip)}>
                     {(shown) => (
                       <ul className={groups.length === 1 ? 'xl:grid xl:grid-cols-2 xl:gap-x-8' : ''}>
                         {shown.map((document) => (

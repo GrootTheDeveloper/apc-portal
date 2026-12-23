@@ -290,6 +290,9 @@ Trang giữ năm ở nơi khác thì truyền `value`, `onChange`; `options` là
 **`StickyAction`**: nút chính của màn điện thoại, dính đáy, tự nằm trên thanh menu dưới. `ListHead action` đã bọc sẵn.
 `<StickyAction><Button>Giữ chỗ</Button></StickyAction>`
 
+**Quay lại trên điện thoại** (`useBackPlace`, `UnsavedGuard`, đặt sẵn ở khung trang): nút Lùi về đúng chỗ đang đọc, đang mở hộp thì chỉ đóng hộp. Link quay lại của trang con thêm `data-back` để về đúng bộ lọc cũ. Phần đang xổ, số trang không nằm trên URL thì dùng `useKept` thay `useState`.
+`<Link data-back to="/news"><Icon name="arrow_back" />Tin tức</Link>` · `const [page, setPage] = useKept('bài', 1)`
+
 **`ActionMenu`**: nút Thao tác, hoặc nút ba chấm khi có `compact`. Trong bảng thì nhãn ghi rõ của dòng nào.
 `<ActionMenu label="Thao tác" items={[{ label: 'Sửa', icon: 'edit', onClick: edit }, { label: 'Hủy buổi', icon: 'event_busy', danger: true, onClick: ask }]} />`
 

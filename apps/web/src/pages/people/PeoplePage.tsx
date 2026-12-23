@@ -1,4 +1,4 @@
-import { type CSSProperties, useState } from 'react'
+import type { CSSProperties } from 'react'
 import { Link, useSearchParams } from 'react-router-dom'
 
 import { AsyncState } from '../../components/AsyncState'
@@ -7,6 +7,7 @@ import { FanpageLink } from '../../components/FanpageLink'
 import { Icon } from '../../components/Icon'
 import { Seo } from '../../components/Seo'
 import { useApi } from '../../hooks/useApi'
+import { useKept } from '../../hooks/useKept'
 import { useSiteContext } from '../../layouts/siteData'
 import { yearLabel } from '../../lib/clubYear'
 import { safeHttpUrl } from '../../lib/content'
@@ -158,7 +159,7 @@ type StyledDepartment = DepartmentFaces & { look: DepartmentLook }
 
 function Departments({ departments }: { departments: StyledDepartment[] }) {
   // Cả nhà: mỗi ban một hàng, bấm mới mở hết. Đã lọc còn một ban thì mở sẵn.
-  const [expanded, setExpanded] = useState<readonly string[]>(departments.length === 1 ? departments.map((item) => item.code) : [])
+  const [expanded, setExpanded] = useKept<readonly string[]>('ban đang mở', departments.length === 1 ? departments.map((item) => item.code) : [])
   // Từ hai ban chưa có ai lên web trở lên thì gom vào một khung cuối lưới.
   const empty = departments.filter((item) => item.items.length === 0)
   const grouped = empty.length > 1 ? empty : []

@@ -1,4 +1,3 @@
-import { useState } from 'react'
 import { Link, Navigate, useSearchParams } from 'react-router-dom'
 
 import { AsyncState } from '../../../components/AsyncState'
@@ -10,6 +9,7 @@ import { ShortList } from '../../../components/ShortList'
 import { SubTabs } from '../../../components/SubTabs'
 import { YearSelect } from '../../../components/YearSelect'
 import { useApi } from '../../../hooks/useApi'
+import { useKept } from '../../../hooks/useKept'
 import { useAuth } from '../../../hooks/useAuth'
 import { usePortalMobile } from '../../../hooks/usePortalMobile'
 import { useSchoolYear } from '../../../hooks/useSchoolYear'
@@ -191,7 +191,7 @@ function EventList({ items, alumni }: { items: readonly JourneyItem[]; alumni: b
 }
 
 function EventHistory({ items, alumni }: { items: readonly JourneyItem[]; alumni: boolean }) {
-  const [all, setAll] = useState(false)
+  const [all, setAll] = useKept('đã tham gia', false)
   const shown = all ? items : items.slice(0, SHOWN)
   return (
     <div>

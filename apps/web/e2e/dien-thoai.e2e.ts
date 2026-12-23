@@ -99,3 +99,15 @@ test('người khác đăng nhập trên cùng máy không thấy dữ liệu c�
   await expect(page.getByText('Rớt mạng rồi')).toBeVisible()
   await expect(page.getByText('Riêng 3', { exact: true })).toHaveCount(0)
 })
+
+test('danh sách đang xổ thì quay lại vẫn còn xổ', async ({ page }) => {
+  const items = Array.from({ length: 9 }, (_, i) => ({ shareCode: `ma-${i}`, fullName: `Gương mặt ${i}`, title: null, cohort: null, major: null, quote: null, work: null, avatarUrl: null }))
+  const look = { code: 'chuyen-mon', name: 'Ban Chuyên môn', description: '', memberCount: 9 }
+  await page.route('**/api/public/members', (route) => route.fulfill({ json: { memberCount: 18, board: [], departments: [{ ...look, items }, { ...look, code: 'nhan-su', name: 'Ban Nhân sự', items: [] }], alumni: [] } }))
+  await page.goto('/people')
+  await page.getByRole('button', { name: 'Xem cả 9 bạn' }).tap()
+  await page.getByRole('link', { name: /Gương mặt 8/ }).tap()
+  await expect(page).toHaveURL(/\/people\/ma-8$/)
+  await page.goBack()
+  await expect(page.getByRole('link', { name: /Gương mặt 8/ })).toBeVisible()
+})

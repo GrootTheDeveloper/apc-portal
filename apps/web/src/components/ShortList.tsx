@@ -1,5 +1,6 @@
-import { type ReactNode, useState } from 'react'
+import type { ReactNode } from 'react'
 
+import { useKept } from '../hooks/useKept'
 import { Icon } from './Icon'
 
 type ShortListProps<T> = {
@@ -9,14 +10,16 @@ type ShortListProps<T> = {
   strictLimit?: boolean
   /** "bạn", "tài liệu": nút ghi "Xem cả 15 bạn" */
   noun: string
+  /** phân biệt khi một trang có nhiều danh sách cùng `noun` */
+  name?: string
   /** đang tìm, đang lọc: hiện hết để khỏi sót */
   all?: boolean
   children: (shown: readonly T[]) => ReactNode
 }
 
 /** Danh sách dài thì hiện vài dòng đầu kèm nút xem hết. Chỉ dư một dòng thì hiện luôn, khỏi bắt bấm. */
-export function ShortList<T>({ items, limit, noun, all = false, strictLimit = false, children }: ShortListProps<T>) {
-  const [open, setOpen] = useState(false)
+export function ShortList<T>({ items, limit, noun, name = noun, all = false, strictLimit = false, children }: ShortListProps<T>) {
+  const [open, setOpen] = useKept(name, false)
   const long = !all && items.length > limit + (strictLimit ? 0 : 1)
   return (
     <>

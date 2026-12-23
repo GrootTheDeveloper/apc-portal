@@ -8,6 +8,7 @@ import { CopyMessage } from '../../../components/CopyMessage'
 import { Icon } from '../../../components/Icon'
 import { PersonAvatar } from '../../../components/PersonAvatar'
 import { useAuth } from '../../../hooks/useAuth'
+import { useKept } from '../../../hooks/useKept'
 import { useToast } from '../../../hooks/useToast'
 import { MyProfileContext } from '../../../layouts/myProfile'
 import { api, ApiError, type Page } from '../../../lib/api'
@@ -135,7 +136,7 @@ export function PostCard({ post, onChanged, expanded = false }: { post: FeedPost
   const more = post.commentCount > post.latestComments.filter((c) => !c.hidden).length
   const [hasMore, setHasMore] = useState(more)
   /** Điện thoại: bình luận gập lại, chạm mới mở. Máy tính luôn hiện. */
-  const [open, setOpen] = useState(expanded)
+  const [open, setOpen] = useKept(`bình luận ${post.id}`, expanded)
   const [draft, setDraft] = useState('')
   const [replyTo, setReplyTo] = useState<FeedComment | null>(null)
   const [replyDraft, setReplyDraft] = useState('')

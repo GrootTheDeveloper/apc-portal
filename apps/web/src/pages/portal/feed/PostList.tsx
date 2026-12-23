@@ -3,6 +3,7 @@ import { useContext, useState } from 'react'
 import { AsyncState } from '../../../components/AsyncState'
 import { Pagination } from '../../../components/Pagination'
 import { RefreshContext, useApi } from '../../../hooks/useApi'
+import { useKept } from '../../../hooks/useKept'
 import type { Page } from '../../../lib/api'
 import { PostCard } from './PostCard'
 import type { FeedPost } from './types'
@@ -25,7 +26,7 @@ export function PostList({
   onChanged?: () => void
   emptyText?: string
 }) {
-  const [page, setPage] = useState(1)
+  const [page, setPage] = useKept('bài', 1)
   // Vừa đăng bài (Bảng tin đổi RefreshContext): về trang 1 để thấy bài mới.
   const refresh = useContext(RefreshContext)
   const [seen, setSeen] = useState(refresh)

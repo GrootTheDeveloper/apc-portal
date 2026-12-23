@@ -13,6 +13,7 @@ import { Pagination } from '../../../components/Pagination'
 import { PersonAvatar } from '../../../components/PersonAvatar'
 import { ShortList } from '../../../components/ShortList'
 import { useApi } from '../../../hooks/useApi'
+import { useKept } from '../../../hooks/useKept'
 import { useAuth } from '../../../hooks/useAuth'
 import { useToast } from '../../../hooks/useToast'
 import { api, ApiError, type Page } from '../../../lib/api'
@@ -190,7 +191,7 @@ function Intro({ department, count, meeting }: { department: Department; count: 
 
 function Posts({ department, canWrite }: { department: Department; canWrite: boolean }) {
   const toast = useToast()
-  const [page, setPage] = useState(1)
+  const [page, setPage] = useKept('bài', 1)
   const [writing, setWriting] = useState(false)
   const [open, setOpen] = useState<FeedPost | null>(null)
   const posts = useApi<Page<FeedPost>>(`/portal/feed?departmentId=${encodeURIComponent(department.id)}&page=${page}&pageSize=${PAGE_SIZE}`, undefined, { keepPrevious: true })
