@@ -13,14 +13,17 @@ const wholeClub = ['src/modules/overview/overview.test.ts', 'src/modules/website
 const signOutAll = ['src/modules/accounts/revokeAll.test.ts']
 /** Gọi mọi route, dùng chung mã ban Truyền thông với tệp khác, nên cũng chạy một mình. */
 const everyRoute = ['test/routes.test.ts']
+/** Bàn giao gom việc của mọi ban đang có, nên chạy một mình: tệp khác xóa ban của nó giữa chừng là hỏng. */
+const everyDepartment = ['src/modules/handover/handover.test.ts']
 
 export default defineConfig({
   test: {
     projects: [
-      { test: { name: 'api', exclude: [...exclude, ...wholeClub, ...signOutAll, ...everyRoute], sequence: { groupOrder: 0 } } },
+      { test: { name: 'api', exclude: [...exclude, ...wholeClub, ...signOutAll, ...everyRoute, ...everyDepartment], sequence: { groupOrder: 0 } } },
       { test: { name: 'ca-clb', include: wholeClub, exclude, sequence: { groupOrder: 1 } } },
       { test: { name: 'dang-xuat-ca-clb', include: signOutAll, exclude, sequence: { groupOrder: 2 } } },
       { test: { name: 'moi-route', include: everyRoute, exclude, sequence: { groupOrder: 3 } } },
+      { test: { name: 'moi-ban', include: everyDepartment, exclude, sequence: { groupOrder: 4 } } },
     ],
   },
 })

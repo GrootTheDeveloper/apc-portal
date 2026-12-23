@@ -12,8 +12,8 @@ type Inline = string | { bold: string }
 /** Một đoạn: chữ thường xen chữ đậm; xuống dòng giữ nguyên, chữ nào cũng tự được thoát ký tự. */
 export type EmailLine = Inline | Inline[]
 /** Tệp trong `assets/email/`, cùng tên với hình trong `assets/mascot/` mà bản xem trước ở quản trị dùng. */
-export type EmailImage = 'nang_thu' | 'nang_ve' | 'song_ok' | 'lua_the' | 'song_omvai' | 'song_vay'
-export type EmailAction = { label: string; url: string; kind?: 'primary' | 'outline' | 'link' }
+export type EmailImage = 'nang_thu' | 'nang_ve' | 'nang_gio' | 'song_ok' | 'lua_the' | 'song_omvai' | 'song_vay' | 'vat_cuocthi'
+export type EmailAction = { label: string; url: string; kind?: 'primary' | 'zalo' | 'outline' | 'link' }
 type EmailContent = {
   subject: string
   paragraphs: EmailLine[]
@@ -25,6 +25,7 @@ type EmailContent = {
 const BUTTON = 'display:inline-block;padding:12px 18px;border-radius:9px;font-weight:bold;text-decoration:none;'
 const ACTION_STYLES = {
   primary: `${BUTTON}background:#C23B22;color:#FFFFFF`,
+  zalo: `${BUTTON}background:#1568C9;color:#FFFFFF`,
   outline: `${BUTTON}background:#FFFFFF;color:#081F3D;border:1px solid #9FB0C6`,
   link: 'display:inline-block;padding:12px 6px;font-weight:bold;color:#1568C9',
 } as const

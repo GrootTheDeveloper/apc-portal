@@ -6,10 +6,12 @@ import { buildApp } from '../../app.js'
 import { loadConfig } from '../../config.js'
 import { db } from '../../db/client.js'
 import type { Prisma } from '../../db/generated/client.js'
+import { formatVnTime } from '../../lib/vnTime.js'
 import type { AuthUser } from '../auth/rbac.js'
 import { EMAIL_TEMPLATES } from '../email/templates.js'
 import { createMemoryStorage } from '../files/storage.js'
 import { rankContestants } from './contest.js'
+import { remindContestants } from './contestReminder.js'
 import { parsePoints, parseSeconds, readScores } from './contestScores.js'
 
 // Cuộc thi từ đăng ký tới kết quả, trên database thật. Người dùng giả qua header x-test-user.
@@ -439,5 +441,35 @@ describe('kết quả công khai', () => {
     expect(status).toBe(200)
     expect(new Date(body.contest.endAt).getTime()).toBeGreaterThan(Date.now())
     expect(JSON.stringify(body)).not.toMatch(/judgeAccount|groupUrl|guestEmail|registrationCode/)
+  })
+})
+
+describe('thư nhắc trước ngày thi', () => {
+  it('trong 24 giờ trước giờ thi mỗi bạn nhận một thư; còn xa, đang hoãn, đã hủy hoặc báo bận thì không', async () => {
+    const at = (hours: number) => new Date(Date.now() + hours * HOUR)
+    const near = { startAt: at(20), endAt: at(23), qualifierStartAt: at(-99), qualifierEndAt: at(-96), registrationClosesAt: at(-120) }
+    const soon = await createContest('open', { ...near, arriveAt: at(19.5), location: 'Phòng 501', bringNote: 'Mang theo thẻ sinh viên, bút', groupUrl: 'https://zalo.me/g/thu' })
+    const contests = [soon, await createContest('open'), await createContest('open', { ...near, postponedAt: new Date() })]
+    const [going] = [await contestant(soon.id, 'Lê Ngọc Hân'), await contestant(contests[1]!.id, 'Còn Xa'), await contestant(contests[2]!.id, 'Đang Hoãn')]
+    await contestant(soon.id, 'Đã Hủy', { status: 'CANCELLED' })
+    await contestant(soon.id, 'Báo Bận', { busyAt: new Date() })
+    const ids = contests.map(({ id }) => id)
+
+    expect(await remindContestants(new Date(), ids)).toBe(1)
+    expect(await remindContestants(new Date(), ids)).toBe(0)
+    expect(await db.notificationDelivery.findMany({ where: { type: 'CONTEST_REMINDER', refId: going.id } })).toMatchObject([{ recipient: going.guestEmail, departmentId: departmentIds[0] }])
+
+    const mail = await EMAIL_TEMPLATES.CONTEST_REMINDER(going.id)
+    expect(mail?.text).toContain('vòng chung kết')
+    expect(mail?.text).toContain(`• Có mặt từ ${formatVnTime(soon.arriveAt!)}, thi từ ${formatVnTime(soon.startAt)}\n• Phòng 501\n• Mang theo: thẻ sinh viên, bút`)
+    expect(mail?.text).toContain('Vào nhóm Zalo cuộc thi: https://zalo.me/g/thu')
+    // Thư không tới thì tin chép sang Zalo vẫn đủ giờ và phòng.
+    expect(mail?.zalo).toContain('• Phòng 501')
+
+    // Dời sang tuần sau: gần tới ngày mới thì nhắc lại, chưa có nhóm Zalo thì dẫn về đăng ký.
+    await db.event.update({ where: { id: soon.id }, data: { startAt: at(200), endAt: at(203), groupUrl: null } })
+    expect(await remindContestants(new Date(), ids)).toBe(0)
+    expect(await remindContestants(at(180), ids)).toBe(1)
+    expect((await EMAIL_TEMPLATES.CONTEST_REMINDER(going.id))?.text).toContain('Xem đăng ký của mình')
   })
 })

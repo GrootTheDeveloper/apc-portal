@@ -35,7 +35,7 @@ function handedOver(state: unknown): Credentials | null {
 export function LookupPage() {
   const { key, state } = useLocation()
   return (
-    <main className="no-banner mx-auto min-h-[72vh] w-full max-w-[492px] px-4 pb-16 sm:pb-20 sm:pt-6">
+    <main className="no-banner mx-auto min-h-[72vh] w-full max-w-[492px] px-4 pb-16 pt-2 sm:pb-20 sm:pt-6">
       <Seo title="Xem lại đơn, vé" path="/lookup" robots="noindex, nofollow" />
       {/* Bấm lại link trên menu khi đang xem kết quả thì về màn gõ mã. */}
       <Lookup key={key} initial={handedOver(state)} />

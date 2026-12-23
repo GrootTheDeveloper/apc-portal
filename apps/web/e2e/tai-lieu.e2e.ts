@@ -1,13 +1,12 @@
-import { expect, type Page, test } from '@playwright/test'
+import { expect, test } from '@playwright/test'
 
-import { loginAsAdmin, loginAsUser } from './helpers.js'
+import { loginAsAdmin, loginAsUser, noOverflow } from './helpers.js'
 
 // Một vòng đời tài liệu: tải lên, đưa bản mới, dùng lại bản cũ, đổi tên, thành viên tải về, cất rồi lấy lại.
 
 const title = `Quy trình thử ${Date.now().toString(36)}`
 const pdf = (name: string) => ({ name, mimeType: 'application/pdf', buffer: Buffer.from(`%PDF-1.4\n% ${name}\n1 0 obj<<>>endobj\ntrailer<<>>\n%%EOF\n`) })
 /** Chờ trang vẽ xong: trước khi phông biểu tượng tải về, tên biểu tượng còn hiện thành chữ dài. */
-const noOverflow = (page: Page) => expect.poll(() => page.evaluate('document.fonts.ready.then(() => document.documentElement.scrollWidth <= window.innerWidth)')).toBe(true)
 
 test('quản lý tài liệu từ lúc tải lên tới lúc lấy lại', async ({ page, browser }) => {
   const errors: string[] = []

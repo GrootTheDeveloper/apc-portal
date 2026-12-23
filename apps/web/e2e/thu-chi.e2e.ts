@@ -2,7 +2,7 @@ import { readFileSync } from 'node:fs'
 
 import { expect, test } from '@playwright/test'
 
-import { loginAsAdmin, loginAsUser } from './helpers.js'
+import { loginAsAdmin, loginAsUser, noOverflow } from './helpers.js'
 
 const PHONE = { width: 390, height: 844 }
 const RECEIPT = 'public/assets/home/photos/award.jpg'
@@ -62,7 +62,7 @@ test('điện thoại: mở ô ghi bằng nút, không tràn ngang', async ({ pa
   await expect(dialog).toHaveCount(0)
   await expect(page.getByRole('button', { name: title })).toBeVisible()
   await expect(page.getByText('+2.000.000').first()).toBeVisible()
-  expect(await page.evaluate('document.documentElement.scrollWidth <= window.innerWidth')).toBe(true)
+  await noOverflow(page)
 })
 
 test('thành viên không mở được sổ thu chi', async ({ page }) => {

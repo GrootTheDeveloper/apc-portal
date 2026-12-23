@@ -72,7 +72,7 @@ export type AdminEvent = {
   /** lần đổi giờ, đổi chỗ, hoãn hoặc hủy gần nhất */
   noticeAt: string | null
   /** lần đổi lịch gần nhất đổi những gì; null là chưa đổi lần nào */
-  lastChange: { startAt: boolean; endAt: boolean; place: boolean } | null
+  lastChange: { startAt: boolean; endAt: boolean; place: boolean; /** chỉ link họp đổi, phòng giữ nguyên */ link: boolean; qualifier: boolean } | null
   /** cuộc thi: vòng sơ loại; `startAt`, `endAt` là chung kết */
   qualifierStartAt: string | null
   qualifierEndAt: string | null

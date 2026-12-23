@@ -1,12 +1,9 @@
 /// <reference lib="dom" />
 import { expect, type Page, test } from '@playwright/test'
 
-import { loginAsAdmin, loginAsUser } from './helpers.js'
+import { loginAsAdmin, loginAsUser, noOverflow } from './helpers.js'
 
 const PHONE = { width: 390, height: 844 }
-/** Chờ phông icon: chưa có phông thì icon hiện thành chữ và chiếm chỗ rộng hơn. */
-const noOverflow = async (page: Page) =>
-  expect(await page.evaluate(() => document.fonts.ready.then(() => document.documentElement.scrollWidth <= window.innerWidth))).toBe(true)
 
 const EMPTY = { live: [], next: null, tasks: [], department: null, failed: [] }
 const names = ['Phan Quỳnh Như']

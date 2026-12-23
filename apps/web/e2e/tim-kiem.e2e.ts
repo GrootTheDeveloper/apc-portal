@@ -1,5 +1,7 @@
 import { expect, test } from '@playwright/test'
 
+import { noOverflow } from './helpers.js'
+
 const emptySearch = { news: [], events: [], projects: [] }
 const searchResults = {
   news: [{ id: 'news-id', title: 'Tin tìm kiếm', slug: 'd3-search-news', summary: 'Tóm tắt', thumbnailUrl: null, category: 'Chia sẻ', publishedAt: null }],
@@ -91,7 +93,7 @@ test.describe('Tìm kiếm công khai (D3)', () => {
     await expect(page.getByRole('main').getByRole('heading', { level: 2 })).toHaveText([/^Sự kiện\s*1/, /^Tin tức\s*1/, /^Dự án\s*1/, /^Ban và thành viên\s*1/])
     await expect(page.getByRole('link', { name: /Ban Chuyên môn/ })).toHaveAttribute('href', '/people?ban=chuyen-mon')
     await expect(page.getByText('14 bạn, hỗ trợ bạn mới và ra đề contest')).toBeVisible()
-    expect(await page.evaluate('document.documentElement.scrollWidth <= window.innerWidth')).toBe(true)
+    await noOverflow(page)
   })
 
   test('không có kết quả hiện nút xóa từ khóa và xóa q khỏi URL', async ({ page }) => {

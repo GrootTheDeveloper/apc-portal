@@ -88,8 +88,8 @@ describe('GET /portal/me/card', () => {
   })
 
   it('bật trang thì có mã QR, giữ nguyên mã giữa hai lần mở, tắt rồi bật lại vẫn mã cũ', async () => {
-    const setLevel = (level: string) => call('me', 'PUT', '/portal/privacy/consents', { level })
-    expect((await setLevel('NAME_PHOTO')).statusCode).toBe(200)
+    const setLevel = async (level: string) => expect((await call('me', 'PUT', '/portal/privacy/consents', { level })).statusCode).toBe(200)
+    await setLevel('NAME_PHOTO')
     const first = await openCard('me')
     expect(first.shareUrl).toMatch(/^http:\/\/localhost:5173\/m\/[\w-]{10}$/)
     expect(first.qrSvg).toMatch(/^<svg/)

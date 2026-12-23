@@ -1,7 +1,7 @@
 import { randomUUID } from 'node:crypto'
 
 import type { FastifyBaseLogger } from 'fastify'
-import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest'
+import { afterAll, beforeAll, describe, expect, it } from 'vitest'
 
 import { buildApp } from '../../app.js'
 import { loadConfig } from '../../config.js'
@@ -193,12 +193,9 @@ describe('thư hẹn phỏng vấn', () => {
     const { id } = await enqueueEmail(db, { type: 'APPLICATION_INTERVIEW', to: application.applicantEmail, refType: 'INTERVIEW', refId: interview.id })
     const sent: OutgoingEmail[] = []
     const mailer: Mailer = { from: 'apc@test.local', send: async (email) => (sent.push(email), {}) }
-    // Hàng đợi dùng chung với các tệp test khác: chạy tới khi dòng của mình được xử lý.
-    await vi.waitFor(async () => {
-      await processEmailQueue(mailer, { error: () => {} } as unknown as FastifyBaseLogger)
-      const row = await db.notificationDelivery.findUniqueOrThrow({ where: { id } })
-      expect(row).toMatchObject({ status: 'FAILED', attempts: 1, lastError: 'Thiếu dữ liệu cho mục Người phỏng vấn' })
-    }, { timeout: 10_000 })
+    await processEmailQueue(mailer, { error: () => {} } as unknown as FastifyBaseLogger, undefined, [id])
+    const row = await db.notificationDelivery.findUniqueOrThrow({ where: { id } })
+    expect(row).toMatchObject({ status: 'FAILED', attempts: 1, lastError: 'Thiếu dữ liệu cho mục Người phỏng vấn' })
     expect(sent.map((email) => email.to)).not.toContain(application.applicantEmail)
   })
 })

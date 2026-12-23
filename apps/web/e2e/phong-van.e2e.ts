@@ -1,6 +1,6 @@
 import { type BrowserContext, expect, type Page, test } from '@playwright/test'
 
-import { loginAsAdmin } from './helpers.js'
+import { loginAsAdmin, noOverflow } from './helpers.js'
 
 // Một đợt riêng cho cả tệp: hẹn nhiều bạn, trùng giờ, đổi giờ, ghi phiếu, trên máy tính và điện thoại.
 const tag = Date.now().toString(36)
@@ -55,7 +55,6 @@ test.beforeAll(async ({ browser }) => {
 test.afterAll(() => context.close())
 
 const row = (name: string) => board.getByRole('article').filter({ hasText: name })
-const fits = () => board.evaluate('document.documentElement.scrollWidth <= window.innerWidth')
 
 test('hẹn hai bạn, báo trùng phòng, dời một chạm, đổi giờ', async () => {
   await board.goto(`/admin/recruitment?tab=interviews&roundId=${round.id}`)
@@ -128,7 +127,7 @@ test('ghi phiếu trong đơn; điện thoại có khối ca của mình và nú
 
   await board.setViewportSize({ width: 390, height: 780 })
   await expect(board.getByRole('heading', { name: /có 2 bạn$/ })).toBeVisible()
-  expect(await fits()).toBe(true)
+  await noOverflow(board)
   await board.getByRole('link', { name: /^Mở đơn của/ }).click()
   await board.getByRole('button', { name: 'Ghi phiếu' }).click()
   const form = board.getByRole('dialog', { name: 'Phiếu của bạn' })
@@ -136,7 +135,7 @@ test('ghi phiếu trong đơn; điện thoại có khối ca của mình và nú
   await form.getByRole('button', { name: 'Lưu phiếu' }).click()
   await expect(form).toHaveCount(0)
   await expect(board.getByRole('region', { name: 'Phiếu phỏng vấn' })).toContainText('Phân vân')
-  expect(await fits()).toBe(true)
+  await noOverflow(board)
   await board.setViewportSize({ width: 1280, height: 720 })
 })
 

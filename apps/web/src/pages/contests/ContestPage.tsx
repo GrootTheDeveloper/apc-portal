@@ -299,27 +299,33 @@ function Steps({ contest, state }: { contest: PublicContest | null; state: Conte
 
 const DEFAULT_PRIZES = ['Nhất', 'Nhì', 'Ba']
 
-function Podium({ prizes, twoRounds }: { prizes: PublicContest['prizes']; twoRounds: boolean }) {
-  const names = prizes.length >= 3 ? prizes.map(({ name }) => name) : DEFAULT_PRIZES
+export function Podium({ prizes, twoRounds }: { prizes: PublicContest['prizes']; twoRounds: boolean }) {
+  // Chưa lưu giải nào thì vẽ ba giải gợi ý; đã có thì chỉ vẽ đúng số giải, không chừa bục trống.
+  const names = prizes.length > 0 ? prizes.map(({ name }) => name) : DEFAULT_PRIZES
   const [first, second, third, ...rest] = names
-  const more = rest.length === 0 || (rest.length === 1 && rest[0] === 'Tiềm năng') ? 'Thêm giải Tiềm năng cho khóa mới' : `Thêm giải ${rest.join(', ')}`
+  const more = names.length < 3 ? null : rest.length === 0 || (rest.length === 1 && rest[0] === 'Tiềm năng') ? 'Thêm giải Tiềm năng cho khóa mới' : `Thêm giải ${rest.join(', ')}`
+  const columns = third ? 'grid-cols-[1fr_1.15fr_1fr]' : second ? 'grid-cols-[1fr_1.15fr]' : 'mx-auto max-w-[240px]'
   const block = 'grid place-items-center rounded-t-[18px] px-2 text-center font-display text-[30px] font-extrabold leading-[1.05] [overflow-wrap:anywhere] lg:text-[44px]'
   return (
     <div>
       <h2 className={h2Class}>
         Giải thưởng <span className="text-apc-red">có những gì?</span>
       </h2>
-      <div className="grid grid-cols-[1fr_1.15fr_1fr] items-end gap-2">
-        <p className={`${block} h-[98px] bg-apc-blue text-paper lg:h-[130px]`}>{second}</p>
-        <div className="order-first col-start-2 row-start-1">
+      <div className={`grid items-end gap-2 ${columns}`}>
+        {second && <p className={`${block} h-[98px] bg-apc-blue text-paper lg:h-[130px]`}>{second}</p>}
+        <div className={second ? 'order-first col-start-2 row-start-1' : ''}>
           <img alt="" src="/assets/mascot/vat_cuocthi.webp" width={239} height={220} className="mx-auto mb-1.5 h-20 w-auto lg:h-[110px]" />
           <p className={`${block} h-[135px] bg-apc-gold text-ink lg:h-[180px]`}>{first}</p>
         </div>
-        <p className={`${block} h-[72px] bg-apc-red text-paper lg:h-24`}>{third}</p>
+        {third && <p className={`${block} h-[72px] bg-apc-red text-paper lg:h-24`}>{third}</p>}
       </div>
       <p className="rounded-b-2xl bg-ink px-4 py-3 text-center font-extrabold text-paper">
-        {more}
-        <br />
+        {more && (
+          <>
+            {more}
+            <br />
+          </>
+        )}
         <span className="font-semibold text-apc-blue-pale">Ai thi {twoRounds ? 'đủ hai vòng' : 'xong'} đều có giấy xác nhận</span>
       </p>
     </div>

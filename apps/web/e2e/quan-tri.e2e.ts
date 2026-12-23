@@ -1,5 +1,5 @@
 import { expect, type Page, test } from '@playwright/test';
-import { loginAsUser, loginAsAdmin } from './helpers.js';
+import { loginAsAdmin, loginAsUser, noOverflow } from './helpers.js';
 
 test.describe('Quản trị & Phân quyền (docs/qa/06-quan-tri.md)', () => {
   test('KB-06-03: Thành viên member.a bị chặn khi truy cập /admin', async ({ page }) => {
@@ -42,7 +42,7 @@ test.describe('Quản trị & Phân quyền (docs/qa/06-quan-tri.md)', () => {
     await page.goto('/admin/audit-logs');
     await expect(page.getByRole('heading', { name: 'Nhật ký thao tác' })).toBeVisible();
     await expect(page.getByRole('button', { name: /^(sửa|xóa)( nhật ký)?$/i })).toHaveCount(0);
-    expect(await page.evaluate('document.documentElement.scrollWidth <= window.innerWidth')).toBe(true);
+    await noOverflow(page);
 
     await page.getByRole('button', { name: 'Xem theo mã sự cố' }).click();
     await page.getByLabel('mã sự cố').fill('INC-sai');

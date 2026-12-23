@@ -2,7 +2,7 @@ import { readFile } from 'node:fs/promises'
 
 import { type APIResponse, expect, type Page, test } from '@playwright/test'
 
-import { loginAsAdmin, loginAsUser } from './helpers.js'
+import { loginAsAdmin, loginAsUser, noOverflow } from './helpers.js'
 
 // Các lỗi nền dùng chung: bấm thật như người dùng. Cả tệp đăng nhập `board` một lần vì mã 2 lớp không dùng lại được.
 
@@ -143,7 +143,6 @@ test('điện thoại: giữ chỗ buổi online, link họp chỉ hiện khi t�
   const later = await createEvent(48, { location: null, onlineUrl })
   const soon = await createEvent(0.2, { location: null, onlineUrl })
   await member.setViewportSize({ width: 390, height: 844 })
-  const fits = () => member.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)
 
   await member.goto(`/portal/events/${later.id}`)
   await member.getByRole('button', { name: 'Giữ chỗ', exact: true }).click()
@@ -153,12 +152,12 @@ test('điện thoại: giữ chỗ buổi online, link họp chỉ hiện khi t�
   expect(JSON.stringify(detail)).not.toContain(onlineUrl)
   const [download] = await Promise.all([member.waitForEvent('download'), member.getByRole('button', { name: 'Thêm vào lịch' }).click()])
   expect(await readFile(await download.path(), 'utf8')).toContain(`DTSTART:${startAt.replace(/[-:]|\.\d{3}/g, '')}`)
-  expect(await fits()).toBe(true)
+  await noOverflow(member)
 
   await member.goto(`/portal/events/${soon.id}`)
   await member.getByRole('button', { name: 'Giữ chỗ', exact: true }).click()
   await expect(member.getByRole('link', { name: 'Vào họp' })).toHaveAttribute('href', onlineUrl)
-  expect(await fits()).toBe(true)
+  await noOverflow(member)
   await member.setViewportSize({ width: 1280, height: 800 })
 })
 
@@ -486,7 +485,7 @@ test('xét đơn: ghi chú tự lưu, hẹn phỏng vấn không làm mất ch�
   await expect(column('Đơn mới')).toBeHidden()
   await board.getByLabel('Bước của đơn').selectOption({ label: 'Đơn mới 0' })
   await expect(column('Phỏng vấn')).toBeHidden()
-  expect(await board.evaluate('document.documentElement.scrollWidth <= window.innerWidth')).toBe(true)
+  await noOverflow(board)
   await board.setViewportSize({ width: 1280, height: 720 })
 
   // Chốt nhận: chưa có ngày hẹn thì máy chủ nhắc đúng ô, điền xong mới chốt được.

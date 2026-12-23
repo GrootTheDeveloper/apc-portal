@@ -1,11 +1,10 @@
 import { type APIResponse, expect, type Page, test } from '@playwright/test'
 
-import { loginAsAdmin } from './helpers.js'
+import { loginAsAdmin, noOverflow } from './helpers.js'
 
 // Một cuộc thi từ lúc đăng ký tới lúc xem điểm. Mỗi lượt tự tạo cuộc thi riêng nên chạy lại được.
 const tag = Date.now().toString(36)
 const inHours = (hours: number) => new Date(Date.now() + hours * 3_600_000).toISOString()
-const fits = (page: Page) => page.evaluate('document.documentElement.scrollWidth <= window.innerWidth')
 
 let board: Page
 let origin: string
@@ -37,7 +36,7 @@ test('khách đăng ký thi trên điện thoại, xem lại, sửa, hủy rồi
   await page.setViewportSize({ width: 390, height: 844 })
   await page.goto(`/contests/${contest.slug}`)
   await expect(page.getByRole('heading', { level: 1 })).toContainText('lần 7.')
-  expect(await fits(page)).toBe(true)
+  await noOverflow(page)
   await page.getByRole('link', { name: 'Đăng ký thi' }).first().click()
 
   await expect(page.getByRole('heading', { name: 'Đăng ký dự thi' })).toBeVisible()
@@ -56,7 +55,7 @@ test('khách đăng ký thi trên điện thoại, xem lại, sửa, hủy rồi
   await submit.click()
   await expect(main.getByLabel('Email sinh viên UMT')).toBeFocused()
   await main.getByLabel('Email sinh viên UMT').fill(`ky.${tag}@st.umt.edu.vn`)
-  expect(await fits(page)).toBe(true)
+  await noOverflow(page)
   await submit.click()
 
   await expect(page.getByRole('heading', { name: 'Tụi mình đã nhận đăng ký của bạn!' })).toBeVisible()
@@ -69,7 +68,7 @@ test('khách đăng ký thi trên điện thoại, xem lại, sửa, hủy rồi
   await main.getByLabel('Tên khoa của bạn').fill('Luật')
   await main.getByRole('button', { name: 'Lưu' }).click()
   await expect(main.getByText('Khóa 5, Luật')).toBeVisible()
-  expect(await fits(page)).toBe(true)
+  await noOverflow(page)
 
   await main.getByRole('button', { name: 'Hủy đăng ký' }).click()
   await page.getByRole('alertdialog', { name: 'Bạn muốn hủy đăng ký?' }).getByRole('button', { name: 'Hủy đăng ký' }).click()

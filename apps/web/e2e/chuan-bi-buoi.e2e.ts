@@ -1,6 +1,6 @@
 import { type APIResponse, expect, type Page, test } from '@playwright/test'
 
-import { loginAsAdmin } from './helpers.js'
+import { loginAsAdmin, noOverflow } from './helpers.js'
 
 // Tab Chuẩn bị và Tổng kết của một buổi. Đăng nhập một lần vì mã 2 lớp không dùng lại được.
 
@@ -76,7 +76,7 @@ test('chuẩn bị: chép mẫu, thêm việc, đánh dấu bằng bàn phím, b
 
   // Điện thoại không bị cuộn ngang.
   await board.setViewportSize({ width: 390, height: 844 })
-  expect(await board.evaluate(() => document.documentElement.scrollWidth - window.innerWidth)).toBeLessThanOrEqual(0)
+  await noOverflow(board)
   await board.setViewportSize({ width: 1280, height: 720 })
 })
 

@@ -67,9 +67,9 @@ export const inviteText = (event: Pick<AdminEvent, 'title' | 'startAt' | 'locati
 type Changed = Pick<AdminEvent, 'title' | 'status' | 'startAt' | 'endAt' | 'location' | 'onlineUrl' | 'postponedAt' | 'previousStartAt' | 'cancelReason' | 'qualifierStartAt'> & Partial<Pick<AdminEvent, 'lastChange'>>
 
 /** Lần đổi lịch gần nhất đổi những gì. Buổi cũ chưa ghi lại chuyện này thì đoán theo giờ cũ. */
-const changeOf = ({ lastChange, previousStartAt }: Changed) => lastChange ?? { startAt: previousStartAt !== null, endAt: false, place: previousStartAt === null }
+const changeOf = ({ lastChange, previousStartAt }: Changed) => lastChange ?? { startAt: previousStartAt !== null, endAt: false, place: previousStartAt === null, link: false, qualifier: false }
 
-/** Tin báo thay đổi mới nhất của buổi: hủy, hoãn, đổi giờ, đổi chỗ. Tin nào cũng nói đủ giờ và chỗ hiện tại. */
+/** Tin báo thay đổi mới nhất của buổi: hủy, hoãn, đổi giờ, đổi chỗ, đổi link họp, đổi giờ sơ loại. Tin nào cũng nói giờ hiện tại. */
 export function changeText(event: Changed) {
   if (event.status === 'CANCELLED') return cancelText(event.title, event.startAt, event.cancelReason ?? '')
   if (event.postponedAt) return postponeText(event.title, event.startAt)
@@ -80,13 +80,19 @@ export function changeText(event: Changed) {
   const name = event.qualifierStartAt ? `Chung kết ${event.title}` : event.title
   const where = event.location ? ` ở ${placeText(event)}` : event.onlineUrl ? ' online' : ''
   const moved = ` chuyển sang ${event.location ? placeText(event) : event.onlineUrl ? 'online' : 'chỗ mới'}`
-  if (change.startAt) return `${name} đổi sang ${start}${change.place ? ` và${moved}` : where && `, vẫn diễn ra${where}`} nhé.`
-  if (change.endAt) {
-    const end = formatWeekday(event.endAt) === formatWeekday(event.startAt) ? formatTime(event.endAt) : `${formatTime(event.endAt)} ${lowerFirst(formatWeekday(event.endAt))}`
-    return `${name} đổi giờ kết thúc sang ${end}${change.place ? ` và${moved}` : ''}, vẫn bắt đầu lúc ${start}${change.place ? '' : where} nhé.`
-  }
-  if (change.place) return `${name} ${day} lúc ${formatTime(event.startAt)}${moved} nhé.`
-  return `${name} vẫn diễn ra như lịch cũ, lúc ${start}${where} nhé.`
+  const end = formatWeekday(event.endAt) === formatWeekday(event.startAt) ? formatTime(event.endAt) : `${formatTime(event.endAt)} ${lowerFirst(formatWeekday(event.endAt))}`
+  const main = change.startAt
+    ? `${name} đổi sang ${start}${change.place ? ` và${moved}` : where && `, vẫn diễn ra${where}`} nhé.`
+    : change.endAt
+      ? `${name} đổi giờ kết thúc sang ${end}${change.place ? ` và${moved}` : ''}, vẫn bắt đầu lúc ${start}${change.place ? '' : where} nhé.`
+      : change.place
+        ? `${name} ${day} lúc ${formatTime(event.startAt)}${moved} nhé.`
+        : ''
+  const { qualifierStartAt } = event
+  const qualifier = change.qualifier && (qualifierStartAt ? `Sơ loại ${event.title} diễn ra lúc ${formatTime(qualifierStartAt)} ${lowerFirst(formatWeekday(qualifierStartAt))} nhé.` : `${event.title} không còn vòng sơ loại nhé.`)
+  const linkNews = event.onlineUrl ? 'có link họp mới' : 'không họp online nữa'
+  const link = change.link && (main ? `Buổi này cũng ${linkNews} nhé.` : `${name} ${day} lúc ${formatTime(event.startAt)} ${linkNews} nhé.`)
+  return [main, qualifier, link].filter(Boolean).join(' ') || `${name} vẫn diễn ra như lịch cũ, lúc ${start}${where} nhé.`
 }
 
 export const postponeText = (title: string, startAt: string) =>
@@ -105,7 +111,9 @@ export function changeTitle(event: Changed) {
     return `Đã đổi sang ${sameDay ? formatTime(event.startAt) : lowerFirst(formatWeekday(event.startAt))}`
   }
   if (change.endAt) return change.place ? 'Đã đổi giờ kết thúc và địa điểm' : 'Đã đổi giờ kết thúc'
-  return change.place ? 'Đã đổi địa điểm' : 'Buổi vẫn diễn ra như lịch cũ'
+  if (change.place) return 'Đã đổi địa điểm'
+  if (change.qualifier) return 'Đã đổi giờ sơ loại'
+  return change.link ? 'Đã đổi link họp' : 'Buổi vẫn diễn ra như lịch cũ'
 }
 
 /** Khách chưa được báo chuyện gì, nối sau "chưa được báo". */
@@ -113,7 +121,7 @@ export function changeNews(event: Changed) {
   if (event.status === 'CANCELLED') return 'là buổi này đã hủy'
   if (event.postponedAt) return 'là buổi này đang hoãn'
   const change = changeOf(event)
-  const news = [change.startAt ? 'giờ' : change.endAt && 'giờ kết thúc', change.place && 'chỗ'].filter(Boolean)
+  const news = [change.startAt ? 'giờ' : change.endAt && 'giờ kết thúc', change.place && 'chỗ', change.qualifier && 'giờ sơ loại', change.link && 'link họp'].filter(Boolean)
   return news.length > 0 ? `${news.join(' và ')} mới` : 'là buổi này vẫn diễn ra như lịch cũ'
 }
 

@@ -6,7 +6,7 @@ import { type EmailAction, type EmailImage, emailLayout, type EmailLine, WEB_BAS
 // message_templates. Mã đơn, mã đăng ký và link do mã nguồn tự nối, không nằm trong lời sửa được.
 
 type Message = {
-  group: 'RECRUITMENT' | 'EVENT'
+  group: 'RECRUITMENT' | 'EVENT' | 'CONTEST'
   label: string
   sentWhen: string
   channel: 'EMAIL' | 'ZALO'
@@ -16,9 +16,10 @@ type Message = {
   samples: Record<string, string>
   /** mục bắt buộc phải còn trong nội dung */
   required?: string[]
-  /** phần web tự nối sau lời nhắn: câu mẫu (mỗi dòng một đoạn), nhãn nút, hình */
+  /** phần web tự nối sau lời nhắn: câu mẫu (mỗi dòng một đoạn), nhãn và kiểu nút, hình */
   note?: string
   button?: string
+  buttonKind?: 'outline' | 'zalo'
   image?: EmailImage
 }
 
@@ -67,7 +68,7 @@ export const MESSAGES = {
     subject: '[APC] Kết quả đơn vào APC',
     body: `Thân chào bạn {Tên},\nCảm ơn bạn đã dành thời gian cho APC. Lần này tụi mình chưa thể nhận bạn, nhưng đợt sau bạn cứ thoải mái nộp đơn lại, còn các sự kiện của CLB thì lúc nào cũng mở đón bạn.${SIGN}`,
     samples: { 'Tên': 'Nhi', 'Đợt tuyển': 'Tuyển thành viên học kỳ 2' },
-    button: 'Xem sự kiện mở cho mọi người', image: 'song_omvai',
+    button: 'Xem sự kiện mở cho mọi người', buttonKind: 'outline', image: 'song_omvai',
   },
   TEMPORARY_PASSWORD: {
     group: 'RECRUITMENT', label: 'Mật khẩu tạm', sentWhen: 'Chỉ nhắn Zalo, không gửi email', channel: 'ZALO',
@@ -83,12 +84,33 @@ export const MESSAGES = {
     samples: { 'Tên': 'Hân', ...EVENT_SAMPLES, 'Thời gian': '18:00 đến 20:00 thứ Sáu 08/01' },
     note: `Mã giữ chỗ của bạn: 7K2F 9MXD 3HQ8\n${SEAT_CODE_NOTE}`, button: 'Xem vé', image: 'nang_ve',
   },
+  EVENT_RESCHEDULED: {
+    group: 'EVENT', label: 'Đổi giờ hoặc phòng', sentWhen: 'Gửi khi bạn lưu giờ mới', channel: 'EMAIL',
+    subject: '[APC] {Tin ngắn}',
+    body: 'Thân chào bạn {Tên},\n{Thay đổi}. Nếu không đi được, bạn hủy giữ chỗ giúp tụi mình nhé.\n\nThời gian: {Thời gian}\nĐịa điểm: {Địa điểm}',
+    samples: {
+      'Tên': 'Hân', 'Tin ngắn': 'Đổi giờ: Workshop Git sang 19:00', 'Thay đổi': 'Buổi này sẽ bắt đầu trễ hơn 30 phút, vẫn ở Phòng 502',
+      ...EVENT_SAMPLES, 'Thời gian': '19:00 đến 21:00 thứ Sáu 08/01',
+    },
+    button: 'Xem vé', image: 'nang_gio',
+  },
   EVENT_CANCELLED: {
     group: 'EVENT', label: 'Hủy buổi', sentWhen: 'Gửi khi bạn bấm Hủy buổi', channel: 'EMAIL',
     subject: '[APC] Thông báo hủy {Tên buổi}',
     body: 'Chào bạn,\nTụi mình đành hủy {Tên buổi} dự kiến lúc {Thời gian}, rất xin lỗi bạn.\nLý do: {Lý do}\n\nBạn không cần làm gì thêm với chỗ đã giữ. Khi có ngày mới, tụi mình sẽ cập nhật lên lịch ngay.',
     samples: { ...EVENT_SAMPLES, 'Lý do': 'diễn giả có việc bận đột xuất' },
-    button: 'Xem buổi khác', image: 'song_vay',
+    button: 'Xem buổi khác', buttonKind: 'outline', image: 'song_vay',
+  },
+  CONTEST_REMINDER: {
+    group: 'CONTEST', label: 'Trước ngày thi', sentWhen: 'Tự gửi trước một ngày: giờ có mặt, phòng, đồ cần mang theo', channel: 'EMAIL',
+    subject: '[APC] Giờ và phòng thi {Tên cuộc thi}',
+    body: 'Chào bạn {Tên},\nTụi mình hẹn gặp bạn ở {Vòng thi} {Ngày thi}.\n\n{Cần nhớ}',
+    samples: {
+      'Tên': 'Hân', 'Tên cuộc thi': 'APC Contest 2', 'Vòng thi': 'vòng chung kết', 'Ngày thi': 'thứ Bảy 17/04',
+      'Cần nhớ': '• Có mặt từ 12:30, thi từ 13:00\n• Phòng 501, tòa nhà Sáng tạo\n• Mang theo: thẻ sinh viên, giấy nháp, bút',
+    },
+    required: ['Cần nhớ'],
+    button: 'Vào nhóm Zalo cuộc thi', buttonKind: 'zalo', image: 'vat_cuocthi',
   },
 } satisfies Record<string, Message>
 
@@ -140,7 +162,7 @@ export function templateProblem(key: MessageKey, field: 'subject' | 'body', valu
 }
 
 /**
- * `button` lấy nhãn của mẫu khi không ghi riêng; `links` là các link phụ đứng cạnh.
+ * `button` lấy nhãn và kiểu của mẫu khi không ghi riêng; `links` là các link phụ đứng cạnh.
  * `body`: lời viết riêng cho bản ghi này, thay lời của mẫu; còn mục không điền được thì vẫn dùng lời của mẫu.
  */
 export type Extras = { lines?: EmailLine[]; button?: Omit<EmailAction, 'label'> & { label?: string }; links?: EmailAction[]; body?: string | null }
@@ -157,7 +179,7 @@ export async function compose(key: MessageKey, values: Values, { lines = [], but
   const email = emailLayout({
     subject,
     paragraphs: [...paragraphs.slice(0, end), ...lines, ...paragraphs.slice(end)],
-    actions: [...(button ? [{ ...button, label: button.label ?? message.button! }] : []), ...links],
+    actions: [...(button ? [{ kind: message.buttonKind ?? 'primary', ...button, label: button.label ?? message.button! } satisfies EmailAction] : []), ...links],
     ...(message.image ? { image: message.image } : {}),
   })
   // `zalo` là riêng lời nhắn, không kèm mã hay link, để chép sang khung chat.

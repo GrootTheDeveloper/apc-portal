@@ -15,6 +15,8 @@ const CHANNELS = [
   ['ZALO', 'Zalo'],
 ] as const
 
+const BUTTON_KIND = { primary: '', outline: '!bg-paper !text-ink shadow-[inset_0_0_0_1.5px_#9FB0C6]', zalo: '!bg-apc-blue' } as const
+
 /** "Người nhận sẽ thấy": lời đang soạn điền dữ liệu mẫu, dạng thư hoặc tin Zalo. */
 export function MessagePreview({ item, subject, body, dirty }: { item: MessageItem; subject: string; body: string; dirty: boolean }) {
   const [picked, setPicked] = useState<'EMAIL' | 'ZALO'>('EMAIL')
@@ -65,7 +67,7 @@ export function MessagePreview({ item, subject, body, dirty }: { item: MessageIt
             <p className="whitespace-pre-line">{main}</p>
             {item.note?.split('\n').map((line, index) => <p key={line} className={index === 0 ? 'font-extrabold' : undefined}>{line}</p>)}
             {sign && <p className="whitespace-pre-line">{sign}</p>}
-            {item.button && <span className="message-button">{item.button}</span>}
+            {item.button && <span className={`message-button ${BUTTON_KIND[item.buttonKind]}`}>{item.button}</span>}
           </div>
         </div>
       ) : (

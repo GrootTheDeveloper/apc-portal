@@ -54,7 +54,7 @@ describe('các ô của trang Hệ thống', () => {
   })
 
   it('tác vụ nền nào cũng có tên cho người đọc', () => {
-    const names = ['email', 'round-close', 'event-end', 'role-expiry', 'member-status', 'export-cleanup', 'retention', 'retention-dry-run', 'file-scan']
+    const names = ['email', 'round-close', 'event-end', 'contest-reminder', 'role-expiry', 'member-status', 'export-cleanup', 'retention', 'retention-dry-run', 'file-scan']
     const rows = jobRows({ ...fine, jobs: names.map((name) => ({ ...fine.jobs[0]!, name })) }, now)
     expect(rows.filter((job) => job.label === job.name)).toEqual([])
   })

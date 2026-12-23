@@ -110,6 +110,8 @@ export function MemberCheckIn({ user }: { user: Me }) {
   return (
     <Stage>
       <div className="text-center">
+        {/* Màn này không có biểu tượng nào: vẽ ẩn một cái để phông về sẵn, phòng lúc bấm thì mất mạng. */}
+        <Icon name="refresh" className="invisible absolute" />
         <span aria-hidden className="mark-stack mx-auto mb-4 block w-10">
           {['red', 'gold', 'blue'].map((color) => (
             <img key={color} src={`/assets/home/mark/mark-${color}.png`} alt="" />

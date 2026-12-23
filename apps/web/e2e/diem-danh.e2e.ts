@@ -1,6 +1,6 @@
 import { expect, type Locator, type Page, test } from '@playwright/test'
 
-import { loginAsAdmin } from './helpers.js'
+import { loginAsAdmin, noOverflow } from './helpers.js'
 
 // Một buổi từ lúc giữ chỗ tới lúc chốt điểm danh, bấm thật. Đăng nhập một lần vì mã 2 lớp không dùng lại được.
 
@@ -144,7 +144,7 @@ test('điện thoại: một nút lớn, việc khác trong ba chấm, nút ch�
   await board.getByRole('button', { name: 'Vắng có phép', exact: true }).click()
   await expect(board.getByRole('button', { name: 'Vắng có phép: Tuấn Kiệt' })).toBeVisible()
   await expect(filter('Chốt điểm danh')).toBeInViewport()
-  expect(await board.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true)
+  await noOverflow(board)
 })
 
 test('tab Giữ chỗ: thêm người, tăng số chỗ, tìm và lọc', async () => {

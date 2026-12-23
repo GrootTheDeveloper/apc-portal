@@ -1,6 +1,6 @@
 import { expect, type Page, test } from '@playwright/test'
 
-import { loginAsAdmin } from './helpers.js'
+import { loginAsAdmin, noOverflow } from './helpers.js'
 
 // Tạm nghỉ, đi lại rồi ra trường từ hồ sơ của một bạn, làm trên điện thoại.
 
@@ -56,7 +56,7 @@ test('tạm nghỉ, quay lại, rồi ra trường và giao lại vai trưởng 
   await submit.click()
   await expect(graduate).toBeHidden()
   await expect(page.locator('.record-head').getByText('Cựu thành viên')).toBeVisible()
-  expect(await page.evaluate(() => document.documentElement.scrollWidth - innerWidth)).toBeLessThanOrEqual(0)
+  await noOverflow(page)
   const { items } = await call<{ items: { key: string }[] }>(page, 'GET', `/admin/members/${user.id}/handover`)
   expect(items).toEqual([])
   expect((await own.request.get('/api/auth/me')).status()).toBe(401)
