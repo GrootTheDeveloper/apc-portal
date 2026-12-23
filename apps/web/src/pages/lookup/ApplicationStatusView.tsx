@@ -283,6 +283,7 @@ function InterviewActions({ app, interview, fanpage }: { app: ApplicationResult;
           Thêm vào lịch
         </a>
         <FanpageButton href={fanpage} label="Xin đổi giờ" onClick={() => void copyRequest()} />
+        {fanpage && <p className="text-balance text-center text-[14.5px] text-muted">Bấm Xin đổi giờ thì tin nhắn được chép sẵn, bạn dán vào khung chat của fanpage rồi gửi nhé.</p>}
       </div>
     </>
   )
