@@ -5,6 +5,7 @@ import { ConfirmDialog, type ConfirmValues } from '../../../components/ConfirmDi
 import { TemporaryPasswords } from '../../../components/TemporaryPasswords'
 import { useAuth } from '../../../hooks/useAuth'
 import { useToast } from '../../../hooks/useToast'
+import { useLogout } from '../../../layouts/useLogout'
 import { api } from '../../../lib/api'
 import { hasRole } from '../../../lib/auth'
 import { type AccountRow, type AccountState, accountState, shortName } from './accountTypes'
@@ -70,6 +71,7 @@ const ACTIONS: Record<AccountActionKey, (name: string) => { title: string; effec
  */
 export function AccountAction({ target, onClose, onChanged }: { target: { key: AccountActionKey; account: ActionAccount } | null; onClose: () => void; onChanged: () => void }) {
   const { user } = useAuth()
+  const { logout } = useLogout()
   const toast = useToast()
   const [created, setCreated] = useState<{ account: ActionAccount; password: string } | null>(null)
   // Giữ việc vừa đóng để chữ trong hộp không đổi lúc hộp đang biến mất.
@@ -83,6 +85,8 @@ export function AccountAction({ target, onClose, onChanged }: { target: { key: A
     // `updatedAt` của bản đang xem: ai đó vừa sửa trước thì API trả 409 (STATE-09).
     const body = { ...(reason ? { reason } : {}), ...(incidentId ? { incidentId } : {}), updatedAt: account.updatedAt }
     const result = await api<{ temporaryPassword?: string } | undefined>(`/admin/accounts/${account.id}/${key}`, { body })
+    // Vừa đăng xuất mọi máy của chính mình: về trang chủ như bấm Đăng xuất.
+    if (key === 'revoke-sessions' && account.id === user?.id) return logout()
     if (result?.temporaryPassword) setCreated({ account, password: result.temporaryPassword })
     else toast(ACTIONS[key](shortName(account.fullName)).done)
     onChanged()

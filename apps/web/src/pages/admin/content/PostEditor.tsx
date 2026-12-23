@@ -43,6 +43,8 @@ export function PostEditor({ post: initial }: { post?: AdminPostDetail }) {
   const current = useRef(initial)
   /** những bản gửi đi mà mất mạng trước khi có trả lời: có thể API đã lưu rồi */
   const unsure = useRef<PostValues[]>([])
+  /** cùng khóa cho mọi lần thử tạo bài: rớt mạng rồi thử lại thì nhận đúng bài đã tạo, không thành hai bài */
+  const [createKey] = useState(() => crypto.randomUUID())
   const update = (patch: Partial<PostValues>) => setValues((previous) => ({ ...previous, ...patch }))
 
   function keep(next: AdminPostDetail) {
@@ -74,10 +76,12 @@ export function PostEditor({ post: initial }: { post?: AdminPostDetail }) {
     async (value) => {
       const { current: known } = current
       if (known) return keep(await patch(known, value))
-      const created = await api<AdminPostDetail>(LIST, { body: postPayload(value) })
+      const created = await api<AdminPostDetail>(LIST, { body: postPayload(value), headers: { 'Idempotency-Key': createKey } })
       keep(created)
       // Đổi địa chỉ mà không qua router: chuyển route sẽ dựng lại trang, mất chữ đang gõ.
       window.history.replaceState(window.history.state, '', `${LIST}/${created.id}`)
+      // Bài đã tạo từ lần thử trước thì chưa có chữ gõ thêm sau đó.
+      if (postChanges(value, initialPostValues(created)).length > 0) keep(await patch(created, value))
     },
     values.title.trim() !== '' && !audienceError(values),
   )

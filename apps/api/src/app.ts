@@ -7,6 +7,7 @@ import Fastify from 'fastify'
 
 import type { AppConfig } from './config.js'
 import { registerErrorHandler } from './lib/errors.js'
+import { registerReplay } from './lib/replay.js'
 import { aboutRoutes } from './modules/about/routes.js'
 import { auditRoutes } from './modules/audit/routes.js'
 import { registerAuth } from './modules/auth/rbac.js'
@@ -99,6 +100,7 @@ export function buildApp(config: AppConfig, deps: AppDeps = {}) {
   registerErrorHandler(app)
   registerAuth(app)
   registerSession(app, config)
+  registerReplay(app)
 
   app.get('/health', async () => ({ status: 'ok', service: 'apc-api' }))
   app.register(authRoutes(config))
