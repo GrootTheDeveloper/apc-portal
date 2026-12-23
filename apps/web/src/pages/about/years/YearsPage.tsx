@@ -174,7 +174,7 @@ export function YearsPage() {
 
   return (
     <main className={softEnd ? '-mb-14' : ''}>
-      <Seo title="APC qua các năm" description="Hành trình từ GDSC-UMT đến APC: mỗi năm ai điều hành, có những gì đáng nhớ." path="/about/years" />
+      <Seo title="APC qua các năm" description="Từ GDSC-UMT đến APC: mỗi năm ai điều hành, đã làm gì." path="/about/years" />
       <section className="relative overflow-hidden bg-ink px-4 pb-6 pt-2 text-paper md:px-8 lg:pb-[70px]">
         <img alt="" src="/assets/mascot/manh_dam.webp" width={484} height={600} className="pointer-events-none absolute -right-10 -top-6 w-[230px] max-w-none lg:-right-[60px] lg:top-2 lg:w-[480px]" />
         <div className="relative mx-auto w-full max-w-container-max">
@@ -196,7 +196,7 @@ export function YearsPage() {
             </h1>
             <p className="mt-3 max-w-[520px] text-[16.5px] leading-normal text-[#D3DEEC] max-lg:max-w-[52%] lg:mt-[18px] lg:text-[19px]">
               <span className="lg:hidden">Từ GDSC-UMT tới APC.</span>
-              <span className="max-lg:hidden">Hành trình từ GDSC-UMT đến APC, bạn có thể mở từng năm ra để xem lại.</span>
+              <span className="max-lg:hidden">Từ GDSC-UMT đến APC. Bấm vào từng năm để xem.</span>
             </p>
           </div>
         </div>
@@ -213,8 +213,8 @@ export function YearsPage() {
         loading={years.loading}
         error={years.error}
         empty={items.length === 0}
-        emptyText="Tụi mình đang gom lại chuyện các năm"
-        emptyNote="Bạn ghé lại sau nhé, trong lúc đó mời bạn xem các buổi đã qua."
+        emptyText="Chưa có dữ liệu các năm trước"
+        emptyNote="Bạn xem các buổi đã qua trước nhé."
         emptyAction={<Link to="/events?tab=past" className={buttonClass('outline')}>Xem sự kiện đã qua</Link>}
         onRetry={years.reload}
       >

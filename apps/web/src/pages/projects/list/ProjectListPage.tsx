@@ -82,7 +82,7 @@ export function ProjectListPage() {
   const overlap = !!lead || (loading && page === 1)
   return (
     <main>
-      <Seo title="Dự án" description="Mỗi dự án bắt đầu từ ý tưởng của một bạn, khi hoàn thiện thì có người dùng thật." path="/projects" />
+      <Seo title="Dự án" description="Các dự án và sản phẩm do thành viên APC làm." path="/projects" />
       <section className={`relative bg-ink px-4 pt-[22px] text-paper md:px-8 md:pt-[46px] ${overlap ? 'pb-[88px] md:pb-[150px]' : 'pb-9 md:pb-14'}`}>
         <div aria-hidden className="absolute inset-0 overflow-hidden">
           <img alt="" src="/assets/mascot/manh_dam.webp" width={484} height={600} className="pointer-events-none absolute -right-11 -top-4 w-[230px] max-w-none md:-right-[60px] md:-top-[34px] md:w-[480px]" />
@@ -97,8 +97,8 @@ export function ProjectListPage() {
               <span className="mt-[0.09em] inline-block whitespace-nowrap rounded-[0.12em] bg-apc-red px-[0.15em] pb-[0.05em]">làm những dự án gì?</span>
             </h1>
             <p className="mt-[13px] max-w-[230px] text-[16.5px] leading-normal text-[#D3DEEC] md:mt-[18px] md:max-w-[520px] md:text-[19px]">
-              <span className="md:hidden">Ý tưởng của bạn, người dùng thật.</span>
-              <span className="max-md:hidden">Mỗi dự án bắt đầu từ ý tưởng của một bạn, khi hoàn thiện thì có người dùng thật.</span>
+              <span className="md:hidden">Do thành viên APC làm.</span>
+              <span className="max-md:hidden">Các dự án và sản phẩm do thành viên APC làm.</span>
             </p>
           </div>
         </div>

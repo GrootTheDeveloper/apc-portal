@@ -47,7 +47,7 @@ export function EventDetailPage() {
           action={<EventActionCard event={event} fanpage={fanpage} onChanged={reload} />}
         />
       </main>
-      <JoinStrip band={{ lead: 'Đi buổi nào cũng vui?', mark: 'Gia nhập APC cùng tụi mình.', image: 'song_vay', width: 316, height: 420 }} round={round} />
+      <JoinStrip band={{ lead: 'Muốn đi buổi nội bộ?', mark: 'Gia nhập APC.', image: 'song_vay', width: 316, height: 420 }} round={round} />
     </>
   )
 }

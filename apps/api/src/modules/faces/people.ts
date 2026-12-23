@@ -165,13 +165,12 @@ const toFace = (row: Consented, work: string | null = null) => ({
 })
 
 const isBoard = (row: Consented) => row.roles.some((grant) => grant.role === 'BOARD')
-const FEATURED_MAX = 5
 
 /** Hàng gương mặt ở trang chủ: Ban Chủ nhiệm đứng đầu. */
 export async function listFeaturedMembers() {
   const rows = await consentedMembers({ memberStatus: { notIn: [...FORMER] } })
   return {
-    items: rows.slice(0, FEATURED_MAX).map((row) => {
+    items: rows.map((row) => {
       const { work: _work, ...face } = toFace(row)
       return { ...face, title: memberTitle(row), isBoard: isBoard(row) }
     }),

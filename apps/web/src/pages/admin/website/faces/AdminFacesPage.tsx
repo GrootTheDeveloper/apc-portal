@@ -482,7 +482,7 @@ function GuestPreview({ data }: { data: AdminFaces }) {
         </div>
         <div className="grid gap-1.5 rounded-xl bg-paper p-3">
           <p className="mb-0.5 font-display text-[19px] font-extrabold leading-tight">
-            Những người <span className="text-apc-red">làm nên APC.</span>
+            Thành viên <span className="text-apc-red">CLB APC</span>
           </p>
           {data.departments.map((department, index) => {
             const look = departmentLook(department.code, index)

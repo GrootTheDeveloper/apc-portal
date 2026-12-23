@@ -141,7 +141,7 @@ function Saved({ reminder }: { reminder: Reminder }) {
           <b className="block text-apc-gold-soft">{phoneText(reminder.phoneNumber.replace(/\s/g, ''))}</b>
         </p>
         <img src="/assets/mascot/lua_chao.webp" alt="" width={398} height={440} className="mx-auto my-[26px] h-[270px] w-auto" />
-        <p className="mb-3.5">Trong lúc đợi, bạn ghé chơi một buổi với tụi mình nhé.</p>
+        <p className="mb-3.5">Trong lúc đợi, bạn đi thử một buổi mở nhé.</p>
         <Link to="/events" className={buttonClass('light', 'mb-1 w-full !bg-apc-gold hover:!text-ink')}>
           <Icon name="event" className="text-[21px]" />
           Xem buổi sắp tới

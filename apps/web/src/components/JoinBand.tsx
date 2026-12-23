@@ -10,17 +10,17 @@ type Band = { lead: string; mark: string; image: string; width: number; height: 
 // Lời mời cuối trang, mỗi trang một câu và một linh vật. Trang không có ở đây thì không có dải.
 const BANDS: Readonly<Record<string, Band>> = {
   '/about': { lead: 'Vào APC', mark: 'với tụi mình.', image: 'song_vay', width: 316, height: 420 },
-  '/about/years': { lead: 'Năm sau vẫn còn', mark: 'chỗ cho tên bạn.', image: 'nang_gio', width: 294, height: 320 },
-  '/people': { lead: 'Muốn có mặt', mark: 'ở trang này?', image: 'nang_comat', width: 318, height: 420 },
-  '/events': { lead: 'Bạn muốn tham gia nhiều hơn?', mark: 'Gia nhập APC cùng tụi mình.', image: 'nang_ve', width: 406, height: 420 },
-  '/news': { lead: 'Bạn muốn có tên', mark: 'trong bản tin của APC?', image: 'nang_thu', width: 293, height: 420 },
-  '/projects': { lead: 'Tụi mình đang cần thêm', mark: 'bạn cùng góp sức nhé.', image: 'song_day', width: 274, height: 320 },
+  '/about/years': { lead: 'Bạn muốn', mark: 'vào APC?', image: 'nang_gio', width: 294, height: 320 },
+  '/people': { lead: 'Bạn muốn', mark: 'vào APC?', image: 'nang_comat', width: 318, height: 420 },
+  '/events': { lead: 'Muốn đi buổi nội bộ?', mark: 'Gia nhập APC.', image: 'nang_ve', width: 406, height: 420 },
+  '/news': { lead: 'Bạn muốn', mark: 'vào APC?', image: 'nang_thu', width: 293, height: 420 },
+  '/projects': { lead: 'Muốn làm dự án?', mark: 'Gia nhập APC.', image: 'song_day', width: 274, height: 320 },
 }
 
 // Mọi bài trong /news, mọi dự án dùng chung một câu.
-const NEWS_BAND: Band = { lead: 'Buổi sau có bạn tham gia cùng không?', mark: 'Mời bạn vào APC.', image: 'nang_ve', width: 406, height: 420 }
+const NEWS_BAND: Band = { lead: 'Bạn muốn', mark: 'vào APC?', image: 'nang_ve', width: 406, height: 420 }
 
-const PROJECT_BAND: Band = { lead: 'Bạn muốn cùng làm dự án?', mark: 'Gia nhập APC cùng tụi mình.', image: 'nang_chi', width: 620, height: 640 }
+const PROJECT_BAND: Band = { lead: 'Muốn làm dự án?', mark: 'Gia nhập APC.', image: 'nang_chi', width: 620, height: 640 }
 
 /** Nút vàng của dải: đợt đang mở thì nộp đơn luôn, không có đợt thì ghi tên chờ nhắc. */
 function JoinButton({ round, className }: { round: OpenRound; className: string }) {

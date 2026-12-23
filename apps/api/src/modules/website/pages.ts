@@ -33,8 +33,8 @@ export const SITE_PAGES = {
     sections: [
       { key: 'hero', title: 'Ảnh bìa', fields: [image('image', 'Ảnh nền', 'Đổi ảnh nền'), line('alt', 'Mô tả ảnh cho bạn không nhìn thấy', 'Sửa mô tả ảnh', 200), line('eyebrow', 'Dòng chào'), ...heading, intro] },
       { key: 'banner', title: 'Dải đợt tuyển', fields: [text('text', 'Câu trên dải', 'Sửa câu trên dải', 160)] },
-      { key: 'values', title: 'Ba chữ, ba tinh thần', fields: [...heading, intro, ...(['Adaptive', 'Progressive', 'Creative'] as const).map((word) => text(word.charAt(0).toLowerCase(), word, `Sửa lời của ${word}`))] },
-      { key: 'activities', title: 'Cùng học, cùng làm', fields: [...heading, intro, ...ideas(4, 'chặng')] },
+      { key: 'values', title: 'Logo có gì?', fields: [...heading, intro, ...(['Adaptive', 'Progressive', 'Creative'] as const).map((word) => text(word.charAt(0).toLowerCase(), word, `Sửa lời của ${word}`))] },
+      { key: 'activities', title: 'Vào APC làm gì?', fields: [...heading, intro, ...ideas(4, 'chặng')] },
       { key: 'faces', title: 'Gương mặt APC', fields: heading },
       { key: 'events', title: 'Sắp diễn ra', fields: heading },
       { key: 'judge', title: 'Thử chấm một bài', fields: [...heading, intro] },

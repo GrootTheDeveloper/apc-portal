@@ -24,7 +24,7 @@ export function ProjectsSection({ items = [] }: { items?: HomeProject[] }) {
       <div className="mx-auto grid w-full max-w-container-max gap-y-6 lg:grid-cols-[0.9fr_1.1fr] lg:grid-rows-[1fr_1fr] lg:gap-x-16">
         <div className="lg:self-end">
           <Eyebrow data-rv className="text-apc-gold-soft">
-            làm ra là để dùng
+            đang chạy
           </Eyebrow>
           <h2
             data-rv

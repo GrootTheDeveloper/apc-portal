@@ -33,13 +33,13 @@ export function PeoplePage() {
   const chips = data && [
     { code: '', label: 'Cả nhà' },
     ...data.departments.map((item) => ({ code: item.code, label: plainDepartment(item.name) })),
-    ...(data.alumni.length > 0 ? [{ code: ALUMNI, label: 'Người đi trước' }] : []),
+    ...(data.alumni.length > 0 ? [{ code: ALUMNI, label: 'Cựu thành viên' }] : []),
   ]
   const departments = data?.departments.map((item, index) => ({ ...item, look: departmentLook(item.code, index) })) ?? []
 
   return (
     <main className="-mb-14">
-      <Seo title="Gương mặt APC" description="Những người làm nên CLB Lập trình Ứng dụng: Ban Chủ nhiệm, các ban và những người đi trước." path="/people" />
+      <Seo title="Gương mặt APC" description="Ban Chủ nhiệm, thành viên các ban và cựu thành viên CLB APC." path="/people" />
       <section className="relative z-[1] bg-apc-gold px-4 pb-6 pt-[22px] text-ink md:px-8 lg:pb-24 lg:pt-[46px]">
         <span aria-hidden className="absolute inset-0 overflow-hidden">
           <img alt="" src="/assets/mascot/manh_vang.webp" width={560} height={522} className="absolute -right-8 -top-6 w-[250px] max-w-none lg:-top-[34px] lg:left-[min(23vw,460px)] lg:right-auto lg:w-[480px]" />
@@ -53,11 +53,11 @@ export function PeoplePage() {
               gương mặt apc
             </p>
             <h1 className="mt-1.5 font-display text-[clamp(43px,6vw,76px)] font-extrabold leading-[1.02] tracking-[-0.025em] lg:mt-2">
-              Những người
+              Thành viên
               <br />
-              <span className="mt-[0.09em] inline-block whitespace-nowrap rounded-[0.12em] bg-apc-red px-[0.15em] pb-[0.05em] text-paper">làm nên APC.</span>
+              <span className="mt-[0.09em] inline-block whitespace-nowrap rounded-[0.12em] bg-apc-red px-[0.15em] pb-[0.05em] text-paper">CLB APC</span>
             </h1>
-            <p className="mt-3 min-h-[1.5em] text-[17px] leading-normal lg:mt-[18px] lg:text-[19px]">{data && `${data.memberCount} bạn, ${numberWord(departments.length)} ban, một nhà.`}</p>
+            <p className="mt-3 min-h-[1.5em] text-[17px] leading-normal lg:mt-[18px] lg:text-[19px]">{data && `${data.memberCount} bạn, ${numberWord(departments.length)} ban.`}</p>
             {chips && (
               <div role="group" aria-label="Lọc theo ban" className="-mx-4 mt-4 flex gap-2 overflow-x-auto px-4 pb-1 [scrollbar-width:none] md:mx-0 md:flex-wrap md:px-0 lg:mt-6">
                 {chips.map((chip) => (
@@ -94,8 +94,8 @@ export function PeoplePage() {
               <figure data-rv className="mt-8 overflow-hidden rounded-[20px] bg-ink text-paper lg:mt-10">
                 <img alt="Tranh 3D: ba linh vật Lửa, Nắng, Sóng nằm cạnh nhau trên một bàn phím khổng lồ giữa trời đêm" loading="lazy" src="/assets/home/photos/hackathon.jpg" width={1200} height={800} className="h-[200px] w-full object-cover object-[50%_38%] md:h-[300px] lg:h-[380px]" />
                 <figcaption className="px-4 py-3">
-                  <b className="block font-display text-[22px] font-bold leading-[1.12]">Cuối tuần nào cũng gặp</b>
-                  Học xong thì ngồi lại, nói đủ chuyện.
+                  <b className="block font-display text-[22px] font-bold leading-[1.12]">Sinh hoạt hằng tuần</b>
+                  Mỗi tuần một buổi.
                 </figcaption>
               </figure>
             )}
@@ -174,7 +174,7 @@ function Departments({ departments, open }: { departments: StyledDepartment[]; /
               <MemberCard key={face.shareCode} face={face} look={department.look} seed={index * 3 + position} />
             ))}
             {department.faces.length === 0 && (
-              <p className="col-span-full rounded-[20px] bg-soft p-4 text-muted lg:col-span-2">Các bạn trong ban chưa hiện trên web. Bạn ghé một buổi sinh hoạt để gặp trực tiếp nhé.</p>
+              <p className="col-span-full rounded-[20px] bg-soft p-4 text-muted lg:col-span-2">Các bạn trong ban chưa hiện trên web.</p>
             )}
             {more && (
               <button type="button" aria-expanded={isOpen} onClick={() => toggle(department.code)} className="grid min-h-[120px] place-content-center justify-items-center gap-2 rounded-[20px] bg-apc-gold p-3 font-display text-[18px] font-bold text-ink lg:hidden">
@@ -215,7 +215,7 @@ function Alumni({ items }: { items: Alumnus[] }) {
       <div className="mx-auto w-full max-w-container-max">
         <div className="flex flex-wrap items-end justify-between gap-x-6">
           <h2 data-rv className="font-display text-[31px] font-extrabold leading-[1.05] tracking-[-0.02em] lg:text-[44px]">
-            Người đi trước, <span className="text-apc-red max-lg:block">vẫn là người nhà.</span>
+            Cựu <span className="text-apc-red max-lg:block">thành viên</span>
           </h2>
           <YearsLink className="max-lg:hidden" />
         </div>
@@ -228,7 +228,7 @@ function Alumni({ items }: { items: Alumnus[] }) {
             ))}
           </ul>
         ) : (
-          <p className="mt-4 text-[17px] text-muted">Tụi mình đang hỏi từng anh chị khóa trước, ai đồng ý thì sẽ có mặt ở đây.</p>
+          <p className="mt-4 text-[17px] text-muted">Chưa có ai. Tụi mình chỉ hiện những anh chị đã đồng ý.</p>
         )}
         <div className="mt-5 flex flex-wrap items-center justify-between gap-x-6 gap-y-2">
           <p className="flex items-center gap-2 text-muted">
