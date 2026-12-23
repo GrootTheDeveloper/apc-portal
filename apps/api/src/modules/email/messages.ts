@@ -163,16 +163,17 @@ export function templateProblem(key: MessageKey, field: 'subject' | 'body', valu
 
 /**
  * `button` lấy nhãn và kiểu của mẫu khi không ghi riêng; `links` là các link phụ đứng cạnh.
+ * `subject`: tiêu đề riêng; `before`: câu đứng trước lời của mẫu.
  * `body`: lời viết riêng cho bản ghi này, thay lời của mẫu; còn mục không điền được thì vẫn dùng lời của mẫu.
  */
-export type Extras = { lines?: EmailLine[]; button?: Omit<EmailAction, 'label'> & { label?: string }; links?: EmailAction[]; body?: string | null }
+export type Extras = { lines?: EmailLine[]; button?: Omit<EmailAction, 'label'> & { label?: string }; links?: EmailAction[]; body?: string | null; subject?: string; before?: string }
 
 /** Điền lời đang dùng (bản đã sửa hoặc lời gốc) rồi nối phần của mã nguồn. Thiếu dữ liệu thì ném MissingDataError. */
-export async function compose(key: MessageKey, values: Values, { lines = [], button, links = [], body: ownBody }: Extras = {}) {
+export async function compose(key: MessageKey, values: Values, { lines = [], button, links = [], body: ownBody, subject: ownSubject, before = '' }: Extras = {}) {
   const message = messageOf(key)
   const saved = await db.messageTemplate.findUnique({ where: { key }, select: { subject: true, body: true } })
-  const subject = fill((saved ?? message).subject, values).replace(/[\r\n]+/g, ' ')
-  const body = (ownBody && tryFill(ownBody, values)) || fill((saved ?? message).body, values)
+  const subject = ownSubject ?? fill((saved ?? message).subject, values).replace(/[\r\n]+/g, ' ')
+  const body = before + ((ownBody && tryFill(ownBody, values)) || fill((saved ?? message).body, values))
   const paragraphs = body.split(/\n{2,}/)
   // Mã đơn đứng trên lời ký, không rơi xuống dưới tên người gửi.
   const end = paragraphs.length - (paragraphs.at(-1)?.startsWith('Thân mến') ? 1 : 0)

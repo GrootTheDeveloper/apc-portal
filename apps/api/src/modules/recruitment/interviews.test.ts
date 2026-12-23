@@ -292,6 +292,10 @@ describe('Đổi giờ và nhắn lại', () => {
     expect(response.statusCode).toBe(200)
     expect(response.json()).toMatchObject({ startAt: moved.toISOString(), endAt: new Date(moved.getTime() + 30 * MINUTE).toISOString(), previousStartAt: startAt.toISOString(), invitedAt: null, rescheduleRequest: null })
     expect(await emails(interview.id)).toBe(1)
+    // Thư và tin Zalo nói rõ là đổi giờ, không phải một lời mời nữa.
+    const mail = await templateFor('APPLICATION_INTERVIEW')!(interview.id)
+    expect(mail).toMatchObject({ subject: '[APC] Đổi giờ phỏng vấn của bạn', zalo: expect.stringMatching(/^Tụi mình đổi giờ hẹn phỏng vấn của bạn từ .+ sang .+ nhé\./) })
+    expect(response.json().message).toBe(mail!.zalo)
 
     // Bản cũ thì 409; đổi tiếp lần nữa khi thư trước còn chờ thì vẫn chỉ một thư, và vẫn nhớ giờ đầu tiên.
     const again = { startAt: new Date(startAt.getTime() + 4 * HOUR).toISOString(), updatedAt: interview.updatedAt.toISOString() }

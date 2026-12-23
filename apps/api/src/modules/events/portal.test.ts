@@ -6,6 +6,7 @@ import { buildApp } from '../../app.js'
 import { loadConfig } from '../../config.js'
 import { db } from '../../db/client.js'
 import { publicCode } from '../../lib/ids.js'
+import { EMAIL_TEMPLATES } from '../email/templates.js'
 import type { AuthUser } from '../auth/rbac.js'
 
 /**
@@ -457,6 +458,14 @@ describe('POST /portal/events/:id/registrations', () => {
       where: { refType: 'EVENT_REGISTRATION', refId: row.id, type: 'EVENT_REGISTRATION_CANCELLED_MEMBER' },
     })
     expect(cancellations).toHaveLength(1)
+
+    // Buổi đang hoãn thì thư hủy không mời giữ chỗ lại, vì chưa nhận chỗ.
+    const mail = () => EMAIL_TEMPLATES.EVENT_REGISTRATION_CANCELLED_MEMBER(row.id)
+    expect((await mail())?.text).toContain('Giữ chỗ lại')
+    await db.event.update({ where: { id: event.id }, data: { postponedAt: new Date() } })
+    const postponed = (await mail())?.text
+    expect(postponed).toContain('Khi buổi có ngày mới')
+    expect(postponed).not.toContain('Giữ chỗ lại')
   })
 
   it('sự kiện nội bộ ban khác → 404, không tiết lộ sự kiện có tồn tại (docs/02 mục 12)', async () => {
