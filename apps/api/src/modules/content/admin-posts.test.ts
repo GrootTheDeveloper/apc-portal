@@ -997,7 +997,8 @@ describe('cất và khôi phục', () => {
     await setStatus(post.id, 'media', 'UNPUBLISH')
     expect((await edit(post.id, 'media', { scope: 'INTERNAL', audience: 'DEPARTMENT', audienceDepartmentId: mediaDeptId, title: `Chuyện riêng ${tag}` })).statusCode).toBe(200)
     expect((await setStatus(post.id, 'media', 'PUBLISH')).statusCode).toBe(200)
-    expect((await req('POST', `/portal/feed/${card.id}/restore`, 'media', {})).statusCode).toBe(200)
+    // Bài không còn trên web thì hiện lại thẻ cũng không ai thấy: nói rõ, đừng báo là xong.
+    expect((await req('POST', `/portal/feed/${card.id}/restore`, 'media', {})).statusCode).toBe(409)
     expect(await seen()).toBe(0)
   })
 

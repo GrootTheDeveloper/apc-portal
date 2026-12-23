@@ -341,6 +341,10 @@ export async function hidePost(request: FastifyRequest, id: string) {
 
 export async function restorePost(request: FastifyRequest, id: string) {
   await loadOwned(currentUser(request), id)
+  // Thẻ của bài website đã gỡ hoặc đã cất thì hiện lại cũng không ai thấy (visibleWhere).
+  if (await db.feedPost.count({ where: { id, newsPost: { NOT: { status: 'PUBLISHED', scope: 'PUBLIC' } } } })) {
+    throw conflict('Bài này không còn ở trang Tin tức nên thẻ chưa hiện lại được. Bạn đăng lại bài ở mục Bài viết trước nhé.')
+  }
   await db.$transaction(async (tx) => {
     await changePost(tx, id, 'HIDDEN', { status: 'ACTIVE', hiddenById: null })
     await feedAudit(tx, request, AUDIT_ACTIONS.FEED_POST_RESTORE, id)
