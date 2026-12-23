@@ -1,3 +1,4 @@
+import { useEffect } from 'react'
 import { Link } from 'react-router-dom'
 
 import { useAuth } from '../hooks/useAuth'
@@ -11,7 +12,9 @@ import { PageTitle } from './Seo'
  * vai nào thì bỏ trống. Chỉ dùng cho 403 theo vai; dữ liệu ngoài phạm vi ban là 404, không nói gì thêm.
  */
 export function DeniedState({ roles, heading }: { roles?: readonly Role[] | undefined; heading?: 'h1' | 'h2' }) {
-  const { user } = useAuth()
+  const { user, refresh } = useAuth()
+  // Vai có thể vừa đổi trong lúc web đang mở: hỏi lại một lần, được thì tự vào trang hoặc sang bước bật 2 lớp.
+  useEffect(() => void refresh(), [refresh])
   const title = roles?.length ? `Trang này của ${ownersText(roles)}` : 'Bạn chưa mở được phần này'
   return (
     <>

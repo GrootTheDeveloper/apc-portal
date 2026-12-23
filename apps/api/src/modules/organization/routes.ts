@@ -1,5 +1,6 @@
 import type { FastifyPluginAsync } from 'fastify'
 
+import { READ_LIMIT } from '../../lib/rateLimit.js'
 import { requireRole, requireWebEditor } from '../auth/rbac.js'
 import {
   createAdminDepartment,
@@ -17,7 +18,7 @@ import {
 
 export const organizationRoutes: FastifyPluginAsync = async (app) => {
   // Public route: GET /public/home
-  app.get('/public/home', { config: { rateLimit: { max: 120, timeWindow: '1 minute' } } }, () => getPublicHome())
+  app.get('/public/home', READ_LIMIT, () => getPublicHome())
 
   // Admin routes: Chỉ vai trò BOARD (PAGE-MGT-ORG-01 đến 05, FLOW-24)
   app.register(async (admin) => {

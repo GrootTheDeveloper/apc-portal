@@ -7,6 +7,7 @@ import { buildApp } from '../../app.js'
 import { loadConfig } from '../../config.js'
 import { db } from '../../db/client.js'
 import { publicCode } from '../../lib/ids.js'
+import { SOURCE_IP_MAX } from '../../lib/rateLimit.js'
 import { PRIVACY_POLICY_VERSION } from '../consent/service.js'
 import { CONTACT_CONSENT } from './guestConsent.js'
 import { DUPLICATE_REGISTRATION_MESSAGE, endPastEvents } from './service.js'
@@ -289,7 +290,7 @@ describe('GET /public/events', () => {
   it('có giới hạn lượt cho cả danh sách lẫn trang của một buổi', async () => {
     const { slug } = await createEvent({ suffix: 'read-limit' })
     for (const url of ['/public/events?pageSize=1', `/public/events/${slug}`]) {
-      expect((await app.inject({ method: 'GET', url })).headers['x-ratelimit-limit']).toBe('300')
+      expect((await app.inject({ method: 'GET', url })).headers['x-ratelimit-limit']).toBe('600')
     }
   })
 
@@ -750,16 +751,16 @@ describe('POST /public/lookup với mã vé', () => {
     expect((await postLookup(payload, { ip })).json().error).toBe('rate_limited')
   })
 
-  it('một IP spam nhiều email khác nhau: lượt thứ 31 trong 15 phút nhận 429 theo địa chỉ nguồn (SEC-05)', async () => {
+  it('một IP spam nhiều email khác nhau: quá ngưỡng trong 15 phút nhận 429 theo địa chỉ nguồn (SEC-05)', async () => {
     const ip = nextIp()
 
-    // Mỗi email là một ô (IP, email) riêng nên 30 lượt đầu chỉ 404; lượt 31 chạm ngưỡng theo IP
+    // Mỗi email là một ô (IP, email) riêng nên các lượt đầu chỉ 404, tới lượt chạm ngưỡng theo IP thì chặn
     const statuses: number[] = []
-    for (let attempt = 0; attempt < 31; attempt++) {
+    for (let attempt = 0; attempt <= SOURCE_IP_MAX; attempt++) {
       statuses.push((await postLookup({ email: `ip-flood-${attempt}-${tag}@test.local`, code: 'XXXXXXXXXXXX' }, { ip })).statusCode)
     }
-    expect(statuses.slice(0, 30).every((status) => status === 404)).toBe(true)
-    expect(statuses[30]).toBe(429)
+    expect(statuses.slice(0, -1).every((status) => status === 404)).toBe(true)
+    expect(statuses.at(-1)).toBe(429)
     // Tiếp tục bị chặn kể cả khi đổi sang email mới hoàn toàn
     const next = await postLookup({ email: `ip-flood-after-${tag}@test.local`, code: 'XXXXXXXXXXXX' }, { ip })
     expect(next.statusCode).toBe(429)

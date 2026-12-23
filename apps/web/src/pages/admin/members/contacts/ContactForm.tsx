@@ -80,7 +80,7 @@ export function ContactForm({ group = 'PARTNER', person, onSaved, onBack, onRelo
   const changed = (Object.keys(values) as (keyof Values)[]).filter((name) => JSON.stringify(values[name]) !== JSON.stringify(initial[name]))
   useUnsaved(changed.length > 0 && !pending)
 
-  const search = useMemo(() => ({ method: 'POST' as const, body: { status: 'ACTIVE', sort: 'name', pageSize: 100 } }), [])
+  const search = useMemo(() => ({ method: 'POST' as const, body: { status: 'ACTIVE', sort: 'name', pageSize: 1000 } }), [])
   const members = useApi<Page<MemberListItem>>('/admin/members/search', search)
   const keepers = [...(person?.keeper ? [person.keeper] : []), ...(members.data?.items ?? []).filter(({ id }) => id !== person?.keeper?.id)]
 

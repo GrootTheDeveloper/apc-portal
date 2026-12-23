@@ -21,7 +21,7 @@ import { RoundDialog } from './RoundDialog'
 import { WaitingList } from './WaitingList'
 import { REMINDERS_PATH } from './waitingText'
 
-const EVERY_APPLICATION: ApiOptions = { method: 'POST', body: { pageSize: 200 } }
+const EVERY_APPLICATION: ApiOptions = { method: 'POST', body: { pageSize: 1000 } }
 
 /** Tuyển thành viên: một trang ba tab, cùng xem một đợt của năm học đang chọn. Đơn mở thành hộp thoại trên trang này. */
 export function AdminRecruitmentPage() {

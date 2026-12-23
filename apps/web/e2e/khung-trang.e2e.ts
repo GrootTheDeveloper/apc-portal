@@ -226,6 +226,19 @@ test('hết phiên mà không viết gì dở thì sang trang đăng nhập, xon
   await expect(page).toHaveURL(/\/login\?returnTo=%2Fportal%2F(events|feed)$/)
 })
 
+test('vừa được giao Ban Chủ nhiệm khi đang mở web: bấm sang trang khác là tới bước bật 2 lớp, không vào ngõ cụt', async ({ page }) => {
+  await loginAsUser(page, 'manager.a')
+  await page.waitForURL(/\/(portal|admin)/)
+  await page.goto('/admin/events')
+  await expect(page.getByRole('heading', { name: 'Sự kiện của CLB' })).toBeAttached()
+  // Trả lời giả để tài khoản mẫu không đổi vai.
+  const me = await (await page.request.get('/api/auth/me')).json()
+  await page.route('**/api/auth/me', (route) => route.fulfill({ json: { ...me, privilegedRole: 'BOARD', twoFactor: 'setup' } }))
+  await page.route('**/api/admin/today', (route) => route.fulfill({ status: 403, json: { error: 'forbidden', message: 'Bạn chưa mở được phần này.' } }))
+  await page.getByRole('navigation', { name: 'Menu quản trị' }).getByRole('link', { name: 'Tổng quan' }).click()
+  await expect(page).toHaveURL(/\/account\/setup-two-factor$/)
+})
+
 test('đăng xuất: còn phần chưa lưu thì hỏi trước, máy chủ lỗi thì ở lại và báo', async ({ page }) => {
   await loginAsAdmin(page, 'board')
   // Trang có nút Lưu, không tự lưu.

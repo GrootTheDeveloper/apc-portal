@@ -68,7 +68,7 @@ export function MemberDirectoryListPage() {
       <ClubTabs total={filters?.total} />
       <div className="mb-2 mt-3 flex sm:mb-3.5 flex-wrap items-center justify-between gap-x-6 gap-y-3 sm:mt-2">
         <h1 className="font-display text-[46px] font-extrabold leading-[1.05] max-lg:text-[36px] max-sm:sr-only">Tìm bạn hỗ trợ trong CLB</h1>
-        <div className="flex w-full sm:w-[430px] [&>.search-field]:!max-w-none [&>.search-field]:!flex-1 [&_.field:not(:focus)]:!shadow-none [&_.field]:!min-h-[52px] [&_.field]:!text-ellipsis [&_.field]:!rounded-[14px] [&_.field]:!bg-soft [&_.field]:!font-semibold [&_.field]:!pl-12 [&_.material-symbols-outlined]:!left-4 [&_.material-symbols-outlined]:!top-[15px]">
+        <div className="flex w-full sm:w-[430px] [&>.search-field]:!max-w-none [&>.search-field]:!flex-1 [&_.field:not(:focus)]:!shadow-none [&_.field]:!min-h-[52px] [&_.field]:!text-ellipsis [&_.field]:!rounded-[14px] [&_.field]:!bg-soft [&_.field]:!font-semibold [&_.field]:!pl-12 [&_.material-symbols-outlined]:!left-4">
           <SearchField label={SEARCH_LABEL} placeholder={narrow ? 'Tìm bạn biết Figma' : SEARCH_LABEL} value={q} onSearch={(value) => update({ q: value || null }, true)} />
         </div>
       </div>

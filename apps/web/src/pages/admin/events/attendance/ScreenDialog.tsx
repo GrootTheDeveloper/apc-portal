@@ -25,6 +25,28 @@ function usePolling(reload: () => void, on: boolean) {
   }, [on])
 }
 
+/** Giữ máy chiếu không tự tắt màn hình. Sang thẻ khác thì trình duyệt nhả ra, quay lại thì xin lại. */
+function useKeepAwake() {
+  useEffect(() => {
+    let lock: WakeLockSentinel | undefined
+    let closed = false
+    const keep = () => {
+      if (document.visibilityState !== 'visible') return
+      navigator.wakeLock?.request('screen').then(
+        (granted) => (closed ? void granted.release() : (lock = granted)),
+        () => undefined,
+      )
+    }
+    keep()
+    document.addEventListener('visibilitychange', keep)
+    return () => {
+      closed = true
+      document.removeEventListener('visibilitychange', keep)
+      void lock?.release()
+    }
+  }, [])
+}
+
 const SCREENS = [
   { screen: 'check-in', label: 'Điểm danh' },
   { screen: 'survey', label: 'Khảo sát cuối buổi' },
@@ -35,6 +57,7 @@ type ScreenName = (typeof SCREENS)[number]['screen']
 export function ScreenDialog({ eventId, survey, onClose }: { eventId: string; survey: boolean; onClose: () => void }) {
   const dialog = useRef<HTMLDialogElement>(null)
   const [screen, setScreen] = useState<ScreenName>('check-in')
+  useKeepAwake()
 
   useLayoutEffect(() => {
     const element = dialog.current

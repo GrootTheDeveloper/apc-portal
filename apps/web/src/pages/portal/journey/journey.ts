@@ -53,21 +53,24 @@ export function yearStats(items: readonly JourneyItem[]) {
 
 export type Milestone = { label: string; note: string; state: 'done' | 'next' | 'later'; need: number }
 
-/** Năm cột mốc trong một năm học. */
-export function milestones(items: readonly JourneyItem[]): Milestone[] {
+/** Năm cột mốc trong một năm học; `past` là năm đã qua, không còn mốc nào đang tới. */
+export function milestones(items: readonly JourneyItem[], past = false): Milestone[] {
   const { present, streak } = yearStats(items)
   const dates = items.filter((item) => item.state === 'PRESENT').map((item) => item.startAt).sort((a, b) => a.localeCompare(b))
   const next = GOALS.find((goal) => goal > present)
   const count = (need: number): Milestone => {
     const label = need === 1 ? 'Buổi đầu tiên' : `${need} buổi có mặt`
     if (present >= need) return { label, need, state: 'done', note: `Đã đạt vào tháng ${vnParts(dates[need - 1]!).month}` }
+    if (past) return { label, need, state: 'later', note: `Năm đó bạn có mặt ${present} buổi` }
     if (need !== next) return { label, need, state: 'later', note: 'Cột mốc sau đó' }
     return { label, need, state: 'next', note: present === 0 ? 'Bạn ghé một buổi là đạt mốc này' : `Bạn đã tham gia ${present} buổi, còn ${need - present} buổi nữa là đạt mốc này` }
   }
   const weeks: Milestone =
     streak.longest >= 3
-      ? { label: '3 tuần liền', need: 3, state: 'done', note: streak.current >= 3 ? `Bạn đã đạt mốc này và đang duy trì ${streak.current} tuần liền` : `Chuỗi dài nhất của bạn là ${streak.longest} tuần` }
-      : { label: '3 tuần liền', need: 3, state: present > 0 ? 'next' : 'later', note: streak.current > 0 ? `Bạn đang có ${streak.current} tuần liền, còn ${3 - streak.current} tuần nữa là đạt mốc này` : 'Bạn tới đều ba tuần liên tiếp là đạt mốc này' }
+      ? { label: '3 tuần liền', need: 3, state: 'done', note: streak.current >= 3 && !past ? `Bạn đã đạt mốc này và đang duy trì ${streak.current} tuần liền` : `Chuỗi dài nhất của bạn là ${streak.longest} tuần` }
+      : past
+        ? { label: '3 tuần liền', need: 3, state: 'later', note: `Chuỗi dài nhất của bạn là ${streak.longest} tuần` }
+        : { label: '3 tuần liền', need: 3, state: present > 0 ? 'next' : 'later', note: streak.current > 0 ? `Bạn đang có ${streak.current} tuần liền, còn ${3 - streak.current} tuần nữa là đạt mốc này` : 'Bạn tới đều ba tuần liên tiếp là đạt mốc này' }
   return [count(1), count(5), weeks, count(10), count(20)]
 }
 

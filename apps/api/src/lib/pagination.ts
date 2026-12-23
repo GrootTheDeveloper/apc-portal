@@ -12,6 +12,9 @@ export const pageQuery = z.object({
   pageSize: z.coerce.number().int().min(1).max(100).default(20),
 })
 
+/** Cho danh sách mà web lấy về cả thể rồi tìm, lọc ngay trên máy: tài liệu, tài khoản, thành viên, đơn của một đợt. */
+export const wholeListQuery = pageQuery.extend({ pageSize: z.coerce.number().int().min(1).max(1000).default(20) })
+
 export type PageQuery = z.infer<typeof pageQuery>
 
 export const pageArgs = ({ page, pageSize }: PageQuery) => ({ skip: (page - 1) * pageSize, take: pageSize })
