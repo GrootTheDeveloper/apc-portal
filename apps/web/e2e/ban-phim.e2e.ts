@@ -105,7 +105,7 @@ test('nộp đơn vào CLB', async ({ page }) => {
   await press(page, page.locator('[name="desiredDepartmentId"]').first(), 'Space')
   await press(page, next)
 
-  await expect(page.getByRole('heading', { name: 'Kể tụi mình nghe đôi chút về bạn' })).toBeFocused()
+  await expect(page.getByRole('heading', { name: 'Vài câu hỏi cho bạn' })).toBeFocused()
   await type(page, page.getByLabel('Vì sao bạn muốn gia nhập APC?'), 'Mình muốn học cùng mọi người.')
   await press(page, page.getByRole('checkbox', { name: 'Thứ Bảy' }), 'Space')
   await press(page, page.getByRole('radio', { name: '1' }), 'Space')

@@ -8,7 +8,7 @@ import { Icon } from '../../components/Icon'
 import { PageTitle, Seo } from '../../components/Seo'
 import { useApi } from '../../hooks/useApi'
 import { formatCode, formatDate } from '../../lib/format'
-import { AuthScreen } from '../auth/AuthScreen'
+import { CardScreen } from '../auth/AuthScreen'
 import type { Credentials } from '../lookup/types'
 import { monthYear, type PaperData, paperTitle, praisePeriod, roleStory, type VerifyResult } from './paper'
 import { PaperScreen } from './PaperScreen'
@@ -27,7 +27,7 @@ export function CertificatePage() {
   return (
     <div className="min-h-svh md:bg-soft">
       <Seo title="Kiểm tra giấy xác nhận" path="/certificates" robots="noindex, nofollow" />
-      {credentials ? <GuestPaper credentials={credentials} /> : <AuthScreen>{code ? <Verify key={code} code={code} /> : <Finder title="Kiểm tra giấy xác nhận của APC" text="Bạn nhập mã in cạnh ô QR trên giấy nhé." />}</AuthScreen>}
+      {credentials ? <GuestPaper credentials={credentials} /> : <CardScreen>{code ? <Verify key={code} code={code} /> : <Finder title="Kiểm tra giấy xác nhận của APC" text="Bạn nhập mã in cạnh ô QR trên giấy nhé." />}</CardScreen>}
     </div>
   )
 }

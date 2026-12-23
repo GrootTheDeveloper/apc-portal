@@ -1,10 +1,10 @@
 import { type ReactNode, useId } from 'react'
 
 import { isChoice, OTHER_PREFIX, type Question, SCALE } from '../lib/questions'
+import { choiceClass, inputClass } from './formClass'
 import { FieldError } from './FieldError'
 
-const boxClass =
-  'block w-full rounded-xl border-2 border-ink bg-paper px-3.5 py-2.5 text-[16px] font-semibold text-ink outline-none placeholder:text-muted focus:border-apc-blue focus:shadow-[0_0_0_4px_rgba(21,104,201,0.2)] aria-[invalid=true]:border-apc-red'
+const boxClass = `${inputClass} block !px-3.5 !text-[16px] placeholder:text-muted`
 
 type QuestionFieldProps = {
   question: Question
@@ -97,7 +97,7 @@ function Choices({ question, name, value, onChange, invalid }: PartProps) {
         return (
           <label
             key={option.id}
-            className={`flex min-h-[50px] cursor-pointer items-center gap-3 rounded-xl px-3.5 py-2 font-bold has-[:focus-visible]:outline has-[:focus-visible]:outline-[3px] has-[:focus-visible]:outline-offset-2 has-[:focus-visible]:outline-apc-blue ${checked ? 'bg-apc-blue text-paper' : 'bg-soft text-ink hover:bg-apc-blue-pale'}`}
+            className={`${choiceClass(checked)} min-h-[50px] items-center font-bold`}
           >
             <input
               type={many ? 'checkbox' : 'radio'}
@@ -105,7 +105,7 @@ function Choices({ question, name, value, onChange, invalid }: PartProps) {
               checked={checked}
               aria-invalid={invalid}
               onChange={(event) => toggle(option.id, event.target.checked)}
-              className="h-5 w-5 shrink-0 accent-[#F0A202] outline-none"
+              className="h-5 w-5 shrink-0 accent-apc-blue outline-none"
             />
             <span className="min-w-0 [overflow-wrap:anywhere]">{option.label || 'Lựa chọn chưa có chữ'}</span>
           </label>
@@ -137,7 +137,7 @@ function Scale({ question, name, value, onChange, invalid }: PartProps) {
         {SCALE.map((score) => (
           <label
             key={score}
-            className="relative grid min-h-[54px] cursor-pointer place-items-center rounded-xl bg-soft font-display text-[20px] font-bold hover:bg-apc-blue-pale has-[:checked]:bg-apc-gold has-[:focus-visible]:outline has-[:focus-visible]:outline-[3px] has-[:focus-visible]:outline-offset-2 has-[:focus-visible]:outline-apc-blue"
+            className="relative grid min-h-[54px] cursor-pointer place-items-center rounded-[10px] font-display text-[20px] font-bold shadow-[inset_0_0_0_1.5px_#8093AD] hover:bg-soft has-[:checked]:bg-apc-blue has-[:checked]:text-paper has-[:checked]:shadow-none has-[:focus-visible]:outline has-[:focus-visible]:outline-[3px] has-[:focus-visible]:outline-offset-2 has-[:focus-visible]:outline-apc-blue"
           >
             {/* Phủ kín ô: bàn phím tới đâu thì trang cuộn cho thấy trọn ô đó. */}
             <input type="radio" name={name} checked={Number(value) === score} aria-invalid={invalid} onChange={() => onChange(score)} className="absolute inset-0 h-full w-full cursor-pointer opacity-0" />

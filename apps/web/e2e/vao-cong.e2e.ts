@@ -339,7 +339,7 @@ test('xác minh 2 bước: bốn bước, dán mã 6 số, tải và chép mã d
   expect((await page.evaluate<string>('navigator.clipboard.readText()')).split(/\r?\n/)).toHaveLength(10)
 
   // Chưa đánh dấu đã cất mà rời trang thì được hỏi lại, vì mã không xem lại được.
-  await page.getByRole('banner').getByRole('link', { name: 'Vào Portal' }).click()
+  await page.getByRole('link', { name: 'Về trang chủ' }).click()
   const leave = page.getByRole('alertdialog', { name: 'Bạn đã cất mã dự phòng chưa?' })
   await expect(leave).toContainText('Xác minh 2 bước vẫn đang bật')
   await leave.getByRole('button', { name: 'Ở lại lưu mã' }).click()

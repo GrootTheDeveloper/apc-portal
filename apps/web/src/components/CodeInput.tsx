@@ -2,8 +2,8 @@ const LOOKS = {
   /** trong một khối của trang */
   small: { gap: 'gap-1.5', box: 'h-[50px] border-2 bg-paper text-[24px] text-ink', invalid: 'border-apc-red', current: 'border-[#5B6B80] group-focus-within:border-apc-blue group-focus-within:ring-4 group-focus-within:ring-apc-blue/40', idle: 'border-[#7E90A8]' },
   /** ô chính của màn */
-  medium: { gap: 'gap-2', box: 'h-[58px] text-[26px]', invalid: 'text-apc-red-deep shadow-[inset_0_0_0_2px_#C23B22]', current: 'shadow-[inset_0_0_0_2px_#081F3D] group-focus-within:shadow-[inset_0_0_0_2px_#1568C9,0_0_0_4px_rgba(21,104,201,0.2)]', idle: 'shadow-[inset_0_0_0_2px_#081F3D]' },
-  large: { gap: 'gap-2', box: 'h-[68px] text-[30px]', invalid: 'text-apc-red-deep shadow-[inset_0_0_0_2px_#C23B22]', current: 'shadow-[inset_0_0_0_2px_#081F3D] group-focus-within:shadow-[inset_0_0_0_2px_#1568C9,0_0_0_4px_rgba(21,104,201,0.2)]', idle: 'shadow-[inset_0_0_0_2px_#081F3D]' },
+  medium: { gap: 'gap-2', box: 'h-[58px] text-[26px]', invalid: 'text-apc-red-deep shadow-[inset_0_0_0_2px_#C23B22]', current: 'shadow-[inset_0_0_0_1.5px_#8093AD] group-focus-within:shadow-[inset_0_0_0_2px_#1568C9,0_0_0_4px_rgba(21,104,201,0.2)]', idle: 'shadow-[inset_0_0_0_1.5px_#8093AD]' },
+  large: { gap: 'gap-2', box: 'h-[68px] text-[30px]', invalid: 'text-apc-red-deep shadow-[inset_0_0_0_2px_#C23B22]', current: 'shadow-[inset_0_0_0_1.5px_#8093AD] group-focus-within:shadow-[inset_0_0_0_2px_#1568C9,0_0_0_4px_rgba(21,104,201,0.2)]', idle: 'shadow-[inset_0_0_0_1.5px_#8093AD]' },
 }
 
 type CodeInputProps = {

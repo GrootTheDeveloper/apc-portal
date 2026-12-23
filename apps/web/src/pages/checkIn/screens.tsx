@@ -6,14 +6,14 @@ import { buttonClass } from '../../components/buttonClass'
 import { Icon } from '../../components/Icon'
 import { SixDigits } from '../../components/SixDigits'
 import type { ApiError } from '../../lib/api'
-import { AuthScreen } from '../auth/AuthScreen'
+import { CardScreen } from '../auth/AuthScreen'
 import { quietClass } from './styles'
 
 /** Cột giữa của các màn không có menu. */
 export function Stage({ children }: { children: ReactNode }) {
   return (
     <div className="min-h-svh md:bg-soft">
-      <AuthScreen>{children}</AuthScreen>
+      <CardScreen>{children}</CardScreen>
     </div>
   )
 }

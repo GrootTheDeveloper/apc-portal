@@ -370,7 +370,7 @@ test('đợt tuyển: mở đợt hai bước, sửa câu hỏi rồi quay lại
   await opened.getByRole('button', { name: 'Đã xong' }).click()
   await expect(opened).toHaveCount(0)
   await page.goto(link)
-  await expect(page.getByRole('heading', { name: 'Gia nhập APC cùng tụi mình' })).toBeVisible()
+  await expect(page.getByRole('heading', { name: 'Đơn gia nhập APC' })).toBeVisible()
 
   // Trang Tuyển đang xem chính đợt vừa mở.
   await board.getByRole('region', { name: title }).getByRole('link', { name: 'Sửa đợt tuyển' }).click()

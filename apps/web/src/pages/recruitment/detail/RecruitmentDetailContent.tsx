@@ -15,9 +15,10 @@ import { applyPath, shortDate, timeLeft } from '../../../layouts/siteData'
 import { schoolYearOf, yearLabel } from '../../../lib/clubYear'
 import { formatTime } from '../../../lib/format'
 import { faqOf, fill, RESULTS_BY } from '../../../lib/siteText'
-import { capitalize, formatDay } from '../../../lib/when'
+import { formatDay } from '../../../lib/when'
 import type { AboutData, Department } from '../../about/types'
 import { roundPhase } from '../roundPhase'
+import { roundSteps } from '../roundSteps'
 import type { RecruitmentRound } from '../types'
 
 const REASONS = [
@@ -48,25 +49,6 @@ function ApplyActions({ round }: RoundProps) {
       </Link>
     </div>
   )
-}
-
-/** Bốn mốc từ nộp đơn tới buổi đầu. Mốc nào chưa có ngày hoặc đã qua thì nói chung, không hiện ngày cũ. */
-function roundSteps(round: RecruitmentRound | null, now = new Date()) {
-  const ahead = (value: string | null | undefined) => (value && new Date(value) > now ? value : null)
-  const phase = round && roundPhase(round, now)
-  const [resultsBy, firstMeetingAt] = [ahead(round?.resultsBy), ahead(round?.firstMeetingAt)]
-  const where = { ONLINE: 'online', IN_PERSON: 'gặp trực tiếp', any: 'gặp trực tiếp hoặc online' }[round?.interviewMode ?? 'any']
-  return [
-    {
-      title: 'Nộp đơn',
-      open: phase === 'open',
-      text: phase === 'open' ? `Nhận đơn tới ${shortDate(round!.closesAt)}, điền khoảng 3 phút` : phase === 'upcoming' ? `Mở nhận đơn lúc ${formatTime(round!.opensAt)} ${formatDay(round!.opensAt)}, điền khoảng 3 phút` : 'Điền khoảng 3 phút khi đợt mới mở',
-      circle: 'bg-apc-red text-paper',
-    },
-    { title: 'Phỏng vấn', open: false, text: `Hẹn riêng từng bạn, 15 tới 30 phút, ${where}`, circle: 'bg-apc-gold text-ink' },
-    { title: 'Báo kết quả', open: false, text: resultsBy ? `Chậm nhất ${shortDate(resultsBy)}, tụi mình nhắn bạn qua Zalo` : 'Tụi mình nhắn bạn qua Zalo', circle: 'bg-apc-blue text-paper' },
-    { title: 'Buổi đầu tiên', open: false, text: firstMeetingAt ? `${capitalize(formatDay(firstMeetingAt))}, ${formatTime(firstMeetingAt)}` : 'Tụi mình báo ngày giờ khi có kết quả', circle: 'bg-ink text-paper' },
-  ]
 }
 
 /** Các ban nhận người ở đợt này; đợt không ghi ban nào thì là mọi ban đang hoạt động. */

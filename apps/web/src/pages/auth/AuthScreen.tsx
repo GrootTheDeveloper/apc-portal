@@ -1,12 +1,29 @@
 import { type ReactNode, useEffect, useRef } from 'react'
 
+import { BrandLink } from '../../components/BrandLink'
 import { FanpageLink } from '../../components/FanpageLink'
 import { Icon } from '../../components/Icon'
 import { useFanpage } from '../../hooks/useFanpage'
 import { authLinkClass, authTitleClass } from './authClass'
 
-/** Khung một cột của các màn vào cổng: điện thoại tràn màn, màn rộng là một khối trắng trên nền nhạt. */
+/** Khung các màn đăng nhập, mật khẩu, xác minh: logo và biểu mẫu một cột, máy tính có ảnh ở nửa phải. Không có menu và chân trang. */
 export function AuthScreen({ children }: { children: ReactNode }) {
+  return (
+    <main className="no-nav no-nav-lg no-footer calm-form grid min-h-svh lg:grid-cols-2">
+      <div className="flex flex-col px-5 pb-10 pt-5 md:px-10 lg:pt-8">
+        <div>
+          <BrandLink />
+        </div>
+        {/* đã có ảnh lớn bên phải thì bỏ linh vật nhỏ trên tiêu đề */}
+        <div className="mx-auto my-auto w-full max-w-[380px] py-10 lg:[&_img[src*='/mascot/']]:hidden">{children}</div>
+      </div>
+      <div aria-hidden className="hidden bg-ink bg-[url('/assets/home/photos/login.jpg')] bg-cover bg-bottom lg:block" />
+    </main>
+  )
+}
+
+/** Khối trắng một cột nằm trong trang có menu: điểm danh, khảo sát, tra giấy. */
+export function CardScreen({ children }: { children: ReactNode }) {
   return (
     <main className="min-h-[calc(100svh-72px)] md:bg-soft md:py-12">
       <div className="mx-auto w-full max-w-[420px] bg-paper px-[18px] pb-16 pt-7 md:rounded-[26px] md:px-7 md:pb-9">{children}</div>
