@@ -66,7 +66,7 @@ export function PortalEventCalendar({ monthKey, events, selected, now, onSelect 
                 <>
                   <span aria-hidden className="flex gap-1 sm:hidden">
                     {dayEvents.slice(0, 3).map((event) => (
-                      <span key={event.id} className={`h-[9px] w-[9px] rounded-full ${active ? 'bg-apc-gold' : 'bg-apc-red'}`} />
+                      <span key={event.id} className={`h-[9px] w-[9px] rounded-full ${active ? 'bg-paper' : eventLook(event.eventType).dot}`} />
                     ))}
                   </span>
                   <button

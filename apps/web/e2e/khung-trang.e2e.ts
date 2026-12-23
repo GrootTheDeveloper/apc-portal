@@ -31,6 +31,29 @@ test('web khách trên điện thoại: mở menu, Esc đóng, tìm từ menu, t
   await expect(page).toHaveURL(/\/$/)
 })
 
+test('lịch tháng trên điện thoại: chạm ngày thì hiện buổi của ngày đó, đổi tháng', async ({ page }) => {
+  const event = (day: number, title: string) => ({
+    slug: `buoi-${day}`, title, coverImageUrl: null, eventType: 'Workshop', status: 'ENDED', isPostponed: false, isOnline: false, location: 'Phòng 502',
+    startAt: `2026-10-${day}T11:30:00.000Z`, endAt: `2026-10-${day}T13:30:00.000Z`, capacity: null, registeredCount: 0,
+  })
+  await page.route(/\/public\/events\?month=/, (route) => {
+    const items = route.request().url().includes('month=2026-10') ? [event(12, 'Buổi đầu tháng'), event(20, 'Buổi cuối tháng')] : []
+    return route.fulfill({ json: { items, total: items.length, page: 1, pageSize: 100 } })
+  })
+  await page.setViewportSize(PHONE)
+  await page.goto('/events?view=calendar&month=2026-10&day=12')
+  const last = page.getByRole('button', { name: '20/10: Buổi cuối tháng' })
+  await expect(page.getByRole('link', { name: /Buổi đầu tháng/ })).toBeVisible()
+  await expect(last).toHaveAttribute('aria-pressed', 'false')
+  await last.click()
+  await expect(last).toHaveAttribute('aria-pressed', 'true')
+  await expect(page.getByRole('link', { name: /Buổi cuối tháng/ })).toBeVisible()
+  await expect(page.getByRole('link', { name: /Buổi đầu tháng/ })).toBeHidden()
+  await noOverflow(page)
+  await page.getByRole('button', { name: 'Tháng sau' }).click()
+  await expect(page.getByText('Tháng này chưa có buổi nào')).toBeVisible()
+})
+
 test('chân trang chỉ còn một link xem lại đơn và vé, dẫn tới trang tra cứu', async ({ page }) => {
   await page.goto('/privacy')
   await page.getByRole('contentinfo').getByRole('link', { name: 'Xem lại đơn, vé' }).click()
