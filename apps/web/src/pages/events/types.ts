@@ -95,6 +95,8 @@ export type RegistrationLookupResult = {
     qualifierEndAt: string | null
     rulesFileId: string | null
     /** null khi chưa báo kết quả */
+    /** đã báo kết quả; bạn không có điểm thì `result` vẫn trống */
+    resultsOut: boolean
     result: ContestResult | null
     /** đang cho hiện tên ở trang cuộc thi; null khi không đạt giải */
     publicName: boolean | null

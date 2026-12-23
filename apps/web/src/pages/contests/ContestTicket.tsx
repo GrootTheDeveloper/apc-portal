@@ -171,7 +171,7 @@ function Review({ ticket, contest, credentials, fanpage, onChange, onReload, onE
             <Icon name="hourglass_top" className="text-[30px] text-apc-gold-soft" />
             <span>
               <b className="block font-extrabold">Cuộc thi đã xong</b>
-              Khi có kết quả, điểm của bạn sẽ hiện ở đây.
+              {contest.resultsOut ? 'Kết quả đã có trên trang cuộc thi. Tụi mình chưa có điểm thi nào của bạn.' : 'Khi có kết quả, điểm của bạn sẽ hiện ở đây.'}
             </span>
           </p>
         ) : (

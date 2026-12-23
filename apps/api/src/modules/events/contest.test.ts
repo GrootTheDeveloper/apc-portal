@@ -331,7 +331,7 @@ describe('đăng ký dự thi', () => {
     const input = form({ judgeAccount: 'Nha.Ky', allowPhoto: true, publicName: true })
     const { status, body } = await register(event.slug, input)
     expect(status).toBe(201)
-    expect(body.ticket.contest).toMatchObject({ studentId: input.studentId, cohort: 'Khóa 5', faculty: 'Công nghệ', phoneNumber: '0900000111', judgeAccount: 'nha.ky', result: null, publicName: null })
+    expect(body.ticket.contest).toMatchObject({ studentId: input.studentId, cohort: 'Khóa 5', faculty: 'Công nghệ', phoneNumber: '0900000111', judgeAccount: 'nha.ky', resultsOut: false, result: null, publicName: null })
     const saved = await db.eventRegistration.findUniqueOrThrow({ where: { registrationCode: body.registrationCode } })
     expect(saved).toMatchObject({ guestKind: 'UMT', guestCohort: 'Khóa 5' })
     const consents = await db.consentRecord.findMany({ where: { subjectId: saved.id, revokedAt: null } })

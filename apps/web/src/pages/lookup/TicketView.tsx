@@ -54,7 +54,7 @@ export type TicketViewProps = {
 /** Vé của khách: còn giữ chỗ, đã hủy, buổi bị hủy, buổi đã qua. */
 export function TicketView(props: TicketViewProps) {
   const { ticket } = props
-  if (ticket.contest && ticket.event.status !== 'CANCELLED') return <ContestTicket {...props} contest={ticket.contest} />
+  if (ticket.contest && ticketState(ticket) !== 'eventCancelled') return <ContestTicket {...props} contest={ticket.contest} />
   switch (ticketState(ticket)) {
     case 'cancelled':
       return <Cancelled event={ticket.event} />

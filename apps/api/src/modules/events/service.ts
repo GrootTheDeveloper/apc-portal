@@ -631,6 +631,7 @@ async function toGuestSummary(registration: GuestSummaryRow) {
           qualifierStartAt,
           qualifierEndAt,
           rulesFileId: publicRulesId(rulesFile),
+          resultsOut: resultsPublishedAt !== null,
           result,
           publicName: result?.prize ? await hasActiveConsent({ subjectType: 'EVENT_REGISTRATION', subjectId: id, purpose: 'PUBLIC_NAME' }) : null,
         }
