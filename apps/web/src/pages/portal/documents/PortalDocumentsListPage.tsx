@@ -48,7 +48,7 @@ export function PortalDocumentsListPage() {
           <h1 className="font-display text-[29px] font-extrabold leading-[1.05] lg:text-[44px]">Tài liệu</h1>
           {data && <p className="text-muted max-lg:hidden">Hiện có {data.total} tài liệu của CLB và ban của bạn.</p>}
         </div>
-        <div className="flex w-full lg:w-[430px] [&>.search-field]:flex-1 [&_.field]:!min-h-[52px] [&_.field]:!rounded-xl [&_.field]:!shadow-[inset_0_0_0_2px_#081F3D] [&_.material-symbols-outlined]:!top-[15px] [&_.material-symbols-outlined]:!text-apc-blue">
+        <div className="flex w-full lg:w-[430px] [&>.search-field]:flex-1 [&_.field]:!min-h-[52px] [&_.field]:!rounded-xl [&_.field]:!shadow-[inset_0_0_0_2px_#081F3D] [&_.material-symbols-outlined]:!text-apc-blue">
           <SearchField label='Tìm tài liệu, ví dụ "slide Git"' value={q} onSearch={(value) => update({ q: value }, true)} />
         </div>
       </div>
