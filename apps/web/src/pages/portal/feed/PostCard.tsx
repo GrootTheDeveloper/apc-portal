@@ -32,7 +32,7 @@ const postLink = (id: string) => `${window.location.origin}/portal/feed?post=${i
 
 function RoleChip({ author }: { author: FeedAuthor }) {
   if (!author.roleLabel) return null
-  return <span className="whitespace-nowrap rounded-[7px] bg-apc-blue-pale px-2 py-px text-[14px] font-extrabold text-[#0B4A94]">{author.roleLabel}</span>
+  return <span className="rounded-[7px] bg-apc-blue-pale px-2 py-px text-[14px] sm:whitespace-nowrap font-extrabold text-[#0B4A94]">{author.roleLabel}</span>
 }
 
 const Heart = ({ filled, className }: { filled: boolean; className: string }) => (

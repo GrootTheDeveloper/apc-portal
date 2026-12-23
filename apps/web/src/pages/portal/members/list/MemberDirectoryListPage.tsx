@@ -206,15 +206,15 @@ function SkillSheet({ skill, children }: { skill: string; children: (close: () =
   )
 }
 
-/** Điện thoại là một dòng có nút Zalo bên phải, màn rộng là thẻ đứng. */
+/** Điện thoại là một dòng chạm đâu cũng mở hồ sơ, nút Zalo bên phải; màn rộng là thẻ đứng. */
 function MemberCard({ member, search }: { member: DirectoryMember; search: string }) {
   const zalo = zaloLink(member.zaloPhone)
   return (
-    <li className="flex items-center gap-3 py-3 sm:flex-col sm:gap-0 sm:rounded-[18px] sm:border-0 sm:bg-soft sm:p-4 sm:text-center">
+    <li className="flex items-center gap-3 py-2.5 max-sm:relative sm:flex-col sm:gap-0 sm:rounded-[18px] sm:border-0 sm:bg-soft sm:p-4 sm:text-center">
       <PersonAvatar name={member.fullName} src={member.avatarUrl} size={92} className="max-sm:!h-[52px] max-sm:!w-[52px] max-sm:!text-[22px]" />
       <div className="min-w-0 flex-1 sm:mt-2.5 sm:w-full">
         <h2 className="text-[16.5px] font-extrabold leading-tight [overflow-wrap:anywhere] sm:font-display sm:text-[20px] sm:font-bold">
-          <Link to={`/portal/members/${member.id}`} state={{ search }} className="tap hover:text-apc-blue hover:underline max-sm:flex max-sm:min-h-11 max-sm:items-center">
+          <Link to={`/portal/members/${member.id}`} state={{ search }} className="tap hover:text-apc-blue hover:underline max-sm:static">
             {member.fullName}
           </Link>
         </h2>
@@ -237,7 +237,7 @@ function MemberCard({ member, search }: { member: DirectoryMember; search: strin
           target="_blank"
           rel="noreferrer"
           aria-label={`Nhắn Zalo cho ${member.fullName}, mở tab mới`}
-          className={buttonClass('outline', 'shrink-0 max-sm:!min-h-11 max-sm:!bg-apc-blue max-sm:!px-3.5 max-sm:!text-paper max-sm:!shadow-none sm:mt-3.5 sm:w-full')}
+          className={buttonClass('outline', 'shrink-0 max-sm:relative max-sm:!min-h-11 max-sm:!bg-apc-blue max-sm:!px-3.5 max-sm:!text-paper max-sm:!shadow-none sm:mt-3.5 sm:w-full')}
         >
           <Icon name="chat" className="text-[20px]" />
           <span>
@@ -245,10 +245,9 @@ function MemberCard({ member, search }: { member: DirectoryMember; search: strin
           </span>
         </a>
       ) : (
-        <p className="shrink-0 text-muted max-sm:w-[88px] max-sm:text-right max-sm:text-[14px] max-sm:leading-snug sm:mt-3.5 sm:flex sm:min-h-11 sm:items-center sm:justify-center sm:gap-[7px] sm:text-[15px] sm:font-semibold">
-          <span className="sm:hidden">Chưa chia sẻ Zalo</span>
-          <Icon name="chat" className="text-[19px] max-sm:hidden" />
-          <span className="max-sm:hidden">Bạn ấy chưa chia sẻ Zalo</span>
+        <p className="shrink-0 text-muted max-sm:sr-only sm:mt-3.5 sm:flex sm:min-h-11 sm:items-center sm:justify-center sm:gap-[7px] sm:text-[15px] sm:font-semibold">
+          <Icon name="chat" className="text-[19px]" />
+          Bạn ấy chưa chia sẻ Zalo
         </p>
       )}
     </li>

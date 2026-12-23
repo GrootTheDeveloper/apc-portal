@@ -180,7 +180,7 @@ function CardBack({ name, shareUrl, qrSvg }: { name: string; shareUrl: string; q
         <p className="mt-1 text-[15px]">Trang chỉ hiển thị những thông tin bạn cho phép</p>
       </div>
       <div className="flex w-full items-center gap-2 rounded-xl bg-ink/25 p-1.5 pl-3.5">
-        <span className="min-w-0 flex-1 overflow-hidden whitespace-nowrap text-left font-code text-[14px] font-bold">{shortUrl(shareUrl)}</span>
+        <span className="min-w-0 flex-1 truncate text-left font-code text-[14px] font-bold">{shortUrl(shareUrl)}</span>
         <button
           type="button"
           className="inline-flex min-h-11 shrink-0 items-center gap-1.5 rounded-[9px] bg-paper px-3 text-[15px] font-extrabold text-ink hover:bg-apc-blue-pale focus-visible:outline-paper"

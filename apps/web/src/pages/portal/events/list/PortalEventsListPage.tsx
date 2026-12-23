@@ -155,7 +155,7 @@ function CalendarFile() {
   }
 
   return (
-    <section className="mt-1 flex items-center gap-3 rounded-[14px] bg-apc-blue-pale px-4 py-3.5 lg:mt-4 lg:gap-4 lg:px-[18px]">
+    <section className="mt-1 flex items-center gap-3 rounded-[14px] max-sm:flex-wrap bg-apc-blue-pale px-4 py-3.5 lg:mt-4 lg:gap-4 lg:px-[18px]">
       <Icon name="calendar_add_on" className="text-[30px] text-apc-blue lg:text-[34px]" />
       <div className="min-w-0 flex-1">
         <h2 className="font-display text-[19px] font-bold leading-tight">Thêm lịch APC vào điện thoại</h2>
@@ -167,7 +167,7 @@ function CalendarFile() {
           </p>
         )}
       </div>
-      <Button type="button" variant="blue" disabled={pending} onClick={download} className="shrink-0">
+      <Button type="button" variant="blue" disabled={pending} onClick={download} className="shrink-0 max-sm:w-full">
         <Icon name="download" className="text-[20px] max-lg:hidden" />
         {pending ? (
           'Đang tải…'

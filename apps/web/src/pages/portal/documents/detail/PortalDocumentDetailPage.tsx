@@ -37,7 +37,7 @@ export function PortalDocumentDetailPage() {
               </div>
             </div>
             {data.description && <p className="mt-3 whitespace-pre-line [overflow-wrap:anywhere]">{data.description}</p>}
-            <div className="mt-4">
+            <div className="mt-4 max-sm:[&>.btn]:w-full">
               {version?.scanStatus === 'CLEAN' && (
                 <a className={buttonClass()} href={downloadUrl(data.id, version.id)}>
                   <Icon name="download" className="text-[20px]" />

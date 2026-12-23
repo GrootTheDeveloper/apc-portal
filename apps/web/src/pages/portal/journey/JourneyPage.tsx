@@ -215,26 +215,27 @@ function EventRow({ item, alumni }: { item: JourneyItem; alumni: boolean }) {
   const { label, tone } = STATE_CHIP[item.state]
   const appeal = !alumni && item.state === 'ABSENT' && item.finalized && !item.appealed && hasPage(PORTAL_MENU, '/portal/events/:id/appeal')
   return (
-    <li className="flex items-center gap-2 py-3 sm:gap-3 sm:border-b sm:border-[#D5DDE8]">
+    <li className="flex items-center gap-2 py-2.5 max-sm:relative sm:gap-3 sm:border-b sm:border-[#D5DDE8]">
       <DateBox date={item.startAt} className="bg-soft" />
       <div className="min-w-0 flex-1 leading-snug">
         {alumni ? (
           <b className="font-extrabold [overflow-wrap:anywhere]">{item.title}</b>
         ) : (
-          <Link to={`/portal/events/${item.eventId}`} className="tap font-extrabold text-ink [overflow-wrap:anywhere] hover:underline max-sm:flex max-sm:min-h-11 max-sm:items-center">
+          <Link to={`/portal/events/${item.eventId}`} className="tap font-extrabold text-ink [overflow-wrap:anywhere] hover:underline max-sm:static">
             {item.title}
           </Link>
         )}
         <p className="text-[15px] text-muted">{placeOf(item)}</p>
         {appeal && (
-          <Link to={`/portal/events/${item.eventId}/appeal`} className="inline-flex min-h-11 items-center text-[15px] font-extrabold text-apc-blue underline">
+          <Link to={`/portal/events/${item.eventId}/appeal`} className="inline-flex min-h-11 items-center text-[15px] font-extrabold text-apc-blue underline max-sm:relative">
             Bạn có đến nhưng bị ghi vắng?
           </Link>
         )}
       </div>
-      <span className={`${chip} ${tone}`}>{label}</span>
+      {/* Điện thoại đã có tiêu đề "bạn đã giữ chỗ" ở trên nhóm này. */}
+      <span className={`${chip} ${tone} ${item.state === 'HELD' ? 'max-sm:hidden' : ''}`}>{label}</span>
       {item.certificateId && (
-        <Link to={`/portal/certificates/${item.certificateId}`} aria-label={`Giấy của buổi ${item.title}`} className="inline-flex min-h-11 items-center px-1.5 font-extrabold text-apc-blue hover:underline max-sm:min-w-11 max-sm:shrink-0 max-sm:justify-center">
+        <Link to={`/portal/certificates/${item.certificateId}`} aria-label={`Giấy của buổi ${item.title}`} className="inline-flex min-h-11 items-center px-1.5 font-extrabold text-apc-blue hover:underline max-sm:relative max-sm:min-w-11 max-sm:shrink-0 max-sm:justify-center">
           Giấy
         </Link>
       )}

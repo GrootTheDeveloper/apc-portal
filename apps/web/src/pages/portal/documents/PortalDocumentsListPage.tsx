@@ -109,17 +109,18 @@ export function PortalDocumentsListPage() {
   )
 }
 
+/** Điện thoại: chạm đâu trên dòng cũng mở tài liệu, chỉ còn nút tải bên phải. */
 function DocumentRow({ document }: { document: DocumentItem }) {
   const version = document.currentVersion
   const link = version ? null : safeHttpUrl(document.linkUrl)
   const kind = fileKind(version?.mimeType)
   const date = documentDate(document)
   return (
-    <li className="flex items-center gap-3 py-2.5 max-lg:border-b max-lg:border-[#d5dde8] lg:border-b-2 lg:border-soft">
+    <li className="flex items-center gap-3 py-2.5 max-lg:border-b max-lg:border-[#d5dde8] max-sm:relative lg:border-b-2 lg:border-soft">
       <FileTile kind={kind} />
       <div className="min-w-0 flex-1">
         <p className="flex flex-wrap items-center gap-x-2.5 max-sm:flex-col-reverse max-sm:items-start">
-          <Link to={`/portal/documents/${document.id}`} className="tap font-extrabold [overflow-wrap:anywhere] hover:text-apc-blue">
+          <Link to={`/portal/documents/${document.id}`} className="tap font-extrabold [overflow-wrap:anywhere] hover:text-apc-blue max-sm:static">
             {document.title}
           </Link>
           {isNew(date) && <span className="rounded-[6px] bg-apc-gold px-2 text-[13px] font-extrabold text-ink">Mới</span>}
@@ -131,16 +132,16 @@ function DocumentRow({ document }: { document: DocumentItem }) {
         {version && version.scanStatus !== 'CLEAN' && <p className="text-[14.5px] font-bold text-[#6b4700]">Tệp đang được quét, bạn đợi một chút nhé.</p>}
       </div>
       {link ? (
-        <a className={`${SQUARE} sm:mr-14`} href={link} target="_blank" rel="noopener noreferrer" aria-label={`Mở liên kết ${document.title}`} title="Mở liên kết">
+        <a className={`${SQUARE} max-sm:relative sm:mr-14`} href={link} target="_blank" rel="noopener noreferrer" aria-label={`Mở liên kết ${document.title}`} title="Mở liên kết">
           <Icon name="open_in_new" className="text-[22px]" />
         </a>
       ) : (
-        <Link className={SQUARE} to={`/portal/documents/${document.id}`} aria-label={`Mở ${document.title}`} title="Mở">
+        <Link className={`${SQUARE} max-sm:hidden`} to={`/portal/documents/${document.id}`} aria-label={`Mở ${document.title}`} title="Mở">
           <Icon name="open_in_new" className="text-[22px]" />
         </Link>
       )}
       {version?.scanStatus === 'CLEAN' && (
-        <a className={SQUARE} href={downloadUrl(document.id, version.id)} aria-label={`Tải ${document.title}`} title="Tải xuống">
+        <a className={`${SQUARE} max-sm:relative`} href={downloadUrl(document.id, version.id)} aria-label={`Tải ${document.title}`} title="Tải xuống">
           <Icon name="download" className="text-[22px]" />
         </a>
       )}
