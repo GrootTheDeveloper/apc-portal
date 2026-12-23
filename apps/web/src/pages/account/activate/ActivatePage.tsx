@@ -35,7 +35,9 @@ export function ActivatePage() {
       // Chỉ một ô vì chữ đang hiện rõ; API vẫn nhận hai trường.
       setMe(await api<Me>('/auth/activate', { body: { newPassword, confirmPassword: newPassword } }))
     } catch (caught) {
-      errors.fail(caught)
+      // Rớt mạng lúc nhận trả lời thì mật khẩu có thể đã lưu, bấm lại sẽ bị đưa ra trang đăng nhập.
+      const unsure = caught instanceof ApiError && caught.status === 0
+      errors.fail(unsure ? new ApiError(0, caught.code, 'Mạng vừa chập chờn nên tụi mình chưa chắc mật khẩu đã lưu. Bạn bấm lại nhé, nếu web đòi đăng nhập thì bạn dùng mật khẩu vừa đặt.') : caught)
       setSubmitting(false)
       // Mật khẩu đã đặt xong ở lần gửi trước hoặc ở tab khác: hỏi lại rồi đi tiếp.
       if (caught instanceof ApiError && caught.status === 409) void refresh()

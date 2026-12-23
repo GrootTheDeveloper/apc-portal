@@ -5,6 +5,7 @@ import type { Prisma } from '../../db/generated/client.js'
 import { AppError, conflict, notFound } from '../../lib/errors.js'
 import { type PageQuery, pageArgs, toPage } from '../../lib/pagination.js'
 import { isZaloPhone, plainPhone, ZALO_RULE } from '../../lib/phone.js'
+import { PRIVILEGED } from '../accounts/privileged.js'
 import { hasActiveConsent } from '../consent/service.js'
 import { openMeetingUrl } from '../events/seats.js'
 import { ensureShareCode } from '../faces/people.js'
@@ -230,9 +231,9 @@ export async function getRoles(user: { id: string }) {
   }
 
   // Không trả lý do, người cấp (docs/plan/T-thanh-vien.md T3).
-  // Đánh giá hiệu lực thời gian thực: nếu đã quá hạn expiresAt thì chuyển trạng thái thành EXPIRED.
+  // Đánh giá hiệu lực thời gian thực: quá hạn expiresAt thì là EXPIRED, trừ vai quản trị chưa có người nhận (RP-03).
   const roleItems = storedRoles.map((r) => {
-    const isExpired = r.expiresAt !== null && r.expiresAt <= now
+    const isExpired = r.expiresAt !== null && r.expiresAt <= now && !(r.status === 'ACTIVE' && PRIVILEGED.includes(r.role))
     const effectiveStatus = isExpired ? ('EXPIRED' as const) : r.status
 
     return {

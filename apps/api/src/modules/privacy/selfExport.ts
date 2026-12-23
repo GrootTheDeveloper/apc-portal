@@ -6,13 +6,14 @@ import { rateLimited } from '../../lib/errors.js'
 import { startOfVnDay, vnDay } from '../../lib/vnTime.js'
 import { AUDIT_ACTIONS, audit, AuditCategory, AuditResult } from '../audit/service.js'
 import { currentUser } from '../auth/rbac.js'
+import { passwordString } from '../auth/password-policy.js'
 import { requirePassword } from '../auth/service.js'
 import { createCsv } from '../exports/service.js'
 import { lockUser } from './consents.service.js'
 import { personalDataRows } from './personalData.js'
 
 const DAILY_LIMIT = 3
-export const selfExportSchema = z.strictObject({ password: z.string().min(1, 'Bạn nhập mật khẩu giúp tụi mình nhé.').max(200) })
+export const selfExportSchema = z.strictObject({ password: passwordString(1024).pipe(z.string().min(1, 'Bạn nhập mật khẩu giúp tụi mình nhé.')) })
 
 /**
  * Tự tải dữ liệu của chính mình: hỏi lại mật khẩu, tối đa 3 lần một ngày, có nhật ký. Trả nội dung CSV thẳng về trình duyệt,

@@ -562,6 +562,10 @@ describe('GET /portal/me/roles', () => {
         reason: 'Vai trò thử nghiệm',
       },
     })
+    // Vai quản trị quá hạn mà chưa ai nhận thì vẫn còn hiệu lực (RP-03).
+    await db.userRole.create({
+      data: { userId: user.id, role: 'TECH_ADMIN', status: 'ACTIVE', startsAt: new Date(Date.now() - 100_000), expiresAt: new Date(Date.now() - 10_000), reason: 'Vai trò thử nghiệm' },
+    })
 
     const cookies = await userSession(user.id)
     const res = await app.inject({
@@ -575,6 +579,7 @@ describe('GET /portal/me/roles', () => {
     const mgrRole = roles.find((r: { role: string }) => r.role === 'DEPARTMENT_MANAGER')
     expect(mgrRole).toBeDefined()
     expect(mgrRole.status).toBe('EXPIRED') // Phải tính thành EXPIRED trên server
+    expect(roles.find((r: { role: string }) => r.role === 'TECH_ADMIN').status).toBe('ACTIVE')
   })
 
   it('manager sees base MEMBER role and DEPARTMENT_MANAGER role, without other users roles or reason/grantor', async () => {
