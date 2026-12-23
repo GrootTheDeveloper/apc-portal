@@ -8,16 +8,19 @@ import { Icon } from '../../components/Icon'
 import { Seo } from '../../components/Seo'
 import { useApi } from '../../hooks/useApi'
 import { useSiteContext } from '../../layouts/siteData'
+import { yearLabel } from '../../lib/clubYear'
 import { safeHttpUrl } from '../../lib/content'
 import { type DepartmentLook, departmentLook } from '../../lib/departmentLook'
 import { cohortLabel } from '../portal/members/types'
-import { type Alumnus, breakBefore, type DepartmentFaces, type Face, numberWord, type People, plainDepartment } from './types'
+import { type Alumnus, breakBefore, type DepartmentFaces, type Face, numberWord, type People, plainDepartment, splitUnplaced } from './types'
 
 const FIRST_SHOWN = 5
 /** ban chưa có ai hiện thì một câu nhắn chiếm hai cột */
 const EMPTY_NOTE_COLUMNS = 2
 /** giá trị của `?ban=` cho nhóm cựu thành viên */
 const ALUMNI = 'cuu'
+const ADVISORS = 'co-van'
+const ADVISOR_LOOK = { ...departmentLook('nhan-su'), image: 'song_sach', width: 300 }
 
 const delay = (ms: number) => ({ '--d': `${ms}ms` }) as CSSProperties
 const study = (face: Pick<Face, 'cohort' | 'major'>) => [cohortLabel(face.cohort), face.major].filter(Boolean).join(', ')
@@ -28,18 +31,26 @@ export function PeoplePage() {
   const [params, setParams] = useSearchParams()
   const { data } = people
   const wanted = params.get('ban') ?? ''
-  const filter = data && (data.departments.some((item) => item.code === wanted) || (wanted === ALUMNI && data.alumni.length > 0)) ? wanted : ''
+  const { departments: real, unplaced } = splitUnplaced(data?.departments ?? [])
+  const advisors = data?.advisors ?? []
+  const filter = data && (real.some((item) => item.code === wanted) || (wanted === ALUMNI && data.alumni.length > 0) || (wanted === ADVISORS && advisors.length > 0)) ? wanted : ''
 
   const chips = data && [
     { code: '', label: 'Cả nhà' },
-    ...data.departments.map((item) => ({ code: item.code, label: plainDepartment(item.name) })),
+    ...(advisors.length > 0 ? [{ code: ADVISORS, label: 'Cố vấn' }] : []),
+    ...real.map((item) => ({ code: item.code, label: plainDepartment(item.name) })),
     ...(data.alumni.length > 0 ? [{ code: ALUMNI, label: 'Cựu thành viên' }] : []),
   ]
-  const departments = data?.departments.map((item, index) => ({ ...item, look: departmentLook(item.code, index) })) ?? []
+  const departments = real.map((item, index) => ({ ...item, look: departmentLook(item.code, index) }))
+  const advisorGroup = advisors.length > 0 ? [{ code: ADVISORS, name: 'Cố vấn', description: 'Các anh chị đi trước, giúp tụi mình khi cần hỏi.', memberCount: advisors.length, items: advisors, look: ADVISOR_LOOK }] : []
+  const groupsShown = [...advisorGroup, ...departments]
+
+  const groups = [data?.board.length && 'Ban Chủ nhiệm', advisors.length > 0 && 'Ban Cố vấn', 'thành viên các ban', data?.alumni.length && 'cựu thành viên'].filter(Boolean)
+  const about = `${groups.join(', ').replace(/, (?=[^,]*$)/, ' và ')} CLB APC.`
 
   return (
     <main className="-mb-14">
-      <Seo title="Gương mặt APC" description="Ban Chủ nhiệm, thành viên các ban và cựu thành viên CLB APC." path="/people" />
+      <Seo title="Gương mặt APC" description={about.charAt(0).toUpperCase() + about.slice(1)} path="/people" />
       <section className="relative z-[1] bg-apc-gold px-4 pb-6 pt-[22px] text-ink md:px-8 lg:pb-24 lg:pt-[46px]">
         <span aria-hidden className="absolute inset-0 overflow-hidden">
           <img alt="" src="/assets/mascot/manh_vang.webp" width={560} height={522} className="absolute -right-8 -top-6 w-[250px] max-w-none lg:-top-[34px] lg:left-[min(23vw,460px)] lg:right-auto lg:w-[480px]" />
@@ -75,13 +86,18 @@ export function PeoplePage() {
             )}
           </div>
           {data && data.board.length > 0 && (
-            <ul aria-label="Ban Chủ nhiệm" className="mt-4 flex gap-2.5 max-lg:-mb-[72px] lg:-mb-[188px] lg:mt-0 lg:items-start lg:justify-end lg:gap-4 lg:self-end">
-              {data.board.map((face, index) => (
-                <li key={face.shareCode} data-rv className="min-w-0 max-w-[calc((100%-20px)/3)] flex-1 lg:max-w-[220px]" style={delay(index * 80)}>
-                  <BoardCard face={face} index={index} />
-                </li>
-              ))}
-            </ul>
+            <div className="mt-6 max-lg:-mb-[72px] lg:-mb-[188px] lg:mt-0 lg:self-end">
+              <h2 className="mb-3 font-display text-[24px] font-extrabold leading-none lg:text-[29px]">
+                Ban Chủ nhiệm{data.boardYear ? ` ${yearLabel(data.boardYear)}` : ''}
+              </h2>
+              <ul className="flex gap-2.5 lg:items-start lg:gap-4">
+                {data.board.map((face, index) => (
+                  <li key={face.shareCode} data-rv className="min-w-0 max-w-[calc((100%-20px)/3)] flex-1 lg:max-w-[220px]" style={delay(index * 80)}>
+                    <BoardCard face={face} index={index} />
+                  </li>
+                ))}
+              </ul>
+            </div>
           )}
         </div>
       </section>
@@ -89,7 +105,14 @@ export function PeoplePage() {
       <section aria-label="Các ban" className={`px-4 md:px-8 ${data && data.board.length > 0 ? 'pt-[92px] lg:pt-[150px]' : 'pt-10 lg:pt-[72px]'}`}>
         <div className="mx-auto w-full max-w-container-max">
           <AsyncState loading={people.loading} skeleton="cards" error={people.error} empty={!data} onRetry={people.reload}>
-            {data && filter !== ALUMNI && <Departments key={filter} departments={filter ? departments.filter((item) => item.code === filter) : departments} open={filter !== ''} />}
+            {filter === '' && unplaced.length > 0 && (
+              <div className="mb-3 grid grid-cols-2 gap-3 md:grid-cols-3 lg:mb-10 lg:grid-cols-6 lg:gap-4">
+                {unplaced.map((face, position) => (
+                  <MemberCard key={face.shareCode} face={face} look={departmentLook('chua-vao-ban', 0)} seed={position} />
+                ))}
+              </div>
+            )}
+            {data && filter !== ALUMNI && <Departments key={filter} departments={filter ? groupsShown.filter((item) => item.code === filter) : groupsShown} />}
             {data && filter === '' && (
               <figure data-rv className="mt-8 overflow-hidden rounded-[20px] bg-ink text-paper lg:mt-10">
                 <img alt="Tranh 3D: ba linh vật Lửa, Nắng, Sóng nằm cạnh nhau trên một bàn phím khổng lồ giữa trời đêm" loading="lazy" src="/assets/home/photos/hackathon.jpg" width={1200} height={800} className="h-[200px] w-full object-cover object-[50%_38%] md:h-[300px] lg:h-[380px]" />
@@ -130,10 +153,14 @@ function BoardCard({ face, index }: { face: Face; index: number }) {
 
 type StyledDepartment = DepartmentFaces & { look: DepartmentLook }
 
-function Departments({ departments, open }: { departments: StyledDepartment[]; /** đang lọc một ban thì mở hết sẵn */ open: boolean }) {
-  const [expanded, setExpanded] = useState<readonly string[]>(open ? departments.map((item) => item.code) : [])
-  const shown = departments.map((item) => ({ ...item, faces: expanded.includes(item.code) ? item.items : item.items.slice(0, FIRST_SHOWN) }))
-  const breaks = breakBefore(shown.map((item) => 1 + (item.faces.length || EMPTY_NOTE_COLUMNS)))
+function Departments({ departments }: { departments: StyledDepartment[] }) {
+  // Mở sẵn mọi ban, ai muốn gọn thì tự bấm.
+  const [expanded, setExpanded] = useState<readonly string[]>(departments.map((item) => item.code))
+  // Từ hai ban chưa có ai lên web trở lên thì gom vào một khung cuối lưới.
+  const empty = departments.filter((item) => item.items.length === 0)
+  const grouped = empty.length > 1 ? empty : []
+  const shown = departments.filter((item) => !grouped.includes(item)).map((item) => ({ ...item, faces: expanded.includes(item.code) ? item.items : item.items.slice(0, FIRST_SHOWN) }))
+  const breaks = breakBefore(shown.map((item) => 1 + (item.faces.length || (item.memberCount > 0 ? EMPTY_NOTE_COLUMNS : 0))))
   const toggle = (code: string) => setExpanded((current) => (current.includes(code) ? current.filter((item) => item !== code) : [...current, code]))
 
   return (
@@ -173,7 +200,7 @@ function Departments({ departments, open }: { departments: StyledDepartment[]; /
             {department.faces.map((face, position) => (
               <MemberCard key={face.shareCode} face={face} look={department.look} seed={index * 3 + position} />
             ))}
-            {department.faces.length === 0 && (
+            {department.faces.length === 0 && department.memberCount > 0 && (
               <p className="col-span-full rounded-[20px] bg-soft p-4 text-muted lg:col-span-2">Các bạn trong ban chưa lên web, hẹn gặp bạn ở buổi sinh hoạt.</p>
             )}
             {more && (
@@ -185,6 +212,18 @@ function Departments({ departments, open }: { departments: StyledDepartment[]; /
           </div>
         )
       })}
+      {grouped.length > 0 && (
+        <div className="col-span-full rounded-[20px] bg-soft p-4">
+          <ul className="flex flex-wrap gap-2">
+            {grouped.map((department) => (
+              <li key={department.code} className={`rounded-full px-4 py-1.5 font-display font-bold ${department.look.tile}`}>
+                Ban {plainDepartment(department.name)}
+              </li>
+            ))}
+          </ul>
+          {grouped.some((department) => department.memberCount > 0) && <p className="mt-2.5 text-muted">Các bạn ở những ban này chưa lên web, hẹn gặp bạn ở buổi sinh hoạt.</p>}
+        </div>
+      )}
     </div>
   )
 }

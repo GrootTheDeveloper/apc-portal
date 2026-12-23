@@ -226,7 +226,9 @@ function Host({ event }: { event: EventDetail }) {
 
 function Place({ event }: { event: EventDetail }) {
   const { location } = event
-  const map = location && (safeHttpUrl(event.mapUrl) ?? mapUrl(location))
+  if (!location && guestState(event) === 'past') return null
+  // Buổi trực tuyến không có đường để chỉ, trừ khi vẫn có phòng ở trường.
+  const map = location && (!event.isOnline || onCampus(location)) && (safeHttpUrl(event.mapUrl) ?? mapUrl(location))
   return (
     <section aria-label="Địa điểm" className="rounded-[20px] bg-soft px-5 py-[18px]">
       <b className="block font-display text-[20px] font-bold leading-[1.12] [overflow-wrap:anywhere]">{location ?? (event.isOnline ? 'Online' : 'Chưa có địa điểm')}</b>

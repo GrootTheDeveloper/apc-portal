@@ -21,7 +21,7 @@ export type DepartmentFaces = { code: string; name: string; description: string;
 
 export type Alumnus = Omit<Face, 'shareCode' | 'work'> & { currentJob: string | null; link: string | null; /** trống khi không có trang riêng */ shareCode: string | null }
 
-export type People = { memberCount: number; board: Face[]; departments: DepartmentFaces[]; alumni: Alumnus[] }
+export type People = { memberCount: number; board: Face[]; /** năm của Ban Chủ nhiệm đang hiện khi nhiệm kỳ này chưa có ai */ boardYear?: number | null; advisors?: Face[]; departments: DepartmentFaces[]; alumni: Alumnus[] }
 
 export type Person = Omit<Face, 'work'> & {
   isAlumnus: boolean
@@ -51,7 +51,7 @@ export function pinnedFirst<T extends { key: string }>(items: T[], pins: string[
   return [...items].sort((a, b) => rank(a) - rank(b))
 }
 
-const RANK = /^(?:giải (?:đặc biệt|nhất|nhì|ba|tư|khuyến khích)|khuyến khích|vô địch|á quân|quý quân|hạng (?:nhất|nhì|ba|\d+)|huy chương (?:vàng|bạc|đồng)|top \d+)(?![\p{L}\p{N}])(?:\s*\([^)]*\))?/iu
+const RANK = /^(?:giải (?:đặc biệt|nhất|nhì|ba|tư|khuyến khích|vàng|bạc|đồng)|khuyến khích|vô địch|á quân|quý quân|hạng (?:nhất|nhì|ba|\d+)|huy chương (?:vàng|bạc|đồng)|top \d+)(?![\p{L}\p{N}])(?:\s*\([^)]*\))?/iu
 
 /** Tách cụm hạng ở đầu tên giải: "Giải Ba Olympic Toán" → ["Giải Ba", "Olympic Toán"]; không nhận ra thì hạng để trống. */
 export function splitRank(title: string): [string, string] {
@@ -74,6 +74,12 @@ export const isNewcomer = ({ awards, years }: Journey, now = new Date()) =>
 const NUMBERS = ['không', 'một', 'hai', 'ba', 'bốn', 'năm', 'sáu', 'bảy', 'tám', 'chín', 'mười']
 /** 4 → "bốn", từ 11 trở lên thì giữ số. */
 export const numberWord = (value: number) => NUMBERS[value] ?? String(value)
+
+/** API gom người chưa vào ban nào thành một nhóm riêng; nhóm đó không phải là ban. */
+export function splitUnplaced(groups: DepartmentFaces[]) {
+  const isUnplaced = ({ code }: DepartmentFaces) => code === 'chua-vao-ban'
+  return { departments: groups.filter((group) => !isUnplaced(group)), unplaced: groups.find(isUnplaced)?.items ?? [] }
+}
 
 /** "Ban Chuyên môn" → "Chuyên môn" */
 export const plainDepartment = (name: string) => name.replace(/^ban\s+/i, '')

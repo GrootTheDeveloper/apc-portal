@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 
-import { breakBefore, givenName, isNewcomer, type JourneyYear, numberWord, pinnedFirst, plainDepartment, roleTag, splitRank } from './types'
+import { breakBefore, givenName, isNewcomer, type JourneyYear, numberWord, pinnedFirst, plainDepartment, roleTag, splitRank, splitUnplaced } from './types'
 
 describe('trang Gương mặt', () => {
   it('ban nhỏ đứng chung hàng khi đủ chỗ, không đủ thì xuống hàng mới', () => {
@@ -44,5 +44,14 @@ describe('trang của một gương mặt', () => {
     const now = new Date('2026-12-23T00:00:00Z')
     expect(isNewcomer({ pins: [], awards: [], projects: [], years: [year(2026)] }, now)).toBe(true)
     expect(isNewcomer({ pins: [], awards: [], projects: [], years: [year(2025)] }, now)).toBe(false)
+  })
+})
+
+describe('người chưa vào ban', () => {
+  it('không tính là một ban, người trong nhóm vẫn còn', () => {
+    const group = (code: string) => ({ code, name: code, description: '', memberCount: 1, items: [{ fullName: code }] })
+    const { departments, unplaced } = splitUnplaced([group('CM'), group('chua-vao-ban')] as never)
+    expect(departments.map((item) => item.code)).toEqual(['CM'])
+    expect(unplaced.map((face) => face.fullName)).toEqual(['chua-vao-ban'])
   })
 })

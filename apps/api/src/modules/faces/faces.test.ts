@@ -9,6 +9,7 @@ import type { ConsentPurpose, Prisma, Role } from '../../db/generated/client.js'
 import type { AuthUser } from '../auth/rbac.js'
 import { recordConsent, revokeConsent } from '../consent/service.js'
 import { createMemoryStorage } from '../files/storage.js'
+import { lastBoard } from './people.js'
 
 // Trang Gương mặt: phần khách xem, phần Ban Chủ nhiệm, và lời mời. Đăng nhập giả bằng header `x-test-user`.
 const tag = randomUUID().slice(0, 8)
@@ -148,6 +149,24 @@ describe('khách xem', () => {
     expect((await call(null, 'GET', `/public/members/${code}/avatar`)).statusCode).toBe(404)
     expect((await lookup(code)).statusCode).toBe(404)
     await consent(id, 'PUBLIC_NAME')
+  })
+
+  it('cố vấn có mục riêng, không lẫn vào ban; chưa ai nhận ghế thì lấy Ban Chủ nhiệm gần nhất', async () => {
+    await consent(users.other.id, 'PUBLIC_NAME')
+    await db.faceCard.create({ data: { userId: users.other.id, label: 'Ban Cố vấn', order: 9001 } })
+    const shown = await call(null, 'GET', '/public/members')
+    expect(shown.json<{ advisors: Face[] }>().advisors.map((face) => face.shareCode)).toContain(`other-${tag}`)
+    expect((await myDepartment()).items.map((face) => face.shareCode)).not.toContain(`other-${tag}`)
+    await db.faceCard.delete({ where: { userId: users.other.id } })
+    await revoke(users.other.id, 'PUBLIC_NAME')
+
+    await db.clubYear.createMany({ data: [{ startYear: 2091 }, { startYear: 2092 }] })
+    const seat = (year: number, position: 'CHAIR' | 'VICE_ACADEMIC', userId: string) => ({ year, position, userId, fullName: 'x' })
+    await db.clubYearOfficer.createMany({ data: [seat(2091, 'CHAIR', users.me.id), seat(2092, 'VICE_ACADEMIC', users.other.id), seat(2092, 'CHAIR', users.head.id)] })
+    const last = await lastBoard([users.me, users.other, users.head])
+    expect({ year: last.year, people: last.people.map(({ row, title }) => [row.id, title]) }).toEqual({ year: 2092, people: [[users.head.id, 'Chủ nhiệm'], [users.other.id, 'Phó Chủ nhiệm chuyên môn']] })
+    await db.clubYearOfficer.deleteMany({ where: { year: { in: [2091, 2092] } } })
+    await db.clubYear.deleteMany({ where: { startYear: { in: [2091, 2092] } } })
   })
 
   it('Ban Chủ nhiệm đứng riêng và đứng đầu trang chủ; trưởng ban trước; vai phân quyền thắng vai ghi tay', async () => {

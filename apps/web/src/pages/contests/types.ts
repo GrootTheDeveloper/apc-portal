@@ -8,6 +8,9 @@ export type PublicContest = {
   slug: string
   title: string
   summary: string | null
+  description: string
+  /** bài tin kể lại buổi, nếu có */
+  recapSlug: string | null
   status: EventStatus
   isPostponed: boolean
   coverImageUrl: string | null

@@ -148,7 +148,7 @@ function SettingsForm({ detail }: { detail: SettingsDetail }) {
                 <FieldError messages={errors['values.foundedYear']} />
               </label>
             </Pair>
-            {text('umtojUrl', 'Địa chỉ UMTOJ', { max: 2048, inputMode: 'url', hint: 'Nếu để trống, mọi nút UMTOJ trên web sẽ tự ẩn' })}
+            {text('umtojUrl', 'Địa chỉ UMTOJ', { max: 2048, inputMode: 'url', hint: 'Nếu để trống, các nút UMTOJ trên web sẽ báo là đang bổ sung link' })}
           </Card>
 
           <Card title="Fanpage và nhóm Zalo" note="Khách ghé web sẽ nhắn fanpage hoặc gửi email. Vì nhóm Zalo chỉ dành cho thành viên nên bạn tránh dán link nhóm lên web nhé.">

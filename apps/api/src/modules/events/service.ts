@@ -79,7 +79,7 @@ export function hideOnlineUrl<T extends { onlineUrl: string | null }>({ onlineUr
 
 const seatCount = { select: { registrations: { where: { status: 'REGISTERED' } } } } satisfies Prisma.EventSelect['_count']
 /** Bài kể lại buổi mới nhất, chỉ tính bài ai cũng đọc được. */
-const recapPost = {
+export const recapPost = {
   where: { status: 'PUBLISHED', scope: 'PUBLIC' },
   orderBy: { publishedAt: 'desc' },
   select: { slug: true },

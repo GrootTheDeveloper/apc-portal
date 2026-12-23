@@ -1,10 +1,8 @@
 import { Link } from 'react-router-dom'
 
 import { newsCategoryStyle, type NewsItem, newsTeam } from '../lib/content'
-import { formatDate } from '../lib/format'
+import { pastDate } from '../pages/events/text'
 import { NewsCover } from './NewsCover'
-
-const shortDate = (value: string) => formatDate(value).slice(0, 5)
 
 export function NewsTag({ category }: { category: string }) {
   return <span className={`inline-block whitespace-nowrap rounded-[7px] px-[9px] py-0.5 text-[14px] font-extrabold ${newsCategoryStyle(category).chip}`}>{category}</span>
@@ -30,7 +28,7 @@ export function NewsByline({ item, className = '' }: { item: NewsItem; className
       <TeamMark className="h-7 w-7" />
       <span>
         <b className="text-ink">{newsTeam(item)}</b>
-        {item.publishedAt && ` · ${shortDate(item.publishedAt)}`}
+        {item.publishedAt && ` · ${pastDate({ startAt: item.publishedAt })}`}
         {item.readMinutes && ` · ${item.readMinutes} phút đọc`}
       </span>
     </p>
@@ -56,7 +54,7 @@ export function NewsCard({ item, linkState, row = false }: NewsCardProps) {
         {!row && <NewsByline item={item} className="mt-2.5 max-md:hidden" />}
         <p className={`mt-1.5 text-[15px] text-muted ${row ? '' : 'md:hidden'}`}>
           {newsTeam(item)}
-          {item.publishedAt && `, ${shortDate(item.publishedAt)}`}
+          {item.publishedAt && `, ${pastDate({ startAt: item.publishedAt })}`}
         </p>
       </div>
     </Link>

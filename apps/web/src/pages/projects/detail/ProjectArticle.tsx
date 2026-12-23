@@ -4,6 +4,7 @@ import { Link } from 'react-router-dom'
 import { buttonClass } from '../../../components/buttonClass'
 import { FacePhoto } from '../../../components/FacePhoto'
 import { Icon } from '../../../components/Icon'
+import { UmtojLink } from '../../../components/UmtojLink'
 import { safeHttpUrl } from '../../../lib/content'
 import { departmentLook } from '../../../lib/departmentLook'
 import { uploadedImage } from '../../../lib/image'
@@ -88,6 +89,8 @@ export function ProjectArticle({ item, back }: { item: ProjectDetail; back?: Rea
                   <Icon name="north_east" className="text-[21px]" />
                   <span className="sr-only"> (mở tab mới)</span>
                 </a>
+              ) : /umtoj/i.test(item.slug) ? (
+                <UmtojLink className={buttonClass('gold', '!min-h-14 !text-[18px] max-md:w-full')}>Dùng thử</UmtojLink>
               ) : (
                 item.memberCount > 0 && (
                   <a href="#team" className={buttonClass('gold', '!min-h-14 !text-[18px] max-lg:hidden')}>
@@ -96,7 +99,7 @@ export function ProjectArticle({ item, back }: { item: ProjectDetail; back?: Rea
                   </a>
                 )
               )}
-              {productUrl && item.memberCount > 0 && (
+              {(productUrl || /umtoj/i.test(item.slug)) && item.memberCount > 0 && (
                 <a href="#team" className={`${lightLink} max-lg:hidden`}>
                   Xem nhóm làm dự án
                 </a>

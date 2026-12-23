@@ -82,7 +82,7 @@ export function FacesSection() {
           </ul>
         </div>
         <Link className="mt-5 inline-flex min-h-11 items-center text-[17px] font-extrabold text-apc-red underline decoration-2 underline-offset-4 hover:text-apc-red-deep" to="/people">
-          Xem mọi người, có cả cựu thành viên →
+          Xem mọi người →
         </Link>
       </div>
     </section>

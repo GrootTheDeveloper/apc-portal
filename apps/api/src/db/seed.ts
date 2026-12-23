@@ -73,7 +73,6 @@ async function main() {
         contactEmail: 'apc.sot@umt.edu.vn',
         fanpage: 'https://www.facebook.com/apc.umt',
         officialLinks: [
-          { label: 'UMT Online Judge', url: 'https://sot.umtoj.edu.vn' },
           { label: 'Trang UMT chính thức', url: 'https://umt.edu.vn' },
           { label: 'Facebook APC', url: 'https://www.facebook.com/apc.umt' },
         ],
