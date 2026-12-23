@@ -1,6 +1,6 @@
 import { randomUUID } from 'node:crypto'
 
-import { afterAll, beforeAll, describe, expect, it } from 'vitest'
+import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest'
 
 import { buildApp } from '../../app.js'
 import { loadConfig } from '../../config.js'
@@ -9,7 +9,7 @@ import type { ConsentPurpose, Prisma, Role } from '../../db/generated/client.js'
 import type { AuthUser } from '../auth/rbac.js'
 import { recordConsent, revokeConsent } from '../consent/service.js'
 import { createMemoryStorage } from '../files/storage.js'
-import { lastBoard } from './people.js'
+import { getPublicProfile, lastBoard } from './people.js'
 
 // Trang Gương mặt: phần khách xem, phần Ban Chủ nhiệm, và lời mời. Đăng nhập giả bằng header `x-test-user`.
 const tag = randomUUID().slice(0, 8)
@@ -235,6 +235,26 @@ describe('khách xem', () => {
     expect(wrong.statusCode).toBe(404)
     expect((await lookup(`other-${tag}`)).json()).toEqual(wrong.json())
     expect((await call(null, 'POST', '/public/members/by-code', {})).statusCode).toBe(422)
+  })
+
+  it('qua 01/09 mà chưa sang năm: Hành trình vẫn ghi vai của năm đang khép, không lùi về trước lúc vào CLB', async () => {
+    const { startYear } = await db.clubYear.findFirstOrThrow({ where: { status: 'RUNNING' } })
+    const head = await makeUser('khep')
+    await db.userRole.create({ data: { userId: head.id, role: 'DEPARTMENT_MANAGER', departmentId, status: 'ACTIVE', startsAt: new Date(0), reason: 'test' } })
+    await consent(head.id, 'PUBLIC_NAME', 'PUBLIC_PROFILE')
+    const titles = async (joined: string) => {
+      await db.user.update({ where: { id: head.id }, data: { joinedAt: new Date(joined) } })
+      return (await getPublicProfile({ code: `khep-${tag}` })).journey.years.map(({ year, title }) => [year, title])
+    }
+    const title = `Trưởng ban Gương mặt ${tag}`
+    vi.useFakeTimers({ now: new Date(`${startYear + 1}-09-15T00:00:00Z`), toFake: ['Date'] })
+    try {
+      expect(await titles(`${startYear}-10-10`)).toEqual([[startYear + 1, title], [startYear, title]])
+      expect(await titles(`${startYear + 1}-09-05`)).toEqual([[startYear + 1, title]])
+    } finally {
+      vi.useRealTimers()
+      await revoke(head.id, 'PUBLIC_NAME')
+    }
   })
 
   it('cựu thành viên có tài khoản đứng ở nhóm người đi trước, theo đồng ý của chính mình', async () => {
