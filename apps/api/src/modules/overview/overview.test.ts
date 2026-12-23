@@ -151,6 +151,30 @@ describe('GET /admin/today', () => {
     expect(await task('neighbour', 'INTERVIEWS')).toBeUndefined()
   })
 
+  it('các bạn đang chờ ở đợt tuyển: Ban Chủ nhiệm được nhắc từng bước, trưởng ban thì không', async () => {
+    // Đợt mở muộn nhất nên đứng trước đợt của các tệp test khác.
+    const round = await db.recruitmentRound.create({ data: { title: `Đợt chờ ${tag}`, slug: `today-cho-${tag}`, description: 'x', status: 'OPEN', opensAt: inDays(900), closesAt: inDays(910), resultsBy: inDays(912), createdById: users.board.id } })
+    const add = (data: Parameters<typeof newApplication>[1]) => newApplication(dept.mine, { recruitmentRoundId: round.id, ...data })
+    const meet = (applicationId: string, startAt: Date, data: { rescheduleRequest?: string } = {}) =>
+      db.interview.create({ data: { applicationId, startAt, endAt: new Date(startAt.getTime() + HOUR), mode: 'IN_PERSON', createdById: users.board.id, ...data } })
+    try {
+      await meet((await add({ status: 'INTERVIEW' })).id, inDays(2))
+      expect((await task('board', 'RESULTS'))?.roundId).not.toBe(round.id)
+      await meet((await add({ status: 'INTERVIEW' })).id, inDays(2), { rescheduleRequest: 'Mình bận thi' })
+      await meet((await add({ status: 'INTERVIEW' })).id, inDays(-1))
+      await add({ status: 'INTERVIEW', decision: 'REJECT', decidedAt: new Date() })
+      const told = { status: 'ACCEPTED', decision: 'ACCEPT', decidedAt: new Date(), resultNotifiedAt: new Date() } as const
+      await add(told)
+      await add({ ...told, offerReply: 'JOIN' })
+      await add({ ...told, offerReply: 'JOIN', convertedUserId: users.member.id })
+      expect(await task('board', 'RESULTS')).toMatchObject({ roundId: round.id, count: 4, reschedules: 1, undecided: 1, untold: 1, joined: 1, dueAt: round.resultsBy!.toISOString() })
+      expect(await task('manager', 'RESULTS')).toBeUndefined()
+    } finally {
+      await db.membershipApplication.deleteMany({ where: { recruitmentRoundId: round.id } })
+      await db.recruitmentRound.delete({ where: { id: round.id } })
+    }
+  })
+
   it('bài gửi duyệt và bản nháp: trưởng ban không bị nhắc việc đang chờ người khác', async () => {
     const post = (authorId: string) => db.post.create({ data: { title: `Bài ${tag}`, slug: `${tag}-${randomUUID()}`, summary: 'x', content: 'x', category: 'Tin CLB', authorId, departmentId: dept.mine, submittedAt: new Date() } })
     const before = await count('board', 'POSTS')

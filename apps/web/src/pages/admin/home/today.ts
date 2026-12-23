@@ -28,6 +28,7 @@ type FirstEvent = { id: string; title: string; startAt: string }
 export type TodayTask = { count: number; dueAt: string | null } & (
   | { kind: 'FINALIZE'; first: FirstEvent }
   | { kind: 'APPLICATIONS'; roundId: string; year: number; wholeRound: boolean }
+  | { kind: 'RESULTS'; roundId: string; year: number; reschedules: number; undecided: number; untold: number; joined: number }
   | { kind: 'INTERVIEWS'; slots: { startAt: string; name: string }[] }
   | { kind: 'DATA_REQUESTS'; firstId: string }
   | { kind: 'APPEALS'; first: { id: string; title: string }; names: string[] }
@@ -148,6 +149,16 @@ export function taskLine(task: TodayTask, { departments, now = new Date(), canPu
     case 'INTERVIEWS': {
       const { dates, detail } = interviewDays(task.slots)
       return { ...base, icon: 'event', title: `Lịch phỏng vấn ${dates}`, note: `${detail}. Bạn là người phỏng vấn.`, phoneNote: 'Bạn là người phỏng vấn', due: due!, action: { label: 'Mở lịch', phoneLabel: 'Mở', ...(departments && { icon: 'event' }), to: '/admin/recruitment?tab=interviews' } }
+    }
+    case 'RESULTS': {
+      const to = (tab: string) => `/admin/recruitment?${new URLSearchParams({ year: String(task.year), roundId: task.roundId, tab })}`
+      const links = [
+        { count: task.reschedules, text: 'bạn xin đổi giờ phỏng vấn', to: to('interviews') },
+        { count: task.joined, text: 'bạn chờ tạo tài khoản', to: to('results') },
+        { count: task.undecided, text: 'bạn phỏng vấn xong chưa chốt', to: to('results') },
+        { count: task.untold, text: 'bạn chưa được báo kết quả', to: to('results') },
+      ].flatMap((step) => (step.count > 0 ? [{ text: `${step.count} ${step.text}`, to: step.to }] : []))
+      return { ...base, icon: 'how_to_reg', title: 'Các bạn ứng tuyển đang chờ', note: links.map((link) => link.text).join(', '), links, ...(due && { due }), action: { label: 'Mở', to: links[0]!.to } }
     }
     case 'DATA_REQUESTS':
       return {

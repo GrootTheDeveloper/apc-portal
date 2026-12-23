@@ -28,6 +28,18 @@ describe('dòng việc', () => {
     expect(line({ ...task, wholeRound: true, count: 5, dueAt: '2026-12-22T01:00:00Z' }, department).title).toBe('Đọc 5 đơn mới')
   })
 
+  it('các bạn ứng tuyển đang chờ: mỗi bước một link tới đúng đợt, đúng tab', () => {
+    const task = { kind: 'RESULTS', dueAt: '2026-12-25T16:59:59Z', roundId: 'r1', year: 2026 } as const
+    const at = '/admin/recruitment?year=2026&roundId=r1&tab='
+    expect(line({ ...task, count: 3, reschedules: 1, undecided: 0, untold: 0, joined: 2 })).toMatchObject({
+      note: '1 bạn xin đổi giờ phỏng vấn, 2 bạn chờ tạo tài khoản',
+      links: [{ to: `${at}interviews` }, { to: `${at}results` }],
+      due: { text: 'Còn 3 ngày' },
+      action: { to: `${at}interviews` },
+    })
+    expect(line({ ...task, dueAt: null, count: 1, reschedules: 0, undecided: 1, untold: 0, joined: 0 })).toMatchObject({ note: '1 bạn phỏng vấn xong chưa chốt', action: { to: `${at}results` } })
+  })
+
   it('lịch phỏng vấn gộp theo ngày Việt Nam', () => {
     const slots = [
       { startAt: '2026-12-23T11:00:00Z', name: 'Lê Văn An' },
