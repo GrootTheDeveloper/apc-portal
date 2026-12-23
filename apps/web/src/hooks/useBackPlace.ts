@@ -16,12 +16,13 @@ const historyIndex = () => Number((window.history.state as { idx?: number } | nu
  * (`data-back`) mà trỏ về trang vừa đi qua thì lùi về đúng trang đó, còn nguyên bộ lọc.
  */
 export function useBackPlace() {
-  const { key, pathname } = useLocation()
+  const { key, pathname, search } = useLocation()
   const navigationType = useNavigationType()
   const navigate = useNavigate()
 
   useLayoutEffect(() => {
-    trail[historyIndex()] = pathname
+    // Bài mở riêng cùng đường dẫn với Bảng tin nhưng là trang con, nút về Bảng tin phải đi qua nó.
+    trail[historyIndex()] = new URLSearchParams(search).has('post') ? `${pathname}?post` : pathname
     const place = navigationType === 'POP' ? places.get(key) : undefined
     let waiting = place !== undefined
     const save = () => {
