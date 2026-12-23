@@ -22,7 +22,7 @@ import {
   splitRank,
 } from './types'
 
-const section = 'mx-auto w-full max-w-container-max px-4 pt-11 md:px-8 lg:pt-[60px]'
+const section = 'mx-auto w-full max-w-[1584px] px-4 pt-11 md:px-8 lg:pt-[60px]'
 const heading = 'font-display text-[33px] font-extrabold leading-[1.1] tracking-[-0.015em] lg:text-[44px]'
 const ROWS = 6
 

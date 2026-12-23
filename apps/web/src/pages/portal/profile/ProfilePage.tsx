@@ -68,7 +68,7 @@ function Profile({ profile: loaded, onReload }: { profile: ProfileData; onReload
         </div>
       </section>
 
-      <div className="mt-6 grid items-start gap-x-[34px] gap-y-6 max-sm:relative max-sm:z-10 max-sm:mt-0 max-sm:bg-paper max-sm:px-4 max-sm:pt-4 lg:grid-cols-[minmax(0,1fr)_380px]">
+      <div className="mt-6 grid items-start gap-x-[34px] gap-y-6 max-sm:relative max-sm:z-10 max-sm:mt-0 max-sm:bg-paper max-sm:px-4 max-sm:pt-4 lg:grid-cols-2 lg:grid-rows-[auto_1fr] xl:grid-cols-3">
         <div className="contents lg:grid lg:gap-6">
           <Block title="Giới thiệu" className="min-w-0">
             {profile.tagline || profile.bio ? (
@@ -83,11 +83,11 @@ function Profile({ profile: loaded, onReload }: { profile: ProfileData; onReload
           <Block title="Kỹ năng" className="min-w-0">
             {profile.skills.length > 0 ? <SkillPills items={profile.skills} /> : <p className="text-muted">Bạn chưa chọn kỹ năng nào. Khi bạn chọn vài kỹ năng, mọi người trong CLB sẽ dễ tìm thấy bạn hơn.</p>}
           </Block>
-          <Block title="Dự án" className="min-w-0">
-            {profile.projects.length > 0 ? <ProjectRows projects={profile.projects} linked={!user?.alumni} /> : <p className="text-muted">Khi bạn tham gia một dự án của CLB, dự án sẽ hiện ở đây.</p>}
-          </Block>
         </div>
-        <div className="contents lg:grid lg:gap-[18px]">
+        <Block title="Dự án" className="min-w-0">
+          {profile.projects.length > 0 ? <ProjectRows projects={profile.projects} linked={!user?.alumni} /> : <p className="text-muted">Khi bạn tham gia một dự án của CLB, dự án sẽ hiện ở đây.</p>}
+        </Block>
+        <div className="contents lg:col-start-2 lg:row-span-2 lg:row-start-1 lg:grid lg:gap-[18px] xl:col-start-3">
           <Block title="Liên hệ" className="min-w-0">
             <ul className="grid gap-2">
               <ContactRow

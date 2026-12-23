@@ -124,7 +124,7 @@ function Profile({ member }: { member: DirectoryProfile }) {
         </Block>
         {member.projects.length > 0 && (
           <Block title="Dự án">
-            <ProjectRows projects={member.projects} />
+            <ProjectRows projects={member.projects} wide />
           </Block>
         )}
         {teammates.items.length > 0 && (

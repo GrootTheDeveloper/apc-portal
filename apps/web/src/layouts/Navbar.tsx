@@ -77,7 +77,7 @@ export function Navbar({ round, fanpage }: { round: OpenRound; fanpage: string |
       // Tab ra khỏi menu đang mở thì đóng, để tiêu điểm không nằm dưới lớp phủ.
       onBlur={(event) => menuOpen && event.relatedTarget && !event.currentTarget.contains(event.relatedTarget) && closeMenu()}
     >
-      <div className="mx-auto flex h-[72px] w-full max-w-container-max items-center justify-between gap-6 px-4 md:px-8">
+      <div className="mx-auto flex h-[72px] w-full max-w-[1584px] items-center justify-between gap-6 px-4 md:px-8">
         <Link className="flex min-h-11 min-w-11 shrink-0 items-center gap-2 font-display text-[17px] font-bold leading-[1.05] text-apc-red-deep" to="/" onClick={closeMenu}>
           <span aria-hidden className="mark-stack w-7 xl:w-9">
             {logo ? <img src={`${logo}?w=480`} alt="" className="h-full object-contain" /> : ['red', 'gold', 'blue'].map((color) => <img key={color} src={`/assets/home/mark/mark-${color}.png`} alt="" />)}

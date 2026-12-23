@@ -35,7 +35,7 @@ export function SiteFooter({ email, fanpage }: { email: string; fanpage: string 
 
   return (
     <footer className="bg-ink text-paper">
-      <div className="mx-auto w-full max-w-container-max px-4 pt-8 md:px-8 lg:pt-[52px]">
+      <div className="mx-auto w-full max-w-[1584px] px-4 pt-8 md:px-8 lg:pt-[52px]">
         <div className="grid gap-x-8 gap-y-6 pb-6 lg:grid-cols-[1.5fr_1fr_1fr_1fr] lg:pb-9">
           <div>
             <p className="font-code text-[15px] font-bold text-apc-gold-soft">

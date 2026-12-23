@@ -43,10 +43,10 @@ export const SkillPills = ({ items }: { items: readonly string[] }) => (
   </ul>
 )
 
-/** Dự án đang tham gia. `linked`: mỗi dòng mở phần nội bộ của dự án, chỉ dùng ở hồ sơ của chính mình. */
-export function ProjectRows({ projects, linked = false }: { projects: readonly MemberProject[]; linked?: boolean }) {
+/** Dự án đang tham gia. `linked`: mỗi dòng mở phần nội bộ của dự án, chỉ dùng ở hồ sơ của chính mình. `wide`: hai cột từ 1280px. */
+export function ProjectRows({ projects, linked = false, wide = false }: { projects: readonly MemberProject[]; linked?: boolean; wide?: boolean }) {
   return (
-    <ul className="grid gap-2">
+    <ul className={`grid gap-2 ${wide ? 'xl:grid-cols-2' : ''}`}>
       {projects.map((project) => {
         const stage = PROJECT_STAGES[project.stage]
         const content = (

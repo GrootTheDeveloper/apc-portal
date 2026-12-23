@@ -44,7 +44,7 @@ function FeedShortcuts() {
   return (
     <nav
       aria-label="Lối tắt của bạn"
-      className="hidden xl:sticky xl:top-[82px] xl:block xl:max-h-[calc(100dvh-98px)] xl:min-w-0 xl:overflow-y-auto xl:rounded-2xl xl:bg-soft"
+      className="hidden 2xl:sticky 2xl:top-[82px] 2xl:block 2xl:max-h-[calc(100dvh-98px)] 2xl:min-w-0 2xl:overflow-y-auto 2xl:rounded-2xl 2xl:bg-soft"
     >
       <Link to="/portal/profile" className="flex items-center gap-3 rounded-2xl bg-ink p-4 text-paper no-underline hover:text-paper">
         <PersonAvatar key={profile?.avatarUrl} name={user?.fullName ?? '?'} src={profile?.avatarUrl ?? null} size={52} />
@@ -69,7 +69,7 @@ function FeedShortcuts() {
   )
 }
 
-// Điện thoại xếp theo thứ tự ưu tiên, máy tính hai cột, từ 1280px thêm lối tắt.
+// Điện thoại xếp theo thứ tự ưu tiên, máy tính hai cột, từ 1536px thêm lối tắt.
 function Feed() {
   const { user } = useAuth()
   const toast = useToast()
@@ -81,7 +81,7 @@ function Feed() {
   const data = home.data
   return (
     // Thẻ của mình và dải Quan trọng đứng trên bài viết: có chúng rồi mới vẽ, để bài đang đọc không bị đẩy xuống.
-    <div className={`flex flex-col gap-3 lg:flex-row lg:items-start lg:gap-6 xl:grid xl:grid-cols-[minmax(232px,272px)_minmax(640px,720px)_minmax(288px,1fr)] xl:gap-4 2xl:gap-8 ${home.loading ? 'hold-paint' : ''}`}>
+    <div className={`flex flex-col gap-3 lg:flex-row lg:items-start lg:gap-6 xl:grid xl:grid-cols-[minmax(0,760px)_minmax(0,1fr)] 2xl:grid-cols-[minmax(232px,272px)_minmax(640px,720px)_minmax(288px,1fr)] 2xl:gap-8 ${home.loading ? 'hold-paint' : ''}`}>
       <h1 className="sr-only">Bảng tin</h1>
       <FeedShortcuts />
       <div className="contents lg:grid lg:min-w-0 lg:max-w-[760px] lg:flex-[999_1_560px] lg:gap-3.5 xl:grid-cols-1 xl:[&_p]:max-w-[75ch]">

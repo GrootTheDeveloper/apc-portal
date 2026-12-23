@@ -65,14 +65,14 @@ function NotStarted() {
   const { data } = useApi<HomeData>('/portal/me/home')
   const event = data?.next ?? data?.upcoming[0]
   return (
-    <div className="mx-auto grid max-w-[440px] gap-3">
-      <div className="text-center">
+    <div className="mx-auto grid max-w-[440px] gap-3 lg:max-w-[1000px] lg:grid-cols-2 lg:gap-x-12 lg:pt-8">
+      <div className="text-center lg:row-span-2">
         <img src="/assets/mascot/lua_chao.webp" alt="" className="mx-auto h-[228px] w-auto" />
         <h2 className="mt-1.5 font-display text-[27px] font-bold leading-[1.12]">Hành trình sắp bắt đầu</h2>
         <p className="mt-1 text-muted">Sau buổi đầu tiên bạn tham gia, các cột mốc sẽ hiện ở đây.</p>
       </div>
       {event && (
-        <section className="mt-3 rounded-[20px] bg-ink px-[18px] pb-5 pt-3.5 text-paper">
+        <section className="mt-3 rounded-[20px] bg-ink lg:mt-0 px-[18px] pb-5 pt-3.5 text-paper">
           <p className="font-code text-[15px] font-bold text-apc-gold-soft">{'// buổi sắp tới'}</p>
           <h3 className="mt-1 font-display text-[22px] font-bold leading-[1.15] [overflow-wrap:anywhere]">
             <Link to={`/portal/events/${event.id}`} className="tap text-paper hover:underline">
@@ -332,7 +332,7 @@ function AllTime({ data }: { data: JourneyData }) {
   const present = data.items.filter((item) => item.state === 'PRESENT')
   const years = [...new Set(present.map((item) => item.year))]
   return (
-    <details className="group rounded-[14px] border border-[#D5DDE8] lg:col-span-2 lg:max-w-[880px]">
+    <details className="group rounded-[14px] border border-[#D5DDE8] lg:col-span-2">
       <summary className="flex min-h-[52px] cursor-pointer list-none items-center justify-between gap-3 px-4 font-extrabold [&::-webkit-details-marker]:hidden">
         Từ ngày đầu đến nay
         <Icon name="expand_more" className="text-[22px] transition-transform group-open:rotate-180" />

@@ -10,19 +10,19 @@ import { useNotices } from '../../../layouts/notices'
 export function NotificationsPage() {
   const { items, error, reload } = useNotices()
   return (
-    <main className="mx-auto max-w-[640px] lg:max-w-[760px] lg:pt-2">
+    <main className="mx-auto max-w-[640px] lg:grid lg:max-w-none lg:grid-cols-[320px_minmax(0,1fr)] lg:grid-rows-[auto_1fr] lg:gap-x-12 lg:pt-2">
       <Seo title="Thông báo — APC Portal" robots="noindex, nofollow" path="/portal/notifications" />
       <Link to="/portal/feed" className="mb-1 inline-flex min-h-11 items-center gap-1.5 font-extrabold text-apc-blue hover:underline lg:hidden">
         <Icon name="arrow_back" className="text-[20px]" />
         Bảng tin
       </Link>
-      <div className="flex flex-wrap items-center justify-between gap-x-3">
-        <h1 className="font-display text-[31px] font-extrabold leading-[1.05]">Thông báo</h1>
+      <div className="flex flex-wrap items-center justify-between gap-x-3 lg:block">
+        <h1 className="font-display text-[31px] font-extrabold leading-[1.05] lg:mb-2 lg:text-[44px]">Thông báo</h1>
         <div className="max-lg:w-full">
           <MarkAllRead />
         </div>
       </div>
-      <div className="-mx-2 lg:mx-0">
+      <div className="-mx-2 lg:col-start-2 lg:row-span-2 lg:row-start-1 lg:mx-0 lg:max-w-[900px]">
         <AsyncState
           loading={!items && !error}
           error={error}
@@ -34,7 +34,7 @@ export function NotificationsPage() {
           <NoticeList items={items ?? []} />
         </AsyncState>
       </div>
-      <p className="mt-5">
+      <p className="mt-5 lg:mt-0">
         <Link to="/portal/announcements" className="inline-flex min-h-11 items-center font-extrabold text-apc-blue">
           Xem thông báo nội bộ của CLB
         </Link>

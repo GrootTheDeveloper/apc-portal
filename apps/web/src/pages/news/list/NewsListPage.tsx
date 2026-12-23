@@ -14,7 +14,8 @@ import type { Page } from '../../../lib/api'
 import { NEWS_CATEGORIES, type NewsItem, newsTeam } from '../../../lib/content'
 import { pastDate } from '../../events/text'
 
-const PAGE_SIZE = 12
+// 1 bài lớn, 3 bài bên cạnh, rồi 3 hàng 3 bài.
+const PAGE_SIZE = 13
 const PINNED = 'relative z-[2] mx-auto -mt-[62px] grid max-w-[calc(1520px-64px)] overflow-hidden rounded-[20px] bg-ink text-paper md:-mt-[106px] md:min-h-[350px] md:grid-cols-2'
 
 /** Bài đang ghim: thẻ lớn đè lên mép dưới của mảng vàng. */

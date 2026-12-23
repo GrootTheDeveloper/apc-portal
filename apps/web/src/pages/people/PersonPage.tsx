@@ -20,7 +20,7 @@ import { type Person, plainDepartment, roleTag } from './types'
 
 const delay = (ms: number) => ({ '--d': `${ms}ms` }) as CSSProperties
 
-const wrap = 'mx-auto w-full max-w-container-max px-4 md:px-8'
+const wrap = 'mx-auto w-full max-w-[1584px] px-4 md:px-8'
 const heading = 'font-display text-[33px] font-extrabold leading-[1.1] tracking-[-0.015em] lg:text-[44px]'
 
 /** Trang của một gương mặt theo mã chia sẻ (PAGE-PUB-19), cũng là nơi mã QR trên thẻ dẫn tới. Mục nào trống thì ẩn. */
@@ -37,7 +37,7 @@ export function PersonPage() {
   if (!code || error?.status === 404) return <NotFound />
   if (!person) {
     return (
-      <main className="mx-auto w-full max-w-container-max px-4 py-10 md:px-8">
+      <main className="mx-auto w-full max-w-[1584px] px-4 py-10 md:px-8">
         <Seo title="Gương mặt APC" path={`/people/${code}`} robots="noindex, nofollow" />
         <AsyncState loading={loading} error={error} empty={false} onRetry={reload}>
           {null}

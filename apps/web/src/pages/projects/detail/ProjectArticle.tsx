@@ -117,7 +117,7 @@ export function ProjectArticle({ item, back }: { item: ProjectDetail; back?: Rea
         </div>
       </header>
 
-      <div className="relative mx-auto max-w-[1520px] px-4 md:px-8">
+      <div className="relative mx-auto max-w-[1584px] px-4 md:px-8">
         <div className="relative z-[2] -mt-24 lg:absolute lg:bottom-0 lg:right-8 lg:mt-0 lg:w-[min(600px,47vw)] lg:translate-y-[84px]">
           <img alt="" src="/assets/mascot/song_code.webp" width={371} height={380} className="pointer-events-none absolute bottom-2.5 right-[calc(100%-22px)] z-[1] h-[188px] w-auto max-w-none max-lg:hidden" />
           {image ? (

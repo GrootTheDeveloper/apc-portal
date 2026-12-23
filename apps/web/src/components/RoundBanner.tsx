@@ -32,7 +32,7 @@ export function RoundBanner({ round, hero = false, className = '' }: { round: Re
     )
   return (
     <div className={`bg-apc-red text-paper ${className}`}>
-      <div className="mx-auto flex max-w-container-max items-center gap-4 px-4 py-3 max-md:justify-center max-md:gap-3 md:px-8">
+      <div className="mx-auto flex max-w-[1584px] items-center gap-4 px-4 py-3 max-md:justify-center max-md:gap-3 md:px-8">
         <Icon name="edit_note" className="text-[30px] text-apc-gold-soft max-md:!hidden" />
         <p className="font-extrabold md:flex-1 md:font-display md:text-[24px] md:font-bold md:leading-tight">
           {text}

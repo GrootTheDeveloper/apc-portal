@@ -24,7 +24,7 @@ export function RequireAuth({ roles, gate, alumni, onlyFor, compact = false, chi
 
   if (status === 'loading' || status === 'error') {
     return (
-      <main className="mx-auto max-w-container-max px-4 md:px-8">
+      <main className="mx-auto max-w-[1584px] px-4 md:px-8">
         <AsyncState loading={status === 'loading'} error={error} empty={false} onRetry={() => void refresh()}>
           {null}
         </AsyncState>

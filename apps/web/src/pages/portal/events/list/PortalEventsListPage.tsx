@@ -104,7 +104,7 @@ function Calendar() {
             !events.refreshing && <p className="rounded-2xl bg-soft px-[18px] py-4 text-muted">Tháng này chưa có buổi nào. Bạn xem thử tháng khác nhé.</p>
           )}
           {rest.length > 0 && (
-            <section className="mt-4 lg:hidden">
+            <section className="mt-4 lg:mt-6">
               <h2 className="mb-2 font-display text-[21px] font-bold leading-tight">Các buổi còn lại trong tháng</h2>
               <ul className="grid gap-[11px]">
                 {rest.map((event) => (

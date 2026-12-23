@@ -80,7 +80,7 @@ export function RecruitmentDetailContent({ round, last, back }: RoundProps & { /
       <SiteSection page="join" name="hero">
         <section className="relative z-[1] bg-apc-red text-paper">
           <Shard className="right-[330px] top-[-34px] w-[480px] max-lg:-right-16 max-lg:top-0 max-lg:w-[330px]" />
-          <div className="relative mx-auto flow-root max-w-container-max px-4 pt-8 md:px-8 lg:pb-[66px] lg:pt-[46px]">
+          <div className="relative mx-auto flow-root max-w-[1584px] px-4 pt-8 md:px-8 lg:pb-[66px] lg:pt-[46px]">
             <div className="lg:max-w-[600px]">
               {back}
               <Eyebrow className="text-apc-gold-pale">{round ? `đợt tuyển ${yearLabel(round.clubYear ?? schoolYearOf(round.opensAt))}` : 'gia nhập apc'}</Eyebrow>
@@ -229,7 +229,7 @@ export function RecruitmentDetailContent({ round, last, back }: RoundProps & { /
       <SiteSection page="join" name="apply">
         <section className="relative mt-10 bg-apc-red text-paper lg:mt-[124px]">
           <Shard className="-right-8 -top-[60px] w-[560px] max-lg:-bottom-20 max-lg:-right-16 max-lg:top-auto max-lg:w-[330px]" />
-          <div className="relative mx-auto max-w-container-max px-4 pb-[190px] pt-8 md:px-8 lg:pb-[54px] lg:pt-[50px]">
+          <div className="relative mx-auto max-w-[1584px] px-4 pb-[190px] pt-8 md:px-8 lg:pb-[54px] lg:pt-[50px]">
             <div className="lg:max-w-[640px]">
               <h2 className={`${bandTitleClass} text-[clamp(36px,4.4vw,56px)]`}>
                 {phase === 'open' ? t('apply.title') : 'Hẹn bạn'}

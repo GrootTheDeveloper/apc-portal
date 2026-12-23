@@ -90,7 +90,7 @@ function matchPeople({ board, advisors = [], departments, alumni }: People, quer
 function Results({ title, rows, from }: { title: string; rows: Row[]; from: string }) {
   if (rows.length === 0) return null
   return (
-    <section className="mt-5">
+    <section className="mt-5 lg:first:mt-0">
       <h2 className="mb-1.5 flex items-center justify-between font-display text-[21px] font-bold leading-[1.12]">
         {title}
         <span className="font-body text-[14.5px] font-normal text-muted">
@@ -150,47 +150,51 @@ export function SearchPage() {
       <Seo title="Tìm kiếm" path="/search" robots="noindex, follow" />
       <FormScreen
         guide={query ? undefined : searchGuide}
-        className={query ? '' : 'search-start'}
-        contentClassName="mx-auto w-full max-w-[760px] px-4 pb-16 pt-4 md:px-8 md:pt-12"
+        className={query ? 'lg:min-h-[60svh]' : 'search-start'}
+        contentClassName={`mx-auto w-full max-w-[760px] px-4 pb-16 pt-4 md:px-8 md:pt-12 ${query ? 'lg:grid lg:max-w-[1584px] lg:grid-cols-[minmax(0,460px)_minmax(0,1fr)] lg:items-start lg:gap-x-16' : ''}`}
       >
-        <h1 className="mb-2.5 font-display text-[30px] font-extrabold leading-[1.05] md:mb-5 md:text-[44px]">Tìm kiếm trong APC</h1>
-        {/* key: bấm Lùi, bấm Xóa từ khóa thì ô tìm theo địa chỉ mới. */}
-        <SiteSearch key={query} defaultValue={query} autoFocus={!query} />
-        {query ? (
-          <AsyncState
-            loading={found.loading || people.loading}
-            error={found.error ?? people.error}
-            empty={groups.every((group) => group.rows.length === 0)}
-            filtered
-            emptyText={`Không tìm thấy “${query}”`}
-            emptyNote="Bạn thử từ ngắn hơn hoặc kiểm tra lại dấu nhé."
-            emptyAction={
-              <Button variant="outline" onClick={() => setSearchParams({})}>
-                Xóa từ khóa
-              </Button>
-            }
-            onRetry={() => {
-              found.reload()
-              people.reload()
-            }}
-          >
-            {groups.map((group) => (
-              <Results key={group.title} {...group} from={`${pathname}${search}`} />
-            ))}
-          </AsyncState>
-        ) : (
-          <>
-            <p className="mt-4 text-muted lg:hidden">Bạn nhập tên một sự kiện, bài viết, dự án, ban hoặc tên một bạn trong CLB nhé.</p>
-            <nav aria-label="Gợi ý khám phá APC" className="mt-6 hidden grid-cols-5 gap-1.5 lg:grid">
-              {suggestions.map(({ to, label, icon }) => (
-                <Link key={to} to={to} className="flex flex-col items-center gap-2 rounded-xl bg-soft py-4 text-center text-[14px] font-extrabold hover:bg-apc-blue hover:text-paper xl:text-[16px]">
-                  <Icon name={icon} className="text-[26px]" />
-                  {label}
-                </Link>
+        <div>
+          <h1 className="mb-2.5 font-display text-[30px] font-extrabold leading-[1.05] md:mb-5 md:text-[44px]">Tìm kiếm trong APC</h1>
+          {/* key: bấm Lùi, bấm Xóa từ khóa thì ô tìm theo địa chỉ mới. */}
+          <SiteSearch key={query} defaultValue={query} autoFocus={!query} />
+        </div>
+        <div className="min-w-0">
+          {query ? (
+            <AsyncState
+              loading={found.loading || people.loading}
+              error={found.error ?? people.error}
+              empty={groups.every((group) => group.rows.length === 0)}
+              filtered
+              emptyText={`Không tìm thấy “${query}”`}
+              emptyNote="Bạn thử từ ngắn hơn hoặc kiểm tra lại dấu nhé."
+              emptyAction={
+                <Button variant="outline" onClick={() => setSearchParams({})}>
+                  Xóa từ khóa
+                </Button>
+              }
+              onRetry={() => {
+                found.reload()
+                people.reload()
+              }}
+            >
+              {groups.map((group) => (
+                <Results key={group.title} {...group} from={`${pathname}${search}`} />
               ))}
-            </nav>
-          </>
-        )}
+            </AsyncState>
+          ) : (
+            <>
+              <p className="mt-4 text-muted lg:hidden">Bạn nhập tên một sự kiện, bài viết, dự án, ban hoặc tên một bạn trong CLB nhé.</p>
+              <nav aria-label="Gợi ý khám phá APC" className="mt-6 hidden grid-cols-5 gap-1.5 lg:grid">
+                {suggestions.map(({ to, label, icon }) => (
+                  <Link key={to} to={to} className="flex flex-col items-center gap-2 rounded-xl bg-soft py-4 text-center text-[14px] font-extrabold hover:bg-apc-blue hover:text-paper xl:text-[16px]">
+                    <Icon name={icon} className="text-[26px]" />
+                    {label}
+                  </Link>
+                ))}
+              </nav>
+            </>
+          )}
+        </div>
       </FormScreen>
     </>
   )
