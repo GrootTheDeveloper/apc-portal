@@ -2,7 +2,7 @@
 version: 02
 name: APC-Portal-design-system
 description: |
-  APC Portal speaks in the three colours hidden in the club's logo - flame red, wave blue and the gold swoosh - laid down as whole, flat fields of colour on a white page with deep navy ink. The logo itself is the motif: it is built from three separate pieces (red flame, gold swoosh, blue wave) that spell A, P and C, and the site assembles, splits and reuses those pieces. Type is rounded and heavy like the logo lettering (Baloo 2 for headings, Nunito for text) with JetBrains Mono for everything that reads like code: section labels written as `// comments`, chips, dates, paths. Buttons behave like keyboard keys. Motion is quick and springy but never required to read the page: sections rise into view and the home page snaps one screen at a time.
+  APC Portal speaks in the three colours hidden in the club's logo - flame red, wave blue and the gold swoosh - laid down as whole, flat fields of colour on a white page with deep navy ink. The logo itself is the motif: it is built from three separate pieces (red flame, gold swoosh, blue wave) that spell A, P and C, and the site assembles, splits and reuses those pieces. Type is rounded and heavy like the logo lettering (Baloo 2 for headings, Nunito for text) with JetBrains Mono for everything that reads like code: section labels written as `// comments`, chips, dates, paths. Buttons behave like keyboard keys. Motion is quick and springy but never required to read the page: sections rise into view.
 
 colors:
   red: "#C23B22"          # primary: main CTA, Join/Recruitment fields, highlights
@@ -124,7 +124,7 @@ Rules:
 ## 4. Layout
 
 - **Container**: `mx-auto w-full max-w-container-max` (1520px) with `px-4 md:px-8`. Split sections that bleed to the edge align their inner text with `lg:pl-[max(32px,calc((100vw-1520px)/2+32px))]`.
-- **Home page**: every section has class `screen` (`min-height: 100svh` on desktop ≥1024×640) and uses vh-based clamps for padding and type so it fits exactly one screen. `html.snap-home` enables mandatory scroll snap (`home.css`); the `.snap-end` sentinel after the footer is the last snap point, showing the Join band and the footer together.
+- **Home page**: every section has class `screen` (`min-height: 100svh` on desktop ≥1024×640) and uses vh-based clamps for padding and type so it fits exactly one screen.
 - **Inner pages**: `PageHero` field on top, then content sections with `py-[clamp(40px,7vh,80px)]`. Lists are either a 3-up grid of cards (`gap-x-8 gap-y-14`, 2-up from `sm`/`md`, 1-up on phones) or a ruled list of rows.
 - **Split sections** (home Activities, Projects, Login): two halves, one a colour field, one white, each with its own job (action vs. explanation, photo vs. list).
 - Grid children that hold long text, code or truncated strings need `min-w-0`.
@@ -139,13 +139,13 @@ Rules:
 
 | Piece | Where | Notes |
 |---|---|---|
-| `buttonClass(variant, extra)` / `<Button>` | `components/buttonClass.ts`, `Button.tsx` | Keycap button: lifts on hover, sinks on press. Variants `primary`, `blue`, `outline`, `text`, `danger`, `light` (when to use each: mục Khối dùng chung). Use `buttonClass` on `<Link>`/`<a>` that should look like a button; never wrap a `<Button>` in a `<Link>`. |
+| `buttonClass(variant, extra)` / `<Button>` | `components/buttonClass.ts`, `Button.tsx` | Keycap button: colour changes on hover, sinks on press. It never moves on hover. Variants `primary`, `blue`, `outline`, `text`, `danger`, `light` (when to use each: mục Khối dùng chung). Use `buttonClass` on `<Link>`/`<a>` that should look like a button; never wrap a `<Button>` in a `<Link>`. |
 | `pillClass(active)` | `components/buttonClass.ts` | Filter pills; give the group `role="group"` and each pill `aria-pressed`. |
 | `<Eyebrow>` | `components/Eyebrow.tsx` | `// comment` label as a `<p>`; colour via `className`, accepts `data-rv` and `style`. |
 | `<PageHero>` | `components/PageHero.tsx` | Header field for inner pages: `tone` ink/red/blue/gold, `comment`, `title`, `lede`, `top` (breadcrumb), `aside` (actions), `compact` for long titles. |
 | `<Breadcrumb>` | `components/Breadcrumb.tsx` | Mono path `trang chủ / sự kiện / …`, inherits colour from its field. |
 | `<Pagination>` | `components/Pagination.tsx` | Keycap number keys; current page is a pressed navy key. |
-| `<AsyncState>` | `components/AsyncState.tsx` | Loading (grey skeleton), error and empty (mascot, one title, one line, one button), success. Every page uses it. |
+| `<AsyncState>` | `components/AsyncState.tsx` | Loading (three mascots hopping in turn, `<Loading>`), error and empty (mascot, one title, one line, one button), success. Every page uses it. |
 | `<StatusScreen>` | `components/StatusScreen.tsx` | 404 inside the portal or admin frame, and pages still being built: big red code next to the explanation. |
 | `<NotFound>` | `pages/NotFound.tsx` | Public 404: gold field, mascot, search box, two buttons. Its `<main>` has class `no-banner`, which hides the recruitment strip. `public/maintenance.html` is the same layout in blue, fully self-contained. |
 | `<Navbar>` / `<SiteFooter>` | `layouts/` | Public frame. From 1280px: logo, seven links, search, one account button (`Đăng nhập`, or `Vào Portal` once signed in). Below that: a text button `Menu` / `Đóng` opening a full-screen menu. The footer has three columns; `Xem lại đơn, vé` (`/lookup`) is the only lookup link. |
@@ -174,10 +174,10 @@ Forms: inputs are white with a thin grey inset border (`inputClass`); options to
 
 - **Reveal**: `useReveal()` (in `RootLayout`) adds `.in` to each `main section` as it enters the viewport; children with `data-rv` (`data-rv="left"|"right"` for sideways) rise and fade in, staggered with `style={{ '--d': '90ms' }}`. Content is visible by default. It is hidden only once JS has added `rv-on` and the user has not asked for reduced motion.
 - **Rise**: `.rise` for things visible on load (hero).
-- **Home**: logo pieces assemble in Values, an auto-advancing accordion in Activities, and snap scrolling between screens.
-- **Feedback**: buttons lift and sink, photos zoom inside their frame, row arrows nudge, titles turn red on hover.
+- **Home**: logo pieces assemble in Values, an accordion in Activities that opens on tap; scrolling is ordinary, never snapped.
+- **Feedback**: buttons sink on press, photos zoom inside their frame, row arrows nudge, titles turn red on hover.
 - Animate with the individual `translate` / `scale` / `rotate` properties so motion never overwrites Tailwind `transform` utilities. Durations 150-700ms, easing `--ease-out`.
-- `prefers-reduced-motion`: all animation and transition durations collapse, reveal is skipped, snap stays but scrolling is instant.
+- `prefers-reduced-motion`: all animation and transition durations collapse, reveal is skipped.
 
 ## 9. Do and don't
 
@@ -197,9 +197,9 @@ Don't
 
 | Width | Changes |
 |---|---|
-| < 768px | One column; split sections stack (colour half first); nav is a full-screen menu; home sections grow to fit content (no snap). |
+| < 768px | One column; split sections stack (colour half first); nav is a full-screen menu; home sections grow to fit content. |
 | 768-1023px | 2-up grids; split sections still stacked. |
-| ≥ 1024px | 3-up grids, split sections side by side, one-screen home sections with snap (when the window is at least 640px tall). |
+| ≥ 1024px | 3-up grids, split sections side by side, one-screen home sections (when the window is at least 640px tall). |
 
 ## 11. Known gaps
 
@@ -325,7 +325,7 @@ Bản chưa công khai thì thêm `direct`: bấm là lưu nốt rồi đi tiế
 `<ZaloButton phone={member.phoneNumber} text="Chào Long, …" onSent={markSent} />`
 Trong danh sách người thì thêm `compactName={member.fullName}`: nút vuông chỉ có icon.
 
-**`AsyncState`**: bọc mọi phần tải từ API. `skeleton` chọn hình khung mờ đúng hình trang: `list` (mặc định), `cards` cho lưới thẻ, `record` cho trang một đối tượng; `compact` cho chỗ nhúng nhỏ trong form, trong thẻ, mỗi trạng thái một dòng chữ; `filtered` khi đang tìm hoặc lọc; `emptyNote` nói vì sao trống; `emptyAction` là một việc để bấm. Rớt mạng thì tự tải lại khi có mạng; máy chủ đang thay bản mới, thử nhiều lần quá và web hỏng đều có màn riêng.
+**`AsyncState`**: bọc mọi phần tải từ API. lúc tải hiện ba linh vật nhảy lần lượt (`<Loading>`), mới mở web thì ba bạn đứng giữa màn trắng (`#splash`) tới khi trang đủ phông, dữ liệu và ảnh đầu; `compact` cho chỗ nhúng nhỏ trong form, trong thẻ, mỗi trạng thái một dòng chữ; `filtered` khi đang tìm hoặc lọc; `emptyNote` nói vì sao trống; `emptyAction` là một việc để bấm. Rớt mạng thì tự tải lại khi có mạng; máy chủ đang thay bản mới, thử nhiều lần quá và web hỏng đều có màn riêng.
 `<AsyncState loading={…} error={…} empty={items.length === 0} filtered={!!q} emptyText={`Không thấy ai tên “${q}”`} emptyNote="Bạn đang lọc trong ban Chuyên môn." onRetry={reload}>…</AsyncState>`
 
 **`MascotState`**: màn trống, lỗi hay hết việc tự dựng ngoài `AsyncState`. `kind`: `empty`, `search`, `denied`, `offline`, `broken`, `updating`, `rest`.

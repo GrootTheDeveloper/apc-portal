@@ -17,6 +17,6 @@ it('gọi tên máy từ chuỗi trình duyệt tự khai', () => {
 
 it('đếm ký tự mật khẩu, chữ có dấu tính là một', () => {
   expect(passwordLength('')).toEqual({ enough: false, text: 'Bạn nhập thử một câu nhé' })
-  expect(passwordLength('mưa rơi'.normalize('NFD')).text).toBe('Được 7 ký tự, bạn thêm 8 ký tự nữa nhé')
+  expect(passwordLength('mưa rơi'.normalize('NFD')).text).toBe('Được 7 ký tự, bạn thêm 1 ký tự nữa nhé')
   expect(passwordLength('mưa rơi trên mái hiên')).toEqual({ enough: true, text: 'Đủ dài rồi, 21 ký tự' })
 })

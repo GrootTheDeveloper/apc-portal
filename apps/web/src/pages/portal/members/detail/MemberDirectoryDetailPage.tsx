@@ -32,7 +32,7 @@ export function MemberDirectoryDetailPage() {
         <Icon name="arrow_back" className="text-[21px]" />
         Cả CLB
       </Link>
-      <AsyncState loading={loading} skeleton="record" error={error} empty={!member} onRetry={reload}>
+      <AsyncState loading={loading} error={error} empty={!member} onRetry={reload}>
         {member && <Profile member={member} />}
       </AsyncState>
     </main>

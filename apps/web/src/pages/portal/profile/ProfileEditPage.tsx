@@ -63,7 +63,7 @@ export function ProfileEditPage() {
         </Link>
         <h1 className="font-display text-[46px] font-extrabold leading-[1.05] max-lg:text-[22px] max-lg:font-bold">Sửa hồ sơ</h1>
       </div>
-      <AsyncState loading={profile.loading} skeleton="record" error={profile.error} empty={!profile.data} onRetry={profile.reload}>
+      <AsyncState loading={profile.loading} error={profile.error} empty={!profile.data} onRetry={profile.reload}>
         {profile.data && <Editor profile={profile.data} onReload={profile.reload} />}
       </AsyncState>
     </main>

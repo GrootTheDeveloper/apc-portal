@@ -36,7 +36,7 @@ export function PersonPage() {
     return (
       <main className="mx-auto w-full max-w-container-max px-4 py-10 md:px-8">
         <Seo title="Gương mặt APC" path={`/people/${code}`} robots="noindex, nofollow" />
-        <AsyncState loading={loading} skeleton="record" error={error} empty={false} onRetry={reload}>
+        <AsyncState loading={loading} error={error} empty={false} onRetry={reload}>
           {null}
         </AsyncState>
       </main>

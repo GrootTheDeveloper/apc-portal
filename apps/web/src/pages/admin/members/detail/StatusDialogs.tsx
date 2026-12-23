@@ -295,7 +295,7 @@ export function GraduateDialog(props: DialogProps) {
       onSubmit={() => send({ action: 'GRADUATE', effectiveOn, handover: chosen(to), publicProfile, keepContact })}
     >
       <Person detail={detail} />
-      <AsyncState loading={held.loading} error={held.error} empty={false} skeleton="record" onRetry={held.reload}>
+      <AsyncState loading={held.loading} error={held.error} empty={false} onRetry={held.reload}>
         {held.data && (
           <div className="grid gap-x-6 gap-y-4 md:grid-cols-[17fr_19fr]">
             <div className="grid content-start gap-4">
@@ -378,7 +378,7 @@ export function LeaveDialog(props: DialogProps) {
       <Person detail={detail} />
       <PillChoice legend="Lý do rời CLB" name="reasonKind" options={LEAVE_REASONS} value={reasonKind} onChange={setReasonKind} messages={errors.fields.reasonKind} disabled={pending} />
       <NoteField label="Ghi chú thêm" optional value={note} onChange={setNote} errors={errors} disabled={pending} />
-      <AsyncState loading={held.loading} error={held.error} empty={false} skeleton="record" onRetry={held.reload}>
+      <AsyncState loading={held.loading} error={held.error} empty={false} onRetry={held.reload}>
         {held.data && (
           <>
             <HandoverFields data={held.data} to={to} onChange={setTo} errors={errors} disabled={pending} />
@@ -434,7 +434,7 @@ export function ExpelDialog(props: DialogProps) {
       <p>Mục này dùng khi Ban Chủ nhiệm đã họp với Trưởng ban và ra quyết định. Nếu bạn ấy tự xin thôi, bạn hãy chọn Rời CLB.</p>
       <Person detail={props.detail} />
       <NoteField label="Lý do (cần điền)" placeholder="Ghi rõ sự việc và ngày đã họp" value={note} onChange={setNote} errors={errors} disabled={pending} />
-      <AsyncState loading={held.loading} error={held.error} empty={false} skeleton="record" onRetry={held.reload}>
+      <AsyncState loading={held.loading} error={held.error} empty={false} onRetry={held.reload}>
         {held.data && held.data.items.length > 0 && <HandoverFields data={held.data} to={to} onChange={setTo} errors={errors} disabled={pending} />}
       </AsyncState>
       <Effects

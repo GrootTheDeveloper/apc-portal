@@ -55,11 +55,11 @@ export function EventCalendar<T extends EventListItem>({ monthKey, events, onMon
         <h2 className="font-display text-[clamp(28px,3vw,40px)] font-extrabold capitalize leading-none tracking-[-0.02em]">
           {monthKeyLabel(monthKey)}
         </h2>
-        <div className="flex gap-3">
-          <button type="button" onClick={() => onMonthChange(addMonths(monthKey, -1))} className={buttonClass('outline', 'px-5')}>
+        <div className="flex gap-3 max-sm:w-full">
+          <button type="button" onClick={() => onMonthChange(addMonths(monthKey, -1))} className={buttonClass('outline', 'px-5 max-sm:flex-1 max-sm:!px-2 max-sm:!text-[16px]')}>
             ← Tháng trước
           </button>
-          <button type="button" onClick={() => onMonthChange(addMonths(monthKey, 1))} className={buttonClass('outline', 'px-5')}>
+          <button type="button" onClick={() => onMonthChange(addMonths(monthKey, 1))} className={buttonClass('outline', 'px-5 max-sm:flex-1 max-sm:!px-2 max-sm:!text-[16px]')}>
             Tháng sau →
           </button>
         </div>

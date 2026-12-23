@@ -29,7 +29,7 @@ export function MyProjectPage() {
         <Icon name="arrow_back" className="text-[20px]" />
         Hồ sơ của tôi
       </Link>
-      <AsyncState loading={loading} skeleton="record" error={error} empty={false} onRetry={reload}>
+      <AsyncState loading={loading} error={error} empty={false} onRetry={reload}>
         {project && (
           <>
             <PageTitle title={`Thông tin nội bộ ${project.title}`} />

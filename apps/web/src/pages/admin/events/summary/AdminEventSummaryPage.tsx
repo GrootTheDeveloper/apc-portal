@@ -29,7 +29,7 @@ export function AdminEventSummaryPage() {
   return (
     <main>
       <EventTabHead id={id} onChanged={reload} />
-      <AsyncState loading={loading} skeleton="record" error={error} empty={false} onRetry={reload}>
+      <AsyncState loading={loading} error={error} empty={false} onRetry={reload}>
         {data &&
           id &&
           (data.state === 'HELD' ? (

@@ -47,7 +47,7 @@ export function NewsDetailPage() {
 
   return (
     <main>
-      <AsyncState loading={loading} skeleton="record" error={error} empty={false} onRetry={reload}>
+      <AsyncState loading={loading} error={error} empty={false} onRetry={reload}>
         {item && (
           <>
             {/* metaTitle/metaDescription để trống thì dùng tiêu đề/câu mở đầu */}

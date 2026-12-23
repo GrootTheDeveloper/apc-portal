@@ -29,7 +29,7 @@ export function SiteSettingsPage() {
   const detail = useApi<SettingsDetail>(`${WEBSITE}/pages/settings`)
   return (
     <main>
-      <AsyncState loading={detail.loading} skeleton="record" error={detail.error} empty={false} onRetry={detail.reload}>
+      <AsyncState loading={detail.loading} error={detail.error} empty={false} onRetry={detail.reload}>
         {detail.data && <SettingsForm detail={detail.data} />}
       </AsyncState>
     </main>

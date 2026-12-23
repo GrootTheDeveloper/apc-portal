@@ -6,6 +6,7 @@ import { FacePhoto } from '../../../components/FacePhoto'
 import { Icon } from '../../../components/Icon'
 import { useApi } from '../../../hooks/useApi'
 import { useSiteText } from '../../../hooks/useSite'
+import { SectionWait } from '../SectionWait'
 
 type Face = {
   fullName: string
@@ -47,8 +48,10 @@ const SECONDS_EACH = 4
 /** Gương mặt APC: mọi thành viên đã đồng ý hiện tên, chạy vòng liên tục. Chưa có ai (hoặc đang tải, lỗi) thì ẩn hẳn mục. */
 export function FacesSection() {
   const t = useSiteText('home')
-  const items = useApi<{ items: Face[] }>('/public/members/featured').data?.items ?? []
+  const { data, loading } = useApi<{ items: Face[] }>('/public/members/featured')
+  const items = data?.items ?? []
   const [paused, setPaused] = useState(false)
+  if (loading) return <SectionWait />
   if (items.length === 0) return null
   const loop = items.length >= LOOP_FROM
 

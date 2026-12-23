@@ -48,7 +48,7 @@ export function AdminSystemPage() {
       <Seo title="Hệ thống" description="Tình trạng máy chủ, sao lưu và các dịch vụ của APC Portal." path="/admin/system" robots="noindex, nofollow" />
       <h1 className="sr-only">Hệ thống</h1>
 
-      <AsyncState loading={status.loading} skeleton="cards" error={status.error} empty={!data} emptyText="Tụi mình chưa đo được tình trạng máy chủ" onRetry={status.reload}>
+      <AsyncState loading={status.loading} error={status.error} empty={!data} emptyText="Tụi mình chưa đo được tình trạng máy chủ" onRetry={status.reload}>
         {data && (
           <>
             <section className={`flex flex-wrap items-center gap-4 rounded-[14px] px-5 py-4 text-white sm:gap-6 ${serious ? 'bg-apc-red-deep' : 'bg-apc-blue'}`}>

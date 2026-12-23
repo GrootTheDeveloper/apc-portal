@@ -65,7 +65,7 @@ function MiniJudge() {
           Bài khác →
         </button>
       </div>
-      <pre className="mt-4 overflow-x-auto rounded-2xl bg-ink p-4 font-code text-[14px] leading-[1.7] text-paper md:p-5 md:text-[16px]">
+      <pre className="mt-4 min-h-[127px] md:min-h-[149px] overflow-x-auto rounded-2xl bg-ink p-4 font-code text-[14px] leading-[1.7] text-paper md:p-5 md:text-[16px]">
         <code className="font-code">
           {problem.code.map((line, n) => (
             <span key={line} className="block whitespace-pre">
@@ -104,7 +104,7 @@ function MiniJudge() {
         <button className={buttonClass('primary', 'disabled:opacity-50 disabled:hover:translate-y-0')} disabled={!picked} type="submit">
           Nộp bài
         </button>
-        <p aria-live="polite" className="text-[17px] font-bold">
+        <p aria-live="polite" className="min-h-[3.1em] text-[17px] font-bold max-sm:basis-full sm:flex sm:min-w-0 sm:flex-1 sm:items-center">
           {verdict === 'AC' && <span className="text-[#0A7A54]">Accepted, chính xác rồi!</span>}
           {verdict === 'WA' && 'Wrong Answer, bạn đọc lại từng dòng rồi thử thêm lần nữa nhé.'}
         </p>

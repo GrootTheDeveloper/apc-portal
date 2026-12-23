@@ -28,7 +28,8 @@
   -moz-osx-font-smoothing: grayscale;
 }
 
-html { scroll-behavior: smooth; }
+/* Luôn chừa chỗ cho thanh cuộn: trang ngắn, trang dài hay mở hộp thoại thì nội dung vẫn đứng yên. */
+html { scroll-behavior: smooth; scrollbar-gutter: stable; }
 body { min-width: 320px; min-height: 100vh; margin: 0; overflow-wrap: break-word; }
 /* Dãy lọc cuộn ngang: viên giữ nguyên chữ, không bị bóp lại. */
 [class*='overflow-x-auto'] > .pill { flex-shrink: 0; }
@@ -286,6 +287,7 @@ button, a { -webkit-tap-highlight-color: transparent; }
   *, *::before, *::after {
     scroll-behavior: auto !important;
     animation-duration: 0.01ms !important;
+    animation-delay: 0ms !important;
     animation-iteration-count: 1 !important;
     /* none, không phải 0.01ms: chuyển tiếp ngắn vẫn chạy trên cả cỡ chữ thừa kế, chữ con kẹt ở cỡ cũ. */
     transition: none !important;
@@ -364,7 +366,7 @@ button, a { -webkit-tap-highlight-color: transparent; }
 
 /* nút việc chính dính đáy điện thoại */
 .sticky-action { display: flex; gap: 8px; }
-.portal-area { --tabbar: 57px; }
+.portal-area { --tabbar: calc(59px + env(safe-area-inset-bottom)); }
 @media (max-width: 639px) {
   .select-pale { font-size: 16px; }
   .search-field { flex: 1 1 100%; }
@@ -458,6 +460,12 @@ button, a { -webkit-tap-highlight-color: transparent; }
 .toast button { min-height: 44px; padding: 0 12px; border-radius: 9px; color: var(--gold-soft); font-weight: 800; white-space: nowrap; }
 .toast button:hover { text-decoration: underline; }
 .toast button:focus-visible { outline-color: var(--gold-soft); outline-offset: -3px; }
+/* thanh dưới của trang khách trên điện thoại, máy tính bảng */
+@media (max-width: 1023px) {
+  body:has(.site-tabs) .site-body + footer { padding-bottom: calc(90px + env(safe-area-inset-bottom)); }
+  body:has(.site-tabs) .toast { bottom: calc(72px + env(safe-area-inset-bottom)); }
+}
+body:has(.sticky-action) .site-tabs { display: none; }
 @media (max-width: 639px) { .toast { bottom: calc(80px + env(safe-area-inset-bottom)); } }
 
 /* tin chép sẵn */
@@ -486,12 +494,32 @@ button, a { -webkit-tap-highlight-color: transparent; }
 @keyframes route-run { from { scale: 0 1; } }
 .route-progress { position: fixed; inset: 0 0 auto; z-index: 70; height: 4px; background: var(--red); transform-origin: left; scale: 0.9 1; animation: route-run 8s var(--ease-out); }
 @keyframes appear { from { opacity: 0; } }
-.skeleton > div { animation: appear 150ms 200ms both; }
+/* lúc chờ tải: ba linh vật nhảy lần lượt; #splash phủ cả màn khi mới mở web */
+.loading { display: grid; place-items: center; min-height: 220px; animation: appear 200ms 250ms both; }
+#splash { position: fixed; inset: 0; z-index: 90; display: grid; place-items: center; background: var(--paper); pointer-events: none; transition: opacity 220ms; animation: splash-off 1ms 12s forwards; }
+@media (prefers-reduced-motion: reduce) { #splash { animation: none !important; } }
+#splash.done { opacity: 0; }
+#splash.done > .hoppers { visibility: hidden; }
+@keyframes splash-off { to { visibility: hidden; } }
+.hoppers { display: flex; align-items: flex-end; gap: 10px; }
+.hoppers > img { width: auto; height: 60px; transform-origin: 50% 100%; animation: hop 1.05s infinite; }
+#splash > .hoppers { gap: 14px; animation: appear 200ms 120ms both; }
+#splash > .hoppers > img { height: 88px; }
+.hoppers > :nth-child(2) { animation-delay: 140ms; }
+.hoppers > :nth-child(3) { animation-delay: 280ms; }
+/* nhún xuống, bật lên, chạm đất thì bẹp nhẹ */
+@keyframes hop {
+  0%, 62%, 100% { transform: none; animation-timing-function: ease-in; }
+  10% { transform: scale(1.09, 0.88); animation-timing-function: cubic-bezier(0.2, 0.7, 0.4, 1); }
+  30% { transform: translateY(-32%) scale(0.96, 1.05); animation-timing-function: cubic-bezier(0.6, 0, 0.8, 0.4); }
+  48% { transform: scale(1.1, 0.88); animation-timing-function: ease-out; }
+}
+@media (prefers-reduced-motion: reduce) { .hoppers > img { animation: none; } }
 /* Chưa vẽ trong lúc chờ thứ sẽ chen lên trên, chờ quá một giây thì vẽ luôn. Chỉ làm trong suốt để tiêu đề, ô nhập vẫn nhận tiêu điểm. */
 .hold-paint { animation: hold-paint 1ms 1s backwards; }
 @keyframes hold-paint { from { opacity: 0; } }
 /* Trang đang tải ngắn hơn màn hình: giữ chân trang ở dưới, để nội dung về không đẩy nó đi. */
-#noi-dung:has(.skeleton) { min-height: 100svh; }
+#noi-dung:has(.loading) { min-height: 100svh; }
 
 /* công tắc */
 .switch { display: inline-flex; align-items: center; gap: 10px; min-height: 44px; font-weight: 700; text-align: left; }
@@ -651,10 +679,6 @@ button, a { -webkit-tap-highlight-color: transparent; }
   .account-table td.text-right .btn { width: 100%; }
   .account-table td[data-label]::before { content: attr(data-label) ': '; color: var(--muted); }
 }
-
-/* ---------- thẻ bài viết: rê chuột thì nhấc nhẹ ---------- */
-.news-card { transition: translate 180ms, rotate 180ms; }
-.news-card:hover { translate: 0 -6px; rotate: -0.6deg; }
 
 /* ---------- nội dung bài viết (components/PostContent) ---------- */
 .post-content { font-size: 17px; line-height: 1.65; overflow-wrap: anywhere; }
@@ -924,4 +948,6 @@ button, a { -webkit-tap-highlight-color: transparent; }
 /* Trong Zalo, bàn phím điện thoại thu trang lại chỉ còn nửa trên: thanh nút thôi dính đáy, để không che dòng đang gõ. */
 @media (max-height: 520px) {
   .admin-modal .admin-actions, .publish-bar, .sticky-action { position: static; }
+  /* điện thoại xoay ngang hoặc đang mở bàn phím: nhường chỗ cho nội dung */
+  .site-tabs { display: none; }
 }

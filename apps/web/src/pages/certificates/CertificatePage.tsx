@@ -37,7 +37,7 @@ function GuestPaper({ credentials }: { credentials: Credentials }) {
   const { data, loading, error, reload } = useApi<PaperData>('/public/event-registrations/certificate', options)
   return (
     <main className="mx-auto max-w-[1000px] px-4 py-6">
-      <AsyncState loading={loading} skeleton="record" error={error} empty={!data} onRetry={reload}>
+      <AsyncState loading={loading} error={error} empty={!data} onRetry={reload}>
         {data && (
           <>
             <PageTitle title={paperTitle(data)} />
@@ -64,7 +64,7 @@ function Verify({ code }: { code: string }) {
     return <Finder mascot initial={formatCode(code)} title="Tụi mình chưa tìm thấy giấy xác nhận" text="Bạn xem lại mã in cạnh ô QR rồi nhập thử lại nhé." onSame={reload} />
   }
   return (
-    <AsyncState loading={loading} skeleton="record" error={error} empty={!data} onRetry={reload}>
+    <AsyncState loading={loading} error={error} empty={!data} onRetry={reload}>
       {data && (data.valid ? <Valid paper={data} /> : <Revoked code={data.code} revokedAt={data.revokedAt} />)}
     </AsyncState>
   )

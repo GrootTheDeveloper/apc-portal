@@ -1,6 +1,6 @@
 // Tách khỏi Button.tsx để file đó chỉ export component (react-refresh/only-export-components).
 
-// Nút kiểu phím bàn phím: mép dưới đậm màu, rê chuột thì nhô lên, bấm thì lún xuống mất mép.
+// Nút kiểu phím bàn phím: mép dưới đậm màu, rê chuột thì đổi màu, bấm thì lún xuống mất mép.
 const VARIANTS = {
   primary: 'bg-apc-red text-paper shadow-[0_5px_0_#9A2A16] hover:bg-[#cf4429] active:shadow-[0_1px_0_#9A2A16] disabled:bg-[#DDE4EE] disabled:text-muted disabled:!opacity-100 disabled:shadow-none',
   outline:
@@ -17,7 +17,7 @@ export type ButtonVariant = keyof typeof VARIANTS
 
 /** Class của nút; dùng cho <Button> và cho <Link>/<a> cần trông như nút. */
 export const buttonClass = (variant: ButtonVariant = 'primary', className = '') =>
-  `btn btn-${variant} inline-flex min-h-12 items-center justify-center gap-2 whitespace-nowrap rounded-xl px-7 py-3 font-body text-[17px] font-extrabold leading-none transition-[transform,box-shadow,background-color,color] duration-150 hover:-translate-y-0.5 active:translate-y-1 disabled:pointer-events-none disabled:opacity-50 ${VARIANTS[variant]} ${className}`
+  `btn btn-${variant} inline-flex min-h-12 items-center justify-center gap-2 whitespace-nowrap rounded-xl px-7 py-3 font-body text-[17px] font-extrabold leading-none transition-[transform,box-shadow,background-color,color] duration-150 active:translate-y-1 disabled:pointer-events-none disabled:opacity-50 ${VARIANTS[variant]} ${className}`
 
 /** Nút lọc dạng viên thuốc trên nền sáng; đang chọn thì nền xanh than. */
 export const pillClass = (active: boolean) =>

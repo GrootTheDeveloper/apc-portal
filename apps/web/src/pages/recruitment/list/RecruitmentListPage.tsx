@@ -13,7 +13,7 @@ export function RecruitmentListPage() {
   return (
     <>
       <Seo title="Gia nhập APC" description="Các mốc của đợt tuyển, những ban nhận người và cách nộp đơn vào APC." path="/recruitment" />
-      <AsyncState loading={loading} skeleton="record" error={error} empty={false} onRetry={reload}>
+      <AsyncState loading={loading} error={error} empty={false} onRetry={reload}>
         <RecruitmentDetailContent round={(!closed && latest) || null} last={closed ? latest : undefined} />
       </AsyncState>
     </>

@@ -31,8 +31,6 @@ const delay = (ms: number) => ({ '--d': `${ms}ms` }) as CSSProperties
 export function ActivitiesSection() {
   const t = useSiteText('home')
   const [active, setActive] = useState(0)
-  // Tự chuyển chặng khi thanh tiến trình chạy hết; tắt khi người dùng bật giảm chuyển động.
-  const [auto] = useState(() => !window.matchMedia('(prefers-reduced-motion: reduce)').matches)
   const current = STAGES[active]
 
   return (
@@ -94,13 +92,6 @@ export function ActivitiesSection() {
                       <p className="pb-[clamp(12px,2vh,20px)] pl-11 text-[clamp(15px,2.1vh,17px)] leading-normal text-paper/85">{t(`activities.text${index + 1}`)}</p>
                     </div>
                   </div>
-                  {auto && on && (
-                    <span
-                      aria-hidden
-                      className="stage-bar absolute bottom-[-1px] left-0 h-[3px] w-full bg-apc-gold"
-                      onAnimationEnd={() => setActive((index + 1) % STAGES.length)}
-                    />
-                  )}
                 </li>
               )
             })}

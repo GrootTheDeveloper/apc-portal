@@ -76,7 +76,7 @@ export function PortalCardPage() {
     <main>
       <Seo title="Thẻ của tôi" robots="noindex, nofollow" path="/portal/card" />
       <h1 className="mb-2.5 font-display text-[29px] font-extrabold leading-[1.05] lg:sr-only">Thẻ của tôi</h1>
-      <AsyncState loading={loaded.loading} skeleton="cards" error={loaded.error} empty={false} onRetry={loaded.reload}>
+      <AsyncState loading={loaded.loading} error={loaded.error} empty={false} onRetry={loaded.reload}>
         {card && (
           <div className="grid items-start gap-x-6 sm:grid-cols-2 lg:grid-cols-[minmax(0,380px)_minmax(0,380px)_minmax(280px,1fr)]">
             {/* Chưa có mã QR thì điện thoại đưa mặt ảnh lên đầu. */}

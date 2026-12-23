@@ -9,6 +9,7 @@ import { Icon } from '../../../../components/Icon'
 import { ListHead } from '../../../../components/ListHead'
 import { SearchField } from '../../../../components/SearchField'
 import { Seo } from '../../../../components/Seo'
+import { ShortList } from '../../../../components/ShortList'
 import { useApi } from '../../../../hooks/useApi'
 import { useToast } from '../../../../hooks/useToast'
 import { api, ApiError, type Page } from '../../../../lib/api'
@@ -163,11 +164,15 @@ export function AdminDocumentsListPage() {
                 <h2 className="mb-1.5 font-display text-[19px] font-bold">
                   {group.category} <span className="ml-1 text-[15px] text-muted">{group.items.length}</span>
                 </h2>
-                <ul className="flex flex-col gap-1.5">
-                  {group.items.map((document) => (
-                    <DocumentRow key={document.id} document={document} />
-                  ))}
-                </ul>
+                <ShortList items={group.items} limit={4} noun="tài liệu" all={filtered}>
+                  {(shown) => (
+                    <ul className="flex flex-col gap-1.5">
+                      {shown.map((document) => (
+                        <DocumentRow key={document.id} document={document} />
+                      ))}
+                    </ul>
+                  )}
+                </ShortList>
               </section>
             ))}
             {active.data && active.data.total > all.length && <p className="text-muted">Đang hiện {all.length} tài liệu mới nhất.</p>}

@@ -110,7 +110,6 @@ export function MemberDirectoryListPage() {
 
       <AsyncState
         loading={members.loading}
-        skeleton="cards"
         error={members.error}
         refreshing={members.refreshing}
         empty={items.length === 0}

@@ -7,15 +7,13 @@ import { buttonClass } from './buttonClass'
 import { DeniedState } from './DeniedState'
 import { AskFanpage } from './FanpageButton'
 import { Icon } from './Icon'
+import { Loading } from './Loading'
 import { MascotState } from './MascotState'
 import { PageTitle } from './Seo'
-import { Skeleton, type SkeletonShape } from './Skeleton'
 import { WaitState } from './WaitState'
 
 type AsyncStateProps = {
   loading: boolean
-  /** hình khung mờ lúc tải lần đầu: danh sách (mặc định), lưới thẻ, trang một đối tượng */
-  skeleton?: SkeletonShape
   error?: ApiError | undefined
   empty: boolean
   emptyText?: string
@@ -46,7 +44,6 @@ type AsyncStateProps = {
  */
 export function AsyncState({
   loading,
-  skeleton = 'list',
   error,
   empty,
   emptyText = 'Phần này chưa có gì để xem.',
@@ -71,7 +68,7 @@ export function AsyncState({
   }, [offline])
 
   if (compact && (loading || empty || (error && !error.keptData))) return <CompactState loading={loading} error={error} text={emptyText} onRetry={onRetry} />
-  if (loading) return <Skeleton shape={skeleton} />
+  if (loading) return <Loading />
   if (error?.status === 403) return <DeniedState />
   if (error?.status === 404) {
     const title = 'Không tìm thấy nội dung này'

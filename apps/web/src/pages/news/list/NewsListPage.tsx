@@ -71,8 +71,7 @@ export function NewsListPage() {
     setSearchParams(next)
   }
 
-  // Đang tải thì giữ sẵn chỗ cho bài ghim để trang không nhảy.
-  const overlap = loading || !!pinned
+  const overlap = !!pinned
   return (
     <main>
       <Seo title="Tin tức" description="Thông báo và bài viết của CLB APC." path="/news" />
@@ -98,10 +97,10 @@ export function NewsListPage() {
       </section>
 
       <div className="px-4 md:px-8">
-        {pinned ? <PinnedPost item={pinned} /> : loading && <div aria-hidden className={`${PINNED} h-[280px]`} />}
+        {pinned && <PinnedPost item={pinned} />}
 
         <div className="mx-auto max-w-container-max pt-6 md:pt-10">
-          <div role="group" aria-label="Lọc theo mục" className="-mr-4 flex gap-2 overflow-x-auto pr-4 [scrollbar-width:none] md:mr-0 md:flex-wrap md:pr-0">
+          <div role="group" aria-label="Lọc theo mục" className="flex flex-wrap gap-2">
             {['', ...NEWS_CATEGORIES].map((option) => (
               <button key={option} type="button" aria-pressed={category === option} onClick={() => update({ category: option })} className={pillClass(category === option) + ' !min-h-11 shrink-0'}>
                 {option || 'Tất cả'}
@@ -112,7 +111,6 @@ export function NewsListPage() {
           <div className="mt-5 md:mt-7">
             <AsyncState
               loading={loading}
-              skeleton="cards"
               error={error}
               refreshing={refreshing}
               empty={!lead}

@@ -71,7 +71,6 @@ export function AdminRecruitmentPage() {
             <RecruitmentHead />
             <AsyncState
               loading={rounds.loading || applications.loading}
-              skeleton="cards"
               error={error}
               empty
               emptyText={empty.text}

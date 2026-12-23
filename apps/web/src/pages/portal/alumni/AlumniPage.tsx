@@ -41,7 +41,7 @@ export function AlumniPage() {
   const { data, loading, error, reload } = useApi<Alumni>('/portal/me/alumni')
   return (
     <main className="mx-auto max-w-[440px]">
-      <AsyncState loading={loading} skeleton="record" error={error} empty={!data} onRetry={reload}>
+      <AsyncState loading={loading} error={error} empty={!data} onRetry={reload}>
         {data && <Answers initial={data} />}
       </AsyncState>
     </main>

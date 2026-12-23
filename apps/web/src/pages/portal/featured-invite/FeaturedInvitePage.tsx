@@ -30,7 +30,7 @@ export function FeaturedInvitePage() {
   return (
     <main className="mx-auto max-w-[440px]">
       <Seo title="Lời mời lên web" robots="noindex, nofollow" path="/portal/featured-invite" />
-      <AsyncState loading={card.loading} skeleton="record" error={card.error} empty={!data} onRetry={card.reload}>
+      <AsyncState loading={card.loading} error={card.error} empty={!data} onRetry={card.reload}>
         {data &&
           (answered === 'NO' ? (
             <NoCard title="Tụi mình hiểu rồi, cảm ơn bạn" text="Bạn sẽ không có mặt trên trang Gương mặt. Khi nào đổi ý, bạn tự bật ở mục Quyền riêng tư nhé." />

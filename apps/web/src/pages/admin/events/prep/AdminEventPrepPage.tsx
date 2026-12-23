@@ -36,7 +36,7 @@ export function AdminEventPrepPage() {
   return (
     <main>
       <EventTabHead id={id} onChanged={reload} />
-      <AsyncState loading={loading} skeleton="record" error={error} empty={false} onRetry={reload}>
+      <AsyncState loading={loading} error={error} empty={false} onRetry={reload}>
         {data && id && <PrepContent key={id} id={id} prep={data} reload={reload} />}
       </AsyncState>
     </main>

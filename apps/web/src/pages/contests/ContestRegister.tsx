@@ -38,7 +38,7 @@ export function ContestRegister({ event, fanpage, onDone, onChanged }: Props) {
   const [failed, setFailed] = useState(false)
   if (!contest)
     return (
-      <AsyncState loading={loading} skeleton="record" error={error} empty={false} onRetry={reload}>
+      <AsyncState loading={loading} error={error} empty={false} onRetry={reload}>
         {null}
       </AsyncState>
     )

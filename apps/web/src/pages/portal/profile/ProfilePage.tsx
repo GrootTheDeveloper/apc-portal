@@ -25,7 +25,7 @@ export function ProfilePage() {
   const profile = useApi<ProfileData>('/portal/me/profile')
   return (
     <main>
-      <AsyncState loading={profile.loading} skeleton="record" error={profile.error} empty={!profile.data} onRetry={profile.reload}>
+      <AsyncState loading={profile.loading} error={profile.error} empty={!profile.data} onRetry={profile.reload}>
         {profile.data && <Profile profile={profile.data} onReload={profile.reload} />}
       </AsyncState>
     </main>

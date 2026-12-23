@@ -108,7 +108,7 @@
 | # | Thao tác | Kết quả phải thấy |
 | --- | --- | --- |
 | 1 | Thực hiện đổi mật khẩu mới có độ dài 14 ký tự | Bị hệ thống từ chối (dưới mức tối thiểu quy định) |
-| 2 | Đổi mật khẩu mới có độ dài 15 ký tự hoặc 128 ký tự | Được hệ thống chấp nhận thành công |
+| 2 | Đổi mật khẩu mới có độ dài 8 ký tự hoặc 128 ký tự | Được hệ thống chấp nhận thành công |
 | 3 | Đổi mật khẩu mới có độ dài 129 ký tự | Bị hệ thống từ chối (vượt quá giới hạn tối đa) |
 
 | Ngày chạy | Người chạy | Kết quả | Issue |

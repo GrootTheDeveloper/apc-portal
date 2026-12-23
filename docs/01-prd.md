@@ -595,7 +595,7 @@ Hoãn sự kiện không phải một trạng thái: sự kiện vẫn Đã côn
 | SEC-08 | Thông báo lỗi đăng nhập và tra cứu hồ sơ không tiết lộ tài khoản hoặc email có tồn tại hay không |
 | SEC-09 | Các thao tác quản trị quan trọng phải được ghi audit log; payload được tối thiểu hóa và redaction, không chứa mật khẩu, token, TOTP, mã khôi phục, mã hồ sơ/đăng ký hoặc toàn bộ nội dung biểu mẫu nhạy cảm |
 | SEC-10 | Dependency và Docker image được quét lỗ hổng trong CI trước khi phát hành |
-| SEC-11 | Mật khẩu người dùng dài tối thiểu 15 và tối đa 128 ký tự, cho phép khoảng trắng/Unicode, không bắt buộc quy tắc trộn ký tự, từ chối mật khẩu phổ biến hoặc đã lộ và không ép đổi định kỳ nếu không có mật khẩu tạm thời, đặt lại hoặc bằng chứng lộ lọt |
+| SEC-11 | Mật khẩu người dùng dài tối thiểu 8 và tối đa 128 ký tự, cho phép khoảng trắng/Unicode, không bắt buộc quy tắc trộn ký tự, từ chối mật khẩu phổ biến hoặc đã lộ và không ép đổi định kỳ nếu không có mật khẩu tạm thời, đặt lại hoặc bằng chứng lộ lọt |
 | SEC-12 | `BOARD` và `TECH_ADMIN` sử dụng TOTP; mã khôi phục có entropy cao, chỉ hiển thị một lần, được băm khi lưu và mỗi mã chỉ dùng một lần |
 | SEC-13 | Production bật HSTS, Content-Security-Policy, chống clickjacking, `X-Content-Type-Options` và `Referrer-Policy` phù hợp |
 | SEC-14 | Backup và dữ liệu truyền tới kho backup được mã hóa; khóa mã hóa được lưu tách khỏi file backup |

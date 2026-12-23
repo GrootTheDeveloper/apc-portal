@@ -18,7 +18,7 @@ function collect(error: unknown, key: (path: unknown[]) => string): Record<strin
   return result
 }
 
-/** Gom lỗi 422 của API theo tên trường: `{ newPassword: ['Mật khẩu phải có ít nhất 15 ký tự.'] }`. */
+/** Gom lỗi 422 của API theo tên trường: `{ newPassword: ['Mật khẩu phải có ít nhất 8 ký tự.'] }`. */
 export const fieldErrors = (error: unknown) => collect(error, (path) => String(path[0] ?? ''))
 
 /** Như `fieldErrors` nhưng theo đường dẫn đầy đủ, cho trường lồng nhau: `{ 'questions.1.label': [...] }`. */

@@ -83,7 +83,7 @@ export function ScheduleDialog({ roundId, applications, pick = false, preset, on
           }}
         />
       ) : (
-        <AsyncState loading={setup.loading} error={setup.error} skeleton="record" onRetry={setup.reload} empty={false}>
+        <AsyncState loading={setup.loading} error={setup.error} onRetry={setup.reload} empty={false}>
           {null}
         </AsyncState>
       )}

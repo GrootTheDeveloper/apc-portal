@@ -54,7 +54,7 @@ export function HeroSection({ children }: { children?: ReactNode }) {
           </p>
           <h1
             aria-label={`${t('hero.title')} ${mark}`}
-            className="mt-4 font-display text-[clamp(38px,5vw,80px)] font-extrabold leading-[1.02] tracking-[-0.03em] text-ink lg:text-paper"
+            className="mt-4 font-display text-[clamp(38px,5vw,80px)] max-[359px]:text-[33px] font-extrabold leading-[1.02] tracking-[-0.03em] text-ink lg:text-paper"
           >
             <span aria-hidden className="rise block" style={delay(80)}>
               {t('hero.title')}
@@ -63,7 +63,7 @@ export function HeroSection({ children }: { children?: ReactNode }) {
                 bản đầy đủ ẩn bên dưới giữ chỗ để bố cục không nhảy. */}
             <span aria-hidden className="relative mt-[0.08em] block w-fit text-paper">
               <span className="invisible block whitespace-nowrap px-[0.14em]">{mark}</span>
-              <span className="absolute left-0 top-0 whitespace-nowrap rounded-[0.12em] bg-apc-red px-[0.14em]">
+              <span className={`absolute left-0 top-0 whitespace-nowrap rounded-[0.12em] bg-apc-red px-[0.14em] ${typed ? '' : 'invisible'}`}>
                 {typed}
                 <span className="caret" />
               </span>

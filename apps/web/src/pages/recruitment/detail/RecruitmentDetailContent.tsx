@@ -192,7 +192,7 @@ export function RecruitmentDetailContent({ round, last }: RoundProps & { /** đ�
           <h2 className={headingClass}>
             {t('departments.title')} <span className="text-apc-red">{t('departments.mark')}</span>
           </h2>
-          <AsyncState loading={about.loading} skeleton="cards" error={about.error} empty={about.data?.departments.length === 0} emptyText="Tụi mình đang cập nhật các ban" onRetry={about.reload}>
+          <AsyncState loading={about.loading} error={about.error} empty={about.data?.departments.length === 0} emptyText="Tụi mình đang cập nhật các ban" onRetry={about.reload}>
             {about.data && <Bans round={round} departments={about.data.departments} />}
           </AsyncState>
         </Section>

@@ -329,7 +329,7 @@ export function AdminYearPage() {
         </p>
       )}
 
-      <AsyncState loading={loading} skeleton="record" error={error} refreshing={refreshing} empty={false} onRetry={reload}>
+      <AsyncState loading={loading} error={error} refreshing={refreshing} empty={false} onRetry={reload}>
         {year && sparse && table}
         {year && !sparse && (
           <>

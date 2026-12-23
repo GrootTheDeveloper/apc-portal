@@ -17,6 +17,7 @@ import { Navbar } from './Navbar'
 import type { SiteContext } from './siteData'
 import { SiteFooter } from './SiteFooter'
 import { SitePreviewBar } from './SitePreviewBar'
+import { SiteTabs } from './SiteTabs'
 
 /** Hai đường dẫn cùng một danh sách: danh sách ↔ trang con của nó. */
 const samePage = (a: string, b: string) => a.startsWith(`${b}/`) || b.startsWith(`${a}/`)
@@ -25,30 +26,6 @@ const samePage = (a: string, b: string) => a.startsWith(`${b}/`) || b.startsWith
 const OWN_FRAME = /^\/(admin|portal|check-in|vao|survey|certificates)(\/|$)/
 // Trang chủ có dải lớn riêng; trang tuyển, đăng nhập và tài khoản không cần nhắc nộp đơn. Trang 404 tự ẩn dải bằng CSS.
 const NO_BANNER = /^\/($|(recruitment|login|forgot-password|reset-password|account)(\/|$))/
-
-/**
- * Ảnh còn đang tải làm đổi bố cục thì trình duyệt ngắt cuộn mượt: trang đứng lại mà chưa tới đầu thì nhảy nốt lên. Người dùng tự
- * cuộn, bấm phím, hoặc trang tự cuộn xuống chỗ khác thì thôi.
- */
-function settleAtTop() {
-  const own = ['wheel', 'touchstart', 'pointerdown', 'keydown'] as const
-  let before = window.scrollY
-  const stop = () => {
-    clearInterval(timer)
-    for (const type of own) window.removeEventListener(type, stop)
-  }
-  const timer = setInterval(() => {
-    const now = window.scrollY
-    if (now > 0 && now < before) {
-      before = now
-      return
-    }
-    if (now > 0 && now === before) window.scrollTo({ top: 0, behavior: 'instant' })
-    stop()
-  }, 150)
-  for (const type of own) window.addEventListener(type, stop, { passive: true })
-  return stop
-}
 
 /** Layout dùng chung của trang công khai: menu, dải đợt tuyển, nội dung route, dải mời gia nhập, chân trang. */
 export function RootLayout() {
@@ -69,7 +46,7 @@ export function RootLayout() {
     if (hash) document.getElementById(hash.slice(1))?.scrollIntoView({ behavior: 'instant' })
   }, [pathname, hash])
 
-  // Sang trang khác (hoặc bấm lại link trang đang mở) thì lướt lên đầu trang. Nút Lùi/Tiến (POP) giữ vị trí cũ do trình
+  // Sang trang khác (hoặc bấm lại link trang đang mở) thì đứng ngay ở đầu trang. Nút Lùi/Tiến (POP) giữ vị trí cũ do trình
   // duyệt khôi phục; chỉ đổi bộ lọc hay số trang trên URL thì không cuộn.
   const last = useRef({ pathname, search, key })
   useEffect(() => {
@@ -79,10 +56,8 @@ export function RootLayout() {
     if (previous.pathname === pathname && previous.search !== search) return
     // Portal, quản trị: chi tiết mở thành modal, danh sách phía sau giữ nguyên vị trí.
     if (/^\/(admin|portal)\/./.test(pathname) && samePage(previous.pathname, pathname)) return
-    // Không ghi `behavior`: CSS đã đặt cuộn mượt và tự tắt khi máy bật giảm chuyển động.
-    window.scrollTo({ top: 0 })
-    // Có hash thì trang mới tự cuộn tới mục đó khi tải xong.
-    return hash ? undefined : settleAtTop()
+    // instant: trượt lên từ từ thì trang mới trông như đang trôi.
+    window.scrollTo({ top: 0, behavior: 'instant' })
   }, [pathname, search, hash, key, navigationType])
 
   if (ownFrame)
@@ -114,8 +89,7 @@ export function RootLayout() {
         <JoinBand path={pathname} round={round} />
       </div>
       <SiteFooter email={about.data?.contactEmail ?? 'apc.sot@umt.edu.vn'} fanpage={about.data?.fanpage} />
-      {/* mốc cuối trang cho cuộn hít (home.css) */}
-      <div aria-hidden className="snap-end h-px" />
+      <SiteTabs />
       <UnsavedGuard />
       <Toaster />
     </SiteStateContext>

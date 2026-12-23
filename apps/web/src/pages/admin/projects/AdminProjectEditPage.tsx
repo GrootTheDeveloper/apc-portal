@@ -12,7 +12,7 @@ export function AdminProjectEditPage() {
   const { data, loading, error, reload } = useApi<AdminProjectDetail>(id ? `${PROJECTS}/${id}` : null)
   return (
     <main>
-      <AsyncState loading={loading} skeleton="record" error={error} empty={false} onRetry={reload}>
+      <AsyncState loading={loading} error={error} empty={false} onRetry={reload}>
         {data && (
           <>
             <PageTitle title={data.title} />

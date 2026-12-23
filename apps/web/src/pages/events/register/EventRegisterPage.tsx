@@ -85,7 +85,7 @@ export function EventRegisterPage() {
     }
     if (!data || status === 'loading') {
       return (
-        <AsyncState loading={event.loading || status === 'loading'} skeleton="record" error={event.error} empty={false} onRetry={event.reload}>
+        <AsyncState loading={event.loading || status === 'loading'} error={event.error} empty={false} onRetry={event.reload}>
           {null}
         </AsyncState>
       )

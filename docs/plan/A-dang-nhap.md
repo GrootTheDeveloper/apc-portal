@@ -151,7 +151,7 @@ Mảng này làm phần nền cho mọi API cần đăng nhập: hàm kiểm quy
 - `/account/activate`: tài khoản `PENDING_ACTIVATION` đăng nhập xong chỉ vào được trang này và Đăng xuất. Nhập mật khẩu mới 2 lần.
 - `/portal/account/security`: đổi mật khẩu, phải nhập đúng mật khẩu hiện tại.
 - API `POST /auth/activate`, `POST /auth/change-password`.
-- Quy tắc mật khẩu mới (SEC-11, FLOW-09 bước 4): 15–128 ký tự, cho phép khoảng trắng và tiếng Việt, không bắt buộc trộn ký tự; từ chối mật khẩu nằm trong danh sách mật khẩu phổ biến lưu trong repo (file văn bản, không gọi dịch vụ ngoài), mật khẩu trùng tên đăng nhập, và **mật khẩu trùng mật khẩu tạm**.
+- Quy tắc mật khẩu mới (SEC-11, FLOW-09 bước 4): 8–128 ký tự, cho phép khoảng trắng và tiếng Việt, không bắt buộc trộn ký tự; từ chối mật khẩu nằm trong danh sách mật khẩu phổ biến lưu trong repo (file văn bản, không gọi dịch vụ ngoài), mật khẩu trùng tên đăng nhập, và **mật khẩu trùng mật khẩu tạm**.
 - Kích hoạt xong: `status = ACTIVE`, `mustChangePassword = false`, `isTemporaryPassword = false`, ghi `passwordChangedAt`; **thu hồi phiên hiện tại và cấp phiên mới** (token mới) rồi mở `/portal` (FLOW-09 bước 6).
 - Đổi mật khẩu xong: thu hồi mọi phiên khác của tài khoản. Đổi thất bại thì mật khẩu cũ vẫn dùng được.
 
@@ -277,7 +277,7 @@ Mảng này làm phần nền cho mọi API cần đăng nhập: hàm kiểm quy
 
 ## Lưu ý
 
-- Mật khẩu dài 15–128 ký tự, băm bằng Argon2id qua `hashPassword`. Không ghi mật khẩu ra log, không trả về trong API, không gửi qua email.
+- Mật khẩu dài 8–128 ký tự, băm bằng Argon2id qua `hashPassword`. Không ghi mật khẩu ra log, không trả về trong API, không gửi qua email.
 - Không có chức năng tự đăng ký (AUTH-01). Quên mật khẩu theo AUTH-10.
 - Đăng nhập sai chỉ báo "Sai tên đăng nhập hoặc mật khẩu", không cho biết tài khoản có tồn tại hay không.
 - `TECH_ADMIN` không xem được dữ liệu nghiệp vụ.

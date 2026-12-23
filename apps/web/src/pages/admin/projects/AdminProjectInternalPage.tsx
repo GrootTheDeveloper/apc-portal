@@ -29,7 +29,7 @@ export function AdminProjectInternalPage() {
   const { data, loading, error, reload } = useApi<ProjectInternal>(id ? `${PROJECTS}/${id}/internal` : null)
   return (
     <main>
-      <AsyncState loading={loading} skeleton="record" error={error} empty={false} onRetry={reload}>
+      <AsyncState loading={loading} error={error} empty={false} onRetry={reload}>
         {data && <Internal key={data.id} project={data} onChanged={reload} />}
       </AsyncState>
     </main>

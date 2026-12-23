@@ -89,7 +89,7 @@ function Calendar() {
             </Button>
           </div>
         </div>
-        <AsyncState loading={events.loading} skeleton="cards" error={events.error} refreshing={events.refreshing} empty={false} onRetry={events.reload}>
+        <AsyncState loading={events.loading} error={events.error} refreshing={events.refreshing} empty={false} onRetry={events.reload}>
           <PortalEventCalendar monthKey={month} events={items} selected={selected} now={now} onSelect={select} />
         </AsyncState>
         <div className="max-lg:hidden">

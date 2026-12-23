@@ -2489,7 +2489,7 @@ describe('Recruitment Module (R2)', () => {
       expect(meRes.json().status).toBe('PENDING_ACTIVATION')
       expect(meRes.json().mustChangePassword).toBe(true)
 
-      // 4. Kích hoạt tài khoản qua /auth/activate: đổi Mật khẩu mới (yêu cầu ít nhất 15 ký tự và confirmPassword)
+      // 4. Kích hoạt tài khoản qua /auth/activate: đổi Mật khẩu mới (yêu cầu ít nhất 8 ký tự và confirmPassword)
       const newPassword = 'MatKhauMoiCucKyBaoMat2026!'
       const activateRes = await app.inject({
         method: 'POST',

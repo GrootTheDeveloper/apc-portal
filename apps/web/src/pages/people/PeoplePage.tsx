@@ -51,7 +51,7 @@ export function PeoplePage() {
   return (
     <main className="-mb-14">
       <Seo title="Gương mặt APC" description={about.charAt(0).toUpperCase() + about.slice(1)} path="/people" />
-      <section className="relative z-[1] bg-apc-gold px-4 pb-6 pt-[22px] text-ink md:px-8 lg:pb-24 lg:pt-[46px]">
+      <section className="relative z-[1] bg-apc-gold px-4 pb-6 pt-[22px] text-ink md:px-8 lg:min-h-[509px] lg:pb-24 lg:pt-[46px]">
         <span aria-hidden className="absolute inset-0 overflow-hidden">
           <img alt="" src="/assets/mascot/manh_vang.webp" width={560} height={522} className="absolute -right-8 -top-6 w-[250px] max-w-none lg:-top-[34px] lg:left-[min(23vw,460px)] lg:right-auto lg:w-[480px]" />
         </span>
@@ -69,8 +69,10 @@ export function PeoplePage() {
               <span className="mt-[0.09em] inline-block whitespace-nowrap rounded-[0.12em] bg-apc-red px-[0.15em] pb-[0.05em] text-paper">CLB APC</span>
             </h1>
             <p className="mt-3 min-h-[1.5em] text-[17px] leading-normal lg:mt-[18px] lg:text-[19px]">{data && `Hiện có ${data.memberCount} bạn ở ${numberWord(departments.length)} ban.`}</p>
-            {chips && (
-              <div role="group" aria-label="Lọc theo ban" className="-mx-4 mt-4 flex gap-2 overflow-x-auto px-4 pb-1 [scrollbar-width:none] md:mx-0 md:flex-wrap md:px-0 lg:mt-6">
+            {!chips ? (
+              <div aria-hidden className="mt-4 h-[100px] lg:mt-6" />
+            ) : (
+              <div role="group" aria-label="Lọc theo ban" className="mt-4 flex flex-wrap gap-2 pb-1 lg:mt-6">
                 {chips.map((chip) => (
                   <button
                     key={chip.code}
@@ -104,7 +106,7 @@ export function PeoplePage() {
 
       <section aria-label="Các ban" className={`px-4 md:px-8 ${data && data.board.length > 0 ? 'pt-[92px] lg:pt-[150px]' : 'pt-10 lg:pt-[72px]'}`}>
         <div className="mx-auto w-full max-w-container-max">
-          <AsyncState loading={people.loading} skeleton="cards" error={people.error} empty={!data} onRetry={people.reload}>
+          <AsyncState loading={people.loading} error={people.error} empty={!data} onRetry={people.reload}>
             {filter === '' && unplaced.length > 0 && (
               <div className="mb-3 grid grid-cols-2 gap-3 md:grid-cols-3 lg:mb-10 lg:grid-cols-6 lg:gap-4">
                 {unplaced.map((face, position) => (
@@ -154,8 +156,8 @@ function BoardCard({ face, index }: { face: Face; index: number }) {
 type StyledDepartment = DepartmentFaces & { look: DepartmentLook }
 
 function Departments({ departments }: { departments: StyledDepartment[] }) {
-  // Mở sẵn mọi ban, ai muốn gọn thì tự bấm.
-  const [expanded, setExpanded] = useState<readonly string[]>(departments.map((item) => item.code))
+  // Cả nhà: mỗi ban một hàng, bấm mới mở hết. Đã lọc còn một ban thì mở sẵn.
+  const [expanded, setExpanded] = useState<readonly string[]>(departments.length === 1 ? departments.map((item) => item.code) : [])
   // Từ hai ban chưa có ai lên web trở lên thì gom vào một khung cuối lưới.
   const empty = departments.filter((item) => item.items.length === 0)
   const grouped = empty.length > 1 ? empty : []

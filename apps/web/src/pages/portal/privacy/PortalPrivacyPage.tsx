@@ -44,7 +44,6 @@ export function PortalPrivacyPage() {
       </p>
       <AsyncState
         loading={card.loading || consents.loading}
-        skeleton="record"
         error={card.error ?? consents.error}
         empty={!card.data || !consents.data}
         onRetry={() => {

@@ -76,7 +76,7 @@ function EventPage({ eventId }: { eventId: string }) {
           />
         </>
       ) : (
-        <AsyncState loading={loading} skeleton="record" error={error} empty={false} onRetry={refresh}>
+        <AsyncState loading={loading} error={error} empty={false} onRetry={refresh}>
           {event && view && <EventView event={event} view={view} now={now} refreshing={refreshing} reload={refresh} />}
         </AsyncState>
       )}

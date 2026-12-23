@@ -2,7 +2,7 @@ import { z } from 'zod'
 
 import { COMMON_PASSWORDS, flattenPassword } from './common-passwords.js'
 
-// Quy tắc mật khẩu mới (SEC-11, FLOW-09 bước 4): 15–128 ký tự, cho phép khoảng trắng và tiếng Việt,
+// Quy tắc mật khẩu mới (SEC-11, FLOW-09 bước 4): 8–128 ký tự, cho phép khoảng trắng và tiếng Việt,
 // không bắt buộc trộn loại ký tự. Từ chối mật khẩu phổ biến (common-passwords.txt) và mật khẩu chứa email hay tên đăng nhập.
 // Trùng mật khẩu tạm / mật khẩu hiện tại cần so với hash nên kiểm ở service (`samePasswordIssue`).
 
@@ -12,7 +12,7 @@ import { COMMON_PASSWORDS, flattenPassword } from './common-passwords.js'
  */
 export const normalizePassword = (password: string) => password.normalize('NFC')
 
-export const PASSWORD_MIN = 15
+export const PASSWORD_MIN = 8
 export const PASSWORD_MAX = 128
 
 /** Mật khẩu người dùng gửi lên, đã chuẩn hóa NFC (dùng trong mọi schema có mật khẩu). */
@@ -40,13 +40,19 @@ export function passwordProblems(password: string, ...names: string[]): string[]
   return problems
 }
 
+/** Phần trước @ của email, kèm từng khúc dài như MSSV: mật khẩu chứa MSSV thì ai cũng đoán được. */
+function emailNames(email: string): string[] {
+  const local = email.split('@')[0] ?? ''
+  return [local, ...local.split('.').filter((part) => /^\d{6,}$/.test(part))]
+}
+
 /** Body đặt mật khẩu mới: nhập 2 lần. Lỗi trả 422 kèm `issues` ghi rõ điều kiện chưa đạt. */
 export function newPasswordSchema(user: { username: string; email: string }) {
   return z
     // Chuẩn hóa NFC ngay trong schema: đếm độ dài, so khớp và băm đều trên cùng một dạng.
     .object({ newPassword: passwordString(1024), confirmPassword: passwordString(1024) })
     .superRefine((value, ctx) => {
-      for (const message of passwordProblems(value.newPassword, user.username, user.email.split('@')[0] ?? '')) {
+      for (const message of passwordProblems(value.newPassword, user.username, ...emailNames(user.email))) {
         ctx.addIssue({ code: 'custom', path: ['newPassword'], message })
       }
       if (value.newPassword !== value.confirmPassword) {

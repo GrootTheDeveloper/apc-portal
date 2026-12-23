@@ -55,7 +55,7 @@ export function RecruitmentApplyPage() {
         <RoundScreen key={round.id} round={round} />
       ) : (
         <ApplyFrame>
-          <AsyncState loading={loading} skeleton="record" error={error} empty={false} onRetry={reload}>
+          <AsyncState loading={loading} error={error} empty={false} onRetry={reload}>
             {null}
           </AsyncState>
         </ApplyFrame>
@@ -83,7 +83,7 @@ function OpenRound({ round }: { round: RecruitmentRound }) {
   if (error?.status === 404) return <ApplyForm key={token} round={round} deadInvite={error.message} />
   return (
     <ApplyFrame>
-      <AsyncState loading={loading} skeleton="record" error={error} empty={false} onRetry={reload}>
+      <AsyncState loading={loading} error={error} empty={false} onRetry={reload}>
         {null}
       </AsyncState>
     </ApplyFrame>

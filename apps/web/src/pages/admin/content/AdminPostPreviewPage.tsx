@@ -13,7 +13,7 @@ export function AdminPostPreviewPage() {
   const { data: post, loading, error, reload } = useApi<AdminPostDetail>(id ? `/admin/content/posts/${id}` : null)
   return (
     <main>
-      <AsyncState loading={loading} skeleton="record" error={error} empty={false} onRetry={reload}>
+      <AsyncState loading={loading} error={error} empty={false} onRetry={reload}>
         {post && (
           <>
             <Seo title={`Xem trước: ${post.title}`} path={`/admin/content/posts/${post.id}/preview`} robots="noindex, nofollow" />

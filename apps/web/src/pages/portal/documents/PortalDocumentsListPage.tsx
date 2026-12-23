@@ -6,6 +6,7 @@ import { pillClass } from '../../../components/buttonClass'
 import { Icon } from '../../../components/Icon'
 import { SearchField } from '../../../components/SearchField'
 import { Seo } from '../../../components/Seo'
+import { ShortList } from '../../../components/ShortList'
 import { useApi } from '../../../hooks/useApi'
 import { useAuth } from '../../../hooks/useAuth'
 import type { Page } from '../../../lib/api'
@@ -83,11 +84,15 @@ export function PortalDocumentsListPage() {
                 {group.category}
                 <span className="text-[15px] text-muted">{group.items.length}</span>
               </h2>
-              <ul>
-                {group.items.map((document) => (
-                  <DocumentRow key={document.id} document={document} />
-                ))}
-              </ul>
+              <ShortList items={group.items} limit={4} noun="tài liệu" all={!!(q || chip)}>
+                {(shown) => (
+                  <ul>
+                    {shown.map((document) => (
+                      <DocumentRow key={document.id} document={document} />
+                    ))}
+                  </ul>
+                )}
+              </ShortList>
             </section>
           ))}
           {data && data.total > all.length && <p className="text-muted">Đang hiện {all.length} tài liệu mới nhất.</p>}

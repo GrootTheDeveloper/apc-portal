@@ -97,7 +97,7 @@ export function GrantDialog({ role, place: initialPlace, data, viewerId, onClose
 
   return (
     <AdminModal narrow title={TITLE[role]} onClose={onClose}>
-      <AsyncState loading={accounts.loading} error={accounts.error} empty={false} skeleton="record" onRetry={accounts.reload}>
+      <AsyncState loading={accounts.loading} error={accounts.error} empty={false} onRetry={accounts.reload}>
         <form {...errors.form} onSubmit={handleSubmit} noValidate className="person-box grid gap-4">
           {errors.message && (
             <div role="alert" className="admin-note admin-note-red !mb-0">

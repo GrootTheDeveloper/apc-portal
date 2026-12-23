@@ -13,7 +13,7 @@ export function PortalCertificatePage() {
   const { data, loading, error, reload } = useApi<PaperData>(`/portal/certificates/${encodeURIComponent(id)}`)
   return (
     <main className="mx-auto max-w-[1000px]">
-      <AsyncState loading={loading} skeleton="record" error={error} empty={!data} onRetry={reload}>
+      <AsyncState loading={loading} error={error} empty={!data} onRetry={reload}>
         {data && (
           <>
             <PageTitle title={paperTitle(data)} />

@@ -11,6 +11,7 @@ import { Icon } from '../../../components/Icon'
 import { MascotState } from '../../../components/MascotState'
 import { Pagination } from '../../../components/Pagination'
 import { PersonAvatar } from '../../../components/PersonAvatar'
+import { ShortList } from '../../../components/ShortList'
 import { useApi } from '../../../hooks/useApi'
 import { useAuth } from '../../../hooks/useAuth'
 import { useToast } from '../../../hooks/useToast'
@@ -62,7 +63,7 @@ export function DepartmentPage() {
           </FilterSelect>
         )}
       </div>
-      <AsyncState loading={view.loading} skeleton="record" error={view.error} empty={!data} onRetry={view.reload}>
+      <AsyncState loading={view.loading} error={view.error} empty={!data} onRetry={view.reload}>
         {data &&
           (data.department ? (
             <>
@@ -336,8 +337,10 @@ function Members({ members }: { members: DepartmentMember[] }) {
       {members.length === 0 ? (
         <p className="border-t border-[#D5DDE8] py-3 text-muted">Ban chưa có thành viên nào.</p>
       ) : (
+        <ShortList items={members} limit={6} noun="bạn">
+          {(shown) => (
         <ul>
-          {members.map((member) => (
+          {shown.map((member) => (
             <li key={member.id} className="flex items-center gap-3 border-t border-[#D5DDE8] py-2.5 max-sm:border-b max-sm:border-t-0">
               <PersonAvatar name={member.fullName} src={member.avatarUrl} size={46} />
               <div className="min-w-0 flex-1 [overflow-wrap:anywhere]">
@@ -350,6 +353,8 @@ function Members({ members }: { members: DepartmentMember[] }) {
             </li>
           ))}
         </ul>
+          )}
+        </ShortList>
       )}
       <Link to="/portal/documents" className={`${ROW} mt-2.5 min-h-12 font-extrabold hover:bg-apc-blue-pale`}>
         <Icon name="folder_open" className="text-[24px] text-apc-blue" />

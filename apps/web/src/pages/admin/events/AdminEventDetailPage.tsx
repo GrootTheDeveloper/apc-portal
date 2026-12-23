@@ -35,7 +35,7 @@ export function AdminEventDetailPage() {
   const { data: event, loading, error, reload } = useApi<AdminEventDetail>(id ? `/admin/events/${id}` : null)
   return (
     <main>
-      <AsyncState loading={loading} skeleton="record" error={error} empty={false} onRetry={reload}>
+      <AsyncState loading={loading} error={error} empty={false} onRetry={reload}>
         {event && <EventInfo key={event.id} event={event} reload={reload} />}
       </AsyncState>
     </main>

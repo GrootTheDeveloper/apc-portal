@@ -19,7 +19,7 @@ export function PortalDocumentDetailPage() {
 
   return (
     <main>
-      <AsyncState loading={loading} skeleton="record" error={error} empty={!data} emptyText="Tụi mình không tìm thấy tài liệu này. Bạn xem lại ở mục Tài liệu nhé." onRetry={reload}>
+      <AsyncState loading={loading} error={error} empty={!data} emptyText="Tụi mình không tìm thấy tài liệu này. Bạn xem lại ở mục Tài liệu nhé." onRetry={reload}>
         {data && (
           <>
             <Seo title={data.title} description="Tài liệu nội bộ APC dành cho thành viên." path={`/portal/documents/${id}`} robots="noindex, nofollow" />

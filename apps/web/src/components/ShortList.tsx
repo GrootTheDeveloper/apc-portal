@@ -1,0 +1,30 @@
+import { type ReactNode, useState } from 'react'
+
+import { Icon } from './Icon'
+
+type ShortListProps<T> = {
+  items: readonly T[]
+  limit: number
+  /** "bạn", "tài liệu": nút ghi "Xem cả 15 bạn" */
+  noun: string
+  /** đang tìm, đang lọc: hiện hết để khỏi sót */
+  all?: boolean
+  children: (shown: readonly T[]) => ReactNode
+}
+
+/** Danh sách dài thì hiện vài dòng đầu kèm nút xem hết. Chỉ dư một dòng thì hiện luôn, khỏi bắt bấm. */
+export function ShortList<T>({ items, limit, noun, all = false, children }: ShortListProps<T>) {
+  const [open, setOpen] = useState(false)
+  const long = !all && items.length > limit + 1
+  return (
+    <>
+      {children(long && !open ? items.slice(0, limit) : items)}
+      {long && (
+        <button type="button" aria-expanded={open} onClick={() => setOpen(!open)} className="flex min-h-12 w-full items-center gap-1.5 font-extrabold text-apc-blue hover:underline">
+          {open ? 'Thu gọn' : `Xem cả ${items.length} ${noun}`}
+          <Icon name={open ? 'expand_less' : 'expand_more'} className="text-[22px]" />
+        </button>
+      )}
+    </>
+  )
+}

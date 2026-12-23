@@ -28,7 +28,7 @@ export function EventsListPage() {
   return (
     <main>
       <Seo title={past ? 'Sự kiện đã qua' : 'Sự kiện'} description="Workshop, tech talk, training, giao lưu và cuộc thi của CLB APC. Sinh viên UMT nào cũng có thể tham gia." path="/events" />
-      <EventsHero past={past} overlap={events.loading || !!featured} />
+      <EventsHero past={past} overlap={!!featured} />
       <div className="px-4 pb-4 md:px-8">
         <div className="mx-auto w-full max-w-container-max">
           {calendar ? <MonthView /> : past ? <PastEvents from={from} /> : <UpcomingEvents events={events} featured={featured} type={type} from={from} />}

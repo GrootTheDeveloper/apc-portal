@@ -45,7 +45,7 @@ export function ContestPage() {
     <main>
       {contest === undefined ? (
         <div className={`${wrapClass} px-4 py-10 md:px-8`}>
-          <AsyncState loading={loading} skeleton="record" error={error} empty={false} onRetry={reload}>
+          <AsyncState loading={loading} error={error} empty={false} onRetry={reload}>
             {null}
           </AsyncState>
         </div>

@@ -197,7 +197,7 @@ export function AccountRolesPage() {
 
   return (
     <main className="person-box">
-      <AsyncState loading={roles.loading || holders.loading} error={roles.error ?? holders.error} empty={false} skeleton="record" onRetry={reload}>
+      <AsyncState loading={roles.loading || holders.loading} error={roles.error ?? holders.error} empty={false} onRetry={reload}>
         {data && (
           <>
             <div className="person-row">

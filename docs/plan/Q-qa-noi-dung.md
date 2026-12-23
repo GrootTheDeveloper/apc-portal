@@ -88,7 +88,7 @@ Kịch bản viết từ phiếu việc và User Flow, **không cần chờ ch�
    - Sai mật khẩu 5 lần liên tiếp: phải chờ 15 phút.
    - Sai tên đăng nhập và sai mật khẩu hiện **cùng một** thông báo (SEC-08).
    - Tài khoản `locked`, `inactive` không đăng nhập được; `pending` đăng nhập xong chỉ vào được trang kích hoạt (AC-03).
-   - Mật khẩu mới 14 ký tự bị từ chối; 15 ký tự và 128 ký tự được chấp nhận; 129 ký tự bị từ chối (SEC-11).
+   - Mật khẩu mới 7 ký tự bị từ chối; 8 ký tự và 128 ký tự được chấp nhận; 129 ký tự bị từ chối (SEC-11).
    - `board.pending` (vai trò chưa thiết lập 2 lớp) không vào được trang quản trị (AC-10).
    - Tài khoản `MEMBER` mở `/admin`: không vào được.
    - Mọi trang công khai dùng được ở màn hình 360 px, không tràn ngang (UX-01).

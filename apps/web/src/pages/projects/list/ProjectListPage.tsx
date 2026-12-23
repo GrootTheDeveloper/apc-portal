@@ -114,7 +114,6 @@ export function ProjectListPage() {
         <div className="mx-auto max-w-container-max pt-11 md:pt-10">
           <AsyncState
             loading={loading}
-            skeleton="cards"
             error={error}
             refreshing={refreshing}
             empty={items.length === 0}

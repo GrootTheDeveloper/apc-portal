@@ -25,7 +25,6 @@ export function SummaryPage() {
     <main className="mx-auto max-w-[800px]">
       <AsyncState
         loading={profile.loading || journey.loading}
-        skeleton="record"
         error={profile.error ?? journey.error}
         empty={!ready}
         onRetry={() => {

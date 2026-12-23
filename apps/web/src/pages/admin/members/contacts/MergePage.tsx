@@ -225,7 +225,7 @@ function Compare({ self, other, onMerged, onBack }: { self: string; other: strin
   // Người vừa tìm đứng trái, người đang xem đứng phải.
   const pair = useApi<Comparison>(`/admin/contacts/${encodeURIComponent(other)}/compare/${encodeURIComponent(self)}`)
   return (
-    <AsyncState loading={pair.loading} error={pair.error} empty={false} skeleton="record" onRetry={pair.reload}>
+    <AsyncState loading={pair.loading} error={pair.error} empty={false} onRetry={pair.reload}>
       {pair.data && <CompareStep key={`${pair.data.a.updatedAt}|${pair.data.b.updatedAt}`} data={pair.data} onMerged={onMerged} onBack={onBack} onReload={pair.reload} />}
     </AsyncState>
   )
@@ -319,7 +319,7 @@ export function MergePage() {
   }
   return (
     <main>
-      <AsyncState loading={self.loading} error={self.error} empty={false} skeleton="record" onRetry={self.reload}>
+      <AsyncState loading={self.loading} error={self.error} empty={false} onRetry={self.reload}>
         {self.data &&
           (done && self.data.merged ? (
             // Vừa gộp xong thì chờ bản mới, để không hiện thoáng qua lịch sử cũ.

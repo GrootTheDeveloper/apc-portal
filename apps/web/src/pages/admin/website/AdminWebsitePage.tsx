@@ -25,7 +25,7 @@ export function AdminWebsitePage() {
   return (
     <main>
       <h1 className="sr-only">Website</h1>
-      <AsyncState loading={site.loading} skeleton="record" error={site.error} empty={false} refreshing={site.refreshing} onRetry={site.reload}>
+      <AsyncState loading={site.loading} error={site.error} empty={false} refreshing={site.refreshing} onRetry={site.reload}>
         {site.data && <Overview data={site.data} reload={site.reload} />}
       </AsyncState>
     </main>

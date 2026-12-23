@@ -19,7 +19,7 @@ export function ProjectDetailPage() {
 
   return (
     <main>
-      <AsyncState loading={loading} skeleton="record" error={error} empty={false} onRetry={reload}>
+      <AsyncState loading={loading} error={error} empty={false} onRetry={reload}>
         {item && (
           <>
             <Seo

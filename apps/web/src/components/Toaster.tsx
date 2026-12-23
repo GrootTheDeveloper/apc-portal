@@ -17,8 +17,8 @@ export function Toaster() {
   useEffect(() => {
     if (!toast) return
     const element = box.current
-    element?.showPopover()
-    return () => element?.hidePopover()
+    element?.showPopover?.()
+    return () => element?.hidePopover?.()
   }, [toast])
 
   useEffect(() => {
