@@ -15,7 +15,7 @@ import { applyPath, shortDate, timeLeft } from '../../../layouts/siteData'
 import { schoolYearOf, yearLabel } from '../../../lib/clubYear'
 import { formatTime } from '../../../lib/format'
 import { faqOf, fill, RESULTS_BY } from '../../../lib/siteText'
-import { formatDay } from '../../../lib/when'
+import { ahead, formatDay } from '../../../lib/when'
 import type { AboutData, Department } from '../../about/types'
 import { roundPhase } from '../roundPhase'
 import { roundSteps } from '../roundSteps'
@@ -72,7 +72,8 @@ export function RecruitmentDetailContent({ round, last, back }: RoundProps & { /
   const closed = phase === 'closed' ? round : last
   const steps = roundSteps(round)
   const t = useSiteText('join')
-  const resultsBy = round?.resultsBy && new Date(round.resultsBy) > new Date() ? `Kết quả sẽ có chậm nhất vào ngày ${shortDate(round.resultsBy)}.` : ''
+  const dueAt = ahead(round?.resultsBy)
+  const resultsBy = dueAt ? `Kết quả sẽ có chậm nhất vào ngày ${shortDate(dueAt)}.` : ''
   const faq = faqOf(t)
 
   return (

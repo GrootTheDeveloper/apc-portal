@@ -15,7 +15,7 @@ import { api, ApiError } from '../../lib/api'
 import { calendarUrl } from '../../lib/calendar'
 import { safeHttpUrl } from '../../lib/content'
 import { formatCode, formatTime } from '../../lib/format'
-import { capitalize, formatDay, weekday } from '../../lib/when'
+import { ahead, capitalize, formatDay, weekday } from '../../lib/when'
 import { copyText } from '../../lib/zalo'
 import { departmentLabel } from '../portal/feed/text'
 import { applicationState, type ApplicationState, mapUrl } from './states'
@@ -153,6 +153,7 @@ export function ApplicationStatusView({ app, credentials, fanpage, onChange, onR
   const state = applicationState(app)
   const name = app.applicantName.trim().split(/\s+/).at(-1)
   const step = STEP_OF[state]
+  const [resultsBy, firstMeetingAt] = [ahead(app.resultsBy), ahead(app.firstMeetingAt)]
 
   if (state === 'rejected') return <Rejected fanpage={fanpage} />
   if (state === 'withdrawn') return <Withdrawn app={app} fanpage={fanpage} />
@@ -174,14 +175,14 @@ export function ApplicationStatusView({ app, credentials, fanpage, onChange, onR
       {step !== undefined && <Steps current={step} />}
 
       {state === 'reading' && (
-        <Waiting label={app.resultsBy ? 'Kết quả có chậm nhất' : 'Tụi mình sẽ nhắn Zalo cho bạn'} big={app.resultsBy ? shortDate(app.resultsBy) : undefined}>
-          {app.resultsBy ? 'Trước đó, tụi mình sẽ nhắn Zalo để hẹn nói chuyện với bạn.' : 'Đọc xong đơn, tụi mình sẽ hẹn nói chuyện với bạn.'}
+        <Waiting label={resultsBy ? 'Kết quả có chậm nhất' : 'Tụi mình sẽ nhắn Zalo cho bạn'} big={resultsBy ? shortDate(resultsBy) : undefined}>
+          {resultsBy ? 'Trước đó, tụi mình sẽ nhắn Zalo để hẹn nói chuyện với bạn.' : 'Đọc xong đơn, tụi mình sẽ hẹn nói chuyện với bạn.'}
         </Waiting>
       )}
       {state === 'invited' && <Waiting label="Bạn đã qua vòng đơn">Tụi mình đang xếp giờ và sẽ nhắn Zalo giờ hẹn cho bạn. Buổi nói chuyện chừng 15 tới 30 phút thôi.</Waiting>}
       {state === 'interview' && app.interview && <InterviewActions app={app} interview={app.interview} fanpage={fanpage} />}
       {state === 'interviewed' && (
-        <Waiting label={app.resultsBy ? 'Kết quả có chậm nhất' : 'Tụi mình sẽ nhắn Zalo khi có kết quả'} big={app.resultsBy ? shortDate(app.resultsBy) : undefined}>
+        <Waiting label={resultsBy ? 'Kết quả có chậm nhất' : 'Tụi mình sẽ nhắn Zalo khi có kết quả'} big={resultsBy ? shortDate(resultsBy) : undefined}>
           Cảm ơn {name} đã nói chuyện với tụi mình.
         </Waiting>
       )}
@@ -190,7 +191,7 @@ export function ApplicationStatusView({ app, credentials, fanpage, onChange, onR
       {state === 'joined' && (
         <>
           <div className="my-4 rounded-[18px] bg-apc-blue-pale p-4">
-            <AfterReply title="Cảm ơn bạn đã nhận lời, tụi mình sẽ nhắn bạn:" portalNote=" (gửi qua Zalo)" firstMeetingAt={app.firstMeetingAt} />
+            <AfterReply title="Cảm ơn bạn đã nhận lời, tụi mình sẽ nhắn bạn:" portalNote=" (gửi qua Zalo)" firstMeetingAt={firstMeetingAt} />
           </div>
           <FanpageButton href={fanpage} />
         </>
@@ -310,9 +311,9 @@ function Offer({ app, credentials, onChange, onReload }: Omit<Props, 'fanpage'>)
 
   return (
     <>
-      <p className="mb-3.5 text-center font-extrabold">Bạn trả lời tụi mình {app.replyDueAt ? `trước ${formatDay(app.replyDueAt)}` : 'sớm'} nhé.</p>
+      <p className="mb-3.5 text-center font-extrabold">Bạn trả lời tụi mình {app.replyDueAt ? `chậm nhất ${formatDay(app.replyDueAt)}` : 'sớm'} nhé.</p>
       <div className="mb-5 rounded-2xl bg-soft px-4 py-3.5">
-        <AfterReply title="Sau khi bạn trả lời, tụi mình sẽ nhắn bạn:" firstMeetingAt={app.firstMeetingAt} />
+        <AfterReply title="Sau khi bạn trả lời, tụi mình sẽ nhắn bạn:" firstMeetingAt={ahead(app.firstMeetingAt)} />
       </div>
       <StickyAction>
         <div className="grid w-full gap-3 pb-1">

@@ -1,14 +1,13 @@
 import { shortDate } from '../../layouts/siteData'
 import { formatTime } from '../../lib/format'
-import { capitalize, formatDay } from '../../lib/when'
+import { ahead, capitalize, formatDay } from '../../lib/when'
 import { roundPhase } from './roundPhase'
 import type { RecruitmentRound } from './types'
 
 /** Bốn mốc từ nộp đơn tới buổi đầu. Mốc nào chưa có ngày hoặc đã qua thì nói chung, không hiện ngày cũ. */
 export function roundSteps(round: RecruitmentRound | null, now = new Date()) {
-  const ahead = (value: string | null | undefined) => (value && new Date(value) > now ? value : null)
   const phase = round && roundPhase(round, now)
-  const [resultsBy, firstMeetingAt] = [ahead(round?.resultsBy), ahead(round?.firstMeetingAt)]
+  const [resultsBy, firstMeetingAt] = [ahead(round?.resultsBy, now), ahead(round?.firstMeetingAt, now)]
   const where = { ONLINE: 'online', IN_PERSON: 'gặp trực tiếp', any: 'gặp trực tiếp hoặc online' }[round?.interviewMode ?? 'any']
   return [
     {
