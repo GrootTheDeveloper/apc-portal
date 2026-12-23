@@ -36,15 +36,17 @@ export function PortalDocumentsListPage() {
   }
 
   const all = data?.items ?? []
+  const matches = filterDocuments(all, { q })
   const mine = (document: DocumentItem) => document.scope === 'DEPARTMENT' && document.departmentId === user?.departmentId
-  const shown = filterDocuments(all, { q }).filter((document) => !chip || (chip === MINE ? mine(document) : document.category === chip))
-  const groups = groupByCategory(shown, ORDER)
+  const documentsFor = (value: string) => matches.filter((document) => !value || (value === MINE ? mine(document) : document.category === value))
+
+  const groups = groupByCategory(documentsFor(chip), ORDER)
   const chips = [{ value: '', label: 'Tất cả' }, ...(user?.departmentId ? [{ value: MINE, label: 'Của ban mình' }] : []), ...ORDER.map((name) => ({ value: name, label: name }))]
 
   return (
-    <main className="max-w-[1100px]">
+    <main>
       <Seo title="Tài liệu" description="Thư viện tài liệu nội bộ APC dành cho thành viên." path="/portal/documents" robots="noindex, nofollow" />
-      <div className="mb-3 flex flex-wrap items-end justify-between gap-3">
+      <div className="mb-3 flex flex-wrap items-end justify-between gap-3 lg:mb-6 lg:flex-nowrap">
         <div>
           <h1 className="font-display text-[29px] font-extrabold leading-[1.05] lg:text-[44px]">Tài liệu</h1>
           {data && <p className="text-muted max-lg:hidden">Hiện có {data.total} tài liệu của CLB và ban của bạn.</p>}
@@ -53,51 +55,56 @@ export function PortalDocumentsListPage() {
           <SearchField label='Tìm tài liệu, ví dụ "slide Git"' value={q} onSearch={(value) => update({ q: value }, true)} />
         </div>
       </div>
-      <div role="group" aria-label="Lọc theo mục" className="mb-4 flex gap-2 overflow-x-auto pb-1 sm:flex-wrap">
-        {chips.map(({ value, label }) => (
-          <button key={label} type="button" aria-pressed={chip === value} className={pillClass(chip === value)} onClick={() => update({ muc: value })}>
-            {label}
-          </button>
-        ))}
-      </div>
-      <AsyncState
-        loading={loading}
-        error={error}
-        empty={groups.length === 0}
-        filtered={!!(q || chip)}
-        emptyText={q ? `Không thấy tài liệu nào tên “${q}”` : chip ? 'Mục này chưa có tài liệu' : 'Chưa có tài liệu nào dành cho bạn'}
-        emptyNote={q || chip ? undefined : 'Khi Ban Chủ nhiệm hoặc trưởng ban tải lên, tài liệu sẽ hiện ở đây.'}
-        emptyAction={
-          (q || chip) && (
-            <Button variant="blue" onClick={() => setParams(new URLSearchParams())}>
-              Xem tất cả tài liệu
-            </Button>
-          )
-        }
-        onRetry={reload}
-      >
-        <div className="flex flex-col gap-5">
-          {groups.map((group) => (
-            <section key={group.category}>
-              <h2 className="flex items-center gap-2 border-b border-[#d5dde8] pb-2 font-display text-[21px] font-bold">
-                <Icon name={group.icon} className="text-[22px] text-apc-blue" />
-                {group.category}
-                <span className="text-[15px] text-muted">{group.items.length}</span>
-              </h2>
-              <ShortList items={group.items} limit={4} noun="tài liệu" all={!!(q || chip)}>
-                {(shown) => (
-                  <ul>
-                    {shown.map((document) => (
-                      <DocumentRow key={document.id} document={document} />
-                    ))}
-                  </ul>
-                )}
-              </ShortList>
-            </section>
+      <div className="lg:grid lg:grid-cols-[248px_minmax(0,1fr)] lg:items-start lg:gap-8">
+        <div role="group" aria-label="Lọc theo mục" className="mb-4 flex gap-2 overflow-x-auto pb-1 sm:flex-wrap lg:sticky lg:top-24 lg:mb-0 lg:flex-col lg:flex-nowrap lg:overflow-visible lg:pb-0">
+          {chips.map(({ value, label }) => (
+            <button key={label} type="button" aria-pressed={chip === value} className={`${pillClass(chip === value)} lg:justify-between lg:!rounded-xl`} onClick={() => update({ muc: value })}>
+              {label}
+              {data && <span className="font-code text-[13px] max-lg:hidden">{documentsFor(value).length}</span>}
+            </button>
           ))}
-          {data && data.total > all.length && <p className="text-muted">Đang hiện {all.length} tài liệu mới nhất.</p>}
         </div>
-      </AsyncState>
+        <div className="min-w-0">
+          <AsyncState
+            loading={loading}
+            error={error}
+            empty={groups.length === 0}
+            filtered={!!(q || chip)}
+            emptyText={q ? `Không thấy tài liệu nào tên “${q}”` : chip ? 'Mục này chưa có tài liệu' : 'Chưa có tài liệu nào dành cho bạn'}
+            emptyNote={q || chip ? undefined : 'Khi Ban Chủ nhiệm hoặc trưởng ban tải lên, tài liệu sẽ hiện ở đây.'}
+            emptyAction={
+              (q || chip) && (
+                <Button variant="blue" onClick={() => setParams(new URLSearchParams())}>
+                  Xem tất cả tài liệu
+                </Button>
+              )
+            }
+            onRetry={reload}
+          >
+            <div className="flex flex-col gap-5 xl:grid xl:grid-cols-2 xl:items-start xl:gap-8">
+              {groups.map((group) => (
+                <section key={group.category} className={groups.length === 1 ? 'xl:col-span-2' : ''}>
+                  <h2 className="flex items-center gap-2 pb-2 font-display text-[21px] font-bold max-lg:border-b max-lg:border-[#d5dde8] lg:border-b-2 lg:border-ink">
+                    <Icon name={group.icon} className="text-[22px] text-apc-blue" />
+                    {group.category}
+                    <span className="text-[15px] text-muted">{group.items.length}</span>
+                  </h2>
+                  <ShortList items={group.items} limit={4} noun="tài liệu" all={!!(q || chip)}>
+                    {(shown) => (
+                      <ul className={groups.length === 1 ? 'xl:grid xl:grid-cols-2 xl:gap-x-8' : ''}>
+                        {shown.map((document) => (
+                          <DocumentRow key={document.id} document={document} />
+                        ))}
+                      </ul>
+                    )}
+                  </ShortList>
+                </section>
+              ))}
+              {data && data.total > all.length && <p className="text-muted xl:col-span-2">Đang hiện {all.length} tài liệu mới nhất.</p>}
+            </div>
+          </AsyncState>
+        </div>
+      </div>
     </main>
   )
 }
@@ -108,7 +115,7 @@ function DocumentRow({ document }: { document: DocumentItem }) {
   const kind = fileKind(version?.mimeType)
   const date = documentDate(document)
   return (
-    <li className="flex items-center gap-3 border-b border-[#d5dde8] py-2.5">
+    <li className="flex items-center gap-3 py-2.5 max-lg:border-b max-lg:border-[#d5dde8] lg:border-b-2 lg:border-soft">
       <FileTile kind={kind} />
       <div className="min-w-0 flex-1">
         <p className="flex flex-wrap items-center gap-x-2.5 max-sm:flex-col-reverse max-sm:items-start">

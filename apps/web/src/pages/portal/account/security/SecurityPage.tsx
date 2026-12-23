@@ -25,12 +25,14 @@ export function SecurityPage() {
   const { user } = useAuth()
   const sessions = useApi<{ items: Session[] }>('/auth/sessions')
   return (
-    <main className="max-w-[1100px]">
+    <main>
       <h1 className="mb-3 font-display text-[29px] font-extrabold leading-[1.1] lg:text-[44px]">Mật khẩu và bảo mật</h1>
-      <div className="grid grid-cols-[minmax(0,1fr)] items-start gap-[18px] lg:grid-cols-2 lg:items-stretch">
+      <div className="grid grid-cols-[minmax(0,1fr)] items-start gap-[18px] lg:grid-cols-[min(44%,560px)_minmax(0,1fr)] lg:gap-8">
         <PasswordCard onChanged={sessions.reload} />
-        {user?.twoFactorEnabled && <TwoFactorCard />}
-        <Sessions sessions={sessions} className={user?.twoFactorEnabled ? 'lg:col-span-2' : ''} />
+        <div className="contents lg:grid lg:gap-6">
+          {user?.twoFactorEnabled && <TwoFactorCard />}
+          <Sessions sessions={sessions} />
+        </div>
       </div>
       {user?.roles.some(({ role }) => role !== 'MEMBER') && (
         <Link to="/portal/account/roles" className="mt-3 inline-flex min-h-11 items-center gap-1.5 font-extrabold text-apc-blue hover:underline">
@@ -42,9 +44,9 @@ export function SecurityPage() {
   )
 }
 
-const cardClass = 'min-w-0 rounded-2xl border border-[#D5DDE8] px-[22px] py-[18px]'
+const cardClass = 'min-w-0 rounded-2xl px-[22px] py-[18px] max-lg:border max-lg:border-[#D5DDE8] lg:bg-soft'
 const H2 = 'font-display text-[24px] font-bold leading-[1.2]'
-const lineClass = 'border-t border-[#D5DDE8]'
+const lineClass = 'max-lg:border-t max-lg:border-[#D5DDE8] lg:border-t-2 lg:border-paper'
 
 function PasswordCard({ onChanged }: { onChanged: () => void }) {
   const { user } = useAuth()
@@ -134,7 +136,7 @@ function TwoFactorCard() {
         </h2>
         <span className="shrink-0 rounded-[7px] bg-apc-blue-pale px-2 py-0.5 text-[14px] font-extrabold text-[#0B4A94]">Đang bật</span>
       </div>
-      <p className="mb-4 flex items-start gap-3">
+      <p className="mb-4 flex items-start gap-3 lg:max-w-prose">
         <Icon name="verified_user" className="text-[36px] text-apc-blue" />
         Mỗi lần đăng nhập, bạn sẽ nhập thêm mã 6 số từ ứng dụng xác thực trên điện thoại. Nhờ vậy, dù có người biết mật khẩu cũng không vào được tài khoản của bạn.
       </p>
@@ -166,7 +168,7 @@ const Fact = ({ icon, label, children }: { icon: string; label: string; children
   </div>
 )
 
-function Sessions({ sessions, className }: { sessions: ReturnType<typeof useApi<{ items: Session[] }>>; className: string }) {
+function Sessions({ sessions }: { sessions: ReturnType<typeof useApi<{ items: Session[] }>> }) {
   const { data, loading, error, reload } = sessions
   const toast = useToast()
   const heading = useRef<HTMLHeadingElement>(null)
@@ -198,7 +200,7 @@ function Sessions({ sessions, className }: { sessions: ReturnType<typeof useApi<
   }
 
   return (
-    <section aria-labelledby="sessions" className={`${cardClass} ${className}`}>
+    <section aria-labelledby="sessions" className={cardClass}>
       <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-2">
         <h2 id="sessions" ref={heading} tabIndex={-1} className={`${H2} outline-none`}>
           Máy đang đăng nhập

@@ -34,31 +34,36 @@ export function PortalPrivacyPage() {
   const toast = useToast()
 
   return (
-    <main className="max-w-[1100px]">
+    <main>
       <Seo title="Quyền riêng tư" robots="noindex, nofollow" path="/portal/privacy" />
-      <h1 className="font-display text-[29px] font-extrabold leading-[1.05] lg:text-[44px]">
-        Quyền riêng tư<span className="max-lg:hidden"> của tôi</span>
-      </h1>
-      <p className="mb-1.5 mt-0.5 text-muted">
-        Khi bạn gạt công tắc, thay đổi sẽ có hiệu lực ngay<span className="max-lg:hidden"> mà không cần bấm lưu</span>.
-      </p>
-      <AsyncState
-        loading={card.loading || consents.loading}
-        error={card.error ?? consents.error}
-        empty={!card.data || !consents.data}
-        onRetry={() => {
-          card.reload()
-          consents.reload()
-        }}
-      >
-        {card.data && consents.data && <WebSettings card={card.data} consents={consents.data} onReportPhoto={() => setDialog('photo')} />}
-      </AsyncState>
-
-      <h2 className="mb-1 mt-8 font-display text-[25px] font-bold leading-[1.12] lg:text-[30px]">Dữ liệu của bạn</h2>
-      <p className="text-muted">
-        <span className="max-lg:hidden">Thông tin CLB đang lưu về bạn là của bạn. </span>Nếu bạn muốn xem, sửa hay xóa, cứ báo tụi mình nhé.
-      </p>
-      <ul className="mb-6 mt-3.5 grid gap-2 lg:grid-cols-3 lg:gap-3.5">
+      <div className={card.data && consents.data ? 'lg:grid lg:grid-cols-[minmax(0,1fr)_clamp(320px,34%,440px)] lg:gap-x-12' : ''}>
+        <div>
+          <h1 className="font-display text-[29px] font-extrabold leading-[1.05] lg:text-[44px]">
+            Quyền riêng tư<span className="max-lg:hidden"> của tôi</span>
+          </h1>
+          <p className="mb-1.5 mt-0.5 text-muted lg:mb-6">
+            Khi bạn gạt công tắc, thay đổi sẽ có hiệu lực ngay<span className="max-lg:hidden"> mà không cần bấm lưu</span>.
+          </p>
+        </div>
+        <AsyncState
+          loading={card.loading || consents.loading}
+          error={card.error ?? consents.error}
+          empty={!card.data || !consents.data}
+          onRetry={() => {
+            card.reload()
+            consents.reload()
+          }}
+        >
+          {card.data && consents.data && <WebSettings card={card.data} consents={consents.data} onReportPhoto={() => setDialog('photo')} />}
+        </AsyncState>
+        <div className="lg:col-start-1">
+          <h2 className="mb-1 mt-8 font-display text-[25px] font-bold leading-[1.12] lg:text-[30px]">Dữ liệu của bạn</h2>
+          <p className="text-muted lg:max-w-[75ch]">
+            <span className="max-lg:hidden">Thông tin CLB đang lưu về bạn là của bạn. </span>Nếu bạn muốn xem, sửa hay xóa, cứ báo tụi mình nhé.
+          </p>
+        </div>
+      </div>
+      <ul className="mb-6 mt-3.5 grid gap-2 lg:grid-cols-3 lg:gap-6">
         <DataTile icon="download" title="Tải về" action="Tải dữ liệu của tôi" text="Khi bấm nút, bạn sẽ tải ngay một tệp gồm hồ sơ, các buổi đã tham gia, dự án, đơn tuyển và những lần bạn đồng ý." onClick={() => setDialog('export')} />
         <DataTile icon="edit" title="Yêu cầu sửa" action="Gửi yêu cầu sửa" text="Nếu tên hoặc MSSV chưa đúng, bạn báo để tụi mình sửa giúp. Các thông tin khác bạn có thể tự chỉnh trong mục Hồ sơ." onClick={() => setDialog('correction')} />
         <DataTile danger icon="delete" title="Yêu cầu xóa" action="Gửi yêu cầu xóa" text="Tụi mình sẽ xóa thông tin liên lạc, ảnh và phần bạn tự giới thiệu, nhưng vẫn giữ lại tên, ban, vai và các giấy đã cấp. Sau khi xóa, bạn sẽ không thể khôi phục lại." onClick={() => setDialog('deletion')} />
@@ -146,10 +151,13 @@ function WebSettings({ card, consents: initial, onReportPhoto }: { card: MyCard;
         : 'Khách xem web đang thấy tên và vai trò của bạn, chưa thấy ảnh.'
 
   return (
-    <div className="flex items-start gap-7">
-      <div className="min-w-0 flex-1">
+    <>
+      <div className="min-w-0">
         <SwitchRow title="Hiện tên và ảnh của tôi trên web" checked={web.name} disabled={pending} onChange={(on) => setLevel(on ? 'FULL' : 'OFF')}>
           Tùy chọn này áp dụng cho các mục Gương mặt, APC qua các năm và Dự án.
+          <span className="mt-1 block max-lg:hidden">
+            {web.name ? 'Nếu bạn tắt công tắc này, thẻ của bạn sẽ không còn hiện trên web.' : 'Khi bạn bật công tắc này, thẻ của bạn sẽ hiện trên web.'}
+          </span>
         </SwitchRow>
         {web.name && (
           <div className="pb-4">
@@ -216,15 +224,14 @@ function WebSettings({ card, consents: initial, onReportPhoto }: { card: MyCard;
           </p>
         </div>
       </div>
-      <aside className="w-[250px] shrink-0 max-lg:hidden">
+      <aside className="max-lg:hidden lg:sticky lg:top-24 lg:col-start-2 lg:row-[1/4] lg:self-start lg:[overflow-wrap:anywhere]">
         <p className="mb-2 flex items-center gap-2 font-extrabold">
           <Icon name={web.name ? 'visibility' : 'visibility_off'} className="text-[20px] text-apc-blue" />
           {web.name ? 'Khách xem web sẽ thấy bạn thế này' : 'Khách xem web chưa thấy bạn'}
         </p>
-        <PersonCard fullName={card.fullName} title={card.title} line={web.profile || !web.name ? card.tagline : null} avatarUrl={web.photo || !web.name ? card.avatarUrl : null} className={`[--photo:250px] ${web.name ? '' : '[&>div:first-child]:opacity-45'}`} />
-        <p className="mt-2 text-[14.5px] text-muted">{web.name ? 'Nếu bạn tắt công tắc đầu tiên, thẻ này sẽ không còn hiện trên web nữa.' : 'Khi bạn bật công tắc đầu tiên, thẻ này sẽ hiện trên web.'}</p>
+        <PersonCard fullName={card.fullName} title={card.title} line={web.profile || !web.name ? card.tagline : null} avatarUrl={web.photo || !web.name ? card.avatarUrl : null} className={`[--photo:clamp(250px,min(22vw,34vh),320px)] ${web.name ? '' : '[&>div:first-child]:opacity-45'}`} />
       </aside>
-    </div>
+    </>
   )
 }
 
@@ -232,12 +239,12 @@ function WebSettings({ card, consents: initial, onReportPhoto }: { card: MyCard;
 function SwitchRow({ title, checked, disabled, onChange, small = false, children }: { title: string; checked: boolean; disabled: boolean; onChange: (on: boolean) => void; small?: boolean; children: ReactNode }) {
   const id = useId()
   return (
-    <div className="flex items-center gap-4 border-t border-[#D5DDE8] py-[17px]">
+    <div className="flex items-center gap-4 py-[17px] max-lg:border-t max-lg:border-[#D5DDE8] lg:border-t-2 lg:border-soft lg:py-6">
       <div className="min-w-0 flex-1">
         <p id={id} className={`font-display font-bold leading-[1.12] [overflow-wrap:anywhere] ${small ? 'text-[18px]' : 'text-[19px] lg:text-[21px]'}`}>
           {title}
         </p>
-        <p id={`${id}-note`} className="mt-0.5 text-[15px] text-muted">
+        <p id={`${id}-note`} className="mt-0.5 text-[15px] text-muted lg:max-w-[75ch]">
           {children}
         </p>
       </div>
@@ -254,7 +261,7 @@ function SwitchRow({ title, checked, disabled, onChange, small = false, children
 /** Máy tính là ô có giải thích; điện thoại chỉ còn nút, lời giải thích nằm trong hộp mở ra. */
 function DataTile({ icon, title, text, action, danger = false, onClick }: { icon: string; title: string; text: string; action: string; danger?: boolean; onClick: () => void }) {
   return (
-    <li className={`flex flex-col gap-2.5 lg:rounded-2xl lg:px-[18px] lg:pb-[18px] lg:pt-4 ${danger ? 'lg:shadow-[inset_0_0_0_2px_#C23B22]' : 'lg:bg-soft'}`}>
+    <li className={`flex flex-col gap-2.5 lg:rounded-2xl lg:px-[18px] lg:pb-[18px] lg:pt-4 ${danger ? 'lg:bg-apc-red-pale' : 'lg:bg-soft'}`}>
       <h3 className="flex items-center gap-2.5 font-display text-[21px] font-bold leading-[1.12] max-lg:hidden">
         <Icon name={icon} className={`text-[30px] ${danger ? 'text-apc-red-deep' : 'text-apc-blue'}`} />
         {title}
@@ -284,7 +291,7 @@ function Requests({ requests }: { requests: ReturnType<typeof useApi<Page<DataRe
     <section ref={section} id="requests" className="scroll-mt-24">
       <h2 className="mb-2.5 font-display text-[20px] font-bold leading-[1.12]">Yêu cầu của bạn</h2>
       <AsyncState loading={requests.loading} error={requests.error} empty={false} onRetry={requests.reload}>
-        <ul className="grid gap-2.5">
+        <ul className="grid gap-2.5 lg:grid-cols-2 lg:gap-6">
           {(all ? items : items.slice(0, REQUESTS_SHOWN)).map((item) => (
             <li key={item.id}>
               <RequestCard request={item} />
