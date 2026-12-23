@@ -21,6 +21,7 @@ import { safeHttpUrl } from '../../../lib/content'
 import { eventIcon } from '../../../lib/eventVisual'
 import { formatTime, formatWeekday, isDateOnly } from '../../../lib/format'
 import { loginUrl } from '../../../lib/returnTo'
+import { showResult } from '../../../lib/showResult'
 import { ContestRegister } from '../../contests/ContestRegister'
 import { TicketView } from '../../lookup/TicketView'
 import type { Credentials } from '../../lookup/types'
@@ -48,7 +49,9 @@ export function EventRegisterPage() {
   const navigate = useNavigate()
   // Vé nằm trong lịch sử của tab: tải lại trang vẫn thấy, bấm Lùi không quay về biểu mẫu đã gửi.
   const seat = (state as { seat?: Seat } | null)?.seat
-  const setSeat = (next: Seat) => void navigate(pathname, { replace: true, state: { seat: next } })
+  const openSeat = (next: Seat) => showResult(navigate, pathname, { seat: next }, { text: 'Tụi mình đã giữ chỗ cho bạn rồi nhé.', label: 'Xem vé' })
+  // Vé đổi mà bạn đã sang trang khác thì thôi, kẻo kéo ngược về đây.
+  const setSeat = (next: Seat) => window.location.pathname === pathname && openSeat(next)
   // Giữ biểu mẫu trên màn khi vừa hết chỗ, để thông tin đã gõ không mất.
   const [failed, setFailed] = useState(false)
   const screen = useRef<HTMLDivElement>(null)
@@ -57,8 +60,7 @@ export function EventRegisterPage() {
     void (
       seat &&
       api<RegistrationLookupResult>('/public/lookup', { body: seat.credentials }).then(
-        // Đã sang trang khác thì thôi, kẻo kéo ngược về đây.
-        (ticket) => window.location.pathname === pathname && setSeat({ ...seat, ticket }),
+        (ticket) => setSeat({ ...seat, ticket }),
         () => undefined,
       )
     )
@@ -98,7 +100,7 @@ export function EventRegisterPage() {
         </AsyncState>
       )
     }
-    if (data.eventType === CONTEST_TYPE) return <ContestRegister event={data} fanpage={fanpage} onDone={(ticket, credentials) => setSeat({ ticket, credentials })} onChanged={event.reload} />
+    if (data.eventType === CONTEST_TYPE) return <ContestRegister event={data} fanpage={fanpage} onDone={(ticket, credentials) => openSeat({ ticket, credentials })} onChanged={event.reload} />
     const state = guestState(data)
     return (
       <>
@@ -121,7 +123,7 @@ export function EventRegisterPage() {
         {state === 'open' || (state === 'full' && failed) ? (
           <GuestForm
             event={data}
-            onDone={(ticket, credentials) => setSeat({ ticket, credentials })}
+            onDone={(ticket, credentials) => openSeat({ ticket, credentials })}
             onConflict={() => {
               setFailed(true)
               event.reload()

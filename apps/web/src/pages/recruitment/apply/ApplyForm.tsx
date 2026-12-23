@@ -14,6 +14,7 @@ import { shortDate, timeLeft, useSiteContext } from '../../../layouts/siteData'
 import { api, ApiError } from '../../../lib/api'
 import { departmentLabel } from '../../../lib/documents'
 import { fieldErrors } from '../../../lib/formErrors'
+import { showResult } from '../../../lib/showResult'
 import { authLinkClass } from '../../auth/authClass'
 import { FormAlert } from '../../auth/AuthScreen'
 import { boxClass, FormField, Problem, SelectBox } from '../FormField'
@@ -104,7 +105,7 @@ export function ApplyForm({ round, invite, deadInvite }: ApplyFormProps) {
         headers: { 'Idempotency-Key': draft.key },
       })
       // Giữ trong lịch sử của tab: tải lại trang vẫn thấy mã, bấm Lùi không quay về đơn đã gửi.
-      navigate(pathname, { replace: true, state: { receipt } })
+      showResult(navigate, pathname, { receipt }, { text: 'Tụi mình đã nhận đơn của bạn rồi nhé.', label: 'Xem đơn' })
     } catch (caught) {
       setSending(false)
       if (isDuplicate(caught)) return setDuplicate(true)

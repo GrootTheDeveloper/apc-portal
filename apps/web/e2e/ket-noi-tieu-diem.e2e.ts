@@ -103,13 +103,30 @@ test('đơn ứng tuyển: chưa chọn ban thì ô ban đọc được lỗi; m
   await expect(page.getByLabel('Mã số sinh viên')).toHaveAccessibleDescription(/MSSV này chưa đúng/)
 
   // Đang gửi mà lỡ bấm Lùi thì vẫn được hỏi, vì lần gửi có thể hỏng.
-  await page.route('**/api/public/recruitment-rounds/dot-thu/applications', () => {})
+  let answer = () => {}
+  const answered = new Promise<void>((resolve) => (answer = resolve))
+  await page.route('**/api/public/recruitment-rounds/dot-thu/applications', async (route) => {
+    await answered
+    await route.fulfill({ status: 201, json: { profileCode: 'THU12345', applicantEmail: 'thu@example.com', phoneNumber: '0900000000', resultsBy: null } })
+  })
   await page.getByLabel('Mã số sinh viên').fill('2401010998')
   await page.getByRole('button', { name: 'Tiếp tục' }).click()
   await page.getByRole('button', { name: 'Gửi đơn' }).click()
   await page.evaluate(() => history.back())
-  await page.getByRole('alertdialog', { name: 'Bạn chưa lưu phần này' }).getByRole('button', { name: 'Viết tiếp' }).click()
+  const dialog = page.getByRole('alertdialog', { name: 'Bạn chưa lưu phần này' })
+  await dialog.getByRole('button', { name: 'Viết tiếp' }).click()
   await expect(page).toHaveURL(/\/dot-thu\/apply$/)
+
+  // Vẫn chọn rời trang rồi đơn mới tới nơi: chỉ báo, không kéo ngược về.
+  await page.getByRole('link', { name: 'Về trang chủ' }).click()
+  await dialog.getByRole('button', { name: 'Bỏ đi' }).click()
+  await expect(page).toHaveURL(/:\d+\/$/)
+  answer()
+  await expect(page.getByText('Tụi mình đã nhận đơn của bạn rồi nhé.').first()).toBeVisible()
+  await expect(page).toHaveURL(/:\d+\/$/)
+  await page.getByRole('button', { name: 'Xem đơn' }).click()
+  await expect(page).toHaveURL(/\/dot-thu\/apply$/)
+  await expect(page.getByText('thu@example.com')).toBeVisible()
 })
 
 test('đợt vừa được gia hạn: quay lại trang nộp đơn thì thấy biểu mẫu, không kẹt ở màn đã đóng', async ({ page }) => {
