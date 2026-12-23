@@ -106,6 +106,7 @@ function NotStarted() {
 function Attended({ data, year, alumni }: { data: JourneyData; year: number; alumni: boolean }) {
   const items = data.items.filter((item) => item.year === year)
   const stats = yearStats(items)
+  const past = year < schoolYearOf(new Date())
   return (
     <div className="grid grid-cols-[minmax(0,1fr)] items-start gap-x-7 gap-y-6 lg:grid-cols-[minmax(0,1fr)_380px]">
       <div className="grid grid-cols-[minmax(0,1fr)] gap-3">
@@ -118,11 +119,11 @@ function Attended({ data, year, alumni }: { data: JourneyData; year: number; alu
       <aside className="grid grid-cols-[minmax(0,1fr)] gap-4">
         <ul className="grid grid-cols-3 gap-2">
           <Stat value={stats.present} label="buổi có mặt" tone="bg-apc-blue text-paper" />
-          <Stat value={stats.streak.current} label="tuần liền" tone="bg-apc-gold-pale" />
+          <Stat value={past ? stats.streak.longest : stats.streak.current} label="tuần liền" tone="bg-apc-gold-pale" />
           <Stat value={stats.rate === null ? 'Chưa có' : `${stats.rate}%`} label="tỷ lệ có mặt" tone="bg-soft" />
         </ul>
         <MonthChart items={items} year={year} />
-        <Milestones items={items} />
+        <Milestones items={items} past={past} />
       </aside>
       <AllTime data={data} />
     </div>
@@ -271,12 +272,12 @@ function MonthChart({ items, year }: { items: readonly JourneyItem[]; year: numb
 
 const BADGE = { done: 'bg-apc-blue text-paper', next: 'bg-apc-gold', later: 'bg-soft text-[#9FB0C6]' }
 
-function Milestones({ items }: { items: readonly JourneyItem[] }) {
+function Milestones({ items, past }: { items: readonly JourneyItem[]; past: boolean }) {
   return (
     <section>
       <h2 className="mb-1.5 font-display text-[21px] font-bold">Các cột mốc của bạn</h2>
       <ul className="grid gap-[18px]">
-        {milestones(items).map(({ label, note, state, need }) => (
+        {milestones(items, past).map(({ label, note, state, need }) => (
           <li key={label} className="flex items-center gap-[13px] leading-snug">
             <span aria-hidden className={`grid h-[38px] w-[38px] shrink-0 place-items-center rounded-full font-extrabold ${BADGE[state]}`}>
               {state === 'done' ? <Icon name="check" className="text-[21px]" /> : state === 'later' ? <Icon name="lock" className="text-[19px]" /> : need}

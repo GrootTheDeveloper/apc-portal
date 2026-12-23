@@ -57,7 +57,7 @@ export function MemberEditForm({ detail: { profile, organization }, departments,
   const changed = (Object.keys(values) as (keyof Values)[]).filter((name) => values[name].trim() !== initial[name])
   useUnsaved((changed.length > 0 || reason !== '') && !pending)
 
-  const search = useMemo(() => ({ method: 'POST' as const, body: { status: 'ACTIVE', sort: 'name', pageSize: 100 } }), [])
+  const search = useMemo(() => ({ method: 'POST' as const, body: { status: 'ACTIVE', sort: 'name', pageSize: 1000 } }), [])
   const members = useApi<Page<MemberListItem>>('/admin/members/search', search)
   // Người kèm đang có luôn nằm trong ô chọn, kể cả khi bạn ấy vừa tạm nghỉ.
   const mentors = [...(profile.mentor ? [profile.mentor] : []), ...(members.data?.items ?? []).filter(({ id }) => id !== profile.id && id !== profile.mentor?.id)]

@@ -93,7 +93,7 @@ export function OnboardingCard({ onboarding, next, upcoming, onChanged, classNam
         onClick={() => {
           const events = next ? [next, ...upcoming] : upcoming
           if (events.length === 0) return toast('Chưa có buổi nào sắp tới, bạn quay lại sau nhé')
-          downloadIcs(events)
+          if (!downloadIcs(events)) return
           toast('Đã tải lịch, bạn mở tệp vừa tải để thêm vào máy nhé')
           if (!done) void save({ step: 'calendar' })
         }}

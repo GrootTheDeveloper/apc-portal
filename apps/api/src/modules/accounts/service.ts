@@ -5,7 +5,7 @@ import { z } from 'zod'
 import { db } from '../../db/client.js'
 import { type AccountStatus, Prisma } from '../../db/generated/client.js'
 import { conflict, forbidden, notFound } from '../../lib/errors.js'
-import { pageArgs, pageQuery, toPage } from '../../lib/pagination.js'
+import { pageArgs, toPage, wholeListQuery } from '../../lib/pagination.js'
 import { idsWith } from '../../lib/searchText.js'
 import { hashPassword } from '../../lib/password.js'
 import { AUDIT_ACTIONS, audit, AuditCategory, type AuditRequestLike, AuditResult } from '../audit/service.js'
@@ -61,7 +61,7 @@ export const createAccountSchema = z.object({
 })
 export type CreateAccountInput = z.input<typeof createAccountSchema>
 
-export const listQuery = pageQuery.extend({
+export const listQuery = wholeListQuery.extend({
   /** tên hoặc tên đăng nhập. Không tìm theo email: từ khóa nằm trên URL nên bị ghi log (OPS-11), trang danh sách tự lọc email */
   q: z.string().trim().max(100).optional(),
   status: z.enum(['PENDING_ACTIVATION', 'ACTIVE', 'LOCKED', 'INACTIVE']).optional(),

@@ -345,6 +345,7 @@ test('xác minh 2 bước: bốn bước, dán mã 6 số, tải và chép mã d
   await leave.getByRole('button', { name: 'Ở lại lưu mã' }).click()
   await expect(page.getByText('K4Q9-ZT2M')).toBeVisible()
   await page.getByLabel('Mình đã lưu mã ở chỗ an toàn').check()
+  await page.route('**/api/auth/me', (route) => route.fulfill({ json: me }))
   await finish.click()
   await expect(page).toHaveURL(/\/portal\/feed$/)
 })

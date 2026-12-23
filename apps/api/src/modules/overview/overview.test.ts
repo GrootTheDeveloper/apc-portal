@@ -209,7 +209,9 @@ describe('GET /admin/today', () => {
     await db.user.update({ where: { id: users.neighbour.id }, data: { status: 'LOCKED' } })
     const body = await today('tech')
     expect(body).toMatchObject({ live: [], next: null, department: null })
-    expect(body.tasks.map((item: Task) => item.kind).sort()).toEqual(['DECISIONS', 'LOCKED'])
+    expect(body.tasks.map((item: Task) => item.kind).sort()).toEqual(['DECISIONS'])
+    // Mở khóa là việc của Ban Chủ nhiệm (docs/02 mục 8.2).
+    expect(await task('board', 'LOCKED')).toBeDefined()
     expect(await count('tech', 'DECISIONS')).toBe(before + 1)
     expect(await task('board', 'DECISIONS')).toBeUndefined()
     await db.user.update({ where: { id: users.neighbour.id }, data: { status: 'ACTIVE' } })

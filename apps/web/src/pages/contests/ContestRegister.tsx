@@ -7,6 +7,7 @@ import { buttonClass } from '../../components/buttonClass'
 import { ConsentBox } from '../../components/ConsentBox'
 import { Icon } from '../../components/Icon'
 import { useApi } from '../../hooks/useApi'
+import { useAuth } from '../../hooks/useAuth'
 import { useFormErrors } from '../../hooks/useFormErrors'
 import { useUnsaved } from '../../hooks/useUnsaved'
 import { api, ApiError } from '../../lib/api'
@@ -124,6 +125,7 @@ function Closed({ contest }: { contest: PublicContest }) {
 }
 
 function ContestForm({ event, onDone, onConflict }: Pick<Props, 'event' | 'onDone'> & { onConflict: () => void }) {
+  const { user } = useAuth()
   const errors = useFormErrors()
   const [values, setValues] = useState(EMPTY)
   const [allowPhoto, setAllowPhoto] = useState(false)
@@ -187,12 +189,15 @@ function ContestForm({ event, onDone, onConflict }: Pick<Props, 'event' | 'onDon
           <p className="mt-2 text-center text-[14.5px] text-muted">Ban tổ chức, cố vấn và người ra đề không dự thi.</p>
         </div>
       </form>
-      <p className="mt-3 text-balance text-center">
-        Bạn là thành viên APC?{' '}
-        <Link to={loginUrl(`/events/${event.slug}`)} className="font-extrabold text-apc-blue underline underline-offset-2">
-          Đăng nhập, không cần điền
-        </Link>
-      </p>
+      {/* Cựu thành viên đã đăng nhập vẫn điền như khách, mời đăng nhập nữa thì quay vòng về đây. */}
+      {!user?.alumni && (
+        <p className="mt-3 text-balance text-center">
+          Bạn là thành viên APC?{' '}
+          <Link to={loginUrl(`/events/${event.slug}`)} className="font-extrabold text-apc-blue underline underline-offset-2">
+            Đăng nhập, không cần điền
+          </Link>
+        </p>
+      )}
     </>
   )
 }

@@ -29,6 +29,9 @@ it('ba tuần liền: đang duy trì hay đã đứt thì nói khác nhau', () =
   const weeks = ['2026-11-04', '2026-11-11', '2026-11-18'].map((day) => item(`${day}T11:00:00Z`, 'PRESENT'))
   expect(milestones(weeks)[2]).toMatchObject({ state: 'done', note: 'Bạn đã đạt mốc này và đang duy trì 3 tuần liền' })
   expect(milestones([...weeks, item('2026-11-25T11:00:00Z', 'ABSENT')])[2]).toMatchObject({ state: 'done', note: 'Chuỗi dài nhất của bạn là 3 tuần' })
+  // Năm đã qua: không còn gì đang duy trì hay sắp đạt.
+  expect(milestones(weeks, true)[2]).toMatchObject({ state: 'done', note: 'Chuỗi dài nhất của bạn là 3 tuần' })
+  expect(milestones(weeks, true).map(({ state }) => state)).toEqual(['done', 'later', 'done', 'later', 'later'])
 })
 
 it('biểu đồ theo tháng giờ Việt Nam; tháng 7, 8 chỉ hiện khi có buổi', () => {

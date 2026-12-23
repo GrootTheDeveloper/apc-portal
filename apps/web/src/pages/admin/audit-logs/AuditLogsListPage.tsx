@@ -169,7 +169,7 @@ export function AuditLogsListPage() {
             empty={items.length === 0}
             filtered={filtered}
             emptyText={filtered ? 'Không thấy hoạt động nào khớp' : `Chưa có hoạt động nào trong ${rangeText}`}
-            emptyNote={filtered ? 'Bạn thử bỏ bớt điều kiện lọc hoặc chọn khoảng ngày rộng hơn nhé.' : undefined}
+            emptyNote={filtered ? `Bạn thử bỏ bớt điều kiện lọc hoặc chọn khoảng ngày rộng hơn nhé.${scope && !incidentMode ? ` Nhật ký ${scope} thì chỉ xem được theo mã sự cố.` : ''}` : undefined}
             emptyAction={filtered ? <Button type="button" variant="outline" onClick={clear}>Bỏ lọc</Button> : undefined}
             onRetry={logs.reload}
           >

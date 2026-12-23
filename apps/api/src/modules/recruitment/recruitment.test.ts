@@ -9,6 +9,7 @@ import { createSession, SESSION_COOKIE } from '../auth/session.js'
 import { closeExpiredRecruitmentRounds } from './service.js'
 import { EMAIL_TEMPLATES } from '../email/templates.js'
 import { formatCode, publicCode } from '../../lib/ids.js'
+import { SOURCE_IP_MAX } from '../../lib/rateLimit.js'
 import { LOOKUP_NOT_FOUND } from '../lookup/input.js'
 import { createMemoryStorage } from '../files/storage.js'
 import { passTwoFactor } from '../../../test/twoFactor.js'
@@ -1253,18 +1254,18 @@ describe('Recruitment Module (R2)', () => {
       expect(blockedRes.statusCode).toBe(429)
     })
 
-    it('Một IP spam nhiều email khác nhau trên tra cứu: lượt thứ 31 trong 15 phút nhận 429 theo địa chỉ nguồn (SEC-05)', async () => {
+    it('Một IP spam nhiều email khác nhau trên tra cứu: quá ngưỡng trong 15 phút nhận 429 theo địa chỉ nguồn (SEC-05)', async () => {
       const ip = nextIp()
       const statuses: number[] = []
-      for (let attempt = 0; attempt < 31; attempt++) {
+      for (let attempt = 0; attempt <= SOURCE_IP_MAX; attempt++) {
         const res = await postLookup(
           { email: `ip-flood-${attempt}-${tag}@test.local`, code: 'XXXXXXXXXXXX' },
           { ip },
         )
         statuses.push(res.statusCode)
       }
-      expect(statuses.slice(0, 30).every((status) => status === 404)).toBe(true)
-      expect(statuses[30]).toBe(429)
+      expect(statuses.slice(0, -1).every((status) => status === 404)).toBe(true)
+      expect(statuses.at(-1)).toBe(429)
     })
 
     it('Ngưỡng đọc từ cấu hình: LOOKUP_MAX_ATTEMPTS=2 thì sai lần thứ 3 nhận 429 trên tra cứu hồ sơ', async () => {

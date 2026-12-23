@@ -12,7 +12,8 @@ function set(next: Toast | null) {
   for (const listener of listeners) listener()
 }
 
-function show(text: string, action?: ToastAction) {
+/** Gọi ở chỗ không phải component; trong component thì dùng `useToast`. */
+export function showToast(text: string, action?: ToastAction) {
   count += 1
   set({ id: count, text, action })
 }
@@ -23,7 +24,7 @@ function show(text: string, action?: ToastAction) {
  *   toast('Đã cất bài viết', { label: 'Hoàn tác', onClick: restore })
  * Gọi sau khi hộp thoại đã đóng: hộp đang mở thì lời báo vẫn hiện nhưng nút phụ không bấm được.
  */
-export const useToast = () => show
+export const useToast = () => showToast
 
 /** Dành cho `<Toaster>`. */
 export const useCurrentToast = () =>

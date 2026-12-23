@@ -1,9 +1,16 @@
+import { useEffect, useRef } from 'react'
+
 import { Icon } from '../../../../components/Icon'
 
 export function OverlapNote({ messages }: { messages: string[] | null }) {
+  const box = useRef<HTMLDivElement>(null)
+  // Câu báo nằm cuối hộp, nút Lưu thì dính đáy: đưa câu báo vào tầm mắt trước khi bấm lưu lần nữa.
+  useEffect(() => {
+    box.current?.scrollIntoView({ block: 'center' })
+  }, [messages])
   if (!messages) return null
   return (
-    <div role="alert" className="flex items-start gap-3 rounded-xl bg-apc-red-pale px-3.5 py-3 font-bold text-apc-red-deep">
+    <div ref={box} role="alert" className="flex items-start gap-3 rounded-xl bg-apc-red-pale px-3.5 py-3 font-bold text-apc-red-deep">
       <Icon name="warning" className="text-[22px]" />
       <div>
         {messages.map((message) => (

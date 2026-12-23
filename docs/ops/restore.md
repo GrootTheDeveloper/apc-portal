@@ -73,6 +73,26 @@ Thực hiện FLOW-23, OPS-02 đến OPS-05, OPS-10, SEC-14. Mã nằm ở `ops/
 
 Diễn tập lại ít nhất mỗi học kỳ (OPS-05). Thêm một mục mới, không sửa mục cũ.
 
+### 23/12/2026 — **local** (Docker trên máy phát triển)
+
+Diễn tập lại vì database đã từ 24 lên 63 bảng. Vẫn **không** thay cho diễn tập trên VPS với R2.
+
+| Mục | Giá trị |
+| --- | --- |
+| Nguồn | Database mẫu `db:seed-demo`, 63 bảng, 1.780 dòng; bucket 74 tệp trên SeaweedFS |
+| Đích | Database và bucket trống |
+| Bản dùng | `apc-20261223T073320Z`, schema `20261223020000_thu_chi`, 5.992.056 byte |
+| Thời gian | Sao lưu 3,2 giây, khôi phục 3,7 giây |
+
+| Kiểm tra | Kết quả |
+| --- | --- |
+| Số dòng và MD5 nội dung của 63 bảng, nguồn so với đích | Giống hết |
+| Số chỉ mục, ràng buộc, kiểu liệt kê | Bằng nhau: 242, 231, 66 |
+| 74 tệp, so từng byte | Giống hết; 41 tệp database nhắc tới đều có |
+| API chạy trên bản khôi phục | `/health`, trang công khai, trang Hôm nay, sổ thu chi trả 200 |
+| Đăng nhập 2 lớp sau khôi phục | Được, với đúng `TOTP_ENCRYPTION_KEY` cũ |
+| Khôi phục vào đích đã có dữ liệu | Từ chối |
+
 ### 17/12/2026 — **local** (Docker trên máy phát triển)
 
 Bằng chứng này chỉ chứng minh script chạy đúng. Nó **không** thay cho diễn tập trên VPS với R2, vốn vẫn phải làm trước lần phát hành đầu tiên.

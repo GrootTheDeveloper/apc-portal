@@ -2,6 +2,7 @@ import { z } from 'zod'
 
 import { ApplicationStatus } from '../../db/generated/enums.js'
 import { cleanCode } from '../../lib/ids.js'
+import { wholeListQuery } from '../../lib/pagination.js'
 import { isZaloPhone, plainPhone, ZALO_RULE } from '../../lib/phone.js'
 import { DraftQuestionsSchema, InterviewQuestionsSchema, QuestionsSchema } from '../../lib/questions.js'
 import { lookupInput } from '../lookup/input.js'
@@ -148,8 +149,7 @@ export const ReplyApplicationSchema = lookupInput.extend({ reply: z.enum(['JOIN'
 export const AdminApplicationQuerySchema = z.object({
   status: z.enum(ApplicationStatus).optional(),
   departmentId: z.string().optional(),
-  page: z.coerce.number().int().min(1).default(1),
-  pageSize: z.coerce.number().int().min(1).max(200).default(20),
+  ...wholeListQuery.shape,
 })
 export type AdminApplicationQueryInput = z.infer<typeof AdminApplicationQuerySchema>
 

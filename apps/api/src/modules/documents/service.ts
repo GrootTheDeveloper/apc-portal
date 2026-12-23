@@ -4,7 +4,7 @@ import { z } from 'zod'
 import { db } from '../../db/client.js'
 import type { Document as DocumentRecord, Prisma, Role } from '../../db/generated/client.js'
 import { conflict, forbidden, notFound } from '../../lib/errors.js'
-import { pageArgs, pageQuery, toPage } from '../../lib/pagination.js'
+import { pageArgs, toPage, wholeListQuery } from '../../lib/pagination.js'
 import { AUDIT_ACTIONS, audit, AuditCategory, AuditResult } from '../audit/service.js'
 import { assertInScope, type AuthUser, canAccessDepartment, currentUser, departmentScope, hasRole } from '../auth/rbac.js'
 import { incidentIdSchema, reasonSchema } from '../accounts/service.js'
@@ -34,7 +34,7 @@ const fileActionSchema = z.object({
   updatedAt: z.iso.datetime(),
 })
 const stateActionSchema = z.object({ reason: optionalReason, updatedAt: z.iso.datetime() })
-const listQuerySchema = pageQuery.extend({ status: z.enum(['ACTIVE', 'ARCHIVED', 'ALL']).default('ALL') })
+const listQuerySchema = wholeListQuery.extend({ status: z.enum(['ACTIVE', 'ARCHIVED', 'ALL']).default('ALL') })
 const metadataSchema = z.object({ incidentId: incidentIdSchema, reason: reasonSchema })
 
 /** Tài liệu đã cất chỉ lấy lại được trong chừng này. */
@@ -410,7 +410,7 @@ export function portalAccessWhere(user: AuthUser): Prisma.DocumentWhereInput {
 }
 
 export async function listPortalDocuments(user: AuthUser, rawQuery: unknown) {
-  const query = pageQuery.parse(rawQuery)
+  const query = wholeListQuery.parse(rawQuery)
   await assertLibraryReader(user)
   const where = portalAccessWhere(user)
   const [items, total] = await db.$transaction([

@@ -1,5 +1,6 @@
 import type { FastifyInstance } from 'fastify'
 
+import { IMAGE_LIMIT, READ_LIMIT } from '../../lib/rateLimit.js'
 import type { FilesContext } from '../files/service.js'
 import {
   getPublicNewsBySlug,
@@ -9,9 +10,6 @@ import {
   projectMemberAvatar,
   searchPublicContent,
 } from './service.js'
-
-/** Trang công khai, mỗi IP; cả lớp có thể chung một mạng. */
-const READ_LIMIT = { config: { rateLimit: { max: 120, timeWindow: '1 minute' } } }
 
 export function contentRoutes(context: FilesContext) {
   return async function registerContentRoutes(app: FastifyInstance) {
@@ -59,7 +57,7 @@ export function contentRoutes(context: FilesContext) {
      * 404 khi dự án chưa công bố, thành viên không còn trong nhóm,
      * chưa đồng ý hiện tên và ảnh, hoặc chưa đặt ảnh đại diện.
      */
-    app.get('/public/projects/:slug/members/:userId/avatar', { config: { rateLimit: { max: 300, timeWindow: '1 minute' } } }, async (request, reply) => {
+    app.get('/public/projects/:slug/members/:userId/avatar', IMAGE_LIMIT, async (request, reply) => {
       const { slug, userId } = request.params as { slug: string; userId: string }
       return projectMemberAvatar(context, reply, slug, userId)
     })

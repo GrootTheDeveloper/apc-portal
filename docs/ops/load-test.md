@@ -16,8 +16,8 @@ Không nới giới hạn tần suất của API. Cả 20 VU ra từ một IP n�
 | --- | --- | --- |
 | Đăng nhập | 20 lượt/phút | 4 lượt cả lần chạy |
 | Tìm kiếm | 60 lượt/phút | khoảng 30 lượt/phút trở xuống |
-| Nộp đơn | 30 lượt/15 phút | khoảng 20 lượt/10 phút |
-| Đăng ký sự kiện | 30 lượt/15 phút | khoảng 20 lượt/10 phút |
+| Nộp đơn | 100 lượt/15 phút | khoảng 20 lượt/10 phút |
+| Đăng ký sự kiện | 150 lượt/15 phút | khoảng 20 lượt/10 phút |
 
 ## 2. Chuẩn bị và chạy
 

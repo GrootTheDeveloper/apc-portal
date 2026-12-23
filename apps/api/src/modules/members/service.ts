@@ -5,7 +5,7 @@ import type { MemberStatus, MemberStatusAction, OfficerPosition, Role } from '..
 import { db } from '../../db/client.js'
 import { schoolYearOf, schoolYearRange } from '../../lib/clubYear.js'
 import { conflict, forbidden, notFound } from '../../lib/errors.js'
-import { pageArgs, pageQuery, toPage } from '../../lib/pagination.js'
+import { pageArgs, toPage, wholeListQuery } from '../../lib/pagination.js'
 import { idsWith } from '../../lib/searchText.js'
 import { AUDIT_ACTIONS, audit, AuditCategory, AuditResult, type AuditRequestLike } from '../audit/service.js'
 import { activeRoleWhere } from '../accounts/privileged.js'
@@ -28,7 +28,7 @@ const memberFilterSchema = z.object({
   followUp: z.boolean().optional(),
 })
 
-const searchMembersSchema = pageQuery.extend({
+const searchMembersSchema = wholeListQuery.extend({
   ...memberFilterSchema.shape,
   /** năm học để tính số buổi có mặt, 2026 là 2026-2027 */
   year: z.number().int().min(2000).max(2100).optional(),
