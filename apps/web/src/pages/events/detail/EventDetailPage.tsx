@@ -37,7 +37,7 @@ export function EventDetailPage() {
   const others = (upcoming.data?.items ?? []).filter((item) => item.slug !== event.slug && item.status === 'PUBLISHED' && !item.isPostponed).slice(0, 3)
   return (
     <>
-      <main key={event.id}>
+      <main key={event.id} className="max-sm:-mt-[72px]">
         <Seo title={event.title} description={(event.summary ?? event.description.split('\n\n')[0]!).slice(0, 160)} path={`/events/${event.slug}`} />
         <EventView
           event={event}

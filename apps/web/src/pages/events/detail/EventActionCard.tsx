@@ -313,10 +313,12 @@ function Seated({ event, registration, now, onChanged }: { event: EventDetail; r
         title="Bạn có chỗ rồi"
         action={
           <>
-            <Link to={`/portal/events/${event.id}`} className={buttonClass('blue', 'w-full')}>
-              <Icon name="confirmation_number" />
-              Xem lại vé
-            </Link>
+            <StickyAction>
+              <Link to={`/portal/events/${event.id}`} className={buttonClass('blue', 'w-full')}>
+                <Icon name="confirmation_number" />
+                Xem lại vé
+              </Link>
+            </StickyAction>
             {cancellable && (
               <Button type="button" variant="text" className="mt-2 w-full" onClick={() => setAsking(true)}>
                 Hủy giữ chỗ
@@ -383,10 +385,12 @@ function MembersOnly({ slug }: { slug: string }) {
       iconClass={BLUE_ICON}
       title="Buổi dành riêng cho APC"
       action={
-        <Link to={loginUrl(`/events/${slug}`)} className={buttonClass('blue', 'w-full')}>
-          <Icon name="login" />
-          Đăng nhập để giữ chỗ
-        </Link>
+        <StickyAction>
+          <Link to={loginUrl(`/events/${slug}`)} className={buttonClass('blue', 'w-full')}>
+            <Icon name="login" />
+            Đăng nhập để giữ chỗ
+          </Link>
+        </StickyAction>
       }
     >
       Nếu là thành viên, bạn đăng nhập để giữ chỗ. Nếu chưa vào CLB, bạn có thể{' '}
