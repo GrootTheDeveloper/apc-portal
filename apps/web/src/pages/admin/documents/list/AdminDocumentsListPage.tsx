@@ -5,12 +5,14 @@ import { AsyncState } from '../../../../components/AsyncState'
 import { Button } from '../../../../components/Button'
 import { buttonClass, pillClass } from '../../../../components/buttonClass'
 import { FilterSelect } from '../../../../components/FilterSelect'
+import { FilterSheet } from '../../../../components/FilterSheet'
 import { Icon } from '../../../../components/Icon'
 import { ListHead } from '../../../../components/ListHead'
 import { SearchField } from '../../../../components/SearchField'
 import { Seo } from '../../../../components/Seo'
 import { ShortList } from '../../../../components/ShortList'
 import { useApi } from '../../../../hooks/useApi'
+import { usePortalMobile } from '../../../../hooks/usePortalMobile'
 import { useToast } from '../../../../hooks/useToast'
 import { api, ApiError, type Page } from '../../../../lib/api'
 import { schoolYearOf, schoolYearOptions, yearLabel } from '../../../../lib/clubYear'
@@ -62,6 +64,36 @@ export function AdminDocumentsListPage() {
   const filtered = !!(q || year || audience || category)
   const years = schoolYearOptions(Number(year) || schoolYearOf(new Date()))
 
+  /** Trưởng ban chỉ có ô năm để chọn nên không cần tấm Lọc. */
+  const folded = usePortalMobile() && board
+  const yearSelect = (
+    <FilterSelect label="Năm học" icon="calendar_month" value={year} onChange={(value) => update({ year: value })}>
+      <option value="">Mọi năm</option>
+      {years.map((option) => (
+        <option key={option} value={option}>
+          Năm học {yearLabel(option)}
+        </option>
+      ))}
+    </FilterSelect>
+  )
+  const audienceSelect = (
+    <FilterSelect label="Quyền xem" value={audience} onChange={(value) => update({ xem: value })}>
+      <option value="">Quyền xem: tất cả</option>
+      <option value="club">Cả CLB</option>
+      {departments.map((department) => (
+        <option key={department.id} value={department.id}>
+          {departmentLabel(department.name)}
+        </option>
+      ))}
+      <option value="board">Chỉ Ban Chủ nhiệm</option>
+    </FilterSelect>
+  )
+  const archivedPill = (
+    <button type="button" className={pillClass(false)} onClick={() => update({ view: 'cat' })}>
+      Đã cất {archived.data?.total}
+    </button>
+  )
+
   return (
     <main>
       <Seo title="Tài liệu" description="Thư viện tài liệu nội bộ APC." path="/admin/documents" robots="noindex, nofollow" />
@@ -80,36 +112,21 @@ export function AdminDocumentsListPage() {
           ) : (
             <div className="flex flex-wrap items-center gap-2 max-sm:contents">
               <SearchField label="Tên tài liệu" value={q} onSearch={(value) => update({ q: value }, true)} />
-              {board && (
-                <FilterSelect label="Quyền xem" value={audience} onChange={(value) => update({ xem: value })}>
-                  <option value="">Quyền xem: tất cả</option>
-                  <option value="club">Cả CLB</option>
-                  {departments.map((department) => (
-                    <option key={department.id} value={department.id}>
-                      {departmentLabel(department.name)}
-                    </option>
-                  ))}
-                  <option value="board">Chỉ Ban Chủ nhiệm</option>
-                </FilterSelect>
+              {folded ? (
+                <FilterSheet count={[year, audience].filter(Boolean).length} onClear={() => update({ year: '', xem: '' })}>
+                  {yearSelect}
+                  {audienceSelect}
+                </FilterSheet>
+              ) : (
+                <>
+                  {board && audienceSelect}
+                  {archivedPill}
+                </>
               )}
-              <button type="button" className={pillClass(false)} onClick={() => update({ view: 'cat' })}>
-                Đã cất {archived.data?.total}
-              </button>
             </div>
           )
         }
-        extra={
-          !archivedView && (
-            <FilterSelect label="Năm học" icon="calendar_month" value={year} onChange={(value) => update({ year: value })}>
-              <option value="">Mọi năm</option>
-              {years.map((option) => (
-                <option key={option} value={option}>
-                  Năm học {yearLabel(option)}
-                </option>
-              ))}
-            </FilterSelect>
-          )
-        }
+        extra={!archivedView && !folded && yearSelect}
         action={
           <Link to="/admin/documents/upload" className={buttonClass()}>
             <Icon name="upload" className="text-[20px]" />
@@ -127,6 +144,7 @@ export function AdminDocumentsListPage() {
                 {name}
               </button>
             ))}
+            {folded && archivedPill}
           </div>
         )}
       </ListHead>

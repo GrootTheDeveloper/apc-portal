@@ -167,8 +167,56 @@ function MemberList() {
             </Link>
           )
         }
+        search={<SearchField label="Tên hoặc MSSV" placeholder="Tên, MSSV" value={q} onSearch={(value) => update({}, { search: value, replace: true })} />}
+        filters={{
+          count: [year !== schoolYearOf(new Date()), departmentId, role, status, asked].filter(Boolean).length,
+          onClear: () => update({ year: '', departmentId: '', role: '', status: '', asked: '' }),
+          fields: (
+            <>
+              {/* Trưởng ban chỉ thấy ban mình nên không có gì để chọn. */}
+              {isBoard && (
+                <FilterSelect label="Ban" value={departmentId} onChange={(value) => update({ departmentId: value })}>
+                  <option value="">Mọi ban</option>
+                  {departments.data?.map((department) => (
+                    <option key={department.id} value={department.id}>
+                      {department.name}
+                    </option>
+                  ))}
+                </FilterSelect>
+              )}
+              {followUp ? (
+                <FilterSelect label="Tình trạng" value={asked} onChange={(value) => update({ asked: value })}>
+                  <option value="">Mọi tình trạng</option>
+                  {STATES.map(({ key, label }) => (
+                    <option key={key} value={key}>
+                      {label}
+                    </option>
+                  ))}
+                </FilterSelect>
+              ) : (
+                <>
+                  <FilterSelect label="Vai trò" value={role} onChange={(value) => update({ role: value })}>
+                    <option value="">Mọi vai trò</option>
+                    {(['DEPARTMENT_MANAGER', 'BOARD', 'TECH_ADMIN'] as const).map((value) => (
+                      <option key={value} value={value}>
+                        {ROLE_NAME[value]}
+                      </option>
+                    ))}
+                  </FilterSelect>
+                  <FilterSelect label="Tình trạng" value={status} onChange={(value) => update({ status: value })}>
+                    <option value="">Mọi tình trạng</option>
+                    {STATUSES.map((value) => (
+                      <option key={value} value={value}>
+                        {MEMBER_STATUS_LABEL[value]}
+                      </option>
+                    ))}
+                  </FilterSelect>
+                </>
+              )}
+            </>
+          ),
+        }}
       >
-        <SearchField label="Tên hoặc MSSV" placeholder="Tên, MSSV" value={q} onSearch={(value) => update({}, { search: value, replace: true })} />
         <div role="group" aria-label="Lọc nhanh" className="flex flex-wrap gap-2">
           <button type="button" className={pillClass(!followUp)} aria-pressed={!followUp} onClick={() => update({ view: '', asked: '' })}>
             Mọi người {counts.data?.inside}
@@ -178,46 +226,6 @@ function MemberList() {
             Cần hỏi thăm {counts.data?.followUp}
           </button>
         </div>
-        {/* Trưởng ban chỉ thấy ban mình nên không có gì để chọn. */}
-        {isBoard && (
-          <FilterSelect label="Ban" value={departmentId} onChange={(value) => update({ departmentId: value })}>
-            <option value="">Mọi ban</option>
-            {departments.data?.map((department) => (
-              <option key={department.id} value={department.id}>
-                {department.name}
-              </option>
-            ))}
-          </FilterSelect>
-        )}
-        {followUp ? (
-          <FilterSelect label="Tình trạng" value={asked} onChange={(value) => update({ asked: value })}>
-            <option value="">Mọi tình trạng</option>
-            {STATES.map(({ key, label }) => (
-              <option key={key} value={key}>
-                {label}
-              </option>
-            ))}
-          </FilterSelect>
-        ) : (
-          <>
-            <FilterSelect label="Vai trò" value={role} onChange={(value) => update({ role: value })}>
-              <option value="">Mọi vai trò</option>
-              {(['DEPARTMENT_MANAGER', 'BOARD', 'TECH_ADMIN'] as const).map((value) => (
-                <option key={value} value={value}>
-                  {ROLE_NAME[value]}
-                </option>
-              ))}
-            </FilterSelect>
-            <FilterSelect label="Tình trạng" value={status} onChange={(value) => update({ status: value })}>
-              <option value="">Mọi tình trạng</option>
-              {STATUSES.map((value) => (
-                <option key={value} value={value}>
-                  {MEMBER_STATUS_LABEL[value]}
-                </option>
-              ))}
-            </FilterSelect>
-          </>
-        )}
       </ListHead>
       {exporting && (
         <p role="status" className="admin-note">

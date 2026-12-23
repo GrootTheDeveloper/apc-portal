@@ -80,3 +80,40 @@ test('hồ sơ thành viên: tab trên hàng đầu, nút Thao tác mở modal n
   await modal.getByRole('button', { name: 'Đóng' }).first().click()
   await expect(page).toHaveURL(/\?tab=logs$/)
 })
+
+test('điện thoại: các ô chọn nằm trong tấm Lọc, chọn là lọc ngay, bấm Lùi chỉ đóng tấm', async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 })
+  await loginAsAdmin(page, 'board')
+  await page.goto('/admin/members')
+  const people = page.locator('.admin-table')
+  await expect(people.locator('tbody tr').first()).toBeInViewport()
+  expect((await people.locator('tbody tr').first().boundingBox())!.y).toBeLessThan(330)
+  await page.getByLabel('Tên hoặc MSSV').fill('member.')
+  await expect(people.getByRole('link', { name: 'User member.b', exact: true })).toBeVisible()
+
+  const open = page.getByRole('button', { name: /^Lọc/ })
+  await expect(open).toHaveAccessibleName('Lọc')
+  await open.click()
+  const sheet = page.getByRole('dialog', { name: 'Lọc danh sách' })
+  await sheet.getByRole('combobox', { name: 'Ban', exact: true }).selectOption({ label: 'Ban A' })
+  await expect(page).toHaveURL(/departmentId=/)
+  await expect(people.getByRole('link', { name: 'User member.b', exact: true })).toHaveCount(0)
+  // Thứ tự: năm sau, năm nay, năm trước.
+  await sheet.getByLabel('Năm học').selectOption({ index: 2 })
+  await expect(page).toHaveURL(/year=/)
+
+  await page.goBack()
+  await expect(sheet).toHaveCount(0)
+  await expect(page).toHaveURL(/departmentId=.*year=/)
+  await expect(open).toHaveAccessibleName(/đang bật 2/)
+  await expect(open).toBeFocused()
+  // Đổi năm học không làm mất từ khóa đang tìm.
+  await expect(page.getByLabel('Tên hoặc MSSV')).toHaveValue('member.')
+
+  await open.click()
+  await sheet.getByRole('button', { name: 'Xóa lọc' }).click()
+  await expect(sheet).toHaveCount(0)
+  await expect(page).toHaveURL(/\/admin\/members$/)
+  await expect(open).toHaveAccessibleName('Lọc')
+  await expect(people.getByRole('link', { name: 'User member.b', exact: true })).toBeVisible()
+})

@@ -422,6 +422,11 @@ html:not(.icons-ready) .material-symbols-outlined { color: transparent; }
   .search-field { flex: 1 1 100%; }
   .list-head .select-pale { flex: 1 1 0; min-width: 120px; }
   .list-head .select-pale > select { flex: 1; }
+  /* nút Lọc chung hàng với ô tìm; viên lọc luôn một hàng, vuốt ngang */
+  .search-field:has(+ .filter-button) { flex-basis: 0; min-width: 0; }
+  .filter-button { display: inline-flex; flex-shrink: 0; align-items: center; gap: 6px; min-height: 44px; padding: 0 12px; border-radius: 9px; font-weight: 800; }
+  .list-head [role="group"]:has(> .pill) { flex-wrap: nowrap; max-width: calc(100% + 12px); margin: -6px; padding: 6px; overflow-x: auto; scrollbar-width: none; }
+  .list-head [role="group"] > .pill { flex-shrink: 0; white-space: nowrap; }
   .sticky-action { position: fixed; inset-inline: 0; bottom: var(--tabbar, 0px); z-index: 25; padding: 10px 16px calc(10px + max(0px, env(safe-area-inset-bottom) - var(--tabbar, 0px))); border-top: 1px solid #d5dde8; background: var(--paper); }
   .sticky-action > * { flex: 1; }
   body:has(.sticky-action) .admin-area { padding-bottom: 76px; }

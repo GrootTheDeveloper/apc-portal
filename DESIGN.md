@@ -263,6 +263,7 @@ Xem thử mọi khối ở `/admin/ui` khi chạy bản phát triển. Mỗi kh�
 
 **`ListHead`**: hai hàng đầu của trang danh sách. Không có tab cấp hai thì đặt viên lọc vào `tabs`.
 `<ListHead tabs={<SubTabs …/>} extra={<YearSelect />} action={<Link className={buttonClass()} to="…">Thêm</Link>} more={<ActionMenu compact … />}>ô tìm, ô chọn</ListHead>`
+Trang có từ hai ô chọn (tính cả ô năm) thì đưa ô tìm vào `search`, ô chọn vào `filters={{ fields, count, onClear }}`: điện thoại gom chúng vào tấm sau nút Lọc (`FilterSheet`), từ 640px vẫn bày ra như thường.
 
 **`SubTabs`**: tab cấp hai gạch chân, mỗi tab một link; tab mặc định là link không có tham số.
 `<SubTabs label="Tuyển" tabs={[{ to: '/admin/recruitment', label: 'Xét đơn', count: 12 }, { to: '/admin/recruitment?tab=results', label: 'Báo kết quả' }]} />`

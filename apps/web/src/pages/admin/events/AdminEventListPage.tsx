@@ -13,7 +13,7 @@ import { YearSelect } from '../../../components/YearSelect'
 import { useApi } from '../../../hooks/useApi'
 import { useAuth } from '../../../hooks/useAuth'
 import { useSchoolYear } from '../../../hooks/useSchoolYear'
-import { yearLabel } from '../../../lib/clubYear'
+import { schoolYearOf, yearLabel } from '../../../lib/clubYear'
 import { eventIcon } from '../../../lib/eventVisual'
 import { formatDayMonth } from '../../../lib/format'
 import { ADMIN_MENU, hasPage } from '../../../lib/menu'
@@ -71,7 +71,8 @@ export function AdminEventListPage() {
   const published = (location.state as { published?: AdminEvent } | null)?.published
 
   // Sắp tới và Nháp là việc còn phải lo nên gồm mọi năm học, trừ khi chọn hẳn một năm; API tính số trên các viên theo cùng luật.
-  const everyYear = (view === 'upcoming' || view === 'draft') && !searchParams.has('year')
+  const anyYear = view === 'upcoming' || view === 'draft'
+  const everyYear = anyYear && !searchParams.has('year')
 
   const query = new URLSearchParams({ view, page: String(page), pageSize: String(PAGE_SIZE) })
   if (searchParams.has('year')) query.set('year', String(year))
@@ -112,22 +113,27 @@ export function AdminEventListPage() {
             ))}
           </div>
         }
-        extra={<YearSelect anyYear={view === 'upcoming' || view === 'draft'} />}
+        extra={<YearSelect anyYear={anyYear} />}
         action={
           <Link to="/admin/events/new" className={buttonClass()}>
             <Icon name="add" className="text-[20px]" />
             Tạo sự kiện
           </Link>
         }
-      >
-        <SearchField label="Tìm tên buổi" value={q} onSearch={(value) => update({ q: value }, true)} />
-        <FilterSelect label="Loại sự kiện" value={type} onChange={(value) => update({ type: value })}>
-          <option value="">Loại: tất cả</option>
-          {EVENT_TYPES.map((option) => (
-            <option key={option}>{option}</option>
-          ))}
-        </FilterSelect>
-      </ListHead>
+        search={<SearchField label="Tìm tên buổi" value={q} onSearch={(value) => update({ q: value }, true)} />}
+        filters={{
+          count: [anyYear ? searchParams.has('year') : year !== schoolYearOf(new Date()), type].filter(Boolean).length,
+          onClear: () => update({ year: '', type: '' }),
+          fields: (
+            <FilterSelect label="Loại sự kiện" value={type} onChange={(value) => update({ type: value })}>
+              <option value="">Loại: tất cả</option>
+              {EVENT_TYPES.map((option) => (
+                <option key={option}>{option}</option>
+              ))}
+            </FilterSelect>
+          ),
+        }}
+      />
 
       <AsyncState
         loading={loading}

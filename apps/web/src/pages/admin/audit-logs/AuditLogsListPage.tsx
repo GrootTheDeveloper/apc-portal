@@ -5,6 +5,7 @@ import { AsyncState } from '../../../components/AsyncState'
 import { Button } from '../../../components/Button'
 import { pillClass } from '../../../components/buttonClass'
 import { FilterSelect } from '../../../components/FilterSelect'
+import { FilterSheet } from '../../../components/FilterSheet'
 import { inputClass, labelClass } from '../../../components/formClass'
 import { Icon } from '../../../components/Icon'
 import { type IncidentAccess, IncidentGate } from '../../../components/IncidentGate'
@@ -13,6 +14,7 @@ import { SearchField } from '../../../components/SearchField'
 import { Seo } from '../../../components/Seo'
 import { useApi } from '../../../hooks/useApi'
 import { useAuth } from '../../../hooks/useAuth'
+import { usePortalMobile } from '../../../hooks/usePortalMobile'
 import { fieldErrors } from '../../../lib/formErrors'
 import { formatTime } from '../../../lib/format'
 import { actorLabel, AREA_BADGE, AREA_FILTERS, type AuditLogItem, type AuditLogPage, byDay, incidentScope, rangeKey, RANGES, validDay, vnDay, vnDayRange } from './types'
@@ -30,6 +32,7 @@ export function AuditLogsListPage() {
   const [params, setParams] = useSearchParams()
   const [access, setAccess] = useState<IncidentAccess | null>(null)
   const [q, setQ] = useState('')
+  const phone = usePortalMobile()
   const scope = incidentScope(user)
   const incidentMode = scope !== null && params.get('incident') === '1'
   const from = validDay(params.get('from')) ?? vnDay(1 - DEFAULT_DAYS)
@@ -104,6 +107,36 @@ export function AuditLogsListPage() {
     update({ incident: incident ? '1' : '' })
   }
 
+  const selects = (
+    <>
+      <FilterSelect label="Người làm" value={actor} onChange={(value) => update({ actor: value })}>
+        <option value="">Mọi người</option>
+        <option value={AUTOMATIC}>Hệ thống tự chạy</option>
+        {actors.map((item) => (
+          <option key={item.id} value={item.id}>{item.fullName}</option>
+        ))}
+      </FilterSelect>
+      <FilterSelect label="Khoảng ngày" icon="calendar_month" value={range} onChange={chooseRange}>
+        {RANGES.map((item) => (
+          <option key={item.key} value={item.key}>{item.label}</option>
+        ))}
+        <option value="custom">Chọn ngày</option>
+      </FilterSelect>
+    </>
+  )
+  const dates = range === 'custom' && (
+    <div className="list-head-row">
+      <label className={labelClass}>
+        Từ ngày
+        <input type="date" className={inputClass} value={from} max={to} onChange={(event) => event.target.value && update({ from: event.target.value })} />
+      </label>
+      <label className={labelClass}>
+        Đến ngày
+        <input type="date" className={inputClass} value={to} min={from} onChange={(event) => event.target.value && update({ to: event.target.value })} />
+      </label>
+    </div>
+  )
+
   return (
     <main>
       <Seo title="Nhật ký thao tác" description="Ai đã làm gì và vào lúc nào trên APC Portal." path="/admin/audit-logs" robots="noindex, nofollow" />
@@ -127,32 +160,22 @@ export function AuditLogsListPage() {
           <div className="list-head">
             <div className="list-head-row">
               <SearchField label="Tên người hoặc công việc" value={q} onSearch={setQ} />
-              <FilterSelect label="Người làm" value={actor} onChange={(value) => update({ actor: value })}>
-                <option value="">Mọi người</option>
-                <option value={AUTOMATIC}>Hệ thống tự chạy</option>
-                {actors.map((item) => (
-                  <option key={item.id} value={item.id}>{item.fullName}</option>
-                ))}
-              </FilterSelect>
-              <FilterSelect label="Khoảng ngày" icon="calendar_month" value={range} onChange={chooseRange}>
-                {RANGES.map((item) => (
-                  <option key={item.key} value={item.key}>{item.label}</option>
-                ))}
-                <option value="custom">Chọn ngày</option>
-              </FilterSelect>
+              {phone ? (
+                <FilterSheet
+                  count={[actor, range !== '7'].filter(Boolean).length}
+                  onClear={() => {
+                    setCustom(false)
+                    update({ actor: '', from: '', to: '' })
+                  }}
+                >
+                  {selects}
+                  {dates}
+                </FilterSheet>
+              ) : (
+                selects
+              )}
             </div>
-            {range === 'custom' && (
-              <div className="list-head-row">
-                <label className={labelClass}>
-                  Từ ngày
-                  <input type="date" className={inputClass} value={from} max={to} onChange={(event) => event.target.value && update({ from: event.target.value })} />
-                </label>
-                <label className={labelClass}>
-                  Đến ngày
-                  <input type="date" className={inputClass} value={to} min={from} onChange={(event) => event.target.value && update({ to: event.target.value })} />
-                </label>
-              </div>
-            )}
+            {!phone && dates}
             <div className="list-head-row" role="group" aria-label="Lọc theo mảng">
               {AREA_FILTERS.map((item) => (
                 <button key={item.key} type="button" aria-pressed={item.key === area} className={pillClass(item.key === area)} onClick={() => update({ area: item.key })}>
