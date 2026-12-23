@@ -50,8 +50,8 @@ export function NewsArticle({ item, back, children }: { item: Article; back?: { 
             fileId={item.thumbnailUrl}
             slug={item.slug}
             eager={!!item.thumbnailUrl}
-            sizes="(min-width: 1520px) 1456px, 100vw"
-            className={`mx-auto h-full max-w-[1456px] max-sm:absolute max-sm:inset-0 max-sm:!rounded-none ${item.thumbnailUrl ? '' : '!items-end pb-6 [&>img]:h-[clamp(136px,38vw,224px)]'}`}
+            sizes="(min-width: 1584px) 1520px, 100vw"
+            className={`mx-auto h-full max-w-container-max max-sm:absolute max-sm:inset-0 max-sm:!rounded-none ${item.thumbnailUrl ? (back ? 'below-nav' : '') : '!items-end pb-6 [&>img]:h-[clamp(136px,38vw,224px)]'}`}
           />
         </div>
       </div>
@@ -78,9 +78,9 @@ export function NewsArticle({ item, back, children }: { item: Article; back?: { 
       </header>
 
       <div className="relative bg-paper px-4 pt-4 max-sm:z-10 sm:pt-6 md:px-8 md:pt-11">
-        <div className={`mx-auto max-w-container-max lg:grid lg:justify-center xl:grid-cols-[minmax(280px,1fr)_minmax(0,72ch)_minmax(280px,1fr)] xl:gap-x-8 ${withToc ? 'lg:grid-cols-[250px_minmax(0,820px)] lg:gap-x-[72px]' : 'lg:grid-cols-[minmax(0,780px)]'}`}>
+        <div className={`mx-auto max-w-container-max lg:grid lg:justify-center ${withToc ? 'lg:grid-cols-[250px_minmax(0,820px)] lg:gap-x-[72px] xl:grid-cols-[minmax(280px,1fr)_minmax(0,72ch)_minmax(280px,1fr)] xl:gap-x-8' : 'lg:grid-cols-[minmax(0,780px)] xl:grid-cols-[minmax(0,780px)_minmax(280px,380px)] xl:justify-between xl:gap-x-12'}`}>
           {withToc && <PostToc key={item.slug} content={item.content} className="mb-4 min-w-0 self-start lg:sticky lg:top-[104px] lg:row-span-2 lg:max-h-[calc(100vh-128px)] lg:overflow-y-auto lg:p-2 xl:row-span-1" />}
-          <div className="min-w-0 xl:col-start-2 max-sm:[&_.post-content]:leading-[1.6] max-sm:[&_.post-content>*+*]:mt-3 max-sm:[&_.post-content>h2:not(:first-child)]:mt-6">
+          <div className="min-w-0 max-sm:[&_.post-content]:leading-[1.6] max-sm:[&_.post-content>*+*]:mt-3 max-sm:[&_.post-content>h2:not(:first-child)]:mt-6">
             <p className="mb-4 font-display text-[19px] font-semibold leading-[1.4] [overflow-wrap:anywhere] sm:mb-8 md:mb-11 md:text-[26px]">{item.summary}</p>
             <PostContent content={item.content} />
             {item.event && (
@@ -101,7 +101,7 @@ export function NewsArticle({ item, back, children }: { item: Article; back?: { 
               </Link>
             )}
           </div>
-          <aside className="min-w-0 self-start max-xl:contents xl:sticky xl:top-[104px] xl:col-start-3 xl:max-h-[calc(100vh-128px)] xl:overflow-y-auto xl:p-2">
+          <aside className="min-w-0 self-start max-xl:contents xl:sticky xl:top-[104px] xl:max-h-[calc(100vh-128px)] xl:overflow-y-auto xl:p-2">
             <div className="hidden rounded-[20px] bg-soft p-3 xl:block">{byline}</div>
             {children}
           </aside>

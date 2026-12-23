@@ -79,6 +79,11 @@ html:has(:focus-visible) { scroll-padding: 92px 0 16px; }
 .site-nav { transition: translate 260ms var(--ease-out), box-shadow 200ms ease; }
 .site-nav.nav-scrolled { box-shadow: 0 1px 0 rgb(8 31 61 / 0.08); }
 .site-nav.nav-up:not(:focus-within) { translate: 0 calc(-100% - 2px); }
+/* Điện thoại: ảnh bìa bắt đầu ngay dưới thanh đầu trang để không khuất mặt người trong ảnh, và trượt lên theo khi thanh ẩn. */
+@media (max-width: 639px) {
+  .below-nav { height: calc(100% - 72px); translate: 0 72px; transition: translate 260ms var(--ease-out); }
+  .site-body:has(.nav-up:not(:focus-within)) .below-nav { translate: 0 0; }
+}
 /* trang không tìm thấy tự bỏ dải nhắc nộp đơn, kể cả khi địa chỉ thuộc khu có dải */
 .site-body:has(.no-banner) :is(.round-banner, .join-band) { display: none; }
 /* màn làm một việc cho xong (nộp đơn, ghi tên chờ nhắc) tự bỏ chân trang, menu */
