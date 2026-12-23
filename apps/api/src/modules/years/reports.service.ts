@@ -237,6 +237,7 @@ const reportSchema = z.strictObject({
 const defined = <T extends object>(input: T) => Object.fromEntries(Object.entries(input).filter(([, value]) => value !== undefined))
 export const sameVersion = (row: { updatedAt: Date } | null, sent: string | null) => (row ? sent !== null && row.updatedAt.getTime() === new Date(sent).getTime() : sent === null)
 const STALE = 'Có người vừa sửa phần này. Bạn tải lại trang để xem bản mới nhé.'
+const WRITTEN = ['fanpageFollowers', 'fanpagePosts', 'topPost', 'strengths', 'weaknesses', 'proposals', 'retentionText', 'submittedDocumentId'] as const
 
 /** Phần tự nhập của báo cáo. Trang tự lưu sau mỗi lần ngừng gõ nên không ghi nhật ký, trừ lúc đính tệp đã nộp. */
 export async function updateReport(request: FastifyRequest) {
@@ -247,8 +248,10 @@ export async function updateReport(request: FastifyRequest) {
     await lockYear(tx, year)
     assertTermOpen(term, await tx.clubYear.findUniqueOrThrow({ where: { startYear: year }, select: semesterSelect }))
     const key = { year_term: { year, term } }
-    const found = await tx.semesterReport.findUnique({ where: key, select: { updatedAt: true } })
-    if (!sameVersion(found, updatedAt)) throw conflict(STALE)
+    const found = await tx.semesterReport.findUnique({ where: key })
+    // Chốt đánh giá hay chép báo cáo cũng tạo dòng này: chưa ai viết chữ nào thì trang đang mở trống không phải bản cũ.
+    const blank = updatedAt === null && !!found && WRITTEN.every((field) => found[field] === null)
+    if (!blank && !sameVersion(found, updatedAt)) throw conflict(STALE)
     const { submittedDocumentId } = input
     if (submittedDocumentId && !(await tx.document.count({ where: { id: submittedDocumentId, status: 'ACTIVE' } }))) {
       throw new z.ZodError([{ code: 'custom', path: ['submittedDocumentId'], message: 'Tài liệu này không còn dùng được, bạn chọn tệp khác nhé.', input: undefined }])

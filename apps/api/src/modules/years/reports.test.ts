@@ -331,6 +331,14 @@ describe('đánh giá học kỳ', () => {
     expect(changes).toEqual(expect.arrayContaining([expect.objectContaining({ change: 'finalizeReviews', term: 1 }), { change: 'reviewAfterFinalize', term: 1, userId: users.member.id }]))
   })
 
+  it('chốt đánh giá lúc báo cáo còn trống: người đang mở Sơ kết vẫn lưu được phần đang gõ', async () => {
+    expect((await call('board', 'GET', report(2))).json().report.updatedAt).toBeNull()
+    expect((await call('board', 'POST', `${reviews(2)}/finalize`)).statusCode).toBe(200)
+    expect((await call('board', 'PATCH', report(2), { strengths: 'Đang gõ dở', updatedAt: null })).statusCode).toBe(200)
+    // Đã có người viết thì bản trống là bản cũ.
+    expect((await call('board', 'PATCH', report(2), { strengths: 'Ghi đè', updatedAt: null })).statusCode).toBe(409)
+  })
+
   it('năm đang chạy lấy thành viên hiện tại; bạn tạm nghỉ thì để kỳ sau', async () => {
     const { year, term, items } = (await call('manager', 'GET', reviews('current', 'current'))).json() as { year: number; term: number; items: Item[] }
     expect(items.find((item) => item.id === users.paused.id)).toMatchObject({ paused: true })
