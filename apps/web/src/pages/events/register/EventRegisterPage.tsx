@@ -1,4 +1,4 @@
-import { type FormEvent, useEffect, useRef, useState } from 'react'
+import { type FormEvent, useEffect, useMemo, useRef, useState } from 'react'
 import { Link, Navigate, useLocation, useNavigate, useParams } from 'react-router-dom'
 
 import { AsyncState } from '../../../components/AsyncState'
@@ -21,7 +21,7 @@ import { safeHttpUrl } from '../../../lib/content'
 import { eventIcon } from '../../../lib/eventVisual'
 import { formatTime, formatWeekday, isDateOnly } from '../../../lib/format'
 import { loginUrl } from '../../../lib/returnTo'
-import { showResult } from '../../../lib/showResult'
+import { resultOf, showResult } from '../../../lib/showResult'
 import { ContestRegister } from '../../contests/ContestRegister'
 import { TicketView } from '../../lookup/TicketView'
 import type { Credentials } from '../../lookup/types'
@@ -48,8 +48,9 @@ export function EventRegisterPage() {
   const { pathname, state } = useLocation()
   const navigate = useNavigate()
   // Vé nằm trong lịch sử của tab: tải lại trang vẫn thấy, bấm Lùi không quay về biểu mẫu đã gửi.
-  const seat = (state as { seat?: Seat } | null)?.seat
-  const openSeat = (next: Seat) => showResult(navigate, pathname, { seat: next }, { text: 'Tụi mình đã giữ chỗ cho bạn rồi nhé.', label: 'Xem vé' })
+  const kept = useMemo(() => resultOf<{ seat?: Seat }>(state), [state])
+  const seat = kept?.seat
+  const openSeat = (next: Seat) => showResult(navigate, pathname, { seat: next, at: kept?.at }, { text: 'Tụi mình đã giữ chỗ cho bạn rồi nhé.', label: 'Xem vé' })
   // Vé đổi mà bạn đã sang trang khác thì thôi, kẻo kéo ngược về đây.
   const setSeat = (next: Seat) => window.location.pathname === pathname && openSeat(next)
   // Giữ biểu mẫu trên màn khi vừa hết chỗ, để thông tin đã gõ không mất.

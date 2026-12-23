@@ -155,7 +155,7 @@ function Review({ ticket, contest, credentials, fanpage, onChange, onReload, onE
   const { event } = ticket
   const round = nextRound({ contest, ticket })
   const open = cancellationOpen(ticket)
-  const over = event.status !== 'PUBLISHED' || new Date(event.endAt) < new Date()
+  const over = event.status !== 'PUBLISHED' || contest.resultsOut || new Date(event.endAt) < new Date()
   const until = !event.postponedAt && event.registrationClosesAt && deadline(event.registrationClosesAt)
   const groupUrl = safeHttpUrl(event.groupUrl)
   return (

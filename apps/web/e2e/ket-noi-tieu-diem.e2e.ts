@@ -113,8 +113,8 @@ test('đơn ứng tuyển: chưa chọn ban thì ô ban đọc được lỗi; m
   await page.getByRole('button', { name: 'Tiếp tục' }).click()
   await page.getByRole('button', { name: 'Gửi đơn' }).click()
   await page.evaluate(() => history.back())
-  const dialog = page.getByRole('alertdialog', { name: 'Đơn của bạn chưa gửi' })
-  await dialog.getByRole('button', { name: 'Điền tiếp' }).click()
+  const dialog = page.getByRole('alertdialog', { name: 'Đơn của bạn đang gửi' })
+  await dialog.getByRole('button', { name: 'Chờ gửi xong' }).click()
   await expect(page).toHaveURL(/\/dot-thu\/apply$/)
 
   // Vẫn chọn rời trang rồi đơn mới tới nơi: chỉ báo, không kéo ngược về.

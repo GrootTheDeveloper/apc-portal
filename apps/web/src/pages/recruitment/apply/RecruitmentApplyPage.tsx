@@ -10,6 +10,7 @@ import { useApi } from '../../../hooks/useApi'
 import { useAuth } from '../../../hooks/useAuth'
 import { applyPath, shortDate, useSiteContext } from '../../../layouts/siteData'
 import { formatTime } from '../../../lib/format'
+import { resultOf } from '../../../lib/showResult'
 import { authLinkClass } from '../../auth/authClass'
 import { MascotScreen } from '../MascotScreen'
 import { RemindScreen } from '../remind/RemindScreen'
@@ -25,7 +26,7 @@ export function RecruitmentApplyPage() {
   const { slug } = useParams<{ slug: string }>()
   const { state } = useLocation()
   const { status } = useAuth()
-  const receipt = (state as { receipt?: ApplyReceipt } | null)?.receipt
+  const receipt = useMemo(() => resultOf<{ receipt?: ApplyReceipt }>(state)?.receipt, [state])
   const { data: round, loading, error, reload } = useApi<RecruitmentRound>(slug && !receipt ? `/public/recruitment-rounds/${slug}` : null)
   const seo = <Seo title={receipt ? 'Đã nhận đơn của bạn' : 'Nộp đơn gia nhập APC'} path={`/recruitment/${slug}/apply`} robots="noindex, nofollow" />
 

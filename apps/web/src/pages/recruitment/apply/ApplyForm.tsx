@@ -28,6 +28,7 @@ import { ApplyFrame } from './ApplyFrame'
 const isDuplicate = (error: unknown) => error instanceof ApiError && error.status === 409 && error.data?.reason === 'duplicate'
 
 const LEAVE: LeaveText = { title: 'Đơn của bạn chưa gửi', text: 'Nếu bạn rời trang bây giờ, những gì vừa điền sẽ mất.', leave: 'Rời trang', stay: 'Điền tiếp' }
+const LEAVE_SENDING: LeaveText = { ...LEAVE, title: 'Đơn của bạn đang gửi', text: 'Nếu rời trang bây giờ, bạn có thể chưa kịp thấy mã đơn.', stay: 'Chờ gửi xong' }
 
 type ApplyFormProps = {
   round: RecruitmentRound
@@ -57,7 +58,7 @@ export function ApplyForm({ round, invite, deadInvite }: ApplyFormProps) {
 
   const dirty = JSON.stringify(values) !== JSON.stringify(start)
   // Đang gửi vẫn hỏi: rời trang lúc này mà lần gửi hỏng thì mất cả đơn. Gửi xong ở nguyên đường dẫn nên không bị hỏi.
-  useUnsaved(dirty, undefined, LEAVE)
+  useUnsaved(dirty, undefined, sending ? LEAVE_SENDING : LEAVE)
   useEffect(() => {
     if (dirty) saveDraft(round.slug, draft)
   }, [round.slug, dirty, draft])

@@ -311,7 +311,7 @@ export function AreaLayout({ title, root, menu }: AreaLayoutProps) {
             {hasAnyRole(user, ['DEPARTMENT_MANAGER', 'BOARD']) ? <SearchLink active={pathname === '/admin/search'} /> : <QuickSearch />}
             {record?.parent ? (
               <nav aria-label={record.page.title ?? record.page.label} className="area-tabs">
-                <Link to={{ pathname: record.parent.to, search: filters[record.parent.to]?.search ?? '' }} state={filters[record.parent.to]?.state} className="area-back">
+                <Link to={{ pathname: record.parent.to, search: filters[record.parent.to]?.search ?? '' }} state={filters[record.parent.to]?.state} data-back className="area-back">
                   <Icon name="arrow_back" className="text-[20px]" />
                   <span className="sr-only">Về </span>
                   {backLabel}
