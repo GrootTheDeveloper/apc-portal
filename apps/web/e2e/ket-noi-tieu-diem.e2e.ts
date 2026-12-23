@@ -113,13 +113,13 @@ test('đơn ứng tuyển: chưa chọn ban thì ô ban đọc được lỗi; m
   await page.getByRole('button', { name: 'Tiếp tục' }).click()
   await page.getByRole('button', { name: 'Gửi đơn' }).click()
   await page.evaluate(() => history.back())
-  const dialog = page.getByRole('alertdialog', { name: 'Bạn chưa lưu phần này' })
-  await dialog.getByRole('button', { name: 'Viết tiếp' }).click()
+  const dialog = page.getByRole('alertdialog', { name: 'Đơn của bạn chưa gửi' })
+  await dialog.getByRole('button', { name: 'Điền tiếp' }).click()
   await expect(page).toHaveURL(/\/dot-thu\/apply$/)
 
   // Vẫn chọn rời trang rồi đơn mới tới nơi: chỉ báo, không kéo ngược về.
   await page.getByRole('link', { name: 'Về trang chủ' }).click()
-  await dialog.getByRole('button', { name: 'Bỏ đi' }).click()
+  await dialog.getByRole('button', { name: 'Rời trang' }).click()
   await expect(page).toHaveURL(/:\d+\/$/)
   answer()
   await expect(page.getByText('Tụi mình đã nhận đơn của bạn rồi nhé.').first()).toBeVisible()
