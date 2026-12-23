@@ -1,5 +1,5 @@
 // Các cỡ mà dịch vụ ảnh (apps/media) lưu cho mỗi ảnh tải lên. API nhận `?w=` và trả bản nhỏ nhất đủ rộng.
-const WIDTHS = [160, 480, 960, 1600]
+const WIDTHS = [160, 480, 960, 1200, 1600]
 
 // Ảnh có sẵn trong public/assets/home/photos: bề rộng bản đầy đủ. Mỗi ảnh có thêm `<tên>.webp` và `<tên>-800.webp`.
 const PHOTOS: Record<string, number> = { award: 1200, contest: 900, demoday: 900, hackathon: 1200, hero: 1920, login: 1122, teamwork: 900, techtalk: 1200, training: 1200, workshop: 900 }

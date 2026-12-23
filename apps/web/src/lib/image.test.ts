@@ -3,10 +3,10 @@ import { describe, expect, it } from 'vitest'
 import { uploadedImage } from './image'
 
 describe('uploadedImage', () => {
-  it('ảnh tải lên có đủ bốn cỡ để trình duyệt chọn', () => {
+  it('ảnh tải lên có đủ các cỡ để trình duyệt chọn', () => {
     expect(uploadedImage('/api/public/files/abc', '320px')).toEqual({
       src: '/api/public/files/abc?w=960',
-      srcSet: '/api/public/files/abc?w=160 160w, /api/public/files/abc?w=480 480w, /api/public/files/abc?w=960 960w, /api/public/files/abc?w=1600 1600w',
+      srcSet: '/api/public/files/abc?w=160 160w, /api/public/files/abc?w=480 480w, /api/public/files/abc?w=960 960w, /api/public/files/abc?w=1200 1200w, /api/public/files/abc?w=1600 1600w',
       sizes: '320px',
     })
     expect(uploadedImage('/api/portal/feed/p1/image?v=abc', '320px').src).toBe('/api/portal/feed/p1/image?v=abc&w=960')

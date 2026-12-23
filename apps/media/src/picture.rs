@@ -9,8 +9,8 @@ use image::codecs::jpeg::JpegEncoder;
 use image::{DynamicImage, ImageDecoder, ImageReader, Rgb, RgbImage, RgbaImage};
 use moxcms::{ColorProfile, DataColorSpace, Layout, TransformOptions};
 
-/// 160 dành cho ảnh đại diện tròn trong danh sách.
-pub const WIDTHS: [u32; 4] = [160, 480, 960, 1600];
+/// 160 dành cho ảnh đại diện tròn trong danh sách, 1200 cho ảnh rộng cả màn điện thoại.
+pub const WIDTHS: [u32; 5] = [160, 480, 960, 1200, 1600];
 pub const MAX_PIXELS: u64 = 40_000_000;
 /// Giới hạn chiều dài của định dạng WebP.
 const MAX_SIDE: u32 = 16_383;
@@ -276,11 +276,11 @@ mod tests {
     }
 
     #[test]
-    fn makes_three_sizes_with_the_largest_last() {
+    fn makes_all_sizes_with_the_largest_last() {
         let variants = process(&jpeg(&two_tone(2000, 1000), 1, None), soon()).unwrap();
         assert_eq!(
             sizes(&variants),
-            [(160, 80), (480, 240), (960, 480), (1600, 800)]
+            [(160, 80), (480, 240), (960, 480), (1200, 600), (1600, 800)]
         );
         for variant in &variants {
             assert_eq!(

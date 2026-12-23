@@ -11,7 +11,7 @@ import { db } from '../../db/client.js'
 import { IMAGE_LIMIT } from '../../lib/rateLimit.js'
 import type { AuthUser } from '../auth/rbac.js'
 import { clamdScan, createScanner } from './scan.js'
-import { addTinyAvatars, contentDisposition, rescanPendingFiles, shrinkOriginals } from './service.js'
+import { addMissingSizes, contentDisposition, rescanPendingFiles, shrinkOriginals } from './service.js'
 import { createMemoryStorage } from './storage.js'
 
 // Test tích hợp với Postgres thật, kho tệp trong bộ nhớ (CI không có S3). clamd giả dựng bằng node:net.
@@ -557,9 +557,9 @@ describe('Thu nhỏ ảnh', () => {
     }
   })
 
-  it('ảnh đại diện cũ được thêm bản 160, các bản khác giữ nguyên; làm một lần là xong', async () => {
+  it('ảnh cũ được thêm bản 160 và 1200 còn thiếu, các bản khác giữ nguyên; làm một lần là xong', async () => {
     const testApp = await createTestApp()
-    const media = await fakeMedia(200, { ...threeSizes, variants: [160, 480, 960, 1600].map((width) => ({ width, height: width, data: Buffer.from(`moi-${width}`).toString('base64') })) })
+    const media = await fakeMedia(200, { ...threeSizes, variants: [160, 480, 960, 1200, 1600].map((width) => ({ width, height: width, data: Buffer.from(`moi-${width}`).toString('base64') })) })
     const oldMedia = await fakeMedia(200, threeSizes)
     const scanner = createScanner(testApp.config)
     const context = { storage: testApp.storage, scanner, mediaUrl: media.url }
@@ -570,15 +570,13 @@ describe('Thu nhỏ ảnh', () => {
     })
     await testApp.storage.put(storageKey, Buffer.from('chinh'), 'image/webp')
     try {
-      // Dịch vụ ảnh bản cũ chưa có cỡ 160: chưa làm gì, lượt sau vẫn thử lại ảnh này.
-      expect(await addTinyAvatars({ ...context, mediaUrl: oldMedia.url }, silentLog, { batchSize: 1 })).toEqual({ added: 0 })
-      await addTinyAvatars(context, silentLog, { batchSize: 1 })
-      expect(await db.storedFile.findUniqueOrThrow({ where: { id } })).toMatchObject({ storageKey, smallWidths: [160, 480, 960] })
-      expect(String(testApp.objects.get(`${storageKey}-160`))).toBe('moi-160')
-      expect(String(testApp.objects.get(storageKey))).toBe('chinh')
-      const sent = media.received.length
-      await addTinyAvatars(context, silentLog, { batchSize: 1 })
-      expect(media.received).toHaveLength(sent)
+      // Dịch vụ ảnh bản cũ chưa có hai cỡ này: chưa làm gì, lượt sau vẫn thử lại ảnh này.
+      expect(await addMissingSizes({ ...context, mediaUrl: oldMedia.url }, silentLog, { batchSize: 1 })).toEqual({ added: 0 })
+      await addMissingSizes(context, silentLog, { batchSize: 1 })
+      expect(await db.storedFile.findUniqueOrThrow({ where: { id } })).toMatchObject({ storageKey, smallWidths: [160, 480, 960, 1200] })
+      expect(['-160', '-480', '-960', '-1200', ''].map((part) => testApp.objects.get(storageKey + part)?.toString())).toEqual(['moi-160', undefined, undefined, 'moi-1200', 'chinh'])
+      await addMissingSizes(context, silentLog, { batchSize: 1 })
+      expect(media.received.filter((body) => String(body) === 'chinh')).toHaveLength(1)
     } finally {
       await db.storedFile.delete({ where: { id } })
       await testApp.app.close()

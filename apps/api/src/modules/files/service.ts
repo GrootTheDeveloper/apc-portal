@@ -241,7 +241,7 @@ export async function rescanPendingFiles(
     scanned += 1
   }
   await shrinkOriginals(context, log)
-  await addTinyAvatars(context, log)
+  await addMissingSizes(context, log)
   return { scanned }
 }
 
@@ -290,15 +290,20 @@ export async function shrinkOriginals(context: FilesContext, log: FastifyBaseLog
   return { shrunk }
 }
 
+/** Hai cỡ thêm sau vào dịch vụ ảnh: 160 cho ảnh đại diện nhỏ, 1200 cho ảnh rộng cả màn điện thoại. */
 const TINY = 160
+const PHONE = 1200
 
-/** Ảnh đại diện lưu từ trước chưa có bản nhỏ nhất: dựng thêm bản đó từ ảnh chính, các bản khác giữ nguyên. Chạy cùng tác vụ `file-scan`. */
-export async function addTinyAvatars(context: FilesContext, log: FastifyBaseLogger, { batchSize = 5 } = {}) {
+/** Ảnh lưu từ trước còn thiếu hai cỡ trên: dựng từ ảnh chính rồi chỉ lưu thêm bản thiếu, bản đang có giữ nguyên. Chạy cùng tác vụ `file-scan`. */
+export async function addMissingSizes(context: FilesContext, log: FastifyBaseLogger, { batchSize = 5 } = {}) {
   if (!context.mediaUrl) return { added: 0 }
   const files = await db.storedFile.findMany({
     where: {
-      scanStatus: 'CLEAN', purpose: 'AVATAR', mimeType: 'image/webp', width: { gt: TINY }, id: { notIn: [...unshrinkable] },
-      NOT: { smallWidths: { has: TINY } },
+      scanStatus: 'CLEAN', mimeType: 'image/webp', id: { notIn: [...unshrinkable] },
+      OR: [
+        { purpose: 'AVATAR', width: { gt: TINY }, NOT: { smallWidths: { has: TINY } } },
+        { width: { gt: PHONE }, NOT: { smallWidths: { has: PHONE } } },
+      ],
     },
     orderBy: { createdAt: 'desc' },
     take: batchSize,
@@ -309,17 +314,17 @@ export async function addTinyAvatars(context: FilesContext, log: FastifyBaseLogg
   for (const file of files) {
     try {
       const { small } = await shrinkImage(context.mediaUrl, await readAll(await context.storage.get(file.storageKey)))
-      const tiny = small.find((item) => item.width === TINY)
-      // Dịch vụ còn là bản cũ, chưa dựng cỡ này: chờ lượt sau, không đánh dấu ảnh hỏng.
-      if (!tiny) break
-      await context.storage.put(smallKey(file.storageKey, TINY), tiny.content, 'image/webp')
-      // Ảnh vừa được đổi ở nơi khác thì khóa kho đã khác, bỏ qua.
-      const { count } = await db.storedFile.updateMany({ where: { id: file.id, storageKey: file.storageKey }, data: { smallWidths: [TINY, ...file.smallWidths] } })
-      added += count
+      const missing = small.filter((item) => !file.smallWidths.includes(item.width))
+      // Dịch vụ còn là bản cũ, chưa dựng cỡ mới: chờ lượt sau, không đánh dấu ảnh hỏng.
+      if (missing.length === 0) break
+      await Promise.all(missing.map((item) => context.storage.put(smallKey(file.storageKey, item.width), item.content, 'image/webp')))
+      const smallWidths = [...file.smallWidths, ...missing.map((item) => item.width)].sort((a, b) => a - b)
+      await db.storedFile.update({ where: { id: file.id }, data: { smallWidths } })
+      added += 1
     } catch (error) {
       if (error instanceof MediaUnavailableError && error.status !== 504) break
       unshrinkable.add(file.id)
-      log.warn({ err: error, fileId: file.id }, 'Không dựng được bản nhỏ của ảnh đại diện, giữ các bản đang có')
+      log.warn({ err: error, fileId: file.id }, 'Không dựng được bản nhỏ còn thiếu của ảnh, giữ các bản đang có')
     }
   }
   return { added }
