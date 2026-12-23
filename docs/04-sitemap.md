@@ -174,7 +174,7 @@ Logo APC dẫn về trang chủ. Các mục theo thứ tự (khớp `apps/web/sr
 4. Tin tức → `/news`.
 5. Dự án → `/projects`.
 6. Gia nhập APC → `/recruitment` (nghiệp vụ nội bộ gọi là tuyển thành viên).
-7. UMTOJ → `https://sot.umtoj.edu.vn`, mở tab mới, có biểu tượng liên kết ngoài.
+7. UMTOJ → địa chỉ ở Thiết lập, mở tab mới, có biểu tượng liên kết ngoài. Chưa có địa chỉ thì bấm vào hiện hộp thoại đang bổ sung link.
 8. Nút kính lúp → `/search`.
 9. Nút Đăng nhập → `/login`; người đã đăng nhập thấy một nút Vào Portal → `/portal`.
 

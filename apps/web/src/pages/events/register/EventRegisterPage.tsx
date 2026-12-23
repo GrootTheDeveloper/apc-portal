@@ -19,7 +19,7 @@ import { api, ApiError } from '../../../lib/api'
 import { guardRedirect } from '../../../lib/auth'
 import { safeHttpUrl } from '../../../lib/content'
 import { eventIcon } from '../../../lib/eventVisual'
-import { formatTime, formatWeekday } from '../../../lib/format'
+import { formatTime, formatWeekday, isDateOnly } from '../../../lib/format'
 import { loginUrl } from '../../../lib/returnTo'
 import { ContestRegister } from '../../contests/ContestRegister'
 import { TicketView } from '../../lookup/TicketView'
@@ -105,7 +105,8 @@ export function EventRegisterPage() {
           <div className="min-w-0">
             <h1 className="text-balance font-display text-[25px] font-extrabold leading-[1.05] [overflow-wrap:anywhere]">{data.title}</h1>
             <p className="text-muted">
-              {formatWeekday(data.startAt)}, {formatTime(data.startAt)}
+              {formatWeekday(data.startAt)}
+              {!isDateOnly(data) && `, ${formatTime(data.startAt)}`}
             </p>
           </div>
         </div>

@@ -181,7 +181,25 @@ export async function listFeaturedMembers() {
   }
 }
 
-/** Trang Gương mặt: Ban Chủ nhiệm, từng ban, rồi những người đi trước. `memberCount` là số gộp, đếm cả người chưa đồng ý. */
+/** Thẻ ghi vai cố vấn thì đứng ở mục Ban Cố vấn. */
+const isAdvisor = (row: Consented) => !isBoard(row) && /cố vấn/i.test(row.faceCard?.label ?? '')
+
+/** Chưa ai được giao ghế trong nhiệm kỳ này thì hiện Ban Chủ nhiệm gần nhất đã ghi trong các năm học, kèm năm. */
+export async function lastBoard<T extends { id: string }>(rows: T[]) {
+  const seats = await db.clubYearOfficer.findMany({
+    where: { position: { not: 'DEPARTMENT_HEAD' }, userId: { in: rows.map((row) => row.id) } },
+    orderBy: { year: 'desc' },
+    select: { year: true, position: true, userId: true },
+  })
+  const year = seats[0]?.year ?? null
+  const people = seats
+    .filter((seat) => seat.year === year)
+    .sort((a, b) => POSITION_ORDER.indexOf(a.position) - POSITION_ORDER.indexOf(b.position))
+    .map((seat) => ({ row: rows.find((row) => row.id === seat.userId)!, title: POSITION_LABEL[seat.position] ?? null }))
+  return { year, people }
+}
+
+/** Trang Gương mặt: Ban Chủ nhiệm, Ban Cố vấn, từng ban, rồi những người đi trước. `memberCount` là số gộp, đếm cả người chưa đồng ý. */
 export async function listPublicPeople() {
   const [rows, departments, counts, contacts] = await Promise.all([
     consentedMembers(),
@@ -192,13 +210,20 @@ export async function listPublicPeople() {
   const current = rows.filter((row) => !isFormer(row))
   const parts = await partsOf(current.filter((row) => !row.tagline).map((row) => row.id))
   const face = (row: Consented) => toFace(row, parts.get(row.id))
-  const others = current.filter((row) => !isBoard(row))
+  const seated = current.some((row) => row.roles.some((grant) => grant.role === 'BOARD' && grant.position))
+  const last = seated ? { year: null, people: [] } : await lastBoard(current)
+  const inLast = new Set(last.people.map(({ row }) => row.id))
+  const advisors = current.filter((row) => isAdvisor(row) && !inLast.has(row.id))
+  const others = current.filter((row) => !isBoard(row) && !isAdvisor(row) && !inLast.has(row.id))
   const known = new Set(departments.map((department) => department.id))
   const unplaced = others.filter((row) => !row.departmentId || !known.has(row.departmentId))
 
   return {
     memberCount: counts.reduce((sum, row) => sum + row._count, 0),
-    board: current.filter(isBoard).map(face),
+    board: [...last.people.map(({ row, title }) => ({ ...face(row), title })), ...current.filter((row) => isBoard(row) && !inLast.has(row.id)).map(face)],
+    /** năm của Ban Chủ nhiệm đang hiện khi không phải nhiệm kỳ này */
+    boardYear: last.year,
+    advisors: advisors.map(face),
     departments: [
       ...departments.map(({ id, code, name, description }) => ({
         code,

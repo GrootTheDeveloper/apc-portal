@@ -4,14 +4,16 @@ import { notFound } from '../../lib/errors.js'
 import { consentedSubjects } from '../consent/service.js'
 import { CONTEST_TYPE } from './certificates.js'
 import { contestStandings, publicRulesId, publicRulesSelect } from './contest.js'
-import { publicVisible } from './service.js'
+import { publicVisible, recapPost } from './service.js'
 
 // Trang cuộc thi cho mọi người xem, không cần đăng nhập.
 
 const contestWhere = { AND: [publicVisible, { eventType: CONTEST_TYPE }] } satisfies Prisma.EventWhereInput
+// Trang chung và "lần trước" chỉ nói về cuộc thi CLB tự đứng ra tổ chức.
+const hostedWhere = { AND: [contestWhere, { clubRole: 'HOST' as const, status: { not: 'CANCELLED' as const } }] } satisfies Prisma.EventWhereInput
 const publicSelect = {
   id: true, slug: true, title: true, summary: true, status: true, postponedAt: true, coverImageUrl: true, location: true,
-  startAt: true, endAt: true, qualifierStartAt: true, qualifierEndAt: true,
+  startAt: true, endAt: true, description: true, posts: recapPost, qualifierStartAt: true, qualifierEndAt: true,
   registrationOpensAt: true, registrationClosesAt: true, allowGuestRegistration: true, capacity: true, resultsPublishedAt: true,
   rulesFile: publicRulesSelect,
   prizes: { where: { archivedAt: null }, orderBy: [{ order: 'asc' }, { id: 'asc' }], select: { id: true, name: true, quantity: true } },
@@ -61,7 +63,7 @@ async function publicWinners(event: Pick<Row, 'id' | 'resultsPublishedAt' | 'pri
 async function previousContest(title: string, before: Date) {
   const name = title.trim().replace(/\s+\d{1,3}$/, '')
   const event = await db.event.findFirst({
-    where: { AND: [contestWhere, { status: { not: 'CANCELLED' }, title: { startsWith: name, mode: 'insensitive' }, startAt: { lt: before }, endAt: { lt: new Date() } }] },
+    where: { AND: [hostedWhere, { title: { startsWith: name, mode: 'insensitive' }, startAt: { lt: before }, endAt: { lt: new Date() } }] },
     orderBy: { startAt: 'desc' },
     select: publicSelect,
   })
@@ -80,9 +82,10 @@ async function previousContest(title: string, before: Date) {
 
 async function toPublicContest(row: Row) {
   const [winners, previous] = await Promise.all([publicWinners(row), previousContest(row.title, row.startAt)])
-  const { postponedAt, resultsPublishedAt: _publishedAt, rulesFile, prizes, _count, ...rest } = row
+  const { postponedAt, resultsPublishedAt: _publishedAt, rulesFile, prizes, _count, posts, ...rest } = row
   return {
     ...rest,
+    recapSlug: posts[0]?.slug ?? null,
     isPostponed: postponedAt !== null,
     registeredCount: _count.registrations,
     rulesFileId: publicRulesId(rulesFile),
@@ -95,10 +98,9 @@ async function toPublicContest(row: Row) {
 
 /** Cuộc thi đang hoặc sắp diễn ra gần nhất; không có thì cuộc thi vừa qua; chưa có cuộc nào thì null. */
 export async function getCurrentContest() {
-  const alive = { AND: [contestWhere, { status: { not: 'CANCELLED' as const } }] }
   const row =
-    (await db.event.findFirst({ where: { ...alive, endAt: { gte: new Date() } }, orderBy: { startAt: 'asc' }, select: publicSelect })) ??
-    (await db.event.findFirst({ where: alive, orderBy: { startAt: 'desc' }, select: publicSelect }))
+    (await db.event.findFirst({ where: { ...hostedWhere, endAt: { gte: new Date() } }, orderBy: { startAt: 'asc' }, select: publicSelect })) ??
+    (await db.event.findFirst({ where: hostedWhere, orderBy: { startAt: 'desc' }, select: publicSelect }))
   return { contest: row && (await toPublicContest(row)) }
 }
 

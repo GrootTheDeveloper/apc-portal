@@ -1,7 +1,7 @@
 import { useState } from 'react'
 
 import { eventPhoto } from '../lib/eventVisual'
-import { formatCode, formatTime, formatWeekday, vnParts, weekdayName } from '../lib/format'
+import { formatCode, formatTime, formatWeekday, isDateOnly, vnParts, weekdayName } from '../lib/format'
 import { uploadedImage } from '../lib/image'
 import { copyText } from '../lib/zalo'
 import { Button } from './Button'
@@ -13,6 +13,7 @@ export type TicketEvent = {
   eventType: string
   coverImageUrl: string | null
   startAt: string
+  endAt: string
   /** giờ cũ, khi buổi vừa đổi giờ */
   previousStartAt?: string | null
   /** có mặt từ; trống thì tính trước giờ bắt đầu 15 phút */
@@ -56,6 +57,7 @@ export function TicketCard({ event, code, codeLabel = 'Mã giữ chỗ' }: { eve
   const [copied, setCopied] = useState<boolean | null>(null)
   const shownCode = formatCode(code)
   // Buổi đổi giờ thì giờ có mặt nhập trước đó có thể đã cũ, nên tính lại từ giờ mới.
+  const dateOnly = isDateOnly(event)
   const arriveAt = (!event.previousStartAt && event.arriveAt) || new Date(new Date(event.startAt).getTime() - QUARTER)
   return (
     <article className="overflow-hidden rounded-[22px] bg-ink text-paper">
@@ -65,9 +67,9 @@ export function TicketCard({ event, code, codeLabel = 'Mã giữ chỗ' }: { eve
         <div className="min-w-0">
           <h2 className="text-balance font-display text-[23px] font-bold leading-[1.12] [overflow-wrap:anywhere]">{event.title}</h2>
           <p className="mt-1 text-apc-blue-pale">
-            {event.postponedAt ? 'Chưa có ngày mới' : <TicketTime startAt={event.startAt} previousStartAt={event.previousStartAt} />}
+            {event.postponedAt ? 'Chưa có ngày mới' : dateOnly ? formatWeekday(event.startAt) : <TicketTime startAt={event.startAt} previousStartAt={event.previousStartAt} />}
             <br />
-            {!event.location ? 'Online' : event.postponedAt ? event.location : `${event.location}, có mặt từ ${formatTime(arriveAt)}`}
+            {!event.location ? 'Online' : event.postponedAt || dateOnly ? event.location : `${event.location}, có mặt từ ${formatTime(arriveAt)}`}
           </p>
         </div>
       </div>

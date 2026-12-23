@@ -12,7 +12,7 @@ import { useApi } from '../../../hooks/useApi'
 import { shortDate, timeLeft, useSiteContext } from '../../../layouts/siteData'
 import type { Page } from '../../../lib/api'
 import { NEWS_CATEGORIES, type NewsItem, newsTeam } from '../../../lib/content'
-import { formatDate } from '../../../lib/format'
+import { pastDate } from '../../events/text'
 
 const PAGE_SIZE = 12
 const PINNED = 'relative z-[2] mx-auto -mt-[62px] grid max-w-[calc(1520px-64px)] overflow-hidden rounded-[20px] bg-ink text-paper md:-mt-[106px] md:min-h-[350px] md:grid-cols-2'
@@ -40,7 +40,7 @@ function PinnedPost({ item }: { item: NewsItem }) {
           </Link>
           <span className="text-[15px] max-md:hidden">
             {newsTeam(item)}
-            {item.publishedAt && `, ${formatDate(item.publishedAt).slice(0, 5)}`}
+            {item.publishedAt && `, ${pastDate({ startAt: item.publishedAt })}`}
             {item.readMinutes && `, đọc ${item.readMinutes} phút`}
           </span>
         </div>

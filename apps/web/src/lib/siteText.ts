@@ -7,7 +7,7 @@ export type SitePageKey = 'home' | 'about' | 'join'
 export type PageContent = { hidden: string[]; text: Record<string, string> }
 export type SiteSettings = {
   place: string
-  /** trống thì mọi nút UMTOJ tự ẩn */
+  /** trống thì nút UMTOJ mở hộp báo đang bổ sung link */
   umtojUrl: string
   logo: string
   shareTitle: string
@@ -24,7 +24,7 @@ const EMPTY: PageContent = { hidden: [], text: {} }
 /** Dùng khi chưa tải xong hoặc tải lỗi: web khách không bao giờ trống vì phần này. */
 export const DEFAULT_SITE: Site = {
   pages: { home: EMPTY, about: EMPTY, join: EMPTY },
-  settings: { place: 'Tòa nhà Sáng tạo, UMT', umtojUrl: 'https://sot.umtoj.edu.vn', logo: '', shareTitle: 'APC, CLB Lập trình Ứng dụng UMT', shareText: 'CLB lập trình tại UMT, tụi mình học code bằng cách làm dự án. Sinh viên UMT năm nào cũng vào được.', shareImage: '', indexable: true },
+  settings: { place: 'Tòa nhà Sáng tạo, UMT', umtojUrl: '', logo: '', shareTitle: 'APC, CLB Lập trình Ứng dụng UMT', shareText: 'CLB lập trình tại UMT, tụi mình học code bằng cách làm dự án. Sinh viên UMT năm nào cũng vào được.', shareImage: '', indexable: true },
 }
 
 /** Chỗ web tự điền trong lời: ngày đóng đợt ở dải đợt tuyển, câu hẹn ngày báo kết quả ở câu hỏi hay gặp. */
@@ -39,7 +39,7 @@ export const SITE_TEXT: Record<SitePageKey, Record<string, string>> = {
     'hero.eyebrow': 'xin chào, tụi mình là APC',
     'hero.title': 'Từ ý tưởng',
     'hero.mark': 'đến sản phẩm thật.',
-    'hero.text': 'Tụi mình là CLB Lập trình Ứng dụng của Khoa Công nghệ UMT. Ở đây, tụi mình học lập trình bằng cách làm dự án như hệ thống chấm bài UMTOJ hay website cho UMT TechGen.',
+    'hero.text': 'Tụi mình là CLB Lập trình Ứng dụng của Khoa Công nghệ UMT. Ở đây, tụi mình học lập trình bằng cách làm dự án như hệ thống chấm bài UMTOJ hay hệ thống thi cho UMT TechGen.',
     'banner.text': `Tụi mình đang nhận đơn vào APC tới ${CLOSES_ON}`,
     'values.title': 'Logo APC',
     'values.mark': 'có gì?',

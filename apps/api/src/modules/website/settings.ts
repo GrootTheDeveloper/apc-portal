@@ -68,7 +68,7 @@ export function valuesSchema(user: AuthUser, body: unknown) {
 /** Các ô chỉ có ở Thiết lập, nằm trong `info.site`. */
 const SITE_DEFAULTS = {
   place: 'Tòa nhà Sáng tạo, UMT',
-  umtojUrl: 'https://sot.umtoj.edu.vn',
+  umtojUrl: '',
   logo: '',
   shareTitle: 'APC, CLB Lập trình Ứng dụng UMT',
   shareText: 'Học trực tiếp qua các dự án, sinh viên năm nào cũng có thể tham gia.',

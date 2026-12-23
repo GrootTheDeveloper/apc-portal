@@ -181,7 +181,8 @@ export function EventActionCard({ event, fanpage, onChanged, preview = false }: 
 }
 
 function When({ event, off }: { event: EventDetail; off: boolean }) {
-  const { day, month } = vnParts(event.startAt)
+  const { day, month, year } = vnParts(event.startAt)
+  const otherYear = year !== vnParts(new Date()).year
   const sameDay = formatDate(event.startAt) === formatDate(event.endAt)
   const place = event.location ?? (event.isOnline ? 'online' : 'chưa có địa điểm')
   const dateOnly = isDateOnly(event)
@@ -190,6 +191,7 @@ function When({ event, off }: { event: EventDetail; off: boolean }) {
       <span aria-hidden className="w-20 shrink-0 rounded-xl bg-apc-gold py-[9px] text-center text-ink">
         <b className="block font-display text-[42px] font-extrabold leading-[0.95]">{String(day).padStart(2, '0')}</b>
         <b className="block text-[15px]">Th{month}</b>
+        {otherYear && <b className="block text-[15px]">{year}</b>}
       </span>
       <p className={`min-w-0 ${off ? 'line-through' : ''}`}>
         <b className="block font-display text-[21px] font-bold leading-[1.12] lg:text-[24px]">
@@ -197,6 +199,7 @@ function When({ event, off }: { event: EventDetail; off: boolean }) {
           <span className="sr-only">
             {' '}
             {day}/{month}
+            {otherYear && `/${year}`}
           </span>
           {!dateOnly && `, ${formatTime(event.startAt)}`}
         </b>

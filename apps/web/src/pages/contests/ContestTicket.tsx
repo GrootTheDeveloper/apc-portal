@@ -6,6 +6,7 @@ import { buttonClass } from '../../components/buttonClass'
 import { ConfirmDialog } from '../../components/ConfirmDialog'
 import { FanpageButton } from '../../components/FanpageButton'
 import { Icon } from '../../components/Icon'
+import { UmtojLink } from '../../components/UmtojLink'
 import { useFormErrors } from '../../hooks/useFormErrors'
 import { DOWNLOAD } from '../../hooks/usePrint'
 import { useSite } from '../../hooks/useSite'
@@ -100,14 +101,11 @@ function Done({ ticket, contest, credentials, onReview }: Props & { onReview: ()
       </div>
       <p className="mb-4 mt-3 text-balance text-center">Bạn lưu mã này để xem lại, sửa hoặc hủy đăng ký tại mục Xem lại đơn, vé nhé.</p>
       <div className="grid gap-3">
-        {umtojUrl && (
-          <a href={umtojUrl} target="_blank" rel="noopener noreferrer" className={buttonClass('primary', 'w-full')}>
-            <Icon name="open_in_new" className="text-[20px]" />
-            Vào UMTOJ làm thử
-            <span className="sr-only"> (mở tab mới)</span>
-          </a>
-        )}
-        <a href={calendarUrl({ title: `${ticket.event.title}: ${round.title.toLowerCase()}`, startAt: round.startAt, endAt: round.endAt, place: round.title === 'Chung kết' ? ticket.event.location : umtojUrl })} target="_blank" rel="noopener noreferrer" className={buttonClass('outline', 'w-full')}>
+        <UmtojLink className={buttonClass('primary', 'w-full')} external={<span className="sr-only"> (mở tab mới)</span>}>
+          <Icon name={umtojUrl ? 'open_in_new' : 'terminal'} className="text-[20px]" />
+          Vào UMTOJ làm thử
+        </UmtojLink>
+        <a href={calendarUrl({ title: `${ticket.event.title}: ${round.title.toLowerCase()}`, startAt: round.startAt, endAt: round.endAt, place: round.title === 'Chung kết' ? ticket.event.location : umtojUrl || 'Online trên UMTOJ' })} target="_blank" rel="noopener noreferrer" className={buttonClass('outline', 'w-full')}>
           <Icon name="event_available" className="text-[20px]" />
           Thêm vào lịch
           <span className="sr-only"> (mở tab mới)</span>
@@ -153,7 +151,6 @@ function Facts({ contest }: { contest: Contest }) {
 }
 
 function Review({ ticket, contest, credentials, fanpage, onChange, onReload, onEdit }: Props & { onEdit: () => void }) {
-  const { umtojUrl } = useSite().site.settings
   const [asking, setAsking] = useState(false)
   const { event } = ticket
   const round = nextRound({ contest, ticket })
@@ -198,11 +195,9 @@ function Review({ ticket, contest, credentials, fanpage, onChange, onReload, onE
           <p className="min-w-0 [overflow-wrap:anywhere]">
             <b className="block font-extrabold">Tài khoản UMTOJ: {contest.judgeAccount ?? 'đang chờ cấp'}</b>
             {contest.judgeAccount ? (
-              umtojUrl && (
-                <a href={umtojUrl} target="_blank" rel="noopener noreferrer" className="font-extrabold text-apc-blue underline underline-offset-2">
-                  Vào UMTOJ làm thử<span className="sr-only"> (mở tab mới)</span>
-                </a>
-              )
+              <UmtojLink className="font-extrabold text-apc-blue underline underline-offset-2" external={<span className="sr-only"> (mở tab mới)</span>}>
+                Vào UMTOJ làm thử
+              </UmtojLink>
             ) : (
               'Tụi mình sẽ nhắn cho bạn qua Zalo trước ngày thi.'
             )}

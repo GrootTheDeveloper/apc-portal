@@ -8,6 +8,7 @@ import { Icon } from '../../../components/Icon'
 import { Pagination } from '../../../components/Pagination'
 import { ProjectCard } from '../../../components/ProjectCard'
 import { Seo } from '../../../components/Seo'
+import { UmtojLink } from '../../../components/UmtojLink'
 import { useApi } from '../../../hooks/useApi'
 import type { Page } from '../../../lib/api'
 import { type ProjectItem, safeHttpUrl } from '../../../lib/content'
@@ -26,6 +27,8 @@ function LeadProject({ item }: { item: ProjectItem }) {
   const detail = `/projects/${item.slug}`
   // Mọi cuộc thi của CLB chấm trên hệ thống này.
   const isJudge = /umtoj/i.test(item.slug)
+  const contest = useApi<{ contest: { endAt: string } | null }>(isJudge ? '/public/contests' : null).data?.contest
+  const upcoming = !!contest && new Date(contest.endAt) > new Date()
   return (
     <article className={LEAD}>
       <div className={`grid h-[196px] place-items-end justify-center overflow-hidden bg-apc-gold md:h-auto ${image ? 'md:place-items-center md:justify-stretch md:bg-apc-blue-pale md:px-7' : ''}`}>
@@ -52,15 +55,17 @@ function LeadProject({ item }: { item: ProjectItem }) {
               <Icon name="north_east" className="text-[21px]" />
               <span className="sr-only"> (mở tab mới)</span>
             </a>
+          ) : isJudge ? (
+            <UmtojLink className={buttonClass('gold', '!min-h-14 !text-[18px] max-md:w-full')}>Mở {item.title}</UmtojLink>
           ) : (
             <Link to={detail} className={buttonClass('gold', '!min-h-14 !text-[18px] max-md:w-full')}>
               Xem dự án này
               <Icon name="arrow_forward" className="text-[21px]" />
             </Link>
           )}
-          {productUrl && (
-            <Link to={isJudge ? `/events?type=${encodeURIComponent(CONTEST_TYPE)}` : detail} className="inline-flex min-h-11 items-center text-[17px] font-extrabold underline decoration-2 underline-offset-[5px] hover:text-apc-gold-soft max-md:mx-auto">
-              {isJudge ? 'Xem cuộc thi sắp tới' : 'Xem dự án này'}
+          {(productUrl || isJudge) && (
+            <Link to={upcoming ? `/events?type=${encodeURIComponent(CONTEST_TYPE)}` : detail} className="inline-flex min-h-11 items-center text-[17px] font-extrabold underline decoration-2 underline-offset-[5px] hover:text-apc-gold-soft max-md:mx-auto">
+              {upcoming ? 'Xem cuộc thi sắp tới' : 'Xem dự án này'}
             </Link>
           )}
         </div>

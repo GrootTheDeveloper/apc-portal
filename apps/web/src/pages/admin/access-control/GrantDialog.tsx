@@ -55,6 +55,9 @@ export function GrantDialog({ role, place: initialPlace, data, viewerId, onClose
     .filter((account) => account.id !== viewerId && !taken.has(account.id))
     .toSorted((a, b) => a.fullName.localeCompare(b.fullName, 'vi'))
   const person = candidates.find((account) => account.id === userId)
+  // Người gửi không tự duyệt được: không còn ai khác giữ quyền kỹ thuật thì yêu cầu nằm chờ mãi.
+  const noApprover =
+    role === 'TECH_ADMIN' && !sameRole.some((holder) => holder.userId !== viewerId && holder.status === 'ACTIVE' && holder.accountStatus === 'ACTIVE')
 
   async function handleSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault()
@@ -128,6 +131,7 @@ export function GrantDialog({ role, place: initialPlace, data, viewerId, onClose
                 ))}
               </select>
             </span>
+            <span className="font-body text-[14px] font-normal">Chỉ chọn được bạn đã đăng nhập và đặt mật khẩu riêng.</span>
             <FieldError messages={errors.fields.userId} />
           </label>
 
@@ -187,10 +191,17 @@ export function GrantDialog({ role, place: initialPlace, data, viewerId, onClose
             <FieldError messages={errors.fields.reason} />
           </label>
           {role === 'TECH_ADMIN' && <p className="text-muted">Quyền kỹ thuật cần hai người đồng ý: bạn gửi, rồi một bạn đang giữ quyền này duyệt.</p>}
+          {noApprover && (
+            <p className="admin-note admin-note-gold !mb-0">
+              {sameRole.some((holder) => holder.userId === viewerId)
+                ? 'Hiện chỉ mình bạn giữ quyền kỹ thuật, mà người gửi không tự duyệt được. Bạn nhờ một bạn khác trong Ban Chủ nhiệm gửi yêu cầu này, rồi bạn duyệt.'
+                : 'Chưa có ai giữ quyền kỹ thuật để duyệt yêu cầu này.'}
+            </p>
+          )}
 
           <div className="admin-actions">
             <ModalCloseButton disabled={pending}>Quay lại</ModalCloseButton>
-            <Button type="submit" disabled={pending || own}>
+            <Button type="submit" disabled={pending || own || noApprover}>
               <Icon name={role === 'TECH_ADMIN' ? 'send' : 'check'} className="text-[20px]" />
               {pending ? 'Đang gửi…' : role === 'TECH_ADMIN' ? 'Gửi duyệt' : 'Giao vai'}
             </Button>

@@ -442,6 +442,12 @@ describe('kết quả công khai', () => {
     expect(new Date(body.contest.endAt).getTime()).toBeGreaterThan(Date.now())
     expect(JSON.stringify(body)).not.toMatch(/judgeAccount|groupUrl|guestEmail|registrationCode/)
   })
+
+  it('trang chung bỏ qua buổi CLB chỉ đồng tổ chức hoặc hỗ trợ', async () => {
+    const others = await Promise.all((['CO_HOST', 'SUPPORT'] as const).map((clubRole) => createContest('open', { clubRole, startAt: new Date(Date.now() + HOUR), endAt: new Date(Date.now() + 2 * HOUR) })))
+    const { body } = await call(null, 'GET', '/public/contests')
+    expect(others.map(({ slug }) => slug)).not.toContain(body.contest?.slug)
+  })
 })
 
 describe('thư nhắc trước ngày thi', () => {

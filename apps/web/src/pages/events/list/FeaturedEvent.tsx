@@ -5,7 +5,7 @@ import { Icon } from '../../../components/Icon'
 import { SeatBar } from '../../../components/SeatBar'
 import { useAuth } from '../../../hooks/useAuth'
 import { guardRedirect } from '../../../lib/auth'
-import { formatTime } from '../../../lib/format'
+import { formatTime, isDateOnly } from '../../../lib/format'
 import { capitalize, dayLabel } from '../../../lib/when'
 import { EventCover } from '../../portal/events/EventCover'
 import { shortTitle, typeLabel } from '../text'
@@ -32,7 +32,7 @@ export function FeaturedEvent({ event, from }: { event: EventListItem; from: str
           <span className={`${CHIP} bg-apc-gold text-ink`}>{state === 'live' ? 'Đang diễn ra' : capitalize(dayLabel(event.startAt))}</span>
           <span className={`${CHIP} bg-apc-blue-pale text-[#0B4A94]`}>{typeLabel(event.eventType)}</span>
         </p>
-        <p className="font-display text-[44px] font-extrabold leading-[1.05] text-apc-gold lg:text-[62px]">{formatTime(event.startAt)}</p>
+        {!isDateOnly(event) && <p className="font-display text-[44px] font-extrabold leading-[1.05] text-apc-gold lg:text-[62px]">{formatTime(event.startAt)}</p>}
         <h2 className="mb-2 mt-0.5 text-balance font-display text-[28px] font-extrabold leading-[1.05] [overflow-wrap:anywhere] lg:mb-3 lg:text-[38px]">
           <Link to={to} state={{ from }} className="text-paper hover:text-paper hover:underline">
             {shortTitle(event)}

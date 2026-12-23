@@ -26,7 +26,7 @@ export function eventTime({ startAt, endAt }: Timed, now = new Date()) {
 }
 
 /** "13/12", năm trước thì "15/11/2025"; cuộc thi nhiều vòng thì "11/2025 tới 02/2026". */
-export function pastDate({ startAt, qualifierStartAt }: Pick<EventListItem, 'startAt' | 'qualifierStartAt'>, now = new Date()) {
+export function pastDate({ startAt, qualifierStartAt }: Pick<EventListItem, 'startAt'> & { qualifierStartAt?: string | null }, now = new Date()) {
   const last = vnParts(startAt)
   const month = ({ month: value }: { month: number }) => String(value).padStart(2, '0')
   if (qualifierStartAt) {

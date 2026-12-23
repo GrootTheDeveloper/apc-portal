@@ -2,7 +2,8 @@ import { useState, type CSSProperties } from 'react'
 
 import { buttonClass } from '../../../components/buttonClass'
 import { Eyebrow } from '../../../components/Eyebrow'
-import { useSite, useSiteText } from '../../../hooks/useSite'
+import { UmtojLink } from '../../../components/UmtojLink'
+import { useSiteText } from '../../../hooks/useSite'
 
 // Bài mini để chơi thử ngay trên trang: đọc code C++, chọn output đúng. answer phải nằm trong options.
 const PROBLEMS = [
@@ -134,7 +135,6 @@ const FEATURES = ['Nộp bài là thấy ngay kết quả AC/WA', 'Thi contest c
 export function JudgeSection() {
   const t = useSiteText('home')
   const own = t.own('judge.text')
-  const { umtojUrl } = useSite().site.settings
   return (
     <section className="screen field-graph flex items-center overflow-hidden px-4 py-[42px] lg:py-[clamp(40px,8vh,96px)] text-paper md:px-8">
       <div className="mx-auto grid w-full max-w-container-max gap-y-7 lg:grid-cols-[1fr_1.05fr] lg:grid-rows-[1fr_auto] lg:gap-x-20">
@@ -177,13 +177,11 @@ export function JudgeSection() {
         <div data-rv className="min-w-0 text-ink lg:col-start-2 lg:row-span-2 lg:row-start-1 lg:self-center" style={{ '--d': '160ms' } as CSSProperties}>
           <MiniJudge />
         </div>
-        {umtojUrl && (
-          <div data-rv className="lg:self-start" style={{ '--d': '260ms' } as CSSProperties}>
-            <a className={buttonClass('light', 'max-lg:w-full')} href={umtojUrl} target="_blank" rel="noopener noreferrer">
-              Luyện tiếp trên UMTOJ ↗
-            </a>
-          </div>
-        )}
+        <div data-rv className="lg:self-start" style={{ '--d': '260ms' } as CSSProperties}>
+          <UmtojLink className={buttonClass('light', 'max-lg:w-full')} external=" ↗">
+            Luyện tiếp trên UMTOJ
+          </UmtojLink>
+        </div>
       </div>
     </section>
   )

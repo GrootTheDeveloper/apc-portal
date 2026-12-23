@@ -42,7 +42,7 @@ export function PendingStrip({ request, holders, viewerId, canCancel, canApprove
         <p>
           {request.from.id === viewerId ? 'Bạn' : shortName(request.from.fullName)} đang {request.verb} <b>{request.about.fullName}</b>
           {request.tail && ` ${request.tail}`}.{' '}
-          {!mine && approvers.length === 0 && 'Hiện chưa có ai khác giữ quyền kỹ thuật để duyệt.'}
+          {!mine && approvers.length === 0 && 'Hiện chưa có ai khác giữ quyền kỹ thuật để duyệt. Bạn rút yêu cầu rồi nhờ một bạn khác trong Ban Chủ nhiệm gửi lại.'}
           {!mine && approvers.length > 0 && (
             <>
               Cần{' '}

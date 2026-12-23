@@ -1,12 +1,13 @@
 import { Link } from 'react-router-dom'
 
+import { UmtojLink } from '../components/UmtojLink'
 import { useSite } from '../hooks/useSite'
 
 const linkClass = 'inline-flex min-h-11 min-w-11 items-center gap-1 text-[16px] transition-colors hover:text-apc-gold-soft lg:min-h-[33px]'
 
 /** Chân trang công khai (Sitemap mục 5.1). Fanpage và email lấy từ thông tin CLB do Ban Chủ nhiệm nhập. */
 export function SiteFooter({ email, fanpage }: { email: string; fanpage: string | undefined }) {
-  const { place, umtojUrl } = useSite().site.settings
+  const { place } = useSite().site.settings
   const columns: { heading: string; links: { label: string; to?: string; href?: string }[] }[] = [
     {
       heading: 'Khám phá',
@@ -23,7 +24,7 @@ export function SiteFooter({ email, fanpage }: { email: string; fanpage: string 
       links: [
         { label: 'Gia nhập APC', to: '/recruitment' },
         { label: 'Xem lại đơn, vé', to: '/lookup' },
-        ...(umtojUrl ? [{ label: 'UMTOJ', href: umtojUrl }] : []),
+        { label: 'UMTOJ' },
       ],
     },
     {
@@ -41,7 +42,7 @@ export function SiteFooter({ email, fanpage }: { email: string; fanpage: string 
               <span aria-hidden className="opacity-60">
                 {'// '}
               </span>
-              văn phòng ở {place.charAt(0).toLowerCase() + place.slice(1)}
+              ở {place.charAt(0).toLowerCase() + place.slice(1)}
             </p>
             <p className="mt-2 font-display text-balance text-[clamp(21px,2vw,24px)] font-bold leading-tight">
               Bạn có ý tưởng? <span className="text-apc-gold lg:block">Nhắn cho tụi mình.</span>
@@ -58,14 +59,17 @@ export function SiteFooter({ email, fanpage }: { email: string; fanpage: string 
                 <ul className="mt-1.5 max-lg:contents">
                   {column.links.map((link) => (
                     <li key={link.label}>
-                      {link.to ? (
+                      {link.label === 'UMTOJ' ? (
+                        <UmtojLink className={linkClass} external={<span aria-hidden>↗</span>}>
+                          UMTOJ
+                        </UmtojLink>
+                      ) : link.to ? (
                         <Link className={linkClass} to={link.to}>
                           {link.label}
                         </Link>
                       ) : (
                         <a className={linkClass} href={link.href} {...(link.href?.startsWith('http') ? { target: '_blank', rel: 'noopener noreferrer' } : {})}>
                           {link.label}
-                          {link.label === 'UMTOJ' && <span aria-hidden>↗</span>}
                         </a>
                       )}
                     </li>

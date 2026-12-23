@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react'
 import { Link, NavLink, useLocation } from 'react-router-dom'
 
+import { UmtojLink, UmtojNotice } from '../components/UmtojLink'
 import { buttonClass } from '../components/buttonClass'
 import { Icon } from '../components/Icon'
 import { useAuth } from '../hooks/useAuth'
@@ -49,6 +50,7 @@ export function Navbar({ round, fanpage }: { round: OpenRound; fanpage: string |
   const [openedAt, setOpenedAt] = useState<string | null>(null)
   const menuOpen = openedAt === key
   const toggle = useRef<HTMLButtonElement>(null)
+  const [notice, setNotice] = useState(false)
   const closeMenu = () => setOpenedAt(null)
   useMediaMatch('(min-width: 1280px)', closeMenu)
 
@@ -92,11 +94,9 @@ export function Navbar({ round, fanpage }: { round: OpenRound; fanpage: string |
               {link.label}
             </NavLink>
           ))}
-          {umtojUrl && (
-            <a href={umtojUrl} target="_blank" rel="noopener noreferrer" className={`${linkBase} after:scale-x-0`}>
-              UMTOJ <span aria-hidden>↗</span>
-            </a>
-          )}
+          <UmtojLink className={`${linkBase} after:scale-x-0`} external={<span aria-hidden> ↗</span>}>
+            UMTOJ
+          </UmtojLink>
         </nav>
         <div className="hidden items-center gap-6 xl:flex">
           <Link to="/search" aria-label="Tìm kiếm trong APC" title="Tìm kiếm trong APC" className="grid h-[46px] w-[46px] place-items-center rounded-xl bg-soft hover:bg-apc-blue-pale">
@@ -116,6 +116,7 @@ export function Navbar({ round, fanpage }: { round: OpenRound; fanpage: string |
           {menuOpen ? 'Đóng' : 'Menu'}
         </button>
       </div>
+      {notice && <UmtojNotice onClose={() => setNotice(false)} />}
       {menuOpen && (
         <div id="mobile-menu" className="absolute inset-x-0 top-full h-[calc(100dvh-72px)] overflow-y-auto overscroll-contain bg-paper px-4 pb-8 pt-1.5 md:px-8 xl:hidden">
           <SiteSearch onSearch={closeMenu} />
@@ -126,11 +127,25 @@ export function Navbar({ round, fanpage }: { round: OpenRound; fanpage: string |
                 <Icon name="chevron_right" className="ml-auto text-[26px] text-[#9FB0C6]" />
               </NavLink>
             ))}
-            {umtojUrl && (
+            {umtojUrl ? (
               <a href={umtojUrl} target="_blank" rel="noopener noreferrer" onClick={closeMenu} className={phoneLinkClass}>
                 UMTOJ
                 <Icon name="north_east" className="ml-2 text-[22px] text-muted" />
               </a>
+            ) : (
+              <button
+                type="button"
+                aria-haspopup="dialog"
+                className={`${phoneLinkClass} w-full text-left`}
+                onClick={() => {
+                  // Menu đóng trước, tiêu điểm đứng ở nút Menu để đóng hộp xong còn chỗ quay về.
+                  closeMenu()
+                  toggle.current?.focus()
+                  setNotice(true)
+                }}
+              >
+                UMTOJ
+              </button>
             )}
           </nav>
           {round && (

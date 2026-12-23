@@ -31,10 +31,11 @@ function eventNote({ startAt, status, location, isOnline }: EventListItem) {
 }
 
 /** Ban và người khớp tên, không phân biệt dấu. Danh sách công khai chỉ có người đã đồng ý. */
-function matchPeople({ board, departments, alumni }: People, query: string): Row[] {
+function matchPeople({ board, advisors = [], departments, alumni }: People, query: string): Row[] {
   const hit = (name: string) => fold(name).includes(fold(query))
   const faces = [
     ...board.map((face) => ({ ...face, note: face.title ?? 'Ban Chủ nhiệm' })),
+    ...advisors.map((face) => ({ ...face, note: face.title ?? 'Ban Cố vấn' })),
     ...departments.flatMap(({ name, items }) => items.map((face) => ({ ...face, note: [face.title, name].filter(Boolean).join(', ') }))),
     ...alumni.map((face) => ({ ...face, note: face.title ?? 'Cựu thành viên' })),
   ]

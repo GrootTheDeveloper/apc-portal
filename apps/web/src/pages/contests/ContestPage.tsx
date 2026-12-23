@@ -12,7 +12,7 @@ import { useAuth } from '../../hooks/useAuth'
 import { useFanpage } from '../../hooks/useFanpage'
 import { guardRedirect } from '../../lib/auth'
 import { deadline, splitEdition } from '../../lib/contest'
-import { formatDayMonth, vnParts } from '../../lib/format'
+import { formatDate, formatDayMonth, vnParts } from '../../lib/format'
 import { Mark } from '../events/list/EventsHero'
 import { type ContestState, contestState, type PublicContest, rulesUrl } from './types'
 
@@ -61,6 +61,8 @@ function Contest({ contest }: { contest: PublicContest | null }) {
   const state = contestState(contest)
   const { name, edition } = splitEdition(contest?.title ?? 'APC Contest')
   const short = lineOf(contest, state)
+  // Đã thi xong mà hệ thống không có kết quả: chỉ kể lại buổi, không vẽ các bước hay bục giải gợi ý.
+  const past = state === 'past' ? contest : null
   return (
     <>
       <Seo title={contest?.title ?? 'APC Contest'} description={contest?.summary ?? 'Cuộc thi lập trình cá nhân của CLB APC. Bạn làm được tới đâu sẽ có điểm tới đó.'} path={contest ? `/contests/${contest.slug}` : '/contests'} />
@@ -68,7 +70,7 @@ function Contest({ contest }: { contest: PublicContest | null }) {
         <div aria-hidden className="absolute inset-0 overflow-hidden">
           <img alt="" src="/assets/mascot/manh_xanh.webp" width={560} height={507} className="absolute -right-[46px] -top-4 w-[230px] max-w-none lg:right-[31%] lg:-top-[34px] lg:w-[480px]" />
         </div>
-        <div className={`relative ${wrapClass} pb-[120px] pt-[22px] lg:pb-[62px] lg:pt-[46px]`}>
+        <div className={`relative ${wrapClass} pb-[120px] pt-[22px] lg:min-h-[440px] lg:pb-[62px] lg:pt-[46px]`}>
           <div className="lg:max-w-[600px]">
             <Eyebrow>cuộc thi lập trình của clb</Eyebrow>
             <h1 className="mt-1.5 font-display text-[50px] font-extrabold leading-[1.03] tracking-[-0.02em] [overflow-wrap:anywhere] lg:mt-2 lg:text-[76px]">
@@ -110,12 +112,12 @@ function Contest({ contest }: { contest: PublicContest | null }) {
             )}
           </p>
           {contest?.results && <Results results={contest.results} twoRounds={contest.qualifierStartAt !== null} />}
-          <Steps contest={contest} state={state} />
+          {past ? <PastContest contest={past} /> : <Steps contest={contest} state={state} />}
         </div>
       </div>
 
       <section className="mt-10 bg-soft px-4 py-9 md:px-8 lg:mt-16 lg:py-16">
-        <div className={`${wrapClass} grid items-start gap-[30px] lg:grid-cols-2 lg:gap-11`}>
+        <div className={`${wrapClass} grid items-start gap-[30px] lg:gap-11 ${past && past.prizes.length === 0 ? '' : 'lg:grid-cols-2'}`}>
           <div>
             <h2 className={h2Class}>
               Thể lệ cuộc thi <span className="text-apc-red">rất ngắn gọn</span>
@@ -134,7 +136,7 @@ function Contest({ contest }: { contest: PublicContest | null }) {
               </a>
             )}
           </div>
-          <Podium prizes={contest?.prizes ?? []} twoRounds={!contest || contest.qualifierStartAt !== null} />
+          {!(past && past.prizes.length === 0) && <Podium prizes={contest?.prizes ?? []} twoRounds={!contest || contest.qualifierStartAt !== null} />}
         </div>
       </section>
 
@@ -233,7 +235,7 @@ function lineOf(contest: PublicContest | null, state: ContestState): { text: str
     case 'postponed':
       return { text: 'Cuộc thi đang tạm hoãn, có ngày mới tụi mình sẽ báo nhé' }
     case 'past':
-      return { text: 'Cuộc thi đã xong, tụi mình đang tổng hợp kết quả' }
+      return { text: `Cuộc thi đã diễn ra ngày ${formatDate(contest.startAt)}` }
     case 'live':
       return { text: 'Vòng chung kết đang diễn ra' }
     case 'open':
@@ -265,6 +267,25 @@ function Results({ results, twoRounds }: { results: NonNullable<PublicContest['r
         ))}
       </ul>
       <p className="mt-3">Tên mỗi bạn chỉ hiện ở đây khi bạn ấy đồng ý. Bạn nào thi {twoRounds ? 'đủ hai vòng' : 'xong'} đều có giấy xác nhận và có thể tải về ở trang xem điểm.</p>
+    </section>
+  )
+}
+
+export function PastContest({ contest }: { contest: PublicContest }) {
+  return (
+    <section aria-label="Về cuộc thi này" className="mt-[22px] max-w-[820px] rounded-[20px] bg-soft p-5 lg:mt-11 lg:p-7">
+      <p className="font-display text-[22px] font-bold leading-[1.15] [overflow-wrap:anywhere]">{[formatDate(contest.startAt), contest.location].filter(Boolean).join(', ')}</p>
+      <p className="mt-2 whitespace-pre-line leading-relaxed [overflow-wrap:anywhere]">{contest.summary || contest.description}</p>
+      <div className="mt-4 flex flex-wrap gap-3">
+        <Link to={`/events/${contest.slug}`} className={buttonClass('blue')}>
+          Xem trang buổi thi
+        </Link>
+        {contest.recapSlug && (
+          <Link to={`/news/${contest.recapSlug}`} className={buttonClass('outline')}>
+            Đọc bài kể lại
+          </Link>
+        )}
+      </div>
     </section>
   )
 }
