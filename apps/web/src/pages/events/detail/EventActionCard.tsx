@@ -108,13 +108,13 @@ export function EventActionCard({ event, fanpage, onChanged, preview = false }: 
         )
       case 'postponed':
         return (
-          <Panel icon="event_repeat" iconClass={GOLD_ICON} title="Buổi này đang hoãn" action={<OtherEvents />}>
+          <Panel icon="event_repeat" iconClass={GOLD_ICON} title="Buổi này đang hoãn" action={seated ? <Link to={`/portal/events/${event.id}`} className={buttonClass('blue', 'w-full')}>Xem lại vé</Link> : <OtherEvents />}>
             {event.postponeReason && `${event.postponeReason.trim().replace(/\.$/, '')}. `}
             {seated ? 'Chỗ của bạn vẫn được giữ, khi có ngày mới tụi mình sẽ báo ngay.' : 'Khi có ngày mới, tụi mình sẽ nhận giữ chỗ lại nhé.'}
           </Panel>
         )
       case 'live':
-        return <Live event={event} />
+        return <Live event={event} member={member !== null} />
     }
     if (seated) return <Seated event={event} registration={mine.data!} now={now} onChanged={changed} />
     switch (state) {
@@ -327,7 +327,7 @@ function Seated({ event, registration, now, onChanged }: { event: EventDetail; r
           </>
         }
       >
-        Còn {timeLeft(event.startAt, now)} nữa là tụi mình gặp nhau.
+        {new Date(event.startAt) <= now ? 'Buổi đang diễn ra rồi, bạn mở vé để vào nhé.' : `Còn ${timeLeft(event.startAt, now)} nữa là tụi mình gặp nhau.`}
       </Panel>
       <ConfirmDialog
         keep
@@ -350,10 +350,10 @@ function Seated({ event, registration, now, onChanged }: { event: EventDetail; r
   )
 }
 
-function Live({ event }: { event: EventDetail }) {
+function Live({ event, member }: { event: EventDetail; member: boolean }) {
   if (!event.location)
     return (
-      <Panel tone="red" icon="sensors" title="Đang diễn ra rồi!" action={<Link to="/lookup" className={buttonClass('gold', 'w-full')}>Xem lại vé</Link>}>
+      <Panel tone="red" icon="sensors" title="Đang diễn ra rồi!" action={<Link to={member ? `/portal/events/${event.id}` : '/lookup'} className={buttonClass('gold', 'w-full')}>Xem lại vé</Link>}>
         Buổi này diễn ra online, nếu đã giữ chỗ thì bạn mở vé để vào nhé.
       </Panel>
     )
