@@ -4,6 +4,7 @@ import { useLocation } from 'react-router-dom'
 import { Button } from '../../components/Button'
 import { FieldError } from '../../components/FieldError'
 import { inputClass } from '../../components/formClass'
+import { FormScreen } from '../../components/FormScreen'
 import { Icon } from '../../components/Icon'
 import { Seo } from '../../components/Seo'
 import { useFormErrors } from '../../hooks/useFormErrors'
@@ -15,6 +16,7 @@ import { flatButtons } from './states'
 import type { Credentials, LookupResult } from './types'
 
 type Problem = { title: string; text: string }
+const columnClass = 'mx-auto min-h-[72vh] w-full max-w-[492px] px-4 pb-16 pt-2 sm:pb-20 sm:pt-6'
 
 function problemOf(error: unknown): Problem {
   if (!(error instanceof ApiError)) return { title: 'Tụi mình chưa mở được lúc này', text: 'Bạn thử lại giúp tụi mình nhé.' }
@@ -35,11 +37,11 @@ function handedOver(state: unknown): Credentials | null {
 export function LookupPage() {
   const { key, state } = useLocation()
   return (
-    <main className="no-banner mx-auto min-h-[72vh] w-full max-w-[492px] px-4 pb-16 pt-2 sm:pb-20 sm:pt-6">
+    <>
       <Seo title="Xem lại đơn, vé" path="/lookup" robots="noindex, nofollow" />
       {/* Bấm lại link trên menu khi đang xem kết quả thì về màn gõ mã. */}
       <Lookup key={key} initial={handedOver(state)} />
-    </main>
+    </>
   )
 }
 
@@ -85,19 +87,35 @@ function Lookup({ initial }: { initial: Credentials | null }) {
   if (result) {
     const shared = { credentials, fanpage, onReload: () => void find(credentials) }
     return (
-      <div ref={screen} tabIndex={-1} className={`outline-none ${flatButtons}`}>
-        {result.kind === 'APPLICATION' ? (
-          <ApplicationStatusView app={result} onChange={(app) => setResult({ kind: 'APPLICATION', ...app })} {...shared} />
-        ) : (
-          <TicketView ticket={result} onChange={(ticket) => setResult({ kind: 'TICKET', ...ticket })} {...shared} />
-        )}
-      </div>
+      <main className={`no-banner ${columnClass}`}>
+        <div ref={screen} tabIndex={-1} className={`outline-none ${flatButtons}`}>
+          {result.kind === 'APPLICATION' ? (
+            <ApplicationStatusView app={result} onChange={(app) => setResult({ kind: 'APPLICATION', ...app })} {...shared} />
+          ) : (
+            <TicketView ticket={result} onChange={(ticket) => setResult({ kind: 'TICKET', ...ticket })} {...shared} />
+          )}
+        </div>
+      </main>
     )
   }
 
+  const mascot = problem ? 'song_quen' : 'song_tim'
   return (
-    <>
-      <img src={`/assets/mascot/${problem ? 'song_quen' : 'song_tim'}.webp`} alt="" width={288} height={320} className={`mx-auto mb-3.5 w-auto ${problem ? 'h-[130px]' : 'h-[150px]'}`} />
+    <FormScreen
+      className="no-banner"
+      contentClassName={`${columnClass} lg:min-h-0`}
+      guide={{
+        tone: 'gold',
+        mascot,
+        title: 'Bạn dùng mã nào?',
+        tips: [
+          'Bạn dùng mã đơn đã lưu sau khi nộp đơn vào CLB hoặc mã đăng ký trên vé.',
+          'Khi dán mã, bạn có thể giữ nguyên dấu gạch ngang và khoảng trắng.',
+          'Bạn nhập đúng email đã dùng cho đơn hoặc vé đó nhé.',
+        ],
+      }}
+    >
+      <img src={`/assets/mascot/${mascot}.webp`} alt="" width={288} height={320} className={`mx-auto mb-3.5 w-auto ${problem ? 'h-[130px]' : 'h-[150px]'}`} />
       <h1 className="font-display text-[32px] font-extrabold leading-[1.05]">Xem lại đơn, vé</h1>
       <p className="mb-4 mt-1.5">Bạn nhập mã và email đã dùng khi nộp đơn, giữ chỗ hoặc đăng ký thi.</p>
       {problem && (
@@ -153,13 +171,13 @@ function Lookup({ initial }: { initial: Credentials | null }) {
         </Button>
       </form>
       {fanpage && (
-        <p className="mt-4 text-center">
+        <p className="mt-4 text-center lg:mt-1">
           Bạn mất mã?{' '}
           <a href={fanpage} target="_blank" rel="noopener noreferrer" className="inline-flex min-h-11 items-center font-extrabold text-apc-blue underline underline-offset-2">
             Nhắn fanpage
           </a>
         </p>
       )}
-    </>
+    </FormScreen>
   )
 }

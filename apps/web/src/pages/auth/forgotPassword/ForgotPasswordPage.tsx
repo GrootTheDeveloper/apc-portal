@@ -38,7 +38,17 @@ function AskClub({ fanpage }: { fanpage: string | undefined }) {
   // Giữ `returnTo` để đăng nhập xong vẫn về đúng trang đang định vào.
   const { search } = useLocation()
   return (
-    <AuthScreen>
+    <AuthScreen
+      guide={{
+        tone: 'ink',
+        mascot: 'song_quen',
+        title: 'Để APC giúp bạn nhé',
+        tips: [
+          'Bạn nhắn riêng cho CLB và chuẩn bị mã số sinh viên để xác nhận tài khoản.',
+          'Khi nhận được mật khẩu tạm, bạn dùng mật khẩu đó để đăng nhập rồi đặt mật khẩu mới.',
+        ],
+      }}
+    >
       <img src="/assets/mascot/song_quen.webp" alt="" width={126} height={190} className="mx-auto mb-3" />
       <h1 className={`${authTitleClass} text-[34px]`}>Bạn quên mật khẩu?</h1>
       <p className="mb-5 mt-1.5">Không sao đâu, bạn nhắn cho CLB nhé. Tụi mình sẽ hỏi lại mã số sinh viên để xác nhận rồi gửi mật khẩu tạm cho bạn.</p>

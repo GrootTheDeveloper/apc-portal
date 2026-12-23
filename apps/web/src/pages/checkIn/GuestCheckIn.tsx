@@ -7,6 +7,7 @@ import { buttonClass, pillClass } from '../../components/buttonClass'
 import { ConsentBox } from '../../components/ConsentBox'
 import { FieldError } from '../../components/FieldError'
 import { inputClass } from '../../components/formClass'
+import type { FormGuide } from '../../components/FormScreen'
 import { useApi } from '../../hooks/useApi'
 import { useFanpage } from '../../hooks/useFanpage'
 import { useFormErrors } from '../../hooks/useFormErrors'
@@ -40,7 +41,7 @@ const loginLine = (
   </p>
 )
 
-/** Khách: gõ email là xong nếu đã giữ chỗ; chưa thì điền thêm một chút. Người chỉ gõ email không thấy mã vé. */
+/** Khách chỉ nhập email thì không thấy mã vé. */
 export function GuestCheckIn() {
   const fanpage = useFanpage()
   const [code, setCode] = useState(keptCode)
@@ -70,9 +71,21 @@ export function GuestCheckIn() {
     }
   }
 
+  const error = blocked ?? (code ? lookup.error : undefined)
+  const enteringCode = !code || isCodeError(error)
+  const guide: FormGuide | undefined = enteringCode || (!error && lookup.data && !asking) ? {
+    tone: 'blue',
+    mascot: 'nang_comat',
+    title: 'Điểm danh cùng APC',
+    tips: [
+      ...(enteringCode ? ['Bạn nhập mã trên màn chiếu rồi bấm Tiếp tục để sang bước nhập email.'] : []),
+      'Nếu đã giữ chỗ, bạn dùng email trên vé để tụi mình ghi nhận bạn có mặt.',
+      'Nếu chưa giữ chỗ, bạn có thể điền thêm thông tin khi buổi có nhận khách và còn chỗ.',
+    ],
+  } : undefined
+
   function step() {
-    const error = blocked ?? (code ? lookup.error : undefined)
-    if (!code || isCodeError(error))
+    if (enteringCode)
       return (
         <CodeEntry
           initial={code ?? ''}
@@ -105,7 +118,7 @@ export function GuestCheckIn() {
   return (
     <div className="min-h-svh md:bg-soft">
       <Navbar round={null} fanpage={fanpage} />
-      <CardScreen>{step()}</CardScreen>
+      <CardScreen guide={guide}>{step()}</CardScreen>
     </div>
   )
 }
@@ -157,7 +170,7 @@ function EmailForm({ initial, onSend }: { initial: string; onSend: (email: strin
 
   return (
     <form {...errors.form} onSubmit={handleSubmit} noValidate aria-busy={pending}>
-      <img src="/assets/mascot/nang_comat.webp" alt="" className="mx-auto -mt-3 mb-3 h-[170px] w-auto" />
+      <img src="/assets/mascot/nang_comat.webp" alt="" className="mx-auto -mt-3 mb-3 h-[170px] w-auto lg:hidden" />
       <div className="text-center">
         <StepTitle>Chào bạn mới!</StepTitle>
         <p className="mb-[18px] mt-[5px]">Nếu bạn đã giữ chỗ trước, bạn nhập email ghi trên vé để điểm danh nhé.</p>

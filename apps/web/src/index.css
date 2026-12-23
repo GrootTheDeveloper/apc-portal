@@ -60,6 +60,13 @@ button, a { -webkit-tap-highlight-color: transparent; }
 @media (max-width: 1023px) { .site-body:has(.no-nav) .site-nav { display: none; } }
 @media (min-width: 1024px) { .site-body:has(.no-nav-lg) .site-nav { display: none; } }
 
+/* Khi chưa có từ khóa, khung tìm kiếm chiếm phần còn lại dưới menu và dải tuyển. */
+@media (min-width: 1024px) {
+  .site-body:has(.search-start) { display: flex; flex-direction: column; min-height: 100svh; }
+  #noi-dung:has(> .search-start) { display: grid; flex-grow: 1; }
+  #noi-dung > .search-start { min-height: auto; }
+}
+
 /* ---------- chất liệu dùng chung ---------- */
 @layer components {
   /* Nút, link chữ nằm trong dòng: chữ vẫn nhỏ nhưng chỗ chạm đủ 44px, không làm dòng cao thêm. */

@@ -70,7 +70,17 @@ function ResetWithLink({ token, email, invite }: LinkInfo) {
   if (step === 'expired' || check.error?.code === 'link_expired') return <LinkExpired email={email} invite={invite} />
 
   return (
-    <AuthScreen>
+    <AuthScreen
+      guide={check.loading || check.error ? undefined : {
+        tone: 'blue',
+        mascot: 'lua_khoa',
+        title: 'Bạn kiểm tra kỹ nhé',
+        tips: [
+          'Mật khẩu hiện rõ khi bạn gõ. Nếu có người ở gần, bạn có thể bấm “Ẩn”.',
+          'Sau khi lưu, bạn dùng mật khẩu vừa đặt để đăng nhập vào APC.',
+        ],
+      }}
+    >
       <AsyncState loading={check.loading} error={check.error} empty={false} onRetry={check.reload}>
         <img src="/assets/mascot/lua_khoa.webp" alt="" width={161} height={182} className="mx-auto mb-3" />
         <h1 className={`${authTitleClass} text-[34px]`}>{invite ? 'Bạn đặt mật khẩu của mình nhé!' : 'Bạn đặt mật khẩu mới nhé!'}</h1>
@@ -112,7 +122,17 @@ function LinkExpired({ email, invite }: Pick<LinkInfo, 'email' | 'invite'>) {
   // Tài khoản chưa vào lần nào thì không tự xin link được, CLB gửi lại thư mời.
   if (invite)
     return (
-      <AuthResult image={{ src: '/assets/mascot/song_dongho.webp', width: 168, height: 216 }} title="Link này đã hết hạn rồi" text={<>Nếu đã đặt mật khẩu thì bạn đăng nhập luôn được. Còn chưa thì bạn <FanpageLink url={fanpage} className={authLinkClass}>nhắn tụi mình</FanpageLink> gửi lại thư mời nhé.</>}>
+      <AuthResult
+        image={{ src: '/assets/mascot/song_dongho.webp', width: 168, height: 216 }}
+        title="Link này đã hết hạn rồi"
+        text={<>Nếu đã đặt mật khẩu thì bạn đăng nhập luôn được. Còn chưa thì bạn <FanpageLink url={fanpage} className={authLinkClass}>nhắn tụi mình</FanpageLink> gửi lại thư mời nhé.</>}
+        guide={{
+          tone: 'ink',
+          mascot: 'song_dongho',
+          title: 'Bạn cần thư mời mới?',
+          tips: ['Bạn nhắn CLB để xin lại thư mời nếu chưa đặt mật khẩu.', 'Khi nhận được thư mới nhất, bạn mở liên kết trong thư để đặt mật khẩu.'],
+        }}
+      >
         <Link to="/login" className={buttonClass('primary', 'mb-1 w-full')}>
           Đăng nhập
         </Link>
@@ -122,6 +142,15 @@ function LinkExpired({ email, invite }: Pick<LinkInfo, 'email' | 'invite'>) {
   return (
     <AuthResult
       image={{ src: '/assets/mascot/song_dongho.webp', width: 168, height: 216 }}
+      guide={{
+        tone: 'ink',
+        mascot: 'song_dongho',
+        title: 'Bạn mở thư mới nhất nhé',
+        tips: [
+          'Nếu đã xin lại liên kết, bạn hãy tìm thư gần nhất từ APC trong hộp thư đến hoặc mục thư rác.',
+          'Liên kết đặt lại mật khẩu chỉ dùng được một lần và có hiệu lực trong 60 phút.',
+        ],
+      }}
       title="Link này đã hết hạn rồi"
       text={
         email
