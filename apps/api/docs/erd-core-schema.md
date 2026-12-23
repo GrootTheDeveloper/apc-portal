@@ -135,6 +135,8 @@ erDiagram
   face_cards |o--|o users : "user"
   face_cards |o--|o contacts : "contact"
   face_cards }o--|o stored_files : "photoFile"
+  achievements }o--|| users : "user"
+  achievements }o--|o users : "reviewedBy"
   club_years }o--|o documents : "planDocument"
   year_programs }o--|| club_years : "clubYear"
   year_programs }o--|o users : "owner"
@@ -230,6 +232,9 @@ erDiagram
     String linkUrl "tùy chọn. Chỉ http/https"
     Boolean showZalo "Cho hiện phoneNumber trong danh bạ, chỉ chính chủ bật"
     DateTime joinedAt "tùy chọn. Ngày vào CLB; khác createdAt là ngày tạo tài khoản. Trống là chưa biết"
+    Boolean avatarCutout "Ảnh đại diện đã tách nền; đổi hay gỡ ảnh thì về false"
+    String showcasePins "Tối đa 3, đúng thứ tự ghim"
+    String showcaseHidden
     String mentorId FK "tùy chọn. Người kèm bạn mới"
     Json onboarding "tùy chọn. Các bước người mới đã làm"
     DateTime lockedAt "tùy chọn"
@@ -952,6 +957,20 @@ erDiagram
     DateTime createdAt
     DateTime updatedAt
   }
+  achievements {
+    String id PK
+    String userId FK
+    String title
+    String organizer
+    Int year "Năm dương lịch ghi trên giải"
+    String proofUrl "tùy chọn. Chỉ http/https; chỉ chính chủ và Ban Chủ nhiệm thấy"
+    AchievementStatus status "PENDING / APPROVED / RETURNED / ARCHIVED"
+    String reviewNote "tùy chọn. Lời nhắn khi trả lại"
+    String reviewedById FK "tùy chọn"
+    DateTime reviewedAt "tùy chọn"
+    DateTime createdAt
+    DateTime updatedAt
+  }
   club_years {
     Int startYear PK "2026 là 2026-2027"
     ClubYearStatus status "PLANNED / RUNNING / CLOSED"
@@ -1235,6 +1254,8 @@ erDiagram
   face_cards |o--|o users : "user"
   face_cards |o--|o contacts : "contact"
   face_cards }o--|o stored_files : "photoFile"
+  achievements }o--|| users : "user"
+  achievements }o--|o users : "reviewedBy"
   club_years }o--|o documents : "planDocument"
   year_programs }o--|| club_years : "clubYear"
   year_programs }o--|o users : "owner"
@@ -1336,6 +1357,7 @@ erDiagram
 | `ContactGroup` | `ALUMNI`, `GUEST`, `PARTNER` |
 | `PartnerKind` | `SPEAKER`, `SCHOOL`, `OUTSIDE` |
 | `ContactHelp` | `TALK`, `MENTOR`, `JUDGE` |
+| `AchievementStatus` | `PENDING`, `APPROVED`, `RETURNED`, `ARCHIVED` |
 | `ClubYearStatus` | `PLANNED`, `RUNNING`, `CLOSED` |
 | `YearProgramKind` | `PROGRAM`, `MARKER` |
 | `YearProgramStatus` | `PLANNED`, `DONE`, `CANCELLED` |

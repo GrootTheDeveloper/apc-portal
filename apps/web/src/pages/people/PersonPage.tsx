@@ -1,4 +1,4 @@
-import { type CSSProperties, useMemo } from 'react'
+import { type CSSProperties, useMemo, useState } from 'react'
 import { Link, useParams } from 'react-router-dom'
 
 import { AsyncState } from '../../components/AsyncState'
@@ -12,15 +12,16 @@ import { useToast } from '../../hooks/useToast'
 import { useSiteContext } from '../../layouts/siteData'
 import { departmentLook } from '../../lib/departmentLook'
 import { uploadedImage } from '../../lib/image'
-import { projectImage } from '../../lib/project'
 import { copyText } from '../../lib/zalo'
 import { NotFound } from '../NotFound'
-import { cohortLabel, PROJECT_STAGES } from '../portal/members/types'
-import { type Person, plainDepartment } from './types'
+import { cohortLabel } from '../portal/members/types'
+import { Journey } from './Journey'
+import { type Person, plainDepartment, roleTag } from './types'
 
 const delay = (ms: number) => ({ '--d': `${ms}ms` }) as CSSProperties
-const heading = 'font-display text-[31px] font-extrabold leading-[1.04] tracking-[-0.02em] lg:text-[44px]'
-const CHECKS = ['bg-apc-red text-paper', 'bg-apc-gold text-ink', 'bg-apc-blue text-paper']
+
+const wrap = 'mx-auto w-full max-w-container-max px-4 md:px-8'
+const heading = 'font-display text-[33px] font-extrabold leading-[1.1] tracking-[-0.015em] lg:text-[44px]'
 
 /** Trang của một gương mặt theo mã chia sẻ (PAGE-PUB-19), cũng là nơi mã QR trên thẻ dẫn tới. Mục nào trống thì ẩn. */
 export function PersonPage() {
@@ -46,7 +47,7 @@ export function PersonPage() {
       <main key={code}>
         <Seo title={person.fullName} path={`/people/${code}`} robots="noindex, nofollow" />
         <Hero person={person} />
-        <Work person={person} />
+        {person.journey && <Journey journey={person.journey} cohort={cohortLabel(person.cohort)} />}
         <Peers person={person} />
       </main>
       <JoinStrip band={{ lead: 'Bạn muốn sinh hoạt cùng tụi mình?', mark: 'Vào APC nhé.', image: 'nang_comat', width: 318, height: 420 }} round={round} />
@@ -54,9 +55,38 @@ export function PersonPage() {
   )
 }
 
+/** Ảnh tách nền đứng trước vòng tròn vàng, ảnh thường nằm trong khung bo góc, chưa có ảnh thì linh vật mở cửa. */
+function Portrait({ person }: { person: Person }) {
+  const [broken, setBroken] = useState(false)
+  const alt = `Ảnh của ${person.fullName}`
+  if (person.avatarUrl && !person.avatarCutout) {
+    return (
+      <div data-rv className={`mb-6 h-[290px] self-center overflow-hidden rounded-[20px] border-[7px] border-paper sm:my-6 lg:h-[440px] ${departmentLook(person.department?.code).card}`}>
+        <FacePhoto src={person.avatarUrl} sizes="(min-width: 1024px) 440px, 100vw" seed={person.fullName} alt={alt} eager />
+      </div>
+    )
+  }
+  const cutout = person.avatarUrl && !broken
+  return (
+    <div data-rv className={`relative flex w-full max-w-[358px] items-end justify-center justify-self-center self-end sm:max-w-none lg:h-[452px] ${cutout ? 'max-sm:h-[370px]' : 'max-sm:h-[310px]'}`}>
+      {/* Vòng tròn bị mép dưới của phần đầu cắt bớt. */}
+      <span aria-hidden className={`absolute -bottom-9 left-[4%] aspect-square w-[92%] rounded-full lg:-bottom-10 lg:left-5 lg:w-[400px] ${cutout ? 'bg-apc-gold' : 'bg-apc-blue-pale'}`} />
+      {cutout ? (
+        <img
+          {...uploadedImage(person.avatarUrl!, '440px')}
+          alt={alt}
+          onError={() => setBroken(true)}
+          className="relative aspect-square w-full object-contain object-bottom lg:w-[440px]"
+        />
+      ) : (
+        <img alt="Linh vật đứng thay ảnh" src="/assets/mascot/lua_chao.webp" className="relative h-[300px] w-auto max-w-full object-contain object-bottom lg:h-[390px]" />
+      )}
+    </div>
+  )
+}
+
 function Hero({ person }: { person: Person }) {
   const toast = useToast()
-  const look = departmentLook(person.department?.code)
   const cohort = cohortLabel(person.cohort)
 
   async function share() {
@@ -70,98 +100,36 @@ function Hero({ person }: { person: Person }) {
   }
 
   return (
-    <section className="relative z-[1]">
-      <div aria-hidden className="absolute inset-x-0 top-0 overflow-hidden bg-ink max-lg:bottom-[66px] lg:bottom-[114px]">
-        <img alt="" src="/assets/mascot/manh_dam.webp" width={484} height={600} className="absolute -right-16 top-24 w-[300px] max-w-none lg:-right-[60px] lg:-top-[34px] lg:w-[480px]" />
-      </div>
-      <div className="relative mx-auto w-full max-w-container-max px-4 pt-2 text-paper md:px-8 lg:pt-[18px]">
-        <Link to="/people" className="inline-flex min-h-11 items-center gap-1.5 font-extrabold hover:underline">
-          <Icon name="arrow_back" className="text-[20px]" />
-          Gương mặt APC
-        </Link>
-        <div className="mt-1 grid gap-x-[52px] lg:mt-3 lg:grid-cols-[minmax(0,430px)_minmax(0,1fr)]">
-          <div data-rv className={`h-[290px] overflow-hidden rounded-[20px] border-[7px] border-paper md:h-[440px] lg:row-span-2 ${look.card}`}>
-            <FacePhoto src={person.avatarUrl} sizes="(min-width: 1024px) 430px, 100vw" seed={person.fullName} alt={`Ảnh của ${person.fullName}`} eager />
-          </div>
-          <div className="flex flex-col items-start justify-end pt-4 lg:min-h-[326px] lg:pb-7 lg:pt-0">
-            {cohort && <p className="rounded-[7px] bg-apc-gold px-[9px] py-0.5 text-[14px] font-extrabold text-ink">{cohort}</p>}
-            <h1 className="mt-2 font-display text-[clamp(38px,5.6vw,76px)] font-extrabold leading-none tracking-[-0.025em] [overflow-wrap:anywhere]">{person.fullName}</h1>
-            {person.title && <p className="mt-2 rounded-[0.12em] bg-apc-red px-[0.2em] pb-[0.05em] pt-[0.06em] font-display text-[21px] font-extrabold leading-[1.1] lg:text-[32px]">{person.title}</p>}
-            {person.quote && <p className="mt-4 max-w-[600px] font-display text-[18px] font-semibold leading-[1.4] lg:mt-5 lg:text-[23px]">“{person.quote}”</p>}
+    <section className="relative overflow-hidden bg-ink text-paper">
+      <img aria-hidden alt="" src="/assets/mascot/manh_dam.webp" width={484} height={600} className="pointer-events-none absolute -right-10 -top-8 w-[400px] max-w-none max-md:hidden" />
+      <div className={`${wrap} relative grid items-center sm:grid-cols-[minmax(0,320px)_minmax(0,1fr)] sm:gap-x-8 lg:grid-cols-[440px_minmax(0,1fr)] lg:gap-x-12`}>
+        <Portrait person={person} />
+        <div className="min-w-0 pb-5 pt-6 max-sm:order-first sm:py-11">
+          {(cohort || person.major) && (
+            <p className="flex flex-wrap items-center gap-x-3 gap-y-1.5 max-sm:flex-col max-sm:items-start">
+              {cohort && <span className="rounded-md bg-apc-gold px-2.5 py-px text-[15px] font-extrabold text-ink">{cohort}</span>}
+              {person.major && <span className="text-[16px] font-bold">Ngành {person.major.replace(/^ngành\s+/i, '')}</span>}
+            </p>
+          )}
+          <h1 className="mb-1 mt-2 font-display text-[clamp(38px,5vw,66px)] font-extrabold leading-[1.08] tracking-[-0.015em] [overflow-wrap:anywhere]">{person.fullName}</h1>
+          <p className="inline-block rounded-lg bg-apc-red px-3 py-0.5 font-display text-[21px] font-extrabold leading-[1.35] lg:text-[24px]">{roleTag(person)}</p>
+          {person.quote && <p className="mt-4 font-display text-[20px] font-semibold leading-[1.35] [overflow-wrap:anywhere] lg:text-[22px]">“{person.quote}”</p>}
+          <div className="mt-5 flex flex-wrap items-center justify-between gap-x-8 gap-y-[18px]">
             {person.skills.length > 0 && (
-              <ul aria-label="Kỹ năng" className="mt-4 flex flex-wrap gap-2 lg:mt-5">
+              <ul aria-label="Kỹ năng" className="flex min-w-0 flex-wrap gap-2">
                 {person.skills.map((skill) => (
-                  <li key={skill} className="rounded-[7px] bg-paper px-3 py-1.5 text-[15.5px] font-extrabold leading-snug text-[#0B4A94] [overflow-wrap:anywhere]">
+                  <li key={skill} className="rounded-md bg-paper px-3 py-1.5 text-[15px] font-extrabold leading-snug text-[#0B4A94] [overflow-wrap:anywhere]">
                     {skill}
                   </li>
                 ))}
               </ul>
             )}
-          </div>
-          <div className="flex h-[84px] items-end max-lg:mt-2 lg:h-[114px] lg:items-center">
-            <Button type="button" variant="outline" className="mb-1 !min-h-[46px] !px-[18px] !text-[16px] max-md:w-full" onClick={() => void share()}>
+            <Button type="button" variant="light" className="!min-h-[46px] !px-5 !text-[16px] max-sm:w-full" onClick={() => void share()}>
               <Icon name="share" className="text-[21px]" />
               Chia sẻ trang này
             </Button>
           </div>
         </div>
-      </div>
-    </section>
-  )
-}
-
-function Work({ person: { projects, doneItems } }: { person: Person }) {
-  if (projects.length === 0 && doneItems.length === 0) return null
-  return (
-    <section className="px-4 pt-9 md:px-8 lg:pt-11">
-      <div className={`mx-auto grid w-full max-w-container-max items-start gap-x-[52px] gap-y-9 ${projects.length > 0 && doneItems.length > 0 ? 'lg:grid-cols-[1.5fr_1fr]' : 'lg:grid-cols-[minmax(0,820px)]'}`}>
-        {projects.length > 0 && (
-          <div>
-            <h2 data-rv className={heading}>
-              Dự án <span className="text-apc-red">đang làm</span>
-            </h2>
-            <ul className="mt-4 grid gap-4 lg:mt-6">
-              {projects.map((project) => (
-                <li key={project.slug} data-rv>
-                  <Link to={`/projects/${project.slug}`} className="group grid items-center gap-x-7 overflow-hidden rounded-[20px] bg-apc-blue-pale text-ink md:min-h-[200px] md:grid-cols-[1.1fr_1fr]">
-                    {project.thumbnailUrl && (
-                      <span className="block h-[190px] overflow-hidden pl-4 pr-4 pt-4 md:h-[268px] md:pl-[26px] md:pr-0 md:pt-[26px]">
-                        <img
-                          {...uploadedImage(projectImage(project.thumbnailUrl)!, '(min-width: 768px) 420px, 100vw')}
-                          alt={`Ảnh dự án ${project.title}`}
-                          loading="lazy"
-                          className="h-full w-full rounded-t-xl object-cover object-left-top"
-                        />
-                      </span>
-                    )}
-                    <span className={`block px-4 pb-5 pt-4 md:py-6 md:pr-[34px] ${project.thumbnailUrl ? 'md:pl-0' : 'md:col-span-2 md:pl-[26px]'}`}>
-                      <span className="mb-2 inline-block rounded-[7px] bg-apc-blue px-[9px] py-0.5 text-[14px] font-extrabold text-paper">{PROJECT_STAGES[project.stage].label}</span>
-                      <b className="block font-display text-[27px] font-extrabold leading-[1.05] tracking-[-0.015em] group-hover:underline lg:text-[36px]">{project.title}</b>
-                      {project.part && <span className="mt-1.5 block text-[17px] lg:text-[18px]">{project.part}</span>}
-                    </span>
-                  </Link>
-                </li>
-              ))}
-            </ul>
-          </div>
-        )}
-        {doneItems.length > 0 && (
-          <div>
-            <h2 data-rv className={heading}>
-              Đã làm <span className="text-apc-red">xong</span>
-            </h2>
-            <ul className="mt-4 grid gap-3 lg:mt-6">
-              {doneItems.map((item, index) => (
-                <li key={`${index}-${item}`} data-rv className="flex items-center gap-3.5 rounded-[20px] bg-soft px-[18px] py-3.5">
-                  <span aria-hidden className={`grid h-10 w-10 shrink-0 place-items-center rounded-full ${CHECKS[index % CHECKS.length]}`}>
-                    <Icon name="check" className="text-[24px]" />
-                  </span>
-                  <b className="min-w-0 font-display text-[19px] font-bold leading-[1.15] [overflow-wrap:anywhere] lg:text-[20px]">{item}</b>
-                </li>
-              ))}
-            </ul>
-          </div>
-        )}
       </div>
     </section>
   )
@@ -173,8 +141,8 @@ function Peers({ person: { department, peers } }: { person: Person }) {
   const all = `/people?ban=${encodeURIComponent(department.code)}`
   const link = 'inline-flex min-h-11 items-center text-[17px] font-extrabold text-apc-red underline decoration-2 underline-offset-4 hover:text-apc-red-deep'
   return (
-    <section className="px-4 pb-10 pt-10 md:px-8 lg:pb-5 lg:pt-16">
-      <div className="mx-auto w-full max-w-container-max">
+    <section className="pb-10 pt-11 lg:pb-5 lg:pt-[60px]">
+      <div className={wrap}>
         <div className="flex items-end justify-between gap-5">
           <h2 data-rv className={heading}>
             Cùng <span className="text-apc-red">Ban {plainDepartment(department.name)}</span>

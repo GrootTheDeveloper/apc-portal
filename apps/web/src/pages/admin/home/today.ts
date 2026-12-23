@@ -37,6 +37,7 @@ export type TodayTask = { count: number; dueAt: string | null } & (
   | { kind: 'MAIL'; failedMails: number; assets: string[] }
   | { kind: 'ROLES'; first: { userId: string; name: string; role: ManagedRole } }
   | { kind: 'REVIEWS'; total: number }
+  | { kind: 'ACHIEVEMENTS'; names: string[] }
   | { kind: 'NEVER_SIGNED_IN'; first: { id: string; name: string; phoneNumber: string | null }; names: string[] }
   | { kind: 'FOLLOW_UPS' | 'DECISIONS' | 'LOCKED'; names: string[] }
 )
@@ -237,6 +238,14 @@ export function taskLine(task: TodayTask, { departments, now = new Date(), canPu
       const done = task.total - count
       return { ...base, icon: 'workspace_premium', title: `Còn ${count} bạn cần đánh giá học kỳ`, note: `đã xong ${done} trên ${task.total}`, phoneNote: `Đã xong ${done} trên ${task.total}`, progress: { done, total: task.total }, action: { label: 'Đánh giá tiếp', phoneLabel: 'Đánh giá', to: '/admin/reviews' } }
     }
+    case 'ACHIEVEMENTS':
+      return {
+        ...base,
+        icon: 'workspace_premium',
+        title: title('Giải chờ xác nhận', `${count} giải chờ xác nhận`),
+        note: `Của ${namesText(task.names)}`,
+        action: { label: 'Xem', to: '/admin/members/achievements' },
+      }
     case 'NEVER_SIGNED_IN': {
       const { id, name, phoneNumber } = task.first
       const icon = 'waving_hand'

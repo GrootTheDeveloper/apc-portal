@@ -111,7 +111,7 @@ describe('portal links', () => {
     expect(portalTabs(alumna).map((link) => link.to)).toEqual(own)
     expect(portalTabs(member)).toBe(PORTAL_TABS)
     const open = [...menuPages(PORTAL_MENU), ...menuPages(ADMIN_MENU)].filter(({ page }) => page.alumni).map(({ page }) => page.to)
-    expect(open.toSorted()).toEqual([...own, '/portal/alumni', '/portal/certificates/:id', '/portal/journey/summary', '/portal/me', '/portal/profile/edit'].toSorted())
+    expect(open.toSorted()).toEqual([...own, '/portal/alumni', '/portal/certificates/:id', '/portal/journey/summary', '/portal/me', '/portal/profile/achievements', '/portal/profile/edit'].toSorted())
   })
 
   it('cựu thành viên đăng nhập xong không rơi vào trang bị chặn', () => {

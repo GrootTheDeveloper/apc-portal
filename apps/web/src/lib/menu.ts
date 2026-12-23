@@ -203,6 +203,14 @@ export const PORTAL_MENU: readonly MenuGroup[] = [
             view: 'page',
           },
           {
+            label: 'Thành tích của tôi',
+            to: '/portal/profile/achievements',
+            roles: MEMBER,
+            alumni: true,
+            page: () => import('../pages/portal/achievements/AchievementsPage').then((m) => ({ Component: m.AchievementsPage })),
+            view: 'page',
+          },
+          {
             label: 'Dự án của tôi',
             to: '/portal/projects/:id',
             roles: MEMBER,
@@ -462,6 +470,14 @@ export const ADMIN_MENU: readonly MenuGroup[] = [
             page: ACCOUNT_ROLES_PAGE,
           },
         ],
+      },
+      {
+        label: 'Thành tích',
+        title: 'Thành tích tự thêm',
+        icon: 'workspace_premium',
+        to: '/admin/members/achievements',
+        roles: BOARD,
+        page: () => import('../pages/admin/members/achievements/AdminAchievementsPage').then((m) => ({ Component: m.AdminAchievementsPage })),
       },
       {
         label: 'Tuyển',

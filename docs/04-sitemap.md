@@ -2,7 +2,7 @@
 
 | Thuộc tính | Giá trị |
 | --- | --- |
-| Phiên bản | 1.7 |
+| Phiên bản | 1.8 |
 | Trạng thái | Đã duyệt (22/12/2026) |
 | Ngày cập nhật | 23/12/2026 |
 | Sản phẩm | APC Portal |
@@ -21,6 +21,7 @@
 | 1.5 | Theo PRD 1.5: gộp hai trang tra cứu thành `/lookup`, tuyển thành viên thành một trang ba tab, bỏ các route đợt tuyển cũ; thêm route Gương mặt, điểm danh bằng mã, giấy, cuộc thi, năm học, website và bàn giao; truy vết `FLOW-30` đến `FLOW-32` |
 | 1.6 | Cập nhật hiện trạng theo mã: menu quản trị, địa chỉ `/contests`, địa chỉ mở tài khoản từ khu Thành viên |
 | 1.7 | Theo PRD 1.6: thêm trang soạn thư `PAGE-MGT-NTF-04` đến `PAGE-MGT-NTF-06` |
+| 1.8 | Theo PRD 1.7: thêm `PAGE-MEM-30` và `PAGE-MGT-MEM-12` cho thành tích trên trang cá nhân |
 
 > Tại 23/12/2026: route công khai khai trong `apps/web/src/routes.tsx`, route thành viên và quản trị sinh từ `apps/web/src/lib/menu.ts`. Các trang thuộc giai đoạn sau ở mục 8.10 và mục 9 chưa có route.
 
@@ -213,7 +214,7 @@ Logo APC dẫn về trang chủ. Các mục theo thứ tự (khớp `apps/web/sr
 | `PAGE-PUB-15` | Biểu mẫu ứng tuyển | `/recruitment/[slug]/apply` | Chi tiết đợt tuyển | `FLOW-04`, `REC-03` đến `REC-06`, `REC-14`, `DATA-01`, `DATA-07` |
 | `PAGE-PUB-17` | Tìm kiếm công khai | `/search` | Nút tìm ở header, ô tìm trong menu điện thoại và trang 404; từ khóa ở `?q=` | `FLOW-02`, `PUB-07` |
 | `PAGE-PUB-18` | Chính sách quyền riêng tư | `/privacy` | Footer và mọi điểm xin đồng ý | `DATA-01`, `DATA-05` đến `DATA-08` |
-| `PAGE-PUB-19` | Trang của một gương mặt, theo mã chia sẻ (noindex) | `/people/[code]` | Trang Gương mặt, quét QR trên thẻ thành viên | `PUB-09`, `MEM-12`, `DATA-07` |
+| `PAGE-PUB-19` | Trang của một gương mặt, theo mã chia sẻ (noindex) | `/people/[code]` | Trang Gương mặt, quét QR trên thẻ thành viên | `PUB-09`, `MEM-12`, `MEM-18`, `DATA-07` |
 | `PAGE-PUB-20` | Gương mặt APC | `/people` | Header, trang chủ | `PUB-09`, `MEM-12`, `BR-20` |
 | `PAGE-PUB-21` | Xem lại đơn, vé: tra cứu, trả lời kết quả, rút đơn, hủy đăng ký | `/lookup` | Header điện thoại, footer, email xác nhận | `FLOW-05`, `FLOW-14`, `FLOW-30`, `PUB-10`, `REC-07`, `REC-13`, `REC-18`, `EVT-11`, `SEC-05`, `SEC-08` |
 | `PAGE-PUB-22` | Ghi tên nhận nhắc khi mở đợt tuyển | `/recruitment/remind` | Trang tuyển thành viên khi chưa có đợt mở | `FLOW-03`, `REC-20` |
@@ -389,6 +390,7 @@ Các trang không có mục riêng vào từ trang liên quan: Giấy xác nhậ
 | `PAGE-MEM-27` | Dự án mình đang làm và nhật ký | `/portal/projects/[id]` | Người đang làm dự án | `FLOW-18`, `PRT-05` |
 | `PAGE-MEM-28` | Giấy xác nhận của tôi, xem và in | `/portal/certificates/[id]` | `OWN` | `FLOW-16`, `MEM-17`, `EVT-19` |
 | `PAGE-MEM-29` | Báo có đến mà bị ghi vắng | `/portal/events/[id]/appeal` | `OWN` | `FLOW-16`, `EVT-17` |
+| `PAGE-MEM-30` | Thành tích của tôi: thêm giải, ghim và ẩn mục trên trang công khai | `/portal/profile/achievements` | `OWN` | `FLOW-12`, `MEM-18` |
 
 ### 7.3. Cây trang thành viên
 
@@ -422,6 +424,7 @@ flowchart TB
     Me["PAGE-MEM-22<br/>Tôi"]
     ProfileEdit["PAGE-MEM-23<br/>Sửa hồ sơ"]
     Invite["PAGE-MEM-24<br/>Lời mời Gương mặt"]
+    Achievements["PAGE-MEM-30<br/>Thành tích của tôi"]
     Project["PAGE-MEM-27<br/>Dự án đang làm"]
     Alumni["PAGE-MEM-25<br/>Trang cựu thành viên"]
 
@@ -439,6 +442,7 @@ flowchart TB
     Me --> Documents --> DocumentDetail
     Me --> Profile --> ProfileEdit
     Profile --> Project
+    Profile --> Achievements
     Profile --> Roles
     Me --> Privacy --> Data --> DataCreate
     Data --> DataDetail
@@ -492,6 +496,7 @@ Các hành động tạo, sửa, mở, đóng, mở lại và lưu trữ đợt 
 | `PAGE-MGT-MEM-09` | Chi tiết khách quen, diễn giả, đối tác hoặc cựu thành viên; gộp hai hồ sơ của một người | `/admin/members/contacts/[id]`, `/admin/members/contacts/[id]/merge`, `/admin/members/[id]/merge` | `-` | `ALL` | `-` | `FLOW-13`, `MEM-16` |
 | `PAGE-MGT-MEM-10` | Sửa vai trò, giao cho người khác hoặc duyệt việc đang chờ | `/admin/access-control/[id]` | `-` | `ALL` | Phần `DUAL` của `TECH_ADMIN` | `FLOW-20`, `ADM-08`, `RP-03` |
 | `PAGE-MGT-MEM-11` | Đồ và tài khoản dùng chung | `/admin/shared-assets` | `-` | `ALL` | `-` | `FLOW-32`, `YEAR-07` |
+| `PAGE-MGT-MEM-12` | Thành tích chờ xác nhận | `/admin/members/achievements` | `-` | `ALL` | `-` | `FLOW-13`, `MEM-18` |
 
 `PAGE-MGT-MEM-02` tách dữ liệu thành các tab Hồ sơ quản lý, Ban và trạng thái, Lịch sử hoạt động. `PAGE-MGT-MEM-05` tách Trạng thái tài khoản, Phiên đăng nhập và Hành động bảo mật. `PAGE-MGT-MEM-06` chỉ chứa vai trò/phạm vi, ngày hiệu lực, ngày hết hạn, lý do và lịch sử thay đổi.
 
@@ -720,7 +725,7 @@ Bảng này khớp `ADMIN_MENU` trong `apps/web/src/lib/menu.ts`.
 | Tổng quan | Các năm, Sơ kết, Thu chi | - | Có | - |
 | Thành viên | Danh sách | Thành viên trong ban | Toàn bộ, import và export | - |
 | Thành viên | Tuyển | Hồ sơ trong ban | Đợt tuyển và toàn bộ hồ sơ | - |
-| Thành viên | Ban, Dữ liệu cá nhân | - | Có | - |
+| Thành viên | Thành tích, Ban, Dữ liệu cá nhân | - | Có | - |
 | Sự kiện | Sự kiện | `SCOPE` | `ALL` | - |
 | Website | Bài viết, Dự án | `SCOPE` | `ALL` | - |
 | Website | Website, Thiết lập | Chỉ Trưởng ban Truyền thông; ở Thiết lập chỉ phần chia sẻ link | `ALL` | - |
@@ -928,8 +933,8 @@ Mỗi wireframe phải thể hiện khi áp dụng:
 | `FLOW-09` | `PAGE-AUTH-01`, `PAGE-AUTH-02`, `PAGE-MEM-18` | Kích hoạt tài khoản và mở Bảng tin |
 | `FLOW-10` | `PAGE-AUTH-01`, `PAGE-AUTH-03`, `PAGE-AUTH-06`, `PAGE-AUTH-07`, `PAGE-MEM-16`, `PAGE-MEM-01` | Tạo, cập nhật hoặc kết thúc phiên an toàn |
 | `FLOW-11` | `PAGE-MGT-MEM-04`, `PAGE-MGT-MEM-05`, `STATE-03`, `STATE-07` | Khóa, mở khóa, thu hồi phiên hoặc cấp mật khẩu tạm thời |
-| `FLOW-12` | `PAGE-MEM-01`, `PAGE-MEM-11`, `PAGE-MEM-12`, `PAGE-MEM-17`, `PAGE-MEM-18`, `PAGE-MEM-20`, `PAGE-MEM-22` đến `PAGE-MEM-24`, `PAGE-MEM-26`, `STATE-05`, `STATE-12` | Xem Bảng tin, vai trò hiện tại và cập nhật dữ liệu cá nhân |
-| `FLOW-13` | `PAGE-MGT-MEM-01`, `PAGE-MGT-MEM-02`, `PAGE-MGT-MEM-06`, `PAGE-MGT-MEM-08`, `PAGE-MGT-MEM-09`, `PAGE-MEM-25` | Quản lý hồ sơ, ban, vai trò và trạng thái |
+| `FLOW-12` | `PAGE-MEM-01`, `PAGE-MEM-11`, `PAGE-MEM-12`, `PAGE-MEM-17`, `PAGE-MEM-18`, `PAGE-MEM-20`, `PAGE-MEM-22` đến `PAGE-MEM-24`, `PAGE-MEM-26`, `PAGE-MEM-30`, `STATE-05`, `STATE-12` | Xem Bảng tin, vai trò hiện tại và cập nhật dữ liệu cá nhân |
+| `FLOW-13` | `PAGE-MGT-MEM-01`, `PAGE-MGT-MEM-02`, `PAGE-MGT-MEM-06`, `PAGE-MGT-MEM-08`, `PAGE-MGT-MEM-09`, `PAGE-MGT-MEM-12`, `PAGE-MEM-25` | Quản lý hồ sơ, ban, vai trò và trạng thái |
 | `FLOW-14` | `PAGE-PUB-06`, `PAGE-PUB-07`, `PAGE-PUB-21`, `PAGE-MEM-04`, `PAGE-MEM-05`, `STATE-02`, `STATE-07` | Đăng ký hoặc hủy đăng ký sự kiện |
 | `FLOW-15` | `PAGE-MGT-EVT-01` đến `PAGE-MGT-EVT-04`, `PAGE-MGT-EVT-07`, `STATE-07`, `STATE-09` | Tạo, chỉnh sửa, công bố, chuẩn bị, hoãn, hủy, lấy lại hoặc lưu trữ sự kiện |
 | `FLOW-16` | `PAGE-MGT-EVT-05`, `PAGE-MGT-EVT-06`, `PAGE-MGT-EVT-08`, `PAGE-PUB-23` đến `PAGE-PUB-25`, `PAGE-MEM-05`, `PAGE-MEM-20`, `PAGE-MEM-28`, `PAGE-MEM-29`, `STATE-06` | Xuất danh sách, ghi lịch sử điểm danh, khảo sát và cấp giấy |
@@ -960,7 +965,7 @@ Mỗi mã từ `FLOW-01` đến `FLOW-32` xuất hiện đúng một dòng trong
 | `PUB-01` đến `PUB-10` | `PAGE-PUB-01` đến `PAGE-PUB-27`, `PAGE-SYS-01`, `PAGE-SYS-02` |
 | `REC-01` đến `REC-22` | `PAGE-PUB-13` đến `PAGE-PUB-15`, `PAGE-PUB-21`, `PAGE-PUB-22`, `PAGE-MGT-REC-01`, `PAGE-MGT-REC-05`, `PAGE-MGT-REC-07`, `PAGE-MGT-REC-08`, `STATE-01`, `STATE-06` |
 | `AUTH-01` đến `AUTH-12` | `PAGE-AUTH-01` đến `PAGE-AUTH-07`, `PAGE-MEM-16`, `PAGE-MGT-MEM-03` đến `PAGE-MGT-MEM-07`, `STATE-03`, `STATE-14` |
-| `MEM-01` đến `MEM-17` | `PAGE-MEM-01`, `PAGE-MEM-06`, `PAGE-MEM-09` đến `PAGE-MEM-12`, `PAGE-MEM-17` đến `PAGE-MEM-26`, `PAGE-MEM-28`, `PAGE-MGT-MEM-01` đến `PAGE-MGT-MEM-03`, `PAGE-MGT-MEM-08`, `PAGE-MGT-MEM-09` |
+| `MEM-01` đến `MEM-18` | `PAGE-MEM-01`, `PAGE-MEM-06`, `PAGE-MEM-09` đến `PAGE-MEM-12`, `PAGE-MEM-17` đến `PAGE-MEM-26`, `PAGE-MEM-28`, `PAGE-MEM-30`, `PAGE-MGT-MEM-01` đến `PAGE-MGT-MEM-03`, `PAGE-MGT-MEM-08`, `PAGE-MGT-MEM-09`, `PAGE-MGT-MEM-12` |
 | `EVT-01` đến `EVT-22` | `PAGE-PUB-05` đến `PAGE-PUB-07`, `PAGE-PUB-21`, `PAGE-PUB-23` đến `PAGE-PUB-26`, `PAGE-MEM-04` đến `PAGE-MEM-06`, `PAGE-MEM-28`, `PAGE-MEM-29`, `PAGE-MGT-EVT-01` đến `PAGE-MGT-EVT-09`, `STATE-02` |
 | `CMS-01` đến `CMS-08` | `PAGE-PUB-03`, `PAGE-PUB-04`, `PAGE-MEM-02`, `PAGE-MEM-03`, `PAGE-MGT-CMS-01` đến `PAGE-MGT-CMS-04` |
 | `PRT-01`, `PRT-03` đến `PRT-05` | `PAGE-PUB-09`, `PAGE-PUB-10`, `PAGE-MEM-27`, `PAGE-MGT-PRT-01` đến `PAGE-MGT-PRT-04`, `PAGE-MGT-PRT-09` |

@@ -9,6 +9,7 @@ import type { AppConfig } from './config.js'
 import { registerErrorHandler } from './lib/errors.js'
 import { registerReplay } from './lib/replay.js'
 import { aboutRoutes } from './modules/about/routes.js'
+import { achievementRoutes } from './modules/achievements/routes.js'
 import { auditRoutes } from './modules/audit/routes.js'
 import { registerAuth } from './modules/auth/rbac.js'
 import { accountRoutes } from './modules/accounts/routes.js'
@@ -112,6 +113,7 @@ export function buildApp(config: AppConfig, deps: AppDeps = {}) {
   app.register(mailingRoutes(config))
   app.register(portalRoutes)
   app.register(feedRoutes({ storage, scanner }))
+  app.register(achievementRoutes)
   app.register(noticeRoutes)
   app.register(departmentRoutes)
   app.register(contentRoutes({ storage, scanner: createScanner(config) }))

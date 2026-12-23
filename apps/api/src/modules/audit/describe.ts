@@ -60,6 +60,8 @@ const PHRASES: Record<AuditActionName, string> = {
   'member.update_managed_data': 'đã sửa hồ sơ của {name}|một bạn',
   'member.note_add': 'đã ghi chú về {name}|một bạn',
   'follow_up.update': 'đã ghi lượt hỏi thăm {name}|một bạn',
+  'achievement.approve': 'đã xác nhận thành tích {name}|của một bạn',
+  'achievement.return': 'đã trả lại thành tích {name}|của một bạn',
   'contact.create': 'đã thêm liên hệ {name}|mới',
   'contact.update': 'đã sửa liên hệ của {name}|một người',
   'contact.invite': 'đã mời {name}|một người| nộp đơn',
@@ -189,7 +191,7 @@ const DATA_ACTIONS: readonly AuditActionName[] = [
 
 const AREA_BY_PREFIX: Record<string, Area> = {
   account: 'accounts', role: 'accounts', auth: 'accounts',
-  member: 'members', consent: 'members', certificate: 'members', contact: 'members', follow_up: 'members',
+  member: 'members', consent: 'members', certificate: 'members', contact: 'members', follow_up: 'members', achievement: 'members',
   event: 'events', contest: 'events',
   recruitment: 'recruitment', application: 'recruitment', interview: 'recruitment',
   post: 'website', project: 'website', org: 'website', face: 'website', website: 'website',
@@ -271,6 +273,7 @@ export async function resolveNames(rows: LogRow[], board: boolean): Promise<Name
     load('DEPARTMENT_TASK', true, async (ids) => titles(await db.departmentTask.findMany({ ...byId(ids), select: titleOf }))),
     load('SHARED_ASSET', true, async (ids) => (await db.sharedAsset.findMany({ ...byId(ids), select: { id: true, name: true } })).map((item) => [item.id, item.name])),
     load('LEDGER_ENTRY', true, async (ids) => titles(await db.ledgerEntry.findMany({ ...byId(ids), select: titleOf }))),
+    load('ACHIEVEMENT', true, async (ids) => titles(await db.achievement.findMany({ ...byId(ids), select: titleOf }))),
     load('RecruitmentRound', true, async (ids) => titles(await db.recruitmentRound.findMany({ ...byId(ids), select: titleOf }))),
     load('APPLICATION', true, async (ids) =>
       (await db.membershipApplication.findMany({ ...byId(ids), select: { id: true, applicantName: true } })).map((item) => [item.id, item.applicantName])),

@@ -69,6 +69,7 @@ Trưởng dự án duyệt 22/12/2026. Trạng thái theo mã trên `main` ngày
 | Hồ sơ và danh bạ mới, bật tắt hiện số Zalo | `MEM-01` đến `MEM-04`, `MEM-10` | Xong |
 | Cựu thành viên, tạm nghỉ, ra trường, rời CLB; hỏi thăm; khách quen và đối tác | `MEM-11`, `MEM-13` đến `MEM-16` | Xong |
 | Giấy xác nhận thời gian và vai trò; cần ngày vào câu lạc bộ và lịch sử vai trò theo năm | `MEM-17`, `YEAR-05` | Xong; năm chưa ghi lại ban thì giấy chỉ ghi “Thành viên” |
+| Thành tích trên trang cá nhân: tự thêm, ghim, ẩn; Ban Chủ nhiệm xác nhận | `MEM-18` | Xong |
 | Báo bận trước buổi và rút lại | `EVT-22` | Xong |
 | Trang Hệ thống: phần nào đang chạy, phần nào hỏng, cần làm gì | `OPS-06`, `OPS-09`, `PAGE-OPS-01` | Xong phần trang; cảnh báo tự động (`OPS-09`) chờ Netdata, UptimeRobot trên VPS |
 | Đổi giờ, hoãn, lấy lại sự kiện; phần Chuẩn bị | `EVT-15`, `EVT-20`, `BR-23` | Xong |

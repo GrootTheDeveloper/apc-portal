@@ -95,6 +95,17 @@ export async function dataRequests(user: AuthUser) {
   return { kind: 'DATA_REQUESTS' as const, count: rows.length, dueAt: new Date(rows[0].createdAt.getTime() + DATA_REQUEST_DAYS * DAY), firstId: rows[0].id }
 }
 
+/** Giải thành viên tự thêm, chờ Ban Chủ nhiệm xác nhận. Không ai tự duyệt giải của mình nên giải đó không tính. */
+export async function pendingAchievements(user: AuthUser) {
+  const rows = await db.achievement.findMany({
+    where: { status: 'PENDING', userId: { not: user.id } },
+    orderBy: [{ createdAt: 'asc' }, { id: 'asc' }],
+    take: MANY,
+    select: { user: { select: { fullName: true } } },
+  })
+  return rows.length === 0 ? null : { kind: 'ACHIEVEMENTS' as const, count: rows.length, dueAt: null, names: [...new Set(rows.map((row) => row.user.fullName))] }
+}
+
 /** Thư không tới nơi và đồ dùng chung sắp hết hạn. */
 export async function mailAndAssets(now: Date) {
   const [failedMails, assets] = await Promise.all([

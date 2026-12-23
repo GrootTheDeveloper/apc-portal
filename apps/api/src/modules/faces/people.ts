@@ -5,11 +5,14 @@ import { z } from 'zod'
 
 import { db } from '../../db/client.js'
 import type { MemberStatus, OfficerPosition, Prisma } from '../../db/generated/client.js'
+import { schoolYearOf } from '../../lib/clubYear.js'
 import { notFound } from '../../lib/errors.js'
 import { activeRoleWhere } from '../accounts/privileged.js'
+import { loadWorks } from '../achievements/works.js'
 import { consentedSubjects, hasActiveConsent } from '../consent/service.js'
 import { type FilesContext, sendStoredFile } from '../files/service.js'
 import { normalizeStringList } from '../portal/directory.js'
+import { buildJourney, EMPTY_JOURNEY } from './journey.js'
 
 // Những gương mặt khách xem được. Đồng ý được hỏi lại ở mỗi lần gọi, không lưu đệm: tắt là mất ngay (BR-20).
 
@@ -122,6 +125,7 @@ async function consentedMembers(extra: Prisma.UserWhereInput = {}, now = new Dat
       memberStatus: true,
       shareCode: true,
       avatarUrl: true,
+      avatarCutout: true,
       cohort: true,
       major: true,
       tagline: true,
@@ -288,17 +292,49 @@ export async function eventOrganizerFaces(eventId: string) {
   })
 }
 
+/** Chức danh đã ghi theo năm học, mới nhất trước; một năm giữ hai ghế thì ghế Ban Chủ nhiệm đứng trước. */
+async function officesOf(userId: string, now: Date) {
+  const rows = await db.clubYearOfficer.findMany({
+    where: { userId, year: { lte: schoolYearOf(now) }, OR: [{ startsAt: null }, { startsAt: { lte: now } }] },
+    orderBy: [{ year: 'desc' }, { position: 'asc' }, { id: 'asc' }],
+    select: { year: true, position: true, department: { select: { name: true } } },
+  })
+  return rows.map(({ year, position, department }) => ({
+    year,
+    title: POSITION_LABEL[position] ?? `Trưởng ban ${(department?.name ?? '').replace(/^ban /i, '')}`.trim(),
+  }))
+}
+
+/** Hành trình của một người đã đồng ý hồ sơ. */
+async function journeyOf(person: Consented, offices: { year: number; title: string }[], now: Date) {
+  const [user, works, memberships] = await Promise.all([
+    db.user.findUniqueOrThrow({ where: { id: person.id }, select: { joinedAt: true, showcasePins: true, showcaseHidden: true } }),
+    loadWorks(person.id),
+    db.clubYearMember.findMany({ where: { userId: person.id, department: { isNot: null } }, select: { year: true, department: { select: { name: true } } } }),
+  ])
+  const titles = new Map(offices.map(({ year, title }) => [year, title] as const).reverse())
+  const departments = new Map(memberships.map(({ year, department }) => [year, departmentTitle(department!.name)]))
+  if (!isFormer(person)) {
+    const title = lockedTitle(person) ?? person.faceCard?.label ? memberTitle(person) : null
+    if (title) titles.set(schoolYearOf(now), title)
+    if (person.department) departments.set(schoolYearOf(now), departmentTitle(person.department.name))
+  }
+  return { joinedAt: user.joinedAt, journey: buildJourney(works, { pins: user.showcasePins, hidden: user.showcaseHidden, joinedAt: user.joinedAt, titles, departments }) }
+}
+
 const PEERS_SHOWN = 3
 
 /** Trang của một người theo mã chia sẻ. Mọi trường hợp không hiện được đều là cùng một 404. */
 export async function getPublicProfile(rawInput: unknown) {
   const { code } = byCodeSchema.parse(rawInput)
+  const now = new Date()
   const [person] = await consentedMembers({ shareCode: code })
   if (!person) throw notFound('Tụi mình không tìm thấy hồ sơ này.')
 
   const alumnus = isFormer(person)
   const departmentId = person.departmentId ?? ''
-  const [profile, department, peers, projects] = await Promise.all([
+  const offices = await officesOf(person.id, now)
+  const [profile, department, peers, projects, history] = await Promise.all([
     person.hasProfile ? db.user.findUniqueOrThrow({ where: { id: person.id }, select: { skills: true } }) : null,
     alumnus ? null : db.department.findFirst({ where: { id: departmentId, status: 'ACTIVE' }, select: { code: true, name: true, description: true } }),
     alumnus ? [] : consentedMembers({ departmentId, id: { not: person.id }, memberStatus: { notIn: [...FORMER] } }),
@@ -309,6 +345,7 @@ export async function getPublicProfile(rawInput: unknown) {
           orderBy: [{ project: { publishedAt: 'desc' } }, { projectId: 'asc' }],
         })
       : [],
+    person.hasProfile ? journeyOf(person, offices, now) : { joinedAt: null, journey: EMPTY_JOURNEY },
   ])
   const { work: _work, ...face } = toFace(person)
   const [former] = alumnus ? await alumniMembers([person]) : []
@@ -316,6 +353,10 @@ export async function getPublicProfile(rawInput: unknown) {
     ...face,
     title: former ? former.title : memberTitle(person),
     isAlumnus: alumnus,
+    avatarCutout: person.photo !== null && person.avatarCutout,
+    /** Chức danh gần nhất đã qua, chỉ khi giờ không giữ vai nào. */
+    office: lockedTitle(person) ? null : (offices[0] ?? null),
+    ...history,
     department: department && { ...department, description: department.description ?? '' },
     skills: normalizeStringList(profile?.skills),
     projects: projects.flatMap(({ part, leftAt, project }) => (leftAt || project.stage === 'DONE' ? [] : [{ ...project, part }])),
