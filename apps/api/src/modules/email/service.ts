@@ -71,11 +71,15 @@ export async function verifyMailServer(config: AppConfig, timeoutMs: number) {
   await nodemailer.createTransport({ ...smtpOptions(config), connectionTimeout: timeoutMs, greetingTimeout: timeoutMs, socketTimeout: timeoutMs }).verify()
 }
 
+/** Đuôi dành riêng cho ví dụ (RFC 2606): không có hộp thư nào, gửi ra ngoài chỉ nhận thư trả về. Máy gửi nội bộ thì vẫn nhận. */
+export const isSampleAddress = (address: string) => /@(.+\.)?(example\.(com|net|org)|test|local|invalid|example)$/i.test(address)
+
 export function createMailer(config: AppConfig): Mailer {
   const transport = nodemailer.createTransport(smtpOptions(config))
   return {
     from: config.SMTP_FROM,
     send: async (email) => {
+      if (config.SMTP_HOST.includes('.') && isSampleAddress(email.to)) throw Object.assign(new Error('Địa chỉ mẫu, không gửi ra ngoài'), { responseCode: 550 })
       try {
         return await transport.sendMail({ ...email, from: config.SMTP_FROM })
       } catch (error) {

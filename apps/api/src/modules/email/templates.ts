@@ -9,6 +9,7 @@ import { ROLE_LABEL } from '../accounts/privileged.js'
 import { issueLinkToken } from '../auth/passwordLinkToken.js'
 import { CONTEST_TYPE } from '../events/certificates.js'
 import { changeWords, scheduleChange, timeRange } from '../events/scheduleChange.js'
+import { renderMailing, renderMailingTest } from '../mailings/render.js'
 import { type EmailAction, emailLayout, escapeHtml, type RenderedEmail, WEB_BASE_URL } from './layout.js'
 import { compose, MESSAGE_KEYS, messageOf, PROFILE_CODE_NOTE, SEAT_CODE_NOTE, tryCompose, tryFill, vnMoment } from './messages.js'
 
@@ -365,6 +366,22 @@ export const EMAIL_TEMPLATES = {
     })
   },
 
+  /** Mời vào Portal lần đầu; refId là link đặt mật khẩu. */
+  ACCOUNT_INVITE: async (linkId, recipient) => {
+    const link = recipient ? await issueLinkToken(linkId, recipient) : null
+    if (!recipient || !link) return null
+    return emailLayout({
+      subject: '[APC] Mời bạn vào APC Portal',
+      paragraphs: [
+        `Chào ${callName(link.fullName)},\nCLB đã tạo tài khoản APC Portal cho bạn. Bạn bấm nút bên dưới để đặt mật khẩu của mình, rồi đăng nhập bằng email này.`,
+        ['Vào Portal, bạn xem được lịch sinh hoạt, giữ chỗ các buổi và đọc tài liệu của CLB. Link dùng được một lần, tới ', { bold: formatVnDateTime(link.expiresAt) }, '.'],
+        'Link hết hạn thì bạn nhắn tụi mình gửi lại nhé.',
+      ],
+      actions: [{ label: 'Đặt mật khẩu', url: `${WEB_BASE_URL}/reset-password#token=${link.token}&email=${encodeURIComponent(recipient)}&invite=1` }],
+      image: 'nang_thu',
+    })
+  },
+
   /** Báo mật khẩu vừa được đặt lại bằng link; refId là id tài khoản. */
   PASSWORD_CHANGED: async (userId) => {
     const user = await db.user.findUnique({ where: { id: userId }, select: { fullName: true, passwordChangedAt: true } })
@@ -393,6 +410,10 @@ export const EMAIL_TEMPLATES = {
   },
 
   /** Gửi thử một lời nhắn với dữ liệu mẫu; refId là khóa mẫu. Mẫu chỉ dành cho Zalo không bao giờ thành email. */
+  /** Thư Ban Chủ nhiệm tự soạn; refId là id thư. */
+  MAILING: async (id, recipient) => (recipient ? renderMailing(id, recipient) : null),
+  MAILING_TEST: async (id, recipient) => (recipient ? renderMailingTest(id, recipient) : null),
+
   TEMPLATE_TEST: async (refId) => {
     const key = MESSAGE_KEYS.find((item) => item === refId)
     if (!key || messageOf(key).channel !== 'EMAIL') return null

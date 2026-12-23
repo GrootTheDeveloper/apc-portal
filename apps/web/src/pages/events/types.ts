@@ -48,6 +48,8 @@ export type EventDetail = Omit<EventListItem, 'qualifierStartAt' | 'attendedCoun
   agenda: string[]
   speaker: string | null
   speakerNote: string | null
+  /** ban tổ chức đang đồng ý hiện tên; không có ai thì mảng rỗng */
+  organizers?: { shareCode: string; fullName: string; avatarUrl: string | null; label: string }[]
   bringNote: string | null
   mapUrl: string | null
   partner: { name: string; contribution?: string | null; url?: string | null; logoUrl?: string | null } | null

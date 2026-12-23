@@ -7,6 +7,7 @@ import { pillClass } from '../../../../components/buttonClass'
 import { Icon } from '../../../../components/Icon'
 import { MascotState } from '../../../../components/MascotState'
 import { PersonAvatar } from '../../../../components/PersonAvatar'
+import { WebStateNote } from '../../../../components/WebState'
 import { useApi } from '../../../../hooks/useApi'
 import { useAuth } from '../../../../hooks/useAuth'
 import { useToast } from '../../../../hooks/useToast'
@@ -282,6 +283,7 @@ function Organizers({ prep, onAdd, onEdit, onLead, onRole }: OrganizersProps) {
     <section className={`${card} pb-4`}>
       <h2 className="mb-2.5 text-[14px] font-extrabold uppercase text-muted">Ban tổ chức</h2>
       {organizers.length === 0 && <p className="text-muted">Chưa có ai trong ban tổ chức.</p>}
+      {organizers.length > 0 && prep.audience !== 'PUBLIC' && <p className="mb-2 text-[14.5px] text-muted">Buổi nội bộ nên trang khách không hiện ai.</p>}
       <ul className="grid gap-1">
         {organizers.map((person) => {
           const content = (
@@ -289,7 +291,8 @@ function Organizers({ prep, onAdd, onEdit, onLead, onRole }: OrganizersProps) {
               <PersonAvatar name={person.fullName} src={person.avatarUrl} size={34} />
               <span className="min-w-0 flex-1 leading-[1.3] [overflow-wrap:anywhere]">
                 <b className="block">{person.fullName}</b>
-                <span className="text-[14.5px] text-muted">{person.label}</span>
+                <span className="block text-[14.5px] text-muted">{person.label}</span>
+                {prep.audience === 'PUBLIC' && <WebStateNote state={person.web} />}
               </span>
             </>
           )

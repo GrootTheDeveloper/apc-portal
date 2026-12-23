@@ -2,9 +2,9 @@
 
 | Thuộc tính | Giá trị |
 | --- | --- |
-| Phiên bản | 1.5 |
+| Phiên bản | 1.6 |
 | Trạng thái | Đã duyệt (22/12/2026) |
-| Ngày cập nhật | 22/12/2026 |
+| Ngày cập nhật | 23/12/2026 |
 | Sản phẩm | APC Portal |
 | Đơn vị sở hữu | Câu lạc bộ Lập trình ứng dụng (APC) |
 | Tài liệu nền tảng | [APC Portal - Project Charter](./00-project-charter.md) |
@@ -19,6 +19,7 @@
 | 1.3 | APC duyệt; cập nhật trạng thái triển khai |
 | 1.4 | Chốt các điểm mâu thuẫn QĐ-1 đến QĐ-9 ([kế hoạch](./plan/README.md) mục 8): làm rõ MEM-02 đến MEM-04, MEM-11, ORG-04, NTF-01, SEC-05; `SiteSetting` lưu ngày kết thúc nhiệm kỳ; thêm mục 13.1 về phạm vi lần phát hành đầu |
 | 1.5 | Trưởng dự án duyệt 22/12/2026: đăng nhập bằng email; Dự bị, chốt và báo kết quả tuyển; điểm danh bằng mã, khảo sát, giấy xác nhận; cuộc thi cỡ nhỏ; cựu thành viên; năm học, kế hoạch năm, đánh giá, bàn giao (mục 7.12); lấy lại trong 30 ngày; tự ẩn danh đơn quá 12 tháng; bản sao lưu cuối tháng giữ 3 tháng thay vì 12 |
+| 1.6 | Ban Chủ nhiệm soạn và gửi thư cho từng nhóm (`NTF-08`); mục 14 sửa phạm vi email cho khớp |
 
 > Trạng thái triển khai ngày 27/09/2026: đã có nền tảng local, trang chủ, router và database schema; các chức năng còn lại triển khai theo [docs/plan](./plan/README.md). Mọi yêu cầu VPS/staging/production là release gate, áp dụng khi dựng hạ tầng đã chốt tại [Kiến trúc mục 5](./06-architecture.md).
 
@@ -209,7 +210,7 @@ Mức **Bắt buộc** là điều kiện của lần phát hành đầu (mục 
 | AUTH-07 | Tài khoản có các trạng thái: Chờ kích hoạt, Đang hoạt động, Bị khóa và Ngừng hoạt động | Bắt buộc |
 | AUTH-08 | Người dùng đăng xuất khỏi phiên hiện tại và tự đăng xuất các máy khác của mình; quản trị viên có thể vô hiệu hóa toàn bộ phiên của một tài khoản | Bắt buộc |
 | AUTH-09 | Hệ thống không hiển thị hoặc gửi lại mật khẩu hiện tại dưới bất kỳ hình thức nào | Bắt buộc |
-| AUTH-10 | Không có tự đăng ký. Quên mật khẩu: khi máy chủ gửi được email, thành viên tự xin link đặt lại mật khẩu, link dùng một lần trong 60 phút và không bỏ qua xác minh 2 bước; khi chưa gửi được email, trang Quên mật khẩu hướng dẫn liên hệ Ban Chủ nhiệm để được cấp lại mật khẩu tạm thời | Bắt buộc |
+| AUTH-10 | Không có tự đăng ký. Quên mật khẩu: khi máy chủ gửi được email, thành viên tự xin link đặt lại mật khẩu, link dùng một lần trong 60 phút và không bỏ qua xác minh 2 bước; Ban Chủ nhiệm gửi được thư mời kèm link đặt mật khẩu cho tài khoản chưa vào lần nào, link dùng một lần trong 72 giờ; khi chưa gửi được email, trang Quên mật khẩu hướng dẫn liên hệ Ban Chủ nhiệm để được cấp lại mật khẩu tạm thời | Bắt buộc |
 | AUTH-11 | Tài khoản `BOARD` và `TECH_ADMIN` phải thiết lập TOTP cùng mã khôi phục trước khi quyền đặc quyền có hiệu lực | Bắt buộc |
 | AUTH-12 | Trước khi phát hành và trong suốt quá trình vận hành production phải duy trì tối thiểu hai tài khoản `BOARD` và hai tài khoản `TECH_ADMIN` đang hoạt động, do những người khác nhau nắm giữ; giai đoạn bootstrap trước production được phép tạm thời có một tài khoản mỗi vai trò | Bắt buộc |
 
@@ -334,6 +335,7 @@ Mức **Bắt buộc** là điều kiện của lần phát hành đầu (mục 
 | NTF-05 | Hệ thống không gửi mật khẩu tạm thời, mã khôi phục TOTP hoặc secrets vận hành qua email | Bắt buộc |
 | NTF-06 | Ban Chủ nhiệm sửa lời mẫu dùng chung cho email và tin Zalo, xem trước, gửi thử và về lời gốc; mẫu mật khẩu tạm thời chỉ dùng cho tin Zalo nhắn riêng | Nên có |
 | NTF-07 | Khi nhắn Zalo, hệ thống soạn sẵn tin, chép tin rồi mở khung chat theo số; người bấm tự gửi. Người ngoài không có số Zalo thì dùng email | Nên có |
+| NTF-08 | Ban Chủ nhiệm soạn và gửi thư cho từng nhóm: thành viên (cả CLB, trưởng ban, Ban Chủ nhiệm, theo ban), người nộp đơn của một đợt tuyển, người giữ chỗ của một sự kiện; xem trước danh sách và gửi thử trước khi gửi; mỗi lần tối đa 500 người, thư đã gửi không sửa được | Nên có |
 
 ### 7.12. Năm học, kế hoạch và bàn giao
 
@@ -837,7 +839,7 @@ Quyết định thay đổi phạm vi ngày 01/10/2026. Lý do: các hạng mụ
 - Quản lý công việc ngoài phạm vi ở `BR-15`: bảng Kanban, sprint, chấm công, phần trăm tiến độ hoặc source code.
 - Hệ thống chấm bài lập trình, cuộc thi quy mô lớn hoặc thi theo đội; cuộc thi cá nhân cỡ nhỏ thuộc `EVT-21`.
 - Tự động gửi thông báo qua Zalo, SMS hoặc push notification; Portal chỉ soạn sẵn tin để người dùng tự gửi (`NTF-07`).
-- Email marketing, newsletter hàng loạt hoặc hệ thống chiến dịch truyền thông.
+- Chiến dịch tiếp thị qua email, danh sách đăng ký nhận tin và theo dõi mở thư; Ban Chủ nhiệm soạn và gửi thư cho từng nhóm trong phạm vi `NTF-08` thì có.
 - Báo cáo phân tích nâng cao và kho dữ liệu lịch sử.
 
 ## 15. Ma trận truy vết cấp phân hệ
@@ -853,7 +855,7 @@ Quyết định thay đổi phạm vi ngày 01/10/2026. Lý do: các hạng mụ
 | Nội dung và giới thiệu | `CMS-01` đến `CMS-08`, `PRT-01` đến `PRT-05`, `BR-11`, `BR-15`, `BR-20`, `BR-23` | `FLOW-17`, `FLOW-18` | `AC-01`, `AC-05` |
 | Tài liệu | `DOC-01` đến `DOC-09`, `BR-12`, `BR-13`, `BR-23` | `FLOW-19` | `AC-05` |
 | Phân quyền và audit | `ADM-01` đến `ADM-08`, `BR-16`, `BR-19`, `BR-21` | `FLOW-20`, `FLOW-21` | `AC-06`, `AC-10` |
-| Email giao dịch | `NTF-01` đến `NTF-07`, `BR-17` | `FLOW-26` | `AC-09` |
+| Email giao dịch | `NTF-01` đến `NTF-08`, `BR-17` | `FLOW-26` | `AC-09` |
 | Năm học và bàn giao | `YEAR-01` đến `YEAR-08`, `BR-15`, `BR-22` | `FLOW-31`, `FLOW-32` | `AC-06`, `AC-10` |
 | Dữ liệu cá nhân | `DATA-01` đến `DATA-10`, `BR-20` | `FLOW-28` | `AC-11` |
 | Vận hành | `PERF-01` đến `PERF-06`, `OPS-01` đến `OPS-11`, `SEC-14`, `SEC-15` | `FLOW-22`, `FLOW-23`, `FLOW-29` | `AC-07`, `AC-12` |

@@ -2,7 +2,7 @@
 
 | Thuộc tính | Giá trị |
 | --- | --- |
-| Phiên bản | 1.6 |
+| Phiên bản | 1.7 |
 | Trạng thái | Đã duyệt (22/12/2026) |
 | Ngày cập nhật | 23/12/2026 |
 | Sản phẩm | APC Portal |
@@ -20,6 +20,7 @@
 | 1.4 | Ghi nhận các trang thuộc giai đoạn sau lần phát hành đầu theo PRD mục 13.1 (`PAGE-MGT-DATA-03`, `PAGE-OPS-01` đến `PAGE-OPS-09`); `PAGE-MGT-ORG-01` gồm ngày kết thúc nhiệm kỳ |
 | 1.5 | Theo PRD 1.5: gộp hai trang tra cứu thành `/lookup`, tuyển thành viên thành một trang ba tab, bỏ các route đợt tuyển cũ; thêm route Gương mặt, điểm danh bằng mã, giấy, cuộc thi, năm học, website và bàn giao; truy vết `FLOW-30` đến `FLOW-32` |
 | 1.6 | Cập nhật hiện trạng theo mã: menu quản trị, địa chỉ `/contests`, địa chỉ mở tài khoản từ khu Thành viên |
+| 1.7 | Theo PRD 1.6: thêm trang soạn thư `PAGE-MGT-NTF-04` đến `PAGE-MGT-NTF-06` |
 
 > Tại 23/12/2026: route công khai khai trong `apps/web/src/routes.tsx`, route thành viên và quản trị sinh từ `apps/web/src/lib/menu.ts`. Các trang thuộc giai đoạn sau ở mục 8.10 và mục 9 chưa có route.
 
@@ -568,6 +569,9 @@ Sau khi tạo Ban chuyên môn thành công ở `PAGE-MGT-ORG-03`, hệ thống 
 | `PAGE-MGT-NTF-01` | Danh sách email giao dịch | `/admin/email-deliveries` | `SCOPE` | `ALL` | Metadata lỗi `INCIDENT` | `FLOW-26`, `NTF-02` đến `NTF-04` |
 | `PAGE-MGT-NTF-02` | Chi tiết giao nhận email | `/admin/email-deliveries/[id]` | `SCOPE` | `ALL` | Metadata lỗi `INCIDENT` | `FLOW-26`, `NTF-03` đến `NTF-05`, `OPS-11` |
 | `PAGE-MGT-NTF-03` | Mẫu lời nhắn cho email và tin Zalo | `/admin/message-templates` | `-` | `ALL` | `-` | `FLOW-26`, `NTF-06`, `NTF-07` |
+| `PAGE-MGT-NTF-04` | Danh sách thư tự soạn | `/admin/mailings` | `-` | `ALL` | `-` | `FLOW-26`, `NTF-08` |
+| `PAGE-MGT-NTF-05` | Soạn thư mới | `/admin/mailings/new` | `-` | `ALL` | `-` | `FLOW-26`, `NTF-08` |
+| `PAGE-MGT-NTF-06` | Sửa bản nháp, xem thư đã gửi | `/admin/mailings/[id]` | `-` | `ALL` | `-` | `FLOW-26`, `NTF-08` |
 
 Giao diện chỉ hiển thị dữ liệu tối thiểu theo vai trò. `TECH_ADMIN` không đọc nội dung nghiệp vụ hoặc dữ liệu cá nhân không cần thiết để xử lý lỗi nhà cung cấp.
 
@@ -637,7 +641,7 @@ flowchart TB
     Website --> Portfolio["Dự án<br/>PAGE-MGT-PRT-01 đến 04, PAGE-MGT-PRT-09"]
 
     Admin --> Email
-    Email --> Notifications["Mẫu lời nhắn và thư đã gửi<br/>PAGE-MGT-NTF-01 đến 03"]
+    Email --> Notifications["Soạn thư, mẫu lời nhắn và thư đã gửi<br/>PAGE-MGT-NTF-01 đến 06"]
 
     Admin --> Documents
     Documents --> DocumentRecords["PAGE-MGT-DOC-01 đến 03"]
@@ -722,6 +726,7 @@ Bảng này khớp `ADMIN_MENU` trong `apps/web/src/lib/menu.ts`.
 | Website | Website, Thiết lập | Chỉ Trưởng ban Truyền thông; ở Thiết lập chỉ phần chia sẻ link | `ALL` | - |
 | Website | Gương mặt | - | `ALL` | - |
 | Email | Mẫu lời nhắn | - | Có | - |
+| Email | Soạn thư | - | Có | - |
 | Email | Đã gửi | Không có mục; vẫn mở được thư của ban qua link | `ALL` | Lỗi giao nhận `INCIDENT` |
 | Tài liệu | Tài liệu | `SCOPE` | `ALL` | - |
 | Tài khoản | Tài khoản, Phân quyền | - | Quản lý và quyết định nghiệp vụ | Trạng thái kỹ thuật, phần `DUAL` |
@@ -937,7 +942,7 @@ Mỗi wireframe phải thể hiện khi áp dụng:
 | `FLOW-23` | `PAGE-OPS-01`, `PAGE-OPS-06`, `PAGE-SYS-02`, `LINK-EXT-06`, `LINK-EXT-07` | Backup được xác minh hoặc dịch vụ được khôi phục |
 | `FLOW-24` | `PAGE-MGT-ORG-01` đến `PAGE-MGT-ORG-05`, `PAGE-MGT-WEB-01` đến `PAGE-MGT-WEB-04`, `PAGE-PUB-01`, `PAGE-PUB-02`, `PAGE-PUB-20` | Thông tin tổ chức và website được cập nhật đồng bộ |
 | `FLOW-25` | `PAGE-MGT-MEM-03`, `PAGE-MGT-MEM-04`, `STATE-04`, `STATE-06`, `PAGE-AUTH-02` | Lô thành viên được kiểm tra, nhập và kích hoạt |
-| `FLOW-26` | `PAGE-MGT-NTF-01` đến `PAGE-MGT-NTF-03`, `PAGE-OPS-01`, `PAGE-OPS-08`, `STATE-13` | Email được gửi, retry hoặc truy vết |
+| `FLOW-26` | `PAGE-MGT-NTF-01` đến `PAGE-MGT-NTF-06`, `PAGE-OPS-01`, `PAGE-OPS-08`, `STATE-13` | Email được gửi, retry hoặc truy vết |
 | `FLOW-27` | `PAGE-AUTH-03` đến `PAGE-AUTH-05`, `PAGE-MEM-16`, `PAGE-MGT-MEM-06`, `PAGE-MGT-MEM-07`, `STATE-14` | TOTP được thiết lập và quyền đặc quyền có hiệu lực |
 | `FLOW-28` | `PAGE-MEM-12` đến `PAGE-MEM-15`, `PAGE-MGT-DATA-01` đến `PAGE-MGT-DATA-04`, `PAGE-MGT-AUD-01`, `STATE-06`, `STATE-07` | Dữ liệu được xuất, sửa, ẩn danh hoặc xóa có kiểm soát |
 | `FLOW-29` | `PAGE-OPS-01` đến `PAGE-OPS-05`, `PAGE-OPS-09`, `PAGE-SYS-02`, `LINK-EXT-05`, `LINK-EXT-07` | Cảnh báo được xử lý, người dùng được thông báo và incident được đóng |
@@ -963,7 +968,7 @@ Mỗi mã từ `FLOW-01` đến `FLOW-32` xuất hiện đúng một dòng trong
 | `ADM-01` đến `ADM-08` | Toàn bộ `PAGE-MGT-*`, `PAGE-MGT-AUD-01`, `PAGE-MGT-AUD-02`, route guard mục 11 |
 | `ORG-01` đến `ORG-07` | `PAGE-PUB-01`, `PAGE-PUB-02`, `PAGE-MGT-ORG-01` đến `PAGE-MGT-ORG-05`, `PAGE-MGT-WEB-01` đến `PAGE-MGT-WEB-04` |
 | `YEAR-01` đến `YEAR-08` | `PAGE-MGT-YEAR-01` đến `PAGE-MGT-YEAR-09`, `PAGE-MGT-MEM-11` |
-| `NTF-01` đến `NTF-07` | `PAGE-MGT-NTF-01` đến `PAGE-MGT-NTF-03`, `PAGE-OPS-08`, `STATE-13` |
+| `NTF-01` đến `NTF-08` | `PAGE-MGT-NTF-01` đến `PAGE-MGT-NTF-06`, `PAGE-OPS-08`, `STATE-13` |
 | `BR-01` đến `BR-23` | Route guard, quyền, trạng thái và hành động được mô tả trong mục 5 đến mục 13 |
 | `SEC-01` đến `SEC-16` | Auth layout, route guard, trang hệ thống, upload state và bề mặt vận hành |
 | `PERF-01` đến `PERF-06` | Public/member/management templates, phân trang và `PAGE-OPS-02` |

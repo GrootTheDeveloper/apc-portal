@@ -74,7 +74,8 @@ export async function resetPasswordWithLink(request: FastifyRequest, rawBody: un
     // Điều kiện nằm trong câu ghi: bấm hai lần, tài khoản vừa bị khóa hoặc vừa xin link khác thì lượt này không đổi gì.
     const saved = await tx.user.updateMany({
       where: { id: user.id, passwordHash: user.passwordHash, email: user.email, ...linkAllowedWhere(now) },
-      data: ownPassword(passwordHash, now),
+      // Đặt mật khẩu từ thư mời thì tài khoản cũng được kích hoạt.
+      data: { ...ownPassword(passwordHash, now), status: 'ACTIVE' },
     })
     const used = await tx.passwordLink.deleteMany({ where: { id: linkId } })
     if (saved.count === 0 || used.count === 0) throw linkExpired()
@@ -83,7 +84,7 @@ export async function resetPasswordWithLink(request: FastifyRequest, rawBody: un
     await audit(
       request,
       {
-        action: AUDIT_ACTIONS.AUTH_PASSWORD_LINK_USE,
+        action: user.status === 'ACTIVE' ? AUDIT_ACTIONS.AUTH_PASSWORD_LINK_USE : AUDIT_ACTIONS.AUTH_ACTIVATE,
         targetType: 'USER',
         targetId: user.id,
         category: AuditCategory.SECURITY,
@@ -92,6 +93,6 @@ export async function resetPasswordWithLink(request: FastifyRequest, rawBody: un
       },
       tx,
     )
-    await enqueueEmail(tx, { type: 'PASSWORD_CHANGED', to: user.email, refType: 'USER', refId: user.id })
+    if (user.status === 'ACTIVE') await enqueueEmail(tx, { type: 'PASSWORD_CHANGED', to: user.email, refType: 'USER', refId: user.id })
   })
 }

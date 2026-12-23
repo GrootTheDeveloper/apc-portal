@@ -137,6 +137,28 @@ test('quyền kỹ thuật cần hai người: Ban Chủ nhiệm gửi, người
   await post(board, `/admin/accounts/${account.id}/deactivate`, { reason: 'Dọn dữ liệu test', updatedAt: detail.updatedAt })
 })
 
+test('gửi thư mời cho bạn chưa vào lần nào: bỏ dấu người chưa muốn gửi, thư chỉ tới người còn dấu', async () => {
+  const [first, second] = [await createAccount('moi-mot'), await createAccount('moi-hai')]
+  const about = (await (await board.request.get('/api/public/about')).json()) as object
+  await board.route('**/api/public/about', (route) => route.fulfill({ json: { ...about, canSendEmail: true } }))
+  let ids: string[] = []
+  await board.route('**/api/admin/accounts/invitations', (route) => {
+    ids = (route.request().postDataJSON() as { ids: string[] }).ids
+    return route.fulfill({ json: { sent: ids.length } })
+  })
+  await board.goto('/admin/accounts')
+  await board.getByRole('button', { name: 'Gửi thư mời' }).click()
+  const box = board.getByRole('dialog', { name: 'Gửi thư mời vào Portal' })
+  await expect(box.getByRole('checkbox', { name: first.fullName })).toBeChecked()
+  await box.getByRole('checkbox', { name: second.fullName }).uncheck()
+  await box.getByRole('button', { name: /^Gửi cho \d+ bạn$/ }).click()
+  await expect(box).toHaveCount(0)
+  expect(ids).toContain(first.id)
+  expect(ids).not.toContain(second.id)
+  await board.unroute('**/api/public/about')
+  await board.unroute('**/api/admin/accounts/invitations')
+})
+
 test('điện thoại: danh sách và bảng quyền không tràn ngang, bảng quyền xem từng vai', async () => {
   await board.setViewportSize({ width: 390, height: 844 })
   await board.goto('/admin/accounts')

@@ -99,6 +99,7 @@ afterAll(async () => {
   const events = await db.event.findMany({ where: { createdById: { in: userIds } }, select: { id: true } })
   const eventIds = events.map((event) => event.id)
   await db.auditLog.deleteMany({ where: { actorId: { in: userIds } } })
+  await db.consentRecord.deleteMany({ where: { subjectId: { in: userIds } } })
   await db.memberNotice.deleteMany({ where: { userId: { in: userIds } } })
   await db.exportFile.deleteMany({ where: { createdById: { in: userIds } } })
   await db.certificate.deleteMany({ where: { registration: { eventId: { in: eventIds } } } })
@@ -299,6 +300,51 @@ describe('ban tổ chức', () => {
     const other = await makeEvent()
     expect((await call('manager', 'DELETE', `${other.id}/organizers/${users.member.id}`)).statusCode).toBe(404)
     expect(await db.eventOrganizer.count({ where: { eventId: event.id, userId: users.member.id } })).toBe(1)
+  })
+})
+
+describe('ban tổ chức trên trang khách', () => {
+  const agree = (userId: string) => db.consentRecord.create({ data: { subjectType: 'USER', subjectId: userId, purpose: 'PUBLIC_NAME', policyVersion: 'thu' } })
+  const publicPage = (slug: string) => app.inject({ method: 'GET', url: `/public/events/${slug}` })
+  const shown = async (slug: string) => (await publicPage(slug)).json().organizers as { fullName: string }[]
+
+  it('chỉ hiện người đang đồng ý và còn trong CLB, không lộ id hay liên lạc; rút đồng ý là mất ngay', async () => {
+    const event = await makeEvent()
+    await db.eventOrganizer.createMany({
+      data: [
+        { eventId: event.id, userId: users.member.id, label: 'Đứng lớp' },
+        { eventId: event.id, userId: users.board.id, label: 'Trưởng ban tổ chức', isLead: true },
+      ],
+    })
+    expect(await shown(event.slug)).toEqual([])
+    const web = async () => Object.fromEntries((await call('manager', 'GET', `${event.id}/prep`)).json().organizers.map((row: { id: string; web: string }) => [row.id, row.web]))
+    expect(await web()).toEqual({ [users.member.id]: 'NO_CONSENT', [users.board.id]: 'NO_CONSENT' })
+
+    await agree(users.member.id)
+    const list = await shown(event.slug)
+    expect(list).toEqual([{ shareCode: expect.any(String), fullName: 'Người member', avatarUrl: null, label: 'Đứng lớp' }])
+    expect((await publicPage(event.slug)).body).not.toContain(users.member.id)
+    expect((await publicPage(event.slug)).body).not.toContain('@test.local')
+    expect(await web()).toEqual({ [users.member.id]: 'SHOWN', [users.board.id]: 'NO_CONSENT' })
+    expect((await call('manager', 'GET', event.id)).json().organizers).toEqual(list)
+
+    for (const data of [{ memberStatus: 'LEFT' as const }, { status: 'INACTIVE' as const }]) {
+      await db.user.update({ where: { id: users.member.id }, data })
+      expect(await shown(event.slug)).toEqual([])
+      expect((await web())[users.member.id]).toBe('AWAY')
+      await db.user.update({ where: { id: users.member.id }, data: { memberStatus: 'ACTIVE', status: 'ACTIVE' } })
+    }
+    await db.consentRecord.updateMany({ where: { subjectId: users.member.id }, data: { revokedAt: new Date() } })
+    expect(await shown(event.slug)).toEqual([])
+  })
+
+  it('buổi nội bộ không có trang công khai dù ban tổ chức đã đồng ý', async () => {
+    const event = await makeEvent({ audience: 'CLUB' })
+    await db.eventOrganizer.create({ data: { eventId: event.id, userId: users.managerB.id, label: 'Chụp ảnh' } })
+    await agree(users.managerB.id)
+    const response = await publicPage(event.slug)
+    expect(response.statusCode).toBe(404)
+    expect(response.body).not.toContain('Người managerB')
   })
 })
 

@@ -16,7 +16,7 @@ export async function describeRecipients(rows: Row[], allPhones: boolean) {
   const person = { fullName: true, phoneNumber: true, showZalo: true } as const
   const memberPhone = (user?: { phoneNumber: string | null; showZalo: boolean } | null) => (user && (allPhones || user.showZalo) ? user.phoneNumber : null)
   const applicant = { id: true, applicantName: true, phoneNumber: true } as const
-  const [applications, interviews, registrations, events, guests, users] = await Promise.all([
+  const [applications, interviews, registrations, events, mailings, guests, users] = await Promise.all([
     lookUp(ids('APPLICATION'), (found) => db.membershipApplication.findMany({ where: { id: { in: found } }, select: applicant })),
     lookUp(ids('INTERVIEW'), (found) => db.interview.findMany({ where: { id: { in: found } }, select: { id: true, application: { select: applicant } } })),
     lookUp(ids('EVENT_REGISTRATION'), (found) =>
@@ -26,6 +26,7 @@ export async function describeRecipients(rows: Row[], allPhones: boolean) {
       }),
     ),
     lookUp(ids('EVENT'), (found) => db.event.findMany({ where: { id: { in: found } }, select: { id: true, title: true } })),
+    lookUp(ids('MAILING'), (found) => db.mailing.findMany({ where: { id: { in: found } }, select: { id: true, subject: true } })),
     lookUp(ids('EVENT'), (found) =>
       db.eventRegistration.findMany({
         where: { eventId: { in: found }, guestEmail: { in: rows.map((row) => row.recipient) } },
@@ -48,7 +49,7 @@ export async function describeRecipients(rows: Row[], allPhones: boolean) {
       const registration = registrations.find((item) => item.id === row.refId)
       const guest = guests.find((item) => item.eventId === row.refId && item.guestEmail === row.recipient)
       const user = users.find((item) => item.email === row.recipient)
-      const context = registration?.event.title ?? events.find((item) => item.id === row.refId)?.title ?? null
+      const context = registration?.event.title ?? events.find((item) => item.id === row.refId)?.title ?? mailings.find((item) => item.id === row.refId)?.subject ?? null
       const name = application?.applicantName ?? registration?.guestFullName ?? registration?.user?.fullName ?? guest?.guestFullName ?? user?.fullName
       // Khách gõ email trùng email một thành viên thì vẫn là khách: chỉ dùng số khách tự để lại.
       const visitor = registration?.user === null ? registration : guest

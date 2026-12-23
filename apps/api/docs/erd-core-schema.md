@@ -81,6 +81,8 @@ erDiagram
   recruitment_invites |o--|o membership_applications : "application"
   recruitment_invites }o--|| users : "createdBy"
   notification_deliveries }o--|o departments : "department"
+  mailings }o--|| users : "createdBy"
+  mailings }o--|o users : "sentBy"
   message_templates }o--|| users : "updatedBy"
   audit_logs }o--|o users : "actor"
   consent_records }o--|o users : "askedBy"
@@ -260,7 +262,7 @@ erDiagram
     String userId FK
     Role role "MEMBER / DEPARTMENT_MANAGER / BOARD / TECH_ADMIN"
     String departmentId FK "tùy chọn. Bắt buộc khi role = DEPARTMENT_MANAGER (RP-02)"
-    OfficerPosition position "tùy chọn. Ghế trong Ban Chủ nhiệm, chỉ dùng khi role = BOARD; trống thì hiện 'Ban Chủ nhiệm'"
+    OfficerPosition position "tùy chọn. CHAIR / VICE_STANDING / VICE_ACADEMIC / DEPARTMENT_HEAD. Ghế trong Ban Chủ nhiệm, chỉ dùng khi role…"
     RoleAssignmentStatus status "PENDING / ACTIVE / EXPIRED / REVOKED. BOARD/TECH_ADMIN chỉ ACTIVE sau TOTP (RP-13)"
     DateTime startsAt
     DateTime expiresAt "tùy chọn. Bắt buộc với BOARD/TECH_ADMIN: không muộn hơn hết nhiệm kỳ (RP-03)"
@@ -323,7 +325,7 @@ erDiagram
     String category
     ContentScope scope "PUBLIC / INTERNAL. CMS-05"
     ContentStatus status "DRAFT / PUBLISHED / ARCHIVED"
-    PostAudience audience "tùy chọn"
+    PostAudience audience "tùy chọn. ALL / DEPARTMENT / ROLES"
     String audienceDepartmentId FK "tùy chọn"
     Role audienceRoles "MEMBER / DEPARTMENT_MANAGER / BOARD / TECH_ADMIN. Rỗng khi audience khác ROLES"
     String authorId FK
@@ -348,7 +350,7 @@ erDiagram
     String coverImageUrl "tùy chọn"
     String eventType "Loại/chuyên mục: Workshop, Training, Contest..."
     EventStatus status "DRAFT / PUBLISHED / CANCELLED / ENDED / ARCHIVED"
-    EventAudience audience "EVT-02; departmentId bên dưới là ban quản lý, không phải đối tượng"
+    EventAudience audience "PUBLIC / CLUB / DEPARTMENT. EVT-02; departmentId bên dưới là ban quản lý, không phải đối tượng"
     String departmentId FK "tùy chọn"
     String contactPoint "tùy chọn"
     String createdById FK
@@ -476,7 +478,7 @@ erDiagram
   certificates {
     String id PK
     String code UK "publicCode(), in công khai trên giấy"
-    CertificateKind kind
+    CertificateKind kind "ATTENDANCE / CONTEST / TENURE / PRAISE"
     String userId FK "tùy chọn. null khi là khách"
     String registrationId FK "tùy chọn. null khi là giấy TENURE, PRAISE"
     String reviewId UK, FK "tùy chọn. Chỉ giấy PRAISE: mỗi lượt đánh giá một giấy"
@@ -503,7 +505,7 @@ erDiagram
     DateTime publishedAt "tùy chọn"
     String createdById FK
     String summary "Câu trên thẻ"
-    ProjectStage stage
+    ProjectStage stage "BUILDING / COMING_SOON / RUNNING / DONE"
     String stageNote "tùy chọn. 'Mở cửa tháng 1/2027'"
     String problem "tùy chọn. Làm để giải quyết chuyện gì"
     Json features "[{ title, text }]"
@@ -674,6 +676,20 @@ erDiagram
     DateTime createdAt
     DateTime updatedAt
   }
+  mailings {
+    String id PK
+    String subject
+    String body
+    Json audience "Nhóm người nhận, xem modules/mailings/audience.ts"
+    MailingStatus status "DRAFT / SENT / ARCHIVED"
+    String audienceLabel "tùy chọn. Tên nhóm lúc gửi"
+    Int recipientCount "tùy chọn"
+    String createdById FK
+    String sentById FK "tùy chọn"
+    DateTime sentAt "tùy chọn"
+    DateTime createdAt
+    DateTime updatedAt
+  }
   message_templates {
     String key PK
     String subject
@@ -703,7 +719,7 @@ erDiagram
     String id PK
     ConsentSubjectType subjectType "APPLICATION / EVENT_REGISTRATION / USER / RECRUITMENT_REMINDER / CONTACT"
     String subjectId
-    ConsentPurpose purpose "RECRUITMENT_PROCESSING / EVENT_REGISTRATION / PUBLIC_NAME / PUBLIC_PHOTO"
+    ConsentPurpose purpose "RECRUITMENT_PROCESSING / EVENT_REGISTRATION / PUBLIC_NAME / PUBLIC_PHOTO / PUBLIC_PROFILE / EVENT_MEDIA /…"
     String targetType "tùy chọn"
     String targetId "tùy chọn"
     String policyVersion
@@ -724,7 +740,7 @@ erDiagram
     DateTime executedAt "tùy chọn. Đã làm thật; người ngoài phải có mới được đóng"
     DataRequestType type "EXPORT / CORRECTION / DELETION / STOP_CONTACT / PHOTO_REMOVAL"
     String reason
-    DataScope scopes
+    DataScope scopes "PROFILE / ACTIVITY / RECRUITMENT / CONSENT"
     DataRequestStatus status "NEW / PROCESSING / COMPLETED / REJECTED"
     String rejectReason "tùy chọn. Bắt buộc khi REJECTED (DATA-10)"
     String result "tùy chọn. Bắt buộc khi COMPLETED"
@@ -744,7 +760,7 @@ erDiagram
     Int width "tùy chọn. Chỉ ảnh đã qua dịch vụ ảnh (apps/media) mới có"
     Int height "tùy chọn"
     Int smallWidths "Các bản nhỏ hơn, tăng dần; khóa kho là `<storageKey>-<rộng>`"
-    FilePurpose purpose
+    FilePurpose purpose "CONTENT_IMAGE / AVATAR / DOCUMENT / COVER / FEED_IMAGE / EVENT_RULES / RECEIPT"
     FileVisibility visibility "PUBLIC / INTERNAL"
     FileScanStatus scanStatus "PENDING / CLEAN / REJECTED"
     DateTime scannedAt "tùy chọn"
@@ -799,7 +815,7 @@ erDiagram
     String body "Văn bản thuần, tối đa 2000 ký tự"
     String imageFileId "tùy chọn. StoredFile purpose FEED_IMAGE"
     Boolean pinned
-    FeedPostStatus status "ACTIVE / ARCHIVED"
+    FeedPostStatus status "ACTIVE / HIDDEN / ARCHIVED"
     String hiddenById FK "tùy chọn. Ai ẩn: người khác ẩn thì tác giả không tự hiện lại được"
     DateTime createdAt
     DateTime updatedAt
@@ -962,7 +978,7 @@ erDiagram
   year_programs {
     String id PK
     Int year FK
-    YearProgramKind kind "PROGRAM"
+    YearProgramKind kind "PROGRAM / MARKER"
     YearProgramStatus status "PLANNED / DONE / CANCELLED"
     Boolean inPlan
     String title
@@ -983,7 +999,7 @@ erDiagram
   club_year_officers {
     String id PK
     Int year FK
-    OfficerPosition position
+    OfficerPosition position "CHAIR / VICE_STANDING / VICE_ACADEMIC / DEPARTMENT_HEAD"
     String departmentId FK "tùy chọn"
     String userId FK "tùy chọn"
     String fullName
@@ -1040,7 +1056,7 @@ erDiagram
     HandoverItemKind kind "ROLE / TASK / ASSET"
     String title
     Role role "tùy chọn. MEMBER / DEPARTMENT_MANAGER / BOARD / TECH_ADMIN"
-    OfficerPosition position "tùy chọn"
+    OfficerPosition position "tùy chọn. CHAIR / VICE_STANDING / VICE_ACADEMIC / DEPARTMENT_HEAD"
     String departmentId FK "tùy chọn"
     String refType "tùy chọn. PROJECT, ROUND, YEAR_PROGRAM, DATA_REQUEST, ASSET"
     String refId "tùy chọn"
@@ -1165,6 +1181,8 @@ erDiagram
   recruitment_invites |o--|o membership_applications : "application"
   recruitment_invites }o--|| users : "createdBy"
   notification_deliveries }o--|o departments : "department"
+  mailings }o--|| users : "createdBy"
+  mailings }o--|o users : "sentBy"
   message_templates }o--|| users : "updatedBy"
   audit_logs }o--|o users : "actor"
   consent_records }o--|o users : "askedBy"
@@ -1266,9 +1284,9 @@ erDiagram
 | `DocumentStatus` | `ACTIVE`, `ARCHIVED` |
 | `ContentStatus` | `DRAFT`, `PUBLISHED`, `ARCHIVED` |
 | `ContentScope` | `PUBLIC`, `INTERNAL` |
-| `PostAudience` |  |
+| `PostAudience` | `ALL`, `DEPARTMENT`, `ROLES` |
 | `ProjectType` | `PROJECT`, `PRODUCT` |
-| `ProjectStage` |  |
+| `ProjectStage` | `BUILDING`, `COMING_SOON`, `RUNNING`, `DONE` |
 | `ApplicationStatus` | `NEW`, `REVIEWING`, `INTERVIEW`, `WAITLISTED`, `ACCEPTED`, `REJECTED`, `WITHDRAWN` |
 | `ApplicationSource` | `WEB`, `IMPORT`, `INVITE` |
 | `ApplicationDecision` | `ACCEPT`, `WAITLIST`, `REJECT` |
@@ -1278,7 +1296,7 @@ erDiagram
 | `InterviewRecommendation` | `YES`, `UNSURE`, `NO` |
 | `RoleAssignmentStatus` | `PENDING`, `ACTIVE`, `EXPIRED`, `REVOKED` |
 | `EventStatus` | `DRAFT`, `PUBLISHED`, `CANCELLED`, `ENDED`, `ARCHIVED` |
-| `EventAudience` |  |
+| `EventAudience` | `PUBLIC`, `CLUB`, `DEPARTMENT` |
 | `EventRegistrationStatus` | `REGISTERED`, `CANCELLED` |
 | `EventAttendanceStatus` | `NOT_MARKED`, `PRESENT`, `EXCUSED`, `ABSENT` |
 | `EventClubRole` | `HOST`, `CO_HOST`, `SUPPORT` |
@@ -1289,27 +1307,28 @@ erDiagram
 | `EventPaperKind` | `PLAN`, `PROPOSAL`, `ROOM`, `BUDGET`, `REPORT` |
 | `EventPaperStatus` | `SUBMITTED`, `APPROVED`, `RETURNED` |
 | `ContestRound` | `QUALIFIER`, `FINAL` |
-| `CertificateKind` |  |
+| `CertificateKind` | `ATTENDANCE`, `CONTEST`, `TENURE`, `PRAISE` |
 | `RecruitmentRoundStatus` | `DRAFT`, `OPEN`, `CLOSED`, `ARCHIVED` |
 | `DeliveryStatus` | `PENDING`, `SENDING`, `RETRY`, `SENT`, `FAILED` |
 | `AuditActorType` | `USER`, `SERVICE` |
 | `AuditCategory` | `BUSINESS`, `SECURITY`, `OPERATIONS` |
 | `AuditResult` | `SUCCESS`, `FAILURE` |
 | `ConsentSubjectType` | `APPLICATION`, `EVENT_REGISTRATION`, `USER`, `RECRUITMENT_REMINDER`, `CONTACT` |
-| `ConsentPurpose` | `RECRUITMENT_PROCESSING`, `EVENT_REGISTRATION`, `PUBLIC_NAME`, `PUBLIC_PHOTO` |
+| `ConsentPurpose` | `RECRUITMENT_PROCESSING`, `EVENT_REGISTRATION`, `PUBLIC_NAME`, `PUBLIC_PHOTO`, `PUBLIC_PROFILE`, `EVENT_MEDIA`, `RECRUITMENT_REMINDER`, `CONTACT_KEEP` |
 | `DataRequestType` | `EXPORT`, `CORRECTION`, `DELETION`, `STOP_CONTACT`, `PHOTO_REMOVAL` |
 | `DataRequestStatus` | `NEW`, `PROCESSING`, `COMPLETED`, `REJECTED` |
-| `DataScope` |  |
-| `FilePurpose` |  |
+| `DataScope` | `PROFILE`, `ACTIVITY`, `RECRUITMENT`, `CONSENT` |
+| `FilePurpose` | `CONTENT_IMAGE`, `AVATAR`, `DOCUMENT`, `COVER`, `FEED_IMAGE`, `EVENT_RULES`, `RECEIPT` |
 | `FileVisibility` | `PUBLIC`, `INTERNAL` |
 | `FileScanStatus` | `PENDING`, `CLEAN`, `REJECTED` |
 | `ExportFileStatus` | `CREATING`, `READY`, `EXPIRED` |
 | `RoleDecisionAction` | `GRANT`, `REVOKE`, `EXTEND` |
-| `OfficerPosition` |  |
+| `OfficerPosition` | `CHAIR`, `VICE_STANDING`, `VICE_ACADEMIC`, `DEPARTMENT_HEAD` |
 | `RoleDecisionStatus` | `PENDING`, `EXECUTED`, `CANCELLED` |
 | `TwoFactorResetStatus` | `PENDING`, `DONE`, `CANCELLED` |
+| `MailingStatus` | `DRAFT`, `SENT`, `ARCHIVED` |
 | `FeedAudience` | `ALL`, `DEPARTMENT` |
-| `FeedPostStatus` | `ACTIVE`, `ARCHIVED` |
+| `FeedPostStatus` | `ACTIVE`, `HIDDEN`, `ARCHIVED` |
 | `FeedCommentStatus` | `ACTIVE`, `HIDDEN` |
 | `MemberStatusAction` | `PAUSE`, `EXTEND`, `RESUME`, `GRADUATE`, `LEAVE`, `EXPEL` |
 | `FollowUpSource` | `ABSENCE`, `MANUAL` |
@@ -1318,7 +1337,7 @@ erDiagram
 | `PartnerKind` | `SPEAKER`, `SCHOOL`, `OUTSIDE` |
 | `ContactHelp` | `TALK`, `MENTOR`, `JUDGE` |
 | `ClubYearStatus` | `PLANNED`, `RUNNING`, `CLOSED` |
-| `YearProgramKind` | `PROGRAM` |
+| `YearProgramKind` | `PROGRAM`, `MARKER` |
 | `YearProgramStatus` | `PLANNED`, `DONE`, `CANCELLED` |
 | `ReviewLevel` | `HIGH`, `STEADY`, `LOW` |
 | `HandoverStatus` | `DRAFT`, `SCHEDULED`, `DONE` |

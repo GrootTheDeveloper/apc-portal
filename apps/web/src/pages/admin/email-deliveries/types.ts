@@ -38,6 +38,8 @@ export const STATUS_LABEL: Record<DeliveryStatus, string> = {
 
 /** Tên loại thư (khớp templates.ts của API); loại chưa có trong bảng thì hiện mã gốc. */
 export const TYPE_LABEL: Record<string, string> = {
+  MAILING: 'Thư tự soạn',
+  MAILING_TEST: 'Gửi thử thư tự soạn',
   APPLICATION_SUBMITTED: 'Đã nhận đơn',
   APPLICATION_INTERVIEW: 'Hẹn phỏng vấn',
   APPLICATION_RESULT: 'Báo kết quả',
@@ -50,6 +52,7 @@ export const TYPE_LABEL: Record<string, string> = {
   EVENT_CANCELLED: 'Hủy buổi',
   CONTEST_REMINDER: 'Trước ngày thi',
   ROLE_EXPIRING: 'Vai trò sắp hết hạn',
+  ACCOUNT_INVITE: 'Mời vào Portal',
   PASSWORD_LINK: 'Link đặt lại mật khẩu',
   PASSWORD_CHANGED: 'Báo đã đổi mật khẩu',
   TEMPLATE_TEST: 'Gửi thử mẫu',

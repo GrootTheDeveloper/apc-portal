@@ -4,15 +4,17 @@ import { Link, Navigate, useLocation, useNavigate } from 'react-router-dom'
 import { AsyncState } from '../../../components/AsyncState'
 import { Button } from '../../../components/Button'
 import { buttonClass } from '../../../components/buttonClass'
+import { FanpageLink } from '../../../components/FanpageLink'
 import { Seo } from '../../../components/Seo'
 import { useApi } from '../../../hooks/useApi'
 import { useAuth } from '../../../hooks/useAuth'
+import { useFanpage } from '../../../hooks/useFanpage'
 import { api, ApiError } from '../../../lib/api'
 import { DEFAULT_AFTER_LOGIN } from '../../../lib/returnTo'
-import { authTitleClass, plainButtonClass } from '../authClass'
+import { authLinkClass, authTitleClass, plainButtonClass } from '../authClass'
 import { AuthResult, AuthScreen } from '../AuthScreen'
 import { NewPasswordField } from '../NewPasswordField'
-import { type ForgotState, readLink, requestLink } from '../passwordLink'
+import { type ForgotState, type LinkInfo, readLink, requestLink } from '../passwordLink'
 import { useAuthErrors } from '../useAuthErrors'
 
 /** Mở từ link trong thư: đọc mã sau dấu `#` rồi xóa khỏi thanh địa chỉ, đặt mật khẩu mới, báo xong hoặc báo link hết hạn. */
@@ -30,12 +32,12 @@ export function ResetPasswordPage() {
   return (
     <>
       <Seo title="Đặt mật khẩu mới" path="/reset-password" robots="noindex, nofollow" />
-      {link.token ? <ResetWithLink key={link.token} token={link.token} email={link.email} /> : <LinkExpired email={link.email} />}
+      {link.token ? <ResetWithLink key={link.token} {...link} /> : <LinkExpired {...link} />}
     </>
   )
 }
 
-function ResetWithLink({ token, email }: { token: string; email: string }) {
+function ResetWithLink({ token, email, invite }: LinkInfo) {
   const { refresh } = useAuth()
   // Hỏi trước để người dùng khỏi gõ mật khẩu mới rồi mới biết link đã hết hạn.
   const check = useApi('/auth/password-link/check', useMemo(() => ({ body: { token } }), [token]))
@@ -64,20 +66,20 @@ function ResetWithLink({ token, email }: { token: string; email: string }) {
 
   // Máy chủ không còn gửi được email: về màn nhắn CLB.
   if (check.error?.status === 404) return <Navigate to="/forgot-password" replace />
-  if (step === 'done') return <PasswordSaved />
-  if (step === 'expired' || check.error?.code === 'link_expired') return <LinkExpired email={email} />
+  if (step === 'done') return <PasswordSaved invite={invite} />
+  if (step === 'expired' || check.error?.code === 'link_expired') return <LinkExpired email={email} invite={invite} />
 
   return (
     <AuthScreen>
       <AsyncState loading={check.loading} error={check.error} empty={false} onRetry={check.reload}>
         <img src="/assets/mascot/lua_khoa.webp" alt="" width={161} height={182} className="mx-auto mb-3" />
-        <h1 className={`${authTitleClass} text-[34px]`}>Bạn đặt mật khẩu mới nhé!</h1>
-        <p className="mb-5 mt-1.5">Đặt xong, bạn vẫn đăng nhập bằng {email ? <b className="break-words">{email}</b> : 'email cũ'}.</p>
+        <h1 className={`${authTitleClass} text-[34px]`}>{invite ? 'Bạn đặt mật khẩu của mình nhé!' : 'Bạn đặt mật khẩu mới nhé!'}</h1>
+        <p className="mb-5 mt-1.5">Đặt xong, bạn {invite ? '' : 'vẫn '}đăng nhập bằng {email ? <b className="break-words">{email}</b> : 'email cũ'}.</p>
         <form className="flex flex-col" onSubmit={handleSubmit} {...errors.form} noValidate aria-busy={submitting}>
-          <NewPasswordField label="Mật khẩu mới" value={newPassword} onChange={setNewPassword} errors={errors.fields.newPassword} email={email} />
+          <NewPasswordField label={invite ? 'Mật khẩu' : 'Mật khẩu mới'} value={newPassword} onChange={setNewPassword} errors={errors.fields.newPassword} email={email} />
           {errors.alert}
           <Button type="submit" className="mt-1 w-full" disabled={submitting}>
-            {submitting ? 'Đang lưu…' : 'Lưu mật khẩu mới'}
+            {submitting ? 'Đang lưu…' : invite ? 'Lưu mật khẩu' : 'Lưu mật khẩu mới'}
           </Button>
         </form>
       </AsyncState>
@@ -86,7 +88,8 @@ function ResetWithLink({ token, email }: { token: string; email: string }) {
 }
 
 /** Hết hạn, đã dùng, có link mới hơn, hoặc link bị cắt mất phần mã. */
-function LinkExpired({ email }: { email: string }) {
+function LinkExpired({ email, invite }: Pick<LinkInfo, 'email' | 'invite'>) {
+  const fanpage = useFanpage()
   const navigate = useNavigate()
   const errors = useAuthErrors()
   const [sending, setSending] = useState(false)
@@ -105,6 +108,16 @@ function LinkExpired({ email }: { email: string }) {
       setSending(false)
     }
   }
+
+  // Tài khoản chưa vào lần nào thì không tự xin link được, CLB gửi lại thư mời.
+  if (invite)
+    return (
+      <AuthResult image={{ src: '/assets/mascot/song_dongho.webp', width: 168, height: 216 }} title="Link này đã hết hạn rồi" text={<>Nếu đã đặt mật khẩu thì bạn đăng nhập luôn được. Còn chưa thì bạn <FanpageLink url={fanpage} className={authLinkClass}>nhắn tụi mình</FanpageLink> gửi lại thư mời nhé.</>}>
+        <Link to="/login" className={buttonClass('primary', 'mb-1 w-full')}>
+          Đăng nhập
+        </Link>
+      </AuthResult>
+    )
 
   return (
     <AuthResult
@@ -127,11 +140,11 @@ function LinkExpired({ email }: { email: string }) {
   )
 }
 
-const PasswordSaved = () => (
+const PasswordSaved = ({ invite }: { invite: boolean }) => (
   <AuthResult
     image={{ src: '/assets/mascot/lua_chao.webp', width: 195, height: 216 }}
-    title="Bạn đăng nhập lại được rồi!"
-    text="Tụi mình đã lưu mật khẩu mới của bạn. Các thiết bị khác cũng đã được đăng xuất để đảm bảo an toàn."
+    title={invite ? 'Tài khoản của bạn sẵn sàng rồi!' : 'Bạn đăng nhập lại được rồi!'}
+    text={invite ? 'Bạn đăng nhập bằng email và mật khẩu vừa đặt nhé.' : 'Tụi mình đã lưu mật khẩu mới của bạn. Các thiết bị khác cũng đã được đăng xuất để đảm bảo an toàn.'}
   >
     <Link to={DEFAULT_AFTER_LOGIN} className={buttonClass('primary', 'mb-1 w-full')}>
       Vào Bảng tin

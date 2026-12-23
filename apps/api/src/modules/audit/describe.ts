@@ -11,6 +11,7 @@ import { AUDIT_ACTIONS, type AuditActionName } from './service.js'
  */
 const PHRASES: Record<AuditActionName, string> = {
   'account.create': 'đã tạo tài khoản cho {name}|một bạn',
+  'account.invite': 'đã gửi thư mời vào Portal cho {name}|một bạn',
   'account.lock': 'đã khóa tài khoản của {name}|một bạn',
   'account.unlock': 'đã mở khóa tài khoản của {name}|một bạn',
   'account.reset_password': 'đã cấp lại mật khẩu cho {name}|một bạn',
@@ -49,6 +50,7 @@ const PHRASES: Record<AuditActionName, string> = {
   'interview.assess': 'đã ghi phiếu phỏng vấn của {name}|một bạn',
   'application.reply': 'đã ghi trả lời lời mời của {name}|một bạn',
   'member.import': 'đã thêm thành viên từ tệp',
+  'mailing.send': 'đã gửi thư cho nhiều người',
   'member.export': 'đã tải danh sách thành viên',
   'export.expire': 'đã xóa một tệp tải về quá hạn',
   'export.download': 'đã tải một tệp dữ liệu',

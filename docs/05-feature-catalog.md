@@ -2,7 +2,7 @@
 
 | Thuộc tính | Giá trị |
 | --- | --- |
-| Phiên bản | 1.8 |
+| Phiên bản | 1.9 |
 | Trạng thái | Cập nhật theo tiến độ merge (Q5) |
 | Ngày cập nhật | 23/12/2026 |
 | Phạm vi | Chia giai đoạn triển khai từ trang chủ đến Portal MVP |
@@ -78,6 +78,7 @@ Trưởng dự án duyệt 22/12/2026. Trạng thái theo mã trên `main` ngày
 | Trưởng ban Truyền thông tự đăng bài; quản lý website có bản nháp và bản trước | `CMS-07`, `CMS-08`, `ORG-04`, `ORG-07` | Xong |
 | Phần Trong nhà của dự án | `PRT-05` | Xong |
 | Mẫu lời nhắn cho email và tin Zalo | `NTF-06`, `NTF-07` | Xong |
+| Soạn và gửi thư cho từng nhóm | `NTF-08` | Xong |
 | Kế hoạch năm, xem lại các năm học | `YEAR-02`, `YEAR-05` | Xong |
 | Nhập năm cũ, sang năm mới, bàn giao, đồ chung | `YEAR-05` đến `YEAR-07` | Xong |
 | Sổ thu chi, quyết toán sự kiện | `YEAR-08` | Xong |

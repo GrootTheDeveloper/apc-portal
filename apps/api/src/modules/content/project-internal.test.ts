@@ -125,7 +125,7 @@ describe('người làm', () => {
 
   it('không trả email, số điện thoại', async () => {
     const [member] = (await internal('manager')).members
-    expect(Object.keys(member).sort()).toEqual(['avatarUrl', 'doneItems', 'fullName', 'isAlumnus', 'isMentor', 'leftAt', 'part', 'since', 'userId'])
+    expect(Object.keys(member).sort()).toEqual(['avatarUrl', 'doneItems', 'fullName', 'isAlumnus', 'isMentor', 'leftAt', 'part', 'since', 'userId', 'web'])
   })
 
   it('từ chối: ban khác 404, tài khoản chưa dùng được 422, rời trước khi vào 422, người không ở trong nhóm 404', async () => {
@@ -174,5 +174,34 @@ describe('nhật ký', () => {
     expect((await write(null)).status).toBe(401)
     expect((await write('worker', projectId, '  ')).status).toBe(422)
     expect((await write('worker', archivedId)).status).toBe(404)
+  })
+})
+
+describe('thêm người vô là hiện ra', () => {
+  it('mới thêm thì chưa hiện; đồng ý riêng cho dự án là lên trang công khai, rút hay rời CLB thì mất', async () => {
+    const newcomer = await createUser('newcomer', departmentIds[0]!)
+    const slug = `noibo-web-${tag}`
+    const { id } = await db.project.create({ data: { title: 'Dự án lên web', slug, description: 'x', status: 'PUBLISHED', publishedAt: new Date(), createdById: users.board.id } })
+    expect((await call('board', 'POST', admin('members', id), { userId: newcomer.id })).status).toBeLessThan(300)
+    const web = async () => (await call('board', 'GET', admin('internal', id))).body.members[0].web
+    const names = async () => (await call(null, 'GET', `/public/projects/${slug}`)).body.members.map((member: { name: string }) => member.name)
+    expect(await web()).toBe('NO_CONSENT')
+    expect(await names()).toEqual([])
+
+    await db.consentRecord.create({ data: { subjectType: 'USER', subjectId: newcomer.id, purpose: 'PUBLIC_NAME', targetType: 'PROJECT', targetId: id, policyVersion: 'thu' } })
+    expect(await web()).toBe('SHOWN')
+    expect(await names()).toEqual(['Nội bộ newcomer'])
+
+    await db.user.update({ where: { id: newcomer.id }, data: { memberStatus: 'LEFT' } })
+    expect(await web()).toBe('AWAY')
+    expect(await names()).toEqual([])
+    await db.user.update({ where: { id: newcomer.id }, data: { memberStatus: 'ACTIVE' } })
+    await db.consentRecord.updateMany({ where: { subjectId: newcomer.id }, data: { revokedAt: new Date() } })
+    expect(await web()).toBe('NO_CONSENT')
+    expect(await names()).toEqual([])
+    await db.consentRecord.deleteMany({ where: { subjectId: newcomer.id } })
+    await db.project.delete({ where: { id } })
+    await db.auditLog.deleteMany({ where: { targetId: id } })
+    await db.user.delete({ where: { id: newcomer.id } })
   })
 })

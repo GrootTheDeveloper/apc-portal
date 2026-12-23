@@ -1,4 +1,5 @@
 // Kiểu dữ liệu và chữ của tab Chuẩn bị, khớp GET /admin/events/:id/prep.
+import type { WebState } from '../../../../components/WebState'
 import { partOfDay } from '../../../../lib/eventVisual'
 import { formatDayMonth, formatTime, formatWeekday, toVnDatetimeInput, vnParts } from '../../../../lib/format'
 import { daysUntil } from '../../../../lib/vnTime'
@@ -21,7 +22,7 @@ export type PrepTask = {
   /** `phone` chỉ có ở việc trễ, khi người xem được phép thấy số */
   assignee: { id: string; fullName: string; avatarUrl: string | null; phone: string | null } | null
 }
-export type Organizer = { id: string; fullName: string; avatarUrl: string | null; label: string; isLead: boolean }
+export type Organizer = { id: string; fullName: string; avatarUrl: string | null; label: string; isLead: boolean; web: WebState }
 export type Paper = { kind: EventPaperKind; status: EventPaperStatus; statusDate: string; place: string | null; note: string | null; fileName: string | null }
 export type TaskTemplate = {
   key: 'WORKSHOP' | 'CONTEST'

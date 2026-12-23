@@ -1,7 +1,8 @@
 import type { FastifyInstance } from 'fastify'
 
-import type { AppConfig } from '../../config.js'
+import { type AppConfig, canSendEmail } from '../../config.js'
 import { db } from '../../db/client.js'
+import { notFound } from '../../lib/errors.js'
 import { currentUser, requireRole } from '../auth/rbac.js'
 import {
   createAccount,
@@ -16,13 +17,14 @@ import {
   revokeSessionsFromAdmin,
   unlockAccount,
 } from './service.js'
+import { inviteAccounts } from './invite.js'
 import { listExpiringRoles } from './roleExpiry.js'
 import { PERMISSIONS } from './permissions.js'
 import { cancelDecision, changeDepartment, changeExpiry, executeDecision, getAccountRoles, grantRole, listDecisions, listRoleHolders, revokeRole } from './roles.js'
 import { cancelTwoFactorReset, executeTwoFactorReset, listPendingTwoFactorResets, requestTwoFactorReset } from './twoFactorReset.js'
 
 // Quyền theo Vai trò & quyền §8.2 (phiếu A5):
-//   tạo, cấp lại mật khẩu tạm, mở khóa, ngừng hoạt động: BOARD
+//   tạo, gửi thư mời, cấp lại mật khẩu tạm, mở khóa, ngừng hoạt động: BOARD
 //   khóa: BOARD; TECH_ADMIN chỉ kèm mã sự cố (INCIDENT, kiểm trong service)
 //   thu hồi toàn bộ phiên, xem danh sách/chi tiết: BOARD và TECH_ADMIN (mỗi bên thấy trường khác nhau)
 const BOARD = requireRole('BOARD')
@@ -55,6 +57,12 @@ export function accountRoutes(config: AppConfig) {
       const input = createAccountSchema.parse(request.body)
       const result = await db.$transaction((tx) => createAccount(tx, request, input))
       return reply.code(201).send(result)
+    })
+
+    // Chỉ có khi máy chủ gửi được email, như link quên mật khẩu.
+    app.post('/admin/accounts/invitations', { preHandler: BOARD }, async (request) => {
+      if (!canSendEmail(config)) throw notFound()
+      return inviteAccounts(request, request.body)
     })
 
     app.post<IdParams>('/admin/accounts/:id/lock', { preHandler: BOARD_OR_TECH }, async (request, reply) => {

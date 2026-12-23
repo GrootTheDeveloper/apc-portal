@@ -20,6 +20,7 @@ import { contentRoutes } from './modules/content/routes.js'
 import { portalAnnouncementsRoutes } from './modules/content/portal-announcements.routes.js'
 import { registerSession } from './modules/auth/session.js'
 import { emailRoutes } from './modules/email/routes.js'
+import { mailingRoutes } from './modules/mailings/routes.js'
 import { eventsRoutes } from './modules/events/routes.js'
 import { filesRoutes } from './modules/files/routes.js'
 import { createScanner } from './modules/files/scan.js'
@@ -108,6 +109,7 @@ export function buildApp(config: AppConfig, deps: AppDeps = {}) {
   app.register(auditRoutes)
   app.register(systemRoutes(config, { storage }))
   app.register(emailRoutes(config))
+  app.register(mailingRoutes(config))
   app.register(portalRoutes)
   app.register(feedRoutes({ storage, scanner }))
   app.register(noticeRoutes)

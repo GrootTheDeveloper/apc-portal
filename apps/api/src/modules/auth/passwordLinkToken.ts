@@ -13,14 +13,14 @@ export const LINK_MS = 60 * 60 * 1000
 
 export const linkExpired = () => new AppError(409, 'link_expired', 'Link này đã hết hạn hoặc đã được dùng rồi. Bạn xin link mới nhé.')
 
-const accountSelect = { id: true, username: true, email: true, fullName: true, passwordHash: true } as const
+const accountSelect = { id: true, username: true, email: true, fullName: true, passwordHash: true, status: true } as const
 
 /**
- * Tài khoản được đặt lại mật khẩu bằng link. Giữ vai Ban Chủ nhiệm, Kỹ thuật mà chưa bật xác minh 2 bước thì không: bước bật chỉ
+ * Tài khoản được đặt mật khẩu bằng link: đang hoạt động, hoặc chờ kích hoạt mà được Ban Chủ nhiệm gửi thư mời. Giữ vai Ban Chủ nhiệm, Kỹ thuật mà chưa bật xác minh 2 bước thì không: bước bật chỉ
  * hỏi mật khẩu, nên ai vào được hộp thư sẽ tự bật bằng máy của họ rồi dùng vai. Nhóm này nhận mật khẩu tạm từ Ban Chủ nhiệm.
  */
 export const linkAllowedWhere = (now: Date) =>
-  ({ status: 'ACTIVE', OR: [{ totpEnabledAt: { not: null } }, { roles: { none: privilegedRoleWhere(now) } }] }) satisfies Prisma.UserWhereInput
+  ({ status: { in: ['ACTIVE', 'PENDING_ACTIVATION'] }, OR: [{ totpEnabledAt: { not: null } }, { roles: { none: privilegedRoleWhere(now) } }] }) satisfies Prisma.UserWhereInput
 
 /** Thư mang link chưa tới tay mà link không còn thì bỏ luôn, để không thành thư lỗi chờ người xử lý. */
 export const dropUnsentLinkMail = (tx: Prisma.TransactionClient, linkIds: string[]) =>

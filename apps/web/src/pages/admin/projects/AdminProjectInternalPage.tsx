@@ -7,6 +7,7 @@ import { Icon } from '../../../components/Icon'
 import { PersonAvatar } from '../../../components/PersonAvatar'
 import { ProjectLogBox } from '../../../components/ProjectLogBox'
 import { PageTitle } from '../../../components/Seo'
+import { WebStateNote } from '../../../components/WebState'
 import { useApi } from '../../../hooks/useApi'
 import { useToast } from '../../../hooks/useToast'
 import { safeHttpUrl } from '../../../lib/content'
@@ -194,6 +195,7 @@ function MemberRow({ member, onOpen }: { member: InternalMember; onOpen: (() => 
             <b>{member.fullName}</b>
           )}
           {time && <span className="block text-[14.5px] text-muted">{time}</span>}
+          {member.web && <WebStateNote state={member.web} />}
         </p>
         <p className="min-w-0 text-[15px] font-bold [overflow-wrap:anywhere]">{member.part ?? <span className="font-normal text-muted">Chưa ghi phần việc</span>}</p>
       </div>
