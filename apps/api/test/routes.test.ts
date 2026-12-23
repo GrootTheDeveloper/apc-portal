@@ -55,6 +55,9 @@ const ACCESS: Record<Level, string> = {
     POST /public/event-registrations/public-name
     POST /public/event-registrations/update
     POST /auth/login
+    POST /auth/password-link
+    POST /auth/password-link/check
+    POST /auth/password-link/use
     GET /health
     GET /public/_test/500
     GET /public/about

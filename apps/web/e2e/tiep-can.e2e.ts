@@ -29,7 +29,7 @@ async function menuPaths(menu: 'PORTAL_MENU' | 'ADMIN_MENU', roles: readonly str
 const PUBLIC = [
   '/', '/about', '/news', '/news/:slug', '/events', '/events/:slug', '/events/:slug/register', '/projects', '/projects/:slug', '/recruitment', '/recruitment/remind',
   '/recruitment/:slug', '/recruitment/:slug/apply', '/people', '/people/:code', '/privacy', '/lookup', '/check-in', '/survey', '/certificates', '/search', '/search?q=a', '/login',
-  '/forgot-password', '/khong-co-trang-nay',
+  '/forgot-password', '/reset-password', '/khong-co-trang-nay',
 ]
 
 const toPattern = (path: string) => new RegExp(`^${path.replace(/:[^/]+/g, '([^/?#]+)')}$`)

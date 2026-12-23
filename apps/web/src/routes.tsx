@@ -118,6 +118,7 @@ export const appRoutes: RouteObject[] = [
       { path: 'search', lazy: () => import('./pages/search/SearchPage').then((m) => ({ Component: m.SearchPage })) },
       { path: 'login', lazy: () => import('./pages/auth/login/LoginPage').then((m) => ({ Component: m.LoginPage })) },
       { path: 'forgot-password', lazy: () => import('./pages/auth/forgotPassword/ForgotPasswordPage').then((m) => ({ Component: m.ForgotPasswordPage })) },
+      { path: 'reset-password', lazy: () => import('./pages/auth/resetPassword/ResetPasswordPage').then((m) => ({ Component: m.ResetPasswordPage })) },
       {
         path: 'account/activate',
         element: (

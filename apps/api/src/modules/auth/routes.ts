@@ -1,8 +1,10 @@
 import type { FastifyInstance, FastifyReply, FastifyRequest } from 'fastify'
 
-import type { AppConfig } from '../../config.js'
-import { AppError, unauthenticated } from '../../lib/errors.js'
+import { type AppConfig, canSendEmail } from '../../config.js'
+import { AppError, notFound, unauthenticated } from '../../lib/errors.js'
+import { createEmailLimiter, createSourceIpLimiter } from '../../lib/rateLimit.js'
 import { AUDIT_ACTIONS, audit, AuditCategory, AuditResult } from '../audit/service.js'
+import { checkPasswordLink, requestPasswordLink, resetPasswordWithLink } from './passwordLink.js'
 import { currentUser, requirePasswordSession, requireSelf, requireSession } from './rbac.js'
 import { activateAccount, changePassword, getMe, loadAuthUser, loginSchema, verifyLogin } from './service.js'
 import {
@@ -116,6 +118,37 @@ export function authRoutes(config: AppConfig) {
     // A4 — FLOW-10: đổi mật khẩu khi đang đăng nhập; các phiên khác bị đăng xuất, phiên này giữ nguyên.
     app.post('/auth/change-password', { preHandler: requireSelf, ...PASSWORD_CHANGE_LIMIT }, async (request, reply) => {
       await changePassword(request, currentUser(request).id, request.sessionId ?? '', request.body)
+      return reply.code(204).send()
+    })
+
+    // Quên mật khẩu bằng link gửi qua email (AUTH-10). Máy chủ chưa gửi được email thì coi như không có các route này.
+    const needsEmail = async () => {
+      if (!canSendEmail(config)) throw notFound()
+    }
+    // Địa chỉ mạng rộng tay hơn email: cả phòng sinh hoạt có thể chung một wifi.
+    const linkPerIp = createSourceIpLimiter(app, { prefix: 'password-link', max: 10, timeWindow: '1 hour' })
+    const linkSpacing = createEmailLimiter(app, {
+      prefix: 'password-link-gap', max: 1, timeWindow: '1 minute',
+      message: 'Bạn vừa xin link cho email này rồi. Bạn đợi đủ 60 giây rồi bấm gửi lại nhé.',
+    })
+    const linkPerEmail = createEmailLimiter(app, {
+      prefix: 'password-link', max: 3, timeWindow: '1 hour',
+      message: 'Bạn đã xin link 3 lần cho email này. Bạn tìm lại trong hộp thư, hoặc nhắn CLB để tụi mình giúp nhé.',
+    })
+    app.post('/auth/password-link', { onRequest: needsEmail }, async (request) => {
+      await linkPerIp(request)
+      await linkSpacing(request)
+      await linkPerEmail(request)
+      return requestPasswordLink(request, request.body)
+    })
+
+    const linkUseLimit = { rateLimit: { max: 30, timeWindow: '15 minutes' } }
+    app.post('/auth/password-link/check', { onRequest: needsEmail, config: linkUseLimit }, async (request, reply) => {
+      await checkPasswordLink(request.body)
+      return reply.code(204).send()
+    })
+    app.post('/auth/password-link/use', { onRequest: needsEmail, config: linkUseLimit }, async (request, reply) => {
+      await resetPasswordWithLink(request, request.body)
       return reply.code(204).send()
     })
 

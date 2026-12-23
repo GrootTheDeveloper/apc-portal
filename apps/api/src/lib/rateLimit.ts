@@ -63,6 +63,22 @@ export function createSourceIpLimiter(app: FastifyInstance, options?: SourceIpLi
   }
 }
 
+/**
+ * Giới hạn theo email trong body dù gửi từ địa chỉ nào, cho route làm hệ thống gửi thư: đổi IP cũng không làm đầy được hộp thư
+ * của người khác. Đếm theo chữ người gọi gõ nên có tài khoản hay không cũng bị chặn như nhau.
+ */
+export function createEmailLimiter(app: FastifyInstance, { prefix, max, timeWindow, message }: Required<SourceIpLimiterOptions>) {
+  const limiter = app.createRateLimit({
+    max,
+    timeWindow,
+    keyGenerator: (request) => `${prefix}:${String((request.body as { email?: unknown } | null)?.email ?? '').toLowerCase().trim().slice(0, 254)}`,
+  })
+  return async (request: FastifyRequest) => {
+    const result = await limiter(request)
+    if (!result.isAllowed && result.isExceeded) throw rateLimited(message, result.ttlInSeconds)
+  }
+}
+
 export type LookupAttemptLimiterOptions = {
   prefix: string
   maxAttempts: number

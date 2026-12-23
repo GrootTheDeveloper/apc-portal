@@ -278,7 +278,7 @@ Mảng này làm phần nền cho mọi API cần đăng nhập: hàm kiểm quy
 ## Lưu ý
 
 - Mật khẩu dài 15–128 ký tự, băm bằng Argon2id qua `hashPassword`. Không ghi mật khẩu ra log, không trả về trong API, không gửi qua email.
-- Không có chức năng tự đăng ký hay quên mật khẩu (AUTH-01, AUTH-10).
+- Không có chức năng tự đăng ký (AUTH-01). Quên mật khẩu theo AUTH-10.
 - Đăng nhập sai chỉ báo "Sai tên đăng nhập hoặc mật khẩu", không cho biết tài khoản có tồn tại hay không.
 - `TECH_ADMIN` không xem được dữ liệu nghiệp vụ.
 - Không lưu mật khẩu hay token trong `localStorage`.
