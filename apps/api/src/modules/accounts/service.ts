@@ -308,7 +308,8 @@ export async function resetTemporaryPassword(actor: Actor, userId: string, input
   const body = actionBase.extend({ reason: reasonSchema.optional() }).parse(input ?? {})
   return db.$transaction(async (tx) => {
     const user = await loadTarget(tx, actor, userId, body.updatedAt)
-    assertFrom(user.status, ['PENDING_ACTIVATION', 'ACTIVE', 'LOCKED'], 'Tài khoản này đã ngừng hoạt động rồi.')
+    // Đang khóa thì mật khẩu mới cũng không vào được, mà hạn 72 giờ vẫn chạy.
+    assertFrom(user.status, ['PENDING_ACTIVATION', 'ACTIVE'], user.status === 'LOCKED' ? 'Bạn mở khóa tài khoản trước, rồi cấp lại mật khẩu nhé.' : 'Tài khoản này đã ngừng hoạt động rồi.')
     return reissueTemporaryPassword(tx, actor, userId, body.reason, options.now)
   })
 }

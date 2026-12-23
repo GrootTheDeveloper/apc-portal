@@ -370,10 +370,11 @@ describe('góp ý review A5', () => {
     expect((await db.user.findUniqueOrThrow({ where: { id: target.id } })).status).toBe('ACTIVE')
   })
 
-  it('refuses invalid transitions with 409: lock a LOCKED or INACTIVE account, reset the password of an INACTIVE one', async () => {
+  it('refuses invalid transitions with 409: lock a LOCKED or INACTIVE account, reset the password of either', async () => {
     const locked = await createUser('already-locked')
     await db.user.update({ where: { id: locked.id }, data: { status: 'LOCKED' } })
     expect((await call('POST', `/admin/accounts/${locked.id}/lock`, tokens.board, { reason: 'Khóa lần hai' })).statusCode).toBe(409)
+    expect((await call('POST', `/admin/accounts/${locked.id}/reset-password`, tokens.board, { reason: 'Cấp lại' })).statusCode).toBe(409)
 
     const inactive = await createUser('already-inactive')
     await db.user.update({ where: { id: inactive.id }, data: { status: 'INACTIVE', deactivatedAt: new Date() } })
