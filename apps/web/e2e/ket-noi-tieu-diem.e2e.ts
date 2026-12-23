@@ -23,6 +23,8 @@ async function openRound(page: Page) {
     updatedAt: inDays(-2),
   }
   await page.route('**/api/public/recruitment-rounds/dot-thu', (route) => route.fulfill({ json: round }))
+  // Danh sách đợt: dải nhắc nộp đơn dưới menu lấy từ đây.
+  await page.route('**/api/public/recruitment-rounds', (route) => route.fulfill({ json: { items: [round], total: 1, page: 1, pageSize: 20 } }))
 }
 
 test('mất mạng lúc mở trang: báo lỗi và thử lại được, không bị đẩy ra trang đăng nhập', async ({ page }) => {
