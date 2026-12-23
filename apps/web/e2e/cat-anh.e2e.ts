@@ -87,7 +87,7 @@ test('ảnh nhỏ thì nói rõ và không cho phóng', async ({ page }) => {
 })
 
 test('điện thoại: hộp chiếm cả màn, xem trước nằm dưới, chụm hai ngón để phóng', async ({ browser, baseURL }) => {
-  const context = await browser.newContext({ baseURL: baseURL!, viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true })
+  const context = await browser.newContext({ baseURL: baseURL!, viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true, reducedMotion: 'reduce' })
   const page = await context.newPage()
   const errors: string[] = []
   page.on('pageerror', (error) => errors.push(error.message))
@@ -107,6 +107,8 @@ test('điện thoại: hộp chiếm cả màn, xem trước nằm dưới, ch�
   const link = (await dialog.getByText('Khi dán link vào Zalo').boundingBox())!
   expect(card.y).toBeGreaterThan(slider.y + slider.height)
   expect(link.y).toBeGreaterThan(card.y)
+  // Nút chỉ bật khi ảnh đã đọc xong; lúc còn mờ thì chưa đo tương phản.
+  await expect(dialog.getByRole('button', { name: 'Dùng khung này' })).toBeEnabled()
   expect(await auditPage(page, true)).toEqual([])
 
   const box = (await dialog.getByRole('application').boundingBox())!

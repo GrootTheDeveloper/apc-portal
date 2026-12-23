@@ -55,3 +55,9 @@ export async function rolledBack(check: (tx: Prisma.TransactionClient) => Promis
       if (error !== rollback) throw error
     })
 }
+
+/** Ban có quyền riêng theo mã. Nhiều tệp chạy song song cùng cần, nên có rồi thì dùng chung và không tệp nào xóa. */
+export async function specialDepartment(code: 'truyen-thong' | 'nhan-su', name: string) {
+  const { id } = await db.department.upsert({ where: { code }, update: {}, create: { code, name } })
+  return id
+}
