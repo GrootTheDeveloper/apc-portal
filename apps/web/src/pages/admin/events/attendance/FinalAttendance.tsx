@@ -329,7 +329,7 @@ function Appeal({ eventId, row, canAnswer, onAnswered }: { eventId: string; row:
         </p>
       )}
       {canAnswer ? (
-        <div role="group" aria-label={`Trả lời ${row.fullName}`} className="mt-2.5 flex flex-wrap gap-2 [&>*]:flex-1">
+        <div role="group" aria-label={`Trả lời ${row.fullName}`} className="mt-2.5 flex flex-wrap gap-2 [&>*]:flex-1 [&>*]:!px-3">
           <Button type="button" variant="blue" disabled={pending} onClick={() => void answer(true)}>
             <Icon name="check" className="text-[20px]" />
             Ghi có mặt

@@ -6,6 +6,7 @@ import { buildApp } from './app.js'
 import { loadConfig } from './config.js'
 import { startJob, type Job } from './lib/jobs.js'
 import { runRoleExpiry } from './modules/accounts/roleExpiry.js'
+import { remindContestants } from './modules/events/contestReminder.js'
 import { endPastEvents } from './modules/events/service.js'
 import { settleHandovers } from './modules/handover/settle.js'
 import { createMailer, processEmailQueue } from './modules/email/service.js'
@@ -47,6 +48,8 @@ try {
     jobs.push(startJob('round-close', 60_000, () => closeExpiredRecruitmentRounds(), app.log))
     // Chuyển sự kiện PUBLISHED đã qua endAt sang ENDED (E2).
     jobs.push(startJob('event-end', 60_000, () => endPastEvents(app.log), app.log))
+    // Nhắc thí sinh giờ có mặt, phòng thi trước một ngày.
+    jobs.push(startJob('contest-reminder', 60 * 60_000, () => remindContestants(), app.log))
     // Tới ngày bàn giao thì đổi vai của các bạn đã bấm Đã nhận. Vai trò quá hạn → EXPIRED và cảnh báo 30/7 ngày (O6).
     jobs.push(startJob('role-expiry', 60 * 60_000, () => settleHandovers().finally(() => runRoleExpiry()), app.log))
     // Tạm nghỉ, ra trường hẹn trước đã tới ngày; và liên hệ của người rời CLB đã quá hạn giữ.

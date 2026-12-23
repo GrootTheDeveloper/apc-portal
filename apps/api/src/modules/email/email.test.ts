@@ -104,10 +104,13 @@ describe('enqueueEmail', () => {
 })
 
 describe('processEmailQueue', () => {
+  /** Chỉ gửi thư của bài này: hàng đợi chung với các tệp test chạy song song. */
+  const run = (mailer: Mailer, ...ids: string[]) => processEmailQueue(mailer, log, undefined, ids)
+
   it('gửi email đến hạn, chuyển SENT, Message-ID sinh từ id dòng, tên người dùng được escape', async () => {
     const id = await enqueue('ok')
     const { mailer, sent } = fakeMailer()
-    await processEmailQueue(mailer, log, async () => ({ contactEmail: 'clb@example.com', fanpage: 'https://example.com' }))
+    await processEmailQueue(mailer, log, async () => ({ contactEmail: 'clb@example.com', fanpage: 'https://example.com' }), [id])
 
     const email = sent.find((item) => item.to === recipient('ok'))
     expect(email?.messageId).toBe(`<${id}@apc-portal>`)
@@ -123,7 +126,7 @@ describe('processEmailQueue', () => {
 
     for (const [attempt, minutes] of [1, 5, 15, 60].entries()) {
       const before = Date.now()
-      await processEmailQueue(mailer, log)
+      await run(mailer, id)
       const row = await delivery(id)
       expect(row).toMatchObject({ status: 'RETRY', attempts: attempt + 1, lockedAt: null })
       expect(row.nextAttemptAt.getTime() - before).toBeGreaterThanOrEqual(minutes * 60_000 - 1000)
@@ -131,7 +134,7 @@ describe('processEmailQueue', () => {
       await makeDue(id)
     }
 
-    await processEmailQueue(mailer, log)
+    await run(mailer, id)
     expect(await delivery(id)).toMatchObject({ status: 'FAILED', attempts: 5 })
     expect(sent).toHaveLength(0)
     expect(error).toHaveBeenCalledWith(expect.objectContaining({ deliveryId: id }), expect.any(String))
@@ -139,20 +142,20 @@ describe('processEmailQueue', () => {
 
   it('lỗi vĩnh viễn (SMTP 5xx) thì FAILED ngay, không thử lại', async () => {
     const id = await enqueue('reject')
-    await processEmailQueue(fakeMailer({ failWith: { responseCode: 550 } }).mailer, log)
+    await run(fakeMailer({ failWith: { responseCode: 550 } }).mailer, id)
     expect(await delivery(id)).toMatchObject({ status: 'FAILED', attempts: 1 })
   })
 
   it('thiếu SMTP_FROM hoặc thiếu mẫu thì FAILED, ghi log lỗi, không gọi SMTP', async () => {
     const noConfig = await enqueue('no-from')
     const { mailer, sent } = fakeMailer({ from: '' })
-    await processEmailQueue(mailer, log)
+    await run(mailer, noConfig)
     expect(await delivery(noConfig)).toMatchObject({ status: 'FAILED', lastError: 'Thiếu cấu hình SMTP_FROM' })
 
     const { id: noTemplate } = await db.notificationDelivery.create({
       data: { type: 'MAU_DA_XOA', recipient: recipient('no-template'), refType: 'USER', refId: userId, nextAttemptAt: new Date() },
     })
-    await processEmailQueue(mailer, log)
+    await run(mailer, noTemplate)
     expect(await delivery(noTemplate)).toMatchObject({ status: 'FAILED' })
     expect(sent).toHaveLength(0)
     for (const id of [noConfig, noTemplate]) {
@@ -163,7 +166,7 @@ describe('processEmailQueue', () => {
   it('hai worker chạy cùng lúc không gửi trùng email nào', async () => {
     const ids = await Promise.all(['a', 'b', 'c', 'd', 'e', 'f'].map((name) => enqueue(`parallel-${name}`)))
     const { mailer, sent } = fakeMailer({ delayMs: 20 })
-    await Promise.all([processEmailQueue(mailer, log), processEmailQueue(mailer, log)])
+    await Promise.all([run(mailer, ...ids), run(mailer, ...ids)])
 
     const sentIds = sent.map((email) => email.messageId).filter((messageId) => ids.some((id) => messageId.includes(id)))
     expect(sentIds).toHaveLength(ids.length)
@@ -176,7 +179,7 @@ describe('processEmailQueue', () => {
     await db.notificationDelivery.update({ where: { id: stuck }, data: { status: 'SENDING', attempts: 1, lockedAt: new Date(Date.now() - 11 * 60_000) } })
     await db.notificationDelivery.update({ where: { id: fresh }, data: { status: 'SENDING', attempts: 1, lockedAt: new Date(Date.now() - 60_000) } })
 
-    await processEmailQueue(fakeMailer().mailer, log)
+    await run(fakeMailer().mailer, stuck, fresh)
     expect(await delivery(stuck)).toMatchObject({ status: 'SENT', attempts: 2 })
     expect(await delivery(fresh)).toMatchObject({ status: 'SENDING', attempts: 1 })
   })

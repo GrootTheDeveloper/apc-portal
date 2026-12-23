@@ -19,6 +19,7 @@ import { notify } from '../notices/notify.js'
 import { CONTEST_TYPE, syncCertificates } from './certificates.js'
 import { contestResultOf, judgeAccount, publicRulesId, publicRulesSelect, releaseJudgeAccounts } from './contest.js'
 import { CONTACT_CONSENT, CONTEST_CONSENT, CONTEST_NAME_CONSENT, CONTEST_PHOTO_CONSENT, guestConsent } from './guestConsent.js'
+import { lastChange } from './scheduleChange.js'
 
 // ─── SCHEMA VALIDATION ───────────────────────────────────────────────────────
 
@@ -1311,17 +1312,6 @@ export async function getAdminEvent(id: string) {
   }
 }
 
-/** Lần đổi lịch gần nhất đổi những gì, để tin nhắn cho khách nói đúng việc; đọc lại từ nhật ký của chính lần đó. */
-async function lastChange(eventId: string) {
-  const row = await db.auditLog.findFirst({
-    where: { targetType: 'EVENT', targetId: eventId, action: AUDIT_ACTIONS.EVENT_RESCHEDULE, result: 'SUCCESS' },
-    orderBy: { createdAt: 'desc' },
-    select: { metadata: true },
-  })
-  const change = row?.metadata as { startAt?: string; previousStartAt?: string; endAt?: string; previousEndAt?: string; placeChanged?: boolean } | null | undefined
-  return change ? { startAt: change.startAt !== change.previousStartAt, endAt: change.endAt !== change.previousEndAt, place: change.placeChanged === true } : null
-}
-
 /** Khách giữ chỗ từ trước lần đổi giờ, hoãn, hủy gần nhất; ai giữ chỗ sau đó thì đã thấy thông tin mới. */
 export const guestsBefore = (eventId: string, noticeAt: Date): Prisma.EventRegistrationWhereInput => ({
   eventId,
@@ -1382,6 +1372,27 @@ async function assertRulesFile(client: Prisma.TransactionClient | PrismaClient, 
   const file = await client.storedFile.findFirst({ where: { id: fileId, purpose: 'EVENT_RULES', uploadedById: userId }, select: { scanStatus: true } })
   if (!file) throw invalidInput('Tụi mình không tìm thấy tệp thể lệ này. Bạn tải lại giúp nhé.')
   if (file.scanStatus !== 'CLEAN') throw invalidInput('Tệp thể lệ đang được kiểm tra, bạn đợi một phút rồi lưu lại nhé.')
+}
+
+/** Email của các bạn đang giữ chỗ: thành viên lấy từ tài khoản, khách lấy từ lượt giữ chỗ; trùng email chỉ tính một lần. */
+async function seatHolders(tx: Prisma.TransactionClient, eventId: string) {
+  const rows = await tx.eventRegistration.findMany({
+    where: { eventId, status: 'REGISTERED' },
+    select: { id: true, guestEmail: true, user: { select: { email: true } } },
+  })
+  const holders = new Map<string, string>()
+  for (const row of rows) {
+    const email = row.user?.email ?? row.guestEmail
+    if (email && !holders.has(email)) holders.set(email, row.id)
+  }
+  return [...holders].map(([to, registrationId]) => ({ to, registrationId }))
+}
+
+/** Xếp thư báo hủy cho mọi bạn đang giữ chỗ, trả số thư. Chỉ truyền tham chiếu, không truyền mã hay nội dung (FLOW-26, OPS-11). */
+async function mailCancelled(tx: Prisma.TransactionClient, eventId: string, departmentId: string | null) {
+  const holders = await seatHolders(tx, eventId)
+  await enqueueEmails(tx, holders.map(({ to }) => ({ to, type: 'EVENT_CANCELLED', refType: 'EVENT', refId: eventId, departmentId: departmentId ?? undefined })))
+  return holders.length
 }
 
 /** Báo ở chuông cho thành viên đang giữ chỗ. */
@@ -1532,16 +1543,13 @@ export async function updateEvent(request: FastifyRequest, id: string, rawBody: 
     // Hạ sự kiện khỏi PUBLIC (vd PUBLIC → DEPARTMENT nội bộ): trang công khai trả 404 trong khi
     // khách vẫn REGISTERED — chạy luồng email báo hủy như khi hủy sự kiện (NTF-01, EVT-09), giữ
     // nguyên dữ liệu đăng ký, và ghi audit để truy vết vì đây là hành động thu hồi công khai.
-    if (event.audience === 'PUBLIC' && patch.audience !== undefined && patch.audience !== 'PUBLIC') {
-      const registrants = await tx.eventRegistration.findMany({
-        where: { eventId: id, status: 'REGISTERED' },
-        select: { user: { select: { email: true } }, guestEmail: true },
-      })
-      const recipients = [
-        ...new Set(registrants.map((row) => row.user?.email ?? row.guestEmail).filter((email): email is string => email !== null)),
-      ]
-      // Chỉ truyền tham chiếu, không truyền mã hay nội dung (FLOW-26, OPS-11).
-      await enqueueEmails(tx, recipients, { type: 'EVENT_CANCELLED', refType: 'EVENT', refId: id, departmentId: updated.departmentId ?? undefined })
+    const withdrawn = event.audience === 'PUBLIC' && patch.audience !== undefined && patch.audience !== 'PUBLIC'
+    if (rescheduled && !withdrawn) {
+      const holders = await seatHolders(tx, id)
+      await enqueueEmails(tx, holders.map(({ to, registrationId }) => ({ to, type: 'EVENT_RESCHEDULED', refType: 'EVENT_REGISTRATION', refId: registrationId, departmentId: updated.departmentId ?? undefined })))
+    }
+    if (withdrawn) {
+      const notified = await mailCancelled(tx, id, updated.departmentId)
       await audit(
         request,
         {
@@ -1550,7 +1558,7 @@ export async function updateEvent(request: FastifyRequest, id: string, rawBody: 
           targetId: id,
           category: AuditCategory.BUSINESS,
           result: AuditResult.SUCCESS,
-          metadata: { audience: patch.audience, previousAudience: event.audience, notified: recipients.length },
+          metadata: { audience: patch.audience, previousAudience: event.audience, notified },
         },
         tx,
       )
@@ -1704,16 +1712,7 @@ export async function cancelEvent(request: FastifyRequest, id: string, rawBody: 
     if (result.count === 0) throw conflict('Buổi này vừa có thay đổi. Bạn tải lại trang rồi thử lại nhé.')
 
     // EVT-09: không đụng các dòng đăng ký; chỉ thông báo người còn REGISTERED.
-    // Thành viên lấy email từ User, khách từ guestEmail; trùng email chỉ nhận một thư.
-    const registrants = await tx.eventRegistration.findMany({
-      where: { eventId: id, status: 'REGISTERED' },
-      select: { user: { select: { email: true } }, guestEmail: true },
-    })
-    const recipients = [
-      ...new Set(registrants.map((row) => row.user?.email ?? row.guestEmail).filter((email): email is string => email !== null)),
-    ]
-    // Chỉ truyền tham chiếu, không truyền mã hay nội dung (FLOW-26, OPS-11).
-    await enqueueEmails(tx, recipients, { type: 'EVENT_CANCELLED', refType: 'EVENT', refId: id, departmentId: event.departmentId ?? undefined })
+    const notified = await mailCancelled(tx, id, event.departmentId)
     await notifyMembers(tx, 'EVENT_CANCELLED', id, user.id)
 
     await audit(
@@ -1725,7 +1724,7 @@ export async function cancelEvent(request: FastifyRequest, id: string, rawBody: 
         category: AuditCategory.BUSINESS,
         result: AuditResult.SUCCESS,
         reason,
-        metadata: { notified: recipients.length },
+        metadata: { notified },
       },
       tx,
     )

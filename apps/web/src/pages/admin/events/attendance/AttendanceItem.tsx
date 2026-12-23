@@ -83,7 +83,8 @@ export function AttendanceItem({ row, disabled, waiting, note, selected, onSelec
           Thử lại
         </Button>
       )}
-      <p className="w-[66px] shrink-0 text-[15px] text-muted max-md:hidden">{status === 'PRESENT' ? time : status === 'EXCUSED' ? 'Có phép' : ''}</p>
+      {/* đang chờ gửi thì nhường chỗ cột giờ cho nút Thử lại, tên không bị bóp */}
+      {!waiting && <p className="w-[66px] shrink-0 text-[15px] text-muted max-md:hidden">{status === 'PRESENT' ? time : status === 'EXCUSED' ? 'Có phép' : ''}</p>}
       <div role="group" aria-label={`Điểm danh ${fullName}`} className="flex shrink-0 gap-1.5 max-md:hidden">
         {CHOICES.map((choice) => {
           const active = status === choice
@@ -110,7 +111,7 @@ export function AttendanceItem({ row, disabled, waiting, note, selected, onSelec
             {status === 'PRESENT' ? (time ?? 'Có mặt') : status === 'EXCUSED' ? 'Có phép' : status === 'ABSENT' ? 'Vắng' : 'Có mặt'}
           </button>
         )}
-        {!disabled && (
+        {!disabled && !waiting && (
           <ActionMenu
             compact
             label={`Việc khác với ${fullName}`}

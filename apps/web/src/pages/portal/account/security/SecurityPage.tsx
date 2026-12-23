@@ -32,6 +32,12 @@ export function SecurityPage() {
         {user?.twoFactorEnabled && <TwoFactorCard />}
         <Sessions sessions={sessions} className={user?.twoFactorEnabled ? 'lg:col-span-2' : ''} />
       </div>
+      {user?.roles.some(({ role }) => role !== 'MEMBER') && (
+        <Link to="/portal/account/roles" className="mt-3 inline-flex min-h-11 items-center gap-1.5 font-extrabold text-apc-blue hover:underline">
+          Vai trò và phạm vi của bạn
+          <Icon name="arrow_forward" className="text-[20px]" />
+        </Link>
+      )}
     </main>
   )
 }

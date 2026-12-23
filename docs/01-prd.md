@@ -253,7 +253,7 @@ Mức **Bắt buộc** là điều kiện của lần phát hành đầu (mục 
 | EVT-12 | Sự kiện có các trạng thái Bản nháp, Đã công bố, Đã hủy, Đã kết thúc và Lưu trữ; sự kiện đang hoãn vẫn ở trạng thái Đã công bố, có dấu Đang hoãn và không nhận đăng ký mới | Bắt buộc |
 | EVT-13 | Đăng ký có trạng thái Đã đăng ký hoặc Đã hủy; điểm danh gồm Chưa điểm danh, Có mặt, Vắng có phép và Vắng mặt | Bắt buộc |
 | EVT-14 | Người đăng ký sự kiện công khai phải đồng ý với mục đích xử lý dữ liệu; hệ thống lưu phiên bản nội dung đồng ý và thời điểm. Khi ghi tên hộ khách tại buổi, người ghi chỉ nhập họ tên và mã số sinh viên (nếu có), phải xác nhận bạn ấy đã đồng ý, và hệ thống lưu người ghi cùng thời điểm | Bắt buộc |
-| EVT-15 | Người có quyền quản lý sự kiện đổi giờ, đổi địa điểm hoặc hoãn sự kiện đã công bố; hệ thống hiện giờ mới bên cạnh giờ cũ và liệt kê khách chưa được báo | Nên có |
+| EVT-15 | Người có quyền quản lý sự kiện đổi giờ, đổi địa điểm hoặc hoãn sự kiện đã công bố; hệ thống hiện giờ mới bên cạnh giờ cũ, gửi email báo giờ hoặc địa điểm mới cho người đang giữ chỗ và liệt kê khách chưa được báo | Nên có |
 | EVT-16 | Sự kiện có một mã điểm danh 6 số dùng cho cả buổi; thành viên và khách của sự kiện công khai tự xác nhận có mặt bằng mã tại buổi. Mã dùng được từ 60 phút trước giờ bắt đầu, hết hiệu lực khi chốt điểm danh hoặc 12 giờ sau giờ kết thúc, tùy điều nào tới trước. Người chỉ nhập email không được thấy mã đăng ký | Nên có |
 | EVT-17 | Sau khi chốt, thành viên báo được là có đến mà bị ghi vắng; quản lý ban thấy lời báo, Ban Chủ nhiệm quyết định và sửa | Nên có |
 | EVT-18 | Người có mặt ở sự kiện công khai trả lời khảo sát ngắn, khách không cần tài khoản; câu trả lời ẩn danh, hệ thống chỉ ghi ai đã trả lời để không hỏi lại | Nên có |
@@ -327,7 +327,7 @@ Mức **Bắt buộc** là điều kiện của lần phát hành đầu (mục 
 
 | Mã | Yêu cầu | Mức ưu tiên |
 | --- | --- | --- |
-| NTF-01 | Hệ thống gửi email giao dịch cho xác nhận ứng tuyển, lịch hẹn và đổi giờ phỏng vấn, kết quả tuyển đã báo (Đã chấp nhận, Dự bị, Không chấp nhận), hồ sơ Đã rút, đăng ký/hủy sự kiện, sự kiện bị hủy, vai trò đặc quyền sắp hết hạn và cảnh báo vận hành | Bắt buộc |
+| NTF-01 | Hệ thống gửi email giao dịch cho xác nhận ứng tuyển, lịch hẹn và đổi giờ phỏng vấn, kết quả tuyển đã báo (Đã chấp nhận, Dự bị, Không chấp nhận), hồ sơ Đã rút, đăng ký/hủy sự kiện, sự kiện đổi giờ hoặc địa điểm, sự kiện bị hủy, nhắc thí sinh trước ngày thi một ngày, vai trò đặc quyền sắp hết hạn và cảnh báo vận hành | Bắt buộc |
 | NTF-02 | Email được đưa vào hàng đợi, có trạng thái Chờ gửi, Đang gửi, Chờ thử lại, Đã gửi hoặc Gửi lỗi; việc thử lại có giới hạn và thời điểm chạy kế tiếp | Bắt buộc |
 | NTF-03 | Lỗi gửi email không rollback giao dịch nghiệp vụ đã thành công; hệ thống hiển thị kết quả nghiệp vụ và ghi nhận email cần gửi lại | Bắt buộc |
 | NTF-04 | Quản lý Ban chuyên môn xem trạng thái email nghiệp vụ trong phạm vi ban, Ban Chủ nhiệm xem toàn bộ; Quản trị viên kỹ thuật xem lỗi nhà cung cấp mà không đọc nội dung nhạy cảm không cần thiết | Bắt buộc |

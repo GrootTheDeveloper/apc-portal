@@ -92,7 +92,7 @@ export function HomeJoinBand({ round }: { round: OpenRound }) {
           </h2>
           <p className="mt-4 text-[clamp(16px,1.5vw,19px)] leading-normal text-[#FFE9E2]">
             {t('join.text')}{' '}
-            {round ? `Tụi mình nhận đơn tới ${shortDate(round.closesAt)}, điền đơn mất khoảng 3 phút.` : 'Khi mở đợt mới, tụi mình sẽ báo ở trang Gia nhập APC.'}
+            {round ? `Tụi mình nhận đơn tới ${shortDate(round.closesAt)}, điền đơn mất khoảng 3 phút.` : 'Bạn cứ để lại tên, khi mở đợt sau tụi mình sẽ nhắn bạn ngay.'}
           </p>
           <div className="mt-5 flex flex-wrap items-center gap-x-6 gap-y-3 max-md:justify-center">
             <JoinButton round={round} className="max-md:w-full" />
