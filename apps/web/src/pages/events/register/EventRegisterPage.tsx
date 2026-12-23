@@ -50,18 +50,19 @@ export function EventRegisterPage() {
   // Vé nằm trong lịch sử của tab: tải lại trang vẫn thấy, bấm Lùi không quay về biểu mẫu đã gửi.
   const kept = useMemo(() => resultOf<{ seat?: Seat }>(state), [state])
   const seat = kept?.seat
-  const openSeat = (next: Seat) => showResult(navigate, pathname, { seat: next, at: kept?.at }, { text: 'Tụi mình đã giữ chỗ cho bạn rồi nhé.', label: 'Xem vé' })
+  // Người đang bấm là người giữ vé nên tính lại 30 phút; chỉ mở lại trang thì giữ giờ cũ.
+  const openSeat = (next: Seat, at?: number) => showResult(navigate, pathname, { seat: next, at }, { text: 'Tụi mình đã giữ chỗ cho bạn rồi nhé.', label: 'Xem vé' })
   // Vé đổi mà bạn đã sang trang khác thì thôi, kẻo kéo ngược về đây.
-  const setSeat = (next: Seat) => window.location.pathname === pathname && openSeat(next)
+  const setSeat = (next: Seat, at?: number) => window.location.pathname === pathname && openSeat(next, at)
   // Giữ biểu mẫu trên màn khi vừa hết chỗ, để thông tin đã gõ không mất.
   const [failed, setFailed] = useState(false)
   const screen = useRef<HTMLDivElement>(null)
 
-  const refresh = () =>
+  const refresh = (at?: number) =>
     void (
       seat &&
       api<RegistrationLookupResult>('/public/lookup', { body: seat.credentials }).then(
-        (ticket) => setSeat({ ...seat, ticket }),
+        (ticket) => setSeat({ ...seat, ticket }, at),
         () => undefined,
       )
     )
@@ -74,7 +75,7 @@ export function EventRegisterPage() {
   }, [shown])
   // Mở lại trang thì vé có thể đã đổi: buổi dời giờ, vé vừa hủy ở nơi khác.
   // oxlint-disable-next-line react-hooks/exhaustive-deps
-  useEffect(refresh, [])
+  useEffect(() => refresh(kept?.at), [])
 
   if (event.error?.status === 404) return <NotFound />
   const data = event.data
@@ -89,7 +90,7 @@ export function EventRegisterPage() {
             {...seat}
             fanpage={fanpage}
             onChange={(ticket) => setSeat({ ...seat, ticket })}
-            onReload={refresh}
+            onReload={() => refresh()}
           />
         </div>
       )
