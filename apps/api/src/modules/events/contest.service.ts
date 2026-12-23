@@ -343,7 +343,7 @@ export async function publishResults(request: FastifyRequest, eventId: string) {
 }
 
 /**
- * Cấp giấy cho bạn thi đủ các vòng: bạn đạt giải in tên giải, bạn khác in Thí sinh. Bấm lại chỉ cấp phần còn thiếu hoặc vừa
+ * Cấp giấy cho bạn thi đủ các vòng, sau khi đã báo kết quả: bạn đạt giải in tên giải, bạn khác in Thí sinh. Bấm lại chỉ cấp phần còn thiếu hoặc vừa
  * đổi giải, giữ mã cũ; ai không còn đủ điều kiện thì thu hồi. Thành viên thấy ở chuông và Hành trình, khách nhận email.
  */
 export async function issueContestCertificates(request: FastifyRequest, eventId: string) {
@@ -351,7 +351,7 @@ export async function issueContestCertificates(request: FastifyRequest, eventId:
   const issued = await db.$transaction(async (tx) => {
     const contest = await lockContest(tx, eventId)
     await assertCanScore(request, contest, AUDIT_ACTIONS.CONTEST_CERTIFICATE)
-    await assertFinalScored(tx, eventId, 'Vòng chung kết chưa có điểm nên chưa cấp giấy được.')
+    if (!contest.resultsPublishedAt) throw conflict('Cuộc thi chưa báo kết quả. Bạn báo kết quả trước rồi cấp giấy nhé.')
     const people = await tx.eventRegistration.findMany({
       where: { eventId },
       select: {
