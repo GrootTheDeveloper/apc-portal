@@ -149,7 +149,7 @@ function Hero({ person, cover, back }: { person: Person; cover: ReactNode; back:
         )}
         <div className="min-w-0 pb-5 pt-6 sm:py-11">
           <div className={cover ? 'max-sm:pr-[104px] sm:contents' : 'contents'}>
-            <Link to={back.to} className="mb-1 inline-flex min-h-11 items-center gap-1.5 font-extrabold text-paper hover:text-apc-gold-soft">
+            <Link data-back to={back.to} className="mb-1 inline-flex min-h-11 items-center gap-1.5 font-extrabold text-paper hover:text-apc-gold-soft">
               <Icon name="arrow_back" className="text-[20px]" />
               {back.label}
             </Link>

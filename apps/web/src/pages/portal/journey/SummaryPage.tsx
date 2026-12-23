@@ -23,7 +23,7 @@ export function SummaryPage() {
   const ready = !!profile.data && !!journey.data
   return (
     <main className="mx-auto max-w-[800px]">
-      <Link to="/portal/journey?tab=certificates" className="mb-1 inline-flex min-h-11 items-center gap-1.5 font-extrabold text-apc-blue hover:underline">
+      <Link data-back to="/portal/journey?tab=certificates" className="mb-1 inline-flex min-h-11 items-center gap-1.5 font-extrabold text-apc-blue hover:underline">
         <Icon name="arrow_back" className="text-[20px]" />
         Giấy của bạn
       </Link>

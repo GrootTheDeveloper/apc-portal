@@ -8,6 +8,8 @@ function subscribe(onChange: () => void) {
   return () => media.removeEventListener('change', onChange)
 }
 
+export const isPhone = () => !window.matchMedia(WIDE).matches
+
 export function usePortalMobile() {
-  return useSyncExternalStore(subscribe, () => !window.matchMedia(WIDE).matches, () => false)
+  return useSyncExternalStore(subscribe, isPhone, () => false)
 }

@@ -39,7 +39,7 @@ export function PortalAnnouncementsListPage() {
   return (
     <main>
       <Seo title="Thông báo nội bộ" robots="noindex, nofollow" path="/portal/announcements" />
-      <Link to="/portal/notifications" className="mb-1 inline-flex min-h-11 items-center gap-1.5 font-extrabold text-apc-blue hover:underline">
+      <Link data-back to="/portal/notifications" className="mb-1 inline-flex min-h-11 items-center gap-1.5 font-extrabold text-apc-blue hover:underline">
         <Icon name="arrow_back" className="text-[20px]" />
         Thông báo
       </Link>

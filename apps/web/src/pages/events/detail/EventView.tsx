@@ -54,7 +54,7 @@ export function EventView({ event, action, back, others, fanpage }: EventViewPro
             {!over && <img alt="" src="/assets/mascot/nang_ve.webp" width={406} height={420} className="pointer-events-none absolute -right-2 top-0 h-[100px] w-auto max-sm:hidden lg:hidden" />}
             <div className="lg:max-w-[min(760px,calc(100%-430px))]">
               {back && (
-                <Link to={back.to} className="inline-flex min-h-11 items-center gap-1.5 font-extrabold text-paper hover:text-paper hover:underline">
+                <Link data-back to={back.to} className="inline-flex min-h-11 items-center gap-1.5 font-extrabold text-paper hover:text-paper hover:underline">
                   <Icon name="arrow_back" className="text-[20px]" />
                   {back.label}
                 </Link>

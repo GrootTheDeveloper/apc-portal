@@ -57,7 +57,7 @@ function EventPage({ eventId }: { eventId: string }) {
   const view = event && sessionView(event, now)
   return (
     <main>
-      <Link to={view?.state === 'past' ? '/portal/events?tab=past' : '/portal/events'} className="mb-1 inline-flex min-h-11 items-center gap-1.5 font-extrabold text-apc-blue hover:underline">
+      <Link data-back to={view?.state === 'past' ? '/portal/events?tab=past' : '/portal/events'} className="mb-1 inline-flex min-h-11 items-center gap-1.5 font-extrabold text-apc-blue hover:underline">
         <Icon name="arrow_back" className="text-[20px]" />
         Sự kiện
       </Link>

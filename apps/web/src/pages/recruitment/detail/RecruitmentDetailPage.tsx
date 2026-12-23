@@ -20,7 +20,7 @@ export function RecruitmentDetailPage() {
           <RecruitmentDetailContent
             round={round}
             back={
-              <Link to="/recruitment" className="mb-1 inline-flex min-h-11 items-center gap-1.5 font-extrabold text-paper hover:text-apc-gold-soft">
+              <Link data-back to="/recruitment" className="mb-1 inline-flex min-h-11 items-center gap-1.5 font-extrabold text-paper hover:text-apc-gold-soft">
                 <Icon name="arrow_back" className="text-[20px]" />
                 Gia nhập APC
               </Link>

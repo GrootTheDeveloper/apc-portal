@@ -80,6 +80,7 @@ export function PortalLayout() {
         <div id="area-content" tabIndex={-1} className={`mx-auto max-w-[1520px] px-4 pb-24 pt-1.5 outline-none lg:box-content lg:px-8 lg:pb-10 2xl:px-10 ${onProfile ? 'max-sm:relative' : ''}`}>
           {mine && !onMe && !focused && !ownBack && (
             <Link
+              data-back
               to="/portal/me"
               className={`mb-1 inline-flex items-center gap-1.5 font-extrabold text-apc-blue lg:hidden ${onProfile ? 'max-sm:absolute max-sm:left-2 max-sm:top-2 max-sm:z-10 max-sm:size-[44px] max-sm:justify-center max-sm:rounded-full max-sm:bg-paper sm:min-h-11' : 'min-h-11'}`}
             >

@@ -12,7 +12,7 @@ export function NotificationsPage() {
   return (
     <main className="mx-auto max-w-[640px] lg:grid lg:max-w-none lg:grid-cols-[320px_minmax(0,1fr)] lg:grid-rows-[auto_1fr] lg:gap-x-12 lg:pt-2">
       <Seo title="Thông báo — APC Portal" robots="noindex, nofollow" path="/portal/notifications" />
-      <Link to="/portal/feed" className="mb-1 inline-flex min-h-11 items-center gap-1.5 font-extrabold text-apc-blue hover:underline lg:hidden">
+      <Link data-back to="/portal/feed" className="mb-1 inline-flex min-h-11 items-center gap-1.5 font-extrabold text-apc-blue hover:underline lg:hidden">
         <Icon name="arrow_back" className="text-[20px]" />
         Bảng tin
       </Link>

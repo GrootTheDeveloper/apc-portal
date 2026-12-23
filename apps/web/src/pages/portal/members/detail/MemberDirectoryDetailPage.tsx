@@ -30,6 +30,7 @@ export function MemberDirectoryDetailPage() {
     <main className="max-sm:relative max-sm:-mt-1.5">
       {/* Về lại danh bạ đúng bộ lọc lúc nãy. */}
       <Link
+        data-back
         to={`/portal/members${state?.search ? `?${state.search}` : ''}`}
         className={`mb-1 inline-flex items-center gap-1.5 font-extrabold text-apc-blue ${overlay ? 'max-sm:absolute max-sm:-left-2 max-sm:top-2 max-sm:z-10 max-sm:size-[44px] max-sm:justify-center max-sm:rounded-full max-sm:bg-paper sm:min-h-11' : 'min-h-11'}`}
       >

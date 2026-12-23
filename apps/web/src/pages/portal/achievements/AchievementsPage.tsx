@@ -27,7 +27,7 @@ export function AchievementsPage() {
 
   return (
     <main>
-      <Link to="/portal/profile" className="inline-flex min-h-11 items-center gap-1.5 font-extrabold text-apc-blue">
+      <Link data-back to="/portal/profile" className="inline-flex min-h-11 items-center gap-1.5 font-extrabold text-apc-blue">
         <Icon name="arrow_back" className="text-[20px]" />
         Hồ sơ của tôi
       </Link>

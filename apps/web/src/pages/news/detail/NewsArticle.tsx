@@ -63,7 +63,7 @@ export function NewsArticle({ item, back, children }: { item: Article; back?: { 
           <img alt="" src="/assets/mascot/song_sach.webp" width={430} height={420} className={`pointer-events-none absolute right-16 h-[236px] w-auto max-lg:hidden ${item.thumbnailUrl ? '-bottom-7' : '-bottom-12'}`} />
           <div className="relative max-w-[820px]">
             {back && (
-              <Link to={back.to} className="inline-flex min-h-11 items-center gap-1.5 font-extrabold hover:underline">
+              <Link data-back to={back.to} className="inline-flex min-h-11 items-center gap-1.5 font-extrabold hover:underline">
                 <Icon name="arrow_back" className="text-[20px]" />
                 {back.label}
               </Link>

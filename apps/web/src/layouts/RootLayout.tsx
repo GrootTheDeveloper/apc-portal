@@ -6,6 +6,7 @@ import { RoundBanner } from '../components/RoundBanner'
 import { Toaster } from '../components/Toaster'
 import { UnsavedGuard } from '../components/UnsavedGuard'
 import { useApi } from '../hooks/useApi'
+import { useBackPlace } from '../hooks/useBackPlace'
 import { useReveal } from '../hooks/useReveal'
 import { SiteStateContext } from '../hooks/useSite'
 import { useSiteSource } from '../hooks/useSiteSource'
@@ -32,6 +33,7 @@ export function RootLayout() {
   const { pathname, search, hash, key } = useLocation()
   const navigationType = useNavigationType()
   useReveal(pathname)
+  useBackPlace()
 
   const ownFrame = OWN_FRAME.test(pathname)
   const rounds = useApi<Page<RecruitmentRound>>(ownFrame ? null : '/public/recruitment-rounds')
@@ -47,7 +49,7 @@ export function RootLayout() {
   }, [pathname, hash])
 
   // Sang trang khác (hoặc bấm lại link trang đang mở) thì đứng ngay ở đầu trang. Nút Lùi/Tiến (POP) giữ vị trí cũ do trình
-  // duyệt khôi phục; chỉ đổi bộ lọc hay số trang trên URL thì không cuộn.
+  // duyệt khôi phục (điện thoại: useBackPlace); chỉ đổi bộ lọc hay số trang trên URL thì không cuộn.
   const last = useRef({ pathname, search, key })
   useEffect(() => {
     const { current: previous } = last

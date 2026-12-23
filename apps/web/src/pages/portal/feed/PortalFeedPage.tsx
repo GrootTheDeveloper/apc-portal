@@ -183,7 +183,7 @@ function SinglePost({ id }: { id: string }) {
   return (
     <div className="max-w-[760px]">
       <h1 className="sr-only">Bài viết</h1>
-      <Link to="/portal/feed" className="mb-1.5 inline-flex min-h-11 items-center gap-1.5 font-extrabold text-apc-blue">
+      <Link data-back to="/portal/feed" className="mb-1.5 inline-flex min-h-11 items-center gap-1.5 font-extrabold text-apc-blue">
         <Icon name="arrow_back" className="text-[20px]" />
         Bảng tin
       </Link>

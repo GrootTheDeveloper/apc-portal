@@ -29,7 +29,7 @@ export function AppealPage() {
   const { data, error, loading, reload } = useApi<MyAttendance>(`/portal/events/${id}/my-attendance`)
   return (
     <main className="mx-auto max-w-[520px]">
-      <Link to="/portal/journey" className="mb-1 inline-flex min-h-11 items-center gap-1.5 font-extrabold text-apc-blue">
+      <Link data-back to="/portal/journey" className="mb-1 inline-flex min-h-11 items-center gap-1.5 font-extrabold text-apc-blue">
         <Icon name="arrow_back" className="text-[20px]" />
         Buổi đã tham gia
       </Link>
