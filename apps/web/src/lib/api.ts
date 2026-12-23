@@ -151,7 +151,8 @@ export async function api<T = unknown>(path: string, { method, body, headers }: 
       ? undefined
       : await response.json().catch((caught: unknown) => {
           // Không phải JSON thì xét theo mã trả lời ở dưới; còn lại là trả lời đứt giữa chừng, coi như rớt mạng.
-          if (!(caught instanceof SyntaxError)) throw lost()
+          // So theo tên: Safari ném DOMException tên SyntaxError.
+          if ((caught as Error).name !== 'SyntaxError') throw lost()
         })
   if (!response.ok && data === undefined && response.status >= 502) {
     throw new ApiError(response.status, 'network', 'Máy chủ chưa trả lời. Bạn chờ một chút rồi thử lại nhé.')

@@ -94,6 +94,9 @@ it('phân biệt máy mất mạng với máy chủ đang thay bản mới; 429 
     const updating = await fail(async () => new Response('<html>', { status }))
     expect([isOffline(updating), isUpdating(updating)]).toEqual([false, true])
   }
+  // Safari báo sai JSON bằng DOMException.
+  const safari = await fail(async () => Object.assign(new Response('<html>', { status: 503 }), { json: () => Promise.reject(new DOMException('x', 'SyntaxError')) }))
+  expect([isOffline(safari), isUpdating(safari)]).toEqual([false, true])
   const broken = await fail(async () => Response.json({ error: 'internal', message: 'x' }, { status: 500 }))
   expect([isOffline(broken), isUpdating(broken)]).toEqual([false, false])
   expect((await fail(async () => Response.json({ error: 'rate_limited', message: 'x', retryAfter: 870 }, { status: 429 }))).retryAfter).toBe(870)
