@@ -32,13 +32,16 @@ const delay = (ms: number) => ({ '--d': `${ms}ms` }) as CSSProperties
 export function ActivitiesSection() {
   const t = useSiteText('home')
   const [active, setActive] = useState(0)
+  // Ảnh lớn chỉ tải khi bạn sắp mở chặng đó (rê chuột, chạm hoặc Tab tới).
+  const [seen, setSeen] = useState([0])
+  const see = (index: number) => setSeen((now) => (now.includes(index) ? now : [...now, index]))
   const current = STAGES[active]
 
   return (
     <section id="activities" className="screen relative grid overflow-hidden bg-ink text-paper lg:grid-cols-2">
       {/* Ảnh của chặng đang chọn, tràn sát mép phải */}
       <div className="relative aspect-[4/3] overflow-hidden max-sm:hidden lg:order-2 lg:aspect-auto">
-        {STAGES.map((item, index) => (
+        {STAGES.map((item, index) => seen.includes(index) && (
           <img
             key={item.stage}
             alt={index === active ? item.alt : ''}
@@ -94,7 +97,9 @@ export function ActivitiesSection() {
                     aria-controls={`stage-${item.stage}`}
                     aria-expanded={on}
                     className={`stage-row flex w-full items-baseline gap-4 py-[clamp(10px,1.9vh,18px)] text-left ${on ? 'is-on' : ''}`}
-                    onClick={() => setActive(index)}
+                    onClick={() => { see(index); setActive(index) }}
+                    onFocus={() => see(index)}
+                    onPointerEnter={() => see(index)}
                   >
                     <span className="w-7 shrink-0 font-code text-[14px] font-bold text-paper/50">{String(index + 1).padStart(2, '0')}</span>
                     <span className="stage-word font-display text-[clamp(28px,min(3.2vw,5.4vh),46px)] font-extrabold leading-none">

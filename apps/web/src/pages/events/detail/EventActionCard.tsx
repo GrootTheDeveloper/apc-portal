@@ -37,10 +37,10 @@ type PanelProps = { tone?: keyof typeof TONES; icon: string; iconClass?: string;
 function Panel({ tone = 'white', icon, iconClass, title, children, action }: PanelProps) {
   return (
     <div className={`mt-[18px] rounded-2xl p-[18px] ${TONES[tone].box}`}>
-      <span aria-hidden className={`grid h-12 w-12 place-items-center rounded-[13px] ${iconClass ?? TONES[tone].icon}`}>
+      <span aria-hidden className={`grid h-12 w-12 place-items-center rounded-[13px] max-sm:hidden ${iconClass ?? TONES[tone].icon}`}>
         <Icon name={icon} className="text-[26px]" />
       </span>
-      <h2 className="mt-2.5 text-balance font-display text-[25px] font-extrabold leading-[1.1]">{title}</h2>
+      <h2 className="text-balance font-display text-[25px] font-extrabold leading-[1.1] sm:mt-2.5">{title}</h2>
       <div className="mt-0.5 [overflow-wrap:anywhere]">{children}</div>
       {action && <div className="mt-4">{action}</div>}
     </div>
