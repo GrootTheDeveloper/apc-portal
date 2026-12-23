@@ -271,9 +271,13 @@ describe('GET /admin/today', () => {
     try {
       await db.memberReview.create({ data: { year, term: 1, userId: users.member.id, level: 'STEADY', reviewerId: users.manager.id } })
       expect(await task('manager', 'REVIEWS')).toMatchObject({ count: 1, total: 2 })
+      // Vào CLB sau khi kỳ đó kết thúc thì không có trong danh sách đánh giá, nên cũng không nhắc.
+      await db.user.update({ where: { id: users.fresh.id }, data: { joinedAt: new Date(`${year + 1}-10-03T00:00:00Z`) } })
+      expect(await task('manager', 'REVIEWS')).toBeUndefined()
       await db.semesterReport.create({ data: { year, term: 1, reviewsFinalizedAt: new Date() } })
       expect(await task('manager', 'REVIEWS')).toBeUndefined()
     } finally {
+      await db.user.update({ where: { id: users.fresh.id }, data: { joinedAt: inDays(-1) } })
       await db.memberReview.deleteMany({ where: { userId: users.member.id } })
       await db.semesterReport.deleteMany({ where: { year, term: 1 } })
       if (report) await db.semesterReport.create({ data: report })

@@ -6,6 +6,7 @@ import { endOfVnDay } from '../../lib/vnTime.js'
 import { activeRoleWhere } from '../accounts/privileged.js'
 import { type AuthUser, currentUser, departmentScope, hasRole } from '../auth/rbac.js'
 import { needsNoSeat } from '../events/service.js'
+import { semesterSelect, termAt, termRange } from '../years/terms.js'
 import { dataRequests, expiringRoles, lockedAccounts, mailAndAssets, myInterviews, newApplications, openAppeals, openFollowUps, pendingAchievements, pendingDecisions, submittedPosts } from './tasks.js'
 
 // Trang Hôm nay của quản trị: một lượt gọi ra đủ trang. Mỗi loại việc là một dòng gộp nên số truy vấn không tăng theo số việc.
@@ -111,8 +112,7 @@ async function departmentPeople(user: AuthUser, managed: string[], now: Date) {
     db.clubYear.findFirst({
       where: { status: 'RUNNING' },
       select: {
-        semester2StartsAt: true,
-        semester3StartsAt: true,
+        ...semesterSelect,
         reports: { where: { reviewsFinalizedAt: { not: null } }, select: { term: true } },
         reviews: { distinct: ['term'], select: { term: true } },
       },
@@ -135,10 +135,12 @@ async function departmentPeople(user: AuthUser, managed: string[], now: Date) {
     .sort((a, b) => Number(b.isManager) - Number(a.isManager) || a.fullName.localeCompare(b.fullName, 'vi') || a.id.localeCompare(b.id))
 
   const waiting = people.filter((person) => person.neverSignedIn)
-  const term = year?.semester3StartsAt && year.semester3StartsAt <= now ? 3 : year?.semester2StartsAt && year.semester2StartsAt <= now ? 2 : 1
+  const term = year ? termAt(now, year) : 1
+  const termEnd = year && termRange(year.startYear, term, year)?.to
   // Chỉ nhắc đánh giá khi CLB đã bắt đầu chọn mức cho kỳ này và Ban Chủ nhiệm chưa chốt.
   const reviewing = year?.reviews.some((review) => review.term === term) && !year.reports.some((report) => report.term === term)
-  const toReview = reviewing ? people.filter((person) => person.id !== user.id && !person.isPaused) : []
+  // Cùng những bạn của trang Đánh giá: vào CLB sau khi kỳ này kết thúc thì chưa tính.
+  const toReview = reviewing ? people.filter((person) => person.id !== user.id && !person.isPaused && !(person.joinedAt && termEnd && person.joinedAt >= termEnd)) : []
   const left = toReview.filter((person) => !person.reviewedTerms.includes(term)).length
   return {
     people: {
