@@ -12,8 +12,8 @@ import { safeHttpUrl } from '../../../../lib/content'
 import { uploadedImage } from '../../../../lib/image'
 import { zaloLink } from '../../../../lib/zalo'
 import { NotFound } from '../../../NotFound'
-import { Block, ProjectRows, SkillPills, TAG_BLUE } from '../MemberBits'
-import { cohortLabel, type DirectoryProfile, memberTitle, peopleText, phoneText, safeAvatarSrc } from '../types'
+import { Block, ProjectRows, ROW, SkillPills, TAG_BLUE } from '../MemberBits'
+import { cohortLabel, type DirectoryProfile, memberTitle, phoneText, safeAvatarSrc } from '../types'
 
 /**
  * Hồ sơ một bạn trong danh bạ (PAGE-MEM-10, MEM-10). Không có MSSV, email, buổi đã tham gia; số Zalo chỉ có khi chính chủ
@@ -123,18 +123,24 @@ function Profile({ member }: { member: DirectoryProfile }) {
         )}
         {teammates.items.length > 0 && (
           <Block title="Bạn cùng ban">
-            <div className="flex items-center gap-3">
-              <ul className="flex">
-                {teammates.items.slice(0, teammates.total > 3 ? 2 : 3).map((mate, index) => (
-                  <li key={mate.id} className={index > 0 ? '-ml-2.5' : ''}>
-                    <Link to={`/portal/members/${mate.id}`} aria-label={mate.fullName} title={mate.fullName} className="block rounded-full shadow-[0_0_0_2px_#fff] focus-visible:relative">
-                      <PersonAvatar name={mate.fullName} src={mate.avatarUrl} size={44} />
-                    </Link>
-                  </li>
-                ))}
-              </ul>
-              <p className="min-w-0">{peopleText(teammates.items.map((mate) => mate.fullName), teammates.total)}</p>
-            </div>
+            <ul className="grid gap-2 sm:grid-cols-2 xl:grid-cols-3">
+              {teammates.items.map((mate) => (
+                <li key={mate.id}>
+                  <Link to={`/portal/members/${mate.id}`} className={`${ROW} h-full font-extrabold text-ink no-underline hover:bg-apc-blue-pale hover:text-ink`}>
+                    <PersonAvatar name={mate.fullName} src={mate.avatarUrl} size={44} />
+                    <span className="min-w-0 [overflow-wrap:anywhere]">{mate.fullName}</span>
+                  </Link>
+                </li>
+              ))}
+              {teammates.total > teammates.items.length && (
+                <li>
+                  <Link to={`/portal/members?departmentId=${member.department?.id}`} className={`${ROW} h-full min-h-[64px] font-extrabold text-apc-blue no-underline hover:bg-apc-blue-pale`}>
+                    <Icon name="groups" className="w-11 text-center text-[24px]" />
+                    Xem cả ban, {teammates.total + 1} bạn
+                  </Link>
+                </li>
+              )}
+            </ul>
           </Block>
         )}
       </div>

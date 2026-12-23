@@ -1,7 +1,7 @@
 import type { Role } from '../../../lib/auth'
 import type { ProjectStage } from '../../../lib/project'
 import { daysUntil } from '../../../lib/vnTime'
-import { departmentLabel, shortName } from '../feed/text'
+import { departmentLabel } from '../feed/text'
 
 export type { ProjectStage }
 
@@ -95,13 +95,3 @@ export function joinedText(newSince: string, now = new Date()): string {
 
 /** "0900000142" → "0900 000 142" */
 export const phoneText = (phone: string) => phone.replace(/^(\d{4})(\d{3})(\d{3})$/, '$1 $2 $3')
-
-/** "Minh Anh và Khánh Vân", nhiều hơn ba người thì "Minh Anh, Khánh Vân và 3 bạn nữa". */
-export function peopleText(names: readonly string[], total: number): string {
-  const short = names.map(shortName)
-  if (total > 3 || total > short.length) {
-    const shown = short.slice(0, 2)
-    return `${shown.join(', ')} và ${total - shown.length} bạn nữa`
-  }
-  return short.length < 2 ? short.join('') : `${short.slice(0, -1).join(', ')} và ${short.at(-1)}`
-}
