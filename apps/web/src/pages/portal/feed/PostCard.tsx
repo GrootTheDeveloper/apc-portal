@@ -544,6 +544,7 @@ function CommentForm({ ref, label, avatarUrl, size, value, busy, autoFocus = fal
           className="portal-round !pl-[15px] !pr-[50px]"
           placeholder={label}
           maxLength={COMMENT_MAX}
+          enterKeyHint="send"
           value={value}
           onChange={(event) => onChange(event.target.value)}
           onKeyDown={(event) => event.key === 'Escape' && onCancel?.()}

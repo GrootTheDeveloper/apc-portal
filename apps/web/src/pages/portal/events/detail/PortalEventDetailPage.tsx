@@ -12,6 +12,7 @@ import { StickyAction } from '../../../../components/StickyAction'
 import { WithSite } from '../../../../components/WithSite'
 import { useApi } from '../../../../hooks/useApi'
 import { DOWNLOAD } from '../../../../hooks/usePrint'
+import { isPhone } from '../../../../hooks/usePortalMobile'
 import { useToast } from '../../../../hooks/useToast'
 import { api, ApiError } from '../../../../lib/api'
 import { safeHttpUrl } from '../../../../lib/content'
@@ -111,6 +112,8 @@ function EventView({ event, view, now, refreshing, reload }: ViewProps) {
       await api(`/portal/events/${event.id}/registrations`, { method: 'POST' })
       setJustRegistered(true)
       reload()
+      // Dải báo và vé nằm ở đầu trang.
+      if (isPhone()) window.scrollTo(0, 0)
     } catch (caught) {
       setProblem(caught instanceof ApiError ? caught.message : 'Tụi mình chưa giữ được chỗ. Bạn thử lại giúp nhé.')
       // Vừa hết chỗ hay vừa hết hạn: lấy tình trạng mới để nút đổi theo.
@@ -137,7 +140,7 @@ function EventView({ event, view, now, refreshing, reload }: ViewProps) {
       // aria-disabled: khóa hẳn lúc chờ là mất tiêu điểm, xong việc bàn phím bị đẩy ra khỏi trang.
       <Button type="button" className={MAIN} aria-disabled={pending || refreshing} onClick={register}>
         <Icon name="confirmation_number" />
-        {pending ? 'Đang giữ chỗ…' : 'Giữ chỗ'}
+        {pending || (justRegistered && refreshing) ? 'Đang giữ chỗ…' : 'Giữ chỗ'}
       </Button>
     ),
     calendar: (

@@ -46,8 +46,12 @@ body { min-width: 320px; min-height: 100vh; margin: 0; padding: 0 env(safe-area-
 }
 /* Kéo ngang hết hàng thì không kéo nhầm sang trang trước. */
 :is([class*='overflow-x-auto'], .area-tabs, .sub-tabs, .post-toolbar, .milestones, .faces-window) { overscroll-behavior-x: contain; }
-/* iPhone tự phóng to trang khi chữ trong ô nhập dưới 16px. */
-@media (max-width: 639px) { :is(input, select, textarea) { font-size: 16px; } }
+@media (max-width: 639px) {
+  /* iPhone tự phóng to trang khi chữ trong ô nhập dưới 16px. */
+  :is(input, select, textarea) { font-size: 16px; }
+  /* Giữ tay lên nút không bôi đen chữ, không hiện khung xem trước của trình duyệt. */
+  :is(button, summary, .btn, nav[aria-label='Menu dưới']) { user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; }
+}
 :is(input, textarea)::placeholder { color: var(--muted); opacity: 1; }
 
 /* Focus rõ cho bàn phím (chỉ hiện khi điều hướng bằng phím, không khi click chuột). */
@@ -516,7 +520,11 @@ html:not(.icons-ready) .material-symbols-outlined { color: transparent; }
   body:has(.site-tabs, .area-bottom) .toast { bottom: calc(72px + env(safe-area-inset-bottom)); }
 }
 body:has(.sticky-action) .site-tabs { display: none; }
-@media (max-width: 639px) { .toast { bottom: calc(80px + env(safe-area-inset-bottom)); } }
+@media (max-width: 639px) {
+  .toast { bottom: calc(80px + env(safe-area-inset-bottom)); }
+  /* nằm trên cả nút việc chính, không che nút trong lúc báo */
+  body:has(.admin-area .sticky-action) .toast { bottom: calc(142px + env(safe-area-inset-bottom)); }
+}
 
 /* tin chép sẵn */
 .copy-message { padding: 12px 14px; border-radius: 12px; background: var(--blue-pale); }

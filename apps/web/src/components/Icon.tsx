@@ -2,7 +2,7 @@
  * Icon mới thì thêm tên vào `icon_names` trong `index.html`, không thì chỉ hiện chữ. */
 export function Icon({ name, className = 'text-[22px]' }: { name: string; className?: string }) {
   return (
-    <span aria-hidden className={`material-symbols-outlined w-[1em] shrink-0 overflow-hidden leading-none ${className}`}>
+    <span aria-hidden className={`material-symbols-outlined w-[1em] shrink-0 overflow-hidden whitespace-nowrap leading-none ${className}`}>
       {name}
     </span>
   )
