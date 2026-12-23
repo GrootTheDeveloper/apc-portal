@@ -17,6 +17,7 @@ import { fieldErrors } from '../../../lib/formErrors'
 import { showResult } from '../../../lib/showResult'
 import { authLinkClass } from '../../auth/authClass'
 import { FormAlert } from '../../auth/AuthScreen'
+import { WithLookupLink } from '../../events/register/WithLookupLink'
 import { boxClass, FormField, Problem, SelectBox } from '../FormField'
 import { roundSteps } from '../roundSteps'
 import type { RecruitmentRound } from '../types'
@@ -153,7 +154,7 @@ export function ApplyForm({ round, invite, deadInvite }: ApplyFormProps) {
                 </span>
               </p>
             )}
-            {deadInvite && <p className="rounded-xl bg-apc-gold-pale px-3.5 py-3 font-bold text-[#6b4700]">{deadInvite} Nếu chưa gửi, bạn vẫn có thể nộp đơn ở dưới đây.</p>}
+            {deadInvite && <p className="rounded-xl bg-apc-gold-pale px-3.5 py-3 font-bold text-[#6b4700]"><WithLookupLink message={deadInvite} /> Nếu chưa gửi, bạn vẫn có thể nộp đơn ở dưới đây.</p>}
             <GroupTitle>Về bạn</GroupTitle>
             <FormField label="Họ và tên" errors={fields.applicantName}>
               {(field) => <input {...field} {...text('applicantName')} name="applicantName" autoComplete="name" maxLength={100} className={boxClass} />}
