@@ -11,7 +11,7 @@ let context: BrowserContext
 let board: Page
 let round: { id: string }
 
-async function call<T>(page: Page, method: 'GET' | 'POST', path: string, data?: object, headers: Record<string, string> = {}) {
+async function call<T>(page: Page, method: 'GET' | 'POST' | 'PATCH', path: string, data?: object, headers: Record<string, string> = {}) {
   const response = await page.request.fetch(`/api${path}`, { method, headers: { origin: new URL(test.info().project.use.baseURL!).origin, ...headers }, ...(data ? { data } : {}) })
   expect(response.ok(), `${method} ${path}: ${await response.text()}`).toBe(true)
   return (await response.json()) as T
@@ -114,6 +114,26 @@ test('ghi phiếu trong đơn; điện thoại có khối ca của mình và nú
   await (await chat).close()
   await reloaded
   await expect(modal.getByLabel('Ghi chú chung')).toHaveValue('Hẹn được rồi')
+  await expect(sheet.getByLabel('Một dòng nhận xét')).toHaveValue('Nói chuyện vui')
+
+  // Máy chủ lưu xong mà trả lời bị rớt: gõ tiếp vẫn lưu được, không báo nhầm có người khác sửa.
+  const note = modal.getByLabel('Ghi chú chung')
+  await board.route('**/review', async (route) => {
+    await route.fetch()
+    await route.abort()
+  }, { times: 1 })
+  await note.fill('Hẹn được rồi nhé')
+  await expect(modal.getByRole('button', { name: 'Lưu lại' })).toBeVisible()
+  await note.fill('Hẹn được rồi nha')
+  await expect(modal.getByText('Đã tự lưu, bạn sửa lần cuối')).toBeVisible()
+
+  // Bạn khác sửa ghi chú cùng lúc: dùng bản mới thì phiếu đang gõ vẫn còn.
+  const path = `/admin/recruitment/${new URL(board.url()).pathname.split('/').slice(3).join('/')}`
+  const { updatedAt } = await call<{ updatedAt: string }>(board, 'GET', path)
+  await call(board, 'PATCH', `${path}/review`, { internalNote: 'Bản của bạn khác', updatedAt })
+  await note.fill('Bản của mình')
+  await modal.getByRole('button', { name: 'Dùng bản mới' }).click()
+  await expect(note).toHaveValue('Bản của bạn khác')
   await expect(sheet.getByLabel('Một dòng nhận xét')).toHaveValue('Nói chuyện vui')
   await board.keyboard.press('Escape')
   await board.getByRole('alertdialog', { name: 'Bạn chưa lưu phần này' }).getByRole('button', { name: 'Viết tiếp' }).click()

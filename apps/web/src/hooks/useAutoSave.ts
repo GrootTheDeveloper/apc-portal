@@ -12,6 +12,8 @@ export type AutoSave = {
   error: ApiError | null
   /** lưu ngay phần còn lại, không lưu được thì ném lỗi; gọi trước khi đưa ra ngoài */
   flush: () => Promise<void>
+  /** nhận `value` làm bản đã lưu, vd khi trang đổi ô nhập theo bản của người khác */
+  accept: (value: unknown) => void
 }
 
 /**
@@ -66,6 +68,13 @@ export function useAutoSave<T>(value: T, save: (value: T) => Promise<unknown>, r
     return running.current
   }
 
+  function accept(next: unknown) {
+    savedKey.current = JSON.stringify(next)
+    unsure.current = null
+    setSaved({ key: savedKey.current, at: null })
+    setError(null)
+  }
+
   const dirty = key !== saved.key
   const stale = error?.status === 409
   const flushRef = useRef(flush)
@@ -94,5 +103,5 @@ export function useAutoSave<T>(value: T, save: (value: T) => Promise<unknown>, r
     return () => window.removeEventListener('online', again)
   }, [offline])
 
-  return { savedAt: saved.at, saving, dirty, error, flush }
+  return { savedAt: saved.at, saving, dirty, error, flush, accept }
 }
