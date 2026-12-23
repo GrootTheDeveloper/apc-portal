@@ -94,10 +94,7 @@ export function Navbar({ round, fanpage }: { round: OpenRound; fanpage: string |
           ))}
           {umtojUrl && (
             <a href={umtojUrl} target="_blank" rel="noopener noreferrer" className={`${linkBase} after:scale-x-0`}>
-              UMTOJ
-              <span aria-hidden className="text-[14px]">
-                ↗
-              </span>
+              UMTOJ <span aria-hidden>↗</span>
             </a>
           )}
         </nav>

@@ -40,7 +40,7 @@ export function PortalLayout() {
         </a>
         <header className={`sticky top-0 z-20 bg-paper ${focused ? 'max-lg:hidden' : ''}`}>
           <div className="mx-auto flex max-w-[1280px] items-center gap-3 px-4 py-2 lg:px-8 lg:pb-3 lg:pt-5">
-            <Link to={portalHome(user)} className="flex min-h-11 min-w-11 shrink-0 items-center" aria-label={alumni ? 'Về trang của bạn' : 'Về Bảng tin'}>
+            <Link to={portalHome(user)} className="flex min-h-11 min-w-11 shrink-0 items-center lg:-mr-2.5" aria-label={alumni ? 'Về trang của bạn' : 'Về Bảng tin'}>
               <span className="mark-stack block w-7 lg:w-8">
                 {['red', 'gold', 'blue'].map((color) => (
                   <img key={color} src={`/assets/home/mark/mark-${color}.png`} alt="" />

@@ -8,6 +8,7 @@ import { db } from '../../db/client.js'
 import { hashPassword } from '../../lib/password.js'
 import { SESSION_COOKIE } from '../auth/session.js'
 import { type Level, PERMISSIONS } from './permissions.js'
+import { specialDepartment } from '../../../test/people.js'
 import { passTwoFactor } from '../../../test/twoFactor.js'
 
 // So bảng "Ai làm được gì" với API thật: mỗi dòng gọi đúng route của việc đó bằng từng vai, trên dữ liệu của ban mình, của
@@ -174,10 +175,11 @@ const PROBES: Record<string, { act: Probe; weaker?: { level: Level; act: Probe }
   },
   'project.internal': { act: async (as, dept) => call(as, 'POST', `/admin/content/projects/${(await project(dept)).id}/milestones`, { title: 'Mốc', date: new Date().toISOString() }) },
   'project.log': { act: async (as, dept) => call(as, 'POST', `/portal/projects/${(await project(dept)).id}/logs`, { body: 'Tuần này' }) },
-  // Thiếu dữ liệu có chủ ý: người có quyền dừng ở bước kiểm dữ liệu, năm học và đồ chung thật không bị đổi.
+  // Thiếu dữ liệu có chủ ý: người có quyền dừng ở bước kiểm dữ liệu, năm học, đồ chung và sổ thu chi thật không bị đổi.
   'year.rollover': { act: (as) => call(as, 'POST', '/admin/years/2093/rollover', {}) },
   'handover.update': { act: (as) => call(as, 'PATCH', '/admin/years/2093/handover', {}) },
   'shared_asset.update': { act: (as) => call(as, 'POST', '/admin/shared-assets', {}) },
+  'ledger.update': { act: (as) => call(as, 'POST', '/admin/ledger', {}) },
   'data_request.process': {
     act: async (as) => {
       const { id } = await db.dataRequest.create({ data: { requesterId: boardId, type: 'EXPORT', reason: 'Kiểm quyền', scopes: ['PROFILE'] } })
@@ -245,18 +247,8 @@ beforeAll(async () => {
   const own = await db.department.create({ data: { name: 'Ban quyền A', code: `quyen-a-${tag}` } })
   const other = await db.department.create({ data: { name: 'Ban quyền B', code: `quyen-b-${tag}` } })
   newDepartmentIds.push(own.id, other.id)
-  // Hai ban có quyền riêng theo mã, có thể đã nằm sẵn trong database.
-  const special = async (code: string, name: string) => {
-    const found = await db.department.findUnique({ where: { code } })
-    if (found) return found.id
-    // Tệp test khác chạy song song có thể vừa tạo đúng ban này.
-    const created = await db.department.create({ data: { name, code } }).catch(() => null)
-    if (!created) return (await db.department.findUniqueOrThrow({ where: { code } })).id
-    newDepartmentIds.push(created.id)
-    return created.id
-  }
-  pressDept = await special('truyen-thong', 'Truyền thông')
-  peopleDept = await special('nhan-su', 'Nhân sự')
+  pressDept = await specialDepartment('truyen-thong', 'Truyền thông')
+  peopleDept = await specialDepartment('nhan-su', 'Nhân sự')
   ownDept = own.id
   otherDept = other.id
 

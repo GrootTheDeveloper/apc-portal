@@ -39,6 +39,8 @@ const cases: [string, (tx: Tx) => Promise<unknown>][] = [
     await tx.clubYear.create({ data: { startYear: 1901 } })
     await tx.memberReview.create({ data: { year: 1901, term: 4, userId: await user(tx), level: 'STEADY', reviewerId: await user(tx) } })
   }],
+  ['ledger_entries_amount_check', async (tx) => tx.ledgerEntry.create({ data: { kind: 'INCOME', amount: 0, title: 'x', occurredOn: NOW, createdById: await user(tx) } })],
+  ['events_budget_check', async (tx) => tx.event.update({ where: { id: await event(tx) }, data: { budget: -1 } })],
   ['face_cards_owner_check', (tx) => tx.faceCard.create({ data: {} })],
   ['department_tasks_owner_check', async (tx) => tx.departmentTask.create({ data: { title: 'x', createdById: await user(tx) } })],
   ['data_requests_subject_check', (tx) => tx.dataRequest.create({ data: { type: 'EXPORT', reason: 'x', scopes: [] } })],

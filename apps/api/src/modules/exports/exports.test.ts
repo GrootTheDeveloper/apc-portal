@@ -102,6 +102,13 @@ describe('D6 protected exports', () => {
     expect(csv).toContain(',-5,Cơ sở A; phòng 2')
   })
 
+  it('chặn công thức nằm sau chỗ xuống dòng hay sau dấu nháy kép ở giữa ô', () => {
+    const csv = createCsv([{ a: "Workshop Git\n=cmd|'/c calc'!A1;x", b: 'Một\r\n  @SUM(1)', c: 'Hai\r-1', d: 'Ba;"=1+1"', e: 'Dòng một\nDòng hai' }]).toString('utf8')
+    expect(csv).toContain("Workshop Git\n'=cmd|")
+    expect(csv).not.toMatch(/[\r\n;][\s"]*[=+\-@]/)
+    expect(csv).toContain('Dòng một\nDòng hai')
+  })
+
   it('cho người được chỉ định tải CSV, có BOM, giữ tiếng Việt, chống công thức và ghi audit', async () => {
     const response = await create({
       kind: 'member',
@@ -193,14 +200,13 @@ describe('D6 protected exports', () => {
   })
 
   it('từ chối tạo file nếu người gọi không có quyền export loại đó', async () => {
-    const before = await db.exportFile.count()
     const response = await create(
       { kind: 'member', filename: 'thanh-vien.csv', rows: [{ name: 'Không được xuất' }] },
       'manager',
     )
 
     expect(response.statusCode).toBe(403)
-    expect(await db.exportFile.count()).toBe(before)
+    expect(await db.exportFile.count({ where: { createdById: users.manager.id } })).toBe(0)
   })
 
   it('hết hạn thì trả 404; cleanup xóa object, chuyển EXPIRED và ghi audit', async () => {

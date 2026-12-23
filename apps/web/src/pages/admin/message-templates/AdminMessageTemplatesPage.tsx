@@ -51,7 +51,7 @@ export function AdminMessageTemplatesPage() {
                 ))}
               </FilterSelect>
             </div>
-            <nav aria-label="Danh sách mẫu" className="admin-panel message-list">
+            <nav aria-label="Danh sách mẫu" className="admin-panel message-list !rounded-[14px]">
               {groups.map((group) => (
                 <div key={group.label}>
                   <h2>{group.label}</h2>

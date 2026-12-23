@@ -53,6 +53,7 @@ test('mời phỏng vấn: nhắn link, bạn ấy mở ra đơn đã điền s�
   await expect(dialog.getByLabel('Họ và tên')).toHaveAttribute('aria-invalid', 'true')
   await dialog.getByLabel('Họ và tên').fill('Ngô Hà Vy')
   await dialog.getByLabel('Số Zalo').fill('0900 000 112')
+  await expect(dialog.locator('[name="departmentId"] option', { hasText: 'Chưa rõ' })).toHaveCount(1)
   await dialog.locator('[name="departmentId"]').selectOption({ index: 1 })
   await expect(dialog.getByRole('button', { name: 'Nhắn Zalo' })).toBeDisabled()
   await dialog.getByRole('button', { name: 'Thêm vào Phỏng vấn' }).click()

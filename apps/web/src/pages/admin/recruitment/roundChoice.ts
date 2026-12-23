@@ -1,9 +1,9 @@
 import { createContext } from 'react'
 
 import { schoolYearOf } from '../../../lib/clubYear'
-import type { RecruitmentRound } from '../../recruitment/types'
+import type { AdminRoundRow } from '../../recruitment/types'
 
-type Round = Pick<RecruitmentRound, 'id' | 'status' | 'clubYear' | 'opensAt'>
+type Round = Pick<AdminRoundRow, 'id' | 'status' | 'clubYear' | 'opensAt'>
 
 /** Đợt cũ chưa ghi năm học thì xếp theo ngày mở. */
 const roundYear = ({ clubYear, opensAt }: Round) => clubYear ?? schoolYearOf(opensAt)
@@ -25,4 +25,4 @@ export function chooseRound<T extends Round>(all: readonly T[], { roundId, year 
 }
 
 /** Năm học, đợt đang xem và các đợt cùng năm, để hàng đầu của cả ba tab hiện đúng ô chọn. */
-export const RoundContext = createContext<{ year: number; rounds: readonly RecruitmentRound[]; round?: RecruitmentRound | undefined } | null>(null)
+export const RoundContext = createContext<{ year: number; rounds: readonly AdminRoundRow[]; round?: AdminRoundRow | undefined } | null>(null)

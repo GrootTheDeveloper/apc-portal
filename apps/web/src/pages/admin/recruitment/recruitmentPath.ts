@@ -1,7 +1,7 @@
-import type { ApplicationList, RecruitmentRound } from '../../recruitment/types'
+import type { AdminRoundRow, ApplicationList } from '../../recruitment/types'
 
 /** Dữ liệu chung của ba tab: đợt đang xem và mọi đơn trong phạm vi của người xem. */
-export type RecruitmentTabProps = { round: RecruitmentRound; list: ApplicationList; reload: () => void }
+export type RecruitmentTabProps = { round: AdminRoundRow; list: ApplicationList; reload: () => void }
 
 /** Link tới một tab của trang Tuyển, giữ năm học và đợt đang xem. Không có `tab` là Xét đơn. */
 export function recruitmentPath(current: URLSearchParams, tab?: 'interviews' | 'results') {

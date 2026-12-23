@@ -43,7 +43,7 @@ export function MailboxCard({ onSent }: { onSent: () => void }) {
   const [label, tone] = !configured ? ['Chưa kết nối', 'admin-badge-gold'] : failing ? ['Đang lỗi', 'admin-badge-red'] : ['Đang chạy', 'admin-badge-blue']
   return (
     <div className="grid content-start gap-3">
-      <section className="admin-panel p-4">
+      <section className="admin-panel !rounded-[14px] p-4">
         <div className="flex flex-wrap items-center justify-between gap-2">
           <h2 className="font-display text-[20px] font-bold">Hộp thư gửi đi</h2>
           <span className={`admin-badge ${tone}`}>{label}</span>

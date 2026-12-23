@@ -165,6 +165,9 @@ erDiagram
   shared_assets }o--|o users : "backup"
   site_page_versions }o--|| site_pages : "page"
   site_page_versions }o--|o users : "publishedBy"
+  ledger_entries }o--|o events : "event"
+  ledger_entries |o--|o stored_files : "receipt"
+  ledger_entries }o--|| users : "createdBy"
 ```
 
 ## Chi tiết từng bảng
@@ -387,6 +390,7 @@ erDiagram
     String handoverNote "tùy chọn. Dặn người làm sau"
     String albumUrl "tùy chọn. Link ảnh buổi"
     String dossierUrl "tùy chọn. Link hồ sơ"
+    Int budget "tùy chọn. Dự trù chi, nguyên đồng"
     DateTime qualifierStartAt "tùy chọn"
     DateTime qualifierEndAt "tùy chọn"
     Int teamSize "tùy chọn. null = thi cá nhân"
@@ -1076,6 +1080,19 @@ erDiagram
     String publishedById FK "tùy chọn"
     DateTime publishedAt
   }
+  ledger_entries {
+    String id PK
+    LedgerKind kind "INCOME / EXPENSE"
+    Int amount "Nguyên đồng, luôn lớn hơn 0"
+    String title
+    DateTime occurredOn "0 giờ Việt Nam của ngày thu, chi"
+    String eventId FK "tùy chọn"
+    String receiptId UK, FK "tùy chọn"
+    String createdById FK
+    DateTime archivedAt "tùy chọn. Đã bỏ khỏi sổ, không tính vào tổng"
+    DateTime createdAt
+    DateTime updatedAt
+  }
 
   users }o--|o users : "mentor"
   users }o--|o users : "lockedBy"
@@ -1232,6 +1249,9 @@ erDiagram
   shared_assets }o--|o users : "backup"
   site_page_versions }o--|| site_pages : "page"
   site_page_versions }o--|o users : "publishedBy"
+  ledger_entries }o--|o events : "event"
+  ledger_entries |o--|o stored_files : "receipt"
+  ledger_entries }o--|| users : "createdBy"
 ```
 
 ## Giá trị trạng thái (enum)
@@ -1303,3 +1323,4 @@ erDiagram
 | `ReviewLevel` | `HIGH`, `STEADY`, `LOW` |
 | `HandoverStatus` | `DRAFT`, `SCHEDULED`, `DONE` |
 | `HandoverItemKind` | `ROLE`, `TASK`, `ASSET` |
+| `LedgerKind` | `INCOME`, `EXPENSE` |

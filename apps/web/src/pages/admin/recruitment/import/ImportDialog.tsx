@@ -191,7 +191,7 @@ const COLUMN_TONES: Partial<Record<ImportColumn, string>> = {
 function Columns({ table, disabled, onChange }: { table: Table; disabled: boolean; onChange: (columns: ImportColumn[]) => void }) {
   return (
     <>
-      <div aria-hidden className="mt-3 flex justify-between pb-1.5 text-[14.5px] font-extrabold text-muted">
+      <div aria-hidden className="mt-3 flex justify-between pb-1.5 text-[14.5px] font-extrabold uppercase text-muted">
         <span>Cột trong tệp</span>
         <span className="w-[190px] sm:w-[250px]">Ghép vào ô</span>
       </div>

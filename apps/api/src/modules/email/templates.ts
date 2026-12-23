@@ -88,6 +88,20 @@ function registrationValues(fullName: string, event: EventInfo) {
   }
 }
 
+/** Thư báo đã hủy giữ chỗ; buổi còn mở thì nút dẫn tới `url` để giữ lại. */
+function seatCancelled(fullName: string, event: { title: string; status: string; startAt: Date }, where: string, url: string) {
+  const open = event.status === 'PUBLISHED'
+  return emailLayout({
+    subject: `[APC] Bạn đã hủy giữ chỗ: ${event.title}`,
+    paragraphs: [
+      [`Thân chào bạn ${callName(fullName)},\nBạn đã hủy giữ chỗ ở buổi `, { bold: event.title }, ` (diễn ra lúc ${formatVnDateTime(event.startAt)}).`],
+      open ? `Nếu bạn muốn tham gia lại, bạn có thể giữ chỗ lần nữa ${where} trước khi hết hạn.` : 'Bạn theo dõi thông báo của CLB để biết tin mới nhé.',
+    ],
+    actions: [open ? { label: 'Giữ chỗ lại', url, kind: 'outline' } : { label: 'Xem buổi khác', url: EVENTS_URL, kind: 'outline' }],
+    image: 'song_vay',
+  })
+}
+
 /** "Nguyễn Minh Anh" và "Trần An Khang" → "Minh Anh và An Khang". */
 const joinNames = (names: string[]) => {
   const short = names.map(shortName)
@@ -295,24 +309,7 @@ export const EMAIL_TEMPLATES = {
   EVENT_REGISTRATION_CANCELLED: async (refId) => {
     const data = await guestRegistrationEmailData(refId)
     if (!data) return null
-    const { event } = data
-    const name = withoutLinks(data.guestFullName)
-    const title = event.title
-    const time = formatVnDateTime(event.startAt)
-    const subject = `[APC] Bạn đã hủy giữ chỗ: ${title}`
-    const text = [
-      `Thân chào bạn ${name},`,
-      `Bạn đã hủy giữ chỗ ở buổi "${title}" (diễn ra lúc ${time}).`,
-      event.status === 'PUBLISHED' ? `Nếu bạn muốn tham gia lại, bạn có thể giữ chỗ lần nữa trên trang Sự kiện trước khi hết hạn.` : 'Bạn theo dõi thông báo của CLB để biết tin mới nhé.',
-    ].join('\n')
-    const html = [
-      `<p>Thân chào bạn ${escapeHtml(name)},</p>`,
-      `<p>Bạn đã hủy giữ chỗ ở buổi <strong>${escapeHtml(title)}</strong> (diễn ra lúc ${escapeHtml(time)}).</p>`,
-      event.status === 'PUBLISHED'
-        ? '<p>Nếu bạn muốn tham gia lại, bạn có thể giữ chỗ lần nữa trên trang Sự kiện trước khi hết hạn.</p>'
-        : '<p>Bạn theo dõi thông báo của CLB để biết tin mới nhé.</p>',
-    ].join('\n')
-    return { subject, text, html }
+    return seatCancelled(data.guestFullName, data.event, 'trên trang Sự kiện', EVENTS_URL)
   },
 
   /** Xác nhận đăng ký sự kiện của thành viên; không kèm mã đăng ký vì thành viên quản lý ngay trong Portal. */
@@ -329,26 +326,7 @@ export const EMAIL_TEMPLATES = {
   EVENT_REGISTRATION_CANCELLED_MEMBER: async (refId) => {
     const data = await memberRegistrationEmailData(refId)
     if (!data) return null
-    const { fullName, event } = data
-    const title = event.title
-    const time = formatVnDateTime(event.startAt)
-    const portalUrl = `${PORTAL_EVENT_URL_BASE}/${event.id}`
-    const subject = `[APC] Bạn đã hủy giữ chỗ: ${title}`
-    const text = [
-      `Thân chào bạn ${fullName},`,
-      `Bạn đã hủy giữ chỗ ở buổi "${title}" (diễn ra lúc ${time}).`,
-      event.status === 'PUBLISHED'
-        ? `Nếu bạn muốn tham gia lại, bạn có thể giữ chỗ lần nữa trong Portal trước khi hết hạn: ${portalUrl}`
-        : 'Bạn theo dõi thông báo của CLB để biết tin mới nhé.',
-    ].join('\n')
-    const html = [
-      `<p>Thân chào bạn ${escapeHtml(fullName)},</p>`,
-      `<p>Bạn đã hủy giữ chỗ ở buổi <strong>${escapeHtml(title)}</strong> (diễn ra lúc ${escapeHtml(time)}).</p>`,
-      event.status === 'PUBLISHED'
-        ? `<p>Nếu bạn muốn tham gia lại, bạn có thể <a href="${escapeHtml(portalUrl)}">giữ chỗ lần nữa trong Portal</a> trước khi hết hạn.</p>`
-        : '<p>Bạn theo dõi thông báo của CLB để biết tin mới nhé.</p>',
-    ].join('\n')
-    return { subject, text, html }
+    return seatCancelled(data.fullName, data.event, 'trong Portal', `${PORTAL_EVENT_URL_BASE}/${data.event.id}`)
   },
 
   /**
@@ -419,35 +397,22 @@ export const EMAIL_TEMPLATES = {
     const when = vnMoment(event.startAt)
     // Không in link họp: buổi có thể vẫn diễn ra trong nội bộ.
     const place = event.location?.trim() || (event.onlineUrl ? 'Trực tuyến' : 'tụi mình sẽ báo bạn sau')
-    const reason = event.cancelReason ?? ''
     // Buổi chỉ rút khỏi web khách thì không có lý do hủy: khi đó gửi câu chung bên dưới.
     const custom = await tryCompose(
       'EVENT_CANCELLED',
-      { 'Tên buổi': event.title, 'Thời gian': when, 'Địa điểm': place, 'Lý do': reason },
+      { 'Tên buổi': event.title, 'Thời gian': when, 'Địa điểm': place, 'Lý do': event.cancelReason },
       { button: { url: EVENTS_URL, kind: 'outline' } },
     )
     if (custom) return custom
-    const body = [
-      `Tụi mình đành hủy buổi "${event.title}", rất xin lỗi bạn.`,
-      `Thời gian dự kiến: ${when}.`,
-      reason ? `Lý do: ${reason}` : null,
-      `Bạn không cần làm gì thêm với chỗ đã giữ, tụi mình vẫn lưu lại thông tin giữ chỗ của bạn.`,
-    ]
-      .filter((line) => line !== null)
-      .join('\n')
-    const html = [
-      `<p>Tụi mình đành hủy buổi <strong>${escapeHtml(event.title)}</strong>, rất xin lỗi bạn.</p>`,
-      `<p>Thời gian dự kiến: ${escapeHtml(when)}. Địa điểm: ${escapeHtml(place)}.</p>`,
-      reason ? `<p>Lý do: ${escapeHtml(reason)}</p>` : null,
-      `<p>Bạn không cần làm gì thêm với chỗ đã giữ, tụi mình vẫn lưu lại thông tin giữ chỗ của bạn.</p>`,
-    ]
-      .filter((line) => line !== null)
-      .join('')
-    return {
+    return emailLayout({
       subject: `[APC] Thông báo hủy ${event.title}`,
-      text: body,
-      html,
-    }
+      paragraphs: [
+        ['Chào bạn,\nTụi mình đành hủy buổi ', { bold: event.title }, ` dự kiến lúc ${when}, rất xin lỗi bạn.`],
+        'Bạn không cần làm gì thêm với chỗ đã giữ nhé.',
+      ],
+      actions: [{ label: 'Xem buổi khác', url: EVENTS_URL, kind: 'outline' }],
+      image: 'song_vay',
+    })
   },
 
   /** Email xác nhận nộp đơn tuyển thành viên (R3, NTF-01) */

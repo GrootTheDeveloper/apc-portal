@@ -22,6 +22,7 @@ import { type AdminDataRequest, type DataRequestType, doneMessage, requesterName
 import { formatDateTime } from '../../../lib/format'
 import { fieldErrors } from '../../../lib/formErrors'
 import { zaloLink } from '../../../lib/zalo'
+import { phoneText } from '../../portal/members/types'
 
 type Found = Record<'applications' | 'registrations' | 'attendances' | 'deliveries' | 'certificates' | 'contacts' | 'reminders', number> & { isMember: boolean; text: string }
 
@@ -298,6 +299,7 @@ function Detail({ request, path, onChanged }: { request: AdminDataRequest; path:
           </div>
         }
         confirmLabel="Xóa dữ liệu của 1 bạn"
+        confirmIcon="delete"
         reason="none"
         onConfirm={async () => {
           await api(`${path}/${requester ? 'anonymize' : 'erase'}`, { body: { updatedAt } })
@@ -332,7 +334,7 @@ function Detail({ request, path, onChanged }: { request: AdminDataRequest; path:
 function Identity({ request }: { request: AdminDataRequest }) {
   const parts = request.requester
     ? [request.requester.studentId && `MSSV ${request.requester.studentId}`]
-    : [request.subjectPhone && `Zalo ${request.subjectPhone}`, request.subjectEmail, request.subjectStudentId && `MSSV ${request.subjectStudentId}`]
+    : [request.subjectPhone && `Zalo ${phoneText(request.subjectPhone)}`, request.subjectEmail, request.subjectStudentId && `MSSV ${request.subjectStudentId}`]
   const text = parts.filter(Boolean).join(', ')
   return text ? <p className="text-muted [overflow-wrap:anywhere]">{text}</p> : null
 }

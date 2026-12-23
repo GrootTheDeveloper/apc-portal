@@ -57,14 +57,14 @@ function MiniJudge() {
           <span className="text-apc-blue">UMTOJ</span> · Bài {index + 1}/{PROBLEMS.length}: {problem.name}
         </p>
         <button
-          className="min-h-11 rounded-full px-3 text-[16px] font-extrabold text-apc-red underline decoration-2 underline-offset-4 hover:text-apc-red-deep"
+          className="-mx-3 min-h-11 rounded-full px-3 text-[16px] font-extrabold text-apc-red underline decoration-2 underline-offset-4 hover:text-apc-red-deep"
           onClick={next}
           type="button"
         >
           Bài khác →
         </button>
       </div>
-      <pre className="mt-4 overflow-x-auto rounded-2xl bg-ink p-5 font-code text-[16px] leading-[1.7] text-paper">
+      <pre className="mt-4 overflow-x-auto rounded-2xl bg-ink p-4 font-code text-[14px] leading-[1.7] text-paper md:p-5 md:text-[16px]">
         <code className="font-code">
           {problem.code.map((line, n) => (
             <span key={line} className="block whitespace-pre">

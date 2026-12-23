@@ -26,6 +26,8 @@ import { type AdminAlumnus, type AdminFace, type AdminFaces, askText, FACES_API,
 const PAGE = '/admin/website/faces'
 /** mỗi nhóm hiện mấy người trước khi bấm xem thêm */
 const FIRST_SHOWN = 3
+/** trang khách bắt đầu hàng cựu thành viên từ linh vật thứ năm */
+const ALUMNI_SEED = 5
 
 const STATUSES: { value: FaceStatus; param: string; label: string }[] = [
   { value: 'SHOWN', param: 'shown', label: 'Đang hiện' },
@@ -187,7 +189,7 @@ export function AdminFacesPage() {
       )}
 
       {dialog?.kind === 'label' && <LabelDialog face={dialog.face} onClose={() => setDialog(null)} onSaved={faces.reload} />}
-      {dialog?.kind === 'alumnus' && data && <AlumnusDialog person={dialog.person} members={data.members} onClose={() => setDialog(null)} onSaved={faces.reload} />}
+      {dialog?.kind === 'alumnus' && data && <AlumnusDialog person={dialog.person} seed={ALUMNI_SEED + data.alumni.indexOf(dialog.person)} members={data.members} onClose={() => setDialog(null)} onSaved={faces.reload} />}
       {dialog?.kind === 'add' && data && <AddAlumniDialog candidates={data.candidates} onClose={() => setDialog(null)} onSaved={faces.reload} />}
       {dialog?.kind === 'copy' && (
         <AdminModal narrow title="Bạn chép tin này giúp tụi mình nhé" onClose={() => setDialog(null)}>
@@ -282,6 +284,7 @@ function MemberGroups({ data, open, onEditLabel, onInvite, ...list }: MemberGrou
             card={departmentLook(group.code, index).card}
             // Ban Chủ nhiệm luôn đứng theo chức danh.
             fixed={group.id === 'board'}
+            seed={Math.max(0, index - 1) * 3}
             members={members}
             open={open || expanded.includes(group.id)}
             onOpen={() => setExpanded((current) => [...current, group.id])}
@@ -294,9 +297,9 @@ function MemberGroups({ data, open, onEditLabel, onInvite, ...list }: MemberGrou
   )
 }
 
-type MemberGroupProps = ListProps & { name: string; card: string; fixed: boolean; members: AdminFace[]; open: boolean; onOpen: () => void; onEditLabel: (face: AdminFace) => void; onInvite: (userId: string, byZalo: boolean) => void }
+type MemberGroupProps = ListProps & { name: string; card: string; fixed: boolean; /** linh vật của người đầu nhóm, trùng với trang khách */ seed: number; members: AdminFace[]; open: boolean; onOpen: () => void; onEditLabel: (face: AdminFace) => void; onInvite: (userId: string, byZalo: boolean) => void }
 
-function MemberGroup({ name, card, fixed, members, open, onOpen, onEditLabel, onInvite, ...list }: MemberGroupProps) {
+function MemberGroup({ name, card, fixed, seed, members, open, onOpen, onEditLabel, onInvite, ...list }: MemberGroupProps) {
   const { ranked, move, announce } = useMemberOrder(members, list)
   const matched = ranked.filter(list.matches)
   const shown = open ? matched : matched.slice(0, FIRST_SHOWN)
@@ -311,8 +314,8 @@ function MemberGroup({ name, card, fixed, members, open, onOpen, onEditLabel, on
         {shown.map((face, index) => (
           <li key={face.id} className="flex items-center gap-3 border-b border-[var(--line)] py-2.5 max-sm:gap-2.5">
             {!fixed && <MoveButtons id={face.id} name={face.fullName} first={index === 0} last={index === matched.length - 1} onMove={(step) => void move(ranked.map((item) => item.id), ids, face.id, step, face.fullName)} />}
-            <span className={`h-12 w-12 shrink-0 overflow-hidden rounded-xl ${card} ${fixed ? 'sm:ml-1.5' : ''}`}>
-              <FacePhoto src={face.avatarUrl} sizes="48px" seed={face.fullName} />
+            <span className={`h-12 w-12 shrink-0 overflow-hidden rounded-xl ${card} ${fixed ? 'sm:ml-14' : ''}`}>
+              <FacePhoto src={face.avatarUrl} sizes="48px" seed={seed + members.indexOf(face)} />
             </span>
             <div className="min-w-0 flex-1 leading-snug">
               <Link to={`/admin/members/${face.id}`} className="tap font-extrabold [overflow-wrap:anywhere] hover:underline">
@@ -323,7 +326,7 @@ function MemberGroup({ name, card, fixed, members, open, onOpen, onEditLabel, on
                 <RoleBox face={face} name={name} compact onEdit={() => onEditLabel(face)} />
               </span>
             </div>
-            <span className="w-[min(250px,28%)] shrink-0 max-sm:hidden">
+            <span className="w-[min(250px,32%)] shrink-0 max-sm:hidden">
               <RoleBox face={face} name={name} onEdit={() => onEditLabel(face)} />
             </span>
             <span className="flex shrink-0 justify-end sm:w-[132px]">
@@ -423,7 +426,7 @@ function AlumniList({ alumni, onOpen, ...list }: ListProps & { alumni: AdminAlum
           <li key={person.id} className="flex items-center gap-3 border-b border-[var(--line)] py-2.5 max-sm:gap-2.5">
             <MoveButtons id={person.id} name={person.fullName} first={index === 0} last={index === shown.length - 1} onMove={(step) => void move(ranked.map((item) => item.id), ids, person.id, step, person.fullName)} />
             <span className="h-14 w-14 shrink-0 overflow-hidden rounded-xl bg-soft">
-              <FacePhoto src={person.avatarUrl} sizes="56px" seed={person.fullName} />
+              <FacePhoto src={person.avatarUrl} sizes="56px" seed={ALUMNI_SEED + alumni.indexOf(person)} />
             </span>
             <div className="min-w-0 flex-1 leading-snug">
               <button type="button" aria-label={`Sửa thẻ ${person.fullName}`} onClick={() => onOpen(person)} className="tap text-left font-extrabold [overflow-wrap:anywhere] hover:underline">
@@ -489,9 +492,9 @@ function GuestPreview({ data }: { data: AdminFaces }) {
                 {data.members
                   .filter((face) => face.group === department.id && face.status !== 'DECLINED')
                   .slice(0, 3)
-                  .map((face) => (
+                  .map((face, position) => (
                     <span key={face.id} className={`h-[62px] overflow-hidden rounded-md ${look.card}`}>
-                      <FacePhoto src={face.avatarUrl} sizes="50px" seed={face.fullName} />
+                      <FacePhoto src={face.avatarUrl} sizes="50px" seed={index * 3 + position} />
                     </span>
                   ))}
               </div>

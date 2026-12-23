@@ -86,6 +86,7 @@ export const AUDIT_ACTIONS = {
   EVENT_RESCHEDULE: 'event.reschedule',
   EVENT_POSTPONE: 'event.postpone',
   EVENT_RESTORE: 'event.restore', // Lấy lại buổi đã hủy trong 30 ngày
+  EVENT_BUDGET: 'event.budget', // Dự trù chi, mốc để so khi quyết toán
   EVENT_PAPER: 'event.paper', // Giấy tờ với trường: nộp, được duyệt, bị trả lại
   EVENT_EXPORT: 'event.export',
   EVENT_CHECKIN: 'event.checkin',
@@ -139,6 +140,12 @@ export const AUDIT_ACTIONS = {
   SHARED_ASSET_CREATE: 'shared_asset.create',
   SHARED_ASSET_UPDATE: 'shared_asset.update',
   SHARED_ASSET_ARCHIVE: 'shared_asset.archive',
+  // Sổ thu chi
+  LEDGER_CREATE: 'ledger.create',
+  LEDGER_UPDATE: 'ledger.update',
+  LEDGER_ARCHIVE: 'ledger.archive',
+  LEDGER_RESTORE: 'ledger.restore',
+  LEDGER_EXPORT: 'ledger.export',
   // Tài liệu
   DOCUMENT_UPLOAD: 'document.upload',
   DOCUMENT_REPLACE: 'document.replace',

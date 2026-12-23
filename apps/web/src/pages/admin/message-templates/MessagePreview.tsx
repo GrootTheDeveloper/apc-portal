@@ -24,6 +24,8 @@ export function MessagePreview({ item, subject, body, dirty }: { item: MessageIt
   const emailAllowed = item.channel === 'EMAIL'
   const channel = emailAllowed ? picked : 'ZALO'
   const text = fillTemplate(body, item.samples).text
+  // Trong thư, mã đơn đứng trên lời ký.
+  const [main, sign] = text.split(/\n{2,}(?=Thân mến(?:\n?.)*$)/)
   const connected = useApi<MailboxStatus>('/admin/email/status').data?.configured !== false
 
   async function sendTest() {
@@ -60,8 +62,9 @@ export function MessagePreview({ item, subject, body, dirty }: { item: MessageIt
           </header>
           <div>
             {item.image && <img src={`/assets/mascot/${item.image}.webp`} alt="" width={96} height={110} className="mx-auto h-[110px] w-auto" />}
-            <p className="whitespace-pre-line">{text}</p>
+            <p className="whitespace-pre-line">{main}</p>
             {item.note?.split('\n').map((line, index) => <p key={line} className={index === 0 ? 'font-extrabold' : undefined}>{line}</p>)}
+            {sign && <p className="whitespace-pre-line">{sign}</p>}
             {item.button && <span className="message-button">{item.button}</span>}
           </div>
         </div>

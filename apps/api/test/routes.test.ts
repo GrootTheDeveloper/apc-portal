@@ -327,6 +327,13 @@ const ACCESS: Record<Level, string> = {
     POST /admin/email/test
     GET /admin/system/status`,
   board: `
+    GET /admin/ledger
+    GET /admin/ledger/options
+    POST /admin/ledger
+    PATCH /admin/ledger/:id
+    GET /admin/ledger/:id/receipt
+    POST /admin/ledger/events/:eventId/export
+    POST /admin/ledger/export
     GET /admin/shared-assets
     POST /admin/shared-assets
     PATCH /admin/shared-assets/:id

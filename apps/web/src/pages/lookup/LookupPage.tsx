@@ -11,6 +11,7 @@ import { useSiteContext } from '../../layouts/siteData'
 import { api, ApiError } from '../../lib/api'
 import { ApplicationStatusView } from './ApplicationStatusView'
 import { TicketView } from './TicketView'
+import { flatButtons } from './states'
 import type { Credentials, LookupResult } from './types'
 
 type Problem = { title: string; text: string }
@@ -34,7 +35,7 @@ function handedOver(state: unknown): Credentials | null {
 export function LookupPage() {
   const { key, state } = useLocation()
   return (
-    <main className="no-banner mx-auto min-h-[72vh] w-full max-w-[492px] px-4 pb-16 pt-2 sm:pb-20 sm:pt-6">
+    <main className="no-banner mx-auto min-h-[72vh] w-full max-w-[492px] px-4 pb-16 sm:pb-20 sm:pt-6">
       <Seo title="Xem lại đơn, vé" path="/lookup" robots="noindex, nofollow" />
       {/* Bấm lại link trên menu khi đang xem kết quả thì về màn gõ mã. */}
       <Lookup key={key} initial={handedOver(state)} />
@@ -84,7 +85,7 @@ function Lookup({ initial }: { initial: Credentials | null }) {
   if (result) {
     const shared = { credentials, fanpage, onReload: () => void find(credentials) }
     return (
-      <div ref={screen} tabIndex={-1} className="outline-none">
+      <div ref={screen} tabIndex={-1} className={`outline-none ${flatButtons}`}>
         {result.kind === 'APPLICATION' ? (
           <ApplicationStatusView app={result} onChange={(app) => setResult({ kind: 'APPLICATION', ...app })} {...shared} />
         ) : (
@@ -96,7 +97,7 @@ function Lookup({ initial }: { initial: Credentials | null }) {
 
   return (
     <>
-      <img src={`/assets/mascot/${problem ? 'song_quen' : 'song_tim'}.webp`} alt="" width={288} height={320} className="mx-auto mb-3.5 h-[150px] w-auto" />
+      <img src={`/assets/mascot/${problem ? 'song_quen' : 'song_tim'}.webp`} alt="" width={288} height={320} className={`mx-auto mb-3.5 w-auto ${problem ? 'h-[130px]' : 'h-[150px]'}`} />
       <h1 className="font-display text-[32px] font-extrabold leading-[1.05]">Xem lại đơn, vé</h1>
       <p className="mb-4 mt-1.5">Bạn nhập mã và email đã dùng khi nộp đơn, giữ chỗ hoặc đăng ký thi.</p>
       {problem && (

@@ -67,7 +67,7 @@ export function DepartmentPage() {
           (data.department ? (
             <>
               <Intro department={data.department} count={data.members.length} meeting={data.nextMeeting} />
-              <div className="mt-6 grid items-start gap-x-[30px] gap-y-6 max-sm:mt-3.5 lg:grid-cols-[minmax(0,1fr)_360px]">
+              <div className="mt-6 grid items-start gap-x-[30px] gap-y-6 max-sm:mt-3.5 max-sm:gap-y-5 lg:grid-cols-[minmax(0,1fr)_360px]">
                 {/* Đổi ban thì mở lại từ trang đầu của danh sách bài. */}
                 <Posts key={data.department.id} department={data.department} canWrite={data.canManage} />
                 <Members members={data.members} />
@@ -224,7 +224,7 @@ function Posts({ department, canWrite }: { department: Department; canWrite: boo
             <PostRow key={post.id} post={post} onOpen={setOpen} />
           ))}
         </ul>
-        <div className="mt-4">
+        <div className="mt-4 empty:hidden">
           <Pagination currentPage={page} totalPages={Math.ceil((posts.data?.total ?? 0) / PAGE_SIZE)} onPageChange={setPage} />
         </div>
       </AsyncState>
@@ -299,7 +299,7 @@ function PostRow({ post, onOpen }: { post: FeedPost; onOpen: (post: FeedPost) =>
         <h3 className="font-normal">
           <b className="font-extrabold">{post.author.name}</b>{' '}
           <time dateTime={post.createdAt} title={formatDateTime(post.createdAt)} className="text-[14.5px] text-muted max-sm:sr-only">
-            {timeAgo(post.createdAt)}
+            {midSentence(timeAgo(post.createdAt))}
           </time>
           {post.pinned && <span className={`ml-1.5 align-bottom ${TAG} bg-apc-gold-pale text-[#6B4700]`}>Ghim</span>}
           {post.hidden && <span className={`ml-1.5 align-bottom ${TAG} bg-soft text-muted`}>Đã ẩn</span>}

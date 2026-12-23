@@ -53,6 +53,12 @@ describe('các ô của trang Hệ thống', () => {
     expect(jobRows(stale, now).map((job) => job.state)).toEqual(['bad', 'bad'])
   })
 
+  it('tác vụ nền nào cũng có tên cho người đọc', () => {
+    const names = ['email', 'round-close', 'event-end', 'role-expiry', 'member-status', 'export-cleanup', 'retention', 'retention-dry-run', 'file-scan']
+    const rows = jobRows({ ...fine, jobs: names.map((name) => ({ ...fine.jobs[0]!, name })) }, now)
+    expect(rows.filter((job) => job.label === job.name)).toEqual([])
+  })
+
   it('ngày thử lần tới không tràn sang tháng sau nữa', () => {
     expect(nextMonth('2026-01-31')).toBe('2026-02-28')
     expect(nextMonth('2026-12-02')).toBe('2027-01-02')

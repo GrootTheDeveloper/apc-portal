@@ -112,7 +112,7 @@ export function AdminEmailDeliveriesListPage() {
         </div>
       ) : (
         <div className={hasAnyRole(user, ['BOARD', 'TECH_ADMIN']) ? 'delivery-layout' : undefined}>
-          <section className="admin-panel min-w-0 self-start">
+          <section className="admin-panel min-w-0 self-start !rounded-[14px]">
             <div className="delivery-filters">
               <div role="group" aria-label="Tình trạng" className="flex flex-wrap gap-2">
                 {GROUPS.map((item) => (
@@ -122,7 +122,7 @@ export function AdminEmailDeliveriesListPage() {
                   </button>
                 ))}
               </div>
-              <FilterSelect label="Loại thư" value={type} onChange={(value) => update('type', value)}>
+              <FilterSelect label="Loại thư" icon="filter_list" value={type} onChange={(value) => update('type', value)}>
                 <option value="">Mọi loại thư</option>
                 {Object.entries(TYPE_LABEL).map(([value, label]) => (
                   <option key={value} value={value}>{label}</option>

@@ -37,6 +37,8 @@ export type Prep = {
   endAt: string
   hasPartner: boolean
   clubRole: ClubRole
+  /** dự trù chi, nguyên đồng */
+  budget: number | null
   editable: boolean
   tasks: PrepTask[]
   organizers: Organizer[]

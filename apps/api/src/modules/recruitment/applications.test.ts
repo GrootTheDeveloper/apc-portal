@@ -1,6 +1,7 @@
 import { randomUUID } from 'node:crypto'
 import { afterAll, beforeAll, describe, expect, it } from 'vitest'
 
+import { specialDepartment } from '../../../test/people.js'
 import { passTwoFactor } from '../../../test/twoFactor.js'
 import { buildApp } from '../../app.js'
 import { loadConfig } from '../../config.js'
@@ -20,7 +21,7 @@ let roundId: string
 let deptA: string
 let deptB: string
 /** ban Nhân sự có sẵn trong database thì dùng lại, không xóa */
-let people: { id: string; created: boolean }
+let peopleDept = ''
 const users: Record<'board' | 'managerA' | 'peopleHead' | 'member', { id: string; token: string }> = {} as never
 
 const call = (who: keyof typeof users | null, method: 'GET' | 'POST' | 'PATCH', url: string, payload?: object) =>
@@ -59,12 +60,9 @@ beforeAll(async () => {
   const startsAt = new Date(Date.now() - 24 * HOUR)
   deptA = (await db.department.create({ data: { name: `Ban A ${tag}`, code: `xa-${tag}` } })).id
   deptB = (await db.department.create({ data: { name: `Ban B ${tag}`, code: `xb-${tag}` } })).id
-  const existing = await db.department.findUnique({ where: { code: 'nhan-su' } })
-  // Tệp test khác chạy song song có thể vừa tạo đúng ban này.
-  const created = existing ? null : await db.department.create({ data: { name: `Nhân sự ${tag}`, code: 'nhan-su' } }).catch(() => null)
-  people = { id: (created ?? (await db.department.findUniqueOrThrow({ where: { code: 'nhan-su' } }))).id, created: !!created }
+  peopleDept = await specialDepartment('nhan-su', 'Nhân sự')
 
-  const grants = { board: { role: 'BOARD' }, managerA: { role: 'DEPARTMENT_MANAGER', departmentId: deptA }, peopleHead: { role: 'DEPARTMENT_MANAGER', departmentId: people.id }, member: null } as const
+  const grants = { board: { role: 'BOARD' }, managerA: { role: 'DEPARTMENT_MANAGER', departmentId: deptA }, peopleHead: { role: 'DEPARTMENT_MANAGER', departmentId: peopleDept }, member: null } as const
   for (const [name, grant] of Object.entries(grants)) {
     const user = await db.user.create({
       data: {
@@ -108,7 +106,7 @@ afterAll(async () => {
   await db.session.deleteMany({ where: { userId: { in: userIds } } })
   await db.userRole.deleteMany({ where: { userId: { in: userIds } } })
   await db.user.deleteMany({ where: { id: { in: userIds } } })
-  await db.department.deleteMany({ where: { id: { in: [deptA, deptB, ...(people.created ? [people.id] : [])] } } })
+  await db.department.deleteMany({ where: { id: { in: [deptA, deptB] } } })
   await app.close()
 })
 

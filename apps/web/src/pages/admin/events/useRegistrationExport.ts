@@ -4,7 +4,8 @@ import { useToast } from '../../../hooks/useToast'
 import { api, ApiError } from '../../../lib/api'
 import type { ExportCreated } from './types'
 
-function save({ id, filename }: ExportCreated) {
+/** Tải tệp vừa xuất mà không rời trang, nên form đang gõ dở vẫn còn. */
+export function saveExport({ id, filename }: ExportCreated) {
   const link = document.createElement('a')
   link.href = `/api/portal/exports/${encodeURIComponent(id)}/download`
   link.download = filename
@@ -22,8 +23,8 @@ export function useRegistrationExport(eventId: string) {
     setExporting(true)
     try {
       const file = await api<ExportCreated>(`/admin/events/${eventId}/registrations/export`, { method: 'POST', body: filters })
-      save(file)
-      toast('Danh sách đang được tải về máy', { label: 'Tải lại', onClick: () => save(file) })
+      saveExport(file)
+      toast('Danh sách đang được tải về máy', { label: 'Tải lại', onClick: () => saveExport(file) })
     } catch (caught) {
       toast(caught instanceof ApiError ? caught.message : 'Tụi mình chưa tải được danh sách, bạn thử lại nhé.')
     } finally {

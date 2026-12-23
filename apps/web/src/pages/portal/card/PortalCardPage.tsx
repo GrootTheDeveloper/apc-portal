@@ -113,10 +113,12 @@ export function PortalCardPage() {
                 <Note title="Bạn chọn thông tin hiển thị">
                   Trang chỉ hiển thị khi bạn bật lên. {onWeb ? 'Hiện tại trang đang mở và không hiện MSSV hay số điện thoại của bạn.' : 'Hiện tại trang đang ẩn nên thẻ chưa có mã QR.'}
                 </Note>
-                <div className="mt-4 flex flex-wrap items-center gap-2.5">
-                  {canDownload && downloadButton}
-                  {card.avatarUrl && photoLink}
-                </div>
+                {canDownload && (
+                  <div className="mt-4 flex flex-wrap items-center gap-2.5">
+                    {downloadButton}
+                    {card.avatarUrl && photoLink}
+                  </div>
+                )}
                 {failed}
                 {canDownload && <p className="mt-3.5 text-[15px] text-muted">Khi tải về, bạn sẽ nhận một ảnh gồm {onWeb ? 'cả hai mặt thẻ' : 'mặt ảnh của thẻ'} để đăng lên mạng xã hội.</p>}
               </div>

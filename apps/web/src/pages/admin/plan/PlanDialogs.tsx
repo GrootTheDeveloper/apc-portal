@@ -307,7 +307,7 @@ export function CopyDialog({ year, onClose, onDone }: DialogProps & { year: numb
   }
 
   return (
-    <AdminModal narrow title={`Chép từ ${yearLabel(from)}`} onClose={onClose}>
+    <AdminModal small title={`Chép từ ${yearLabel(from)}`} onClose={onClose}>
       <AsyncState loading={source.loading} error={source.error} empty={items.length === 0} emptyText={`Năm học ${yearLabel(from)} cũng chưa có việc nào`} emptyNote="Bạn đóng hộp này rồi bấm Thêm việc để tự viết mới nhé." onRetry={source.reload}>
         <form {...errors.form} noValidate onSubmit={handleSubmit}>
           <FormMessage errors={errors} onReload={source.reload} />

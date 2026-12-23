@@ -21,6 +21,9 @@ export function EventHeader({ event, open, onSaved, moment: ownMoment }: HeaderP
   const { user } = useAuth()
   const icon = eventIcon(event.eventType)
   const moment = ownMoment ? { text: ownMoment, tone: 'blue' } : momentLabel(event)
+  // Vàng chỉ dành cho buổi còn vướng: bản nháp, chờ duyệt, đang hoãn.
+  const stuck = event.status === 'DRAFT' || event.postponedAt !== null
+  const momentColor = moment.tone === 'red' ? 'text-apc-red-deep' : moment.tone === 'gold' && stuck ? 'text-[#6B4700]' : 'text-apc-blue-deep'
   const editable = event.status === 'DRAFT' || event.status === 'PUBLISHED'
   const upcoming = event.status === 'PUBLISHED' && new Date(event.endAt) > new Date()
   const ownDecision = canDecide(user, event)
@@ -48,10 +51,10 @@ export function EventHeader({ event, open, onSaved, moment: ownMoment }: HeaderP
         }
         title={event.title}
         sub={
-          <>
+          <span className="font-bold">
             {sublineText(event)}
-            {closesAt} <b className={`ml-2 whitespace-nowrap max-sm:ml-0 text-[15px] ${moment.tone === 'red' ? 'text-apc-red-deep' : moment.tone === 'gold' ? 'text-[#6B4700]' : 'text-apc-blue-deep'}`}>{moment.text}</b>
-          </>
+            {closesAt} <b className={`ml-2 whitespace-nowrap max-sm:ml-0 text-[15px] ${momentColor}`}>{moment.text}</b>
+          </span>
         }
         actions={actions}
       >

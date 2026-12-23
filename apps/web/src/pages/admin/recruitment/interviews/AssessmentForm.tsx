@@ -107,7 +107,7 @@ export function AssessmentForm({ app, interview, viewerId, primary = false, onSa
       </fieldset>
       <label className={`${labelClass} !text-ink`}>
         Một dòng nhận xét
-        <textarea name="comment" rows={primary ? 3 : 2} maxLength={1000} className={`${inputClass} resize-y`} value={values.comment} onChange={(event) => setValues({ ...values, comment: event.target.value })} />
+        <textarea name="comment" rows={primary ? 3 : 1} maxLength={1000} className={`${inputClass} resize-y`} value={values.comment} onChange={(event) => setValues({ ...values, comment: event.target.value })} />
         <FieldError messages={errors.fields.comment} />
       </label>
       <div className={primary ? 'grid gap-3' : 'flex items-center gap-3'}>

@@ -137,9 +137,10 @@ function Scale({ question, name, value, onChange, invalid }: PartProps) {
         {SCALE.map((score) => (
           <label
             key={score}
-            className="grid min-h-[54px] cursor-pointer place-items-center rounded-xl bg-soft font-display text-[20px] font-bold hover:bg-apc-blue-pale has-[:checked]:bg-apc-gold has-[:focus-visible]:outline has-[:focus-visible]:outline-[3px] has-[:focus-visible]:outline-offset-2 has-[:focus-visible]:outline-apc-blue"
+            className="relative grid min-h-[54px] cursor-pointer place-items-center rounded-xl bg-soft font-display text-[20px] font-bold hover:bg-apc-blue-pale has-[:checked]:bg-apc-gold has-[:focus-visible]:outline has-[:focus-visible]:outline-[3px] has-[:focus-visible]:outline-offset-2 has-[:focus-visible]:outline-apc-blue"
           >
-            <input type="radio" name={name} checked={Number(value) === score} aria-invalid={invalid} onChange={() => onChange(score)} className="sr-only" />
+            {/* Phủ kín ô: bàn phím tới đâu thì trang cuộn cho thấy trọn ô đó. */}
+            <input type="radio" name={name} checked={Number(value) === score} aria-invalid={invalid} onChange={() => onChange(score)} className="absolute inset-0 h-full w-full cursor-pointer opacity-0" />
             {score}
           </label>
         ))}

@@ -5,7 +5,9 @@ import { db } from '../../db/client.js'
 import type { EventStatus, Prisma } from '../../db/generated/client.js'
 import { conflict, notFound } from '../../lib/errors.js'
 import { buildUniqueSlug, slugify } from '../../lib/ids.js'
+import { formatVnd } from '../../lib/money.js'
 import { formatVnDateTime } from '../../lib/vnTime.js'
+import { AUDIT_ACTIONS, audit, AuditCategory, AuditResult } from '../audit/service.js'
 import { canAccessDepartment, currentUser } from '../auth/rbac.js'
 import { createExport, type ExportsContext } from '../exports/service.js'
 import { isEditableStatus, lockEditableEvent } from './prep.service.js'
@@ -136,14 +138,28 @@ const wrapUpSchema = z.object({
   albumUrl: httpUrl('Link ảnh cần bắt đầu bằng http:// hoặc https://.'),
   dossierUrl: httpUrl('Link hồ sơ cần bắt đầu bằng http:// hoặc https://.'),
   clubRole: z.enum(['HOST', 'CO_HOST', 'SUPPORT']).optional(),
+  /** dự trù chi, nguyên đồng; null là chưa có */
+  budget: z.number().int('Số tiền là số nguyên đồng bạn nhé.').min(0).max(1_000_000_000, 'Dự trù tối đa 1 tỷ đồng, bạn xem lại giúp nhé.').nullish(),
+  /** số dự trù trang đang mở nhìn thấy, bắt buộc khi đổi `budget`: khác số đang lưu tức là người khác vừa sửa */
+  knownBudget: z.number().nullish(),
 })
 
-/** Lời dặn, link ảnh, link hồ sơ, vai trò của CLB: sửa được cả khi buổi đã xong. */
-export async function saveWrapUp(id: string, rawBody: unknown) {
-  const { clubRole, handoverNote, knownNotes, albumUrl, dossierUrl } = wrapUpSchema.parse(rawBody)
+/** Lời dặn, link ảnh, link hồ sơ, vai trò của CLB, dự trù: sửa được cả khi buổi đã xong. */
+export async function saveWrapUp(request: FastifyRequest, id: string, rawBody: unknown) {
+  const { clubRole, budget, knownBudget, handoverNote, knownNotes, albumUrl, dossierUrl } = wrapUpSchema.parse(rawBody)
   return db.$transaction(async (tx) => {
-    const { updatedAt, handoverNote: current } = await lockEditableEvent(tx, id)
+    const { updatedAt, handoverNote: current, budget: oldBudget } = await lockEditableEvent(tx, id)
     if (handoverNote !== undefined && knownNotes && !knownNotes.includes(current ?? '')) throw conflict('Có người vừa sửa lời dặn này. Bạn tải lại trang để đọc trước khi viết tiếp nhé.')
+    // Gửi lại đúng số đã lưu (rớt mạng rồi bấm lần nữa) thì không có gì đổi.
+    if (budget !== undefined && budget !== oldBudget) {
+      if (knownBudget !== oldBudget) throw conflict('Có người vừa sửa dự trù này. Bạn tải lại trang để xem số mới trước khi sửa nhé.')
+      const shown = (value: number | null) => ({ amount: value === null ? null : formatVnd(value) })
+      await audit(
+        request,
+        { action: AUDIT_ACTIONS.EVENT_BUDGET, targetType: 'EVENT', targetId: id, category: AuditCategory.BUSINESS, result: AuditResult.SUCCESS, metadata: { before: shown(oldBudget), after: shown(budget) } },
+        tx,
+      )
+    }
     return tx.event.update({
       where: { id },
       data: {
@@ -151,6 +167,7 @@ export async function saveWrapUp(id: string, rawBody: unknown) {
         ...(albumUrl !== undefined && { albumUrl }),
         ...(dossierUrl !== undefined && { dossierUrl }),
         ...(clubRole && { clubRole }),
+        ...(budget !== undefined && { budget }),
         // Form sửa buổi không có các ô này, nên giữ dấu phiên bản để người đang mở form vẫn lưu được.
         updatedAt,
       },

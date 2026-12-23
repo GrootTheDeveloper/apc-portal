@@ -77,7 +77,7 @@ export function LabelDialog({ face, onClose, onSaved }: DialogProps & { face: Ad
 const today = () => toVnDatetimeInput(new Date()).slice(0, 10)
 
 /** Sửa thẻ một cựu thành viên và ghi lại câu trả lời đồng ý. Có tài khoản thì bạn ấy tự trả lời, tự đổi ảnh. */
-export function AlumnusDialog({ person, members, onClose, onSaved }: DialogProps & { person: AdminAlumnus; members: AdminFaces['members'] }) {
+export function AlumnusDialog({ person, seed, members, onClose, onSaved }: DialogProps & { person: AdminAlumnus; seed: number; members: AdminFaces['members'] }) {
   const { user } = useAuth()
   const [currentJob, setCurrentJob] = useState(person.currentJob ?? '')
   const [link, setLink] = useState(person.link ?? '')
@@ -131,7 +131,7 @@ export function AlumnusDialog({ person, members, onClose, onSaved }: DialogProps
             <div>
               <div className="flex items-center gap-3.5">
                 <span className="h-[72px] w-[72px] shrink-0 overflow-hidden rounded-[14px] bg-soft">
-                  <FacePhoto key={preview} src={preview} sizes="72px" seed={person.fullName} />
+                  <FacePhoto key={preview} src={preview} sizes="72px" seed={seed} />
                 </span>
                 {hasAccount ? (
                   <p className="text-muted">Bạn ấy có tài khoản nên tự đổi ảnh ở mục Hồ sơ.</p>

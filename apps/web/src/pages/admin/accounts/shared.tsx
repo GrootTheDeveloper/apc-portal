@@ -25,32 +25,32 @@ export type AccountActionKey = 'reset-password' | 'unlock' | 'lock' | 'revoke-se
 type ActionAccount = Pick<AccountRow, 'id' | 'fullName' | 'updatedAt' | 'email' | 'avatarUrl' | 'phoneNumber' | 'department'>
 
 // Mỗi việc nói rõ ai bị ảnh hưởng và thế nào (STATE-07). Việc hay gặp thì lý do điền sẵn; khóa và đặt lại 2 bước thì phải tự viết.
-const ACTIONS: Record<AccountActionKey, (name: string) => { title: string; effect: string; confirm: string; done: string; danger?: boolean; defaultReason?: string; reasonLabel?: string; noReason?: boolean }> = {
+const ACTIONS: Record<AccountActionKey, (name: string) => { title: string; effect: string; confirm: string; icon: string; done: string; danger?: boolean; defaultReason?: string; reasonLabel?: string; noReason?: boolean }> = {
   'reset-password': (name) => ({
     title: `Bạn muốn cấp lại mật khẩu cho ${name}?`,
     effect: 'Mật khẩu cũ sẽ không còn dùng được nữa. Bạn sẽ thấy mật khẩu mới đúng một lần để nhắn Zalo cho bạn ấy.',
-    confirm: 'Cấp lại cho 1 bạn',
+    confirm: 'Cấp lại cho 1 bạn', icon: 'key',
     done: '',
     defaultReason: 'Bạn ấy chưa đăng nhập được, nhờ cấp lại mật khẩu',
   }),
   unlock: (name) => ({
     title: `Bạn muốn mở khóa cho ${name}?`,
     effect: 'Bạn ấy đăng nhập lại được ngay bằng mật khẩu đang có. Nếu mật khẩu có thể đã lộ, bạn cấp lại mật khẩu sau khi mở nhé.',
-    confirm: 'Mở khóa cho 1 bạn',
+    confirm: 'Mở khóa cho 1 bạn', icon: 'lock_open',
     done: `Đã mở khóa cho ${name}`,
     defaultReason: 'Đã nói chuyện và xác nhận đúng bạn ấy',
   }),
   lock: (name) => ({
     title: `Bạn muốn khóa tài khoản của ${name}?`,
     effect: 'Bạn ấy bị đăng xuất ngay trên mọi máy và không đăng nhập được cho tới khi được mở khóa. Hồ sơ và lịch sử vẫn được giữ.',
-    confirm: 'Khóa 1 tài khoản',
+    confirm: 'Khóa 1 tài khoản', icon: 'block',
     done: `Đã khóa tài khoản của ${name}`,
     danger: true,
   }),
   'revoke-sessions': (name) => ({
     title: `Bạn muốn đăng xuất trên mọi máy của ${name}?`,
     effect: 'Bạn ấy cần đăng nhập lại ở những máy đang mở. Mật khẩu và tài khoản vẫn như cũ.',
-    confirm: 'Đăng xuất 1 bạn',
+    confirm: 'Đăng xuất 1 bạn', icon: 'logout',
     done: `Đã đăng xuất trên mọi máy của ${name}`,
     noReason: true,
   }),
@@ -58,7 +58,7 @@ const ACTIONS: Record<AccountActionKey, (name: string) => { title: string; effec
     title: `Gửi duyệt đặt lại 2 bước cho ${name}?`,
     effect:
       'Bạn dùng mục này khi bạn ấy mất cả điện thoại lẫn mã dự phòng. Sau khi một bạn giữ quyền kỹ thuật duyệt, mã cũ sẽ được xóa, bạn ấy bị đăng xuất và cài lại 2 bước ở lần đăng nhập sau.',
-    confirm: 'Gửi duyệt',
+    confirm: 'Gửi duyệt', icon: 'send',
     done: 'Đã gửi yêu cầu, đang chờ người thứ hai duyệt',
     reasonLabel: 'Bạn đã xác nhận đúng là bạn ấy bằng cách nào',
   }),
@@ -95,6 +95,7 @@ export function AccountAction({ target, onClose, onChanged }: { target: { key: A
         title={spec?.title ?? ''}
         description={spec?.effect}
         confirmLabel={spec?.confirm ?? ''}
+        {...(spec ? { confirmIcon: spec.icon } : {})}
         danger={spec?.danger ?? false}
         reason={spec?.noReason ? 'none' : 'required'}
         {...(spec?.reasonLabel ? { reasonLabel: spec.reasonLabel } : {})}

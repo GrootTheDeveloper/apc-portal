@@ -96,7 +96,7 @@ function Waiting({ error, onRetry, tabs }: { error: ApiError | undefined; onRetr
   )
 }
 
-const layout = 'mx-auto grid min-h-full max-w-[1500px] items-center gap-[clamp(24px,5vw,66px)] px-[clamp(20px,4.7vw,60px)] py-16 md:grid-cols-[minmax(0,min(480px,64vh))_minmax(0,1fr)]'
+const layout = 'mx-auto grid min-h-full max-w-[1500px] content-center items-start gap-[clamp(24px,5vw,66px)] px-[clamp(20px,4.7vw,60px)] py-16 md:grid-cols-[minmax(0,min(480px,64vh))_minmax(0,1fr)]'
 const bigNumber = 'mr-2 font-display text-[clamp(72px,8.4vw,108px)] font-extrabold leading-none'
 
 const QrCode = ({ svg, alt }: { svg: string; alt: string }) => (
@@ -126,7 +126,7 @@ function CheckInScreen({ eventId, tabs }: { eventId: string; tabs: ReactNode }) 
         <p className="text-[clamp(18px,1.9vw,24px)] font-extrabold text-apc-gold-soft">Quét mã để điểm danh</p>
         <h1 className="mt-1 max-w-[18ch] font-display text-[clamp(34px,4.7vw,62px)] font-extrabold leading-[1.05] [overflow-wrap:anywhere] [text-wrap:balance]">{opened.data.title}</h1>
         {live.open && (
-          <p className="mt-3 text-[clamp(18px,1.8vw,24px)] leading-relaxed">
+          <p className="mt-3 text-[clamp(18px,1.8vw,24px)] leading-relaxed text-apc-blue-pale [&_b]:text-paper">
             Không quét được? Bạn vào <b>{opened.data.address}</b>
             <br />
             rồi nhập <b className="text-[1.45em] tracking-[0.04em]">{`${opened.data.code.slice(0, 3)} ${opened.data.code.slice(3)}`}</b>
@@ -165,7 +165,7 @@ function SurveyScreen({ eventId, tabs }: { eventId: string; tabs: ReactNode }) {
         <QrCode svg={opened.data.qrSvg} alt="Mã QR để mở khảo sát" />
         {tabs}
       </div>
-      <div className="relative z-[1] min-w-0 self-start">
+      <div className="relative z-[1] min-w-0">
         <p className="text-[clamp(18px,1.9vw,24px)] font-extrabold text-apc-gold-soft">Trước khi về</p>
         <h1 className="font-display text-[clamp(38px,5.8vw,75px)] font-extrabold leading-[1.1]">Buổi này thế nào?</h1>
         <p className="mt-3 text-[clamp(18px,2.1vw,27px)] leading-[1.45] text-apc-blue-pale">

@@ -15,7 +15,7 @@ import type { FileStorage } from '../files/storage.js'
 export const EXPORT_TTL_MS = 24 * 60 * 60 * 1000
 export const EXPORT_CLEANUP_BATCH_SIZE = 100
 
-const EXPORT_KINDS = ['recruitment', 'event', 'member', 'data_request', 'year_report'] as const
+const EXPORT_KINDS = ['recruitment', 'event', 'member', 'data_request', 'year_report', 'ledger'] as const
 const exportRequestSchema = z.object({
   kind: z.enum(EXPORT_KINDS),
   filename: z.string().trim().min(1).max(200),
@@ -29,6 +29,7 @@ const EXPORT_AUDIT_ACTIONS = {
   member: AUDIT_ACTIONS.MEMBER_EXPORT,
   data_request: AUDIT_ACTIONS.DATA_REQUEST_EXPORT,
   year_report: AUDIT_ACTIONS.YEAR_EXPORT,
+  ledger: AUDIT_ACTIONS.LEDGER_EXPORT,
 } as const
 
 type ExportKind = (typeof EXPORT_KINDS)[number]
@@ -40,6 +41,7 @@ const EXPORT_ROLES = {
   member: ['BOARD'],
   data_request: ['BOARD'],
   year_report: ['BOARD'],
+  ledger: ['BOARD'],
 } as const satisfies Record<ExportKind, readonly ['DEPARTMENT_MANAGER' | 'BOARD', ...('DEPARTMENT_MANAGER' | 'BOARD')[]]>
 
 function canExport(user: AuthUser, kind: string) {
@@ -79,10 +81,11 @@ function toCsvValue(value: unknown): string {
 
 /**
  * Thêm dấu nháy đơn cho ô CSV có thể bị Excel hiểu là công thức (FLOW-25, SEC-09). Máy đặt vùng Việt Nam tách cột bằng dấu
- * chấm phẩy, nên phần đứng sau `;` cũng có thể thành một ô riêng.
+ * chấm phẩy và khi đó không coi dấu nháy kép ở giữa dòng là dấu bọc, nên phần đứng sau `;` hay sau chỗ xuống dòng cũng có
+ * thể thành một ô riêng.
  */
 export function neutralizeCsvFormula(value: string): string {
-  return value.replace(/(^|;)(?=\s*[=+\-@]|[\t\r])/g, "$1'")
+  return value.replace(/(^|[;\r\n])(?=[\s"]*[=+\-@]|[\t\r])/g, "$1'")
 }
 
 export function createCsv(rows: Record<string, unknown>[]) {

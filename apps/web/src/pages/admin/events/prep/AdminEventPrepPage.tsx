@@ -11,12 +11,13 @@ import { useApi } from '../../../../hooks/useApi'
 import { useAuth } from '../../../../hooks/useAuth'
 import { useToast } from '../../../../hooks/useToast'
 import { api, ApiError } from '../../../../lib/api'
+import { formatVnd } from '../../../../lib/money'
 import { shortName } from '../../plan/plan'
 import { paperDeadline } from '../eventForm'
 import { EventTabHead } from '../EventHeader'
 import type { EventPaperKind } from '../types'
 import { AUTO_NOTES, CLUB_ROLES, type ClubRole, dueText, type Organizer, PAPERS, paperText, phaseSpan, PHASES, type Prep, type PrepTask } from './prep'
-import { LeadDialog, OrganizerDialog, PaperDialog, RemindDialog, TaskDialog, TemplateDialog } from './PrepDialogs'
+import { BudgetDialog, LeadDialog, OrganizerDialog, PaperDialog, RemindDialog, TaskDialog, TemplateDialog } from './PrepDialogs'
 
 type Dialog =
   | { name: 'task'; task?: PrepTask }
@@ -24,6 +25,7 @@ type Dialog =
   | { name: 'remind'; task: PrepTask }
   | { name: 'organizer'; organizer?: Organizer }
   | { name: 'lead' }
+  | { name: 'budget' }
   | { name: 'paper'; kind: EventPaperKind }
 
 /** PAGE-MGT-EVT-07: tab Chuẩn bị của một buổi: ai lo việc gì, giấy tờ với trường tới đâu. */
@@ -147,6 +149,7 @@ function PrepContent({ id, prep, reload }: { id: string; prep: Prep; reload: () 
             onLead={() => setDialog({ name: 'lead' })}
             onRole={(clubRole) => quick('wrap-up', 'PATCH', { clubRole })}
           />
+          <Budget prep={prep} onEdit={() => setDialog({ name: 'budget' })} />
           <Papers id={id} prep={prep} onOpen={(kind) => setDialog({ name: 'paper', kind })} />
           {prep.previous && (
             <section className="rounded-2xl bg-apc-gold px-[17px] pb-[17px] pt-[15px]">
@@ -191,6 +194,7 @@ function PrepContent({ id, prep, reload }: { id: string; prep: Prep; reload: () 
         />
       )}
       {dialog?.name === 'lead' && <LeadDialog id={id} prep={prep} onClose={close} onDone={saved} />}
+      {dialog?.name === 'budget' && <BudgetDialog id={id} prep={prep} onClose={close} onDone={saved} />}
       {dialog?.name === 'paper' && <PaperDialog id={id} kind={dialog.kind} paper={prep.papers.find((paper) => paper.kind === dialog.kind)} onClose={close} onDone={saved} />}
     </>
   )
@@ -239,9 +243,9 @@ function TaskRow({ task, startAt, editable, onToggle, onEdit, onRemind }: TaskRo
           </span>
         )}
       </div>
-      <div className="flex min-h-11 items-center gap-x-3 max-sm:w-full max-sm:flex-wrap max-sm:pl-[50px]">
+      <div className="flex items-center gap-x-3 max-sm:w-full max-sm:flex-wrap max-sm:gap-y-1.5 max-sm:pb-2 max-sm:pl-[50px] sm:min-h-11">
         {task.late && editable && task.assignee && task.assignee.id !== user?.id && (
-          <Button type="button" variant="outline" className="max-sm:order-last max-sm:mb-2" onClick={onRemind}>
+          <Button type="button" variant="outline" className="max-sm:order-last" onClick={onRemind}>
             <Icon name="chat" className="text-[20px]" />
             Nhắc việc
           </Button>
@@ -334,6 +338,24 @@ function Organizers({ prep, onAdd, onEdit, onLead, onRole }: OrganizersProps) {
           </button>
         ))}
       </div>
+    </section>
+  )
+}
+
+/** Ban Chủ nhiệm so số này với chi thực tế trong sổ thu chi. */
+function Budget({ prep, onEdit }: { prep: Prep; onEdit: () => void }) {
+  return (
+    <section className={`${card} flex flex-wrap items-center gap-x-3 gap-y-2 pb-3.5`}>
+      <div className="min-w-0 flex-1">
+        <h2 className="text-[14px] font-extrabold uppercase text-muted">Dự trù chi</h2>
+        <p className={prep.budget === null ? 'text-muted' : 'text-[18px] font-extrabold'}>{prep.budget === null ? 'Chưa ghi số tiền' : formatVnd(prep.budget)}</p>
+      </div>
+      {prep.editable && (
+        <Button type="button" variant="outline" onClick={onEdit}>
+          <Icon name="edit" className="text-[20px]" />
+          {prep.budget === null ? 'Ghi dự trù' : 'Sửa dự trù'}
+        </Button>
+      )}
     </section>
   )
 }

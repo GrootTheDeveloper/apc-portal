@@ -242,7 +242,7 @@ function SwitchRow({ title, checked, disabled, onChange, small = false, children
           {children}
         </p>
       </div>
-      <button type="button" role="switch" aria-checked={checked} aria-labelledby={id} aria-describedby={`${id}-note`} disabled={disabled} onClick={() => onChange(!checked)} className="grid min-w-[66px] shrink-0 justify-items-center gap-[3px] rounded-lg p-1 disabled:cursor-default">
+      <button type="button" role="switch" aria-checked={checked} aria-labelledby={id} aria-describedby={`${id}-note`} disabled={disabled} onClick={() => onChange(!checked)} className="-mr-1 grid min-w-[66px] shrink-0 justify-items-center gap-[3px] rounded-lg p-1 disabled:cursor-default">
         <span aria-hidden className={`block h-[33px] w-[57px] rounded-full p-1 transition-colors ${checked ? 'bg-apc-blue' : 'bg-[#8093AD]'}`}>
           <span className={`block h-[25px] w-[25px] rounded-full bg-paper transition-[translate] ${checked ? 'translate-x-6' : ''}`} />
         </span>

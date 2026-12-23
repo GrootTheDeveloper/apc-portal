@@ -222,7 +222,7 @@ export function AdminPlanPage() {
       {plan && (
         <ListHead
           extra={
-            <div className="flex min-w-0 flex-wrap items-center gap-2">
+            <div className="flex min-w-0 flex-wrap items-center gap-2 max-sm:[&_.select-pale]:!min-w-[250px]">
               <YearSelect
                 value={plan.year}
                 options={yearOptions(plan.years)}
@@ -338,7 +338,7 @@ function Month({ row, programCard, outsideCard, menuFor }: MonthProps) {
   const [year, month] = row.month.split('-')
   const today = vnParts(new Date())
   const now = today.year === Number(year) && today.month === Number(month)
-  const hasWork = row.planned.length + row.extra.length + row.outside.length > 0
+  const hasWork = row.planned.length + row.unplanned.length > 0
   return (
     <li className={`grid gap-x-3 gap-y-2 rounded-2xl sm:grid-cols-[88px_minmax(0,1fr)] ${now ? 'bg-apc-gold p-2.5' : 'px-2.5'}`} aria-current={now ? 'date' : undefined}>
       <h2 className={`leading-tight max-sm:flex max-sm:items-baseline max-sm:gap-1.5 sm:pt-1.5 ${now ? 'text-ink' : 'text-muted'}`}>
@@ -347,15 +347,14 @@ function Month({ row, programCard, outsideCard, menuFor }: MonthProps) {
       </h2>
       <div className="grid min-w-0 content-center gap-2.5">
         {row.planned.length > 0 && <ul className={cardGrid}>{row.planned.map(programCard)}</ul>}
-        {row.extra.length + row.outside.length > 0 && (
+        {row.unplanned.length > 0 && (
           <>
             <p className={`flex items-center gap-2 font-bold ${row.planned.length > 0 ? 'border-t-2 border-dashed border-[#8093ad] pt-2' : ''} ${now ? 'text-ink' : 'text-muted'}`}>
               <Icon name="add_circle" className="text-[20px]" />
               Ngoài kế hoạch: các buổi CLB tổ chức thêm trong tháng
             </p>
             <ul className={cardGrid}>
-              {row.extra.map(programCard)}
-              {row.outside.map(outsideCard)}
+              {row.unplanned.map((item) => ('kind' in item ? programCard(item) : outsideCard(item)))}
             </ul>
           </>
         )}

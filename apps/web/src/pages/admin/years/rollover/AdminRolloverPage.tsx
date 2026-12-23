@@ -67,7 +67,7 @@ function Steps({ data, reload }: { data: Rollover; reload: () => void }) {
   return (
     <>
       <header className="mb-3.5 flex items-center gap-4">
-        <img src="/assets/mascot/nhom_daptay.webp" alt="" className="h-24 w-auto max-sm:h-16" />
+        <img src="/assets/mascot/nhom_bangiao.webp" alt="" className="h-24 w-auto max-sm:h-16" />
         <div className="min-w-0">
           {!data.canOpen && <span className="admin-badge admin-badge-gold">Xem trước: tháng 10/{data.year + 1}</span>}
           <h1 className="font-display text-[30px] font-bold leading-tight max-sm:text-[23px]">Khép năm {yearLabel(data.year)}, mở năm mới</h1>
@@ -163,6 +163,7 @@ function Numbers({ data }: { data: Rollover }) {
       </ul>
       <ul>
         <Row
+          gold
           to={`/admin/plan?year=${year + 1}`}
           icon="event_note"
           title="Kế hoạch năm sau"
@@ -319,7 +320,7 @@ function OpenYear({ data, unfinished, onLater }: { data: Rollover; unfinished: r
           <Button type="button" variant="outline" onClick={onLater}>
             Để sau
           </Button>
-          <Button type="submit" disabled={!data.canOpen} className="max-sm:whitespace-normal">
+          <Button type="submit" disabled={!data.canOpen} className="max-sm:w-full max-sm:whitespace-normal max-sm:!px-2 max-sm:!text-[14.5px]">
             <Icon name="redo" className="text-[20px]" />
             Mở năm {next} và khóa năm cũ
           </Button>

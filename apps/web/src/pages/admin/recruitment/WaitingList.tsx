@@ -8,14 +8,14 @@ import { PersonAvatar } from '../../../components/PersonAvatar'
 import { ZaloButton } from '../../../components/ZaloButton'
 import { useApi } from '../../../hooks/useApi'
 import { api, ApiError } from '../../../lib/api'
-import type { RecruitmentReminder, RecruitmentRound } from '../../recruitment/types'
+import type { AdminRoundRow, RecruitmentReminder } from '../../recruitment/types'
 import { isAccepting } from './inviteText'
 import { REMINDERS_PATH, waitingMessage } from './waitingText'
 
 const FIRST_ROWS = 5
 
 /** Nội dung hộp nhắn các bạn đã ghi tên chờ. Chỉ ghi Đã nhắn khi đợt đang nhận đơn, vì nhắn xong là tên sẽ được xóa. */
-export function WaitingList({ round }: { round?: RecruitmentRound }) {
+export function WaitingList({ round }: { round?: AdminRoundRow }) {
   const { data, loading, error, reload } = useApi<{ items: RecruitmentReminder[] }>(REMINDERS_PATH)
   const [open, setOpen] = useState(false)
   const [own, setOwn] = useState<string | null>(null)

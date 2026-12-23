@@ -173,7 +173,7 @@ function Editor({ profile, onReload }: { profile: ProfileData; onReload: () => v
                 <p className="max-w-[330px] text-[14.5px] text-muted max-sm:max-w-none">
                   <span className="max-sm:hidden">Bạn chọn ảnh nào cũng được, ảnh sẽ tự cắt vuông ở giữa. </span>
                   <span className="sm:hidden">Ảnh sẽ tự cắt vuông ở giữa. </span>
-                  Nếu bạn bỏ ảnh, hồ sơ sẽ hiện chữ {initial}.
+                  {hasPhoto ? 'Nếu bạn bỏ ảnh' : 'Khi bạn chưa có ảnh'}, hồ sơ sẽ hiện chữ {initial}.
                 </p>
               </div>
             </div>
@@ -333,8 +333,11 @@ function Field({ name, label, optional = false, note, errors, className = '', ch
 function Extra({ open, children }: { open: boolean; children: ReactNode }) {
   const [shown, setShown] = useState(false)
   return (
-    <details open={shown || open} onToggle={(event) => setShown(event.currentTarget.open)}>
-      <summary className="min-h-11 w-fit cursor-pointer py-2.5 font-extrabold text-apc-blue">Email liên hệ và lĩnh vực quan tâm</summary>
+    <details className="group" open={shown || open} onToggle={(event) => setShown(event.currentTarget.open)}>
+      <summary className="flex min-h-11 w-fit cursor-pointer list-none items-center gap-1.5 font-extrabold text-apc-blue [&::-webkit-details-marker]:hidden">
+        Email liên hệ và lĩnh vực quan tâm
+        <Icon name="expand_more" className="text-[22px] transition-[rotate] group-open:rotate-180" />
+      </summary>
       <div className="mt-2 grid gap-5">{children}</div>
     </details>
   )
@@ -357,8 +360,11 @@ function Skills({ initial, chosen, draft, invalid, onDraft, onChange, children }
   const popular = useApi<DirectoryFilters>(alumni ? null : '/portal/members/skills').data?.items.map((item) => item.name) ?? []
   const [added, setAdded] = useState<string[]>([])
   const [typing, setTyping] = useState(false)
+  // Đã có "Thiết kế đồ họa" thì thôi gợi ý "Thiết kế".
+  const known = [...initial, ...popular]
+  const common = COMMON_SKILLS.filter((item) => !known.some((entry) => entry.toLowerCase().startsWith(`${item.toLowerCase()} `)))
   const options: string[] = []
-  for (const item of [...initial, ...popular, ...COMMON_SKILLS, ...added, ...chosen]) if (!hasItem(options, item)) options.push(item)
+  for (const item of [...known, ...common, ...added, ...chosen]) if (!hasItem(options, item)) options.push(item)
 
   const toggle = (item: string) => onChange(hasItem(chosen, item) ? chosen.filter((entry) => entry.toLowerCase() !== item.toLowerCase()) : [...chosen, item])
   function add() {
