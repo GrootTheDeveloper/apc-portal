@@ -317,7 +317,7 @@ export function AreaLayout({ title, root, menu }: AreaLayoutProps) {
                 {backLabel}
               </Link>
             ) : (
-              <b className="min-w-0 flex-1 truncate font-display text-[21px] font-bold lg:hidden">{openItem && openItem !== current?.items[0] ? openItem.label : current?.label}</b>
+              <b className="min-w-0 flex-1 truncate font-display text-[21px] font-bold lg:hidden">{openItem ? (openItem === current?.items[0] ? current?.label : openItem.label) : hit?.page.label}</b>
             )}
             {record?.parent ? (
               <nav aria-label={record.page.title ?? record.page.label} className="area-tabs">
