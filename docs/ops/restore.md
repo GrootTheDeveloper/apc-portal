@@ -11,7 +11,7 @@ Thực hiện FLOW-23, OPS-02 đến OPS-05, OPS-10, SEC-14. Mã nằm ở `ops/
 `backup.sh` chạy lần lượt: `pg_dump` → chép tệp từ kho S3 → manifest (thời gian, phiên bản schema, SHA-256 từng tệp) → mã hóa bằng `age` → đẩy lên bucket sao lưu bằng `rclone` → **đọc lại từ bucket, so checksum** → xóa bản hết hạn → ghi `/status/last-success`. Trang Hệ thống của Portal đọc tệp này qua volume `apc-backup-status` (gắn chỉ đọc vào API) để hiện lần sao lưu gần nhất.
 
 - Mỗi bản gồm `apc-<UTC>.tar.age` và `apc-<UTC>.sha256`. File `.sha256` chỉ được ghi sau khi đọc lại khớp, nên có `.sha256` nghĩa là bản đã xác minh.
-- Giữ mọi bản trong 30 ngày; bản muộn nhất của mỗi tháng giữ 12 tháng. Ngày tính theo UTC. Bản dở dang (không có `.sha256`) không được tính vào hai mức này và bị dọn sau 30 ngày.
+- Giữ mọi bản trong 30 ngày; bản muộn nhất của mỗi tháng giữ 3 tháng. Ngày tính theo UTC. Bản dở dang (không có `.sha256`) không được tính vào hai mức này và bị dọn sau 30 ngày.
 - Lỗi ở bất kỳ bước nào: thoát mã khác 0, gửi email cho `ALERT_EMAIL`. Lỗi trước khi bản mới xác minh xong thì **không xóa bản cũ nào**.
 - Quá 5 bản hết hạn cùng lúc thì dừng và cảnh báo, vì thường do đồng hồ máy chủ chạy sai. Đã kiểm tra đồng hồ và danh sách bản mà vẫn đúng (ví dụ sao lưu ngừng nhiều ngày) thì chạy lại với `-e PRUNE_MAX=<số>`.
 - `exports/` (file xuất dữ liệu cá nhân, phải xóa sau 24 giờ theo DATA-09) **không** được sao lưu. Sau khi khôi phục, các file xuất cũ không tải được nữa; người dùng xuất lại.

@@ -18,7 +18,7 @@
 | 1.2 | Bỏ hạng mục Thành tích (PRT-02 và mục 7.7 đổi thành "Dự án và sản phẩm"); cập nhật PUB-05, ORG-04, BR-20, FLOW-18 và bảng thực thể |
 | 1.3 | APC duyệt; cập nhật trạng thái triển khai |
 | 1.4 | Chốt các điểm mâu thuẫn QĐ-1 đến QĐ-9 ([kế hoạch](./plan/README.md) mục 8): làm rõ MEM-02 đến MEM-04, MEM-11, ORG-04, NTF-01, SEC-05; `SiteSetting` lưu ngày kết thúc nhiệm kỳ; thêm mục 13.1 về phạm vi lần phát hành đầu |
-| 1.5 | Trưởng dự án duyệt 22/12/2026: đăng nhập bằng email; Dự bị, chốt và báo kết quả tuyển; điểm danh bằng mã, khảo sát, giấy xác nhận; cuộc thi cỡ nhỏ; cựu thành viên; năm học, kế hoạch năm, đánh giá, bàn giao (mục 7.12); lấy lại trong 30 ngày; tự ẩn danh đơn quá 12 tháng |
+| 1.5 | Trưởng dự án duyệt 22/12/2026: đăng nhập bằng email; Dự bị, chốt và báo kết quả tuyển; điểm danh bằng mã, khảo sát, giấy xác nhận; cuộc thi cỡ nhỏ; cựu thành viên; năm học, kế hoạch năm, đánh giá, bàn giao (mục 7.12); lấy lại trong 30 ngày; tự ẩn danh đơn quá 12 tháng; bản sao lưu cuối tháng giữ 3 tháng thay vì 12 |
 
 > Trạng thái triển khai ngày 27/09/2026: đã có nền tảng local, trang chủ, router và database schema; các chức năng còn lại triển khai theo [docs/plan](./plan/README.md). Mọi yêu cầu VPS/staging/production là release gate, áp dụng khi dựng hạ tầng đã chốt tại [Kiến trúc mục 5](./06-architecture.md).
 
@@ -622,7 +622,7 @@ Hoãn sự kiện không phải một trạng thái: sự kiện vẫn Đã côn
 | OPS-07 | Mỗi lần triển khai có phiên bản image cố định và quy trình rollback về phiên bản liền trước |
 | OPS-08 | Web, worker, database, backup và retention job có giới hạn tài nguyên; tác vụ nền nặng không được làm gián đoạn request nghiệp vụ của Portal |
 | OPS-09 | Hệ thống cảnh báo khi health check lỗi, CPU/RAM/swap/PID/disk hoặc disk I/O vượt ngưỡng, đồng bộ thời gian lỗi, TLS sắp hết hạn, backup lỗi, hàng đợi worker tắc nghẽn hoặc tỷ lệ lỗi HTTP tăng bất thường |
-| OPS-10 | Backup hằng ngày được giữ 30 ngày; một bản cuối tháng được giữ 12 tháng; việc xóa backup hết hạn được tự động hóa và ghi log |
+| OPS-10 | Backup hằng ngày được giữ 30 ngày; một bản cuối tháng được giữ 3 tháng; việc xóa backup hết hạn được tự động hóa và ghi log |
 | OPS-11 | Log ứng dụng có request/correlation ID, mức độ log và redaction; không chứa mật khẩu, token, mã hồ sơ, mã đăng ký hoặc dữ liệu biểu mẫu nhạy cảm |
 
 ### 10.4. Trải nghiệm và tương thích
@@ -665,7 +665,7 @@ Hoãn sự kiện không phải một trạng thái: sự kiện vẫn Đã côn
 | Trạng thái gửi email | Giữ 90 ngày; không lưu nội dung secrets hoặc mã xác thực dạng rõ trong log |
 | Log ứng dụng thông thường | Giữ 30 ngày |
 | Audit và security log | Giữ tối thiểu 12 tháng |
-| Backup | Bản hằng ngày 30 ngày; bản cuối tháng 12 tháng |
+| Backup | Bản hằng ngày 30 ngày; bản cuối tháng 3 tháng, nên dữ liệu đã xóa còn trong bản sao lưu tối đa thêm 3 tháng |
 
 Việc xóa hoặc ẩn danh dữ liệu được áp dụng ngay trên hệ thống đang hoạt động và các file export liên quan. Backup bất biến không bị chỉnh sửa từng bản; yêu cầu xóa được giữ trong sổ theo dõi kỹ thuật, backup hết hạn theo lịch trên, và sau khi restore hệ thống phải áp lại retention cùng các yêu cầu xóa còn hiệu lực trước khi mở lại dịch vụ.
 
