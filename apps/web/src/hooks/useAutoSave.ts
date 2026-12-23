@@ -45,16 +45,22 @@ export function useAutoSave<T>(value: T, save: (value: T) => Promise<unknown>, r
     setError(null)
     try {
       while (unsure.current || latest.current.key !== savedKey.current) {
-        const current = unsure.current ?? latest.current
-        unsure.current = current
-        await current.save(current.value)
+        const again = unsure.current
+        const current = again ?? latest.current
         unsure.current = null
+        try {
+          await current.save(current.value)
+        } catch (caught) {
+          if (caught instanceof ApiError && ['network', 'timeout'].includes(caught.code)) unsure.current = current
+          // Bản cũ bị từ chối thì thôi, còn bản đang hiện trên màn.
+          else if (again) continue
+          throw caught
+        }
         savedKey.current = current.key
         setSaved({ key: current.key, at: new Date() })
       }
     } catch (caught) {
       const failure = caught instanceof ApiError ? caught : new ApiError(0, 'unknown', 'Tụi mình chưa lưu được. Bạn thử lại giúp nhé.')
-      if (!['network', 'timeout'].includes(failure.code)) unsure.current = null
       setError(failure)
       throw failure
     } finally {

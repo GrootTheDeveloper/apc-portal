@@ -157,3 +157,18 @@ test('mạng chập chờn mà máy không báo mất mạng: ngừng gõ rồi 
   await expect(board.getByText(/Đã lưu \d\d:\d\d/)).toBeVisible({ timeout: 20_000 })
   expect((await call<{ summary: string }>(board, 'GET', `/admin/content/posts/${post.id}`)).summary).toBe('Câu cuối cùng')
 })
+
+test('bản rớt mạng gửi lại thì bị từ chối: tự lưu đi tiếp tới chữ đã sửa', async () => {
+  const post = await call(board, 'POST', '/admin/content/posts', { title: `Bài sai ô ${tag}`, category: 'Tin CLB', scope: 'PUBLIC' })
+  let sent = 0
+  await board.route(`**/api/admin/content/posts/${post.id}`, (route) => {
+    if (route.request().method() !== 'PATCH' || ++sent > 2) return route.fallback()
+    return sent === 1 ? route.abort() : route.fulfill({ status: 422, json: { error: 'validation', message: 'Bản này sai.', issues: [] } })
+  })
+  await board.goto(`/admin/content/posts/${post.id}`)
+  await board.getByLabel('Câu mở đầu').fill('Bản sai')
+  await expect(board.getByRole('alert')).toBeVisible()
+  await board.getByLabel('Câu mở đầu').fill('Bản đã sửa')
+  await expect(board.getByText(/Đã lưu \d\d:\d\d/)).toBeVisible()
+  expect((await call<{ summary: string }>(board, 'GET', `/admin/content/posts/${post.id}`)).summary).toBe('Bản đã sửa')
+})
