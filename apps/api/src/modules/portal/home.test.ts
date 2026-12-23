@@ -191,6 +191,16 @@ describe('POST /portal/me/onboarding', () => {
     expect((await home('newbie')).onboarding).toBeNull()
   })
 
+  it('vào CLB từ lâu mà mới có tài khoản thì vẫn thấy thẻ, tài khoản quá 30 ngày thì thôi', async () => {
+    const id = users.newbie.id
+    const before = await db.user.findUniqueOrThrow({ where: { id }, select: { joinedAt: true, createdAt: true } })
+    await db.user.update({ where: { id }, data: { onboarding: { steps: [] }, joinedAt: new Date(Date.now() - 400 * DAY) } })
+    expect((await home('newbie')).onboarding).toMatchObject({ attended: true })
+    await db.user.update({ where: { id }, data: { createdAt: new Date(Date.now() - 31 * DAY) } })
+    expect((await home('newbie')).onboarding).toBeNull()
+    await db.user.update({ where: { id }, data: before })
+  })
+
   it('đã bật đăng ảnh ở trang Quyền riêng tư thì thẻ thôi hỏi lại', async () => {
     await db.user.update({ where: { id: users.newbie.id }, data: { onboarding: { steps: [] }, avatarUrl: null } })
     await db.consentRecord.deleteMany({ where: { subjectId: users.newbie.id } })

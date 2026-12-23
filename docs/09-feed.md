@@ -28,7 +28,7 @@ Quyết định của trưởng dự án (12/2026), chưa nằm trong PRD. Route
 ## Thẻ quanh Bảng tin
 
 - `GET /portal/me/home` gộp mọi thẻ của người xem. Tên bạn không muốn lên ảnh chỉ trả cho người quản lý sự kiện đó; thành viên chưa trả lời câu hỏi đăng ảnh cũng tính là không.
-- Thẻ Bắt đầu hiện khi `User.onboarding` có giá trị (đặt lúc tạo tài khoản), tới khi đủ bước hoặc quá 30 ngày. Câu trả lời về đăng ảnh ghi thành đồng ý `EVENT_MEDIA`.
+- Thẻ Bắt đầu hiện khi `User.onboarding` có giá trị (đặt lúc tạo tài khoản), tới khi đủ bước hoặc quá 30 ngày kể từ lúc tạo tài khoản. Câu trả lời về đăng ảnh ghi thành đồng ý `EVENT_MEDIA`.
 - Chấm cảm nhận sau buổi không ghi ai chấm, kể cả trong nhật ký.
 
 ## Dữ liệu

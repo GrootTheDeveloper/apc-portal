@@ -117,7 +117,10 @@ export async function findNoPhoto(eventIds: string[]) {
 const onboardingState = z.object({ steps: z.array(z.string()).catch([]), mediaAnswered: z.boolean().catch(false), webAnswered: z.boolean().catch(false) })
 const readOnboarding = (value: unknown) => onboardingState.safeParse(value).data ?? null
 
-/** Thẻ người mới: ảnh và Zalo tính từ hồ sơ thật, hai bước còn lại do người dùng bấm. Đủ bước hoặc quá 30 ngày thì thôi hiện. */
+/**
+ * Thẻ cho người mới vào Portal: ảnh và Zalo tính từ hồ sơ thật, hai bước còn lại do người dùng bấm. Đủ bước hoặc tài khoản
+ * quá 30 ngày thì thôi hiện. Không tính theo ngày vào CLB, vì bạn vào CLB từ lâu cũng có lần đầu mở Portal.
+ */
 async function findOnboarding(user: AuthUser, now: Date) {
   const row = await db.user.findUniqueOrThrow({
     where: { id: user.id },
@@ -144,7 +147,7 @@ async function findOnboarding(user: AuthUser, now: Date) {
     },
   })
   const state = readOnboarding(row.onboarding)
-  if (!state || now.getTime() - (row.joinedAt ?? row.createdAt).getTime() > NEW_MEMBER) return null
+  if (!state || now.getTime() - row.createdAt.getTime() > NEW_MEMBER) return null
   const groupUrl = row.department?.zaloGroupUrl ?? (await clubGroupUrl())
   const steps = [
     ...(groupUrl ? [{ key: 'group' as const, done: state.steps.includes('group') }] : []),
@@ -160,8 +163,8 @@ async function findOnboarding(user: AuthUser, now: Date) {
   return {
     steps,
     groupUrl,
-    /** đã có mặt ở buổi nào chưa */
-    attended: row._count.eventRegistrations > 0,
+    /** đã đi buổi nào chưa; vào CLB trước khi có tài khoản thì coi như rồi */
+    attended: row._count.eventRegistrations > 0 || (row.joinedAt !== null && now.getTime() - row.joinedAt.getTime() > NEW_MEMBER),
     mediaAnswered,
     webAnswered,
     manager: manager && manager.id !== user.id ? toPerson(manager) : null,

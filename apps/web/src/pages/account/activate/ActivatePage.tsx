@@ -52,7 +52,7 @@ export function ActivatePage() {
     <AuthScreen>
       <img src="/assets/mascot/lua_chao.webp" alt="" width={165} height={182} className="mx-auto mb-3" />
       <h1 className={`${authTitleClass} text-[34px]`}>
-        Chào {name}, {returning ? 'bạn đặt mật khẩu mới nhé!' : 'mừng bạn đến với CLB!'}
+        Chào {name}, {returning ? 'bạn đặt mật khẩu mới nhé!' : 'mừng bạn đến với APC Portal!'}
       </h1>
       <p className="mb-5 mt-1.5">
         Mật khẩu tạm chỉ dùng được một lần. {returning ? 'Đặt xong, bạn vẫn đăng nhập bằng' : 'Bạn đặt mật khẩu riêng của mình nhé, từ giờ bạn sẽ đăng nhập bằng'} <b className="break-words">{user?.email}</b>.

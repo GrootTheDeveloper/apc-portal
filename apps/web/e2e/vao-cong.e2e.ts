@@ -216,7 +216,7 @@ test('đặt mật khẩu: người mới vào thẳng Bảng tin, người cũ 
 
   await page.goto('/login')
   await signIn(page, account, account.temporaryPassword)
-  await expect(page.getByRole('heading', { name: 'Chào Hân, mừng bạn đến với CLB!' })).toBeVisible()
+  await expect(page.getByRole('heading', { name: 'Chào Hân, mừng bạn đến với APC Portal!' })).toBeVisible()
   await expect(page.getByText(account.email)).toBeVisible()
 
   const field = page.getByLabel('Đặt mật khẩu', { exact: true })

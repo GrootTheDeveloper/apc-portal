@@ -127,7 +127,7 @@ export function OnboardingCard({ onboarding, next, upcoming, onChanged, classNam
 
   return (
     <section aria-label="Bắt đầu cùng APC" className={`${className} grid gap-3`}>
-      <h2 className="font-display text-[33px] font-extrabold leading-[1.05] [text-wrap:balance]">Chào {user?.fullName.trim().split(/\s+/).at(-1)}, mừng bạn đến với APC!</h2>
+      <h2 className="font-display text-[33px] font-extrabold leading-[1.05] [text-wrap:balance]">Chào {user?.fullName.trim().split(/\s+/).at(-1)}, mừng bạn đến với APC Portal!</h2>
       <div className="rounded-[22px] bg-apc-blue px-3 pb-3 pt-3.5 text-paper">
         <div className="flex items-center justify-between px-1 pb-2.5">
           <h3 className="font-display text-[24px] font-bold leading-[1.12]">Vài bước bắt đầu</h3>

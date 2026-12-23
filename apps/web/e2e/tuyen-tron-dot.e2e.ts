@@ -193,10 +193,10 @@ test('lần đầu đăng nhập trên điện thoại: đặt mật khẩu, và
   }
   await phone.goto('/login')
   await signIn(temporaryPassword)
-  await expect(heading('Chào Trọn, mừng bạn đến với CLB!')).toBeVisible()
+  await expect(heading('Chào Trọn, mừng bạn đến với APC Portal!')).toBeVisible()
   // Chưa đặt mật khẩu thì chưa vào được Portal.
   await phone.goto('/portal/feed')
-  await expect(heading('Chào Trọn, mừng bạn đến với CLB!')).toBeVisible()
+  await expect(heading('Chào Trọn, mừng bạn đến với APC Portal!')).toBeVisible()
   await phone.getByLabel('Đặt mật khẩu', { exact: true }).fill(PASSWORD)
   await phone.getByRole('button', { name: 'Lưu và vào Portal' }).click()
   await expect(phone).toHaveURL(/\/portal\/feed$/)
