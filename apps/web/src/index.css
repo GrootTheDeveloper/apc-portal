@@ -34,6 +34,9 @@ button, a { -webkit-tap-highlight-color: transparent; }
 :is(input, textarea)::placeholder { color: var(--muted); opacity: 1; }
 
 /* Focus rõ cho bàn phím (chỉ hiện khi điều hướng bằng phím, không khi click chuột). */
+/* ô nhập một dòng ở trang khách cao tối thiểu 48px; ô nhiều dòng tự đặt chiều cao riêng */
+:where(.field) { min-height: 48px; }
+
 :where(a, button, input, select, textarea, [tabindex]):focus-visible {
   outline: 3px solid var(--blue);
   outline-offset: 3px;
@@ -152,7 +155,7 @@ button, a { -webkit-tap-highlight-color: transparent; }
    Dùng chung nút, ô nhập của khu quản trị nhưng thoáng hơn: chữ 16px, nút cao 44px, khối bo 8px cách nhau 16px. */
 .portal-area { font-size: 16px; line-height: 1.45; }
 .portal-area .btn { min-height: 44px; padding: 0 16px; font-size: 16px; }
-.portal-area .field { min-height: 44px; font-size: 16px; }
+.portal-area .field { min-height: 48px; font-size: 16px; }
 .portal-card { border: 1px solid var(--line); border-radius: 8px; background: var(--paper); }
 .portal-title { margin-bottom: 12px; font-family: 'Baloo 2', sans-serif; font-size: 28px; font-weight: 700; line-height: 1.2; }
 .portal-h2 { font-size: 14px; font-weight: 800; text-transform: uppercase; color: #4f6178; }
@@ -295,6 +298,9 @@ button, a { -webkit-tap-highlight-color: transparent; }
 .admin-area .pill { min-height: 44px; gap: 6px; padding: 0 15px; border-radius: 99px; font-size: 15.5px; white-space: nowrap; }
 .admin-area .field { min-height: 44px; padding: 9px 12px; border-radius: 9px; font-size: 16px; box-shadow: inset 0 0 0 1.5px var(--edge); }
 
+/* ô có nhãn trong biểu mẫu cao 48px; ô trên hàng lọc và trong bảng giữ 44px */
+.admin-area .field-label:not(.admin-toolbar *) .field { min-height: 48px; }
+
 /* ô nhập đã có viền và quầng xanh khi được chọn, không vẽ thêm viền của trình duyệt */
 .admin-area .field:focus-visible { outline: none; }
 .admin-area .field[aria-invalid='true']:focus { box-shadow: inset 0 0 0 2px var(--red), 0 0 0 3px rgb(21 104 201 / 0.35); }
@@ -320,7 +326,7 @@ button, a { -webkit-tap-highlight-color: transparent; }
 .select-pale:focus-within:has(:focus-visible) { outline: 3px solid var(--blue); outline-offset: 3px; }
 .select-pale > .material-symbols-outlined:last-child { pointer-events: none; }
 .search-field { position: relative; flex: 0 1 300px; min-width: 200px; }
-.search-field > .material-symbols-outlined { position: absolute; left: 12px; top: 11px; z-index: 1; color: var(--muted); pointer-events: none; }
+.search-field > .material-symbols-outlined { position: absolute; left: 12px; top: 50%; translate: 0 -50%; z-index: 1; color: var(--muted); pointer-events: none; }
 .search-field > .field { padding-left: 44px; }
 .search-field > .field::placeholder { color: var(--muted); }
 
@@ -418,6 +424,7 @@ button, a { -webkit-tap-highlight-color: transparent; }
 .admin-modal-frame { display: flex; flex-direction: column; max-height: calc(100dvh - 24px); }
 .admin-modal-body { min-height: 0; padding: 12px; overflow-y: auto; }
 .admin-area .confirm-dialog .field { min-height: 48px; }
+.confirm-title { padding-right: 48px; }
 @media (max-width: 639px) {
   .admin-modal { width: 100vw; height: 100dvh; max-height: none; margin: 0; border-radius: 0; }
   .admin-modal-frame { height: 100%; max-height: none; }
@@ -823,6 +830,7 @@ button, a { -webkit-tap-highlight-color: transparent; }
 .admin-area .seat-table td { padding: 13px 16px; vertical-align: middle; }
 .admin-area .seat-table th { padding-inline: 16px; }
 @media (max-width: 639px) {
+  .confirm-dialog:has(.finalize-tiles) .confirm-close { display: none; }
   .confirm-dialog:has(.finalize-tiles) { width: 100%; max-width: none; margin: auto 0 0; border-radius: 24px 24px 0 0; }
   .confirm-dialog:has(.finalize-tiles) form > :last-child { flex-direction: column-reverse; }
   .confirm-dialog:has(.finalize-tiles) .btn { min-height: 50px; }

@@ -187,7 +187,7 @@ function When({ event, off }: { event: EventDetail; off: boolean }) {
   return (
     <div className={`flex items-center gap-4 ${off ? 'opacity-70' : ''}`}>
       <span aria-hidden className="w-20 shrink-0 rounded-xl bg-apc-gold py-[9px] text-center text-ink">
-        <b className="block font-display text-[42px] font-extrabold leading-[0.95]">{day}</b>
+        <b className="block font-display text-[42px] font-extrabold leading-[0.95]">{String(day).padStart(2, '0')}</b>
         <b className="block text-[15px]">Th{month}</b>
       </span>
       <p className={`min-w-0 ${off ? 'line-through' : ''}`}>
@@ -359,7 +359,7 @@ function Live({ event }: { event: EventDetail }) {
       action={
         <div className="max-sm:contents">
           <StickyAction>
-            <Link to="/check-in" className={buttonClass('gold', 'w-full')}>
+            <Link to="/check-in" state={{ eventTitle: event.title }} className={buttonClass('gold', 'w-full')}>
               <Icon name="qr_code_scanner" />
               Quét mã điểm danh
             </Link>

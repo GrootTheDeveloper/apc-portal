@@ -82,8 +82,8 @@ export function MessageEditor({ item, draft, dirty, onChange, onSaved, onDiscard
   return (
     <section className="admin-panel min-w-0 self-start !rounded-[14px] p-4">
       <form {...errors.form} noValidate onSubmit={save} className="grid gap-4">
-        <div className="flex flex-wrap items-center justify-end gap-2">
-          <h2 className="mr-auto font-display text-[24px] font-bold leading-tight">{item.label}</h2>
+        <div className="flex items-center justify-end gap-2 max-sm:flex-wrap">
+          <h2 className="mr-auto min-w-0 text-balance font-display text-[24px] font-bold leading-tight">{item.label}</h2>
           <Button type="button" variant="text" disabled={pending} onClick={restore}>
             <Icon name="restart_alt" className="text-[20px]" />
             Đưa về mẫu gốc

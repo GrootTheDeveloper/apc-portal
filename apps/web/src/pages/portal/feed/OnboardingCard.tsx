@@ -154,7 +154,7 @@ export function OnboardingCard({ onboarding, next, upcoming, onChanged, classNam
       {first && (
         <Link to={`/portal/events/${first.id}`} className="flex items-center gap-3 rounded-[18px] bg-apc-gold-pale px-3.5 py-3 text-ink no-underline hover:text-ink">
           <span className="w-[54px] shrink-0 rounded-xl bg-apc-gold py-1.5 text-center">
-            <b className="block font-display text-[26px] font-extrabold leading-none">{vnParts(first.startAt).day}</b>
+            <b className="block font-display text-[26px] font-extrabold leading-none">{String(vnParts(first.startAt).day).padStart(2, '0')}</b>
             <span className="text-[14px] font-extrabold">Th{vnParts(first.startAt).month}</span>
           </span>
           <span className="min-w-0 flex-1 leading-[1.35]">

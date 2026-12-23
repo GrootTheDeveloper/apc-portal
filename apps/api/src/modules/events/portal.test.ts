@@ -159,7 +159,7 @@ describe('GET /portal/events', () => {
     await createEventFixture({ suffix: 'draft', audience: 'DEPARTMENT', departmentId: deptA, status: 'DRAFT' })
     await createEventFixture({ suffix: 'archived', audience: 'CLUB', status: 'ARCHIVED' })
 
-    const response = await get('memberA', '/portal/events')
+    const response = await get('memberA', '/portal/events?pageSize=100')
     expect(response.statusCode).toBe(200)
     const body = response.json()
 
@@ -185,13 +185,13 @@ describe('GET /portal/events', () => {
   it('sự kiện nội bộ Ban B chỉ hiện với thành viên Ban B; thành viên không thuộc ban nào không thấy nội bộ nào', async () => {
     const deptBEvent = await createEventFixture({ suffix: 'only-b', audience: 'DEPARTMENT', departmentId: deptB })
 
-    const asMemberB = await get('memberB', '/portal/events')
+    const asMemberB = await get('memberB', '/portal/events?pageSize=100')
     expect((asMemberB.json().items as { id: string }[]).map((item) => item.id)).toContain(deptBEvent.id)
 
-    const asMemberA = await get('memberA', '/portal/events')
+    const asMemberA = await get('memberA', '/portal/events?pageSize=100')
     expect((asMemberA.json().items as { id: string }[]).map((item) => item.id)).not.toContain(deptBEvent.id)
 
-    const asNoDept = await get('memberNoDept', '/portal/events')
+    const asNoDept = await get('memberNoDept', '/portal/events?pageSize=100')
     expect((asNoDept.json().items as { id: string }[]).map((item) => item.id)).not.toContain(deptBEvent.id)
   })
 
@@ -483,7 +483,7 @@ describe('POST /portal/events/:id/registrations', () => {
       status: 'CANCELLED',
     })
 
-    const response = await get('memberA', '/portal/events')
+    const response = await get('memberA', '/portal/events?pageSize=100')
     expect(response.statusCode).toBe(200)
     const ids: string[] = response.json().items.map((item: { id: string }) => item.id)
     expect(ids).not.toContain(endedForeign.id)

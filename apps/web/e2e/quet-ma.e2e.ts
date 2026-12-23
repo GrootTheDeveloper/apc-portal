@@ -1,6 +1,6 @@
 import { type BrowserContext, expect, type Page, test } from '@playwright/test'
 
-import { loginAsAdmin, loginAsUser } from './helpers.js'
+import { loginAsAdmin, loginAsUser, noOverflow } from './helpers.js'
 
 // Người tới buổi tự điểm danh bằng mã: thành viên, khách; báo bận trước buổi và báo lại khi bị ghi vắng. Màn 390px như điện thoại.
 
@@ -37,7 +37,6 @@ async function createEvent(startsInHours: number, more: Record<string, unknown> 
 }
 const openCode = async (id: string) => (await call<{ code: string }>('POST', `/admin/events/${id}/check-in/open`)).code
 
-const noOverflow = async (page: Page) => expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true)
 
 test.beforeAll(async ({ browser, baseURL }) => {
   test.setTimeout(180_000)

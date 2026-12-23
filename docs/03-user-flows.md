@@ -633,7 +633,7 @@ flowchart TD
 - Quản lý ban soạn sự kiện toàn câu lạc bộ hoặc công khai: chọn Gửi duyệt, sự kiện vẫn là Bản nháp cho tới khi `BOARD` công bố.
 - Lặp nhiều ngày: tạo mỗi ngày một Bản nháp trong cùng chuỗi; bấm lại không tạo trùng ngày.
 - Giấy tờ với trường chưa duyệt mà công bố: hệ thống hỏi lại một lần, không chặn.
-- Đổi giờ hoặc địa điểm của sự kiện đã công bố: hệ thống giữ giờ cũ để hiển thị và liệt kê khách chưa được báo. Hạn nhận đăng ký dời theo số ngày nếu người sửa không tự đặt; không đổi về giờ đã qua được.
+- Đổi giờ, địa điểm, link họp hoặc giờ sơ loại của sự kiện đã công bố: hệ thống giữ giờ cũ để hiển thị, đưa email báo lịch mới cho người đang giữ chỗ vào hàng đợi và liệt kê khách chưa được báo để nhắn Zalo. Đổi nhiều lần trước khi thư đi thì mỗi người chỉ nhận một thư kể gộp; sự kiện còn hoãn thì chưa gửi. Hạn nhận đăng ký dời theo số ngày nếu người sửa không tự đặt; không đổi về giờ đã qua được.
 - Hoãn: chỉ từ Đã công bố. Sự kiện giữ trạng thái Đã công bố kèm dấu Đang hoãn, không tự chuyển Đã kết thúc và không nhận đăng ký mới; đặt giờ mới, đổi địa điểm hoặc xác nhận giữ lịch cũ thì hết hoãn.
 - Hủy sự kiện: yêu cầu lý do, giữ đăng ký và hiển thị trạng thái Đã hủy.
 - Lấy lại sự kiện đã hủy trong 30 ngày: sự kiện về Bản nháp. Hệ thống không tự báo cho người đã giữ chỗ, và hộp xác nhận nói rõ điều này. Quá 30 ngày thì không còn nút Lấy lại, API trả 409, dữ liệu vẫn được giữ.
@@ -720,9 +720,10 @@ flowchart TD
 2. Thí sinh đăng ký bằng email có đuôi `@st.umt.edu.vn` hoặc `@umt.edu.vn`, điền thông tin học tập, tài khoản máy chấm nếu có và đồng ý xử lý dữ liệu; phần đồng ý công khai tên, ảnh là lựa chọn riêng.
 3. Thí sinh xem lại, sửa hoặc hủy đăng ký bằng email và mã trước hạn.
 4. Người quản lý bổ sung tài khoản máy chấm còn thiếu.
-5. Sau mỗi vòng, người quản lý nhập điểm từ tệp CSV, xem trước và ghép lại dòng không khớp.
-6. Hệ thống xếp hạng theo tổng điểm, bằng điểm thì xét thời gian, bằng cả hai thì đồng hạng.
-7. `BOARD` công bố kết quả, rồi cấp giấy thi và giấy giải.
+5. Trước giờ thi 24 giờ, hệ thống gửi email nhắc thí sinh giờ có mặt, phòng và đồ cần mang theo.
+6. Sau mỗi vòng, người quản lý nhập điểm từ tệp CSV, xem trước và ghép lại dòng không khớp.
+7. Hệ thống xếp hạng theo tổng điểm, bằng điểm thì xét thời gian, bằng cả hai thì đồng hạng.
+8. `BOARD` công bố kết quả, rồi cấp giấy thi và giấy giải.
 
 **Nhánh thay thế và lỗi**
 

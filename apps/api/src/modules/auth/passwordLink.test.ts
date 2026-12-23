@@ -54,7 +54,7 @@ const grant = (userId: string, role: 'BOARD' | 'TECH_ADMIN', status: 'ACTIVE' | 
   db.userRole.create({ data: { userId, role, status, startsAt: new Date(Date.now() - 1000), reason: 'test' } })
 const mailsOf = (recipient: string) => db.notificationDelivery.findMany({ where: { recipient, type: 'PASSWORD_LINK' }, orderBy: { createdAt: 'asc' } })
 
-/** Chạy hàng đợi tới khi gặp thư của `recipient`; hàng đợi chung có thể còn thư khác đứng trước. */
+/** Gửi thư đang chờ của `recipient`, bằng máy gửi giả. */
 async function deliverTo(recipient: string, failWith?: object) {
   let found: OutgoingEmail | undefined
   const mailer: Mailer = {
@@ -68,7 +68,7 @@ async function deliverTo(recipient: string, failWith?: object) {
     },
   }
   const log = { error: vi.fn() } as unknown as FastifyBaseLogger
-  for (let i = 0; i < 20 && !found; i++) await processEmailQueue(mailer, log)
+  await processEmailQueue(mailer, log, undefined, (await mailsOf(recipient)).map(({ id }) => id))
   const url = new URL(/https?:\S+reset-password\S+/.exec(found!.text)![0])
   const values = new URLSearchParams(url.hash.slice(1))
   return { url, email: values.get('email'), token: values.get('token')! }

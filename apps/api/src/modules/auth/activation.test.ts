@@ -65,12 +65,20 @@ const issueMessages = (response: { json: () => { issues?: { message: string }[] 
 /** Gửi `send` rồi lưu `data` vào tài khoản đúng lúc yêu cầu đó đã đọc xong và đang chờ ghi. */
 async function changedMeanwhile(userId: string, data: { status?: 'LOCKED'; passwordHash?: string }, send: () => ReturnType<typeof post>) {
   let response: Promise<Awaited<ReturnType<typeof post>>> | undefined
+  let answered = false
   await db.$transaction(
     async (tx) => {
       await tx.user.update({ where: { id: userId }, data })
-      response = send().then((res) => res)
+      response = send().then((res) => {
+        answered = true
+        return res
+      })
       const waiting = async () => (await tx.$queryRaw<unknown[]>`SELECT 1 FROM pg_stat_activity WHERE pg_backend_pid() = ANY(pg_blocking_pids(pid))`).length > 0
-      while (!(await waiting())) await new Promise((resolve) => setTimeout(resolve, 20))
+      // Trả lời sớm thì để bài so mã trạng thái; không trả lời cũng không chờ ghi thì báo lỗi, đừng giữ khóa làm treo cả tệp.
+      for (let tries = 0; !answered && !(await waiting()); tries++) {
+        if (tries > 150) throw new Error('Yêu cầu chưa trả lời mà cũng chưa chờ ghi')
+        await new Promise((resolve) => setTimeout(resolve, 20))
+      }
     },
     { timeout: 20_000 },
   )

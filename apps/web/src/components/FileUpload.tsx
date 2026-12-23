@@ -149,7 +149,7 @@ export function FileUpload({ purpose, label = purpose === 'DOCUMENT' || purpose 
       >
         {compact ? (
           <>
-            <Icon name="upload" className="text-[20px]" />
+            <Icon name={isImage ? 'image' : 'upload'} className="text-[20px]" />
             {uploading ? 'Đang tải lên' : label}
           </>
         ) : (

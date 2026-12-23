@@ -42,6 +42,7 @@ export async function listMessages() {
         samples: message.samples,
         note: message.note ?? null,
         button: message.button ?? null,
+        buttonKind: message.buttonKind ?? 'primary',
         image: message.image ?? null,
         isDefault: !row,
         updatedAt: row?.updatedAt ?? null,

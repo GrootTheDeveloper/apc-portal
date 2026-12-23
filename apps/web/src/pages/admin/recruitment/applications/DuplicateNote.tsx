@@ -22,7 +22,7 @@ export function DuplicateNote({ app }: { app: Pick<ApplicationDetail, 'id' | 'ap
         Có thể trùng {rest.length + 1} người: có {WHO[first.kind]} {name}
         {rest.length > 0 ? ` và ${rest.length} người nữa.` : ' nhưng khác email.'}
       </p>
-      <Link to={`/admin/members/contacts/${encodeURIComponent(app.id)}/merge`} className="inline-flex min-h-11 items-center px-1 font-extrabold text-apc-blue hover:underline">
+      <Link to={`/admin/members/contacts/${encodeURIComponent(app.id)}/merge`} className="inline-flex min-h-11 min-w-11 items-center justify-center px-1 font-extrabold text-apc-blue hover:underline">
         Xem<span className="sr-only"> hồ sơ có thể trùng</span>
       </Link>
     </div>

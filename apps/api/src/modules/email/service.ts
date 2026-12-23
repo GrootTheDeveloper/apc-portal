@@ -4,7 +4,7 @@ import { z } from 'zod'
 
 import type { AppConfig } from '../../config.js'
 import { db } from '../../db/client.js'
-import type { Prisma } from '../../db/generated/client.js'
+import { Prisma } from '../../db/generated/client.js'
 import { conflict, notFound } from '../../lib/errors.js'
 import { pageArgs, pageQuery, toPage } from '../../lib/pagination.js'
 import { getClubContact } from '../about/service.js'
@@ -41,11 +41,11 @@ export async function enqueueEmail(tx: Prisma.TransactionClient, input: z.input<
   })
 }
 
-/** Cùng một thư cho nhiều người, xếp bằng một câu lệnh. */
-export async function enqueueEmails(tx: Prisma.TransactionClient, recipients: string[], input: Omit<z.input<typeof enqueueSchema>, 'to'>) {
+/** Nhiều thư một lúc, xếp bằng một câu lệnh. */
+export async function enqueueEmails(tx: Prisma.TransactionClient, inputs: z.input<typeof enqueueSchema>[]) {
   const nextAttemptAt = new Date()
-  const data = recipients.map((recipient) => {
-    const { to, departmentId, ...row } = enqueueSchema.parse({ ...input, to: recipient })
+  const data = inputs.map((input) => {
+    const { to, departmentId, ...row } = enqueueSchema.parse(input)
     return { ...row, recipient: to, departmentId: departmentId ?? null, nextAttemptAt }
   })
   await tx.notificationDelivery.createMany({ data })
@@ -101,12 +101,13 @@ type ClaimedDelivery = { id: string; type: string; recipient: string; refId: str
  * `FOR UPDATE SKIP LOCKED` để hai worker chạy cùng lúc không nhận trùng dòng.
  * Cột thời gian Prisma lưu giờ UTC không kèm múi giờ, nên so với `now() AT TIME ZONE 'UTC'`.
  */
-function claimDueDeliveries() {
+function claimDueDeliveries(only?: string[]) {
   return db.$queryRaw<ClaimedDelivery[]>`
     WITH due AS (
       SELECT id FROM notification_deliveries
-      WHERE (status IN ('PENDING', 'RETRY') AND "nextAttemptAt" <= now() AT TIME ZONE 'UTC')
-         OR (status = 'SENDING' AND "lockedAt" < now() AT TIME ZONE 'UTC' - interval '10 minutes')
+      WHERE ((status IN ('PENDING', 'RETRY') AND "nextAttemptAt" <= now() AT TIME ZONE 'UTC')
+         OR (status = 'SENDING' AND "lockedAt" < now() AT TIME ZONE 'UTC' - interval '10 minutes'))
+        ${only ? Prisma.sql`AND id = ANY(${only})` : Prisma.empty}
       ORDER BY "nextAttemptAt"
       LIMIT ${BATCH_SIZE}
       FOR UPDATE SKIP LOCKED
@@ -121,9 +122,9 @@ function claimDueDeliveries() {
     RETURNING d.id, d.type, d.recipient, d."refId", d.attempts`
 }
 
-/** Một lượt của worker email (`startJob('email', ...)`). Trả số email đã nhận xử lý. */
-export async function processEmailQueue(mailer: Mailer, log: FastifyBaseLogger, findContact = getClubContact) {
-  const deliveries = await claimDueDeliveries()
+/** Một lượt của worker email (`startJob('email', ...)`). Trả số email đã nhận xử lý. Test truyền `only` (id thư) để không gửi hộ thư của tệp khác. */
+export async function processEmailQueue(mailer: Mailer, log: FastifyBaseLogger, findContact = getClubContact, only?: string[]) {
+  const deliveries = await claimDueDeliveries(only)
   if (deliveries.length === 0) return 0
   // Người nhận bấm trả lời thì thư về hộp thư của CLB, không về địa chỉ gửi tự động.
   const replyTo = (await findContact())?.contactEmail
@@ -142,9 +143,10 @@ async function deliver(delivery: ClaimedDelivery, mailer: Mailer, log: FastifyBa
     const { subject, text, html } = email
     // Message-ID cố định theo id dòng: gửi lại sau khi kẹt vẫn là cùng một thư.
     const info = await mailer.send({ subject, text, html, to: delivery.recipient, ...(replyTo ? { replyTo } : {}), messageId: `<${delivery.id}@apc-portal>` })
+    // Giữ `lockedAt`, tức lúc soạn thư, để thư báo lịch sau biết bạn ấy đã được kể tới đâu.
     await db.notificationDelivery.updateMany({
       where: { id: delivery.id },
-      data: { status: 'SENT', messageId: cleanMessageId(info.messageId), lastError: null, lockedAt: null },
+      data: { status: 'SENT', messageId: cleanMessageId(info.messageId), lastError: null },
     })
   } catch (error) {
     const reason = describeError(error)

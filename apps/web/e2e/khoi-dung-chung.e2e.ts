@@ -1,7 +1,7 @@
 /// <reference lib="dom" />
 import { expect, type Page, test } from '@playwright/test'
 
-import { loginAsAdmin } from './helpers.js'
+import { loginAsAdmin, noOverflow } from './helpers.js'
 
 // Trang /admin/ui chỉ có ở bản phát triển. Cả tệp đăng nhập `board` một lần vì mã 2 lớp không dùng lại được.
 test.describe.configure({ mode: 'serial' })
@@ -245,10 +245,10 @@ test('điện thoại: nút chính dính đáy, có dòng được chọn thì t
   expect(await modal.boundingBox()).toEqual({ x: 0, y: 0, width: 390, height: 844 })
   expect(Math.round(await bottom(modal.locator('.admin-actions')))).toBeGreaterThan(830)
   await modal.getByRole('button', { name: 'Đóng' }).click()
-  expect(await page.evaluate('document.documentElement.scrollWidth <= window.innerWidth')).toBe(true)
+  await noOverflow(page)
 
   // Trang soạn: nút đưa lên web luôn trong tầm tay.
   await page.goto('/admin/ui?tab=compose')
   await expect.poll(() => bottom(page.locator('.publish-bar'))).toBe(844)
-  expect(await page.evaluate('document.documentElement.scrollWidth <= window.innerWidth')).toBe(true)
+  await noOverflow(page)
 })

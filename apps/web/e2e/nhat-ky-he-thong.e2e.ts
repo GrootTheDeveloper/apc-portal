@@ -1,6 +1,6 @@
 import { expect, test } from '@playwright/test'
 
-import { loginAsAdmin } from './helpers.js'
+import { loginAsAdmin, noOverflow } from './helpers.js'
 
 // Một lần đăng nhập cho cả luồng. Người giữ quyền kỹ thuật luôn có dòng nhật ký: chính lượt đăng nhập của mình.
 // Không bấm đăng xuất cả CLB thật vì sẽ cắt phiên của các test đang chạy cùng.
@@ -8,7 +8,6 @@ test('người giữ quyền kỹ thuật đọc nhật ký, xem tình trạng h
   const crashes: string[] = []
   page.on('pageerror', (error) => crashes.push(error.message))
   await loginAsAdmin(page, 'techadmin')
-  const fits = async () => expect(await page.evaluate('document.documentElement.scrollWidth <= window.innerWidth')).toBe(true)
 
   await page.goto('/admin/audit-logs')
   const row = page.getByRole('button', { name: /đã (đăng nhập|nhập mã 2 bước)/ }).first()
@@ -40,9 +39,9 @@ test('người giữ quyền kỹ thuật đọc nhật ký, xem tình trạng h
   await expect(page.getByRole('alertdialog')).toBeHidden()
 
   await page.setViewportSize({ width: 390, height: 844 })
-  await fits()
+  await noOverflow(page)
   await page.goto('/admin/audit-logs')
   await expect(row).toBeVisible()
-  await fits()
+  await noOverflow(page)
   expect(crashes).toEqual([])
 })

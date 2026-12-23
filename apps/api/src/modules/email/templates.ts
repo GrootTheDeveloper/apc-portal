@@ -3,11 +3,12 @@ import type { ApplicationStatus, Prisma } from '../../db/generated/client.js'
 import { calendarUrl } from '../../lib/calendar.js'
 import { formatCode } from '../../lib/ids.js'
 import { givenName, shortName } from '../../lib/names.js'
-import { formatVnDateTime, formatVnDay, formatVnTime, vnDay } from '../../lib/vnTime.js'
+import { formatVnDateTime, formatVnDay, formatVnTime } from '../../lib/vnTime.js'
 import { getClubContact } from '../about/service.js'
 import { ROLE_LABEL } from '../accounts/privileged.js'
 import { issueLinkToken } from '../auth/passwordLinkToken.js'
 import { CONTEST_TYPE } from '../events/certificates.js'
+import { changeWords, scheduleChange, timeRange } from '../events/scheduleChange.js'
 import { type EmailAction, emailLayout, escapeHtml, type RenderedEmail, WEB_BASE_URL } from './layout.js'
 import { compose, MESSAGE_KEYS, messageOf, PROFILE_CODE_NOTE, SEAT_CODE_NOTE, tryCompose, tryFill, vnMoment } from './messages.js'
 
@@ -68,6 +69,26 @@ async function memberRegistrationEmailData(refId: string) {
   return { fullName: registration.user.fullName, event: registration.event }
 }
 
+/** Lượt giữ chỗ còn hiệu lực ở buổi vẫn diễn ra, của khách lẫn thành viên. Khách xem lại bằng mã, thành viên xem trong Portal. */
+async function activeSeat(refId: string) {
+  const seat = await db.eventRegistration.findUnique({
+    where: { id: refId, status: 'REGISTERED', event: { status: 'PUBLISHED', postponedAt: null } },
+    select: {
+      guestFullName: true,
+      registeredAt: true,
+      user: { select: { fullName: true } },
+      event: {
+        select: {
+          id: true, title: true, startAt: true, endAt: true, qualifierStartAt: true, qualifierEndAt: true, arriveAt: true,
+          location: true, onlineUrl: true, bringNote: true, groupUrl: true,
+        },
+      },
+    },
+  })
+  const fullName = seat?.user?.fullName ?? seat?.guestFullName
+  return seat && fullName ? { fullName, registeredAt: seat.registeredAt, event: seat.event, url: seat.user ? `${PORTAL_EVENT_URL_BASE}/${seat.event.id}` : LOOKUP_URL } : null
+}
+
 type EventInfo = { title: string; startAt: Date; endAt: Date; location: string | null; onlineUrl: string | null }
 
 function eventPlace({ location, onlineUrl }: Pick<EventInfo, 'location' | 'onlineUrl'>) {
@@ -75,15 +96,11 @@ function eventPlace({ location, onlineUrl }: Pick<EventInfo, 'location' | 'onlin
   return location?.trim() || (url ? `${url} (trực tuyến)` : 'tụi mình sẽ báo bạn sau')
 }
 
-/** "18:00 đến 20:00 thứ Sáu 08/01"; buổi qua ngày khác thì ghi đủ cả hai ngày. */
-const eventTime = (startAt: Date, endAt: Date) =>
-  vnDay(startAt) === vnDay(endAt) ? `${formatVnTime(startAt)} đến ${vnMoment(endAt)}` : `${vnMoment(startAt)} đến ${vnMoment(endAt)}`
-
 function registrationValues(fullName: string, event: EventInfo) {
   return {
     'Tên': callName(fullName),
     'Tên buổi': event.title,
-    'Thời gian': eventTime(event.startAt, event.endAt),
+    'Thời gian': timeRange(event.startAt, event.endAt),
     'Địa điểm': eventPlace(event),
   }
 }
@@ -160,7 +177,7 @@ async function applicationResult(applicationId: string, render: typeof compose |
       'Hạn trả lời': replyDueAt && formatVnDay(replyDueAt),
     },
     key === 'APPLICATION_REJECTED'
-      ? { button: { url: EVENTS_URL, kind: 'outline' } }
+      ? { button: { url: EVENTS_URL } }
       : { lines: [codeLine(app.profileCode)], button: { url: LOOKUP_URL }, links: key === 'APPLICATION_ACCEPTED' ? await fanpageLink() : [] },
   )
 }
@@ -401,7 +418,7 @@ export const EMAIL_TEMPLATES = {
     const custom = await tryCompose(
       'EVENT_CANCELLED',
       { 'Tên buổi': event.title, 'Thời gian': when, 'Địa điểm': place, 'Lý do': event.cancelReason },
-      { button: { url: EVENTS_URL, kind: 'outline' } },
+      { button: { url: EVENTS_URL } },
     )
     if (custom) return custom
     return emailLayout({
@@ -413,6 +430,58 @@ export const EMAIL_TEMPLATES = {
       actions: [{ label: 'Xem buổi khác', url: EVENTS_URL, kind: 'outline' }],
       image: 'song_vay',
     })
+  },
+
+  /** Buổi đã công bố đổi giờ hoặc chỗ; refId là id EventRegistration. Kể gộp mọi thay đổi từ lần cuối bạn ấy biết lịch: thư báo lịch trước, hoặc lúc giữ chỗ. */
+  EVENT_RESCHEDULED: async (refId) => {
+    const seat = await activeSeat(refId)
+    if (!seat) return null
+    const { event } = seat
+    const told = await db.notificationDelivery.findFirst({
+      where: { type: 'EVENT_RESCHEDULED', refType: 'EVENT_REGISTRATION', refId, status: 'SENT', lockedAt: { not: null } },
+      orderBy: { lockedAt: 'desc' },
+      select: { lockedAt: true },
+    })
+    // Trừ hao vài giây: lần đổi đang lưu dở lúc soạn thư trước thì thư đó chưa thấy.
+    const change = await scheduleChange(event.id, told?.lockedAt ? new Date(told.lockedAt.getTime() - 2_000) : seat.registeredAt)
+    if (!change) return null
+    const { headline, news } = changeWords(event, change)
+    const qualifierAhead = event.qualifierStartAt && event.qualifierEndAt && event.qualifierEndAt > new Date()
+    return compose(
+      'EVENT_RESCHEDULED',
+      {
+        ...registrationValues(seat.fullName, event),
+        ...(qualifierAhead && { 'Thời gian': `sơ loại ${timeRange(event.qualifierStartAt!, event.qualifierEndAt!)}, chung kết ${timeRange(event.startAt, event.endAt)}` }),
+        'Tin ngắn': headline,
+        'Thay đổi': news,
+      },
+      { button: { url: seat.url } },
+    )
+  },
+
+  /** Nhắc thí sinh trước ngày thi; refId là id EventRegistration. */
+  CONTEST_REMINDER: async (refId) => {
+    const seat = await activeSeat(refId)
+    if (!seat || seat.event.startAt < new Date()) return null
+    const { event, url } = seat
+    const groupUrl = safeHttpUrl(event.groupUrl)
+    const start = formatVnTime(event.startAt)
+    const notes = [
+      event.arriveAt ? `Có mặt từ ${formatVnTime(event.arriveAt)}, thi từ ${start}` : `Thi từ ${start}`,
+      event.location?.trim() || `Địa điểm: ${eventPlace(event)}`,
+      event.bringNote && `Mang theo: ${event.bringNote.replace(/^mang( theo)?:?\s+/i, '')}`,
+    ]
+    return compose(
+      'CONTEST_REMINDER',
+      {
+        'Tên': callName(seat.fullName),
+        'Tên cuộc thi': event.title,
+        'Vòng thi': event.qualifierStartAt ? 'vòng chung kết' : 'buổi thi',
+        'Ngày thi': formatVnDay(event.startAt),
+        'Cần nhớ': notes.filter(Boolean).map((note) => `• ${note}`).join('\n'),
+      },
+      { button: groupUrl ? { url: groupUrl } : { url, label: 'Xem đăng ký của mình', kind: 'primary' } },
+    )
   },
 
   /** Email xác nhận nộp đơn tuyển thành viên (R3, NTF-01) */

@@ -10,6 +10,27 @@ import type { MenuItem } from '../lib/menu'
 const historyIndex = () => Number((window.history.state as { idx?: number } | null)?.idx ?? 0)
 
 /**
+ * Danh sách vừa tải lại có thể xếp dòng đang đứng sang chỗ khác, vd mở đơn mới thì đơn sang cột Đang xem: dòng cũ bị dựng lại
+ * nên con trỏ rơi về đầu trang. Trong vài giây sau khi đóng modal, đưa con trỏ về đúng dòng đó ở chỗ mới.
+ */
+function keepFocus() {
+  const href = document.activeElement?.getAttribute('href')
+  if (!href) return
+  const observer = new MutationObserver(() => {
+    if (document.activeElement === document.body) document.querySelector<HTMLElement>(`main a[href="${CSS.escape(href)}"]`)?.focus()
+  })
+  const stop = () => {
+    observer.disconnect()
+    clearTimeout(timer)
+    document.removeEventListener('pointerdown', stop)
+  }
+  const timer = setTimeout(stop, 5000)
+  document.addEventListener('pointerdown', stop)
+  observer.observe(document.body, { childList: true, subtree: true })
+  return stop
+}
+
+/**
  * Trang cha (danh sách, hồ sơ) kèm các trang con của nó (chi tiết, tạo, sửa): mở trang con thì trang cha giữ nguyên phía sau, trang con
  * hiện trong modal, đóng thì về trang đã mở nó. URL vẫn là của trang con, nên gửi link, tải lại trang hay bấm Lùi đều đúng.
  */
@@ -45,6 +66,7 @@ export function AdminListShell({ item, children }: { item: MenuItem; children: R
       seen.current = writeCount()
     }
   }, [isList])
+  useEffect(() => (version > 0 ? keepFocus() : undefined), [version])
 
   return (
     <>

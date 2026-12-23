@@ -1,6 +1,6 @@
 import { expect, test } from '@playwright/test'
 
-import { loginAsAdmin } from './helpers.js'
+import { loginAsAdmin, noOverflow } from './helpers.js'
 
 // Một lần đăng nhập cho cả luồng: mã 2 lớp không dùng lại được trong cùng 30 giây.
 test('Ban Chủ nhiệm sửa mẫu lời nhắn, đưa về mẫu gốc và xem thư đã gửi', async ({ page }) => {
@@ -39,7 +39,7 @@ test('Ban Chủ nhiệm sửa mẫu lời nhắn, đưa về mẫu gốc và xem
   for (const path of ['/admin/message-templates', '/admin/email-deliveries']) {
     await page.goto(path)
     await expect(page.getByText(path.endsWith('templates') ? 'Chèn mục tự điền' : /trên \d+ thư|Chưa có thư nào/)).toBeVisible()
-    expect(await page.evaluate('document.documentElement.scrollWidth <= window.innerWidth')).toBe(true)
+    await noOverflow(page)
   }
   await expect(page.getByRole('heading', { name: 'Hộp thư gửi đi' })).toBeVisible()
 
