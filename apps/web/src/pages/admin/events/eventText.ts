@@ -1,6 +1,6 @@
 // Chữ dùng chung của các màn quản trị sự kiện: ngày giờ, địa điểm, nhãn thời điểm và các tin soạn sẵn.
 import { hasRole, type Me } from '../../../lib/auth'
-import { formatDayMonth, formatTime, formatWeekday } from '../../../lib/format'
+import { formatDayMonth, formatTime, formatWeekday, isDateOnly } from '../../../lib/format'
 import { daysUntil } from '../../../lib/vnTime'
 import { type AdminEvent, type AdminEventRow, CONTEST_TYPE } from './types'
 
@@ -12,6 +12,7 @@ export const whenText = ({ startAt }: Timed, now = new Date()) =>
 
 /** "Thứ Sáu 25/12, 19:00 đến 21:00"; kết thúc ngày khác thì kèm ngày. */
 export function rangeText({ startAt, endAt }: { startAt: string; endAt: string }) {
+  if (isDateOnly({ startAt, endAt })) return [...new Set([formatWeekday(startAt), formatWeekday(endAt)])].join(' đến ')
   const end = formatWeekday(startAt) === formatWeekday(endAt) ? formatTime(endAt) : `${formatTime(endAt)} ${formatWeekday(endAt)}`
   return `${formatWeekday(startAt)}, ${formatTime(startAt)} đến ${end}`
 }

@@ -14,9 +14,9 @@ import { useToast } from '../../../hooks/useToast'
 import { api, ApiError } from '../../../lib/api'
 import { guardRedirect } from '../../../lib/auth'
 import { calendarUrl } from '../../../lib/calendar'
-import { formatDate, formatTime, vnParts, weekdayName } from '../../../lib/format'
+import { formatDate, formatTime, isDateOnly, vnParts, weekdayName } from '../../../lib/format'
 import { loginUrl } from '../../../lib/returnTo'
-import { formatDay } from '../../../lib/when'
+import { capitalize, formatDay } from '../../../lib/when'
 import { shortName } from '../../portal/feed/text'
 import type { PortalEventDetail } from '../../portal/events/types'
 import { timeLeft } from '../text'
@@ -184,6 +184,7 @@ function When({ event, off }: { event: EventDetail; off: boolean }) {
   const { day, month } = vnParts(event.startAt)
   const sameDay = formatDate(event.startAt) === formatDate(event.endAt)
   const place = event.location ?? (event.isOnline ? 'online' : 'chưa có địa điểm')
+  const dateOnly = isDateOnly(event)
   return (
     <div className={`flex items-center gap-4 ${off ? 'opacity-70' : ''}`}>
       <span aria-hidden className="w-20 shrink-0 rounded-xl bg-apc-gold py-[9px] text-center text-ink">
@@ -197,11 +198,11 @@ function When({ event, off }: { event: EventDetail; off: boolean }) {
             {' '}
             {day}/{month}
           </span>
-          , {formatTime(event.startAt)}
+          {!dateOnly && `, ${formatTime(event.startAt)}`}
         </b>
         <span className="text-apc-blue-pale [overflow-wrap:anywhere]">
-          đến {formatTime(event.endAt)}
-          {!sameDay && ` ${formatDay(event.endAt)}`}, {place}
+          {[dateOnly ? '' : `đến ${formatTime(event.endAt)}`, sameDay ? '' : `${dateOnly ? 'đến ' : ''}${formatDay(event.endAt)}`].filter(Boolean).join(' ')}
+          {dateOnly && sameDay ? capitalize(place) : `, ${place}`}
         </span>
       </p>
     </div>

@@ -2,7 +2,7 @@ import { Link } from 'react-router-dom'
 
 import { buttonClass } from '../../../components/buttonClass'
 import type { EventListItem } from '../types'
-import { formatTime, vnParts } from '../../../lib/format'
+import { formatTime, isDateOnly, vnParts } from '../../../lib/format'
 import { addMonths, calendarCells, monthKeyLabel, parseMonthKey, vnTodayParts } from '../../../lib/vnTime'
 
 // Class màu để literal (không nội suy) để Tailwind JIT nhận diện được.
@@ -91,7 +91,8 @@ export function EventCalendar<T extends EventListItem>({ monthKey, events, onMon
                   title={event.title}
                   className={`block truncate rounded-md px-1.5 py-0.5 text-[11px] font-bold leading-tight transition-colors ${STATUS_CHIP[event.status]}`}
                 >
-                  {formatTime(event.startAt)} {event.title}
+                  {isDateOnly(event) ? '' : `${formatTime(event.startAt)} `}
+                  {event.title}
                 </Link>
               ))}
               {dayEvents.length > MAX_CHIPS_PER_DAY && (

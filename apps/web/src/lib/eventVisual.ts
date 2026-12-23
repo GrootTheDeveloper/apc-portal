@@ -1,7 +1,7 @@
 // Ảnh minh hoạ theo loại sự kiện — dùng chung cho trang chủ, EventCard và trang chi tiết.
 // Tách khỏi EventCard.tsx để file đó chỉ export component (react-refresh/only-export-components).
 
-import { formatDate, formatDateTime, formatTime } from './format'
+import { formatDate, formatDateTime, formatTime, isDateOnly } from './format'
 import { daysUntil } from './vnTime'
 import { timeAndDay } from './when'
 
@@ -49,6 +49,7 @@ export { partOfDay } from './when'
 export function eventWhen({ startAt, endAt }: { startAt: string; endAt: string }, now = new Date()): string {
   if (daysUntil(startAt, now) === 0 && new Date(startAt) > now) return timeAndDay(startAt, now)
   if (new Date(startAt) <= now && now < new Date(endAt)) return 'Đang diễn ra'
+  if (isDateOnly({ startAt, endAt })) return [...new Set([formatDate(startAt), formatDate(endAt)])].join(' – ')
   return formatDate(startAt) === formatDate(endAt) ? `${formatTime(startAt)} – ${formatTime(endAt)}` : `${formatDateTime(startAt)} – ${formatDateTime(endAt)}`
 }
 
