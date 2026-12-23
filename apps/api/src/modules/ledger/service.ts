@@ -13,7 +13,7 @@ import { fieldError } from '../auth/password-policy.js'
 import { currentUser } from '../auth/rbac.js'
 import { createExport, type ExportsContext } from '../exports/service.js'
 import { sendStoredFile } from '../files/service.js'
-import { lockedYearsAmong, YEAR_LOCKED } from '../years/clubYears.js'
+import { YEAR_LOCKED, yearLocks } from '../years/clubYears.js'
 
 // Sổ thu chi của CLB. Khoản đã bỏ vẫn còn dòng nhưng không hiện và không tính vào tổng nào.
 
@@ -166,9 +166,14 @@ const logged = ({ kind, amount, ...values }: Values, event: string | null | unde
 /** Năm đã chốt chỉ để xem: không thêm, sửa, bỏ khoản của năm đó, cũng không chuyển khoản vào hay ra. */
 async function assertYearsOpen(tx: Prisma.TransactionClient, date: string, current?: string) {
   const yearOf = (day: string) => schoolYearOf(startOfVnDay(day))
-  const locked = await lockedYearsAmong(tx, [...new Set([date, current ?? date].map(yearOf))])
-  if (current && locked.includes(yearOf(current))) throw conflict(YEAR_LOCKED)
-  if (locked.length > 0) throw conflict(YEAR_LOCKED, { field: 'date' })
+  const year = yearOf(date)
+  const locks = await yearLocks(tx, [...new Set([year, yearOf(current ?? date)])])
+  if (current && locks.get(yearOf(current))) throw conflict(YEAR_LOCKED)
+  if (locks.get(year)) throw conflict(YEAR_LOCKED, { field: 'date' })
+  // Gõ nhầm năm: ô chọn năm không có năm đó, nên nhận vào là không ai mở lại được khoản này để sửa.
+  if (date !== current && !locks.has(year) && year !== schoolYearOf(new Date())) {
+    throw fieldError('date', `Portal chưa có năm học ${year}-${year + 1}. Bạn xem lại ngày giúp nhé.`)
+  }
 }
 
 export async function createEntry(request: FastifyRequest) {

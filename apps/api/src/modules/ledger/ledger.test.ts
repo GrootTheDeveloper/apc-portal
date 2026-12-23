@@ -17,6 +17,9 @@ const URL = '/admin/ledger'
 const DAY = 24 * 3600 * 1000
 /** Năm học xa trong quá khứ, chỉ bài này dùng, nên tổng đếm được chính xác. */
 const YEAR = 2002
+const YEARS = [YEAR, YEAR + 1]
+/** Năm học không có trên Portal. */
+const UNKNOWN = 2012
 const far = { gte: new Date('2001-08-31T17:00:00Z'), lt: new Date('2004-08-31T17:00:00Z') }
 
 type Entry = { id: string; title: string; amount: number; updatedAt: string; date: string; hasReceipt: boolean; archived: boolean }
@@ -52,6 +55,7 @@ beforeAll(async () => {
   await people.add('manager', 'DEPARTMENT_MANAGER')
   await people.add('member')
   const startAt = new Date(`${YEAR}-10-15T11:00:00Z`)
+  await db.clubYear.createMany({ data: YEARS.map((startYear) => ({ startYear })), skipDuplicates: true })
   eventId = (await db.event.create({ data: { title: `Đón tân ${tag}`, slug: `don-tan-${tag}`, description: '', eventType: 'Giao lưu', startAt, endAt: startAt, createdById: users.board!.id, budget: 2_600_000 } })).id
   await app.ready()
 })
@@ -61,6 +65,7 @@ beforeEach(async () => {
 afterAll(async () => {
   await app.close()
   await db.ledgerEntry.deleteMany({ where: mine() })
+  await db.clubYear.deleteMany({ where: { startYear: { in: YEARS } } })
   await db.event.deleteMany({ where: mine() })
   await db.storedFile.deleteMany({ where: { uploadedById: { in: people.ids } } })
   await people.remove()
@@ -153,10 +158,8 @@ describe('sổ thu chi', () => {
   })
 
   describe('năm đã khép', () => {
-    const lock = (lockedAt: Date | null) => db.clubYear.upsert({ where: { startYear: YEAR }, create: { startYear: YEAR, status: 'CLOSED', lockedAt }, update: { lockedAt } })
-    afterEach(async () => {
-      await db.clubYear.deleteMany({ where: { startYear: YEAR } })
-    })
+    const lock = (lockedAt: Date | null) => db.clubYear.update({ where: { startYear: YEAR }, data: { lockedAt } })
+    afterEach(() => lock(null))
 
     it('chỉ xem: ghi, sửa, bỏ, lấy lại, chuyển ngày vào hay ra đều 409 và số dư không đổi', async () => {
       const inside = await create()
@@ -178,13 +181,24 @@ describe('sổ thu chi', () => {
       expect(await ledger()).toEqual(before)
     })
 
-    it('mở lại năm thì sửa được; năm chưa có trong hệ thống thì không bị tạo thêm', async () => {
+    it('mở lại năm thì sửa được', async () => {
       const entry = await create()
-      expect(await db.clubYear.count({ where: { startYear: YEAR } })).toBe(0)
+      await lock(new Date())
+      expect((await patch(entry, { amount: 1 })).statusCode).toBe(409)
       await lock(null)
       expect(await ledger()).toMatchObject({ locked: false })
       expect((await patch(entry, { amount: 1 })).statusCode).toBe(200)
     })
+  })
+
+  it('gõ nhầm sang năm học chưa có trên Portal thì báo ở ô ngày (422), không tạo thêm năm', async () => {
+    const entry = await create()
+    for (const response of [await call('board', 'POST', URL, body({ date: `${UNKNOWN}-10-16` })), await patch(entry, { date: `${UNKNOWN}-10-16` })]) {
+      expect(response.statusCode).toBe(422)
+      expect(response.json()).toMatchObject({ issues: [{ path: ['date'], message: `Portal chưa có năm học ${UNKNOWN}-${UNKNOWN + 1}. Bạn xem lại ngày giúp nhé.` }] })
+    }
+    expect(await db.clubYear.count({ where: { startYear: UNKNOWN } })).toBe(0)
+    expect((await ledger()).items).toMatchObject([{ id: entry.id, date: `${YEAR}-10-16` }])
   })
 
   it('khoản đã bỏ thì không sửa được nữa (409), lấy lại thì được; dòng vẫn còn trong database', async () => {
