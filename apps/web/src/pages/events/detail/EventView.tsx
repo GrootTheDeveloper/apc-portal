@@ -44,7 +44,7 @@ export function EventView({ event, action, back, others, fanpage }: EventViewPro
   return (
     <>
       {/* Điện thoại: ảnh bìa đứng yên dưới thanh đầu trang, phần còn lại là tấm thẻ trượt đè lên. */}
-      <div className="sticky top-0 z-0 h-[clamp(232px,66vw,320px)] sm:hidden">{cover('h-full [div&]:pb-6 [div&]:pt-[72px]')}</div>
+      <div className="sticky top-0 z-0 h-[clamp(232px,66vw,320px)] sm:hidden">{cover(`h-full [div&]:pb-6 ${back ? '[div&]:pt-[72px]' : ''}`)}</div>
       <div className="max-sm:relative max-sm:z-10 max-sm:-mt-6 max-sm:rounded-t-[24px] max-sm:bg-paper sm:contents">
         <section className="relative bg-apc-blue px-4 pb-[112px] max-sm:rounded-[inherit] text-paper md:px-8 lg:pb-[170px]">
           <div aria-hidden className="absolute inset-0 overflow-hidden rounded-[inherit]">
