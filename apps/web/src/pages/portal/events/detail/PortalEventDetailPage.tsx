@@ -100,7 +100,7 @@ function EventView({ event, view, now, refreshing, reload }: ViewProps) {
   const { state, meeting } = view
   const past = state === 'past'
   const stopped = state === 'cancelled' || state === 'postponed'
-  const hasTicket = state === 'registered' || (state === 'postponed' && event.myRegistration?.status === 'REGISTERED')
+  const hasTicket = state === 'registered' || (state === 'postponed' && event.needsSeat && event.myRegistration?.status === 'REGISTERED')
   const certificateTo = event.certificateId && hasPage(PORTAL_MENU, '/portal/certificates/:id') ? `/portal/certificates/${event.certificateId}` : null
   const meetingUrl = safeHttpUrl(event.onlineUrl)
 

@@ -26,14 +26,16 @@ describe('applicationState', () => {
 })
 
 it('ticketState: buổi hủy đứng trước, rồi tới chỗ đã hủy, rồi buổi đã qua', () => {
-  const ticket = (status: 'REGISTERED' | 'CANCELLED', eventStatus: 'PUBLISHED' | 'CANCELLED' | 'ENDED', endAt = '2026-12-21T00:00:00Z', postponedAt: string | null = null) =>
-    ticketState({ status, event: { status: eventStatus, endAt, postponedAt } }, now)
+  const ticket = (status: 'REGISTERED' | 'CANCELLED', eventStatus: 'PUBLISHED' | 'CANCELLED' | 'ENDED', endAt = '2026-12-21T00:00:00Z', postponedAt: string | null = null, cancelReason: string | null = null) =>
+    ticketState({ status, event: { status: eventStatus, endAt, postponedAt, cancelReason } }, now)
   expect(ticket('REGISTERED', 'PUBLISHED')).toBe('seated')
   expect(ticket('REGISTERED', 'PUBLISHED', '2026-12-19T00:00:00Z')).toBe('past')
   expect(ticket('REGISTERED', 'PUBLISHED', '2026-12-19T00:00:00Z', '2026-12-18T00:00:00Z')).toBe('seated')
   expect(ticket('REGISTERED', 'ENDED')).toBe('past')
   expect(ticket('CANCELLED', 'ENDED')).toBe('cancelled')
   expect(ticket('CANCELLED', 'CANCELLED')).toBe('eventCancelled')
+  // Đã hủy rồi lưu trữ.
+  expect(ticket('REGISTERED', 'ENDED', undefined, null, 'Phòng trùng lịch')).toBe('eventCancelled')
 })
 
 it('timeChange nói trễ hay sớm bao lâu, khác ngày thì ghi ngày', () => {

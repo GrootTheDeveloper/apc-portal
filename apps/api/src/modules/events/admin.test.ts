@@ -895,6 +895,8 @@ describe('đổi giờ hoặc địa điểm', () => {
     expect(response.json()).toMatchObject({ registeredCount: 0, noticeAt: expect.any(String) })
     expect(await db.memberNotice.count({ where: { refId: event.id, type: 'EVENT_TIME_CHANGED', userId: { in: [busy!.id, coming!.id] } } })).toBe(2)
     expect(await db.notificationDelivery.count({ where: { type: 'EVENT_RESCHEDULED', recipient: busy!.email! } })).toBe(0)
+    // Sang ngày khác thì lời báo bận cho ngày cũ hết hiệu lực.
+    expect(await db.eventRegistration.findFirstOrThrow({ where: { eventId: event.id } })).toMatchObject({ status: 'CANCELLED', busyReason: null })
   })
 
   it('buổi đã công bố: giữ giờ cũ, hết hoãn, kéo hạn nhận theo giờ mới và liệt kê khách chưa báo', async () => {

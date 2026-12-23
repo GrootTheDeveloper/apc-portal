@@ -583,6 +583,7 @@ const guestSummarySelect = {
       coverImageUrl: true,
       arriveAt: true,
       previousStartAt: true,
+      noticeAt: true,
       postponedAt: true,
       groupUrl: true,
       status: true,
@@ -607,7 +608,7 @@ type GuestSummaryRow = Prisma.EventRegistrationGetPayload<{ select: typeof guest
  */
 async function toGuestSummary(registration: GuestSummaryRow) {
   const { id, event, certificates, guestStudentId, guestCohort, guestFaculty, guestPhone, judgeAccount: account, ...registrationInfo } = registration
-  const { id: eventId, department, groupUrl, onlineUrl, audience, qualifierStartAt, qualifierEndAt, resultsPublishedAt, rulesFile, ...eventInfo } = event
+  const { id: eventId, department, groupUrl, onlineUrl, audience, qualifierStartAt, qualifierEndAt, resultsPublishedAt, rulesFile, noticeAt, ...eventInfo } = event
   const certificateCode = certificates[0]?.code ?? null
   if (audience !== 'PUBLIC' || event.status === 'DRAFT') {
     const hidden = { arriveAt: null, previousStartAt: null, postponedAt: null, startAt: null, endAt: null, location: null, registrationClosesAt: null, cancelReason: null }
@@ -635,7 +636,14 @@ async function toGuestSummary(registration: GuestSummaryRow) {
         }
       : null,
     certificateCode,
-    event: { ...eventInfo, groupUrl: seated ? groupUrl : null, onlineUrl: seated && !postponed ? onlineUrl : null, departmentName: department?.name ?? null },
+    event: {
+      ...eventInfo,
+      // Người giữ chỗ sau khi đổi giờ chỉ biết giờ mới, nhắc giờ cũ chỉ thêm rối.
+      previousStartAt: noticeAt && registration.registeredAt < noticeAt ? event.previousStartAt : null,
+      groupUrl: seated ? groupUrl : null,
+      onlineUrl: seated && !postponed ? onlineUrl : null,
+      departmentName: department?.name ?? null,
+    },
   }
 }
 
@@ -830,7 +838,7 @@ export async function registerMember(request: FastifyRequest, eventId: string): 
         // Từng hủy rồi đăng ký lại: kích hoạt lại dòng cũ như khách (E3) và cấp mã mới — mã cũ đã nằm trong email cũ.
         const updated = await tx.eventRegistration.update({
           where: { id: existing.id },
-          data: { status: 'REGISTERED', cancelledAt: null, registeredAt: new Date(), registrationCode: publicCode() },
+          data: { status: 'REGISTERED', cancelledAt: null, registeredAt: new Date(), registrationCode: publicCode(), busyReason: null, busyNote: null, busyAt: null },
         })
         registrationId = updated.id
         registeredAt = updated.registeredAt
@@ -1567,6 +1575,13 @@ export async function updateEvent(request: FastifyRequest, id: string, rawBody: 
       data: { ...patch, ...jsonPartner(patch.partner), ...notice } as Prisma.EventUncheckedUpdateInput,
       select: adminEventSelect,
     })
+    // Lời báo bận là cho ngày cũ; sang ngày mới thì mọi người báo lại nếu cần. Buổi khỏi giữ chỗ thì dòng đó chỉ để giữ lời báo.
+    if (vnDay(startAt) !== vnDay(event.startAt)) {
+      await tx.eventRegistration.updateMany({
+        where: { eventId: id, status: 'REGISTERED', attendanceStatus: 'NOT_MARKED', busyReason: { not: null } },
+        data: { busyReason: null, busyNote: null, busyAt: null, ...(needsNoSeat(updated) ? { status: 'CANCELLED', cancelledAt: new Date() } : {}) },
+      })
+    }
     // Bật hay tắt giấy cho khách sau khi đã chốt điểm danh thì giấy đổi theo ngay.
     if (patch.guestCertificate !== undefined) await syncCertificates(tx, { eventId: id })
     if (rescheduled) {

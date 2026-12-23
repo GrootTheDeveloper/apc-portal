@@ -40,8 +40,9 @@ export function applicationState(app: Pick<ApplicationResult, 'status' | 'interv
 
 export type TicketState = 'seated' | 'cancelled' | 'eventCancelled' | 'past'
 
-export function ticketState(ticket: Pick<RegistrationLookupResult, 'status'> & { event: Pick<RegistrationLookupResult['event'], 'status' | 'postponedAt' | 'endAt'> }, now = new Date()): TicketState {
-  if (ticket.event.status === 'CANCELLED') return 'eventCancelled'
+export function ticketState(ticket: Pick<RegistrationLookupResult, 'status'> & { event: Pick<RegistrationLookupResult['event'], 'status' | 'postponedAt' | 'endAt' | 'cancelReason'> }, now = new Date()): TicketState {
+  // Buổi đã hủy rồi lưu trữ thì vẫn là đã hủy.
+  if (ticket.event.status === 'CANCELLED' || ticket.event.cancelReason) return 'eventCancelled'
   if (ticket.status === 'CANCELLED') return 'cancelled'
   // Đang hoãn thì chưa diễn ra, dù ngày cũ đã qua.
   if (ticket.event.status === 'PUBLISHED' && ticket.event.postponedAt) return 'seated'

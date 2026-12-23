@@ -176,7 +176,10 @@ describe('POST /public/lookup', () => {
     const row = await db.eventRegistration.create({ data: { eventId, guestFullName: 'Khách Thử', guestEmail: guest.email, registrationCode: guest.code } })
     const seated = (await post('/public/lookup', { ...guest, code: formatCode(guest.code) })).json()
     expect(seated).toMatchObject({ kind: 'TICKET', status: 'REGISTERED', certificateCode: null, event: { groupUrl: 'https://zalo.me/g/thu', onlineUrl: 'https://meet.example.com/buoi' } })
-    expect(seated.event.previousStartAt).not.toBeNull()
+    // Giờ cũ chỉ nhắc cho người đã giữ chỗ trước lúc đổi giờ.
+    expect(seated.event.previousStartAt).toBeNull()
+    await db.event.update({ where: { id: eventId }, data: { noticeAt: new Date() } })
+    expect((await post('/public/lookup', guest)).json().event.previousStartAt).not.toBeNull()
 
     const certificate = await db.certificate.create({ data: { code: publicCode(), kind: 'ATTENDANCE', registrationId: row.id, recipientName: 'Khách Thử', content: {} } })
     expect((await post('/public/lookup', guest)).json().certificateCode).toBe(certificate.code)
