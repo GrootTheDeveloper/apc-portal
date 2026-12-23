@@ -76,6 +76,8 @@ function AppealForm({ mine: { event, witnesses, attendanceStatus }, onSent }: { 
     errors.reset()
     try {
       await api(`/portal/events/${event.id}/appeal`, { body: { note, ...(witnessId ? { witnessId } : {}) } })
+      // Nút gửi nằm cuối form, lời báo đã gửi nằm đầu trang.
+      window.scrollTo(0, 0)
       onSent()
     } catch (caught) {
       errors.fail(caught)
