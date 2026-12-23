@@ -1,9 +1,8 @@
-import { expect, type Page, test } from '@playwright/test'
+import { expect, test } from '@playwright/test'
 
-import { loginAsAdmin, loginAsUser } from './helpers.js'
+import { loginAsAdmin, loginAsUser, noOverflow } from './helpers.js'
 
 const PHONE = { width: 390, height: 844 }
-const noOverflow = async (page: Page) => expect(await page.evaluate('document.documentElement.scrollWidth <= window.innerWidth')).toBe(true)
 
 test('web khách trên điện thoại: mở menu, Esc đóng, tìm từ menu, trang không có thật', async ({ page }) => {
   await page.setViewportSize(PHONE)

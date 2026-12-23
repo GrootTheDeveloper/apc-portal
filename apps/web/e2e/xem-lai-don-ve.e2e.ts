@@ -1,5 +1,7 @@
 import { expect, type Page, test } from '@playwright/test'
 
+import { noOverflow } from './helpers.js'
+
 // Khách xem lại đơn, vé bằng một ô mã. Mỗi lượt chạy tự tạo đơn, vé mới nên chạy lại được.
 const tag = Date.now().toString(36)
 
@@ -33,7 +35,7 @@ test('vé sự kiện trên điện thoại: gõ sai có một hộp báo, gõ m
   await expect(page.getByRole('link', { name: 'Thêm vào lịch' })).toHaveAttribute('href', /^https:\/\/calendar\.google\.com\//)
   // Mã và email không lên địa chỉ trang.
   await expect(page).toHaveURL(/\/lookup$/)
-  expect(await page.evaluate('document.documentElement.scrollWidth <= window.innerWidth')).toBe(true)
+  await noOverflow(page)
 
   await page.getByRole('button', { name: 'Hủy giữ chỗ' }).click()
   const dialog = page.getByRole('alertdialog', { name: 'Bạn muốn hủy chỗ này?' })

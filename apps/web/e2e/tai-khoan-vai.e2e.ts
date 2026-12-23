@@ -1,6 +1,6 @@
 import { expect, type Page, test } from '@playwright/test'
 
-import { loginAsAdmin } from './helpers.js'
+import { loginAsAdmin, noOverflow } from './helpers.js'
 
 // Hỗ trợ tài khoản và giao vai, đi từng bước như người dùng thật. Chạy lần lượt vì dùng chung hai phiên quản trị.
 test.describe.configure({ mode: 'serial' })
@@ -139,10 +139,9 @@ test('quyền kỹ thuật cần hai người: Ban Chủ nhiệm gửi, người
 
 test('điện thoại: danh sách và bảng quyền không tràn ngang, bảng quyền xem từng vai', async () => {
   await board.setViewportSize({ width: 390, height: 844 })
-  const overflow = () => board.evaluate(() => document.documentElement.scrollWidth - window.innerWidth)
   await board.goto('/admin/accounts')
   await expect(board.getByRole('link', { name: /User/ }).first()).toBeVisible()
-  expect(await overflow()).toBeLessThanOrEqual(0)
+  await noOverflow(board)
 
   await board.goto('/admin/access-control')
   await board.getByRole('button', { name: 'Xem bảng quyền' }).click()
@@ -151,5 +150,5 @@ test('điện thoại: danh sách và bảng quyền không tràn ngang, bảng 
   await board.getByRole('group', { name: 'Xem quyền của vai' }).getByRole('button', { name: 'Quyền kỹ thuật' }).click()
   await expect(lock.getByText('Khi có sự cố')).toBeVisible()
   await expect(lock.getByText('Được')).toBeHidden()
-  expect(await overflow()).toBeLessThanOrEqual(0)
+  await noOverflow(board)
 })

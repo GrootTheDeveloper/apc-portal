@@ -1,6 +1,6 @@
 import { expect, test } from '@playwright/test'
 
-import { loginAsAdmin, loginAsUser } from './helpers.js'
+import { loginAsAdmin, loginAsUser, noOverflow } from './helpers.js'
 
 const PHONE = { width: 390, height: 844 }
 
@@ -55,7 +55,7 @@ test('năm chưa có dữ liệu vẫn mở được và chép được từ nă
   await expect(page.getByRole('dialog').getByText('Năm học 2093-2094 cũng chưa có việc nào')).toBeVisible()
   await page.goto('/admin/years/2094')
   await expect(page.getByText('Năm học 2094-2095 chưa có chương trình nào.')).toBeVisible()
-  expect(await page.evaluate('document.documentElement.scrollWidth <= window.innerWidth')).toBe(true)
+  await noOverflow(page)
 })
 
 test('quản lý ban chỉ xem kế hoạch, không vào được Các năm', async ({ page }) => {
