@@ -75,13 +75,16 @@ echo "== Nginx"
 cp "$root/ops/nginx/apc-http.conf" "$work/nginx/conf.d/"
 cp "$root/ops/nginx/apc-headers.conf" "$work/nginx/snippets/"
 sh "$root/ops/nginx/render.sh" portal.test /srv/apc 18180 13100 > "$work/nginx/conf.d/portal.conf"
+# Máy CI có lúc đã bị chương trình khác giữ cổng 443: Nginx nghe cổng riêng, curl vẫn gọi đúng địa chỉ thật.
+sed -i -E 's/listen 80\b/listen 18080/; s/listen 443\b/listen 18443/' "$work"/nginx/conf.d/*.conf
+at() { echo "--connect-to portal.test:443:$1:18443 --connect-to portal.test:80:$1:18080"; }
 w=$(host_path "$work")
 docker run -d --name "$project-nginx" --network host -v "$w/nginx/conf.d:/etc/nginx/conf.d:ro" \
   -v "$w/nginx/snippets:/etc/nginx/snippets:ro" -v "$w/certs:/etc/letsencrypt:ro" -v "$w/base:/srv/apc:ro" nginx:1.24-alpine > /dev/null
 # Chờ Nginx nhận kết nối: máy CI bận thì vài giây cố định không đủ.
-for _ in $(seq 30); do in_net curl -s -o /dev/null --max-time 2 --resolve portal.test:80:127.0.0.1 http://portal.test/ && break; sleep 1; done
+for _ in $(seq 30); do in_net curl -s -o /dev/null --max-time 2 $(at 127.0.0.1) http://portal.test/ && break; sleep 1; done
 docker exec "$project-nginx" nginx -t > "$work/log" 2>&1 && ok "nginx -t" || { docker logs "$project-nginx"; fail "nginx -t"; }
-req() { in_net curl -sk --max-time 10 --resolve portal.test:443:127.0.0.1 --resolve portal.test:80:127.0.0.1 "$@" | tr -d '\r'; }
+req() { in_net curl -sk --max-time 10 $(at 127.0.0.1) "$@" | tr -d '\r'; }
 
 has "$(req -I 'http://portal.test/news?x=1')" 'location: https://portal.test/news\?x=1' "http chuyển sang https, giữ đường dẫn"
 home=$(req -i https://portal.test/news)
@@ -124,7 +127,7 @@ echo "== IP thật và giới hạn theo IP"
 gateway=$(docker network inspect bridge -f '{{(index .IPAM.Config 0).Gateway}}')
 docker run -d --rm --name "$project-c1" nginx:1.24-alpine > /dev/null; docker run -d --rm --name "$project-c2" nginx:1.24-alpine > /dev/null
 ip1=$(docker inspect -f '{{.NetworkSettings.Networks.bridge.IPAddress}}' "$project-c1")
-login='for i in $(seq '"%s"'); do curl -sk -o /dev/null -w "%%{http_code}\n" --resolve portal.test:443:'"$gateway"' -H "Origin: https://portal.test" -H "X-Forwarded-For: 10.9.8.$i" -H "Content-Type: application/json" -d "%s" https://portal.test/api/auth/login; done'
+login='for i in $(seq '"%s"'); do curl -sk -o /dev/null -w "%%{http_code}\n" '"$(at "$gateway")"' -H "Origin: https://portal.test" -H "X-Forwarded-For: 10.9.8.$i" -H "Content-Type: application/json" -d "%s" https://portal.test/api/auth/login; done'
 attack=$(docker exec "$project-c1" sh -c "$(printf "$login" 21 '{}')" | tr -d '\r')
 other=$(docker exec "$project-c2" sh -c "$(printf "$login" 1 '{}')" | tr -d '\r')
 good=$(docker exec "$project-c2" sh -c "$(printf "$login" 1 '{\"username\":\"member.a\",\"password\":\"smoke_seed_only\"}')" | tr -d '\r')
