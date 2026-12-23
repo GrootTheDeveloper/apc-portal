@@ -19,6 +19,7 @@ import { type FileStorage, readAll } from './storage.js'
 //   3. Tệp chỉ tải được khi đã CLEAN: PUBLIC qua GET /public/files/:id, ảnh đại diện qua GET /portal/files/:id,
 //      tài liệu (DOCUMENT) chỉ qua thư viện tài liệu D4.
 //   4. Mọi đường trả ảnh nhận thêm `?w=<rộng>` để lấy bản nhỏ nhất đủ rộng (web: apps/web/src/lib/image.ts).
+//   5. Ảnh nội dung có thêm bản JPEG ở /public/files/:id/share.jpg cho thẻ xem trước khi dán link.
 
 /** Tối đa 20 MB (DOC-06). */
 export const MAX_FILE_SIZE = 20 * 1024 * 1024
@@ -101,7 +102,7 @@ export async function uploadFile(
   // Khóa ngẫu nhiên, không chứa tên gốc hay thông tin người tải lên.
   const storageKey = `files/${randomUUID()}`
   const small = image?.small ?? []
-  await putImage(context, storageKey, content, image ? 'image/webp' : mimeType, small)
+  await putImage(context, storageKey, content, image ? 'image/webp' : mimeType, small, input.purpose === 'CONTENT_IMAGE' ? image?.share : null)
   const file = await db.storedFile.create({
     data: {
       storageKey,
@@ -126,11 +127,13 @@ export async function uploadFile(
 }
 
 const smallKey = (storageKey: string, width: number) => `${storageKey}-${width}`
+const shareKey = (storageKey: string) => `${storageKey}-share`
 const webpName = (name: string) => `${name.replace(/\.[^.]+$/, '')}.webp`
 
-const putImage = (context: FilesContext, storageKey: string, main: Buffer, mimeType: string, small: { width: number; content: Buffer }[]) =>
+const putImage = (context: FilesContext, storageKey: string, main: Buffer, mimeType: string, small: { width: number; content: Buffer }[], share: Buffer | null | undefined) =>
   Promise.all([
     context.storage.put(storageKey, main, mimeType),
+    share && context.storage.put(shareKey(storageKey), share, 'image/jpeg'),
     ...small.map((item) => context.storage.put(smallKey(storageKey, item.width), item.content, 'image/webp')),
   ])
 
@@ -188,7 +191,7 @@ async function applyScan(
     where: { id: file.id, scanStatus: 'PENDING' },
     data: { scanStatus: 'REJECTED', scannedAt },
   })
-  await Promise.all([file.storageKey, ...file.smallWidths.map((width) => smallKey(file.storageKey, width))].map((key) => context.storage.delete(key)))
+  await Promise.all([file.storageKey, shareKey(file.storageKey), ...file.smallWidths.map((width) => smallKey(file.storageKey, width))].map((key) => context.storage.delete(key)))
   await audit(actor, {
     action: AUDIT_ACTIONS.FILE_MALWARE_DETECTED,
     targetType: 'FILE',
@@ -251,7 +254,7 @@ export async function shrinkOriginals(context: FilesContext, log: FastifyBaseLog
     },
     orderBy: { createdAt: 'desc' },
     take: batchSize,
-    select: { id: true, storageKey: true, originalName: true },
+    select: { id: true, storageKey: true, originalName: true, purpose: true },
   })
 
   let shrunk = 0
@@ -267,7 +270,7 @@ export async function shrinkOriginals(context: FilesContext, log: FastifyBaseLog
       continue
     }
     const storageKey = `files/${randomUUID()}`
-    await putImage(context, storageKey, image.main, 'image/webp', image.small)
+    await putImage(context, storageKey, image.main, 'image/webp', image.small, file.purpose === 'CONTENT_IMAGE' ? image.share : null)
     await db.storedFile.update({
       where: { id: file.id },
       data: {
@@ -315,6 +318,16 @@ export async function sendStoredFile(
     .header('Cache-Control', cacheControl)
     .header('Content-Disposition', contentDisposition(isImage ? 'inline' : 'attachment', file.originalName))
   return reply.send(body)
+}
+
+/** Ảnh cho thẻ xem trước khi dán link. Ảnh chưa có bản JPEG (GIF, ảnh cũ, lúc dịch vụ ảnh nghỉ) thì trả bản chính. */
+export async function sendShareImage(context: Pick<FilesContext, 'storage'>, reply: FastifyReply, id: string, cacheControl: string) {
+  const where = { id, visibility: 'PUBLIC', scanStatus: 'CLEAN' } as const
+  const file = await db.storedFile.findFirst({ where, select: { storageKey: true } })
+  if (!file) throw notFound()
+  const jpeg = await context.storage.get(shareKey(file.storageKey)).catch(() => null)
+  if (!jpeg) return sendStoredFile(context, reply, where, cacheControl)
+  return reply.header('Content-Type', 'image/jpeg').header('X-Content-Type-Options', 'nosniff').header('Cache-Control', cacheControl).send(jpeg)
 }
 
 /** Header Content-Disposition có tên tiếng Việt (RFC 6266): `filename` ASCII dự phòng + `filename*` UTF-8. */

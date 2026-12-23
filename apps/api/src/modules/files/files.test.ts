@@ -150,6 +150,7 @@ const threeSizes = {
   width: 1600,
   height: 1200,
   variants: [480, 960, 1600].map((width) => ({ width, height: (width * 3) / 4, data: Buffer.from(`ban-${width}`).toString('base64') })),
+  share: Buffer.from('ban-link').toString('base64'),
 }
 
 let main: TestApp
@@ -385,7 +386,7 @@ describe('Thu nhỏ ảnh', () => {
       const { id } = response.json()
       const stored = await db.storedFile.findUniqueOrThrow({ where: { id } })
       expect(stored).toMatchObject({ width: 1600, height: 1200, smallWidths: [480, 960], mimeType: 'image/webp', size: 8, originalName: 'ảnh bìa.webp' })
-      expect([...testApp.objects.values()].map(String).sort()).toEqual(['ban-1600', 'ban-480', 'ban-960'])
+      expect([...testApp.objects.values()].map(String).sort()).toEqual(['ban-1600', 'ban-480', 'ban-960', 'ban-link'])
 
       const get = (query: string, headers = {}) => testApp.app.inject({ method: 'GET', url: `/public/files/${id}${query}`, headers })
       for (const [query, body] of [['', 'ban-1600'], ['?w=1', 'ban-480'], ['?w=480', 'ban-480'], ['?w=481', 'ban-960'], ['?w=2000', 'ban-1600']] as const) {
@@ -399,8 +400,38 @@ describe('Thu nhỏ ảnh', () => {
       expect(again.statusCode).toBe(304)
       expect(again.body).toBe('')
       expect((await get('?w=960', { 'if-none-match': first.headers.etag })).statusCode).toBe(200)
+
+      const share = await get('/share.jpg')
+      expect(share).toMatchObject({ statusCode: 200, body: 'ban-link' })
+      expect(share.headers).toMatchObject({ 'content-type': 'image/jpeg', 'cache-control': 'public, max-age=86400', 'x-content-type-options': 'nosniff' })
     } finally {
       await testApp.app.close()
+      await media.close()
+    }
+  })
+
+  it('ảnh để dán link: ảnh chưa có bản JPEG thì trả bản chính; ảnh nội bộ, ảnh lạ thì 404', async () => {
+    const media = await fakeMedia(200, threeSizes)
+    const testApp = await createTestApp({ MEDIA_URL: media.url })
+    const plain = await createTestApp()
+    try {
+      const share = async (from: TestApp, user: 'manager' | 'member', purpose: string) => {
+        const { id } = (await upload(from, user, purpose, { name: 'a.jpg', type: 'image/jpeg', content: jpeg() })).json()
+        return from.app.inject({ method: 'GET', url: `/public/files/${id}/share.jpg` })
+      }
+      const original = await share(plain, 'manager', 'CONTENT_IMAGE')
+      expect(original.statusCode).toBe(200)
+      expect(original.headers['content-type']).toBe('image/jpeg')
+      expect(original.rawPayload.equals(jpeg())).toBe(true)
+      expect((await share(testApp, 'member', 'CONTENT_IMAGE')).statusCode).toBe(404)
+      const kept = testApp.objects.size
+      expect((await share(testApp, 'manager', 'AVATAR')).statusCode).toBe(404)
+      // Ảnh không dán link được thì không lưu thêm bản JPEG.
+      expect(testApp.objects.size).toBe(kept + 3)
+      expect((await testApp.app.inject({ method: 'GET', url: '/public/files/khong-co/share.jpg' })).statusCode).toBe(404)
+    } finally {
+      await testApp.app.close()
+      await plain.app.close()
       await media.close()
     }
   })
@@ -520,6 +551,7 @@ describe('Thu nhỏ ảnh', () => {
       expect(await stored(id)).toMatchObject({ mimeType: 'image/webp', originalName: 'goc.webp', smallWidths: [480, 960] })
       expect(testApp.objects.has(before.storageKey)).toBe(false)
       expect((await testApp.app.inject({ method: 'GET', url: `/public/files/${id}?w=480` })).body).toBe('ban-480')
+      expect((await testApp.app.inject({ method: 'GET', url: `/public/files/${id}/share.jpg` })).body).toBe('ban-link')
 
       const bad = await send('hong.jpg')
       await shrinkOriginals({ ...context, mediaUrl: broken.url }, silentLog, { batchSize: 1 })

@@ -5,6 +5,8 @@ import { afterAll, beforeAll, describe, expect, it } from 'vitest'
 import { buildApp } from '../../app.js'
 import { loadConfig } from '../../config.js'
 import { db } from '../../db/client.js'
+import { escapeHtml } from '../email/layout.js'
+import { shareSettings } from '../website/settings.js'
 
 // Test tích hợp với Postgres thật: tự tạo dữ liệu trong beforeAll, xóa sạch trong afterAll.
 const config = loadConfig({ NODE_ENV: 'test' })
@@ -166,6 +168,65 @@ describe('GET /public/sitemap.xml', () => {
     expect(body).not.toContain(`sk-archived-${tag}`)
     expect(body).not.toContain(`sk-club-${tag}`)
     expect(body).not.toContain(`sk-dept-${tag}`)
+  })
+})
+
+describe('GET /public/page-head', () => {
+  const read = async (query: string) => {
+    const res = await app.inject({ method: 'GET', url: `/public/page-head${query}` })
+    expect(res.statusCode).toBe(200)
+    expect(res.headers['content-type']).toBe('text/html; charset=utf-8')
+    return res.body
+  }
+  const head = async (path: string) =>
+    Object.fromEntries([...(await read(`?path=${encodeURIComponent(path)}`)).matchAll(/<meta property="([^"]+)" content="([^"]*)">/g)].map(([, key, value]) => [key, value]))
+
+  it('trang chi tiết: tên, câu giới thiệu, địa chỉ của nó; ảnh tải lên lấy bản JPEG', async () => {
+    const [event, post, project] = [createdEventIds[0]!, createdPostIds[0]!, createdProjectIds[0]!]
+    await db.event.update({ where: { id: event }, data: { summary: 'Hai giờ là xong.', coverImageUrl: '/api/public/files/anhbia' } })
+    await db.post.update({ where: { id: post }, data: { thumbnailUrl: 'anhbai', metaTitle: 'Tên khi chia sẻ' } })
+    await db.project.update({ where: { id: project }, data: { description: `Dài\n\n${'chữ '.repeat(100)}` } })
+
+    expect(await head(`/events/sk-pub-${tag}`)).toEqual({
+      'og:site_name': 'CLB APC',
+      'og:type': 'website',
+      'og:title': `Sự kiện sk-pub-${tag} — CLB APC`,
+      'og:description': 'Hai giờ là xong.',
+      'og:image': `${expectedBase}/api/public/files/anhbia/share.jpg`,
+      'og:url': `${expectedBase}/events/sk-pub-${tag}`,
+    })
+    expect(await head(`/contests/sk-pub-${tag}`)).toMatchObject({ 'og:title': `Sự kiện sk-pub-${tag} — CLB APC` })
+    expect(await head(`/news/bai-pub-${tag}`)).toMatchObject({ 'og:title': 'Tên khi chia sẻ — CLB APC', 'og:description': 'Tóm tắt test sitemap.', 'og:image': `${expectedBase}/api/public/files/anhbai/share.jpg` })
+    const long = (await head(`/projects/duan-pub-${tag}`))['og:description']!
+    expect(long).toMatch(/^Dài chữ .*chữ…$/)
+    expect(long.length).toBeLessThanOrEqual(200)
+  })
+
+  it('trang chung có tên riêng; trang chủ và trang khác dùng thẻ của cả web', async () => {
+    const site = await shareSettings()
+    const shared = { 'og:title': escapeHtml(site.shareTitle), 'og:description': escapeHtml(site.shareText) }
+    expect(await head('/recruitment')).toMatchObject({ 'og:title': 'Gia nhập APC — CLB APC', 'og:url': `${expectedBase}/recruitment` })
+    expect(await head('/')).toMatchObject({ ...shared, 'og:url': `${expectedBase}/`, 'og:image': expect.stringMatching(/^https?:.+\.jpg$/) })
+    for (const query of ['', '?path=', '?path=/portal/x', '?path=/events/a/b/c', '?path=//la.example/x', '?path=/events/%00', `?path=/${'a'.repeat(400)}`, '?path=/events&path=/news']) {
+      const body = await read(query)
+      expect(body, query).toContain(`content="${shared['og:title']}"`)
+      expect(body, query).not.toContain('og:url')
+    }
+  })
+
+  it('nháp, nội bộ, đã cất thì không lộ tên', async () => {
+    for (const path of [`/events/sk-draft-${tag}`, `/events/sk-club-${tag}`, `/events/sk-archived-${tag}`, `/news/bai-draft-${tag}`, `/news/bai-internal-${tag}`, `/news/bai-archived-${tag}`, `/projects/duan-draft-${tag}`, `/recruitment/khong-co-${tag}`]) {
+      const tags = await head(path)
+      expect(tags['og:title'], path).not.toContain(tag)
+      expect(tags).not.toHaveProperty('og:url')
+    }
+  })
+
+  it('chữ người viết gõ vào không thành HTML hay lệnh của Nginx', async () => {
+    await db.post.update({ where: { id: createdPostIds[0]! }, data: { metaTitle: '"><script>x</script><!--# include virtual="/a" -->' } })
+    const body = await read(`?path=/news/bai-pub-${tag}`)
+    expect(body).not.toMatch(/<script|<!--/)
+    expect(body.split('\n').every((line) => /^<meta property="[a-z:_]+" content="[^"<>]*">$/.test(line))).toBe(true)
   })
 })
 

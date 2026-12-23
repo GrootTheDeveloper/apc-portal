@@ -28,7 +28,7 @@ export function HomePage() {
   const { data, error } = useApi<HomeData>(preview ? '/admin/organization/featured-content/preview' : '/public/home', options)
   const { round } = useSiteContext()
   const { site, editing } = useSite()
-  const { shareTitle, shareText, shareImage } = site.settings
+  const { shareTitle, shareText } = site.settings
   const bannerHidden = site.pages.home.hidden.includes('banner')
 
   // Trang chủ: mỗi phần vừa một màn hình và cuộn luôn hít trọn vào một phần (CSS trong home.css, chỉ áp dụng màn rộng).
@@ -40,7 +40,7 @@ export function HomePage() {
 
   return (
     <main>
-      <Seo fullTitle title={shareTitle} description={shareText} path="/" imageUrl={shareImage || '/assets/home/photos/hero.jpg'} />
+      <Seo fullTitle title={shareTitle} description={shareText} path="/" />
       {preview && (
         <div className="sticky top-[72px] z-30 flex transition-[top] duration-200 [.site-body:has(.nav-up)_&]:top-0 flex-wrap items-center justify-between gap-3 border-b-2 border-ink bg-apc-gold px-6 py-3 font-bold text-ink">
           <span>{error ? `Tụi mình chưa tải được bản xem trước. ${error.message}` : 'Bạn đang xem trước nội dung nổi bật vừa chọn, chưa lưu.'}</span>

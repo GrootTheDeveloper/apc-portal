@@ -16,5 +16,5 @@ COPY apps/web/nginx.conf /etc/nginx/nginx.conf
 COPY --from=build /repo/apps/web/dist /usr/share/nginx/html
 USER nginx
 EXPOSE 8080
-HEALTHCHECK --interval=10s --timeout=5s --retries=6 CMD wget -qO /dev/null http://127.0.0.1:8080/ || exit 1
+HEALTHCHECK --interval=10s --timeout=5s --retries=6 CMD wget -qO /dev/null http://127.0.0.1:8080/favicon.png || exit 1
 CMD ["nginx", "-e", "/dev/stderr", "-g", "daemon off;"]

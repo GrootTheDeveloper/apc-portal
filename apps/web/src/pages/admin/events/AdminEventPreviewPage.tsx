@@ -40,7 +40,6 @@ export function AdminEventPreviewPage() {
               title={event.title}
               description={event.description.split('\n\n')[0].slice(0, 160)}
               path={`/admin/events/${event.id}/preview`}
-              imageUrl={event.coverImageUrl}
               robots="noindex, nofollow"
             />
             <p className="admin-note admin-note-gold">

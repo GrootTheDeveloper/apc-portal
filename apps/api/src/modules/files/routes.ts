@@ -9,6 +9,7 @@ import {
   fileParamsSchema,
   invalidFile,
   MAX_FILE_SIZE,
+  sendShareImage,
   sendStoredFile,
   uploadFile,
   uploadPurposeSchema,
@@ -69,9 +70,14 @@ export function filesRoutes(context: FilesContext) {
 
     // Tệp công khai (ảnh bài viết, dự án, sự kiện): chỉ PUBLIC + CLEAN.
     // 300 lượt/phút mỗi IP: rộng hơn các route khác vì một trang có hơn chục ảnh và cả lớp có thể chung một mạng.
-    app.get('/public/files/:id', { config: { rateLimit: { max: 300, timeWindow: '1 minute' } } }, async (request, reply) => {
+    const manyImages = { config: { rateLimit: { max: 300, timeWindow: '1 minute' } } }
+    app.get('/public/files/:id', manyImages, async (request, reply) => {
       const { id } = fileParamsSchema.parse(request.params)
       return sendStoredFile(context, reply, { id, visibility: 'PUBLIC' }, 'public, max-age=86400')
+    })
+    app.get('/public/files/:id/share.jpg', manyImages, async (request, reply) => {
+      const { id } = fileParamsSchema.parse(request.params)
+      return sendShareImage(context, reply, id, 'public, max-age=86400')
     })
 
     // Ảnh đại diện và ảnh bìa chỉ hiện trong nội bộ (MEM-10). Tài liệu (DOCUMENT) không tải ở đây mà qua D4; ảnh bảng tin có đường riêng.

@@ -38,7 +38,7 @@ export function EventDetailPage() {
   return (
     <>
       <main key={event.id}>
-        <Seo title={event.title} description={(event.summary ?? event.description.split('\n\n')[0]!).slice(0, 160)} path={`/events/${event.slug}`} imageUrl={event.coverImageUrl} />
+        <Seo title={event.title} description={(event.summary ?? event.description.split('\n\n')[0]!).slice(0, 160)} path={`/events/${event.slug}`} />
         <EventView
           event={event}
           fanpage={fanpage}

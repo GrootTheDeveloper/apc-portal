@@ -10,7 +10,7 @@ use std::time::{Duration, Instant};
 use base64::Engine;
 use base64::engine::general_purpose::STANDARD;
 
-use crate::picture::{self, Reject, Variant};
+use crate::picture::{self, Pictures, Reject, Variant};
 
 pub const MAX_BODY: usize = 20 * 1024 * 1024;
 const MAX_HEAD: usize = 8 * 1024;
@@ -158,9 +158,9 @@ fn images(stream: &mut TcpStream, length: Option<usize>, rest: Vec<u8>) -> Answe
         return failure("503 Service Unavailable", "busy");
     }
     match receiver.recv_timeout(WORK_TIME) {
-        Ok(Ok(variants)) => Answer {
+        Ok(Ok(pictures)) => Answer {
             status: "200 OK",
-            body: to_json(&variants),
+            body: to_json(&pictures),
         },
         Ok(Err(Reject::TooManyPixels)) => failure("422 Unprocessable Content", "too_many_pixels"),
         // Kênh đứt nghĩa là bộ giải mã đổ vì ảnh dị dạng.
@@ -173,7 +173,7 @@ fn images(stream: &mut TcpStream, length: Option<usize>, rest: Vec<u8>) -> Answe
     }
 }
 
-fn to_json(variants: &[Variant]) -> String {
+fn to_json(Pictures { variants, share }: &Pictures) -> String {
     let list: Vec<String> = variants
         .iter()
         .map(
@@ -193,8 +193,9 @@ fn to_json(variants: &[Variant]) -> String {
         .last()
         .map_or((0, 0), |main| (main.width, main.height));
     format!(
-        "{{\"width\":{width},\"height\":{height},\"variants\":[{}]}}",
-        list.join(",")
+        "{{\"width\":{width},\"height\":{height},\"variants\":[{}],\"share\":\"{}\"}}",
+        list.join(","),
+        STANDARD.encode(share)
     )
 }
 
@@ -325,6 +326,7 @@ mod tests {
             let answer = caller.join().unwrap();
             assert!(answer.starts_with("HTTP/1.1 200"), "{answer}");
             assert!(answer.contains("{\"width\":1000,\"height\":500,\"variants\":[{\"width\":480,\"height\":240,\"data\":\"UklGR"));
+            assert!(answer.contains("],\"share\":\"/9j/"));
         }
     }
 

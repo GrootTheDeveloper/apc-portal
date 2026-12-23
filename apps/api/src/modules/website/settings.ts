@@ -104,6 +104,9 @@ function liveSettings(row: Row): Settings {
   }
 }
 
+/** Phần "Khi chia sẻ link" của bản đang chạy. */
+export const shareSettings = async () => liveSettings(await db.siteSetting.findUnique({ where: SINGLETON }))
+
 const settingPage = (client: Client) => client.sitePage.findUnique({ where: { key: SETTINGS } })
 const pick = (values: Json, keys: readonly string[]) => Object.fromEntries(keys.flatMap((key) => (key in values ? [[key, values[key]]] : [])))
 

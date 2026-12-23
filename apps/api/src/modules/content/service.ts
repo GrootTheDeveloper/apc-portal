@@ -37,7 +37,7 @@ const newestFirst = [{ publishedAt: { sort: 'desc', nulls: 'last' } }, { id: 'de
 // ─── NEWS (POST) ──────────────────────────────────────────────────────────────
 
 /** Bài công khai: đã công bố và phạm vi PUBLIC. Bài nháp, lưu trữ, nội bộ coi như không tồn tại (docs/02 §12). */
-const publicPost = { status: 'PUBLISHED', scope: 'PUBLIC' } as const
+export const publicPost = { status: 'PUBLISHED', scope: 'PUBLIC' } as const
 
 /** Chỉ select các trường cần hiển thị — KHÔNG lấy authorId, publishedById, departmentId. */
 const newsSearchSelect = {
