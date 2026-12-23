@@ -6,7 +6,7 @@ import type { Document as DocumentRecord, Prisma, Role } from '../../db/generate
 import { conflict, forbidden, notFound } from '../../lib/errors.js'
 import { pageArgs, toPage, wholeListQuery } from '../../lib/pagination.js'
 import { AUDIT_ACTIONS, audit, AuditCategory, AuditResult } from '../audit/service.js'
-import { assertInScope, type AuthUser, canAccessDepartment, currentUser, departmentScope, hasRole } from '../auth/rbac.js'
+import { assertInScope, type AuthUser, canAccessDepartment, currentUser, departmentScope, hasRole, isTechOnly } from '../auth/rbac.js'
 import { incidentIdSchema, reasonSchema } from '../accounts/service.js'
 import { sendStoredFile, type FilesContext } from '../files/service.js'
 
@@ -395,7 +395,7 @@ async function assertLibraryReader(user: AuthUser) {
 }
 
 export function portalAccessWhere(user: AuthUser): Prisma.DocumentWhereInput {
-  if (hasRole(user, 'TECH_ADMIN')) throw notFound()
+  if (isTechOnly(user)) throw notFound()
   if (hasRole(user, 'BOARD')) return { status: 'ACTIVE' }
   const departments = new Set([...(user.departmentId ? [user.departmentId] : []), ...managedDepartmentIds(user)])
   const roles = [...new Set(user.roles.map(({ role }) => role))] as Role[]

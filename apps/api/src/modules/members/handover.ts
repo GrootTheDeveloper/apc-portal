@@ -59,14 +59,13 @@ export async function getHandover(id: string, now = new Date()) {
       where: { ...receiverWhere, id: { not: id } },
       orderBy: [{ fullName: 'asc' }, { id: 'asc' }],
       take: 500,
-      select: { id: true, fullName: true, avatarUrl: true, roles: { where: { role: { in: ['BOARD', 'TECH_ADMIN'] }, status: { in: ['PENDING', 'ACTIVE'] }, ...effectiveRoleWindow(now) }, select: { role: true } } },
+      select: { id: true, fullName: true, avatarUrl: true },
     }),
     webConsents(id),
   ])
   return {
     items: items.map((item) => ({ key: item.key, kind: item.kind, label: item.label, role: item.kind === 'ROLE' ? item.row.role : null })),
-    // Một bạn không giữ cùng lúc Ban Chủ nhiệm và quyền kỹ thuật, nên web cần biết để lọc người nhận.
-    people: people.map(({ roles, ...person }) => ({ ...person, privilegedRole: roles[0]?.role ?? null })),
+    people,
     onWeb: web.name,
   }
 }

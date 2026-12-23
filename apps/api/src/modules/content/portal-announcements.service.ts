@@ -4,7 +4,7 @@ import { db } from '../../db/client.js'
 import type { Prisma } from '../../db/generated/client.js'
 import { forbidden, notFound } from '../../lib/errors.js'
 import { pageArgs, pageQuery } from '../../lib/pagination.js'
-import { hasRole, type AuthUser } from '../auth/rbac.js'
+import { type AuthUser, isTechOnly } from '../auth/rbac.js'
 
 // ─── SCHEMA VALIDATION ───────────────────────────────────────────────────────
 
@@ -24,7 +24,7 @@ const announcementParams = z.object({ id: z.string().min(1).max(64) })
  */
 function buildAudienceWhere(user: AuthUser): Prisma.PostWhereInput {
   // TECH_ADMIN không được biết dữ liệu nghiệp vụ tồn tại (docs/02 §8.5) — 404 như tài liệu nội bộ.
-  if (hasRole(user, 'TECH_ADMIN')) throw notFound()
+  if (isTechOnly(user)) throw notFound()
 
   const roleNames = user.roles.map((grant) => grant.role)
   // MEMBER là vai trò ảo của mọi tài khoản (RP-01), thêm vào để khớp audienceRoles chứa MEMBER.

@@ -616,7 +616,7 @@ model RoleDecision {
 }
 
 // Gán vai trò quản lý/đặc quyền (docs/02 §9). Một người có thể có nhiều dòng,
-// ví dụ quản lý 2 ban. Không được vừa BOARD vừa TECH_ADMIN (BR-21) — kiểm ở service.
+// ví dụ quản lý 2 ban. Một người giữ được cả BOARD lẫn TECH_ADMIN (BR-21).
 model UserRole {
   id     String @id @default(cuid())
   userId String

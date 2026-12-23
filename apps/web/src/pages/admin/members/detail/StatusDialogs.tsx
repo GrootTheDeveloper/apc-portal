@@ -25,7 +25,7 @@ import { LEAVE_REASONS, PAUSE_REASONS } from './memberText'
 type DialogProps = { detail: MemberDetail; onClose: () => void; onChanged: () => void }
 type FormErrors = ReturnType<typeof useFormErrors>
 type HeldItem = { key: string; kind: 'ROLE' | 'TASKS' | 'EVENTS' | 'ASSET' | 'CONTACTS'; label: string; role: RoleName | null }
-type Handover = { items: HeldItem[]; people: { id: string; fullName: string; avatarUrl: string | null; privilegedRole: RoleName | null }[]; onWeb: boolean }
+type Handover = { items: HeldItem[]; people: { id: string; fullName: string; avatarUrl: string | null }[]; onWeb: boolean }
 
 /** Gửi một lần đổi tình trạng: xong thì đóng hộp, báo và tải lại hồ sơ; lỗi thì gắn vào ô. */
 function useStatusChange({ detail, onClose, onChanged }: DialogProps, done: string) {
@@ -169,9 +169,8 @@ function HandoverFields({ data, to, onChange, errors, disabled }: HandoverFields
   const things = data.items.filter((item) => item.kind !== 'CONTACTS')
 
   const row = (item: HeldItem, label = item.label) => {
-    // Không ai tự nhận vai cho mình; Ban Chủ nhiệm và quyền kỹ thuật không về cùng một người.
-    const clash = item.role === 'BOARD' ? 'TECH_ADMIN' : item.role === 'TECH_ADMIN' ? 'BOARD' : null
-    const people = data.people.filter((person) => !item.role || (person.id !== user?.id && (!clash || person.privilegedRole !== clash)))
+    // Không ai tự nhận vai cho mình.
+    const people = data.people.filter((person) => !item.role || person.id !== user?.id)
     const person = people.find(({ id }) => id === to[item.key])
     const messages = errors.paths[`handover.${item.key}`]
     const errorId = `handover-${item.key}-error`

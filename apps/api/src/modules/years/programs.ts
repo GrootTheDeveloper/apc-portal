@@ -6,7 +6,7 @@ import type { Prisma, YearProgramStatus } from '../../db/generated/client.js'
 import { schoolYearOf } from '../../lib/clubYear.js'
 import { conflict, notFound } from '../../lib/errors.js'
 import { AUDIT_ACTIONS, audit, AuditCategory, AuditResult } from '../audit/service.js'
-import { type AuthUser, canAccessDepartment, currentUser, hasRole } from '../auth/rbac.js'
+import { type AuthUser, canAccessDepartment, currentUser, hasRole, isTechOnly } from '../auth/rbac.js'
 import { portalAccessWhere } from '../documents/service.js'
 import { createEvent } from '../events/service.js'
 import { clubEventWhere, currentYear, documentSelect, eventTurnout, lockYear, outsideEventWhere, toDocument, yearChoices, yearParam } from './clubYears.js'
@@ -132,7 +132,7 @@ export async function getPlan(request: FastifyRequest) {
     }),
     yearChoices(year, current),
     // Giữ quyền kỹ thuật không đọc tài liệu nghiệp vụ, kể cả khi còn quản lý một ban.
-    hasRole(user, 'TECH_ADMIN') ? null : db.document.findFirst({ where: { AND: [portalAccessWhere(user), { planOfYears: { some: { startYear: year } } }] }, select: documentSelect }),
+    isTechOnly(user) ? null : db.document.findFirst({ where: { AND: [portalAccessWhere(user), { planOfYears: { some: { startYear: year } } }] }, select: documentSelect }),
   ])
   const turnout = await eventTurnout(db, [...programs.flatMap((program) => program.event?.id ?? []), ...outside.map((event) => event.id)])
   return {

@@ -22,7 +22,7 @@ export const bootstrapInputSchema = z
     termEndsAt: z.iso.date({ error: 'Ngày kết thúc nhiệm kỳ có dạng YYYY-MM-DD.' }),
   })
   .superRefine((value, ctx) => {
-    // BR-21: hai vai trò đặc quyền do hai người khác nhau giữ.
+    // RP-15: lần tạo đầu tiên luôn là hai người khác nhau, để có người thứ hai duyệt.
     if (value.board.username === value.tech.username) {
       ctx.addIssue({ code: 'custom', path: ['tech', 'username'], message: 'Hai người phải khác tên đăng nhập.' })
     }

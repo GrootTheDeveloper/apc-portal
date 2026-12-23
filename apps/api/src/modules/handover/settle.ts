@@ -72,11 +72,6 @@ async function giveRole(tx: Tx, item: Item, context: Context) {
     return
   }
 
-  if (role === 'BOARD') {
-    // BR-21: giữa lúc lên lịch và lúc này bạn ấy có thể đã được giao quyền kỹ thuật.
-    const tech = await tx.userRole.count({ where: { userId, role: 'TECH_ADMIN', status: { in: [...LIVE] }, ...effectiveRoleWindow(now) } })
-    if (tech > 0) return
-  }
   if (held) {
     await tx.userRole.update({ where: { id: held.id }, data: { expiresAt: until } })
     await tx.handoverItem.update({ where: { id: item.id }, data: { userRoleId: held.id } })

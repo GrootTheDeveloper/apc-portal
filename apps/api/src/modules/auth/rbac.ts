@@ -102,6 +102,9 @@ export function hasRole(user: AuthUser, role: Role): boolean {
   return user.roles.some((grant) => grant.role === role)
 }
 
+/** Chỉ giữ quyền kỹ thuật: không đọc nội dung nghiệp vụ (docs/02 §8.5). Vừa ở Ban Chủ nhiệm thì đọc như Ban Chủ nhiệm (RP-19). */
+export const isTechOnly = (user: AuthUser) => hasRole(user, 'TECH_ADMIN') && !hasRole(user, 'BOARD')
+
 /**
  * Người dùng được xem dữ liệu nghiệp vụ thuộc ban này không (docs/02 mục 5, 7):
  * BOARD được toàn câu lạc bộ (ALL); DEPARTMENT_MANAGER chỉ ban mình quản lý (SCOPE);

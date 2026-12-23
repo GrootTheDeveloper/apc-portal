@@ -49,8 +49,8 @@ export function GrantDialog({ role, place: initialPlace, data, viewerId, onClose
   const leaving = place?.holders[0]
   const own = leaving?.userId === viewerId
 
-  // Ban Chủ nhiệm và quyền kỹ thuật không giữ cùng lúc, nên ai đã có một trong hai thì không nằm trong ô chọn.
-  const taken = new Set((role === 'DEPARTMENT_MANAGER' ? (place?.holders ?? []) : data.holders.filter((holder) => holder.role !== 'DEPARTMENT_MANAGER')).map((holder) => holder.userId))
+  // Ai đang giữ đúng vai này rồi thì không nằm trong ô chọn.
+  const taken = new Set((role === 'DEPARTMENT_MANAGER' ? (place?.holders ?? []) : data.holders.filter((holder) => holder.role === role)).map((holder) => holder.userId))
   const candidates = (accounts.data?.items ?? [])
     .filter((account) => account.id !== viewerId && !taken.has(account.id))
     .toSorted((a, b) => a.fullName.localeCompare(b.fullName, 'vi'))

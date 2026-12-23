@@ -73,7 +73,7 @@ export async function executeTwoFactorReset(request: FastifyRequest, userId: str
     if (executedById === userId) throw forbidden('Yêu cầu này về chính bạn nên cần một bạn khác giữ quyền kỹ thuật duyệt.')
     const reset = await tx.twoFactorReset.findFirst({ where: { userId, status: 'PENDING' } })
     if (!reset) throw conflict(NO_PENDING)
-    // BR-21 cấm giữ hai vai trò cùng lúc, nhưng người xác nhận có thể đã đổi từ BOARD sang TECH_ADMIN trong lúc chờ.
+    // Một bạn có thể giữ cả hai vai (BR-21), nhưng gửi và duyệt vẫn phải là hai người.
     if (reset.requestedById === executedById) throw forbidden('Bạn là người gửi yêu cầu này nên cần một bạn khác duyệt.')
     const confirmedByBoard = await tx.userRole.count({
       where: { userId: reset.requestedById, role: 'BOARD', user: { status: 'ACTIVE' }, ...activeRoleWhere(now) },

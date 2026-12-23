@@ -396,8 +396,8 @@ Trưởng dự án duyệt 22/12/2026. Người có trạng thái Cựu thành v
 | RP-15 | Tài khoản `BOARD` đầu tiên và `TECH_ADMIN` đầu tiên được tạo cho hai hồ sơ thành viên đã xác định trong cùng quy trình bootstrap dùng một lần; mỗi tài khoản có vai trò nền `MEMBER` và đúng một vai trò đặc quyền tương ứng, bắt buộc đổi mật khẩu và thiết lập TOTP trước mọi thao tác production |
 | RP-16 | Import thành viên không được gán sẵn vai trò đặc quyền; mọi tài khoản nhập vào bắt đầu với `MEMBER` |
 | RP-17 | File export chứa dữ liệu cá nhân chỉ được tải bởi người tạo trong 24 giờ và phải bị xóa tự động sau thời hạn. Ngoại lệ: file trả lời yêu cầu dữ liệu cá nhân do `BOARD` tạo được giao cho một tài khoản đang hoạt động tải; lúc tải vẫn kiểm lại tài khoản và quyền, có ghi nhật ký |
-| RP-18 | Production duy trì tối thiểu hai `BOARD` và hai `TECH_ADMIN` đang hoạt động, do những người khác nhau nắm giữ |
-| RP-19 | Cùng một tài khoản không được đồng thời mang `BOARD` và `TECH_ADMIN` để duy trì tách biệt nghiệp vụ/kỹ thuật |
+| RP-18 | Production duy trì tối thiểu hai `BOARD` và hai `TECH_ADMIN` đang hoạt động |
+| RP-19 | Một tài khoản được mang cả `BOARD` và `TECH_ADMIN`, quyền là hợp của hai vai trò; thao tác `DUAL` và khôi phục TOTP vẫn cần hai người khác nhau |
 | RP-20 | Đơn ứng tuyển quá 12 tháng được tác vụ nền ẩn danh tự động mỗi đêm bằng định danh dịch vụ, không cần `DUAL`; audit log ghi số dòng đã xử lý và không chép dữ liệu cá nhân (Trưởng dự án duyệt 22/12/2026) |
 
 ## 10. Vòng đời tài khoản
@@ -517,7 +517,7 @@ Khi cần ghi thay đổi trước/sau, audit log chỉ lưu tên trường và 
 - Release production bị chặn nếu có ít hơn hai `BOARD` hoặc hai `TECH_ADMIN` đang hoạt động.
 - Hệ thống gửi cảnh báo trước 30 ngày và 7 ngày cho vai trò đặc quyền sắp hết hạn; danh sách cảnh báo chỉ hết khi đã có người kế nhiệm hợp lệ hoặc ngày hết hạn được cập nhật đúng quy trình.
 - Vai trò `BOARD` hoặc `TECH_ADMIN` quá hạn mà chưa có người nhận vẫn gọi được API đặc quyền và được báo đỏ; có người nhận thì chuyển Hết hạn.
-- Hệ thống từ chối gán `BOARD` và `TECH_ADMIN` cho cùng một tài khoản.
+- Tài khoản mang cả `BOARD` và `TECH_ADMIN` không tự duyệt được yêu cầu `DUAL` do chính mình gửi.
 
 ### AC-RBAC-07. Import, export và dữ liệu cá nhân
 

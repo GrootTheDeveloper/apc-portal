@@ -206,20 +206,23 @@ describe('privileged roles and term end (RP-03, QĐ-6)', () => {
     })
   })
 
-  it('never lets one account hold BOARD and TECH_ADMIN, even while one is pending (409)', async () => {
+  it('một bạn giữ được cả hai vai, không giao trùng vai đang có, và không tự duyệt yêu cầu mình gửi', async () => {
     const until = new Date(Date.now() + 90 * DAY)
     await isolated(until, async (tx) => {
-      const board = await userIn(tx, 'ex-board', 'BOARD')
-      const pendingBoard = await userIn(tx, 'ex-pb', 'BOARD', 'PENDING')
+      const both = await userIn(tx, 'ex-both', 'BOARD')
+      const other = await userIn(tx, 'ex-other', 'BOARD')
       const tech = await userIn(tx, 'ex-tech', 'TECH_ADMIN')
-      const by = actor(board.id, 'BOARD')
       const body = (role: string) => ({ role, expiresAt: until.toISOString(), reason: 'Thử' })
-      await expect(grantRoleInTx(tx, by, pendingBoard.id, body('TECH_ADMIN'), OPTIONS)).rejects.toMatchObject({ statusCode: 409 })
-      await expect(grantRoleInTx(tx, by, tech.id, body('BOARD'), OPTIONS)).rejects.toMatchObject({ statusCode: 409 })
-      // Quyết định TECH_ADMIN đang chờ cũng tính.
+      const decided = await grantRoleInTx(tx, actor(other.id, 'BOARD'), both.id, body('TECH_ADMIN'), OPTIONS)
+      await expect(grantRoleInTx(tx, actor(other.id, 'BOARD'), both.id, body('TECH_ADMIN'), OPTIONS)).rejects.toMatchObject({ statusCode: 409 })
+      await executeDecisionInTx(tx, actor(tech.id, 'TECH_ADMIN'), decided.id, OPTIONS)
+      expect(await tx.userRole.count({ where: { userId: both.id, role: { in: ['BOARD', 'TECH_ADMIN'] }, status: { in: ['PENDING', 'ACTIVE'] } } })).toBe(2)
+      await expect(grantRoleInTx(tx, actor(other.id, 'BOARD'), both.id, body('BOARD'), OPTIONS)).rejects.toMatchObject({ statusCode: 409 })
+      expect((await grantRoleInTx(tx, actor(both.id, 'BOARD'), tech.id, body('BOARD'), OPTIONS)).kind).toBe('role')
+
       const plain = await userIn(tx, 'ex-plain')
-      await grantRoleInTx(tx, by, plain.id, body('TECH_ADMIN'), OPTIONS)
-      await expect(grantRoleInTx(tx, by, plain.id, body('BOARD'), OPTIONS)).rejects.toMatchObject({ statusCode: 409 })
+      const own = await grantRoleInTx(tx, actor(both.id, 'BOARD'), plain.id, body('TECH_ADMIN'), OPTIONS)
+      await expect(executeDecisionInTx(tx, actor(both.id, 'TECH_ADMIN'), own.id, OPTIONS)).rejects.toMatchObject({ statusCode: 403 })
     })
   })
 
@@ -415,22 +418,6 @@ describe('góp ý review A6 — lần 2', () => {
     expect((await call('POST', `/admin/accounts/${boardUser.id}/roles/${own.id}/change-department`, tokens.board, { departmentId: deptB.id, reason: 'Tự đổi ban' })).statusCode).toBe(403)
     expect((await deniedLogs(boardUser.id)).length).toBeGreaterThanOrEqual(2)
     expect((await db.userRole.findUniqueOrThrow({ where: { id: own.id } })).status).toBe('ACTIVE')
-  })
-
-  it('audits a BR-21 refusal (BOARD + TECH_ADMIN) outside the rolled-back transaction', async () => {
-    let targetId = ''
-    const until = new Date(Date.now() + 90 * DAY)
-    await isolated(until, async (tx) => {
-      const target = await userIn(tx, 'br21-target', 'BOARD')
-      targetId = target.id
-      await expect(
-        grantRoleInTx(tx, actor(boardUser.id, 'BOARD'), target.id, { role: 'TECH_ADMIN', expiresAt: until.toISOString(), reason: 'Thử leo quyền' }, OPTIONS),
-      ).rejects.toMatchObject({ statusCode: 409 })
-    })
-    const logs = await deniedLogs(targetId)
-    expect(logs).toHaveLength(1)
-    expect(logs[0]).toMatchObject({ actorId: boardUser.id, category: 'SECURITY' })
-    expect(logs[0]!.metadata).toMatchObject({ rule: 'BR-21' })
   })
 
   it('re-checks the term end and the expiry when executing a GRANT decision (409)', async () => {

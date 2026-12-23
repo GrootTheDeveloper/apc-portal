@@ -209,7 +209,7 @@ async function updateScheduled(tx: Tx, request: FastifyRequest, handover: Prisma
   }
   // Người khác đã giao vai cho mình từ lúc lên lịch thì vẫn sửa được các dòng còn lại.
   if (ownRole) throw forbidden(OWN_ROLE)
-  if (rolesMoved) await assertRoles(tx, next.map(toLine))
+  if (rolesMoved) assertRoles(next.map(toLine))
   if (receivers.length > 0) {
     await notify(tx, { type: 'HANDOVER_ASSIGNED', refId: handover.id, userIds: receivers, actorId: currentUser(request).id })
   }
@@ -221,21 +221,13 @@ const sameHands = (item: { kind: string; fromUser: { id: string } | null; toUser
 
 const OWN_ROLE = 'Bạn có tên trong phần Người mới, mà không ai tự giao vai cho chính mình được. Bạn nhờ một bạn khác trong Ban Chủ nhiệm làm giúp nhé.'
 
-/** Các luật về bộ vai mới: BR-21 (không giữ cả Ban Chủ nhiệm lẫn kỹ thuật), mỗi bạn một ghế, đủ 2 người. */
-async function assertRoles(tx: Tx, lines: Line[]) {
+/** Các luật về bộ vai mới: mỗi bạn một ghế, đủ 2 người. */
+function assertRoles(lines: Line[]) {
   const roles = lines.filter((line) => line.kind === 'ROLE' && line.to)
   const board = roles.filter((line) => line.role === 'BOARD').map((line) => line.to!)
   const twice = board.find((person, index) => board.findIndex(({ id }) => id === person.id) !== index)
   if (twice) throw conflict(`${twice.fullName} đang được chọn cho hai chức danh trong Ban Chủ nhiệm. Mỗi bạn chỉ giữ một chức danh thôi nhé.`)
   if (board.length < 2) throw conflict('Ban Chủ nhiệm mới cần ít nhất 2 bạn. Bạn chọn thêm người ở bước Người mới nhé.')
-  const tech = roles.filter((line) => line.role === 'TECH_ADMIN').map((line) => line.to!)
-  const holders = await tx.userRole.findMany({
-    where: { userId: { in: [...board, ...tech].map(({ id }) => id) }, role: { in: ['BOARD', 'TECH_ADMIN'] }, status: { in: ['PENDING', 'ACTIVE'] }, ...effectiveRoleWindow(new Date()) },
-    select: { userId: true, role: true },
-  })
-  const holds = (role: 'BOARD' | 'TECH_ADMIN', userId: string) => holders.some((row) => row.role === role && row.userId === userId)
-  const both = board.find(({ id }) => holds('TECH_ADMIN', id) || tech.some((person) => person.id === id)) ?? tech.find(({ id }) => holds('BOARD', id))
-  if (both) throw conflict(`${both.fullName} đang giữ vai còn lại nên chưa nhận được: một bạn không vừa ở Ban Chủ nhiệm vừa giữ quyền kỹ thuật. Bạn chọn người khác, hoặc gỡ vai cũ ở Phân quyền trước nhé.`)
 }
 
 const record = (request: FastifyRequest, tx: Tx, year: number, action: 'HANDOVER_SCHEDULE' | 'HANDOVER_UPDATE', metadata: Record<string, unknown>) =>
@@ -258,7 +250,7 @@ export async function scheduleHandover(request: FastifyRequest, now = new Date()
     const lines = await draftLines(tx, year, found.items, now)
     // RP-05: không ai tự giao vai cho mình.
     if (lines.some((line) => line.kind === 'ROLE' && line.to?.id === currentUser(request).id)) throw forbidden(OWN_ROLE)
-    await assertRoles(tx, lines)
+    assertRoles(lines)
     await checkReceivers(tx, lines.map((line) => ({ key: line.key, toUserId: line.to?.id ?? null })))
 
     // Việc đã xong từ lúc soạn thì không còn trong danh sách, bỏ dòng cũ đi rồi ghi lại đủ mọi dòng.
