@@ -1,5 +1,5 @@
 import { type FormEvent, type ReactNode, useContext, useEffect, useRef, useState } from 'react'
-import { Link, useNavigate } from 'react-router-dom'
+import { Link, useLocation, useNavigate } from 'react-router-dom'
 
 import { type ActionItem, ActionMenu } from '../../../components/ActionMenu'
 import { buttonClass } from '../../../components/buttonClass'
@@ -146,6 +146,8 @@ export function PostCard({ post, onChanged, expanded = false }: { post: FeedPost
   /** đang lưu lượt thích; tách khỏi `busy` để vẫn gửi được bình luận ngay sau đó */
   const liking = useRef(false)
   const input = useRef<HTMLInputElement>(null)
+  /** đổi ở mỗi lần bấm link, kể cả link về đúng trang đang mở */
+  const { key: visit } = useLocation()
 
   /** Chạy một việc, lỗi thì báo ngay dưới bài. */
   async function attempt(run: () => Promise<void>) {
@@ -192,12 +194,13 @@ export function PostCard({ post, onChanged, expanded = false }: { post: FeedPost
     if (result.total <= result.pageSize) setCommentCount(result.items.filter((c) => !c.hidden).length)
   }
 
-  // Mở riêng một bài (từ chuông, từ link): cần thấy cả bình luận cũ, không chỉ vài cái mới nhất.
+  // Mở riêng một bài (từ chuông, từ link): cần thấy cả bình luận cũ, không chỉ vài cái mới nhất. Đang mở sẵn bài đó mà bấm
+  // chuông thì tải lại, để thấy câu vừa được báo.
   useEffect(() => {
     // oxlint-disable-next-line react/set-state-in-effect -- tải dữ liệu lần đầu cho bài đang mở riêng
     if (expanded && !post.hidden) void attempt(() => loadComments(1))
-    // oxlint-disable-next-line react-hooks/exhaustive-deps -- chỉ chạy khi mở bài khác
-  }, [expanded, post.id, post.hidden])
+    // oxlint-disable-next-line react-hooks/exhaustive-deps -- chỉ chạy khi mở bài khác hoặc bấm lại link của bài
+  }, [expanded, post.id, post.hidden, visit])
 
   async function send(event: FormEvent, text: string, parentId?: string) {
     event.preventDefault()

@@ -7,9 +7,17 @@ import { loginAsAdmin, loginAsUser } from './helpers.js'
 const tag = Date.now().toString(36)
 let board: Page
 let member: Page
+let origin: string
+
+async function call<T = { id: string }>(page: Page, method: string, path: string, data?: unknown): Promise<T> {
+  const response = await page.request.fetch(`/api${path}`, { method, data, headers: { origin } })
+  expect(response.ok(), `${method} ${path}: ${await response.text()}`).toBe(true)
+  return (await response.json().catch(() => undefined)) as T
+}
 
 test.beforeAll(async ({ browser, baseURL }) => {
   test.setTimeout(180_000)
+  origin = new URL(baseURL!).origin
   board = await (await browser.newContext({ baseURL })).newPage()
   await loginAsAdmin(board, 'board')
   member = await (await browser.newContext({ baseURL })).newPage()
@@ -19,6 +27,25 @@ test.beforeAll(async ({ browser, baseURL }) => {
 test.afterAll(async () => {
   await board.context().close()
   await member.context().close()
+})
+
+test('trả lời một câu trả lời thì đúng người đó được báo; đang mở bài mà bấm chuông thì thấy bình luận mới', async () => {
+  const post = await call(board, 'POST', '/portal/feed', { audience: 'ALL', body: `Hỏi đáp ${tag}` })
+  const root = await call(member, 'POST', `/portal/feed/${post.id}/comments`, { body: 'Mấy giờ ạ?' })
+  await call(board, 'POST', `/portal/feed/${post.id}/comments`, { body: 'Bảy giờ tối nha', parentId: root.id })
+  await board.goto(`/portal/feed?post=${post.id}`)
+  await expect(board.getByText('Bảy giờ tối nha')).toBeVisible()
+
+  await member.goto(`/portal/feed?post=${post.id}`)
+  await member.getByRole('listitem').filter({ hasText: /Bảy giờ tối nha/ }).getByRole('button', { name: /^Trả lời bình luận của/ }).last().click()
+  await member.getByLabel(/^Trả lời (?!bình luận)/).fill(`Dạ em tới ${tag}`)
+  await member.getByLabel(/^Trả lời (?!bình luận)/).press('Enter')
+  await expect(member.getByText(`Dạ em tới ${tag}`)).toBeVisible()
+
+  await board.evaluate(() => document.dispatchEvent(new Event('visibilitychange')))
+  await board.getByRole('button', { name: /^Thông báo/ }).click()
+  await board.getByRole('dialog', { name: 'Thông báo' }).getByRole('link', { name: new RegExp(`Dạ em tới ${tag}`) }).click()
+  await expect(board.locator('article').getByText(`Dạ em tới ${tag}`)).toBeVisible()
 })
 
 test('trưởng ban đăng thông báo nội bộ cho ban mình, đăng xong không còn chỗ nào chờ đưa lên', async ({ browser, baseURL }) => {
