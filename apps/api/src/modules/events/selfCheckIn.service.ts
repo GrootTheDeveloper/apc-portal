@@ -151,9 +151,8 @@ export const guestInfoSchema = z.discriminatedUnion('kind', [
     studentId: z
       .string()
       .trim()
-      .min(4, 'MSSV cần ít nhất 4 ký tự.')
-      .max(20)
-      .regex(/^[A-Za-z0-9-]+$/, 'MSSV chỉ gồm chữ cái và chữ số.'),
+      .min(1, { error: 'Bạn điền mã số sinh viên giúp tụi mình nhé.', abort: true })
+      .regex(/^[A-Za-z0-9-]{4,20}$/, 'MSSV gồm 4 tới 20 chữ cái, chữ số, bạn xem lại giúp tụi mình nhé.'),
     className: z.string().trim().min(1, 'Bạn điền lớp giúp tụi mình nhé.').max(50),
   }),
   z.object({ kind: z.literal('OTHER_SCHOOL'), ...guestBase, school: z.string().trim().min(1, 'Bạn điền tên trường giúp tụi mình nhé.').max(150) }),

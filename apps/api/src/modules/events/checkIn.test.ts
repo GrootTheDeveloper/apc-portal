@@ -263,9 +263,10 @@ describe('khách tự điểm danh', () => {
   it('chưa đồng ý hoặc thiếu ô thì 422 đúng tên ô; không xin giữ liên lạc thì không ghi', async () => {
     const { id, code } = await createEvent()
     const email = newEmail()
-    const refused = await call(null, 'POST', '/public/check-ins', { code, email, guest: { ...umt, consent: false, className: '' } })
+    const refused = await call(null, 'POST', '/public/check-ins', { code, email, guest: { ...umt, consent: false, className: '', studentId: '' } })
     expect(refused.status).toBe(422)
-    expect(refused.body.issues.map(({ path }: { path: string }) => String(path)).sort()).toEqual(['className', 'consent'])
+    // Mỗi ô một câu, ô để trống không báo hai lỗi.
+    expect(refused.body.issues.map(({ path }: { path: string }) => String(path)).sort()).toEqual(['className', 'consent', 'studentId'])
 
     await call(null, 'POST', '/public/check-ins', { code, email, guest: { kind: 'OTHER_SCHOOL', fullName: 'Võ An', school: 'Đại học Thử', consent: true } })
     const row = await db.eventRegistration.findUniqueOrThrow({ where: { eventId_guestEmail: { eventId: id, guestEmail: email } } })
