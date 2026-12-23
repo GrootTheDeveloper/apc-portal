@@ -9,6 +9,7 @@ import { schoolYearOf, schoolYearRange } from '../../lib/clubYear.js'
 import { hashPassword } from '../../lib/password.js'
 import { SESSION_COOKIE } from '../auth/session.js'
 import { passTwoFactor } from '../../../test/twoFactor.js'
+import { memberTimeline } from './timeline.js'
 
 const config = loadConfig({ NODE_ENV: 'test' })
 const app = buildApp(config)
@@ -269,6 +270,14 @@ describe('T5: Quản lý thành viên (FLOW-13, RP-08, QĐ-3, QĐ-8)', () => {
       expect(json).toHaveProperty('organization')
       expect(json).toHaveProperty('activity')
       expect(json.profile.email).toBeDefined()
+    })
+
+    it('qua 01/09 mà chưa sang năm: năm đang khép vẫn ghi đúng chức danh đang giữ', async () => {
+      const { startYear } = await db.clubYear.findFirstOrThrow({ where: { status: 'RUNNING' } })
+      const joinedAt = new Date(`${startYear}-10-10T00:00:00Z`)
+      const person = { id: managerAUser.id, email: `x-${tag}@test.local`, joinedAt, createdAt: joinedAt, department: { name: 'Ban A' }, leftAt: null, title: 'Trưởng ban' }
+      const items = await memberTimeline(person, new Date(`${startYear + 1}-09-15T00:00:00Z`))
+      expect(items.flatMap((item) => (item.kind === 'YEAR' ? [[item.year, item.title]] : []))).toEqual([[startYear + 1, 'Trưởng ban'], [startYear, 'Trưởng ban']])
     })
 
     it('manager.a mở thành viên Ban A nhận 200', async () => {
