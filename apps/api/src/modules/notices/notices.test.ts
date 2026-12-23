@@ -117,6 +117,13 @@ describe('GET /portal/notifications', () => {
     expect((await bell('member')).items).toMatchObject([{ type: 'EVENT_TIME_CHANGED', data: { eventId: event.id, startAt, previousStartAt: event.startAt.toISOString(), postponed: false } }])
     expect((await call('board', 'POST', `/admin/events/${event.id}/postpone`, {})).statusCode).toBe(200)
     expect((await bell('member')).items).toMatchObject([{ type: 'EVENT_TIME_CHANGED', data: { postponed: true } }])
+    // Mở lại đúng giờ cũ thì không nói là đổi giờ.
+    const reopen = async (body: object) => call('board', 'PATCH', `/admin/events/${event.id}`, { ...body, updatedAt: (await db.event.findUniqueOrThrow({ where: { id: event.id } })).updatedAt })
+    expect((await reopen({ reopen: true })).statusCode).toBe(200)
+    expect((await bell('member')).items).toMatchObject([{ data: { postponed: false, moved: false } }])
+    expect((await reopen({ startAt: event.startAt })).statusCode).toBe(200)
+    expect((await reopen({ location: 'P.502' })).statusCode).toBe(200)
+    expect((await bell('member')).items).toMatchObject([{ data: { postponed: false, moved: true } }])
     expect((await call('board', 'POST', `/admin/events/${event.id}/cancel`, { reason: 'Mưa lớn' })).statusCode).toBe(200)
     const { items, unreadCount } = await bell('member')
     expect(items).toMatchObject([{ type: 'EVENT_CANCELLED', data: { reason: 'Mưa lớn' } }])
