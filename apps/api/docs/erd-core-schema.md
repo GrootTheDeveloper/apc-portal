@@ -232,7 +232,7 @@ erDiagram
     String linkUrl "tùy chọn. Chỉ http/https"
     Boolean showZalo "Cho hiện phoneNumber trong danh bạ, chỉ chính chủ bật"
     DateTime joinedAt "tùy chọn. Ngày vào CLB; khác createdAt là ngày tạo tài khoản. Trống là chưa biết"
-    Boolean avatarCutout "Ảnh đại diện đã tách nền; đổi hay gỡ ảnh thì về false"
+    Boolean avatarCutout "Ảnh đại diện đã tách nền, lấy theo tệp ảnh mỗi lần đổi"
     String showcasePins "Tối đa 3, đúng thứ tự ghim"
     String showcaseHidden
     String mentorId FK "tùy chọn. Người kèm bạn mới"
@@ -764,6 +764,7 @@ erDiagram
     Int size "byte"
     Int width "tùy chọn. Chỉ ảnh đã qua dịch vụ ảnh (apps/media) mới có"
     Int height "tùy chọn"
+    Boolean transparent "Ảnh có nền trong, như ảnh chân dung đã tách nền"
     Int smallWidths "Các bản nhỏ hơn, tăng dần; khóa kho là `<storageKey>-<rộng>`"
     FilePurpose purpose "CONTENT_IMAGE / AVATAR / DOCUMENT / COVER / FEED_IMAGE / EVENT_RULES / RECEIPT"
     FileVisibility visibility "PUBLIC / INTERNAL"
