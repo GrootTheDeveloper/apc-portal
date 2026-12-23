@@ -2,6 +2,7 @@ import { Link, useSearchParams } from 'react-router-dom'
 
 import { AsyncState } from '../../../components/AsyncState'
 import { buttonClass } from '../../../components/buttonClass'
+import { Loading } from '../../../components/Loading'
 import { EventCover } from '../../portal/events/EventCover'
 import { Pagination } from '../../../components/Pagination'
 import { useApi } from '../../../hooks/useApi'
@@ -72,7 +73,7 @@ function PastCard({ event, from }: { event: EventListItem; from: string }) {
   return (
     <Link to={event.recapSlug ? `/news/${event.recapSlug}` : `/events/${event.slug}`} state={{ from }} className="group flex h-full min-w-0 flex-col text-ink hover:text-ink">
       <span className="relative block overflow-hidden rounded-[20px]">
-        <EventCover event={event} compact sizes="(min-width: 1024px) 460px, (min-width: 640px) 50vw, 100vw" className="h-[190px] transition-transform duration-300 group-hover:scale-[1.03] motion-reduce:transform-none lg:h-[230px]" />
+        <EventCover event={event} compact lazy sizes="(min-width: 1024px) 460px, (min-width: 640px) 50vw, 100vw" className="h-[190px] transition-transform duration-300 group-hover:scale-[1.03] motion-reduce:transform-none lg:h-[230px]" />
         <b className="absolute left-3 top-3 rounded-xl bg-paper px-3 py-1 font-display text-[17px] font-extrabold">{pastDate(event)}</b>
       </span>
       <span className="px-0.5 pt-3">
@@ -89,7 +90,10 @@ const gridClass = 'grid gap-x-[22px] gap-y-8 sm:grid-cols-2 lg:grid-cols-3 lg:ga
 
 /** Vài buổi gần nhất, hiện ở tab Sắp tới khi chưa có buổi mới. */
 export function RecentEvents({ from }: { from: string }) {
-  const items = useApi<Page<EventListItem>>('/public/events?when=past&pageSize=6').data?.items ?? []
+  const { data, loading } = useApi<Page<EventListItem>>('/public/events?when=past&pageSize=6')
+  const items = data?.items ?? []
+  // Giữ chỗ lúc chờ, để dải mời và chân trang bên dưới không hiện ra rồi bị đẩy đi.
+  if (loading) return <Loading />
   if (items.length === 0) return null
   return (
     <section className="pt-10 lg:pt-14">

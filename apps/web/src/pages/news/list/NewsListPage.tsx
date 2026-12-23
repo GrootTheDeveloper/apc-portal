@@ -26,7 +26,7 @@ function PinnedPost({ item }: { item: NewsItem }) {
   return (
     <article className={PINNED}>
       {deadline && <p className="absolute left-3 top-3 z-[1] rounded-[7px] bg-apc-gold px-2.5 py-1 font-display text-[16px] font-bold leading-[1.1] text-ink md:left-5 md:top-5 md:px-3.5 md:text-[20px]">{deadline}</p>}
-      <NewsCover fileId={item.thumbnailUrl} slug={item.slug} sizes="(min-width: 768px) 800px, 100vw" className="h-[138px] !rounded-none md:h-0 md:min-h-full" />
+      <NewsCover fileId={item.thumbnailUrl} slug={item.slug} eager sizes="(min-width: 768px) 800px, 100vw" className="h-[138px] !rounded-none md:h-0 md:min-h-full" />
       <div className="flex flex-col justify-center px-[18px] pb-5 pt-4 md:px-[38px] md:py-8">
         <p className="mb-2.5 flex gap-[7px]">
           <span className="rounded-[7px] bg-apc-blue-pale px-[9px] py-0.5 text-[14px] font-extrabold text-[#0B4A94]">Đang ghim</span>
@@ -132,6 +132,7 @@ export function NewsListPage() {
                     <NewsCover
                       fileId={lead.thumbnailUrl}
                       slug={lead.slug}
+                      eager
                       sizes={pinned ? '(min-width: 640px) 800px, 88px' : '(min-width: 768px) 800px, 100vw'}
                       className={`h-[206px] md:h-[356px] ${pinned ? 'max-sm:order-last max-sm:h-[88px]' : ''}`}
                     />

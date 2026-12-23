@@ -9,14 +9,13 @@ import { FanpageButton } from '../../../components/FanpageButton'
 import { Icon } from '../../../components/Icon'
 import { Shard } from '../../../components/JoinBand'
 import { SiteSection } from '../../../components/SiteSection'
-import { useApi } from '../../../hooks/useApi'
 import { useSiteText } from '../../../hooks/useSite'
-import { applyPath, shortDate, timeLeft } from '../../../layouts/siteData'
+import { applyPath, shortDate, type SiteContext, timeLeft } from '../../../layouts/siteData'
 import { schoolYearOf, yearLabel } from '../../../lib/clubYear'
 import { formatTime } from '../../../lib/format'
 import { faqOf, fill, RESULTS_BY } from '../../../lib/siteText'
 import { ahead, formatDay } from '../../../lib/when'
-import type { AboutData, Department } from '../../about/types'
+import type { Department } from '../../about/types'
 import { roundPhase } from '../roundPhase'
 import { roundSteps } from '../roundSteps'
 import type { RecruitmentRound } from '../types'
@@ -65,8 +64,7 @@ const Section = ({ children, className = '' }: { children: ReactNode; className?
 )
 
 /** Trang giới thiệu của một đợt tuyển: dùng ở trang Gia nhập APC, trang của từng đợt và bản xem trước trong quản trị. */
-export function RecruitmentDetailContent({ round, last, back }: RoundProps & { /** đợt vừa đóng, khi chưa có đợt mới */ last?: RecruitmentRound | undefined; back?: ReactNode }) {
-  const about = useApi<AboutData>('/public/about')
+export function RecruitmentDetailContent({ round, last, back, about }: RoundProps & { /** đợt vừa đóng, khi chưa có đợt mới */ last?: RecruitmentRound | undefined; back?: ReactNode; about: SiteContext['about'] }) {
   const fanpage = about.data?.fanpage
   const phase = round && roundPhase(round)
   const closed = phase === 'closed' ? round : last
@@ -80,7 +78,7 @@ export function RecruitmentDetailContent({ round, last, back }: RoundProps & { /
     <main>
       <SiteSection page="join" name="hero">
         <section className="relative z-[1] bg-apc-red text-paper">
-          <Shard className="right-[330px] top-[-34px] w-[480px] max-lg:-right-16 max-lg:top-0 max-lg:w-[330px]" />
+          <Shard eager className="right-[330px] top-[-34px] w-[480px] max-lg:-right-16 max-lg:top-0 max-lg:w-[330px]" />
           <div className="relative mx-auto flow-root max-w-[1584px] px-4 pt-8 md:px-8 lg:pb-[66px] lg:pt-[46px]">
             <div className="lg:max-w-[600px]">
               {back}

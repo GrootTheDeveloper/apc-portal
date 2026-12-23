@@ -7,6 +7,7 @@ import { QuestionField } from '../../../components/QuestionField'
 import { Seo } from '../../../components/Seo'
 import { useApi } from '../../../hooks/useApi'
 import { visibleQuestions } from '../../../lib/questions'
+import type { AboutData } from '../../about/types'
 import { RecruitmentDetailContent } from '../../recruitment/detail/RecruitmentDetailContent'
 import type { RecruitmentRound } from '../../recruitment/types'
 import { fullDepartmentName } from './questions'
@@ -15,6 +16,7 @@ import { fullDepartmentName } from './questions'
 export function AdminRecruitmentPreviewPage() {
   const { id } = useParams<{ id: string }>()
   const { data: round, loading, error, reload } = useApi<RecruitmentRound>(id ? `/admin/recruitment/${id}/preview` : null)
+  const about = useApi<AboutData>('/public/about')
   return (
     <AsyncState loading={loading} error={error} empty={false} onRetry={reload}>
       {round && (
@@ -22,7 +24,7 @@ export function AdminRecruitmentPreviewPage() {
           <Seo title={`Xem trước: ${round.title}`} description={round.description.slice(0, 160)} path={`/admin/recruitment/${round.id}/preview`} robots="noindex, nofollow" />
           <p className="admin-note admin-note-gold">Đây là bản xem trước, khách chưa thấy những chỗ bạn chưa đưa lên web.</p>
           {/* Đợt nháp thì xem như đã mở, để thấy cả nút nộp đơn. */}
-          <RecruitmentDetailContent round={round.status === 'DRAFT' ? { ...round, status: 'OPEN' } : round} />
+          <RecruitmentDetailContent round={round.status === 'DRAFT' ? { ...round, status: 'OPEN' } : round} about={about} />
           <Questions round={round} />
         </>
       )}

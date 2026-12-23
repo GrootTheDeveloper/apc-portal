@@ -25,6 +25,19 @@ function recall<T>(source: string): T | undefined {
   return kept?.at === writeCount() ? (kept.data as T) : undefined
 }
 
+/** Lượt GET đang chờ trả lời: khung và trang cùng cần một địa chỉ thì chung một lượt gọi. */
+const asking = new Map<string, Promise<unknown>>()
+function ask<T>(path: string, options: ApiOptions | undefined, at: number): Promise<T> {
+  if (options) return api<T>(path, options)
+  const key = `${at}:${path}`
+  let answer = asking.get(key)
+  if (!answer) {
+    answer = api(path).finally(() => asking.delete(key))
+    asking.set(key, answer)
+  }
+  return answer as Promise<T>
+}
+
 /** Đổi số này thì mọi `useApi` bên trong tải lại, vẫn giữ dữ liệu đang hiện (AdminListShell dùng khi đóng modal vừa ghi dữ liệu). */
 export const RefreshContext = createContext(0)
 
@@ -51,7 +64,7 @@ export function useApi<T>(path: string | null, options?: ApiOptions, { keepPrevi
     if (path === null || key === null) return
     let cancelled = false
     const at = writeCount()
-    api<T>(path, options).then(
+    ask<T>(path, options, at).then(
       (data) => {
         if (source !== null) remember(source, data, at)
         if (!cancelled) setResult({ key, source, data })

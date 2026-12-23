@@ -62,9 +62,14 @@
   for (const path of calls) call(path)
   // Trang của một người, thường mở từ mã QR trên thẻ: mã gửi qua POST.
   if (name === '/people/:') call('/public/members/by-code', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ code: slug }) })
+  // Không có buổi sắp tới thì trang Sự kiện hiện các buổi vừa qua: hỏi luôn, khỏi chờ trang vẽ xong mới gọi.
+  void early['/public/events?when=upcoming&pageSize=100']
+    ?.then((response) => response.clone().json())
+    .then(({ total }) => total === 0 && call('/public/events?when=past&pageSize=6'))
+    .catch(() => {})
   window.earlyCalls = early
 
   if (!small) for (const color of ['red', 'gold', 'blue']) preload('image', `/assets/home/mark/mark-${color}.png`)
   // Cùng srcset và sizes với ảnh nền (lib/image.ts), để tải trước đúng bản trình duyệt sẽ dùng.
-  if (path === '/') preload('image', '/assets/home/photos/hero.jpg', { imageSrcset: '/assets/home/photos/hero-800.webp 800w, /assets/home/photos/hero.webp 1920w', imageSizes: '100vw' })
+  if (path === '/') preload('image', '/assets/home/photos/hero.jpg', { imageSrcset: '/assets/home/photos/hero-320.webp 320w, /assets/home/photos/hero-800.webp 800w, /assets/home/photos/hero.webp 1920w', imageSizes: '100vw' })
 }

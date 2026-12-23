@@ -60,7 +60,7 @@ export function NewsArticle({ item, back, children }: { item: Article; back?: { 
           <img alt="" src="/assets/mascot/manh_vang.webp" width={560} height={522} className="pointer-events-none absolute -right-11 -top-4 w-[230px] max-w-none md:-right-[60px] md:-top-[34px] md:w-[480px]" />
         </div>
         <div className="relative mx-auto max-w-container-max xl:min-h-[210px]">
-          <img alt="" src="/assets/mascot/song_sach.webp" width={430} height={420} className={`pointer-events-none absolute right-16 h-[236px] w-auto max-lg:hidden ${item.thumbnailUrl ? '-bottom-7' : '-bottom-12'}`} />
+          <img alt="" loading="lazy" src="/assets/mascot/song_sach.webp" width={430} height={420} className={`pointer-events-none absolute right-16 h-[236px] w-auto max-lg:hidden ${item.thumbnailUrl ? '-bottom-7' : '-bottom-12'}`} />
           <div className="relative max-w-[820px]">
             {back && (
               <Link data-back to={back.to} className="inline-flex min-h-11 items-center gap-1.5 font-extrabold hover:underline">

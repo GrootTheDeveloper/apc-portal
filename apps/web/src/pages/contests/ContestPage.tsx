@@ -13,6 +13,7 @@ import { useFanpage } from '../../hooks/useFanpage'
 import { guardRedirect } from '../../lib/auth'
 import { deadline, splitEdition } from '../../lib/contest'
 import { formatDate, formatDayMonth, vnParts } from '../../lib/format'
+import { uploadedImage } from '../../lib/image'
 import { Mark } from '../events/list/EventsHero'
 import { type ContestState, contestState, type PublicContest, rulesUrl } from './types'
 
@@ -196,7 +197,7 @@ const Eyebrow = ({ children }: { children: ReactNode }) => (
 
 const Photo = ({ className }: { className: string }) => (
   <div className={className}>
-    <img src="/assets/home/photos/contest.jpg" alt="Linh vật APC giơ cúp chạy về đích" className="h-full w-full rounded-[20px] border-[7px] border-paper object-cover object-[50%_42%]" />
+    <img {...uploadedImage('/assets/home/photos/contest.jpg', '(min-width: 640px) 520px, 100vw')} alt="Linh vật APC giơ cúp chạy về đích" className="h-full w-full rounded-[20px] border-[7px] border-paper object-cover object-[50%_42%]" />
   </div>
 )
 
@@ -362,7 +363,7 @@ function Previous({ contest }: { contest: NonNullable<PublicContest['previous']>
   const { topPrize } = contest
   return (
     <article className="overflow-hidden rounded-[20px] bg-ink text-paper">
-      <img src="/assets/home/photos/award.jpg" alt="Ba linh vật nâng cúp" loading="lazy" className="h-[170px] w-full object-cover object-[50%_30%] sm:h-[250px]" />
+      <img loading="lazy" {...uploadedImage('/assets/home/photos/award.jpg', '(min-width: 1024px) 50vw, 100vw')} alt="Ba linh vật nâng cúp" className="h-[170px] w-full object-cover object-[50%_30%] sm:h-[250px]" />
       <div className="px-[22px] pb-[22px] pt-[18px]">
         <Eyebrow>lần trước</Eyebrow>
         <h2 className="mb-0.5 mt-1 font-display text-[32px] font-extrabold leading-[1.05] [overflow-wrap:anywhere] lg:text-[40px]">

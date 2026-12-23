@@ -136,7 +136,7 @@ function Hero({ person, cover, back }: { person: Person; cover: ReactNode; back:
           <span aria-hidden className="absolute inset-0 bg-ink/75" />
         </div>
       ) : (
-        <img aria-hidden alt="" src="/assets/mascot/manh_dam.webp" width={484} height={600} className="pointer-events-none absolute -right-10 -top-8 w-[400px] max-w-none max-md:hidden" />
+        <img aria-hidden alt="" loading="lazy" src="/assets/mascot/manh_dam.webp" width={484} height={600} className="pointer-events-none absolute -right-10 -top-8 w-[400px] max-w-none max-md:hidden" />
       )}
       <div className={`${wrap} relative grid items-center sm:grid-cols-[minmax(0,320px)_minmax(0,1fr)] sm:gap-x-8 lg:grid-cols-[440px_minmax(0,1fr)] lg:gap-x-12`}>
         <div className="hidden sm:contents">

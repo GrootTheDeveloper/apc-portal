@@ -31,6 +31,20 @@ test('web khách trên điện thoại: mở menu, Esc đóng, tìm từ menu, t
   await expect(page).toHaveURL(/\/$/)
 })
 
+test('chưa có buổi sắp tới: chờ các buổi vừa qua thì giữ chỗ, và early.js đã hỏi sẵn đúng địa chỉ', async ({ page }) => {
+  await page.route(/\/public\/events\?when=upcoming/, (route) => route.fulfill({ json: { items: [], total: 0, page: 1, pageSize: 100 } }))
+  await page.route(/\/public\/events\?when=past&pageSize=6$/, async (route) => {
+    await new Promise((done) => setTimeout(done, 1500))
+    await route.continue()
+  })
+  await page.goto('/events')
+  await expect(page.getByText('Tụi mình đang chuẩn bị buổi mới')).toBeVisible()
+  await expect(page.locator('main .loading')).toBeAttached()
+  await expect(page.getByRole('contentinfo')).not.toBeInViewport()
+  await expect(page.getByRole('heading', { name: 'Tụi mình vừa làm' })).toBeVisible()
+  expect(await page.evaluate(() => Object.keys(window.earlyCalls ?? { 'chưa chạy early.js': 0 }))).toEqual([])
+})
+
 test('mọi lượt gọi early.js mở sẵn đều được trang dùng: đổi địa chỉ API ở trang thì phải sửa cả early.js', async ({ page }) => {
   const unused = () => page.evaluate(() => Object.keys(window.earlyCalls ?? { 'chưa chạy early.js': 0 }))
   for (const path of ['/', '/people', '/news', '/events']) {

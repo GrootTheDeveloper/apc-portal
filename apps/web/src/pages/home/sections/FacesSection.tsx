@@ -30,7 +30,7 @@ function FaceCard({ face, index, hidden = false }: { face: Face; index: number; 
   return (
     <Link to={`/people/${face.shareCode}`} tabIndex={hidden ? -1 : undefined} className="group flex h-full flex-col overflow-hidden rounded-[20px] text-paper">
       <span className={`block h-[190px] overflow-hidden lg:h-[clamp(190px,32vh,280px)] ${face.isBoard ? 'bg-apc-gold-pale' : 'bg-apc-blue-pale'}`}>
-        <FacePhoto src={face.avatarUrl} sizes="260px" seed={index} />
+        <FacePhoto src={face.avatarUrl} sizes="(min-width: 1024px) 240px, 160px" seed={index} />
       </span>
       <span className="block flex-1 bg-ink px-[15px] pb-[15px] pt-3">
         <b className="block font-display text-[18px] font-bold leading-[1.12] lg:text-[21px]">{face.fullName}</b>

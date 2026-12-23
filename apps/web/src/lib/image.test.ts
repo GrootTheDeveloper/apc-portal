@@ -12,16 +12,16 @@ describe('uploadedImage', () => {
     expect(uploadedImage('/api/portal/feed/p1/image?v=abc', '320px').src).toBe('/api/portal/feed/p1/image?v=abc&w=960')
   })
 
-  it('ảnh có sẵn của trang chủ có hai cỡ WebP, bản nào cũng có tệp', () => {
+  it('ảnh có sẵn của trang chủ có ba cỡ WebP, bản nào cũng có tệp', () => {
     expect(uploadedImage('/assets/home/photos/hero.jpg', '100vw')).toEqual({
       src: '/assets/home/photos/hero.jpg',
-      srcSet: '/assets/home/photos/hero-800.webp 800w, /assets/home/photos/hero.webp 1920w',
+      srcSet: '/assets/home/photos/hero-320.webp 320w, /assets/home/photos/hero-800.webp 800w, /assets/home/photos/hero.webp 1920w',
       sizes: '100vw',
     })
     const files = Object.keys(import.meta.glob('../../public/assets/home/photos/*')).map((path) => path.split('/').pop()!)
     for (const name of files.filter((file) => file.endsWith('.jpg'))) {
       const { srcSet = '' } = uploadedImage(`/assets/home/photos/${name}`, '100vw')
-      expect(srcSet.split(', ').filter((part) => files.includes(part.split(' ')[0]!.split('/').pop()!))).toHaveLength(2)
+      expect(srcSet.split(', ').filter((part) => files.includes(part.split(' ')[0]!.split('/').pop()!))).toHaveLength(3)
     }
   })
 

@@ -36,10 +36,10 @@ const headingClass = 'font-display font-extrabold leading-[1.08] tracking-[-0.02
 const markClass = 'mt-[0.09em] inline-block rounded-[0.12em] bg-apc-gold px-[0.15em] pb-[0.05em] text-ink'
 
 /** Mảnh lửa của logo phóng to, chìm trong nền đỏ. */
-export function Shard({ className }: { className: string }) {
+export function Shard({ className, eager = false }: { className: string; eager?: boolean }) {
   return (
     <div aria-hidden className="absolute inset-0 overflow-hidden">
-      <img alt="" loading="lazy" src="/assets/mascot/manh_do.webp" width={560} height={503} className={`pointer-events-none absolute max-w-none ${className}`} />
+      <img alt="" loading={eager ? 'eager' : 'lazy'} src="/assets/mascot/manh_do.webp" width={560} height={503} className={`pointer-events-none absolute max-w-none ${className}`} />
     </div>
   )
 }
