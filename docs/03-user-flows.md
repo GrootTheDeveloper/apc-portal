@@ -2,9 +2,9 @@
 
 | Thuộc tính | Giá trị |
 | --- | --- |
-| Phiên bản | 1.5 |
+| Phiên bản | 1.6 |
 | Trạng thái | Đã duyệt (22/12/2026) |
-| Ngày cập nhật | 22/12/2026 |
+| Ngày cập nhật | 23/12/2026 |
 | Sản phẩm | APC Portal |
 | Đơn vị sở hữu | Câu lạc bộ Lập trình ứng dụng (APC) |
 | Tài liệu liên quan | [Project Charter](./00-project-charter.md), [PRD](./01-prd.md), [Roles and Permissions](./02-roles-permissions.md) |
@@ -19,6 +19,7 @@
 | 1.3 | APC duyệt; cập nhật trạng thái triển khai |
 | 1.4 | Theo PRD 1.4: khối trang chủ khi chưa chọn nội dung nổi bật (FLOW-01), thông báo trùng (FLOW-04, FLOW-14), email đổi trạng thái hồ sơ (FLOW-05, FLOW-07), Ngừng tham gia (FLOW-13), ngày kết thúc nhiệm kỳ (FLOW-24), lệch đồng hồ (FLOW-27) |
 | 1.5 | Theo PRD 1.5: tuyển (FLOW-03 đến FLOW-08), đăng nhập bằng email (FLOW-09, FLOW-10), cựu thành viên (FLOW-13), sự kiện và điểm danh (FLOW-14 đến FLOW-16), đăng web (FLOW-17, FLOW-24), ẩn danh đơn tự động (FLOW-28); thêm FLOW-30 đến FLOW-32 |
+| 1.6 | Theo PRD 1.6: soạn và gửi thư cho từng nhóm (FLOW-26); câu hỏi hiện tên trên web cho bạn mới (FLOW-09) |
 
 > Hiện chỉ `FLOW-01` có giao diện baseline theo bản thiết kế đã duyệt. Các luồng còn lại là đặc tả đã duyệt, được triển khai theo [docs/plan](./plan/README.md).
 
@@ -407,6 +408,7 @@ flowchart TD
 4. Hệ thống kiểm tra mật khẩu dài 15 đến 128 ký tự, không nằm trong blocklist và khác mật khẩu tạm thời.
 5. Hệ thống lưu hash mới, vô hiệu hóa mật khẩu tạm thời và kích hoạt tài khoản.
 6. Hệ thống tạo phiên mới và mở thẳng Bảng tin, có thẻ Bắt đầu cho người mới.
+7. Thẻ Bắt đầu hỏi bạn ấy có muốn hiện trên web CLB không. Đồng ý thì khách xem web thấy tên, ảnh, ban và chức vụ, không thấy khóa, kỹ năng hay liên hệ. Chưa trả lời thì không hiện; đổi lại được ở mục Quyền riêng tư.
 
 **Nhánh thay thế và lỗi**
 
@@ -446,6 +448,13 @@ flowchart TD
 3. Mã trong link sinh lúc gửi thư, database chỉ giữ băm. Mã nằm sau dấu `#` nên không vào nhật ký máy chủ; web đọc rồi xóa khỏi thanh địa chỉ.
 4. Người dùng đặt mật khẩu mới theo cùng chính sách mật khẩu.
 5. Hệ thống cập nhật hash, thu hồi mọi phiên, xóa bộ đếm khóa tạm, ghi audit log và gửi thư báo đã đổi. Không cấp phiên mới: người dùng đăng nhập lại, tài khoản có xác minh 2 bước vẫn phải nhập mã.
+
+**Luồng chính: mời vào Portal bằng email (chỉ khi máy chủ gửi được email)**
+
+1. Ban Chủ nhiệm tạo tài khoản, rồi ở trang Tài khoản chọn Gửi thư mời và chọn người nhận trong những bạn chưa vào lần nào.
+2. Mỗi bạn nhận một link đặt mật khẩu dùng một lần trong 72 giờ; thư không có mật khẩu. Gửi lại thì link cũ hết hiệu lực. Tài khoản giữ vai `BOARD` hoặc `TECH_ADMIN` thì không gửi được thư mời.
+3. Đặt mật khẩu xong thì tài khoản chuyển sang Đang hoạt động, bạn ấy đăng nhập bằng email. Không cấp phiên sẵn.
+4. Mật khẩu tạm đã cấp vẫn dùng được tới khi bạn ấy đặt mật khẩu riêng.
 
 **Luồng chính: đăng xuất**
 
@@ -1104,7 +1113,7 @@ flowchart TD
 | Điểm bắt đầu | Giao dịch nghiệp vụ phát sinh sự kiện cần gửi email |
 | Điều kiện trước | Transaction nghiệp vụ đã commit; template và nhà cung cấp email được cấu hình |
 | Kết quả | Email được gửi/truy vết hoặc chuyển Gửi lỗi mà không thay đổi kết quả nghiệp vụ |
-| Truy vết | `NTF-01` đến `NTF-07`, `BR-17`, `OPS-11` |
+| Truy vết | `NTF-01` đến `NTF-08`, `BR-17`, `OPS-11` |
 
 **Luồng chính**
 
@@ -1119,6 +1128,14 @@ flowchart TD
 1. `BOARD` sửa lời mẫu dùng chung cho email và tin Zalo, xem trước, gửi thử cho chính mình hoặc về lời gốc.
 2. Khi bấm Nhắn Zalo, Portal chép tin đã điền sẵn rồi mở khung chat theo số Zalo; người bấm tự gửi. Người ngoài không có số thì dùng email.
 3. Mẫu mật khẩu tạm thời chỉ có ở tin Zalo nhắn riêng và được ghép ngay tại trình duyệt, không đi qua email hay log.
+
+**Luồng chính: soạn và gửi thư cho từng nhóm**
+
+1. `BOARD` viết tiêu đề, nội dung (mục `{Tên}` tự điền tên gọi) và chọn người nhận: thành viên (cả CLB, trưởng ban, Ban Chủ nhiệm hoặc theo ban), người nộp đơn của một đợt tuyển (mọi đơn, chưa có kết quả, được nhận, dự bị, không nhận) hoặc người giữ chỗ của một sự kiện.
+2. Người nộp đơn và người giữ chỗ chỉ để lại email cho đúng việc đó, nên thư gửi họ luôn gắn với một đợt hoặc một buổi và cuối thư nói vì sao họ nhận được. Kết quả đã chốt mà chưa báo vẫn tính là chưa có kết quả.
+3. `BOARD` lưu nháp, xem danh sách người nhận, gửi thử cho chính mình rồi xác nhận số người và gửi. Danh sách vừa đổi số người thì hệ thống dừng để xem lại.
+4. Hệ thống khóa nội dung, xếp mỗi địa chỉ một thư vào hàng đợi và ghi audit log `mailing.send`. Bấm hai lần cũng chỉ gửi một lượt.
+5. Ai rút đơn, hủy chỗ hoặc rời nhóm sau lúc bấm gửi mà thư chưa đi thì không nhận.
 
 **Nhánh retry và lỗi**
 

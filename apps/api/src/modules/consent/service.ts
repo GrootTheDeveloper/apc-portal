@@ -100,6 +100,9 @@ export async function consentedSubjects(
   return new Set(rows.map((row) => row.subjectId))
 }
 
+/** Một người đang được web hiện tên, chưa đồng ý, hay đã đồng ý mà không còn trong CLB; để người phân công hiểu vì sao không thấy. */
+export const webState = (shown: boolean, agreed: boolean) => (shown ? 'SHOWN' : agreed ? 'AWAY' : 'NO_CONSENT')
+
 /** `true` khi còn dòng chưa thu hồi khớp đối tượng cụ thể, hoặc dòng đồng ý chung cho mục đích đó. */
 export async function hasActiveConsent(key: ConsentKey) {
   const targets: Prisma.ConsentRecordWhereInput[] = [{ targetType: null, targetId: null }]

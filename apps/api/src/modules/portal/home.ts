@@ -10,6 +10,7 @@ import { seatSelect, toSeat } from '../events/seats.js'
 import { memberVisibleWhere, needsNoSeat } from '../events/service.js'
 import { surveyOpenWhere } from '../events/survey.service.js'
 import { myHandover } from '../handover/service.js'
+import { applyWebLevel } from '../privacy/consents.service.js'
 import { clubGroupUrl } from '../website/settings.js'
 
 // Các thẻ quanh Bảng tin, gộp một lượt gọi để trang chủ của thành viên mở nhanh.
@@ -113,7 +114,7 @@ export async function findNoPhoto(eventIds: string[]) {
     .map((row) => ({ eventId: row.eventId, name: row.user?.fullName ?? row.guestFullName ?? '' }))
 }
 
-const onboardingState = z.object({ steps: z.array(z.string()).catch([]), mediaAnswered: z.boolean().catch(false) })
+const onboardingState = z.object({ steps: z.array(z.string()).catch([]), mediaAnswered: z.boolean().catch(false), webAnswered: z.boolean().catch(false) })
 const readOnboarding = (value: unknown) => onboardingState.safeParse(value).data ?? null
 
 /** Thẻ người mới: ảnh và Zalo tính từ hồ sơ thật, hai bước còn lại do người dùng bấm. Đủ bước hoặc quá 30 ngày thì thôi hiện. */
@@ -153,7 +154,8 @@ async function findOnboarding(user: AuthUser, now: Date) {
   ]
   // Bật ở trang Quyền riêng tư cũng là đã trả lời.
   const mediaAnswered = state.mediaAnswered || (await db.consentRecord.count({ where: { subjectType: 'USER', subjectId: user.id, purpose: 'EVENT_MEDIA' } })) > 0
-  if (mediaAnswered && steps.every((step) => step.done)) return null
+  const webAnswered = state.webAnswered || (await db.consentRecord.count({ where: { subjectType: 'USER', subjectId: user.id, purpose: 'PUBLIC_NAME', targetType: null } })) > 0
+  if (mediaAnswered && webAnswered && steps.every((step) => step.done)) return null
   const manager = row.department?.roles[0]?.user
   return {
     steps,
@@ -161,6 +163,7 @@ async function findOnboarding(user: AuthUser, now: Date) {
     /** đã có mặt ở buổi nào chưa */
     attended: row._count.eventRegistrations > 0,
     mediaAnswered,
+    webAnswered,
     manager: manager && manager.id !== user.id ? toPerson(manager) : null,
     mentor: row.mentor?.status === 'ACTIVE' ? toPerson(row.mentor) : null,
   }
@@ -223,9 +226,9 @@ export async function getHome(user: AuthUser) {
   }
 }
 
-const onboardingSchema = z.union([z.strictObject({ step: z.enum(['group', 'calendar']) }), z.strictObject({ eventMedia: z.boolean() })])
+const onboardingSchema = z.union([z.strictObject({ step: z.enum(['group', 'calendar']) }), z.strictObject({ eventMedia: z.boolean() }), z.strictObject({ showOnWeb: z.boolean() })])
 
-/** Ghi một bước đã làm, hoặc câu trả lời về đăng ảnh. Không trả lời thì không có dòng đồng ý nào, tức là không đăng. */
+/** Ghi một bước đã làm, hoặc câu trả lời về đăng ảnh, về hiện tên trên web. Không trả lời thì không có dòng đồng ý nào, tức là không đăng, không hiện. */
 export async function saveOnboarding(user: AuthUser, rawInput: unknown) {
   const input = onboardingSchema.parse(rawInput)
   await db.$transaction(async (tx) => {
@@ -236,6 +239,9 @@ export async function saveOnboarding(user: AuthUser, rawInput: unknown) {
     if (!state) throw conflict('Phần bắt đầu của bạn đã khép lại rồi. Bạn tải lại trang giúp tụi mình nhé.')
     if ('step' in input) {
       if (!state.steps.includes(input.step)) state.steps.push(input.step)
+    } else if ('showOnWeb' in input) {
+      await applyWebLevel(tx, user.id, input.showOnWeb ? 'NAME_PHOTO' : 'OFF')
+      state.webAnswered = true
     } else {
       const consent = { subjectType: 'USER', subjectId: user.id, purpose: 'EVENT_MEDIA' } as const
       await revokeConsent(tx, consent)

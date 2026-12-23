@@ -14,6 +14,7 @@ import { formatVnDateTime, vnDay } from '../../lib/vnTime.js'
 import { AUDIT_ACTIONS, audit, type AuditActionName, AuditCategory, AuditResult } from '../audit/service.js'
 import { canAccessDepartment, currentUser, departmentScope, hasRole, type AuthUser } from '../auth/rbac.js'
 import { hasActiveConsent, recordConsent, revokeConsent } from '../consent/service.js'
+import { eventOrganizerFaces } from '../faces/people.js'
 import { enqueueEmail, enqueueEmails } from '../email/service.js'
 import { LOOKUP_NOT_FOUND, lookupInput } from '../lookup/input.js'
 import { notify } from '../notices/notify.js'
@@ -304,6 +305,9 @@ export async function listPublicEvents(rawQuery: unknown) {
 
 // ─── CHI TIẾT ────────────────────────────────────────────────────────────────
 
+/** Không trả id tài khoản ra ngoài. */
+const publicOrganizers = async (eventId: string) => (await eventOrganizerFaces(eventId)).map(({ userId: _userId, ...face }) => face)
+
 /** Chi tiết sự kiện công khai theo slug; không có, nháp, lưu trữ hay nội bộ thì 404 (docs/02 §12). */
 export async function getPublicEventBySlug(slug: string) {
   const event = await db.event.findFirst({ where: { slug, ...publicVisible }, select: eventDetailSelect })
@@ -311,6 +315,7 @@ export async function getPublicEventBySlug(slug: string) {
   const { department, postponedAt, questions, posts, _count, ...rest } = event
   return {
     ...hideOnlineUrl(rest),
+    organizers: await publicOrganizers(event.id),
     needsSeat: guestNeedsSeat(event),
     isPostponed: postponedAt !== null,
     departmentName: department?.name ?? null,
@@ -1305,6 +1310,8 @@ export async function getAdminEvent(id: string) {
   const { papers, ...rest } = event
   return {
     ...toAdminEvent(rest),
+    /** cho trang xem trước, đúng như khách thấy */
+    organizers: await publicOrganizers(id),
     returnedPapers: papers.filter((paper) => paper.status === 'RETURNED').map(({ kind, statusDate, note }) => ({ kind, statusDate, note })),
     /** tờ trình tới đâu, để hỏi lại trước khi công bố; null là chưa nộp */
     proposalStatus: papers.find((paper) => paper.kind === 'PROPOSAL')?.status ?? null,

@@ -775,6 +775,24 @@ export const ADMIN_MENU: readonly MenuGroup[] = [
     icon: 'mail',
     items: [
       {
+        label: 'Soạn thư',
+        icon: 'send',
+        to: '/admin/mailings',
+        roles: BOARD,
+        page: () => import('../pages/admin/mailings/AdminMailingListPage').then((m) => ({ Component: m.AdminMailingListPage })),
+        children: [
+          // `:id` nhận cả `new`, nên lưu lần đầu không phải dựng lại trang.
+          {
+            label: 'Một thư',
+            to: '/admin/mailings/:id',
+            roles: BOARD,
+            page: () => import('../pages/admin/mailings/AdminMailingPage').then((m) => ({ Component: m.AdminMailingPage })),
+            view: 'page',
+            keepTabs: true,
+          },
+        ],
+      },
+      {
         label: 'Mẫu lời nhắn',
         icon: 'edit_note',
         to: '/admin/message-templates',

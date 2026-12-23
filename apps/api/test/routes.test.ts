@@ -362,6 +362,7 @@ const ACCESS: Record<Level, string> = {
     POST /admin/accounts/:id/unlock
     GET /admin/accounts/departments
     GET /admin/accounts/expiring-roles
+    POST /admin/accounts/invitations
     POST /admin/contacts
     GET /admin/contacts/:id
     PATCH /admin/contacts/:id
@@ -400,6 +401,15 @@ const ACCESS: Record<Level, string> = {
     PUT /admin/message-templates/:key
     DELETE /admin/message-templates/:key
     POST /admin/message-templates/:key/test
+    GET /admin/mailings
+    POST /admin/mailings
+    POST /admin/mailings/audience
+    GET /admin/mailings/options
+    GET /admin/mailings/:id
+    PATCH /admin/mailings/:id
+    DELETE /admin/mailings/:id
+    POST /admin/mailings/:id/test
+    POST /admin/mailings/:id/send
     GET /admin/organization/departments
     POST /admin/organization/departments
     GET /admin/organization/departments/:id

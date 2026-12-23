@@ -6,7 +6,9 @@ import type { Prisma } from '../../db/generated/client.js'
 import { conflict, forbidden, notFound } from '../../lib/errors.js'
 import { AUDIT_ACTIONS, audit, AuditCategory, AuditResult } from '../audit/service.js'
 import { type AuthUser, canAccessDepartment, hasRole } from '../auth/rbac.js'
+import { consentedSubjects, webState } from '../consent/service.js'
 import { optionalLink } from './admin-projects.service.js'
+import { projectPeople } from './project-people.js'
 
 // Phần Nội bộ của dự án (docs/03 FLOW-18): mốc, ai làm phần nào, thông tin vận hành, nhật ký. Không trả ra /public, không lưu mật khẩu.
 // Trưởng ban trong phạm vi và Ban Chủ nhiệm sửa mốc, người, vận hành; nhật ký do người đang làm và Ban Chủ nhiệm ghi (docs/02 §8.4).
@@ -84,10 +86,14 @@ export async function getProjectInternal(user: AuthUser, id: string) {
   const keeperIds = [saved.keeperId, saved.backupKeeperId].filter((value) => value != null)
   const keepers = await db.user.findMany({ where: { id: { in: keeperIds } }, select: { id: true, fullName: true, cohort: true } })
   const keeper = (userId: string | null | undefined) => keepers.find((person) => person.id === userId) ?? null
+  // Đồng ý chung hoặc đồng ý riêng cho dự án này, đúng như trang công khai hỏi.
+  const people = await projectPeople([id])
+  const agreed = await consentedSubjects('PUBLIC_NAME', members.map((member) => member.userId), { targetType: 'PROJECT', targetId: id })
+  const web = (userId: string) => webState(people.some((person) => person.userId === userId && person.showsName), agreed.has(userId))
   return {
     ...rest,
     summary: summary || description,
-    members: members.map(({ user: person, ...member }) => ({ ...member, fullName: person.fullName, avatarUrl: person.avatarUrl, isAlumnus: person.memberStatus === 'ALUMNI' })),
+    members: members.map(({ user: person, ...member }) => ({ ...member, fullName: person.fullName, avatarUrl: person.avatarUrl, isAlumnus: person.memberStatus === 'ALUMNI', web: member.leftAt ? null : web(member.userId) })),
     operations: {
       repository: saved.repository ?? null,
       host: saved.host ?? null,

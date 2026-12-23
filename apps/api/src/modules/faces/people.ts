@@ -274,6 +274,20 @@ async function consentedContacts() {
   }))
 }
 
+/**
+ * Ban tổ chức của một buổi như khách thấy, trưởng ban đứng đầu: chỉ người đang đồng ý hiện tên, còn trong CLB và tài khoản chưa
+ * ngừng. Người không hiện được thì không để lại dấu vết gì, kể cả con số.
+ */
+export async function eventOrganizerFaces(eventId: string) {
+  const rows = await db.eventOrganizer.findMany({ where: { eventId }, orderBy: [{ isLead: 'desc' }, { label: 'asc' }, { userId: 'asc' }], select: { userId: true, label: true } })
+  if (rows.length === 0) return []
+  const people = await consentedMembers({ id: { in: rows.map((row) => row.userId) }, memberStatus: { not: 'LEFT' }, status: { not: 'INACTIVE' } })
+  return rows.flatMap(({ userId, label }) => {
+    const person = people.find((item) => item.id === userId)
+    return person ? [{ userId, shareCode: person.shareCode, fullName: person.fullName, avatarUrl: person.photo, label }] : []
+  })
+}
+
 const PEERS_SHOWN = 3
 
 /** Trang của một người theo mã chia sẻ. Mọi trường hợp không hiện được đều là cùng một 404. */

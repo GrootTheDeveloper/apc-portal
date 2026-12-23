@@ -4,6 +4,7 @@ import { Link } from 'react-router-dom'
 import { buttonClass } from '../../../components/buttonClass'
 import { EventCard } from '../../../components/EventCard'
 import { Icon } from '../../../components/Icon'
+import { PersonAvatar } from '../../../components/PersonAvatar'
 import { safeHttpUrl } from '../../../lib/content'
 import { eventIcon } from '../../../lib/eventVisual'
 import { departmentText } from '../../admin/events/eventText'
@@ -168,24 +169,57 @@ function Program({ event, who }: { event: EventDetail; who: string | null }) {
 
 const TAUGHT = ['Workshop', 'Training', 'Tech Talk']
 
+const sameName = (a: string, b: string) => a.trim().normalize().toLowerCase() === b.trim().normalize().toLowerCase()
+
 function Host({ event }: { event: EventDetail }) {
   const name = event.speaker ?? (event.departmentName && departmentText(event.departmentName))
-  if (!name) return null
+  const organizers = event.organizers ?? []
+  if (!name && organizers.length === 0) return null
+  // Người đứng lớp là thành viên thì thẻ lớn dẫn sang trang của bạn ấy, danh sách bên dưới không kể lại.
+  const speaker = event.speaker ? organizers.find((person) => sameName(person.fullName, event.speaker!)) : undefined
+  const team = organizers.filter((person) => person !== speaker)
   const note = event.speakerNote ?? (event.speaker ? null : event.departmentDescription)
   return (
     <section className="mt-9 lg:mt-11">
       <h2 className={`${heading} mb-4 lg:mb-6`}>
-        Ai <span className="text-apc-red">{event.speaker || TAUGHT.includes(event.eventType) ? 'đứng lớp' : 'tổ chức'}</span>
+        Ai <span className="text-apc-red">{name && (event.speaker || TAUGHT.includes(event.eventType)) ? 'đứng lớp' : 'tổ chức'}</span>
       </h2>
-      <div className="flex items-stretch gap-3.5 overflow-hidden rounded-[20px] bg-ink text-paper lg:gap-[22px]">
+      {name && <div className="flex items-stretch gap-3.5 overflow-hidden rounded-[20px] bg-ink text-paper lg:gap-[22px]">
         <span aria-hidden className="flex w-[112px] shrink-0 items-end justify-center bg-apc-gold lg:w-[200px]">
-          <img alt="" loading="lazy" src="/assets/mascot/song_code.webp" width={183} height={164} className="h-[104px] w-auto max-w-full object-contain lg:h-[164px]" />
+          {speaker?.avatarUrl ? (
+            <img alt="" loading="lazy" src={speaker.avatarUrl} className="h-full w-full object-cover" />
+          ) : (
+            <img alt="" loading="lazy" src="/assets/mascot/song_code.webp" width={183} height={164} className="h-[104px] w-auto max-w-full object-contain lg:h-[164px]" />
+          )}
         </span>
         <div className="flex min-h-[112px] min-w-0 flex-col justify-center py-3 pr-3.5 lg:min-h-[180px] lg:pr-[22px]">
-          <b className="font-display text-[22px] font-extrabold leading-[1.05] [overflow-wrap:anywhere] lg:text-[30px]">{name}</b>
+          <b className="font-display text-[22px] font-extrabold leading-[1.05] [overflow-wrap:anywhere] lg:text-[30px]">
+            {speaker ? (
+              <Link to={`/people/${speaker.shareCode}`} className="text-paper underline underline-offset-4 hover:text-paper">
+                {name}
+              </Link>
+            ) : (
+              name
+            )}
+          </b>
           {note && <p className="mt-1 text-[15.5px] leading-normal [overflow-wrap:anywhere] lg:mt-1.5 lg:text-[17px]">{note}</p>}
         </div>
-      </div>
+      </div>}
+      {team.length > 0 && (
+        <ul aria-label="Ban tổ chức" className="mt-2.5 grid gap-2.5 sm:grid-cols-2 lg:mt-3 lg:grid-cols-3 lg:gap-3">
+          {team.map((person) => (
+            <li key={person.shareCode} className="min-w-0">
+              <Link to={`/people/${person.shareCode}`} className="news-card flex h-full items-center gap-3 rounded-[20px] bg-soft px-4 py-3 text-ink hover:text-ink">
+                <PersonAvatar name={person.fullName} src={person.avatarUrl} size={52} />
+                <span className="min-w-0 leading-snug [overflow-wrap:anywhere]">
+                  <b className="block text-[17px]">{person.fullName}</b>
+                  <span className="text-[14.5px] font-bold text-muted">{person.label}</span>
+                </span>
+              </Link>
+            </li>
+          ))}
+        </ul>
+      )}
     </section>
   )
 }

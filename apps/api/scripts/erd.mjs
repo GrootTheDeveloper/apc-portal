@@ -7,7 +7,7 @@ const OUT = new URL('../docs/erd-core-schema.md', import.meta.url)
 
 const enums = new Map() // tên enum -> danh sách giá trị
 for (const [, name, body] of schema.matchAll(/^enum (\w+) \{([\s\S]*?)^\}/gm)) {
-  enums.set(name, body.split('\n').map((line) => line.trim()).filter((line) => /^\w+$/.test(line)))
+  enums.set(name, body.split('\n').map((line) => line.replace(/\/\/.*/, '').trim()).filter((line) => /^\w+$/.test(line)))
 }
 
 const models = [...schema.matchAll(/^model (\w+) \{([\s\S]*?)^\}/gm)].map(([, name, body]) => ({

@@ -7,6 +7,8 @@ import { conflict, notFound } from '../../lib/errors.js'
 import { vnDay } from '../../lib/vnTime.js'
 import { AUDIT_ACTIONS, audit, type AuditActionName, AuditCategory, AuditResult } from '../audit/service.js'
 import { type AuthUser, canAccessDepartment, currentUser, departmentScope } from '../auth/rbac.js'
+import { consentedSubjects, webState } from '../consent/service.js'
+import { eventOrganizerFaces } from '../faces/people.js'
 import { sendStoredFile } from '../files/service.js'
 import type { FileStorage } from '../files/storage.js'
 import { notify } from '../notices/notify.js'
@@ -119,12 +121,16 @@ export async function getPrep(request: FastifyRequest, id: string) {
     },
   })
   if (!event) throw notFound('Tụi mình không tìm thấy buổi này.')
-  const [noPhoto, previous, workshopAdvice, contestAdvice] = await Promise.all([
+  const organizerIds = event.organizers.map((row) => row.user.id)
+  const [noPhoto, previous, workshopAdvice, contestAdvice, onWeb, agreed] = await Promise.all([
     findNoPhoto([id]),
     findPrevious(user, event),
     findAdvice(user, event, false),
     findAdvice(user, event, true),
+    eventOrganizerFaces(id),
+    consentedSubjects('PUBLIC_NAME', organizerIds),
   ])
+  const shownIds = new Set(onWeb.map((person) => person.userId))
 
   const report = event.papers.find((paper) => paper.kind === 'REPORT' && paper.status !== 'RETURNED')
   /** Việc tự đánh dấu thì xong lúc nào là tính từ dữ liệu của buổi. */
@@ -158,7 +164,7 @@ export async function getPrep(request: FastifyRequest, id: string) {
     budget: event.budget,
     editable,
     tasks,
-    organizers: event.organizers.map(({ user: person, ...row }) => ({ ...row, ...person })),
+    organizers: event.organizers.map(({ user: person, ...row }) => ({ ...row, ...person, web: webState(shownIds.has(person.id), agreed.has(person.id)) })),
     papers: event.papers.map(({ storedFile, ...paper }) => ({ ...paper, fileName: storedFile?.scanStatus === 'CLEAN' ? storedFile.originalName : null })),
     noPhoto: noPhoto.map((person) => person.name),
     previous,

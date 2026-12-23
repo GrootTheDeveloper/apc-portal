@@ -167,6 +167,7 @@ describe('POST /portal/me/onboarding', () => {
     expect((await home('newbie')).onboarding).toMatchObject({
       groupUrl: 'https://zalo.me/g/thu',
       mediaAnswered: false,
+      webAnswered: false,
       manager: { name: 'Người manager' },
       mentor: { name: 'Người member' },
       steps: [{ key: 'group', done: false }, { key: 'photo', done: false }, { key: 'profile', done: false }, { key: 'calendar', done: false }],
@@ -180,6 +181,13 @@ describe('POST /portal/me/onboarding', () => {
     await save({ eventMedia: false })
     expect(await consent()).toBe(false)
     await db.user.update({ where: { id: users.newbie.id }, data: { avatarUrl: '/a.png', phoneNumber: '0900000000', skills: ['Git'] } })
+    // Đủ bước mà chưa trả lời chuyện hiện tên trên web thì thẻ vẫn còn.
+    expect((await home('newbie')).onboarding).toMatchObject({ webAnswered: false })
+    const shown = (purpose: 'PUBLIC_NAME' | 'PUBLIC_PHOTO' | 'PUBLIC_PROFILE') => hasActiveConsent({ subjectType: 'USER', subjectId: users.newbie.id, purpose })
+    await save({ showOnWeb: true })
+    expect([await shown('PUBLIC_NAME'), await shown('PUBLIC_PHOTO'), await shown('PUBLIC_PROFILE')]).toEqual([true, true, false])
+    await save({ showOnWeb: false })
+    expect(await shown('PUBLIC_NAME')).toBe(false)
     expect((await home('newbie')).onboarding).toBeNull()
   })
 

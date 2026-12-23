@@ -104,3 +104,26 @@ test('Ban Chủ nhiệm ghi yêu cầu xóa của khách, xác minh, xóa, nhắ
   await page.goto('/admin/data-requests?state=closed')
   await expect(page.getByRole('link', { name })).toBeVisible()
 })
+
+test('bạn mới được hỏi có muốn hiện trên web, đồng ý thì công tắc ở Quyền riêng tư bật sẵn', async ({ browser, baseURL }) => {
+  const headers = { origin: new URL(baseURL!).origin }
+  const email = `moi.${Date.now()}@example.com`
+  const board = await (await browser.newContext()).newPage()
+  await loginAsAdmin(board, 'board')
+  const created = await board.request.post('/api/admin/accounts', { headers, data: { email, fullName: 'Bạn Mới Vào' } })
+  expect(created.status()).toBe(201)
+  const { temporaryPassword } = (await created.json()) as { temporaryPassword: string }
+
+  const newPassword = `${SEED_PASSWORD} cau rieng cho ngay dau`
+  const page = await (await browser.newContext()).newPage()
+  expect((await page.request.post('/api/auth/login', { headers, data: { username: email, password: temporaryPassword } })).ok()).toBe(true)
+  expect((await page.request.post('/api/auth/activate', { headers, data: { newPassword, confirmPassword: newPassword } })).ok()).toBe(true)
+
+  await page.goto('/portal/feed')
+  const question = page.getByRole('group', { name: 'Bạn muốn hiện trên web CLB không?' })
+  await question.getByRole('button', { name: 'Đồng ý' }).click()
+  await expect(page.getByRole('status').getByText('từ giờ khách xem web sẽ thấy bạn')).toBeVisible()
+  await expect(question).toHaveCount(0)
+  await page.goto('/portal/privacy')
+  await expect(page.getByRole('switch', { name: 'Hiện tên và ảnh của tôi trên web' })).toHaveAttribute('aria-checked', 'true')
+})

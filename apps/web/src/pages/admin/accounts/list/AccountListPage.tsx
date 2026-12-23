@@ -13,8 +13,10 @@ import { useApi } from '../../../../hooks/useApi'
 import { useAuth } from '../../../../hooks/useAuth'
 import type { Page } from '../../../../lib/api'
 import { hasRole } from '../../../../lib/auth'
+import type { AboutData } from '../../../about/types'
 import { formatDateTime } from '../../../../lib/format'
 import { type AccountRow, accountState, lastSeen, matchesAccount, roleTitle, sortAccounts } from '../accountTypes'
+import { InviteDialog } from './InviteDialog'
 import { AccountAction, type AccountActionKey, StateBadge } from '../shared'
 
 /** Lấy một lần tối đa chừng này rồi tìm, lọc, xếp ngay trên máy: gõ là ra, và email đang tìm không nằm trên URL gọi API. */
@@ -52,6 +54,11 @@ export function AccountListPage() {
   const [action, setAction] = useState<{ key: AccountActionKey; account: AccountRow } | null>(null)
   const accounts = useApi<Page<AccountRow>>(`/admin/accounts?pageSize=${LIMIT}`)
 
+  const canSendEmail = useApi<AboutData>(board ? '/public/about' : null).data?.canSendEmail
+  const [inviting, setInviting] = useState(false)
+  /** chưa vào lần nào: gửi thư mời được */
+  const newcomers = board && canSendEmail ? (accounts.data?.items ?? []).filter(({ status }) => status === 'PENDING_ACTIVATION') : []
+
   const found = sortAccounts(accounts.data?.items ?? []).filter((account) => matchesAccount(account, query))
   const matching = found.filter(group.match)
   const rows = showAll ? matching : matching.slice(0, FIRST_ROWS)
@@ -80,6 +87,12 @@ export function AccountListPage() {
             </button>
           ))}
         </div>
+        {newcomers.length > 0 && (
+          <Button className="ml-auto" onClick={() => setInviting(true)}>
+            <Icon name="mail" className="text-[20px]" />
+            Gửi thư mời
+          </Button>
+        )}
       </ListHead>
 
       <AsyncState
@@ -179,6 +192,7 @@ export function AccountListPage() {
         </AdminPanel>
       </AsyncState>
 
+      {inviting && <InviteDialog accounts={newcomers} onClose={() => setInviting(false)} onSent={accounts.reload} />}
       <AccountAction target={action} onClose={() => setAction(null)} onChanged={accounts.reload} />
     </main>
   )

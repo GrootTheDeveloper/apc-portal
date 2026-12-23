@@ -543,6 +543,8 @@ model User {
   projectLogs           ProjectLog[]
   archivedDocuments     Document[]        @relation("DocumentArchiver")
   editedTemplates       MessageTemplate[]
+  createdMailings       Mailing[]                @relation("MailingAuthor")
+  sentMailings          Mailing[]                @relation("MailingSender")
   publishedPageVersions SitePageVersion[]
   heldAssets            SharedAsset[]     @relation("AssetHolder")
   backupAssets          SharedAsset[]     @relation("AssetBackup")
@@ -1386,6 +1388,33 @@ model NotificationDelivery {
   @@index([refType, refId])
   @@index([departmentId])
   @@map("notification_deliveries")
+}
+
+enum MailingStatus {
+  DRAFT
+  SENT
+  ARCHIVED // Bản nháp đã bỏ
+}
+
+// Thư Ban Chủ nhiệm tự soạn. Mỗi người nhận là một NotificationDelivery, refType MAILING.
+model Mailing {
+  id             String        @id @default(cuid())
+  subject        String
+  body           String
+  audience       Json // Nhóm người nhận, xem modules/mailings/audience.ts
+  status         MailingStatus @default(DRAFT)
+  audienceLabel  String? // Tên nhóm lúc gửi
+  recipientCount Int?
+  createdById    String
+  createdBy      User          @relation("MailingAuthor", fields: [createdById], references: [id], onDelete: Restrict)
+  sentById       String?
+  sentBy         User?         @relation("MailingSender", fields: [sentById], references: [id], onDelete: SetNull)
+  sentAt         DateTime?
+  createdAt      DateTime      @default(now())
+  updatedAt      DateTime      @updatedAt
+
+  @@index([status, updatedAt])
+  @@map("mailings")
 }
 
 // Lời nhắn đã sửa. Không có dòng nghĩa là dùng lời gốc trong mã.

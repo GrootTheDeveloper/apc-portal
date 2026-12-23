@@ -4,9 +4,10 @@ import { countdown, readLink, secondsToResend } from './passwordLink'
 
 describe('link đặt lại mật khẩu', () => {
   it('đọc mã và email sau dấu #, giữ dấu cộng trong email', () => {
-    expect(readLink(`#token=abc.d-e_f&email=${encodeURIComponent('han.le+apc@st.umt.edu.vn')}`)).toEqual({ token: 'abc.d-e_f', email: 'han.le+apc@st.umt.edu.vn' })
-    expect(readLink('')).toEqual({ token: '', email: '' })
-    expect(readLink('#muc-luc')).toEqual({ token: '', email: '' })
+    expect(readLink(`#token=abc.d-e_f&email=${encodeURIComponent('han.le+apc@st.umt.edu.vn')}`)).toEqual({ token: 'abc.d-e_f', email: 'han.le+apc@st.umt.edu.vn', invite: false })
+    expect(readLink('#token=a.b&email=a%40b.vn&invite=1').invite).toBe(true)
+    expect(readLink('')).toEqual({ token: '', email: '', invite: false })
+    expect(readLink('#muc-luc')).toEqual({ token: '', email: '', invite: false })
   })
 
   it('đếm ngược 60 giây rồi mới cho gửi lại', () => {

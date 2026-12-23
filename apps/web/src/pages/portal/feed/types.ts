@@ -75,6 +75,8 @@ export type HomeData = {
     groupUrl: string | null
     attended: boolean
     mediaAnswered: boolean
+    /** đã trả lời có muốn hiện trên web CLB không */
+    webAnswered: boolean
     manager: HomePerson | null
     mentor: HomePerson | null
   } | null

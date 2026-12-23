@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { useState, type ReactNode } from 'react'
 import { Link } from 'react-router-dom'
 
 import { Icon } from '../../../components/Icon'
@@ -36,12 +36,13 @@ export function OnboardingCard({ onboarding, next, upcoming, onChanged, classNam
     { person: onboarding.mentor, label: 'Người kèm bạn' },
   ].filter((entry) => entry.person !== null)
 
-  async function save(body: { step: 'group' | 'calendar' } | { eventMedia: boolean }) {
+  async function save(body: { step: 'group' | 'calendar' } | { eventMedia: boolean } | { showOnWeb: boolean }) {
     setPending(true)
     setError('')
     try {
       await api('/portal/me/onboarding', { body })
       if ('eventMedia' in body) toast(body.eventMedia ? 'Cảm ơn bạn, tụi mình ghi lại rồi' : 'Tụi mình sẽ không đăng ảnh có bạn')
+      if ('showOnWeb' in body) toast(body.showOnWeb ? 'Cảm ơn bạn, từ giờ khách xem web sẽ thấy bạn' : 'Tụi mình sẽ không hiện bạn trên web')
       onChanged()
     } catch (caught) {
       setError(caught instanceof ApiError ? caught.message : 'Tụi mình chưa lưu được. Bạn thử lại giúp nhé.')
@@ -104,6 +105,26 @@ export function OnboardingCard({ onboarding, next, upcoming, onChanged, classNam
     )
   }
 
+  /** Câu hỏi đồng ý: thẻ hẹp thì cụm nút xuống hàng dưới. */
+  function renderQuestion(title: string, note: ReactNode, answer: (yes: boolean) => void) {
+    return (
+      <div role="group" aria-label={title} className="mt-[7px] flex flex-wrap items-center justify-end gap-2.5 rounded-[14px] bg-apc-gold-pale py-2.5 pl-3.5 pr-2.5 text-ink">
+        <span className="min-w-0 flex-1 basis-[190px] leading-[1.3]">
+          <b className="block font-extrabold">{title}</b>
+          <span className="text-[14.5px] text-[#6B4700]">{note}</span>
+        </span>
+        <span className="flex gap-2.5">
+          <button type="button" disabled={pending} onClick={() => answer(true)} className={`${choice} bg-apc-blue text-paper hover:bg-apc-blue-deep`}>
+            Đồng ý
+          </button>
+          <button type="button" disabled={pending} onClick={() => answer(false)} className={`${choice} bg-paper text-ink shadow-[inset_0_0_0_1.5px_#9FB0C6]`}>
+            Không
+          </button>
+        </span>
+      </div>
+    )
+  }
+
   return (
     <section aria-label="Bắt đầu cùng APC" className={`${className} grid gap-3`}>
       <h2 className="font-display text-[33px] font-extrabold leading-[1.05] [text-wrap:balance]">Chào {user?.fullName.trim().split(/\s+/).at(-1)}, mừng bạn đến với APC!</h2>
@@ -120,20 +141,19 @@ export function OnboardingCard({ onboarding, next, upcoming, onChanged, classNam
             <li key={step.key}>{renderStep(step)}</li>
           ))}
         </ul>
-        {!onboarding.mediaAnswered && (
-          <div role="group" aria-label="Bạn đồng ý cho CLB đăng ảnh có bạn?" className="mt-[7px] flex items-center gap-2.5 rounded-[14px] bg-apc-gold-pale py-2.5 pl-3.5 pr-2.5 text-ink">
-            <span className="min-w-0 flex-1 leading-[1.3]">
-              <b className="block font-extrabold">Bạn đồng ý cho CLB đăng ảnh có bạn?</b>
-              <span className="text-[14.5px] text-[#6B4700]">Chưa trả lời sẽ không đăng</span>
-            </span>
-            <button type="button" disabled={pending} onClick={() => save({ eventMedia: true })} className={`${choice} bg-apc-blue text-paper hover:bg-apc-blue-deep`}>
-              Đồng ý
-            </button>
-            <button type="button" disabled={pending} onClick={() => save({ eventMedia: false })} className={`${choice} bg-paper text-ink shadow-[inset_0_0_0_1.5px_#9FB0C6]`}>
-              Không
-            </button>
-          </div>
-        )}
+        {!onboarding.mediaAnswered && renderQuestion('Bạn đồng ý cho CLB đăng ảnh có bạn?', 'Chưa trả lời sẽ không đăng', (yes) => save({ eventMedia: yes }))}
+        {!onboarding.webAnswered &&
+          renderQuestion(
+            'Bạn muốn hiện trên web CLB không?',
+            <>
+              Khách xem web sẽ thấy tên, ảnh, ban và chức vụ của bạn. Chưa trả lời sẽ không hiện, đổi lại ở{' '}
+              <Link to="/portal/privacy" className="font-extrabold text-apc-blue underline">
+                Quyền riêng tư
+              </Link>
+              .
+            </>,
+            (yes) => save({ showOnWeb: yes }),
+          )}
         {error && (
           <p role="alert" className="mt-[7px] rounded-[14px] bg-apc-red-pale px-3.5 py-2.5 font-bold text-apc-red-deep">
             {error}

@@ -8,7 +8,7 @@ export const escapeHtml = (value: string) => value.replace(/[&<>"']/g, (char) =>
 // Đọc cấu hình đúng một lần khi nạp module (server.ts đã nạp .env trước khi import app).
 export const WEB_BASE_URL = loadConfig().WEB_URL.replace(/\/+$/, '')
 
-type Inline = string | { bold: string }
+type Inline = string | { bold: string } | { link: string } | { small: string }
 /** Một đoạn: chữ thường xen chữ đậm; xuống dòng giữ nguyên, chữ nào cũng tự được thoát ký tự. */
 export type EmailLine = Inline | Inline[]
 /** Tệp trong `assets/email/`, cùng tên với hình trong `assets/mascot/` mà bản xem trước ở quản trị dùng. */
@@ -30,15 +30,23 @@ const ACTION_STYLES = {
   link: 'display:inline-block;padding:12px 6px;font-weight:bold;color:#1568C9',
 } as const
 
+const plain = (part: Inline) => (typeof part === 'string' ? part : 'bold' in part ? part.bold : 'link' in part ? part.link : part.small)
+function inlineHtml(part: Inline) {
+  if (typeof part === 'string') return escapeHtml(part).replaceAll('\n', '<br>')
+  if ('bold' in part) return `<strong>${escapeHtml(part.bold)}</strong>`
+  if ('link' in part) return `<a href="${escapeHtml(part.link)}" style="color:#1568C9;font-weight:bold">${escapeHtml(part.link)}</a>`
+  return `<span style="font-size:14px;color:#4B5B73">${escapeHtml(part.small)}</span>`
+}
+
 /** Khung chung của mọi thư: một cột chữ kèm nút, một hình nhỏ bên phải, và bản chữ thuần cùng nội dung. */
 export function emailLayout({ subject, paragraphs, actions = [], image }: EmailContent): RenderedEmail {
   const lines = paragraphs.map((line) => (Array.isArray(line) ? line : [line]))
   const text = [
-    ...lines.map((line) => line.map((part) => (typeof part === 'string' ? part : part.bold)).join('')),
+    ...lines.map((line) => line.map(plain).join('')),
     ...actions.map((action) => `${action.label}: ${action.url}`),
   ].join('\n\n')
   const body = lines
-    .map((line) => `<p style="margin:0 0 14px">${line.map((part) => (typeof part === 'string' ? escapeHtml(part).replaceAll('\n', '<br>') : `<strong>${escapeHtml(part.bold)}</strong>`)).join('')}</p>`)
+    .map((line) => `<p style="margin:0 0 14px">${line.map(inlineHtml).join('')}</p>`)
     .join('\n')
   const buttons = actions.map(({ label, url, kind = 'primary' }) => `<a href="${escapeHtml(url)}" style="${ACTION_STYLES[kind]}">${escapeHtml(label)}</a>`).join(' ')
   // Hình trôi bên phải để trên điện thoại chữ chảy xuống dưới hình, không bị ép thành cột hẹp.

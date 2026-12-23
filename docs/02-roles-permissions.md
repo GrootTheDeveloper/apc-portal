@@ -2,9 +2,9 @@
 
 | Thuộc tính | Giá trị |
 | --- | --- |
-| Phiên bản | 1.5 |
+| Phiên bản | 1.6 |
 | Trạng thái | Đã duyệt (22/12/2026) |
-| Ngày cập nhật | 22/12/2026 |
+| Ngày cập nhật | 23/12/2026 |
 | Sản phẩm | APC Portal |
 | Đơn vị sở hữu | Câu lạc bộ Lập trình ứng dụng (APC) |
 | Tài liệu liên quan | [Project Charter](./00-project-charter.md), [Product Requirements Document](./01-prd.md) |
@@ -19,6 +19,7 @@
 | 1.3 | APC duyệt vai trò, phạm vi và ngưỡng tài khoản đặc quyền |
 | 1.4 | Thành viên được yêu cầu xóa dữ liệu (mục 8.7); xóa file xuất hết hạn là tác vụ tự động, không thuộc `DUAL`; làm rõ `RP-03` (nơi lưu ngày kết thúc nhiệm kỳ), `RP-09` (Ngừng tham gia), quyền `INCIDENT` và định danh dịch vụ (mục 12) |
 | 1.5 | Trưởng ban Truyền thông đăng web (ký hiệu `WEB`); cựu thành viên (mục 8.9); kế hoạch năm, đánh giá, bàn giao và đồ chung (mục 8.8); tuyển, sự kiện, giấy và cuộc thi; `RP-03`, `RP-09`, `RP-20`; các điểm còn chờ ở mục 16 |
+| 1.6 | Soạn và gửi thư cho từng nhóm (mục 8.7, `NTF-08`); ghi nhật ký gửi thư và thư mời vào Portal (mục 11) |
 
 > Vai trò và ngưỡng tài khoản đặc quyền đã được APC duyệt ngày 27/09/2026. Các dòng có ghi chú "Trưởng dự án duyệt 22/12/2026" là quyền mới hoặc quyền đổi trong bản 1.5. Giai đoạn local chưa tạo tài khoản thật hay cấp quyền production.
 
@@ -331,6 +332,7 @@ Việc gán hoặc thu hồi `TECH_ADMIN` cần quyết định của `BOARD` v�
 | Gửi lại email nghiệp vụ thất bại | - | - | ALL | INCIDENT |
 | Xem địa chỉ hộp thư gửi, gửi thư thử tới email của chính mình | - | - | ALL | ALL |
 | Sửa lời mẫu, gửi thử mẫu và đưa về lời gốc | - | - | ALL | - |
+| Soạn, gửi thử và gửi thư cho từng nhóm (`NTF-08`) | - | - | ALL | - |
 | Sửa cấu hình SMTP/nhà cung cấp email | - | - | - | ALL |
 | Tạo yêu cầu xuất, chỉnh sửa hoặc xóa dữ liệu của chính mình | OWN | OWN | OWN | OWN |
 | Xử lý yêu cầu dữ liệu cá nhân | - | - | ALL | - |
@@ -440,7 +442,7 @@ sequenceDiagram
 
 | Nhóm | Hành động |
 | --- | --- |
-| Tài khoản | Tạo, khóa, mở khóa, đặt lại mật khẩu, xin và dùng link đặt lại mật khẩu, ngừng hoạt động, thu hồi phiên |
+| Tài khoản | Tạo, khóa, mở khóa, đặt lại mật khẩu, xin và dùng link đặt lại mật khẩu, gửi thư mời vào Portal (`account.invite`), ngừng hoạt động, thu hồi phiên |
 | Phân quyền | Gán/thu hồi vai trò và thay đổi phạm vi ban chuyên môn |
 | Tuyển thành viên | Tạo, mở, đóng và mở lại đợt, nhập đơn từ tệp, hẹn phỏng vấn, thay đổi trạng thái hồ sơ, chốt và báo kết quả, sửa kết quả đã báo, chuyển thành thành viên, xuất dữ liệu |
 | Thành viên | Import/export, thay đổi ban, vai trò, trạng thái và dữ liệu quản lý |
@@ -449,7 +451,7 @@ sequenceDiagram
 | Tài liệu | Tải lên, thay thế, phân quyền, lưu trữ và xóa vật lý |
 | Tổ chức | Thay đổi thông tin APC, cơ cấu Ban chuyên môn và nội dung nổi bật |
 | Năm học | Sửa kế hoạch, chốt đánh giá, nhập năm cũ, khép và mở lại năm, bàn giao, thay đổi đồ chung; ghi, sửa, bỏ, lấy lại khoản thu chi và tải sổ |
-| Email | Sửa lời mẫu, gửi lại email, đổi cấu hình nhà cung cấp và thay đổi trạng thái giao nhận thủ công |
+| Email | Gửi thư cho một nhóm (`mailing.send`, ghi loại nhóm và số người, không chép nội dung hay địa chỉ), sửa lời mẫu, gửi lại email, đổi cấu hình nhà cung cấp và thay đổi trạng thái giao nhận thủ công |
 | Dữ liệu cá nhân | Tạo/xử lý yêu cầu, xuất, chỉnh sửa, ẩn danh, xóa và chạy retention |
 | Hệ thống | Đổi cấu hình, deploy, migration, backup, restore, rollback, incident và truy cập database production |
 
@@ -549,7 +551,7 @@ Khi cần ghi thay đổi trước/sau, audit log chỉ lưu tên trường và 
 | Phân quyền và audit | `ADM-01` đến `ADM-08`, `FLOW-20` và `FLOW-21` |
 | Thông tin tổ chức và website | `ORG-01` đến `ORG-07`, `FLOW-24` |
 | Năm học, đánh giá, bàn giao, thu chi | `YEAR-01` đến `YEAR-08`, `FLOW-31`, `FLOW-32` |
-| Email giao dịch | `NTF-01` đến `NTF-07`, `FLOW-26` |
+| Email giao dịch | `NTF-01` đến `NTF-08`, `FLOW-26` |
 | Dữ liệu cá nhân | `DATA-01` đến `DATA-10`, `FLOW-28` |
 | Vận hành | `SEC-01` đến `SEC-16`, `OPS-01` đến `OPS-11`, `FLOW-22`, `FLOW-23` và `FLOW-29` |
 

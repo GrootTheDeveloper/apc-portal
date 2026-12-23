@@ -1,3 +1,4 @@
+import type { WebState } from '../../../components/WebState'
 import type { ProjectLog } from '../../../components/ProjectLogBox'
 import type { Page } from '../../../lib/api'
 import type { ProjectFeature, ProjectStage } from '../../../lib/project'
@@ -113,6 +114,8 @@ export type InternalMember = {
   isAlumnus: boolean
   since: string | null
   leftAt: string | null
+  /** null: đã rời nhóm */
+  web: WebState | null
 }
 export type Keeper = { id: string; fullName: string; cohort: string | null }
 export type Operations = {

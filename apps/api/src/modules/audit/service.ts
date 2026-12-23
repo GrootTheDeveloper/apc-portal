@@ -17,6 +17,7 @@ export { AuditActorType, AuditCategory, AuditResult }
 export const AUDIT_ACTIONS = {
   // Tài khoản
   ACCOUNT_CREATE: 'account.create',
+  ACCOUNT_INVITE: 'account.invite',
   ACCOUNT_LOCK: 'account.lock',
   ACCOUNT_UNLOCK: 'account.unlock',
   ACCOUNT_RESET_PASSWORD: 'account.reset_password',
@@ -59,6 +60,7 @@ export const AUDIT_ACTIONS = {
   INTERVIEW_ASSESS: 'interview.assess',
   // Thành viên
   MEMBER_IMPORT: 'member.import',
+  MAILING_SEND: 'mailing.send',
   MEMBER_EXPORT: 'member.export',
   EXPORT_EXPIRE: 'export.expire',
   EXPORT_DOWNLOAD: 'export.download',
