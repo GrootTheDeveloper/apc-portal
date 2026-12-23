@@ -25,6 +25,7 @@ beforeAll(async () => {
     return reply.code(201).send({ id: made, sent: request.body })
   })
   app.patch('/entries', async () => ({ id: (made += 1) }))
+  app.patch('/portal/privacy/consents', async () => ({ id: (made += 1) }))
   app.post('/members', async () => ({ id: (made += 1), temporaryPassword: 'x' }))
   await app.ready()
 })
@@ -63,6 +64,12 @@ describe('gửi lại cùng một lệnh', () => {
     const member = key()
     const first = await send(member, { url: '/members' })
     expect((await send(member, { url: '/members' })).body.id).not.toBe(first.body.id)
+  })
+
+  it('đổi đồng ý thì lần nào cũng ghi, không trả câu cũ', async () => {
+    const mine = key()
+    const change = () => send(mine, { method: 'PATCH', url: '/portal/privacy/consents' })
+    expect((await change()).body.id).not.toBe((await change()).body.id)
   })
 
   it('khách chưa đăng nhập thì bỏ qua khóa', async () => {

@@ -5,6 +5,11 @@ type Answer = { status: number; type: string; body: unknown }
 /** Người dùng bấm gửi lại trong ngần này phút là cùng. */
 const KEEP_MS = 15 * 60_000
 const KEY = /^[\w-]{16,64}$/
+/**
+ * Đồng ý, giữ liên lạc, đăng xuất các máy, tải dữ liệu của mình: làm lại không hại gì. Trả câu cũ thì sai: tắt ở máy này, bật ở máy kia
+ * rồi tắt lại mà không ghi thì tên vẫn còn trên web.
+ */
+const AGAIN = /\/privacy\/consents$|\/me\/(alumni|data-export)$|\/revoke-sessions$/
 
 /**
  * Lệnh ghi có header `Idempotency-Key`: rớt mạng sau khi máy chủ đã ghi rồi gửi lại cùng khóa thì nhận câu trả lời cũ, không làm
@@ -21,7 +26,9 @@ export function registerReplay(app: FastifyInstance) {
     const now = Date.now()
     for (const [name, { at }] of kept) if (now - at > KEEP_MS) kept.delete(name)
 
-    const name = `${request.user.id} ${request.url.replace(/\?.*/s, '')} ${key}`
+    const path = request.url.replace(/\?.*/s, '')
+    if (AGAIN.test(path)) return
+    const name = `${request.user.id} ${path} ${key}`
     const found = kept.get(name)
     if (found) {
       const { status, type, body } = await found.answer
