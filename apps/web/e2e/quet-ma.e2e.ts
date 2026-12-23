@@ -167,6 +167,16 @@ test('thành viên chưa đăng nhập: đăng nhập xong quay lại đúng bu�
   await expect(guest.getByRole('main').getByRole('link', { name: 'Đăng nhập' })).toBeVisible()
 })
 
+test('đang đăng nhập mà còn thiếu bước 2 lớp: chỉ đường sang bước đó, không báo nhầm là mạng yếu', async () => {
+  await guest.route('**/api/auth/me', async (route) => {
+    const response = await member.request.get('/api/auth/me')
+    await route.fulfill({ json: { ...(await response.json()), twoFactor: 'setup' } })
+  })
+  await guest.goto('/check-in#482917')
+  await expect(guest.getByRole('heading', { name: 'Bạn xác minh 2 bước trước nhé' })).toBeVisible()
+  await expect(guest.getByRole('link', { name: 'Xác minh 2 bước' })).toHaveAttribute('href', '/account/setup-two-factor')
+})
+
 test('báo bận từ trang buổi rồi rút lại', async () => {
   const { id } = await createEvent(48, { audience: 'CLUB', allowGuestRegistration: false, capacity: null })
   await member.goto(`/portal/events/${id}`)
