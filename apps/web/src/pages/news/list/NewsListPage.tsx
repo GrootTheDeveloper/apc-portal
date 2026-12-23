@@ -126,17 +126,24 @@ export function NewsListPage() {
               onRetry={reload}
             >
               {lead && (
-                <div className="grid items-start gap-7 lg:grid-cols-[1.06fr_1fr] lg:gap-11">
-                  <Link to={`/news/${lead.slug}`} className="news-card block">
-                    <NewsCover fileId={lead.thumbnailUrl} slug={lead.slug} sizes="(min-width: 768px) 800px, 100vw" className="h-[206px] md:h-[356px]" />
-                    <div className="mt-4">
+                <div className="grid items-start gap-4 sm:gap-7 lg:grid-cols-[1.06fr_1fr] lg:gap-11">
+                  <Link to={`/news/${lead.slug}`} className={`news-card block min-w-0 ${pinned ? 'max-sm:grid max-sm:grid-cols-[minmax(0,1fr)_88px] max-sm:items-center max-sm:gap-x-3.5' : ''}`}>
+                    <NewsCover
+                      fileId={lead.thumbnailUrl}
+                      slug={lead.slug}
+                      sizes={pinned ? '(min-width: 640px) 800px, 88px' : '(min-width: 768px) 800px, 100vw'}
+                      className={`h-[206px] md:h-[356px] ${pinned ? 'max-sm:order-last max-sm:h-[88px]' : ''}`}
+                    />
+                    <div className={`mt-4 ${pinned ? 'max-sm:mt-0' : ''}`}>
                       <NewsTag category={lead.category} />
+                      <h2 className={`mt-2 font-display text-[26px] font-extrabold leading-[1.08] tracking-[-0.015em] [overflow-wrap:anywhere] md:text-[34px] ${pinned ? 'max-sm:mt-1.5 max-sm:line-clamp-2 max-sm:text-[18px] max-sm:font-bold max-sm:leading-[1.18]' : ''}`}>
+                        {lead.title}
+                      </h2>
+                      <p className={`mt-2 text-[16px] md:text-[17px] ${pinned ? 'max-sm:hidden' : ''}`}>{lead.summary}</p>
+                      <NewsByline item={lead} className={`mt-2.5 ${pinned ? 'max-sm:hidden' : ''}`} />
                     </div>
-                    <h2 className="mt-2 font-display text-[26px] font-extrabold leading-[1.08] tracking-[-0.015em] md:text-[34px]">{lead.title}</h2>
-                    <p className="mt-2 text-[16px] md:text-[17px]">{lead.summary}</p>
-                    <NewsByline item={lead} className="mt-2.5" />
                   </Link>
-                  <div className="grid gap-5 md:gap-7">
+                  <div className="grid gap-4 sm:gap-5 md:gap-7">
                     {others.slice(0, 3).map((item) => (
                       <NewsCard key={item.id} item={item} row />
                     ))}
@@ -144,7 +151,7 @@ export function NewsListPage() {
                 </div>
               )}
               {others.length > 3 && (
-                <div className="mt-5 grid gap-x-[26px] gap-y-5 md:mt-12 md:grid-cols-2 md:gap-y-12 lg:grid-cols-3">
+                <div className="mt-4 grid gap-x-[26px] gap-y-4 sm:mt-5 sm:gap-y-5 md:mt-12 md:grid-cols-2 md:gap-y-12 lg:grid-cols-3">
                   {others.slice(3).map((item) => (
                     <NewsCard key={item.id} item={item} />
                   ))}
