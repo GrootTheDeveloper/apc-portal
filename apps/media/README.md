@@ -7,9 +7,9 @@ Nhận một ảnh tải lên, trả các bản WebP nhỏ hơn và một bản 
 | Yêu cầu | Trả về |
 | --- | --- |
 | `GET /health` | `{"status":"ok"}` |
-| `POST /v1/images`, thân là byte ảnh JPEG, PNG, WebP hoặc GIF | `{"width":1600,"height":1200,"variants":[{"width":480,"height":360,"data":"<WebP base64>"}, …],"share":"<JPEG base64>"}` |
+| `POST /v1/images`, thân là byte ảnh JPEG, PNG, WebP hoặc GIF | `{"width":1600,"height":1200,"variants":[{"width":160,"height":120,"data":"<WebP base64>"}, …],"share":"<JPEG base64>"}` |
 
-- Các bản rộng 480, 960, 1600, xếp tăng dần, không bao giờ rộng hơn ảnh gốc. Bản cuối là ảnh chính, `width`/`height` là cỡ của nó. Ảnh gốc rộng 1122 thì có 480, 960, 1122.
+- Các bản rộng 160 (ảnh đại diện nhỏ), 480, 960, 1600, xếp tăng dần, không bao giờ rộng hơn ảnh gốc. Bản cuối là ảnh chính, `width`/`height` là cỡ của nó. Ảnh gốc rộng 1122 thì có 160, 480, 960, 1122.
 - `share` là ảnh khi dán link: JPEG vì nhiều ứng dụng nhắn tin chưa đọc được WebP, cạnh dài tối đa 1200, nền trong suốt thành trắng.
 - Ảnh động (GIF, WebP) chỉ giữ khung đầu tiên. API không gửi GIF sang đây mà lưu nguyên bản.
 - Ảnh Display P3 của điện thoại được đổi về sRGB trước khi bỏ hồ sơ màu, để màu không bị nhạt đi.

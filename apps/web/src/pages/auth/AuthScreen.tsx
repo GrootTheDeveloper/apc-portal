@@ -17,7 +17,7 @@ export function AuthScreen({ children }: { children: ReactNode }) {
         {/* đã có ảnh lớn bên phải thì bỏ linh vật nhỏ trên tiêu đề */}
         <div className="mx-auto my-auto w-full max-w-[380px] py-10 lg:[&_img[src*='/mascot/']]:hidden">{children}</div>
       </div>
-      <div aria-hidden className="hidden bg-ink bg-[url('/assets/home/photos/login.jpg')] bg-cover bg-bottom lg:block" />
+      <div aria-hidden className="hidden bg-ink bg-[url('/assets/home/photos/login.webp')] bg-cover bg-bottom lg:block" />
     </main>
   )
 }

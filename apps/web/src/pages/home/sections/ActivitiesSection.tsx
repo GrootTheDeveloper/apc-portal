@@ -1,6 +1,7 @@
 import { useState, type CSSProperties } from 'react'
 import { Eyebrow } from '../../../components/Eyebrow'
 import { useSiteText } from '../../../hooks/useSite'
+import { uploadedImage } from '../../../lib/image'
 
 // Bốn chặng từ ý tưởng tới sản phẩm; tên và lời của từng chặng là `activities.title1`, `activities.text1`…
 const STAGES = [
@@ -44,7 +45,7 @@ export function ActivitiesSection() {
             className={`stage-photo absolute inset-0 h-full w-full object-cover object-[50%_5%] ${index === active ? 'is-on' : ''}`}
             height={1402}
             loading="lazy"
-            src={item.img}
+            {...uploadedImage(item.img, '(min-width: 1024px) 50vw, 100vw')}
             width={1122}
           />
         ))}

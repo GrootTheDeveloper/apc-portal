@@ -11,7 +11,7 @@ import { db } from '../../db/client.js'
 import { IMAGE_LIMIT } from '../../lib/rateLimit.js'
 import type { AuthUser } from '../auth/rbac.js'
 import { clamdScan, createScanner } from './scan.js'
-import { contentDisposition, rescanPendingFiles, shrinkOriginals } from './service.js'
+import { addTinyAvatars, contentDisposition, rescanPendingFiles, shrinkOriginals } from './service.js'
 import { createMemoryStorage } from './storage.js'
 
 // Test tích hợp với Postgres thật, kho tệp trong bộ nhớ (CI không có S3). clamd giả dựng bằng node:net.
@@ -554,6 +554,32 @@ describe('Thu nhỏ ảnh', () => {
       await testApp.app.close()
       await media.close()
       await broken.close()
+    }
+  })
+
+  it('ảnh đại diện cũ được thêm bản 160, các bản khác giữ nguyên; làm một lần là xong', async () => {
+    const testApp = await createTestApp()
+    const media = await fakeMedia(200, { ...threeSizes, variants: [160, 480, 960, 1600].map((width) => ({ width, height: width, data: Buffer.from(`moi-${width}`).toString('base64') })) })
+    const scanner = createScanner(testApp.config)
+    const context = { storage: testApp.storage, scanner, mediaUrl: media.url }
+    const storageKey = `files/cu-${randomUUID()}`
+    const uploader = await db.user.findFirstOrThrow({ select: { id: true } })
+    const { id } = await db.storedFile.create({
+      data: { storageKey, originalName: 'cu.webp', mimeType: 'image/webp', size: 6, width: 1600, height: 1600, smallWidths: [480, 960], purpose: 'AVATAR', visibility: 'INTERNAL', scanStatus: 'CLEAN', uploadedById: uploader.id },
+    })
+    await testApp.storage.put(storageKey, Buffer.from('chinh'), 'image/webp')
+    try {
+      await addTinyAvatars(context, silentLog, { batchSize: 1 })
+      expect(await db.storedFile.findUniqueOrThrow({ where: { id } })).toMatchObject({ storageKey, smallWidths: [160, 480, 960] })
+      expect(String(testApp.objects.get(`${storageKey}-160`))).toBe('moi-160')
+      expect(String(testApp.objects.get(storageKey))).toBe('chinh')
+      const sent = media.received.length
+      await addTinyAvatars(context, silentLog, { batchSize: 1 })
+      expect(media.received).toHaveLength(sent)
+    } finally {
+      await db.storedFile.delete({ where: { id } })
+      await testApp.app.close()
+      await media.close()
     }
   })
 

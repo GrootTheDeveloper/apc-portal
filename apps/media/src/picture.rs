@@ -9,7 +9,8 @@ use image::codecs::jpeg::JpegEncoder;
 use image::{DynamicImage, ImageDecoder, ImageReader, Rgb, RgbImage, RgbaImage};
 use moxcms::{ColorProfile, DataColorSpace, Layout, TransformOptions};
 
-pub const WIDTHS: [u32; 3] = [480, 960, 1600];
+/// 160 dành cho ảnh đại diện tròn trong danh sách.
+pub const WIDTHS: [u32; 4] = [160, 480, 960, 1600];
 pub const MAX_PIXELS: u64 = 40_000_000;
 /// Giới hạn chiều dài của định dạng WebP.
 const MAX_SIDE: u32 = 16_383;
@@ -277,7 +278,10 @@ mod tests {
     #[test]
     fn makes_three_sizes_with_the_largest_last() {
         let variants = process(&jpeg(&two_tone(2000, 1000), 1, None), soon()).unwrap();
-        assert_eq!(sizes(&variants), [(480, 240), (960, 480), (1600, 800)]);
+        assert_eq!(
+            sizes(&variants),
+            [(160, 80), (480, 240), (960, 480), (1600, 800)]
+        );
         for variant in &variants {
             assert_eq!(
                 (open(variant).width(), open(variant).height()),
@@ -315,15 +319,19 @@ mod tests {
     fn never_enlarges() {
         assert_eq!(
             sizes(&process(&jpeg(&two_tone(300, 200), 1, None), soon()).unwrap()),
-            [(300, 200)]
+            [(160, 107), (300, 200)]
+        );
+        assert_eq!(
+            sizes(&process(&jpeg(&two_tone(100, 80), 1, None), soon()).unwrap()),
+            [(100, 80)]
         );
         assert_eq!(
             sizes(&process(&jpeg(&two_tone(700, 350), 1, None), soon()).unwrap()),
-            [(480, 240), (700, 350)]
+            [(160, 80), (480, 240), (700, 350)]
         );
         assert_eq!(
             sizes(&process(&jpeg(&two_tone(480, 100), 1, None), soon()).unwrap()),
-            [(480, 100)]
+            [(160, 33), (480, 100)]
         );
     }
 
@@ -333,8 +341,11 @@ mod tests {
         assert!(source.windows(4).any(|bytes| bytes == b"GPS-"));
         let variants = process(&source, soon()).unwrap();
         // Hướng 6: ảnh nằm ngang phải xoay 90 độ theo chiều kim đồng hồ, nửa trái lên trên.
-        assert_eq!(sizes(&variants), [(480, 960), (960, 1920), (1000, 2000)]);
-        let picture = open(&variants[0]).into_rgb8();
+        assert_eq!(
+            sizes(&variants),
+            [(160, 320), (480, 960), (960, 1920), (1000, 2000)]
+        );
+        let picture = open(&variants[1]).into_rgb8();
         assert!(picture.get_pixel(240, 100)[0] > 180);
         assert!(picture.get_pixel(240, 860)[2] > 180);
         for variant in &variants {
@@ -349,7 +360,7 @@ mod tests {
         let source = png(&RgbaImage::from_fn(600, 400, |x, _| {
             Rgba([10, 200, 10, if x < 300 { 0 } else { 255 }])
         }));
-        let picture = open(&process(&source, soon()).unwrap()[0]).into_rgba8();
+        let picture = open(&process(&source, soon()).unwrap()[1]).into_rgba8();
         assert_eq!(picture.get_pixel(20, 100)[3], 0);
         assert_eq!(picture.get_pixel(460, 100)[3], 255);
     }

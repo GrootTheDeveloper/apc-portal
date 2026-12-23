@@ -11,6 +11,7 @@ import { useSiteContext } from '../../layouts/siteData'
 import { yearLabel } from '../../lib/clubYear'
 import { safeHttpUrl } from '../../lib/content'
 import { type DepartmentLook, departmentLook } from '../../lib/departmentLook'
+import { uploadedImage } from '../../lib/image'
 import { cohortLabel } from '../portal/members/types'
 import { type Alumnus, breakBefore, type DepartmentFaces, type Face, numberWord, type People, plainDepartment, splitUnplaced } from './types'
 
@@ -117,7 +118,7 @@ export function PeoplePage() {
             {data && filter !== ALUMNI && <Departments key={filter} departments={filter ? groupsShown.filter((item) => item.code === filter) : groupsShown} />}
             {data && filter === '' && (
               <figure data-rv className="mt-8 overflow-hidden rounded-[20px] bg-ink text-paper lg:mt-10">
-                <img alt="Tranh 3D: ba linh vật Lửa, Nắng, Sóng nằm cạnh nhau trên một bàn phím khổng lồ giữa trời đêm" loading="lazy" src="/assets/home/photos/hackathon.jpg" width={1200} height={800} className="h-[200px] w-full object-cover object-[50%_38%] md:h-[300px] lg:h-[380px]" />
+                <img alt="Tranh 3D: ba linh vật Lửa, Nắng, Sóng nằm cạnh nhau trên một bàn phím khổng lồ giữa trời đêm" loading="lazy" {...uploadedImage('/assets/home/photos/hackathon.jpg', '100vw')} width={1200} height={800} className="h-[200px] w-full object-cover object-[50%_38%] md:h-[300px] lg:h-[380px]" />
                 <figcaption className="px-4 py-3">
                   <b className="block font-display text-[22px] font-bold leading-[1.12]">Sinh hoạt hằng tuần</b>
                   Mỗi tuần tụi mình gặp nhau một buổi.

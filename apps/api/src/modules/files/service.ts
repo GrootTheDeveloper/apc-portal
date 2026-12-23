@@ -241,6 +241,7 @@ export async function rescanPendingFiles(
     scanned += 1
   }
   await shrinkOriginals(context, log)
+  await addTinyAvatars(context, log)
   return { scanned }
 }
 
@@ -287,6 +288,40 @@ export async function shrinkOriginals(context: FilesContext, log: FastifyBaseLog
     shrunk += 1
   }
   return { shrunk }
+}
+
+const TINY = 160
+
+/** Ảnh đại diện lưu từ trước chưa có bản nhỏ nhất: dựng thêm bản đó từ ảnh chính, các bản khác giữ nguyên. Chạy cùng tác vụ `file-scan`. */
+export async function addTinyAvatars(context: FilesContext, log: FastifyBaseLogger, { batchSize = 5 } = {}) {
+  if (!context.mediaUrl) return { added: 0 }
+  const files = await db.storedFile.findMany({
+    where: {
+      scanStatus: 'CLEAN', purpose: 'AVATAR', mimeType: 'image/webp', width: { gt: TINY }, id: { notIn: [...unshrinkable] },
+      NOT: { smallWidths: { has: TINY } },
+    },
+    orderBy: { createdAt: 'desc' },
+    take: batchSize,
+    select: { id: true, storageKey: true, smallWidths: true },
+  })
+
+  let added = 0
+  for (const file of files) {
+    try {
+      const { small } = await shrinkImage(context.mediaUrl, await readAll(await context.storage.get(file.storageKey)))
+      const tiny = small.find((item) => item.width === TINY)
+      if (!tiny) throw new Error('Dịch vụ ảnh chưa trả bản 160')
+      await context.storage.put(smallKey(file.storageKey, TINY), tiny.content, 'image/webp')
+      // Ảnh vừa được đổi ở nơi khác thì khóa kho đã khác, bỏ qua.
+      const { count } = await db.storedFile.updateMany({ where: { id: file.id, storageKey: file.storageKey }, data: { smallWidths: [TINY, ...file.smallWidths] } })
+      added += count
+    } catch (error) {
+      if (error instanceof MediaUnavailableError && error.status !== 504) break
+      unshrinkable.add(file.id)
+      log.warn({ err: error, fileId: file.id }, 'Không dựng được bản nhỏ của ảnh đại diện, giữ các bản đang có')
+    }
+  }
+  return { added }
 }
 
 /**

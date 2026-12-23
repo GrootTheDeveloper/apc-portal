@@ -325,7 +325,7 @@ mod tests {
         for caller in callers {
             let answer = caller.join().unwrap();
             assert!(answer.starts_with("HTTP/1.1 200"), "{answer}");
-            assert!(answer.contains("{\"width\":1000,\"height\":500,\"variants\":[{\"width\":480,\"height\":240,\"data\":\"UklGR"));
+            assert!(answer.contains("{\"width\":1000,\"height\":500,\"variants\":[{\"width\":160,\"height\":80,\"data\":\"UklGR"));
             assert!(answer.contains("],\"share\":\"/9j/"));
         }
     }
