@@ -19,23 +19,10 @@ import { vnParts } from '../../../lib/format'
 import { currentMonthKey } from '../../../lib/vnTime'
 import { adminPageReady } from '../../../lib/menu'
 import { documentHref, yearOptions } from '../years/types'
-import { groupByMonth, markerIcon, type MonthRow, type OutsideEvent, type Person, type Plan, type PlanEvent, type PlanProgram, shortName } from './plan'
+import { eventLine, groupByMonth, markerIcon, type MonthRow, type OutsideEvent, type Person, type Plan, type PlanProgram, shortName } from './plan'
 import { CopyDialog, EventFromProgramDialog, PlanFileDialog, ProgramDialog, type ProgramDialogMode } from './PlanDialogs'
 
 type Dialog = { type: 'program'; mode: ProgramDialogMode; program?: PlanProgram } | { type: 'event'; program: PlanProgram } | { type: 'copy' } | { type: 'file' }
-
-/** "25/12" */
-function dayMonth(value: string) {
-  const { day, month } = vnParts(value)
-  return `${String(day).padStart(2, '0')}/${String(month).padStart(2, '0')}`
-}
-
-function eventLine(event: PlanEvent, done: boolean) {
-  const day = event.final ? `Chung kết ${dayMonth(event.startAt)}` : dayMonth(event.startAt)
-  if (event.draft) return `${day}, buổi còn nháp`
-  if (done) return event.present === null ? `${day}, chưa chốt điểm danh` : `${day}, ${event.present} người`
-  return event.capacity === null ? `${day}, ${event.registered} bạn đã giữ chỗ` : `${day}, đã giữ chỗ ${event.registered}/${event.capacity}`
-}
 
 const CardLink = ({ to, children }: { to: string; children: ReactNode }) => (
   <Link to={to} className="tap font-bold text-apc-blue hover:underline">

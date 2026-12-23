@@ -8,7 +8,7 @@ import { conflict, notFound } from '../../lib/errors.js'
 import { AUDIT_ACTIONS, audit, AuditCategory, AuditResult } from '../audit/service.js'
 import { type AuthUser, canAccessDepartment, currentUser, hasRole, isTechOnly } from '../auth/rbac.js'
 import { portalAccessWhere } from '../documents/service.js'
-import { createEvent } from '../events/service.js'
+import { createEvent, needsNoSeat } from '../events/service.js'
 import { clubEventWhere, currentYear, documentSelect, eventTurnout, lockYear, outsideEventWhere, toDocument, yearChoices, yearParam } from './clubYears.js'
 
 // Kế hoạch năm (FLOW-31, YEAR-02): quản lý ban xem, Ban Chủ nhiệm sửa.
@@ -53,6 +53,7 @@ const eventSelect = {
   title: true,
   status: true,
   startAt: true,
+  audience: true,
   capacity: true,
   departmentId: true,
   qualifierStartAt: true,
@@ -85,6 +86,7 @@ function eventView(event: EventRow, turnout: Turnout, user: AuthUser) {
     draft: event.status === 'DRAFT',
     /** cuộc thi có vòng loại thì ngày của buổi là chung kết */
     final: event.qualifierStartAt !== null,
+    needsSeat: !needsNoSeat(event),
     capacity: event.capacity,
     registered,
     present: event.attendanceFinalizedAt ? present : null,
