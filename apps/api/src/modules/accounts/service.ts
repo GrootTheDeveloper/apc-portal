@@ -3,9 +3,10 @@ import { randomBytes } from 'node:crypto'
 import { z } from 'zod'
 
 import { db } from '../../db/client.js'
-import type { AccountStatus, Prisma } from '../../db/generated/client.js'
+import { type AccountStatus, Prisma } from '../../db/generated/client.js'
 import { conflict, forbidden, notFound } from '../../lib/errors.js'
 import { pageArgs, pageQuery, toPage } from '../../lib/pagination.js'
+import { idsWith } from '../../lib/searchText.js'
 import { hashPassword } from '../../lib/password.js'
 import { AUDIT_ACTIONS, audit, AuditCategory, type AuditRequestLike, AuditResult } from '../audit/service.js'
 import { fieldError } from '../auth/password-policy.js'
@@ -402,14 +403,7 @@ export async function listAccounts(viewer: AuthUser, query: unknown, now = new D
   const board = hasRole(viewer, 'BOARD')
   const where: Prisma.UserWhereInput = {
     ...(params.status ? { status: params.status } : {}),
-    ...(params.q
-      ? {
-          OR: [
-            { username: { contains: params.q, mode: 'insensitive' } },
-            { fullName: { contains: params.q, mode: 'insensitive' } },
-          ],
-        }
-      : {}),
+    ...(params.q ? { id: { in: await idsWith(Prisma.sql`users t`, Prisma.sql`concat_ws(' ', t.username, t."fullName")`, params.q) } } : {}),
   }
   const [rows, total] = await db.$transaction([
     db.user.findMany({

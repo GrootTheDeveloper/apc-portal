@@ -1,11 +1,12 @@
 import type { FastifyRequest } from 'fastify'
-import type { Prisma } from '../../db/generated/client.js'
+import { Prisma } from '../../db/generated/client.js'
 import { z } from 'zod'
 
 import { db } from '../../db/client.js'
 import { notFound } from '../../lib/errors.js'
 import { formatVnDateTime } from '../../lib/vnTime.js'
 import { pageArgs, pageQuery, toPage } from '../../lib/pagination.js'
+import { idsWith } from '../../lib/searchText.js'
 import { AUDIT_ACTIONS, audit, AuditCategory, AuditResult } from '../audit/service.js'
 import { type AuthUser, canAccessDepartment, hasRole } from '../auth/rbac.js'
 import { createExport, type ExportsContext } from '../exports/service.js'
@@ -48,19 +49,15 @@ const KIND_WHERE: Record<AttendeeKind, Prisma.EventRegistrationWhereInput> = {
 }
 
 /** Bộ lọc dùng chung cho danh sách và tệp xuất: cùng bộ lọc trên màn hình phải cho cùng dữ liệu. */
-function registrationsWhere(eventId: string, query: RegistrationsSearchInput): Prisma.EventRegistrationWhereInput {
+async function registrationsWhere(eventId: string, query: RegistrationsSearchInput): Promise<Prisma.EventRegistrationWhereInput> {
   const where: Prisma.EventRegistrationWhereInput = { eventId, AND: query.who ? [KIND_WHERE[query.who]] : [] }
   if (query.status) where.status = query.status
   if (query.attendanceStatus) where.attendanceStatus = query.attendanceStatus
   if (query.search) {
     // Thành viên lấy tên, email, MSSV từ User, khách từ cột guest*: tìm cả hai nơi (BR-09).
-    const text = { contains: query.search, mode: 'insensitive' as const }
-    where.OR = [
-      { user: { OR: [{ fullName: text }, { email: text }, { studentId: text }] } },
-      { guestFullName: text },
-      { guestEmail: text },
-      { guestStudentId: text },
-    ]
+    const { sql } = Prisma
+    const text = sql`concat_ws(' ', u."fullName", u.email, u."studentId", t."guestFullName", t."guestEmail", t."guestStudentId")`
+    where.id = { in: await idsWith(sql`event_registrations t LEFT JOIN users u ON u.id = t."userId"`, text, query.search) }
   }
   return where
 }
@@ -132,7 +129,7 @@ export async function listEventRegistrations(eventId: string, rawInput: unknown,
   const event = await db.event.findUnique({ where: { id: eventId }, select: { id: true } })
   if (!event) throw notFound('Tụi mình không tìm thấy buổi này.')
 
-  const where = registrationsWhere(eventId, query)
+  const where = await registrationsWhere(eventId, query)
   const registered = { eventId, status: 'REGISTERED' as const }
   const countKind = (kind: AttendeeKind) => db.eventRegistration.count({ where: { ...registered, ...KIND_WHERE[kind] } })
   const [items, total, attendance, MEMBER, UMT, OTHER_SCHOOL, GUEST, cancelledCount] = await db.$transaction([
@@ -168,7 +165,7 @@ export async function listEventRegistrations(eventId: string, rawInput: unknown,
 
 /** Email của những người trong danh sách đang lọc, để dán vào ô Bcc. Là lấy dữ liệu ra ngoài nên ghi nhật ký như xuất tệp. */
 export async function listRegistrationEmails(request: FastifyRequest, eventId: string, rawInput: unknown) {
-  const where = registrationsWhere(eventId, registrationsSearchSchema.parse(rawInput ?? {}))
+  const where = await registrationsWhere(eventId, registrationsSearchSchema.parse(rawInput ?? {}))
   return db.$transaction(async (tx) => {
     const rows = await tx.eventRegistration.findMany({
       where,
@@ -246,7 +243,7 @@ export async function exportEventRegistrations(
   if (!event) throw notFound('Tụi mình không tìm thấy buổi này.')
 
   const registrations = await db.eventRegistration.findMany({
-    where: registrationsWhere(eventId, query),
+    where: await registrationsWhere(eventId, query),
     orderBy: [{ registeredAt: 'desc' }, { id: 'desc' }],
     take: MAX_EXPORT_REGISTRATIONS,
     select: { ...registrationListSelect, ...contestExportSelect },

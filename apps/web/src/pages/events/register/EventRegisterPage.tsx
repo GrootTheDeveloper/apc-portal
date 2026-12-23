@@ -1,5 +1,5 @@
 import { type FormEvent, useEffect, useRef, useState } from 'react'
-import { Link, Navigate, useParams } from 'react-router-dom'
+import { Link, Navigate, useLocation, useNavigate, useParams } from 'react-router-dom'
 
 import { AsyncState } from '../../../components/AsyncState'
 import { Button } from '../../../components/Button'
@@ -36,22 +36,34 @@ const KINDS: { value: GuestKind; label: string }[] = [
   { value: 'WORKING', label: 'Đã đi làm' },
 ]
 
+type Seat = { ticket: RegistrationLookupResult; credentials: Credentials }
+
 /** PAGE-PUB-07: khách giữ chỗ (FLOW-14), giữ xong thì hiện vé ngay tại đây (STATE-02). */
 export function EventRegisterPage() {
   const { slug } = useParams()
   const { status, user } = useAuth()
   const fanpage = safeHttpUrl(useSiteContext().about.data?.fanpage)
   const event = useApi<EventDetail>(slug ? `/public/events/${slug}` : null)
-  const [seat, setSeat] = useState<{ ticket: RegistrationLookupResult; credentials: Credentials } | null>(null)
+  const { pathname, state } = useLocation()
+  const navigate = useNavigate()
+  // Vé nằm trong lịch sử của tab: tải lại trang vẫn thấy, bấm Lùi không quay về biểu mẫu đã gửi.
+  const seat = (state as { seat?: Seat } | null)?.seat
+  const setSeat = (next: Seat) => void navigate(pathname, { replace: true, state: { seat: next } })
   // Giữ biểu mẫu trên màn khi vừa hết chỗ, để thông tin đã gõ không mất.
   const [failed, setFailed] = useState(false)
   const screen = useRef<HTMLDivElement>(null)
 
+  const refresh = () => void (seat && api<RegistrationLookupResult>('/public/lookup', { body: seat.credentials }).then((ticket) => setSeat({ ...seat, ticket }), () => undefined))
+
+  const shown = seat && `${seat.credentials.code} ${seat.ticket.status}`
   useEffect(() => {
-    if (!seat) return
+    if (!shown) return
     screen.current?.focus({ preventScroll: true })
     window.scrollTo({ top: 0, behavior: 'instant' })
-  }, [seat])
+  }, [shown])
+  // Mở lại trang thì vé có thể đã đổi: buổi dời giờ, vé vừa hủy ở nơi khác.
+  // oxlint-disable-next-line react-hooks/exhaustive-deps
+  useEffect(refresh, [])
 
   if (event.error?.status === 404) return <NotFound />
   const data = event.data
@@ -66,7 +78,7 @@ export function EventRegisterPage() {
             {...seat}
             fanpage={fanpage}
             onChange={(ticket) => setSeat({ ...seat, ticket })}
-            onReload={() => void api<RegistrationLookupResult>('/public/lookup', { body: seat.credentials }).then((ticket) => setSeat({ ...seat, ticket }), () => undefined)}
+            onReload={refresh}
           />
         </div>
       )
