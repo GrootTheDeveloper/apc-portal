@@ -2,12 +2,12 @@ import { Link, useSearchParams } from 'react-router-dom'
 
 import { AsyncState } from '../../../components/AsyncState'
 import { buttonClass } from '../../../components/buttonClass'
-import { Icon } from '../../../components/Icon'
+import { EventCover } from '../../portal/events/EventCover'
 import { Pagination } from '../../../components/Pagination'
 import { useApi } from '../../../hooks/useApi'
 import type { Page } from '../../../lib/api'
 import { yearLabel } from '../../../lib/clubYear'
-import { pastDate, turnout } from '../text'
+import { pastDate, turnout, typeLabel } from '../text'
 import type { EventListItem } from '../types'
 
 const PAGE_SIZE = 50
@@ -38,7 +38,7 @@ export function PastEvents({ from }: { from: string }) {
         }
         onRetry={reload}
       >
-        <div className="grid gap-8 lg:gap-10">
+        <div className="grid gap-12 lg:gap-16">
           {[...years]
             .sort(([a], [b]) => b - a)
             .map(([year, events]) => (
@@ -46,9 +46,11 @@ export function PastEvents({ from }: { from: string }) {
                 <h2 className="mb-3 font-display text-[31px] font-extrabold leading-[1.04] tracking-[-0.02em] lg:mb-6 lg:text-[44px]">
                   Năm học <span className="text-apc-red">{yearLabel(year)}</span>
                 </h2>
-                <ul>
+                <ul className={gridClass}>
                   {events.map((event) => (
-                    <PastRow key={event.slug} event={event} from={from} />
+                    <li key={event.slug} className="min-w-0">
+                      <PastCard event={event} from={from} />
+                    </li>
                   ))}
                 </ul>
               </section>
@@ -64,26 +66,48 @@ export function PastEvents({ from }: { from: string }) {
   )
 }
 
-function PastRow({ event, from }: { event: EventListItem; from: string }) {
-  const [date, note] = [pastDate(event), turnout(event)]
+/** Một buổi đã qua: ảnh thật của buổi, ngày, tên và số bạn tham gia. */
+function PastCard({ event, from }: { event: EventListItem; from: string }) {
+  const note = turnout(event)
   return (
-    <li className="border-t border-[#D5DDE8]">
-      <Link
-        to={event.recapSlug ? `/news/${event.recapSlug}` : `/events/${event.slug}`}
-        state={{ from }}
-        className="group flex min-h-[72px] items-center gap-3 py-2.5 text-ink hover:text-ink lg:grid lg:grid-cols-[230px_minmax(0,1fr)_250px_170px] lg:gap-5"
-      >
-        <b className="font-display text-[22px] font-extrabold leading-[1.05] max-lg:hidden">{date}</b>
-        <span className="min-w-0 flex-1">
-          <b className="block font-display text-[19px] font-bold leading-[1.12] [overflow-wrap:anywhere] group-hover:underline lg:text-[22px]">{event.title}</b>
-          <span className="text-[15px] text-muted lg:hidden">{[date, note].filter(Boolean).join(', ')}</span>
-        </span>
-        <span className="max-lg:hidden">{note}</span>
-        <span className="whitespace-nowrap font-extrabold text-apc-red">
-          <span className="max-lg:sr-only">{event.recapSlug ? 'Đọc tổng kết →' : 'Xem buổi này →'}</span>
-          <Icon name="chevron_right" className="text-[24px] lg:hidden" />
-        </span>
-      </Link>
-    </li>
+    <Link to={event.recapSlug ? `/news/${event.recapSlug}` : `/events/${event.slug}`} state={{ from }} className="group flex h-full min-w-0 flex-col text-ink hover:text-ink">
+      <span className="relative block overflow-hidden rounded-[20px]">
+        <EventCover event={event} compact sizes="(min-width: 1024px) 460px, (min-width: 640px) 50vw, 100vw" className="h-[190px] transition-transform duration-300 group-hover:scale-[1.03] motion-reduce:transform-none lg:h-[230px]" />
+        <b className="absolute left-3 top-3 rounded-xl bg-paper px-3 py-1 font-display text-[17px] font-extrabold">{pastDate(event)}</b>
+      </span>
+      <span className="px-0.5 pt-3">
+        <span className="block font-code text-[13.5px] font-bold lowercase text-apc-blue">{typeLabel(event.eventType)}</span>
+        <b className="mt-0.5 block text-balance font-display text-[21px] font-bold leading-[1.14] [overflow-wrap:anywhere] group-hover:text-apc-red lg:text-[23px]">{event.title}</b>
+        {note && <span className="mt-1 block text-muted">{note}</span>}
+        {event.recapSlug && <span className="mt-1 block font-extrabold text-apc-red">Đọc bài kể lại →</span>}
+      </span>
+    </Link>
+  )
+}
+
+const gridClass = 'grid gap-x-[22px] gap-y-8 sm:grid-cols-2 lg:grid-cols-3 lg:gap-y-10'
+
+/** Vài buổi gần nhất, hiện ở tab Sắp tới khi chưa có buổi mới. */
+export function RecentEvents({ from }: { from: string }) {
+  const items = useApi<Page<EventListItem>>('/public/events?when=past&pageSize=6').data?.items ?? []
+  if (items.length === 0) return null
+  return (
+    <section className="pt-10 lg:pt-14">
+      <div className="mb-4 flex flex-wrap items-end justify-between gap-x-5 lg:mb-6">
+        <h2 className="font-display text-[31px] font-extrabold leading-[1.04] tracking-[-0.02em] lg:text-[44px]">
+          Tụi mình <span className="text-apc-red">vừa làm</span>
+        </h2>
+        <Link to="/events?tab=past" className="inline-flex min-h-11 items-center font-extrabold text-apc-red underline decoration-2 underline-offset-4 hover:text-apc-red-deep">
+          Xem mọi buổi đã qua →
+        </Link>
+      </div>
+      <ul className={gridClass}>
+        {items.map((event) => (
+          <li key={event.slug} className="min-w-0">
+            <PastCard event={event} from={from} />
+          </li>
+        ))}
+      </ul>
+    </section>
   )
 }

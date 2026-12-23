@@ -1,7 +1,7 @@
 import type { ReactNode } from 'react'
 
 import { uploadedImage } from '../lib/image'
-import { type Inline, parsePost } from '../lib/postText'
+import { headingId, type Inline, parsePost, type PostBlock } from '../lib/postText'
 
 const inline = (nodes: readonly Inline[]): ReactNode =>
   nodes.map((node, index) => {
@@ -16,25 +16,52 @@ const inline = (nodes: readonly Inline[]): ReactNode =>
     return <Tag key={index}>{inline(node.children)}</Tag>
   })
 
+type Picture = Extract<PostBlock, { type: 'image' }>
+
+const Picture = ({ image }: { image: Picture }) => (
+  <figure>
+    <img {...uploadedImage(`/api/public/files/${image.fileId}`, '(min-width: 820px) 780px, 100vw')} alt={image.caption} width={780} height={520} loading="lazy" />
+    {image.caption && <figcaption>{image.caption}</figcaption>}
+  </figure>
+)
+
+/** Các ảnh đứng liền nhau gom thành một lưới. */
+const grouped = (blocks: PostBlock[]) =>
+  blocks.reduce<(PostBlock | Picture[])[]>((all, block) => {
+    const last = all.at(-1)
+    if (block.type !== 'image') return [...all, block]
+    return Array.isArray(last) ? [...all.slice(0, -1), [...last, block]] : [...all, [block]]
+  }, [])
+
 /** Nội dung bài viết, thông báo nội bộ (ký hiệu: lib/postText.ts). Chữ nghiêng trong tiêu đề hiện màu đỏ. */
 export function PostContent({ content }: { content: string }) {
+  let headings = 0
   return (
     <div className="post-content">
-      {parsePost(content).map((block, index) => {
+      {grouped(parsePost(content)).map((block, index) => {
+        if (Array.isArray(block)) {
+          if (block.length === 1) return <Picture key={index} image={block[0]!} />
+          return (
+            <div key={index} className="post-photos">
+              {block.map((image) => (
+                <Picture key={image.fileId} image={image} />
+              ))}
+            </div>
+          )
+        }
         switch (block.type) {
           case 'heading':
-            return <h2 key={index}>{inline(block.children)}</h2>
+            return (
+              <h2 key={index} id={headingId(headings++)}>
+                {inline(block.children)}
+              </h2>
+            )
           case 'text':
             return <p key={index}>{inline(block.children)}</p>
           case 'quote':
             return <blockquote key={index}>{inline(block.children)}</blockquote>
           case 'image':
-            return (
-              <figure key={index}>
-                <img {...uploadedImage(`/api/public/files/${block.fileId}`, '(min-width: 820px) 780px, 100vw')} alt={block.caption} width={780} height={400} loading="lazy" />
-                {block.caption && <figcaption>{block.caption}</figcaption>}
-              </figure>
-            )
+            return null
           case 'steps':
             return (
               <ol key={index} className="post-steps">
