@@ -318,6 +318,7 @@ enum FilePurpose {
   FEED_IMAGE // Ảnh trong bài Bảng tin — luôn INTERNAL, tải qua bài để kiểm tra phạm vi ban
   EVENT_RULES // Thể lệ cuộc thi, PDF công khai
   RECEIPT // Ảnh hóa đơn của sổ thu chi, luôn INTERNAL, chỉ tải qua sổ
+  ACHIEVEMENT_PROOF // Ảnh minh chứng thành tích, luôn INTERNAL, chỉ chính chủ và Ban Chủ nhiệm xem
 }
 
 // Server quyết định, không nhận từ client (D2)
@@ -1554,6 +1555,7 @@ model StoredFile {
   eventPapers      EventPaper[] @relation("EventPaperFile")
   faceCards        FaceCard[]
   ledgerEntry      LedgerEntry?
+  achievementProofs AchievementProof[]
 
   @@index([scanStatus, createdAt])
   @@index([uploadedById])
@@ -1990,6 +1992,8 @@ model Achievement {
   proofUrl  String? // Chỉ http/https; chỉ chính chủ và Ban Chủ nhiệm thấy
   status    AchievementStatus @default(PENDING)
 
+  proofs AchievementProof[] // Ảnh minh chứng
+
   reviewNote   String? // Lời nhắn khi trả lại
   reviewedById String?
   reviewedBy   User?     @relation("AchievementReviewer", fields: [reviewedById], references: [id], onDelete: SetNull)
@@ -2002,6 +2006,19 @@ model Achievement {
   @@index([userId])
   @@index([reviewedById])
   @@map("achievements")
+}
+
+model AchievementProof {
+  id            String      @id @default(cuid())
+  achievementId String
+  achievement   Achievement @relation(fields: [achievementId], references: [id], onDelete: Cascade)
+  storedFileId  String // StoredFile purpose ACHIEVEMENT_PROOF
+  storedFile    StoredFile  @relation(fields: [storedFileId], references: [id], onDelete: Cascade)
+  order         Int
+
+  @@index([achievementId])
+  @@index([storedFileId])
+  @@map("achievement_proofs")
 }
 
 // MODELS — NĂM HỌC, KẾ HOẠCH, BÀN GIAO

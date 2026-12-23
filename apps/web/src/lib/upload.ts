@@ -1,6 +1,6 @@
 import { api } from './api'
 
-export type FilePurpose = 'CONTENT_IMAGE' | 'AVATAR' | 'DOCUMENT' | 'COVER' | 'FEED_IMAGE' | 'EVENT_RULES' | 'RECEIPT'
+export type FilePurpose = 'CONTENT_IMAGE' | 'AVATAR' | 'DOCUMENT' | 'COVER' | 'FEED_IMAGE' | 'EVENT_RULES' | 'RECEIPT' | 'ACHIEVEMENT_PROOF'
 
 const MAX_SIZE = 20 * 1024 * 1024
 export const IMAGE_ACCEPT = 'image/jpeg,image/png,image/webp,image/gif'

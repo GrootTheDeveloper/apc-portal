@@ -12,9 +12,11 @@ import { recordConsent, revokeConsent } from '../consent/service.js'
 import { personalDataRows } from '../privacy/personalData.js'
 import { yearOf } from './works.js'
 import { hasTransparency } from '../files/service.js'
+import { createMemoryStorage } from '../files/storage.js'
 
 /** Thành tích tự thêm, ghim, ẩn, và phần Hành trình khách thấy. */
-const app = buildApp(loadConfig({ NODE_ENV: 'test' }))
+const { storage } = createMemoryStorage()
+const app = buildApp(loadConfig({ NODE_ENV: 'test' }), { storage })
 const people = testPeople(app)
 const { tag, call, users } = people
 const NOW_YEAR = schoolYearOf(new Date())
@@ -50,6 +52,7 @@ afterAll(async () => {
   await db.event.deleteMany({ where: { createdById: { in: people.ids } } })
   await db.project.deleteMany({ where: { createdById: { in: people.ids } } })
   await db.clubYearOfficer.deleteMany({ where: { userId: { in: people.ids } } })
+  await db.storedFile.deleteMany({ where: { uploadedById: { in: people.ids } } })
   await people.remove()
   await db.clubYear.deleteMany({ where: { startYear: { in: newYears } } })
   await db.department.delete({ where: { id: departmentId } })
@@ -76,6 +79,45 @@ describe('thêm, sửa, xóa', () => {
     expect((await db.achievement.findUniqueOrThrow({ where: { id } })).status).toBe('ARCHIVED')
     expect((await showcase()).items.some((item) => item.id === id)).toBe(false)
     expect((await call('me', 'PATCH', `/portal/me/achievements/${id}`, award)).statusCode).toBe(404)
+  })
+
+  it('ảnh minh chứng: chỉ nhận ảnh của mình đúng mục đích đã quét, chỉ chính chủ và Ban Chủ nhiệm xem được', async () => {
+    const photo = async (owner: string, data: Partial<Prisma.StoredFileUncheckedCreateInput> = {}) => {
+      const storageKey = `${tag}/${randomUUID()}`
+      await storage.put(storageKey, Buffer.from('anh'), 'image/png')
+      return (await db.storedFile.create({ data: { storageKey, originalName: 'a.png', mimeType: 'image/png', size: 3, purpose: 'ACHIEVEMENT_PROOF', scanStatus: 'CLEAN', uploadedById: users[owner]!.id, ...data } })).id
+    }
+    for (const bad of [await photo('other'), await photo('me', { purpose: 'AVATAR' }), await photo('me', { scanStatus: 'PENDING' }), await photo('me', { scanStatus: 'REJECTED' })]) {
+      expect((await call('me', 'POST', '/portal/me/achievements', { ...award, proofFileIds: [await photo('me'), bad] })).statusCode).toBe(422)
+    }
+    const files = await Promise.all(Array.from({ length: 6 }, () => photo('me')))
+    expect((await call('me', 'POST', '/portal/me/achievements', { ...award, proofFileIds: files })).statusCode).toBe(422)
+
+    type Saved = { id: string; proofs: { id: string; fileId: string }[] }
+    const save = async (proofFileIds?: string[]) => (await call('me', 'PATCH', `/portal/me/achievements/${id}`, { ...award, proofFileIds })).json<Saved>()
+    const fileIdsOf = ({ proofs }: Saved) => proofs.map((proof) => proof.fileId)
+    const created = (await call('me', 'POST', '/portal/me/achievements', { ...award, proofUrl: '', proofFileIds: files.slice(0, 2) })).json<Saved>()
+    const { id } = created
+    expect(fileIdsOf(created)).toEqual(files.slice(0, 2))
+    expect((await call('me', 'PATCH', `/portal/me/achievements/${id}`, { ...award, proofFileIds: [await photo('other')] })).statusCode).toBe(422)
+    // Gửi thì thay đúng thứ tự mới, không gửi thì giữ nguyên.
+    const swapped = await save([files[2]!, files[0]!])
+    expect(fileIdsOf(swapped)).toEqual([files[2], files[0]])
+    expect(fileIdsOf(await save())).toEqual([files[2], files[0]])
+
+    const proofId = (await save()).proofs[0]!.id
+    const mine = `/portal/me/achievements/${id}/proofs/${proofId}`
+    const admin = `/admin/achievements/${id}/proofs/${proofId}`
+    expect((await call('me', 'GET', mine)).body).toBe('anh')
+    expect((await call('board', 'GET', admin)).body).toBe('anh')
+    expect((await call(null, 'GET', mine)).statusCode).toBe(401)
+    expect((await call('other', 'GET', mine)).statusCode).toBe(404)
+    expect((await call('other', 'GET', admin)).statusCode).toBe(403)
+    expect((await call('other', 'GET', `/portal/files/${files[2]}`)).statusCode).toBe(404)
+    expect((await call(null, 'GET', `/public/files/${files[2]}`)).statusCode).toBe(404)
+    expect((await personalDataRows(users.me!.id, ['ACTIVITY'])).some((row) => JSON.stringify(row).includes(mine))).toBe(true)
+    expect((await save([])).proofs).toEqual([])
+    expect((await call('me', 'GET', mine)).statusCode).toBe(404)
   })
 
   it('mỗi bạn tối đa 30 mục', async () => {

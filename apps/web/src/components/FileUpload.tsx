@@ -27,9 +27,11 @@ type FileUploadProps = {
   compact?: boolean
   /** ảnh bìa: cho người đăng chỉnh khung trước khi tải lên. Ảnh GIF thì bỏ qua bước này để còn chuyển động. */
   crop?: CropOptions | undefined
+  /** chọn được nhiều tệp một lần, nhận tối đa chừng này tệp; không dùng cùng `crop` */
+  max?: number
 }
 
-export function FileUpload({ purpose, label = purpose === 'DOCUMENT' || purpose === 'EVENT_RULES' ? 'Thả tệp vào đây' : 'Thả ảnh vào đây', onUploaded, onBusy, disabled = false, compact = false, crop }: FileUploadProps) {
+export function FileUpload({ purpose, label = purpose === 'DOCUMENT' || purpose === 'EVENT_RULES' ? 'Thả tệp vào đây' : 'Thả ảnh vào đây', onUploaded, onBusy, disabled = false, compact = false, crop, max }: FileUploadProps) {
   const isImage = purpose !== 'DOCUMENT' && purpose !== 'EVENT_RULES'
   const inputId = useId()
   const inputRef = useRef<HTMLInputElement>(null)
@@ -84,10 +86,13 @@ export function FileUpload({ purpose, label = purpose === 'DOCUMENT' || purpose 
   }, [locked])
 
   async function handleChange(event: React.ChangeEvent<HTMLInputElement>) {
-    const file = event.target.files?.[0]
+    const files = [...(event.target.files ?? [])].slice(0, max ?? 1)
     event.target.value = ''
-    if (!file) return
+    for (const file of files) if (!(await pick(file))) break
+  }
 
+  /** Trả về false khi tệp này lỗi, để không tải tiếp các tệp sau. */
+  async function pick(file: File) {
     const reason = rejectReason(file, purpose)
     setError(reason)
     // Đang chỉnh khung mà chọn nhầm tệp thì giữ ảnh cũ, hộp chỉnh khung tự báo lỗi.
@@ -96,13 +101,17 @@ export function FileUpload({ purpose, label = purpose === 'DOCUMENT' || purpose 
     setPreview(!reason && file.type.startsWith('image/') ? URL.createObjectURL(file) : '')
     if (reason) {
       setStatus('error')
-      return
+      return false
     }
 
     const croppable = !!crop && file.type !== 'image/gif'
     setCropping(croppable ? file : null)
     if (croppable) setStatus('idle')
-    else if (!(await send(file))) setStatus('error')
+    else if (!(await send(file))) {
+      setStatus('error')
+      return false
+    }
+    return true
   }
 
   /** Tải lên, trả về có xong không. */
@@ -167,7 +176,7 @@ export function FileUpload({ purpose, label = purpose === 'DOCUMENT' || purpose 
             </span>
           </>
         )}
-        <input ref={inputRef} id={inputId} type="file" accept={accept} className="sr-only" disabled={locked} onChange={handleChange} />
+        <input ref={inputRef} id={inputId} type="file" accept={accept} multiple={!!max} className="sr-only" disabled={locked} onChange={handleChange} />
       </label>
 
       {preview && !compact && !cropping && <img src={preview} alt="Ảnh bạn vừa chọn" className="max-h-48 w-auto self-start rounded-xl object-contain" />}

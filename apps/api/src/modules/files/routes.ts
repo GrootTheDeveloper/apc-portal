@@ -18,6 +18,8 @@ import {
 
 /** Ảnh trong hồ sơ của một người. */
 const PORTRAITS: FilePurpose[] = ['AVATAR', 'COVER']
+/** Cựu thành viên còn sửa hồ sơ và thành tích của mình. */
+const ALUMNI_UPLOADS: FilePurpose[] = [...PORTRAITS, 'ACHIEVEMENT_PROOF']
 
 /** Mỗi lượt tải giữ cả tệp trong bộ nhớ, nên chỉ nhận vài tệp một lúc; lượt sau chờ, chưa đọc thân request. */
 const MAX_UPLOADS = 4
@@ -53,7 +55,7 @@ export function filesRoutes(context: FilesContext) {
         const field = part.fields.purpose
         const purposeValue = field && !Array.isArray(field) && field.type === 'field' ? field.value : undefined
         const purpose = uploadPurposeSchema.parse(purposeValue)
-        if (currentUser(request).alumni && !PORTRAITS.includes(purpose)) throw forbidden('Bạn chỉ tải lên được ảnh đại diện và ảnh bìa của mình thôi nhé.')
+        if (currentUser(request).alumni && !ALUMNI_UPLOADS.includes(purpose)) throw forbidden('Bạn chỉ tải lên được ảnh đại diện, ảnh bìa và ảnh minh chứng của mình thôi nhé.')
 
         const release = await takeUploadSlot()
         try {

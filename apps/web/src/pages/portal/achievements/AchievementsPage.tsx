@@ -91,6 +91,12 @@ function Lists({ data, refreshing, reload, onAdd, onEdit }: ListsProps) {
           <p className="text-[15px] text-muted">
             {[item.detail, item.year].filter(Boolean).join(', ')}. {item.source === 'SELF' ? 'Bạn tự thêm' : CLUB_SOURCE[item.kind]}
           </p>
+          {item.proofs.length > 0 && (
+            <p className="flex items-center gap-1 text-[15px] text-muted">
+              <Icon name="image" className="text-[18px]" />
+              Có {item.proofs.length} ảnh minh chứng
+            </p>
+          )}
           {item.kind === 'AWARD' && <Status status={item.status} />}
           {item.status === 'RETURNED' && item.reviewNote && <p className="mt-1 text-[15px] font-bold">Lời nhắn: {item.reviewNote}</p>}
         </div>

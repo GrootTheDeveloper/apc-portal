@@ -12,6 +12,7 @@ export type ShowcaseItem = {
   source: 'CLUB' | 'SELF'
   status: 'PENDING' | 'APPROVED' | 'RETURNED'
   proofUrl: string | null
+  proofs: { id: string; fileId: string }[]
   reviewNote: string | null
 }
 
