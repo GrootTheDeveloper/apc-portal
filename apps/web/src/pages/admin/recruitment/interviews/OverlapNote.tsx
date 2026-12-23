@@ -5,7 +5,9 @@ import { Icon } from '../../../../components/Icon'
 export function OverlapNote({ messages }: { messages: string[] | null }) {
   const box = useRef<HTMLDivElement>(null)
   // Câu báo nằm cuối hộp, nút Lưu thì dính đáy: đưa câu báo vào tầm mắt trước khi bấm lưu lần nữa.
-  useEffect(() => box.current?.scrollIntoView({ block: 'center' }), [messages])
+  useEffect(() => {
+    box.current?.scrollIntoView({ block: 'center' })
+  }, [messages])
   if (!messages) return null
   return (
     <div ref={box} role="alert" className="flex items-start gap-3 rounded-xl bg-apc-red-pale px-3.5 py-3 font-bold text-apc-red-deep">

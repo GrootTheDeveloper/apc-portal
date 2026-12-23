@@ -145,6 +145,7 @@ type GuestFormProps = {
 }
 
 function GuestForm({ event, onDone, onConflict }: GuestFormProps) {
+  const { user } = useAuth()
   const errors = useFormErrors()
   const [values, setValues] = useState(EMPTY)
   const [kind, setKind] = useState<GuestKind>('UMT')
@@ -285,12 +286,15 @@ function GuestForm({ event, onDone, onConflict }: GuestFormProps) {
         <Icon name="photo_camera" className="text-[20px]" />
         Buổi này có chụp ảnh để đăng fanpage. Nếu bạn không muốn lên hình, bạn cứ báo ban tổ chức nhé.
       </p>
-      <p className="mt-[13px] text-balance text-center">
-        Bạn là thành viên APC?{' '}
-        <Link to={loginUrl(`/events/${event.slug}`)} className="font-extrabold text-apc-blue underline underline-offset-2">
-          Đăng nhập, không cần điền
-        </Link>
-      </p>
+      {/* Cựu thành viên đã đăng nhập vẫn điền như khách, mời đăng nhập nữa thì quay vòng về đây. */}
+      {!user?.alumni && (
+        <p className="mt-[13px] text-balance text-center">
+          Bạn là thành viên APC?{' '}
+          <Link to={loginUrl(`/events/${event.slug}`)} className="font-extrabold text-apc-blue underline underline-offset-2">
+            Đăng nhập, không cần điền
+          </Link>
+        </p>
+      )}
     </>
   )
 }
