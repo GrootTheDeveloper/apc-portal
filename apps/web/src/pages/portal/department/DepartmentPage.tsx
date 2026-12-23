@@ -283,7 +283,7 @@ function PostRow({ post, onOpen }: { post: FeedPost; onOpen: (post: FeedPost) =>
     setBusy(true)
     setLike({ on: !like.on, count: like.count + (like.on ? -1 : 1) })
     try {
-      const result = await api<{ liked: boolean; likeCount: number }>(`/portal/feed/${post.id}/like`, { method: 'POST' })
+      const result = await api<{ liked: boolean; likeCount: number }>(`/portal/feed/${post.id}/like`, { body: { liked: !like.on } })
       setLike({ on: result.liked, count: result.likeCount })
     } catch (caught) {
       setLike(before)

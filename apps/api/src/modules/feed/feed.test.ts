@@ -197,6 +197,19 @@ describe('POST /portal/feed/:id/like', () => {
     expect(second.json()).toEqual({ liked: false, likeCount: 0 })
   })
 
+  it('nói rõ muốn thích: mất câu trả lời rồi bấm lại, hay bấm hai lần liền, vẫn là thích', async () => {
+    const id = await newPost('board', 'Mạng chập chờn')
+    const commentId = (await call('memberB', 'POST', `/portal/feed/${id}/comments`, { body: 'Hay' })).json().id as string
+    for (const url of [`/portal/feed/${id}/like`, `/portal/feed/comments/${commentId}/like`]) {
+      const like = (liked: boolean) => call('memberA', 'POST', url, { liked })
+      expect((await like(true)).json()).toEqual({ liked: true, likeCount: 1 })
+      expect((await like(true)).json()).toEqual({ liked: true, likeCount: 1 })
+      await Promise.all([like(false), like(false)])
+      expect((await like(false)).json()).toEqual({ liked: false, likeCount: 0 })
+      expect((await call('memberA', 'POST', url, { liked: 'có' })).statusCode).toBe(422)
+    }
+  })
+
   it('từ chối: 401, bài ngoài phạm vi 404', async () => {
     const id = await newPost('managerA', 'Riêng ban A', 'DEPARTMENT', deptA)
     expect((await call(null, 'POST', `/portal/feed/${id}/like`)).statusCode).toBe(401)

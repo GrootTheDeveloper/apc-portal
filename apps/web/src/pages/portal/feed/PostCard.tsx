@@ -166,7 +166,7 @@ export function PostCard({ post, onChanged, expanded = false }: { post: FeedPost
       setLiked(!liked)
       setLikeCount(likeCount + (liked ? -1 : 1))
       try {
-        const result = await api<{ liked: boolean; likeCount: number }>(`/portal/feed/${post.id}/like`, { method: 'POST' })
+        const result = await api<{ liked: boolean; likeCount: number }>(`/portal/feed/${post.id}/like`, { body: { liked: !liked } })
         setLiked(result.liked)
         setLikeCount(result.likeCount)
       } catch (caught) {
@@ -180,7 +180,7 @@ export function PostCard({ post, onChanged, expanded = false }: { post: FeedPost
 
   const toggleCommentLike = (comment: FeedComment) =>
     attempt(async () => {
-      const result = await api<{ liked: boolean; likeCount: number }>(`/portal/feed/comments/${comment.id}/like`, { method: 'POST' })
+      const result = await api<{ liked: boolean; likeCount: number }>(`/portal/feed/comments/${comment.id}/like`, { body: { liked: !comment.likedByMe } })
       setComments((all) => all.map((c) => (c.id === comment.id ? { ...c, likedByMe: result.liked, likeCount: result.likeCount } : c)))
     })
 

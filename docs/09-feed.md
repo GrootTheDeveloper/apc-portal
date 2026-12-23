@@ -16,7 +16,7 @@ Quyết định của trưởng dự án (12/2026), chưa nằm trong PRD. Route
 - **Ẩn và hiện lại:** người đăng hoặc BOARD ẩn bài rồi hiện lại được. Bình luận đã ẩn thì BOARD hoặc quản lý ban của bài hiện lại được. Tác giả chỉ tự hiện lại bài, bình luận do chính mình ẩn (`hiddenById`). Ẩn bài thì bỏ ghim luôn. Người hiện lại được thấy một dòng mờ ở chỗ cũ, người khác không thấy gì.
 - **Xóa:** không xóa vật lý. Bài chuyển `ARCHIVED` bởi người đăng hoặc BOARD. Bình luận chuyển `HIDDEN` bởi chính tác giả, BOARD hoặc quản lý ban của bài.
 - **Audit:** đăng bài, sửa, ẩn, hiện lại, lưu trữ, ghim/bỏ ghim, ẩn và hiện lại bình luận. Không gửi email.
-- **Chống lạm dụng:** thích và bình luận giới hạn 30 lượt/phút. Thích là bật/tắt, mỗi người một lượt mỗi bài.
+- **Chống lạm dụng:** thích và bình luận giới hạn 30 lượt/phút. Thích là bật/tắt, mỗi người một lượt mỗi bài; web gửi `{ liked }` nói rõ muốn thích hay thôi, để bấm lại lúc mạng chập chờn không thành bỏ thích.
 - **Dữ liệu cá nhân (B5):** tài khoản rời CLB (`INACTIVE`/`LEFT`) hoặc đã ẩn danh (yêu cầu xóa `DELETION` đã `COMPLETED`) vẫn giữ bài và bình luận, nhưng tên hiển thị là "Thành viên đã rời CLB" và lượt thích không tính. Cựu thành viên (`ALUMNI`) vẫn hiện tên. Việc này tính lúc đọc, quy trình ẩn danh không sửa bài/bình luận.
 
 ## Chuông

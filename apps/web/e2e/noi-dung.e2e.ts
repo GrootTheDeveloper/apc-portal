@@ -15,6 +15,17 @@ async function call<T = { id: string }>(page: Page, method: string, path: string
   return (await response.json().catch(() => undefined)) as T
 }
 
+/** Máy chủ làm xong rồi mà câu trả lời rớt giữa đường, chỉ lần đầu. */
+async function loseAnswerOnce(page: Page, url: string, method: string) {
+  let lost = false
+  await page.route(url, async (route) => {
+    if (lost || route.request().method() !== method) return route.fallback()
+    lost = true
+    await route.fetch()
+    await route.abort('connectionreset')
+  })
+}
+
 test.beforeAll(async ({ browser, baseURL }) => {
   test.setTimeout(180_000)
   origin = new URL(baseURL!).origin
@@ -46,6 +57,22 @@ test('trả lời một câu trả lời thì đúng người đó được báo
   await board.getByRole('button', { name: /^Thông báo/ }).click()
   await board.getByRole('dialog', { name: 'Thông báo' }).getByRole('link', { name: new RegExp(`Dạ em tới ${tag}`) }).click()
   await expect(board.locator('article').getByText(`Dạ em tới ${tag}`)).toBeVisible()
+})
+
+test('bấm thích lúc rớt mạng rồi bấm lại thì vẫn là thích', async () => {
+  const post = await call(board, 'POST', '/portal/feed', { audience: 'ALL', body: `Rớt mạng ${tag}` })
+  await loseAnswerOnce(member, `**/api/portal/feed/${post.id}/like`, 'POST')
+  await member.goto(`/portal/feed?post=${post.id}`)
+  const heart = member.getByRole('button', { name: /^Thích bài viết/ })
+  await heart.click()
+  await expect(member.getByRole('alert')).toBeVisible()
+  await expect(heart).toHaveAttribute('aria-pressed', 'false')
+  const answered = member.waitForResponse((res) => res.url().endsWith('/like'))
+  await heart.click()
+  await answered
+  await member.reload()
+  await expect(heart).toHaveAccessibleName('Thích bài viết, 1 lượt thích')
+  await expect(heart).toHaveAttribute('aria-pressed', 'true')
 })
 
 test('trưởng ban đăng thông báo nội bộ cho ban mình, đăng xong không còn chỗ nào chờ đưa lên', async ({ browser, baseURL }) => {
