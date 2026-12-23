@@ -285,7 +285,6 @@ html:has(:focus-visible) { scroll-padding: 92px 0 16px; }
 .record-head-actions { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 8px; margin-left: auto; }
 .record-head-boxed .record-head-actions { align-self: flex-end; }
 .record-head-actions .btn { min-height: 44px; }
-@media (max-width: 639px) { .record-head h1, .record-head-boxed h1 { font-size: 27px; } }
 
 .record-menu { position: relative; }
 .record-menu > summary { display: inline-flex; align-items: center; gap: 8px; min-height: 44px; padding: 0 16px; border-radius: 9px; box-shadow: inset 0 0 0 1.5px #9fb0c6; font-weight: 800; cursor: pointer; list-style: none; }
@@ -295,6 +294,17 @@ html:has(:focus-visible) { scroll-padding: 92px 0 16px; }
 .record-menu p { padding: 8px 10px 2px; font-size: 14px; font-weight: 800; color: var(--muted); }
 .record-menu li > * { display: flex; align-items: center; gap: 12px; width: 100%; min-height: 44px; padding: 0 10px; border-radius: 8px; font-weight: 800; text-align: left; }
 @media (hover: hover) { .record-menu li > *:hover { background: var(--soft); } }
+/* Điện thoại: Thao tác chỉ còn ba chấm, đứng cạnh tên; có nút hay dùng thì đứng cuối hàng nút, các nút chia đều. */
+@media (max-width: 639px) {
+  .record-head { column-gap: 12px; }
+  .record-head h1, .record-head-boxed h1 { font-size: 27px; }
+  .record-head-actions { flex-basis: 100%; }
+  .record-head .record-head-actions > .btn { flex: 1 1 0; gap: 5px; padding-inline: 6px; }
+  .record-head:has(.record-menu:only-child) { position: relative; }
+  .record-head:has(.record-menu:only-child) h1 { min-height: 44px; padding-right: 52px; }
+  .record-head-actions:has(> .record-menu:only-child) { position: absolute; top: 0; right: 0; }
+  .record-menu > summary { justify-content: center; width: 44px; padding: 0; }
+}
 
 /* ---------- chuyển động ---------- */
 

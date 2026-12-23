@@ -36,8 +36,8 @@ function ActionMenu({ actions }: { actions: readonly RecordAction[] }) {
     >
       <summary>
         <Icon name="more_horiz" className="text-[20px]" />
-        Thao tác
-        <Icon name="expand_more" className="text-[20px]" />
+        <span className="max-sm:sr-only">Thao tác</span>
+        <Icon name="expand_more" className="text-[20px] max-sm:!hidden" />
       </summary>
       <div tabIndex={-1}>
         {groups.map((group) => (
@@ -124,7 +124,7 @@ export function RecordHead({ media, title, sub, badge, children, actions = [], b
   return (
     <header className={`record-head ${boxed ? 'record-head-boxed' : ''}`}>
       {media}
-      <div className="min-w-0 flex-1 basis-[200px]">
+      <div className="min-w-0 flex-1 basis-[200px] max-sm:basis-[140px]">
         <h1>{title}</h1>
         {sub && <p className="text-muted">{sub}</p>}
         {badge && <p className="mt-1.5 flex flex-wrap items-center gap-2">{badge}</p>}
