@@ -475,6 +475,8 @@ html:not(.icons-ready) .material-symbols-outlined { color: transparent; }
 /* iOS 16 trở về trước (lib/olderSafari.ts) */
 .no-popover [popover] { z-index: 60; }
 .no-popover [popover='auto']:not([data-open]) { display: none; }
+/* Máy đó không neo được lớp phủ vào hàng của bảng, lớp phủ sẽ trùm cả trang: chỉ còn bấm vào tên. */
+.no-popover .row-link::after { content: none; }
 
 /* danh sách việc của nút ba chấm, nút Thao tác */
 .action-menu { position: fixed; inset: auto; width: max-content; min-width: 230px; max-width: calc(100vw - 24px); margin: 0; padding: 6px; border: 1.5px solid var(--ink); border-radius: 12px; background: var(--paper); color: var(--ink); }

@@ -277,7 +277,7 @@ export function AdminYearPage() {
                 <tr key={program.id} className="relative cursor-pointer">
                   <td className="whitespace-nowrap font-bold text-muted max-sm:hidden">{timeOf(program)}</td>
                   <td>
-                    <button type="button" aria-haspopup="dialog" className="text-left font-bold text-apc-blue after:absolute after:inset-0 hover:underline" onClick={() => setDialog(program)}>
+                    <button type="button" aria-haspopup="dialog" className="row-link" onClick={() => setDialog(program)}>
                       {program.title}
                     </button>
                     {program.lesson && (
