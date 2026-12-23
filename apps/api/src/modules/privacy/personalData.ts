@@ -264,6 +264,8 @@ export async function personalDataRows(userId: string, scopes: readonly DataScop
         major: true,
         cohort: true,
         avatarUrl: true,
+        showcasePins: true,
+        showcaseHidden: true,
         coverUrl: true,
         phoneNumber: true,
         showZalo: true,
@@ -307,6 +309,8 @@ export async function personalDataRows(userId: string, scopes: readonly DataScop
       'Link cá nhân': user.linkUrl,
       'Ảnh đại diện': user.avatarUrl,
       'Ảnh bìa': user.coverUrl,
+      'Mục đang ghim ở trang cá nhân': user.showcasePins,
+      'Mục đang ẩn ở trang cá nhân': user.showcaseHidden,
       'Kỹ năng': user.skills,
       'Lĩnh vực quan tâm': user.interestAreas,
     })
@@ -341,11 +345,12 @@ export async function personalDataRows(userId: string, scopes: readonly DataScop
   }
 
   if (scopes.includes('ACTIVITY')) {
-    const [registrations, projects, certificates, years] = await Promise.all([
+    const [registrations, projects, certificates, years, achievements] = await Promise.all([
       db.eventRegistration.findMany({ where: { userId }, orderBy: { registeredAt: 'asc' }, select: registrationSelect }),
       db.projectMember.findMany({ where: { userId }, orderBy: { createdAt: 'asc' }, select: { createdAt: true, part: true, doneItems: true, since: true, leftAt: true, project: { select: { title: true } } } }),
       db.certificate.findMany({ where: { userId }, orderBy: { issuedAt: 'asc' }, select: certificateSelect }),
       db.clubYearMember.findMany({ where: { userId }, orderBy: { year: 'asc' }, select: { year: true, department: { select: { name: true } } } }),
+      db.achievement.findMany({ where: { userId }, orderBy: [{ year: 'asc' }, { createdAt: 'asc' }], select: { title: true, organizer: true, year: true, proofUrl: true, status: true, reviewNote: true, reviewedAt: true, createdAt: true } }),
     ])
     for (const item of registrations) addRegistration(add, item)
     for (const item of projects) {
@@ -353,6 +358,15 @@ export async function personalDataRows(userId: string, scopes: readonly DataScop
     }
     for (const item of certificates) addCertificate(add, item)
     for (const item of years) add('Năm học', `${item.year}-${item.year + 1}`, { 'Ban': item.department?.name })
+    for (const item of achievements) {
+      add('Thành tích tự thêm', item.title, {
+        'Nơi tổ chức': item.organizer,
+        'Năm': item.year,
+        'Trạng thái': item.status,
+        'Thêm lúc': item.createdAt,
+        ...filled({ 'Link minh chứng': item.proofUrl, 'Lời nhắn khi trả lại': item.reviewNote, 'Xem xét lúc': item.reviewedAt }),
+      })
+    }
   }
 
   // Chỉ hồ sơ đã chuyển thành tài khoản này. Không ghép theo email/MSSV vì người nộp đơn tự khai, chưa xác minh.

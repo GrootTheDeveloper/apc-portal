@@ -1,0 +1,98 @@
+import { type FormEvent, useState } from 'react'
+
+import { AdminModal, ModalCloseButton } from '../../../components/AdminModal'
+import { Button } from '../../../components/Button'
+import { FieldError } from '../../../components/FieldError'
+import { inputClass } from '../../../components/formClass'
+import { useFormErrors } from '../../../hooks/useFormErrors'
+import { useToast } from '../../../hooks/useToast'
+import { api } from '../../../lib/api'
+import { safeHttpUrl } from '../../../lib/content'
+import { awardYears, type ShowcaseItem } from './showcase'
+
+type Props = { item: ShowcaseItem | null; onClose: () => void; onSaved: () => void }
+
+/** Thêm hoặc sửa một giải tự thêm; gửi xong thì chờ Ban Chủ nhiệm xác nhận. */
+export function AchievementDialog({ item, onClose, onSaved }: Props) {
+  const errors = useFormErrors()
+  const toast = useToast()
+  const [sending, setSending] = useState(false)
+  const years = awardYears()
+
+  async function submit(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault()
+    const form = new FormData(event.currentTarget)
+    const text = (name: string) => String(form.get(name) ?? '').trim()
+    const [title, organizer, proofUrl] = [text('title'), text('organizer'), text('proofUrl')]
+    const missing = {
+      ...(!title && { title: ['Bạn điền tên giải giúp tụi mình nhé.'] }),
+      ...(!organizer && { organizer: ['Bạn điền nơi tổ chức nhé.'] }),
+      ...(proofUrl && !safeHttpUrl(proofUrl) && { proofUrl: ['Link cần bắt đầu bằng http:// hoặc https:// nhé.'] }),
+    }
+    if (Object.keys(missing).length > 0) return errors.reject(missing)
+    setSending(true)
+    errors.reset()
+    try {
+      await api(item ? `/portal/me/achievements/${item.id}` : '/portal/me/achievements', {
+        method: item ? 'PATCH' : 'POST',
+        body: { title, organizer, year: Number(form.get('year')), proofUrl: proofUrl || undefined },
+      })
+      toast('Đã gửi để Ban Chủ nhiệm xác nhận')
+      onSaved()
+      onClose()
+    } catch (caught) {
+      errors.fail(caught)
+      setSending(false)
+    }
+  }
+
+  return (
+    <AdminModal small title={item ? 'Sửa thành tích' : 'Thêm thành tích'} onClose={onClose}>
+      <form {...errors.form} noValidate onSubmit={submit}>
+        <div className="grid gap-3.5 p-1 pb-4">
+          {item?.reviewNote && <p className="admin-note admin-note-gold !mb-0">Lời nhắn của Ban Chủ nhiệm: {item.reviewNote}</p>}
+          {errors.message && (
+            <p role="alert" className="admin-note admin-note-red !mb-0">
+              {errors.message}
+            </p>
+          )}
+          <label className="field-label flex flex-col">
+            Tên giải
+            <input name="title" className={inputClass} defaultValue={item?.title} maxLength={200} placeholder="Ví dụ: Giải Ba Olympic Tin học" aria-invalid={!!errors.fields.title} />
+            <FieldError messages={errors.fields.title} />
+          </label>
+          <div className="grid items-start gap-3 sm:grid-cols-[minmax(0,1fr)_120px]">
+            <label className="field-label flex flex-col">
+              Nơi tổ chức
+              <input name="organizer" className={inputClass} defaultValue={item?.detail} maxLength={200} placeholder="Trường, CLB hoặc đơn vị" aria-invalid={!!errors.fields.organizer} />
+              <FieldError messages={errors.fields.organizer} />
+            </label>
+            <label className="field-label flex flex-col">
+              Năm
+              <select name="year" className={inputClass} defaultValue={item?.year ?? years[0]} aria-invalid={!!errors.fields.year}>
+                {years.map((year) => (
+                  <option key={year}>{year}</option>
+                ))}
+              </select>
+              <FieldError messages={errors.fields.year} />
+            </label>
+          </div>
+          <label className="field-label flex flex-col">
+            <span>
+              Minh chứng <span className="font-semibold text-muted">(không bắt buộc)</span>
+            </span>
+            <input name="proofUrl" type="url" className={inputClass} defaultValue={item?.proofUrl ?? ''} maxLength={500} placeholder="Dán link" aria-invalid={!!errors.fields.proofUrl} />
+            <FieldError messages={errors.fields.proofUrl} />
+          </label>
+          <p className="admin-note !mb-0 !font-semibold">Giải sẽ hiện trên trang công khai sau khi Ban Chủ nhiệm xác nhận.</p>
+        </div>
+        <div className="admin-actions">
+          <ModalCloseButton>Hủy</ModalCloseButton>
+          <Button type="submit" disabled={sending}>
+            {sending ? 'Đang gửi…' : 'Gửi để xác nhận'}
+          </Button>
+        </div>
+      </form>
+    </AdminModal>
+  )
+}

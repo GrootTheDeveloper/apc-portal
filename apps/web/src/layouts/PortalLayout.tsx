@@ -75,7 +75,8 @@ export function PortalLayout() {
           </div>
         </header>
         <div id="area-content" tabIndex={-1} className="mx-auto max-w-[1280px] px-4 pb-24 pt-1.5 outline-none lg:px-8 lg:pb-10">
-          {mine && !onMe && !focused && (
+          {/* Thành tích đã có nút về Hồ sơ của tôi. */}
+          {mine && !onMe && !focused && pathname !== '/portal/profile/achievements' && (
             <Link to="/portal/me" className="mb-1 inline-flex min-h-11 items-center gap-1.5 font-extrabold text-apc-blue lg:hidden">
               <Icon name="arrow_back" className="text-[20px]" />
               Tôi

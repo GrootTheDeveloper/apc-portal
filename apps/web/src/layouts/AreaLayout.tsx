@@ -233,7 +233,8 @@ export function AreaLayout({ title, root, menu }: AreaLayoutProps) {
 
   const sections = visibleMenu(menu, user)
   const pages = menuPages(menu)
-  const hit = pages.find(({ page }) => matchPath({ path: page.to, end: true }, pathname))
+  // Đường dẫn khớp nguyên văn đứng trước: `/admin/members/achievements` cũng khớp `/admin/members/:id`.
+  const hit = pages.find(({ page }) => page.to === pathname) ?? pages.find(({ page }) => matchPath({ path: page.to, end: true }, pathname))
   // Trang hồ sơ (thành viên, sự kiện, đợt tuyển): hàng tab đổi thành nút về danh sách và các mục của hồ sơ đó.
   const record = [hit, pages.find(({ page }) => page === hit?.parent)].find((entry) => entry?.page.view === 'page')
   const params = matchPath({ path: record?.page.to ?? '', end: false }, pathname)?.params ?? {}

@@ -18,6 +18,8 @@ type NoticeData = {
   CERTIFICATE_READY: { certificateId: string; title: string | null; startAt: string | null; /** chỉ có khi là giấy khen */ praise: { year: number; term: number } | null }
   DATA_REQUEST_DONE: { requestId: string; requestType: 'EXPORT' | 'CORRECTION' | 'DELETION' | 'PHOTO_REMOVAL'; status: 'COMPLETED' | 'REJECTED'; note: string | null }
   APPEAL_ANSWERED: { eventId: string; title: string; accepted: boolean }
+  ACHIEVEMENT_APPROVED: { title: string }
+  ACHIEVEMENT_RETURNED: { title: string; note?: string | null }
   TASK_ASSIGNED: { title: string; dueAt: string | null; eventTitle: string | null }
   /** `waiting`: số phần đang chờ bấm Đã nhận */
   HANDOVER_ASSIGNED: { year: number; effectiveAt: string; waiting: number }
@@ -102,6 +104,17 @@ export function noticeView(notice: Notice, now = new Date()): NoticeView {
         text: notice.data.title,
         action: 'Xem kết quả',
         to: `/portal/events/${notice.data.eventId}/appeal`,
+      }
+    case 'ACHIEVEMENT_APPROVED':
+      return { icon: 'workspace_premium', tone: 'blue', title: 'Thành tích của bạn đã được xác nhận', text: notice.data.title, action: 'Xem thành tích', to: '/portal/profile/achievements' }
+    case 'ACHIEVEMENT_RETURNED':
+      return {
+        icon: 'undo',
+        tone: 'gold',
+        title: `Bạn xem lại “${notice.data.title}” nhé`,
+        text: notice.data.note ?? '',
+        action: 'Sửa và gửi lại',
+        to: '/portal/profile/achievements',
       }
     case 'TASK_ASSIGNED':
       return {

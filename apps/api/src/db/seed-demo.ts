@@ -224,6 +224,7 @@ async function clearOld() {
   await db.memberNotice.deleteMany({ where: { userId: mine } })
   await db.memberFollowUp.deleteMany({ where: { userId: mine } })
   await db.memberNote.deleteMany({ where: { userId: mine } })
+  await db.achievement.deleteMany({ where: { userId: mine } })
   await db.memberStatusChange.deleteMany({ where: { userId: mine } })
   await db.faceCard.deleteMany({ where: { userId: mine } })
   await db.departmentTask.deleteMany({ where: { createdById: mine } })
@@ -575,6 +576,9 @@ function eventList(rulesFileId: string): DemoEvent[] {
     { key: 'olympic-cu', title: 'Ôn Olympic Tin', type: 'Training', dept: 'chuyen-mon', start: inYear(YEAR - 1, 3, 1, 8), hours: 4, place: 'Phòng 402', data: { description: 'Học cuối tuần, từ tháng 11 tới tháng 3.', publicNote: '12 bạn, học cuối tuần' } },
     { key: 'olympic-toan', title: 'Olympic Toán UMT', type: 'Cuộc thi', dept: 'chuyen-mon', start: inYear(YEAR - 1, 3, 15, 8), hours: 4, place: 'Phòng 402', data: { clubRole: 'CO_HOST', description: 'Phối hợp với Khoa ra đề và coi thi.', publicNote: '15 bạn' } },
     { key: 'techgen', title: 'UMT TechGen', type: 'Cuộc thi', dept: 'chuyen-mon', start: inYear(YEAR - 1, 5, 16, 8), hours: 8, data: { clubRole: 'SUPPORT', onlineUrl: 'https://example.com/techgen', description: 'Học sinh cấp ba thi online trên hệ thống tụi mình vận hành từ đầu tới cuối.', publicNote: 'hơn 500 bạn' } },
+
+    // Hai năm học trước
+    { key: 'cu-khoi-dong', title: 'Làm quen C++', type: 'Training', dept: 'chuyen-mon', start: inYear(YEAR - 2, 11, 9, 8), hours: 3, place: 'Phòng 402', data: { description: 'Buổi học lập trình đầu tiên của nhóm.', publicNote: '14 bạn' } },
   ]
 }
 
@@ -730,6 +734,7 @@ async function seedPreparation() {
     ['workshop-git', 'ngoc.vy', LEAD], ['workshop-git', 'gia.long', 'Đứng lớp'], ['workshop-git', 'mai.chi', 'Chụp ảnh'],
     ['ca-phe', 'thu.ha', LEAD], ['on-olympic', 'gia.minh', LEAD], ['contest-2', 'ngoc.vy', LEAD], ['react-1', 'gia.long', LEAD], ['react-2', 'gia.long', LEAD],
     ['seminar-ml', 'ngoc.vy', LEAD], ['ngay-hoi', 'minh.anh', LEAD], ['umtoj', 'gia.long', LEAD], ['chatbot', 'ngoc.vy', LEAD], ['python', 'gia.long', LEAD], ['chao-tan', 'thao.nguyen', LEAD],
+    ['cu-khoi-dong', 'gia.long', 'Đứng lớp'], ['cu-ngay-hoi', 'gia.long', 'Dựng gian hàng'], ['contest-1', 'gia.long', LEAD], ['contest-1', 'ngoc.vy', 'Coi thi'], ['beyond-code', 'nhat.quang', LEAD], ['bonding', 'thu.ha', LEAD], ['techgen', 'gia.long', 'Vận hành máy chấm'],
   ]
   await db.eventOrganizer.createMany({ data: organizers.map(([key, username, label]) => ({ eventId: e(key), userId: u(username), label, isLead: label === LEAD })) })
 
@@ -791,12 +796,11 @@ async function seedContest(eventId: string, title: string, start: Date, seats: {
     ],
   })
   const label = new Map<string, string>()
-  const winners = ['Đoàn Minh Khôi', 'Lâm Hữu Đạt', 'Trương Nhã Kỳ', 'Lương Bảo Châu']
+  const winners = [['Đoàn Minh Khôi'], ['Lâm Hữu Đạt'], ['Trương Nhã Kỳ'], ['Lương Bảo Châu', 'Phạm Gia Minh']]
   for (const [order, [name, quantity]] of PRIZES.entries()) {
-    const winner = winners[order]
-    const seat = seats.find((candidate) => candidate.name === winner)!
-    label.set(seat.id, `Giải ${name}`)
-    await db.eventPrize.create({ data: { eventId, name, quantity, order, winners: { connect: { id: seat.id } } } })
+    const won = seats.filter((candidate) => winners[order]!.includes(candidate.name))
+    for (const seat of won) label.set(seat.id, `Giải ${name}`)
+    await db.eventPrize.create({ data: { eventId, name, quantity, order, winners: { connect: won.map(({ id }) => ({ id })) } } })
   }
   await db.certificate.createMany({
     data: finalists.map(({ seat }) => ({
@@ -1292,6 +1296,7 @@ async function seedYears(roundId: string, projects: Record<string, string>, docu
       ...PEOPLE.map((person) => ({ year: YEAR, userId: u(person.username), departmentId: dept[person.dept] })),
       ...PEOPLE.filter((person) => person.k < 5).map((person) => ({ year: YEAR - 1, userId: u(person.username), departmentId: dept[person.dept] })),
       { year: YEAR - 1, userId: u(ALUMNUS.username), departmentId: dept['chuyen-mon'] },
+      { year: YEAR - 2, userId: u('gia.long'), departmentId: dept['chuyen-mon'] },
     ],
   })
 
@@ -1377,6 +1382,31 @@ async function seedYears(roundId: string, projects: Record<string, string>, docu
       },
     },
   })
+}
+
+/** Giải tự thêm đủ ba trạng thái. Trang của Gia Long có đủ giải, dự án và buổi tổ chức qua ba năm học. */
+async function seedAchievements(projects: Record<string, string>) {
+  const board = u('board')
+  const proofUrl = 'https://example.com/minh-chung'
+  const approved = (who: string, title: string, organizer: string, year: number, days: number) => ({
+    userId: u(who), title, organizer, year, proofUrl, status: 'APPROVED' as const, reviewedById: who === 'board' ? u('thu.ha') : board, reviewedAt: ago(days * DAY), createdAt: ago((days + 2) * DAY),
+  })
+  const [olympic] = await db.achievement.createManyAndReturn({
+    data: [
+      approved('gia.long', 'Giải Ba khối chuyên Tin', 'Olympic Tin học Sinh viên miền Nam', YEAR - 1, 20),
+      approved('gia.long', 'Giải Nhì Hackathon Thành phố xanh', 'Trung tâm Sáng tạo trẻ', YEAR, 12),
+      approved('gia.long', 'Giải Khuyến khích Lập trình ứng dụng', 'Ngày hội Công nghệ sinh viên', YEAR, 10),
+      approved('nhat.quang', 'Giải Nhất Olympic Tin học cấp trường', 'Khoa Công nghệ', YEAR, 15),
+      approved('board', 'Giải Ba Phân tích dữ liệu trẻ', 'CLB Dữ liệu Miền Nam', YEAR, 18),
+      { userId: u('gia.long'), title: 'Giải Ba Đêm lập trình 24 giờ', organizer: 'Cộng đồng Mã nguồn mở', year: YEAR, proofUrl, createdAt: ago(2 * DAY) },
+      { userId: u('gia.minh'), title: 'Giải Nhì Thiết kế web sinh viên', organizer: 'Nhà văn hóa Sinh viên', year: YEAR, proofUrl, createdAt: ago(4 * DAY) },
+      { userId: u('mai.chi'), title: 'Giải Ba Phim ngắn học đường', organizer: 'Hội Sinh viên trường', year: YEAR, createdAt: ago(DAY) },
+      { userId: u('gia.long'), title: 'Top 10 Thử thách thuật toán', organizer: 'Câu lạc bộ Toán Tin', year: YEAR - 1, status: 'RETURNED', reviewNote: 'Bạn thêm giúp link bảng kết quả nhé.', reviewedById: board, reviewedAt: ago(5 * DAY), createdAt: ago(7 * DAY) },
+    ],
+    select: { id: true },
+  })
+  // Mã cố định để mở thẳng /people/demo-long1.
+  await db.user.update({ where: { id: u('gia.long') }, data: { shareCode: 'demo-long1', showcasePins: [`achievement:${olympic!.id}`, `project:${need(projects, 'umtoj')}`, `event:${e('contest-1')}`] } })
 }
 
 async function seedAssets() {
@@ -1500,6 +1530,7 @@ async function main() {
   const projects = await seedProjects()
   const documents = await seedDocuments(projects)
   await seedYears(roundId, projects, documents)
+  await seedAchievements(projects)
   await seedLedger()
   await seedOperations()
   console.log(`Đã tạo dữ liệu mẫu: ${PEOPLE.length} người trong CLB, năm học ${YEAR}-${YEAR + 1}.`)

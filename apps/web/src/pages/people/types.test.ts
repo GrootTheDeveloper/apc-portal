@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 
-import { breakBefore, givenName, numberWord, plainDepartment } from './types'
+import { breakBefore, givenName, isNewcomer, type JourneyYear, numberWord, pinnedFirst, plainDepartment, roleTag, splitRank } from './types'
 
 describe('trang Gương mặt', () => {
   it('ban nhỏ đứng chung hàng khi đủ chỗ, không đủ thì xuống hàng mới', () => {
@@ -15,5 +15,34 @@ describe('trang Gương mặt', () => {
     expect([numberWord(4), numberWord(12)]).toEqual(['bốn', '12'])
     expect([plainDepartment('Ban Sự kiện'), plainDepartment('Sự kiện')]).toEqual(['Sự kiện', 'Sự kiện'])
     expect(givenName('  Phạm Gia Minh ')).toBe('Minh')
+  })
+})
+
+const year = (value: number): JourneyYear => ({ year: value, title: null, organized: [], joined: null })
+
+describe('trang của một gương mặt', () => {
+  it('tách cụm hạng ở đầu tên giải', () => {
+    expect(splitRank('Giải Ba (Quý quân) Hackathon Dữ liệu')).toEqual(['Giải Ba (Quý quân)', 'Hackathon Dữ liệu'])
+    expect(splitRank('Vô địch ICPC')).toEqual(['Vô địch', 'ICPC'])
+    expect(splitRank('Huy chương Vàng')).toEqual(['Huy chương Vàng', ''])
+    expect(splitRank('Giải Bài tập hay')).toEqual(['', 'Giải Bài tập hay'])
+  })
+
+  it('mục ghim đứng trước theo thứ tự ghim', () => {
+    const items = [{ key: 'a' }, { key: 'b' }, { key: 'c' }]
+    expect(pinnedFirst(items, ['c', 'b']).map((item) => item.key)).toEqual(['c', 'b', 'a'])
+  })
+
+  it('nhãn chức danh', () => {
+    const office = { title: 'Chủ nhiệm', year: 2025 }
+    expect(roleTag({ title: null, office, isAlumnus: false })).toBe('Chủ nhiệm nhiệm kỳ 2025-2026')
+    expect(roleTag({ title: 'Trưởng ban', office, isAlumnus: false })).toBe('Trưởng ban')
+    expect(roleTag({ title: null, isAlumnus: false })).toBe('Thành viên APC')
+  })
+
+  it('bạn mới: một năm hiện tại, chưa có giải hay buổi', () => {
+    const now = new Date('2026-12-23T00:00:00Z')
+    expect(isNewcomer({ pins: [], awards: [], projects: [], years: [year(2026)] }, now)).toBe(true)
+    expect(isNewcomer({ pins: [], awards: [], projects: [], years: [year(2025)] }, now)).toBe(false)
   })
 })

@@ -2,7 +2,7 @@
 
 | Thuộc tính | Giá trị |
 | --- | --- |
-| Phiên bản | 1.6 |
+| Phiên bản | 1.7 |
 | Trạng thái | Đã duyệt (22/12/2026) |
 | Ngày cập nhật | 23/12/2026 |
 | Sản phẩm | APC Portal |
@@ -20,6 +20,7 @@
 | 1.4 | Chốt các điểm mâu thuẫn QĐ-1 đến QĐ-9 ([kế hoạch](./plan/README.md) mục 8): làm rõ MEM-02 đến MEM-04, MEM-11, ORG-04, NTF-01, SEC-05; `SiteSetting` lưu ngày kết thúc nhiệm kỳ; thêm mục 13.1 về phạm vi lần phát hành đầu |
 | 1.5 | Trưởng dự án duyệt 22/12/2026: đăng nhập bằng email; Dự bị, chốt và báo kết quả tuyển; điểm danh bằng mã, khảo sát, giấy xác nhận; cuộc thi cỡ nhỏ; cựu thành viên; năm học, kế hoạch năm, đánh giá, bàn giao (mục 7.12); lấy lại trong 30 ngày; tự ẩn danh đơn quá 12 tháng; bản sao lưu cuối tháng giữ 3 tháng thay vì 12 |
 | 1.6 | Ban Chủ nhiệm soạn và gửi thư cho từng nhóm (`NTF-08`); mục 14 sửa phạm vi email cho khớp |
+| 1.7 | Thành tích trên trang cá nhân của thành viên (`MEM-18`): bạn ấy tự thêm, Ban Chủ nhiệm xác nhận |
 
 > Trạng thái triển khai ngày 27/09/2026: đã có nền tảng local, trang chủ, router và database schema; các chức năng còn lại triển khai theo [docs/plan](./plan/README.md). Mọi yêu cầu VPS/staging/production là release gate, áp dụng khi dựng hạ tầng đã chốt tại [Kiến trúc mục 5](./06-architecture.md).
 
@@ -235,6 +236,7 @@ Mức **Bắt buộc** là điều kiện của lần phát hành đầu (mục 
 | MEM-15 | Hệ thống gợi ý thành viên vắng nhiều buổi liền để hỏi thăm; quản lý ban xem trong phạm vi ban, Ban Chủ nhiệm ghi kết quả. Ghi chú về thành viên chỉ Ban Chủ nhiệm xem và ghi; API hồ sơ thành viên không trả ghi chú cho quản lý ban | Nên có |
 | MEM-16 | Ban Chủ nhiệm giữ danh sách khách quen, diễn giả, đối tác và cựu thành viên, gộp được hai hồ sơ trùng; chỉ mời nộp đơn người đã đồng ý cho câu lạc bộ giữ liên hệ | Nên có |
 | MEM-17 | Thành viên và cựu thành viên lấy giấy xác nhận thời gian và vai trò của chính mình, có mã kiểm tra công khai. Chỉ cấp khi hệ thống có ngày vào câu lạc bộ và lịch sử ban, vai trò theo năm của bạn ấy; thiếu dữ liệu thì nói rõ còn thiếu gì, không lấy ngày tạo tài khoản thay cho ngày vào | Nên có |
+| MEM-18 | Trang công khai của thành viên đã đồng ý hiện hồ sơ có giải thưởng, dự án và buổi đã tổ chức theo năm học. Giải ở cuộc thi của câu lạc bộ, dự án và buổi do hệ thống tự lấy; giải khác thành viên tự thêm và chỉ hiện sau khi Ban Chủ nhiệm xác nhận, không ai tự xác nhận giải của mình. Thành viên ghim tối đa 3 mục và ẩn được từng mục; mục đang ẩn hoặc chưa xác nhận không để lại dấu vết trên web, link minh chứng chỉ chính chủ và Ban Chủ nhiệm thấy | Nên có |
 
 ### 7.5. Sự kiện và hoạt động
 
@@ -664,6 +666,7 @@ Hoãn sự kiện không phải một trạng thái: sự kiện vẫn Đã côn
 | Cựu thành viên và người rời CLB | Giữ tên, ban, vai trò, buổi đã tham gia và giấy đã cấp; email liên hệ, số Zalo và dữ liệu tùy chọn hết hạn sau 12 tháng, trừ khi bạn ấy cho giữ. Email đăng nhập chỉ giữ để đăng nhập, không hiện ở khu quản trị |
 | Khách quen, diễn giả, đối tác và cựu thành viên không có tài khoản | Giữ email và số Zalo khi bạn ấy còn đồng ý cho giữ; rút đồng ý thì xóa email và số Zalo, chỉ giữ tên cùng lần góp mặt. Khách chưa đồng ý cho giữ thì theo dòng Đăng ký sự kiện công khai |
 | Ghi chú về thành viên, lý do và lời nhắn báo bận | Là dữ liệu tùy chọn, hết hạn cùng dòng Cựu thành viên và người rời CLB |
+| Giải thành viên tự thêm | Giữ cùng hồ sơ thành viên; xóa hẳn khi bạn ấy yêu cầu xóa dữ liệu |
 | Trạng thái gửi email | Giữ 90 ngày; không lưu nội dung secrets hoặc mã xác thực dạng rõ trong log |
 | Log ứng dụng thông thường | Giữ 30 ngày |
 | Audit và security log | Giữ tối thiểu 12 tháng |
@@ -850,7 +853,7 @@ Quyết định thay đổi phạm vi ngày 01/10/2026. Lý do: các hạng mụ
 | Công khai và SEO | `PUB-01` đến `PUB-10`, `SEO-01` đến `SEO-03` | `FLOW-01`, `FLOW-02` | `AC-01` |
 | Tuyển thành viên | `REC-01` đến `REC-22`, `BR-05` đến `BR-07` | `FLOW-03` đến `FLOW-08` | `AC-02` |
 | Xác thực và tài khoản | `AUTH-01` đến `AUTH-12`, `BR-01` đến `BR-04`, `BR-19`, `SEC-01` đến `SEC-13`, `SEC-16` | `FLOW-08` đến `FLOW-11`, `FLOW-27` | `AC-03`, `AC-10` |
-| Thành viên và tổ chức | `MEM-01` đến `MEM-17`, `ORG-01` đến `ORG-07`, `BR-10`, `BR-18` | `FLOW-12`, `FLOW-13`, `FLOW-24`, `FLOW-25`, `FLOW-28` | `AC-05`, `AC-08`, `AC-11` |
+| Thành viên và tổ chức | `MEM-01` đến `MEM-18`, `ORG-01` đến `ORG-07`, `BR-10`, `BR-18` | `FLOW-12`, `FLOW-13`, `FLOW-24`, `FLOW-25`, `FLOW-28` | `AC-05`, `AC-08`, `AC-11` |
 | Sự kiện | `EVT-01` đến `EVT-22`, `BR-08`, `BR-09`, `BR-23` | `FLOW-14` đến `FLOW-16`, `FLOW-30` | `AC-04` |
 | Nội dung và giới thiệu | `CMS-01` đến `CMS-08`, `PRT-01` đến `PRT-05`, `BR-11`, `BR-15`, `BR-20`, `BR-23` | `FLOW-17`, `FLOW-18` | `AC-01`, `AC-05` |
 | Tài liệu | `DOC-01` đến `DOC-09`, `BR-12`, `BR-13`, `BR-23` | `FLOW-19` | `AC-05` |

@@ -21,7 +21,7 @@ const optionalText = (max: number) =>
     .optional()
 
 /** Link cá nhân: gõ thiếu https:// thì tự thêm; chỉ nhận địa chỉ web thật, không nhận javascript:, mailto:. */
-const personalLink = z
+export const personalLink = z
   .string()
   .trim()
   .max(300, 'Link này dài quá 300 ký tự, bạn dùng link ngắn hơn nhé.')
@@ -138,11 +138,11 @@ export async function getProfile(userId: string) {
 export async function updateProfile(userId: string, input: UpdateProfileInput) {
   const current = await db.user.findUnique({
     where: { id: userId },
-    select: { phoneNumber: true, showZalo: true },
+    select: { phoneNumber: true, showZalo: true, avatarUrl: true },
   })
   if (!current) throw notFound()
 
-  const zalo = { ...current, ...(input.phoneNumber !== undefined && { phoneNumber: input.phoneNumber }), ...(input.showZalo !== undefined && { showZalo: input.showZalo }) }
+  const zalo = { phoneNumber: current.phoneNumber, showZalo: current.showZalo, ...(input.phoneNumber !== undefined && { phoneNumber: input.phoneNumber }), ...(input.showZalo !== undefined && { showZalo: input.showZalo }) }
   if ((input.phoneNumber !== undefined || input.showZalo !== undefined) && zalo.showZalo && !isZaloPhone(plainPhone(zalo.phoneNumber ?? ''))) {
     // Số nhập từ trước có thể sai dạng: bật chia sẻ thì phải sửa lại, không thì cả CLB vẫn không nhắn được.
     const message = zalo.phoneNumber ? ZALO_RULE : 'Bạn thêm số Zalo trước, hoặc tắt chia sẻ số nhé.'
@@ -180,6 +180,8 @@ export async function updateProfile(userId: string, input: UpdateProfileInput) {
     }
     updateData[field] = `/api/portal/files/${file.id}`
   }
+
+  if (updateData.avatarUrl !== undefined && updateData.avatarUrl !== current.avatarUrl) updateData.avatarCutout = false
 
   // STATE-09: Kiểm tra xung đột phiên bản nguyên tử bằng updateMany
   const { count } = await db.user.updateMany({ where: { id: userId, updatedAt: new Date(updatedAt) }, data: updateData })

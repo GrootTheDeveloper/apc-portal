@@ -2,7 +2,7 @@
 
 | Thuộc tính | Giá trị |
 | --- | --- |
-| Phiên bản | 1.6 |
+| Phiên bản | 1.7 |
 | Trạng thái | Đã duyệt (22/12/2026) |
 | Ngày cập nhật | 23/12/2026 |
 | Sản phẩm | APC Portal |
@@ -20,6 +20,7 @@
 | 1.4 | Theo PRD 1.4: khối trang chủ khi chưa chọn nội dung nổi bật (FLOW-01), thông báo trùng (FLOW-04, FLOW-14), email đổi trạng thái hồ sơ (FLOW-05, FLOW-07), Ngừng tham gia (FLOW-13), ngày kết thúc nhiệm kỳ (FLOW-24), lệch đồng hồ (FLOW-27) |
 | 1.5 | Theo PRD 1.5: tuyển (FLOW-03 đến FLOW-08), đăng nhập bằng email (FLOW-09, FLOW-10), cựu thành viên (FLOW-13), sự kiện và điểm danh (FLOW-14 đến FLOW-16), đăng web (FLOW-17, FLOW-24), ẩn danh đơn tự động (FLOW-28); thêm FLOW-30 đến FLOW-32 |
 | 1.6 | Theo PRD 1.6: soạn và gửi thư cho từng nhóm (FLOW-26); câu hỏi hiện tên trên web cho bạn mới (FLOW-09) |
+| 1.7 | Theo PRD 1.7: thêm giải, ghim và ẩn mục trên trang cá nhân (FLOW-12), xác nhận giải (FLOW-13) |
 
 > Hiện chỉ `FLOW-01` có giao diện baseline theo bản thiết kế đã duyệt. Các luồng còn lại là đặc tả đã duyệt, được triển khai theo [docs/plan](./plan/README.md).
 
@@ -522,7 +523,7 @@ flowchart TD
 | Điểm bắt đầu | Thành viên đăng nhập hoặc mở Hồ sơ cá nhân |
 | Điều kiện trước | Phiên hợp lệ; tài khoản Đang hoạt động |
 | Kết quả | Bảng tin hiển thị đúng dữ liệu và trường cá nhân được cập nhật |
-| Truy vết | `MEM-01` đến `MEM-03`, `MEM-05`, `MEM-10`, `MEM-12`, `DATA-02`, `DATA-07`, `SEC-15` |
+| Truy vết | `MEM-01` đến `MEM-03`, `MEM-05`, `MEM-10`, `MEM-12`, `MEM-18`, `DATA-02`, `DATA-07`, `SEC-15` |
 
 **Luồng chính**
 
@@ -533,6 +534,7 @@ flowchart TD
 5. Hệ thống kiểm tra dữ liệu; ảnh đại diện được xác minh MIME/signature và quét mã độc trong vùng cách ly trước khi thay ảnh hiện tại; sau đó hệ thống lưu thay đổi và hiển thị kết quả.
 6. Thành viên mở lịch sử hoạt động để xem đăng ký và điểm danh của mình.
 7. Thành viên mở Quyền riêng tư để xem từng mục đích/đối tượng công khai, cấp hoặc thu hồi đồng ý; hệ thống lưu phiên bản nội dung, thời gian và trạng thái hiệu lực.
+8. Thành viên mở Thành tích của tôi, thêm giải kèm link minh chứng nếu có, rồi gửi chờ xác nhận; ghim tối đa 3 mục và ẩn mục không muốn hiện trên trang công khai (`MEM-18`).
 
 **Nhánh thay thế và lỗi**
 
@@ -541,6 +543,7 @@ flowchart TD
 - Lưu xung đột: yêu cầu tải dữ liệu mới trước khi ghi đè.
 - Một nguồn dashboard lỗi: các khối còn lại vẫn hiển thị và khối lỗi có trạng thái thử lại.
 - Thu hồi đồng ý: thông tin cá nhân liên quan bị ẩn ở lần đọc tiếp theo và cache công khai được xóa; lịch sử quyết định vẫn được giữ theo chính sách.
+- Sửa giải đã gửi hoặc đã xác nhận: giải về Đang chờ và rời trang công khai tới khi được xác nhận lại. Xóa giải là cất đi, không xóa vật lý.
 
 ### FLOW-13. Quản lý hồ sơ và trạng thái thành viên
 
@@ -550,7 +553,7 @@ flowchart TD
 | Điểm bắt đầu | Người quản lý mở danh sách thành viên |
 | Điều kiện trước | Phiên hợp lệ; có quyền trong phạm vi dữ liệu |
 | Kết quả | Thông tin thành viên, ban, vai trò hoặc trạng thái được cập nhật đúng quyền |
-| Truy vết | `MEM-04`, `MEM-06`, `MEM-07`, `MEM-09`, `MEM-11`, `MEM-13` đến `MEM-17`, `AUTH-02`, `AUTH-07`, `ADM-01`, `ADM-05` |
+| Truy vết | `MEM-04`, `MEM-06`, `MEM-07`, `MEM-09`, `MEM-11`, `MEM-13` đến `MEM-18`, `AUTH-02`, `AUTH-07`, `ADM-01`, `ADM-05` |
 
 **Luồng chính**
 
@@ -571,6 +574,7 @@ flowchart TD
 - Ra trường: thành viên chuyển Cựu thành viên, vai trò quản lý và đặc quyền bị thu hồi, tài khoản vẫn đăng nhập được để xem phần của chính mình (`MEM-13`).
 - Rời CLB hoặc bị xóa tư cách: thành viên chuyển Ngừng tham gia. Ban Chủ nhiệm chọn người nhận lại vai trò, việc và đồ chung mà bạn ấy đang giữ.
 - Vắng nhiều buổi liền: hệ thống gợi ý hỏi thăm. Quản lý ban xem trong phạm vi ban; Ban Chủ nhiệm ghi đã nhắn, kết quả và ngày xem lại.
+- Giải thành viên tự thêm: `BOARD` xem link minh chứng rồi xác nhận, hoặc trả lại kèm lời nhắn; bạn ấy nhận thông báo ở chuông và sửa để gửi lại. Giải của chính mình thì cần người khác xác nhận; giải vừa được sửa thì phải tải lại trước khi quyết định.
 
 ## 8. Sự kiện
 

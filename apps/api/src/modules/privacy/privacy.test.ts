@@ -424,6 +424,8 @@ describe('yêu cầu dữ liệu cá nhân', () => {
     const merged = await db.contact.create({ data: { fullName: `Gộp ${tag}`, groups: ['GUEST'], phoneNumber: '0911', mergedIntoId: contactId, mergedAt: new Date(), mergeBackup: { before: { phoneNumber: '0900' } } } })
     mergedContactId = merged.id
     for (const purpose of ['EVENT_MEDIA', 'CONTACT_KEEP'] as const) await db.consentRecord.create({ data: { subjectType: 'USER', subjectId: userId, purpose, policyVersion: 'x' } })
+    await db.user.update({ where: { id: userId }, data: { avatarCutout: true, showcasePins: ['achievement:x'] } })
+    await db.achievement.create({ data: { userId, title: 'Giải cũ', organizer: 'x', year: 2024, status: 'APPROVED' } })
     const row = await processing('memberA', { type: 'DELETION', reason: 'Không muốn lưu nữa' })
     const url = `/admin/data-requests/${row.id}/anonymize`
     expect((await call('board', 'POST', url, { updatedAt: new Date(0).toISOString() })).statusCode).toBe(409)
@@ -433,6 +435,8 @@ describe('yêu cầu dữ liệu cá nhân', () => {
     expect(done.json().status).toBe('COMPLETED')
     expect(await db.user.findUniqueOrThrow({ where: { id: userId } })).toMatchObject({
       avatarUrl: null,
+      avatarCutout: false,
+      showcasePins: [],
       coverUrl: null,
       contactEmail: null,
       phoneNumber: null,
@@ -446,6 +450,7 @@ describe('yêu cầu dữ liệu cá nhân', () => {
       fullName: `Người memberA ${tag}`,
       studentId: `B5-memberA-${tag}`,
     })
+    expect(await db.achievement.count({ where: { userId } })).toBe(0)
     for (const purpose of purposes) {
       const key = { subjectType: 'USER' as const, subjectId: userId, purpose }
       expect(await hasActiveConsent(key)).toBe(false)

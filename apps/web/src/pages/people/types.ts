@@ -1,4 +1,6 @@
 // Hình dạng phản hồi của /public/members (apps/api/src/modules/faces/people.ts).
+import { schoolYearOf, yearLabel } from '../../lib/clubYear'
+import { vnParts } from '../../lib/format'
 import type { ProjectStage } from '../portal/members/types'
 
 /** Trường nào bạn ấy chưa đồng ý hiện thì API trả null. */
@@ -28,7 +30,46 @@ export type Person = Omit<Face, 'work'> & {
   projects: { title: string; slug: string; stage: ProjectStage; thumbnailUrl: string | null; part: string | null }[]
   doneItems: string[]
   peers: Omit<Face, 'quote' | 'work'>[]
+  // Các trường dưới có thể vắng: trang vẫn phải dựng được.
+  /** ảnh đại diện đã tách nền */
+  avatarCutout?: boolean
+  office?: { title: string; year: number } | null
+  joinedAt?: string | null
+  journey?: Journey
 }
+
+export type JourneyAward = { key: string; title: string; organizer: string; year: number; fromClub: boolean }
+export type JourneyProject = { key: string; slug: string; title: string; summary: string; stage: ProjectStage; stageNote: string | null; thumbnailUrl: string | null; part: string | null }
+export type JourneyEvent = { key: string; slug: string; title: string; eventType: string; coverImageUrl: string | null; label: string; note: string | null }
+export type JourneyYear = { year: number; title: string | null; organized: JourneyEvent[]; joined: { at: string; department: string | null } | null }
+/** `pins` là khóa của các mục đang ghim, theo đúng thứ tự. */
+export type Journey = { pins: string[]; awards: JourneyAward[]; projects: JourneyProject[]; years: JourneyYear[] }
+
+/** Mục đang ghim đứng trước theo thứ tự ghim, còn lại giữ nguyên thứ tự. */
+export function pinnedFirst<T extends { key: string }>(items: T[], pins: string[]) {
+  const rank = (item: T) => (pins.includes(item.key) ? pins.indexOf(item.key) : pins.length)
+  return [...items].sort((a, b) => rank(a) - rank(b))
+}
+
+const RANK = /^(?:giải (?:đặc biệt|nhất|nhì|ba|tư|khuyến khích)|khuyến khích|vô địch|á quân|quý quân|hạng (?:nhất|nhì|ba|\d+)|huy chương (?:vàng|bạc|đồng)|top \d+)(?![\p{L}\p{N}])(?:\s*\([^)]*\))?/iu
+
+/** Tách cụm hạng ở đầu tên giải: "Giải Ba Olympic Toán" → ["Giải Ba", "Olympic Toán"]; không nhận ra thì hạng để trống. */
+export function splitRank(title: string): [string, string] {
+  const text = title.trim().normalize('NFC')
+  const rank = RANK.exec(text)?.[0] ?? ''
+  return [rank, text.slice(rank.length).replace(/^[\s,:–-]+/, '')]
+}
+
+/** Chức danh đang giữ, không có thì chức danh đã qua kèm nhiệm kỳ, không nữa thì là thành viên. */
+export const roleTag = ({ title, office, isAlumnus }: Pick<Person, 'title' | 'office' | 'isAlumnus'>) =>
+  title ?? (office ? `${office.title} nhiệm kỳ ${yearLabel(office.year)}` : isAlumnus ? 'Cựu thành viên APC' : 'Thành viên APC')
+
+/** "tháng 10/2023", theo giờ Việt Nam. */
+export const monthLabel = (value: string) => `tháng ${vnParts(value).month}/${vnParts(value).year}`
+
+/** Mới có năm nay, chưa có giải hay buổi nào: trang gộp lại thành một mục "Đang góp sức". */
+export const isNewcomer = ({ awards, years }: Journey, now = new Date()) =>
+  awards.length === 0 && years.length === 1 && years[0]!.year === schoolYearOf(now) && years[0]!.organized.length === 0
 
 const NUMBERS = ['không', 'một', 'hai', 'ba', 'bốn', 'năm', 'sáu', 'bảy', 'tám', 'chín', 'mười']
 /** 4 → "bốn", từ 11 trở lên thì giữ số. */

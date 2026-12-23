@@ -14,6 +14,7 @@ import { createSession, SESSION_COOKIE } from './session.js'
  * dưới /portal hay /admin tự được thử: quên chặn là đỏ ở đây, cố ý mở thì thêm vào `OWN`.
  */
 const OWN = [
+  'DELETE /portal/me/achievements/:id',
   'GET /portal/certificates/:id',
   'GET /portal/data-requests',
   'GET /portal/data-requests/:id',
@@ -24,13 +25,17 @@ const OWN = [
   'GET /portal/me/card',
   'GET /portal/me/journey',
   'GET /portal/me/profile',
+  'GET /portal/me/showcase',
   'GET /portal/privacy/consents',
+  'PATCH /portal/me/achievements/:id',
   'PATCH /portal/me/profile',
   'POST /portal/certificates',
   'POST /portal/data-requests',
   'POST /portal/files',
+  'POST /portal/me/achievements',
   'POST /portal/me/alumni',
   'POST /portal/me/data-export',
+  'PUT /portal/me/showcase',
   'PUT /portal/privacy/consents',
 ]
 

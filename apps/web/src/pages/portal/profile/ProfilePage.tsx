@@ -97,6 +97,11 @@ function Profile({ profile }: { profile: ProfileData }) {
           <div className="grid min-w-0 gap-2 max-lg:order-3 max-lg:gap-5">
             <YearCount />
             <div className={`${ROW} !py-2`}>
+              <Icon name="workspace_premium" className="text-[24px] text-apc-blue" />
+              <p className="min-w-0 flex-1 font-bold">Thành tích của bạn</p>
+              <RowLink to="/portal/profile/achievements">Xem và sửa</RowLink>
+            </div>
+            <div className={`${ROW} !py-2`}>
               <Icon name="public" className="text-[24px] text-apc-blue" />
               <p className="min-w-0 flex-1 font-bold">
                 Trên web: <b className={profile.web.visible ? 'text-apc-blue' : 'text-muted'}>{profile.web.visible ? 'đang hiển thị' : 'chưa hiển thị'}</b>

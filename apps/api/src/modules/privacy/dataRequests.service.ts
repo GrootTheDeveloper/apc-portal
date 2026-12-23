@@ -478,7 +478,7 @@ export async function anonymizeDataRequest(request: FastifyRequest, id: string, 
   const userId = current.requesterId
 
   await db.$transaction(async (tx) => {
-    const result = 'Tụi mình đã xóa ảnh, thông tin liên lạc và phần tự giới thiệu của bạn, đồng thời gỡ bạn khỏi web và thu hồi mọi đồng ý.'
+    const result = 'Tụi mình đã xóa ảnh, thông tin liên lạc, phần tự giới thiệu và các giải bạn tự thêm, đồng thời gỡ bạn khỏi web và thu hồi mọi đồng ý.'
     await transition(tx, id, 'PROCESSING', input.updatedAt, executed(request, current, result))
     await expireExport(tx, current.exportFileId)
     await lockUser(tx, userId)
@@ -490,6 +490,8 @@ export async function anonymizeDataRequest(request: FastifyRequest, id: string, 
       where: { id: userId },
       data: {
         avatarUrl: null,
+        avatarCutout: false,
+        showcasePins: [],
         coverUrl: null,
         contactEmail: null,
         phoneNumber: null,
@@ -511,11 +513,13 @@ export async function anonymizeDataRequest(request: FastifyRequest, id: string, 
     })
     await tx.consentRecord.updateMany({ where: { subjectType: 'CONTACT', subjectId: { in: contactIds }, revokedAt: null }, data: { revokedAt: new Date() } })
     await tx.faceCard.updateMany({ where: { userId }, data: { label: null, link: null, photoFileId: null } })
+    const { count: achievements } = await tx.achievement.deleteMany({ where: { userId } })
     const revokedConsents = await revokeAllConsents(tx, userId)
     // Chỉ ghi tên trường, không ghi giá trị cũ (docs/02 §11).
     await auditSuccess(request, tx, AUDIT_ACTIONS.DATA_REQUEST_ANONYMIZE, id, {
       userId,
       fields: OPTIONAL_PROFILE_FIELDS.filter((field) => profile[field] !== null),
+      achievements,
       revokedConsents,
     })
     await auditSuccess(request, tx, AUDIT_ACTIONS.DATA_REQUEST_PROCESS, id, {

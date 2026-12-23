@@ -6,7 +6,7 @@ import type { Prisma } from '../src/db/generated/client.js'
 import type { AuthUser } from '../src/modules/auth/rbac.js'
 
 type Role = 'BOARD' | 'TECH_ADMIN' | 'DEPARTMENT_MANAGER' | null
-type Method = 'GET' | 'POST' | 'PATCH' | 'PUT'
+type Method = 'GET' | 'POST' | 'PATCH' | 'PUT' | 'DELETE'
 
 /** Người dùng giả có dòng thật trong database, gọi API qua header `x-test-user`. Gọi trước `app.ready()`. */
 export function testPeople(app: ReturnType<typeof buildApp>) {
@@ -33,6 +33,7 @@ export function testPeople(app: ReturnType<typeof buildApp>) {
       app.inject({ method, url, ...(payload && { payload }), headers: { origin: 'http://localhost:5173', ...(key ? { 'x-test-user': key } : {}) } }),
     async remove() {
       await db.auditLog.deleteMany({ where: { actorId: { in: ids } } })
+      await db.consentRecord.deleteMany({ where: { subjectId: { in: ids } } })
       await db.exportFile.deleteMany({ where: { createdById: { in: ids } } })
       await db.userRole.deleteMany({ where: { userId: { in: ids } } })
       await db.user.deleteMany({ where: { id: { in: ids } } })

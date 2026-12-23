@@ -2,7 +2,7 @@
 
 | Thuộc tính | Giá trị |
 | --- | --- |
-| Phiên bản | 1.6 |
+| Phiên bản | 1.7 |
 | Trạng thái | Đã duyệt (22/12/2026) |
 | Ngày cập nhật | 23/12/2026 |
 | Sản phẩm | APC Portal |
@@ -20,6 +20,7 @@
 | 1.4 | Thành viên được yêu cầu xóa dữ liệu (mục 8.7); xóa file xuất hết hạn là tác vụ tự động, không thuộc `DUAL`; làm rõ `RP-03` (nơi lưu ngày kết thúc nhiệm kỳ), `RP-09` (Ngừng tham gia), quyền `INCIDENT` và định danh dịch vụ (mục 12) |
 | 1.5 | Trưởng ban Truyền thông đăng web (ký hiệu `WEB`); cựu thành viên (mục 8.9); kế hoạch năm, đánh giá, bàn giao và đồ chung (mục 8.8); tuyển, sự kiện, giấy và cuộc thi; `RP-03`, `RP-09`, `RP-20`; các điểm còn chờ ở mục 16 |
 | 1.6 | Soạn và gửi thư cho từng nhóm (mục 8.7, `NTF-08`); ghi nhật ký gửi thư và thư mời vào Portal (mục 11) |
+| 1.7 | Thành tích trên trang cá nhân (mục 8.2, `MEM-18`); ghi nhật ký xác nhận và trả lại (mục 11) |
 
 > Vai trò và ngưỡng tài khoản đặc quyền đã được APC duyệt ngày 27/09/2026. Các dòng có ghi chú "Trưởng dự án duyệt 22/12/2026" là quyền mới hoặc quyền đổi trong bản 1.5. Giai đoạn local chưa tạo tài khoản thật hay cấp quyền production.
 
@@ -192,6 +193,8 @@ Mỗi cột vai trò thể hiện quyền mà chính vai trò đó đóng góp. 
 | Xem hồ sơ cá nhân | - | - | OWN | OWN | OWN | OWN |
 | Sửa trường hồ sơ cá nhân được phép | - | - | OWN | OWN | OWN | OWN |
 | Cấp hoặc thu hồi đồng ý công khai của chính mình | - | - | OWN | OWN | OWN | OWN |
+| Thêm, sửa, xóa giải của mình; ghim, ẩn mục trên trang cá nhân (`MEM-18`) | - | - | OWN | OWN | OWN | OWN |
+| Xem, xác nhận hoặc trả lại giải thành viên tự thêm, trừ giải của chính mình (`MEM-18`) | - | - | - | - | ALL | - |
 | Ghi lại câu trả lời đồng ý của cựu thành viên chưa từng có tài khoản (`MEM-12`) | - | - | - | - | ALL | - |
 | Xem danh bạ thành viên cơ bản | - | - | ✓ | ✓ | ✓ | - |
 | Bật hoặc tắt hiện số Zalo của mình trong danh bạ, mặc định tắt (Trưởng dự án duyệt 22/12/2026) | - | - | OWN | OWN | OWN | OWN |
@@ -372,7 +375,7 @@ Trưởng dự án duyệt 22/12/2026. Người có trạng thái Cựu thành v
 | Xem và sửa hồ sơ của mình ở các trường được phép | OWN |
 | Xem hành trình và giấy của mình | OWN |
 | Cấp hoặc thu hồi đồng ý công khai, tạo yêu cầu dữ liệu cá nhân | OWN |
-| Vào Bảng tin, danh bạ, tài liệu nội bộ, ban | - |
+| Vào Bảng tin, danh bạ, tài liệu nội bộ, ban; thêm giải, ghim và ẩn mục | - |
 | Xem nội dung công khai | ✓ |
 
 ## 9. Quy tắc cấp và thay đổi quyền
@@ -445,7 +448,7 @@ sequenceDiagram
 | Tài khoản | Tạo, khóa, mở khóa, đặt lại mật khẩu, xin và dùng link đặt lại mật khẩu, gửi thư mời vào Portal (`account.invite`), ngừng hoạt động, thu hồi phiên |
 | Phân quyền | Gán/thu hồi vai trò và thay đổi phạm vi ban chuyên môn |
 | Tuyển thành viên | Tạo, mở, đóng và mở lại đợt, nhập đơn từ tệp, hẹn phỏng vấn, thay đổi trạng thái hồ sơ, chốt và báo kết quả, sửa kết quả đã báo, chuyển thành thành viên, xuất dữ liệu |
-| Thành viên | Import/export, thay đổi ban, vai trò, trạng thái và dữ liệu quản lý |
+| Thành viên | Import/export, thay đổi ban, vai trò, trạng thái và dữ liệu quản lý; xác nhận hoặc trả lại giải tự thêm (`achievement.approve`, `achievement.return`) |
 | Sự kiện | Công bố, đổi giờ, hoãn, hủy, lấy lại, xuất danh sách, điểm danh, sửa điểm danh đã chốt, công bố kết quả thi và cấp giấy |
 | Nội dung | Công bố, gỡ, lưu trữ, lấy lại bài viết và dự án; đưa website lên và dùng lại bản trước |
 | Tài liệu | Tải lên, thay thế, phân quyền, lưu trữ và xóa vật lý |
@@ -544,7 +547,7 @@ Khi cần ghi thay đổi trước/sau, audit log chỉ lưu tên trường và 
 | Nhóm quyền | Yêu cầu và luồng liên quan |
 | --- | --- |
 | Tuyển thành viên | `REC-01` đến `REC-22`, `FLOW-03` đến `FLOW-08` |
-| Tài khoản và thành viên | `AUTH-01` đến `AUTH-12`, `MEM-01` đến `MEM-17`, `FLOW-09` đến `FLOW-13`, `FLOW-25`, `FLOW-27`, `FLOW-28` |
+| Tài khoản và thành viên | `AUTH-01` đến `AUTH-12`, `MEM-01` đến `MEM-18`, `FLOW-09` đến `FLOW-13`, `FLOW-25`, `FLOW-27`, `FLOW-28` |
 | Sự kiện | `EVT-01` đến `EVT-22`, `FLOW-14` đến `FLOW-16`, `FLOW-30` |
 | Nội dung và dự án | `CMS-01` đến `CMS-08`, `PRT-01` đến `PRT-05`, `FLOW-17` và `FLOW-18` |
 | Tài liệu | `DOC-01` đến `DOC-09`, `FLOW-19` |

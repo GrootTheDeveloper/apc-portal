@@ -440,6 +440,11 @@ model User {
   showZalo  Boolean   @default(false) // Cho hiện phoneNumber trong danh bạ, chỉ chính chủ bật
   joinedAt  DateTime? // Ngày vào CLB; khác createdAt là ngày tạo tài khoản. Trống là chưa biết
 
+  // Trang công khai: khóa mục dạng "achievement:<id>", "prize:<id lượt giữ chỗ>", "project:<id>", "event:<id>"
+  avatarCutout   Boolean  @default(false) // Ảnh đại diện đã tách nền; đổi hay gỡ ảnh thì về false
+  showcasePins   String[] @default([]) // Tối đa 3, đúng thứ tự ghim
+  showcaseHidden String[] @default([])
+
   mentorId   String? // Người kèm bạn mới
   mentor     User?   @relation("Mentor", fields: [mentorId], references: [id], onDelete: SetNull)
   mentees    User[]  @relation("Mentor")
@@ -524,6 +529,8 @@ model User {
   contact      Contact?        @relation("ContactAccount")
   keptContacts Contact[]       @relation("ContactKeeper")
   faceCard     FaceCard?
+  achievements         Achievement[] @relation("AchievementOwner")
+  reviewedAchievements Achievement[] @relation("AchievementReviewer")
   askedConsents ConsentRecord[] @relation("ConsentAsker")
 
   decidedApplications  MembershipApplication[] @relation("ApplicationDecider")
@@ -1961,6 +1968,39 @@ model FaceCard {
   @@index([order])
   @@index([photoFileId])
   @@map("face_cards")
+}
+
+enum AchievementStatus {
+  PENDING
+  APPROVED
+  RETURNED
+  ARCHIVED
+}
+
+/// Giải, thành tích ngoài CLB do bạn ấy tự thêm; Ban Chủ nhiệm xác nhận rồi mới ra trang công khai. Giải ở cuộc thi của CLB
+/// nằm ở EventRegistration.prizeId.
+model Achievement {
+  id        String            @id @default(cuid())
+  userId    String
+  user      User              @relation("AchievementOwner", fields: [userId], references: [id], onDelete: Cascade)
+  title     String
+  organizer String
+  year      Int // Năm dương lịch ghi trên giải
+  proofUrl  String? // Chỉ http/https; chỉ chính chủ và Ban Chủ nhiệm thấy
+  status    AchievementStatus @default(PENDING)
+
+  reviewNote   String? // Lời nhắn khi trả lại
+  reviewedById String?
+  reviewedBy   User?     @relation("AchievementReviewer", fields: [reviewedById], references: [id], onDelete: SetNull)
+  reviewedAt   DateTime?
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@index([status, createdAt])
+  @@index([userId])
+  @@index([reviewedById])
+  @@map("achievements")
 }
 
 // MODELS — NĂM HỌC, KẾ HOẠCH, BÀN GIAO

@@ -70,6 +70,8 @@ export const AUDIT_ACTIONS = {
   MEMBER_UPDATE_MANAGED: 'member.update_managed_data',
   MEMBER_NOTE_ADD: 'member.note_add', // Ghi chú của Ban Chủ nhiệm; không chép chữ vào nhật ký
   FOLLOW_UP_UPDATE: 'follow_up.update', // Đánh dấu hỏi thăm, đã nhắn, ghi kết quả
+  ACHIEVEMENT_APPROVE: 'achievement.approve', // Xác nhận hoặc trả lại giải thành viên tự thêm
+  ACHIEVEMENT_RETURN: 'achievement.return',
   // Người quanh CLB: cựu thành viên, khách quen, đối tác
   CONTACT_CREATE: 'contact.create',
   CONTACT_UPDATE: 'contact.update',

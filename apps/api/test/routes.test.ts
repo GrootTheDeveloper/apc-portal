@@ -109,6 +109,11 @@ const ACCESS: Record<Level, string> = {
     POST /auth/two-factor/setup
     POST /auth/two-factor/verify`,
   own: `
+    POST /portal/me/achievements
+    PATCH /portal/me/achievements/:id
+    DELETE /portal/me/achievements/:id
+    GET /portal/me/showcase
+    PUT /portal/me/showcase
     POST /auth/change-password
     GET /auth/sessions
     POST /auth/sessions/:id/revoke
@@ -329,6 +334,9 @@ const ACCESS: Record<Level, string> = {
     POST /admin/email/test
     GET /admin/system/status`,
   board: `
+    GET /admin/achievements
+    POST /admin/achievements/:id/approve
+    POST /admin/achievements/:id/return
     GET /admin/ledger
     GET /admin/ledger/options
     POST /admin/ledger
@@ -482,7 +490,7 @@ const tokens = { guest: '' } as Record<Person, string>
 const users = {} as Record<Exclude<Person, 'guest'> | 'owner', string>
 const ids = {} as Record<
   | 'event' | 'registration' | 'eventTask' | 'task' | 'document' | 'version' | 'post' | 'project' | 'feedPost' | 'comment'
-  | 'milestone' | 'invite' | 'delivery' | 'round' | 'application' | 'interview' | 'certificate' | 'dataRequest' | 'exportFile' | 'session' | 'handoverItem',
+  | 'milestone' | 'invite' | 'delivery' | 'round' | 'application' | 'interview' | 'certificate' | 'dataRequest' | 'exportFile' | 'session' | 'handoverItem' | 'achievement',
   string
 >
 const newDepartmentIds: string[] = []
@@ -625,10 +633,11 @@ async function seedOwned(departmentId: string) {
     data: { year: HANDOVER_YEAR, effectiveAt: new Date(now + 400 * day), status: 'SCHEDULED', items: { create: { kind: 'TASK', title: 'Tiền quỹ', toUserId: owner } } },
     select: { items: { select: { id: true } } },
   })
+  const achievement = await db.achievement.create({ data: { userId: owner, title: 'Giải thử cửa', organizer: 'x', year: 2025 } })
   Object.assign(ids, {
     event: event.id, registration: registration.id, eventTask: eventTask.id, task: task.id, document: document.id, version: document.versions[0]!.id, post: post.id,
     project: project.id, milestone: project.milestones[0]!.id, invite: invite.id, feedPost: feedPost.id, comment: feedPost.comments[0]!.id, delivery: delivery.id, round: round.id, application: application.id,
-    interview: interview.id, certificate: certificate.id, dataRequest: dataRequest.id, exportFile: exportFile.id, session: session.id, handoverItem: handover.items[0]!.id,
+    interview: interview.id, certificate: certificate.id, dataRequest: dataRequest.id, exportFile: exportFile.id, session: session.id, handoverItem: handover.items[0]!.id, achievement: achievement.id,
   } satisfies typeof ids)
 }
 
@@ -708,6 +717,7 @@ const SCOPED: [route: RegExp, params: () => Record<string, string>][] = [
   [/ \/admin\/recruitment\/:id\/(applications|interviews|invites)\/:/, () => ({ id: ids.round, applicationId: ids.application, interviewId: ids.interview, inviteId: ids.invite })],
   [/ \/admin\/years\/:startYear\/reviews\/:term\/:userId/, () => ({ userId: users.owner })],
   [/ \/auth\/sessions\/:id/, () => ({ id: ids.session })],
+  [/ \/portal\/me\/achievements\/:id/, () => ({ id: ids.achievement })],
   [/ \/portal\/projects\/:id/, () => ({ id: ids.project })],
   [/ \/portal\/events\/:id/, () => ({ id: ids.event })],
   [/ \/portal\/handover\/:itemId/, () => ({ itemId: ids.handoverItem })],
@@ -724,6 +734,7 @@ const stamp = new Date().toISOString()
 const soon = new Date(Date.now() + 2 * 24 * 3600 * 1000).toISOString()
 /** Thân gửi kèm để lệnh đi tới bước kiểm phạm vi; route không kê ở đây nhận thân rỗng. */
 const BODY: Record<string, object> = {
+  'PATCH /portal/me/achievements/:id': { title: 'Sửa giải người khác', organizer: 'x', year: 2025 },
   'POST /portal/department/tasks/:id/done': { done: true },
   'POST /portal/events/:id/appeal': { note: 'Mình có tới' },
   'POST /portal/events/:id/busy': { reason: 'EXAM' },
