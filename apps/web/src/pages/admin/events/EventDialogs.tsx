@@ -127,6 +127,8 @@ export function EditDialog({ event: opened, onClose, onDone }: { event: AdminEve
 
   const save = async (values: EventFormValues) => onDone(await api<AdminEvent>(`/admin/events/${event.id}`, { method: 'PATCH', body: { ...toEventPayload(values, { lockAudience: !isBoard }), updatedAt: event.updatedAt } }))
   const { asking, ask, dialog } = useFormConfirm(save)
+  // Chỉ buổi đang công bố mà đổi lịch mới có thư báo.
+  const quiet = asking && !(event.status === 'PUBLISHED' && changesSchedule(asking))
   const reload = async () => setEvent(await api<AdminEvent>(`/admin/events/${event.id}`))
 
   return (
@@ -149,13 +151,13 @@ export function EditDialog({ event: opened, onClose, onDone }: { event: AdminEve
       />
       <ConfirmDialog
         {...dialog}
-        title={asking && !changesSchedule(asking) ? 'Lưu thay đổi này?' : `Báo thay đổi này cho ${event.registeredCount} bạn?`}
+        title={quiet ? 'Lưu thay đổi này?' : `Báo thay đổi này cho ${event.registeredCount} bạn?`}
         description={
           event.audience === 'PUBLIC' && asking && asking.audience !== 'PUBLIC' ? (
             <p>
               Buổi này sẽ rời khỏi trang sự kiện công khai. <b>{event.registeredCount} bạn đã giữ chỗ</b> sẽ nhận email báo hủy.
             </p>
-          ) : asking && !changesSchedule(asking) ? (
+          ) : quiet ? (
             <p>
               <b>{event.registeredCount} bạn đã giữ chỗ</b> vẫn còn chỗ như cũ, và tụi mình không gửi thư báo.
             </p>

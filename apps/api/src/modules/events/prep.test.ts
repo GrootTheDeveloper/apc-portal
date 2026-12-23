@@ -267,6 +267,11 @@ describe('việc của buổi', () => {
     const dueAt = async (id: string) => (await db.departmentTask.findUniqueOrThrow({ where: { id } })).dueAt!.getTime()
     expect(await dueAt(open.id)).toBe(open.dueAt!.getTime() + 14 * DAY)
     expect(await dueAt(done.id)).toBe(done.dueAt!.getTime())
+
+    // Dời nhầm rồi sửa về ngày cũ: hạn cũng về như cũ.
+    const { updatedAt: again } = await db.event.findUniqueOrThrow({ where: { id: event.id } })
+    expect((await call('manager', 'PATCH', event.id, { startAt: event.startAt.toISOString(), endAt: event.endAt.toISOString(), updatedAt: again.toISOString() })).statusCode).toBe(200)
+    expect(await dueAt(open.id)).toBe(open.dueAt!.getTime())
   })
 
   it('việc tự đánh dấu theo dữ liệu của buổi, không đánh dấu tay được', async () => {
