@@ -299,7 +299,8 @@ html:has(:focus-visible) { scroll-padding: 92px 0 16px; }
 .rv-on [data-rv='right'] { translate: 40px 0; }
 .rv-on .in [data-rv] { opacity: 1; translate: none; }
 
-/* phông biểu tượng chưa về thì để trống, không hiện tên biểu tượng thành chữ (src/lib/iconFont.ts) */
+/* phông biểu tượng chưa về thì để trống đúng một ô, không hiện tên biểu tượng thành chữ, không đẩy vỡ hàng (src/lib/iconFont.ts) */
+:where(.material-symbols-outlined) { display: inline-block; height: 1em; white-space: nowrap; }
 html:not(.icons-ready) .material-symbols-outlined { color: transparent; }
 
 /* xuất hiện ngay khi tải trang (hero) */
@@ -401,6 +402,8 @@ html:not(.icons-ready) .material-symbols-outlined { color: transparent; }
 .portal-area { --tabbar: calc(59px + env(safe-area-inset-bottom)); }
 @media (max-width: 1023px) {
   .area-shell { --tabbar: calc(59px + env(safe-area-inset-bottom)); padding-bottom: var(--tabbar); }
+  /* hộp thoại phủ kín thanh dưới nên nút dính đáy của hộp nằm sát mép màn */
+  .area-shell dialog { --tabbar: 0px; }
   html:has(.area-bottom) { scroll-padding-bottom: 72px; }
   /* đang chọn dòng, soạn bài hay điền form dài: nhường cả màn */
   .area-shell:has(.select-bar, .publish-bar, .save-note, form .admin-actions:not(dialog *)) { --tabbar: 0px; }

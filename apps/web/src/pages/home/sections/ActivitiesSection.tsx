@@ -35,6 +35,10 @@ export function ActivitiesSection() {
   // Ảnh lớn chỉ tải khi bạn sắp mở chặng đó (rê chuột, chạm hoặc Tab tới).
   const [seen, setSeen] = useState([0])
   const see = (index: number) => setSeen((now) => (now.includes(index) ? now : [...now, index]))
+  // Ảnh đang hiện chỉ đổi khi ảnh mới đã tải xong, để ô ảnh không trống lúc chờ.
+  const [loaded, setLoaded] = useState([0])
+  const [photo, setPhoto] = useState(0)
+  if (photo !== active && loaded.includes(active)) setPhoto(active)
   const current = STAGES[active]
 
   return (
@@ -44,10 +48,11 @@ export function ActivitiesSection() {
         {STAGES.map((item, index) => seen.includes(index) && (
           <img
             key={item.stage}
-            alt={index === active ? item.alt : ''}
-            className={`stage-photo absolute inset-0 h-full w-full object-cover object-[50%_5%] ${index === active ? 'is-on' : ''}`}
+            alt={index === photo ? item.alt : ''}
+            className={`stage-photo absolute inset-0 h-full w-full object-cover object-[50%_5%] ${index === photo ? 'is-on' : ''}`}
             height={1402}
             loading="lazy"
+            onLoad={() => setLoaded((now) => [...now, index])}
             {...uploadedImage(item.img, '(min-width: 1024px) 50vw, 100vw')}
             width={1122}
           />
