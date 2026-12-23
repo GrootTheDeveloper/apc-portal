@@ -4,7 +4,6 @@ import { AsyncState } from '../../../components/AsyncState'
 import { Icon } from '../../../components/Icon'
 import { Seo } from '../../../components/Seo'
 import { useApi } from '../../../hooks/useApi'
-import { projectImage } from '../../../lib/project'
 import { NotFound } from '../../NotFound'
 import type { ProjectDetail } from '../types'
 import { ProjectArticle } from './ProjectArticle'
@@ -27,7 +26,6 @@ export function ProjectDetailPage() {
               title={item.title}
               description={item.summary}
               path={`/projects/${slug}`}
-              imageUrl={projectImage(item.thumbnailUrl)}
             />
             <ProjectArticle
               key={slug}

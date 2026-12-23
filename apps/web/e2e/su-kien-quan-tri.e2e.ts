@@ -61,7 +61,9 @@ test('tạo và công bố, đổi giờ rồi báo khách, hoãn, đặt ngày 
   // Khách giữ chỗ trên web.
   const guest = await page.request.post(`/api/public/events/${slug}/registrations`, { headers: { origin }, data: { fullName: 'Trần Thanh Tùng', email: `tung.${tag}@example.com`, studentId: `T${tag}`, consent: true } })
   expect(guest.status()).toBe(201)
+  const { registrationCode } = (await guest.json()) as { registrationCode: string }
 
+  await board.getByLabel('Tìm tên buổi').fill(title)
   await board.getByRole('link', { name: title, exact: true }).click()
   await expect(board.getByRole('heading', { name: title })).toBeVisible()
   await board.getByRole('button', { name: 'Đổi ngày giờ' }).click()
@@ -88,6 +90,13 @@ test('tạo và công bố, đổi giờ rồi báo khách, hoãn, đặt ngày 
   await dialog(`Hoãn ${title}?`).getByRole('button', { name: 'Hoãn buổi' }).click()
   await dialog('Buổi đang tạm hoãn').getByRole('button', { name: 'Để sau báo tiếp' }).click()
   await expect(board.getByText('Buổi này đang hoãn vì phòng 502 trùng lịch thi.', { exact: false })).toBeVisible()
+  // Vé của khách: đang hoãn thì không còn ngày giờ cũ, kể cả giờ vừa đổi trước đó.
+  await page.goto('/lookup')
+  await page.getByLabel('Mã', { exact: true }).fill(registrationCode)
+  await page.getByLabel('Email').fill(`tung.${tag}@example.com`)
+  await page.getByRole('main').getByRole('button', { name: 'Xem', exact: true }).click()
+  await expect(page.getByText('Chưa có ngày mới')).toBeVisible()
+  await expect(page.getByText(/có mặt từ|Giờ cũ/)).toHaveCount(0)
   await board.getByRole('button', { name: 'Đặt ngày mới' }).click()
   await reschedule.getByLabel('Ngày mới').fill(day(27))
   await reschedule.getByRole('button', { name: 'Lưu giờ mới' }).click()

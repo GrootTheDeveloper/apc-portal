@@ -106,6 +106,19 @@ if [ -d "$root/apps/api/src/modules/seo" ]; then
   grep -q "$id" "$work/log" && ok "log API dùng đúng x-request-id của Nginx" || fail "log API khác mã của Nginx"
 fi
 
+echo "== Thẻ xem trước link"
+event=$(req 'https://portal.test/events/event-upcoming?x=1')
+has "$event" 'og:title" content="Workshop sắp diễn ra' "trang sự kiện có sẵn tên buổi trong HTML"
+has "$event" 'og:url" content="https://portal.test/events/event-upcoming"' "thẻ mang đúng địa chỉ trang"
+has "$event" '<div id="root">' "phần còn lại của trang còn nguyên"
+has "$(req https://portal.test/portal/profile)" 'og:site_name' "trang khác có thẻ chung"
+docker logs "$project-api-1" 2>&1 | grep -q 'page-head?path=/portal' && fail "đường dẫn riêng lọt vào log API" || ok "chỉ đường dẫn công khai tới API"
+docker pause "$project-api-1" > /dev/null
+paused=$(req -i https://portal.test/events/event-upcoming)
+docker unpause "$project-api-1" > /dev/null
+has "$paused" '^HTTP/2 200' "API đứng thì trang vẫn mở"
+grep -qE 'og:|error occurred' <<< "$paused" && fail "API đứng mà HTML lẫn chữ lạ" || ok "API đứng thì chỉ thiếu thẻ"
+
 echo "== IP thật và giới hạn theo IP"
 # Hai máy khách là hai container có IP khác nhau trong mạng bridge, gọi Nginx qua gateway.
 gateway=$(docker network inspect bridge -f '{{(index .IPAM.Config 0).Gateway}}')

@@ -45,7 +45,7 @@ export function AdminDocumentUploadPage() {
   function pick(next: Uploaded | null) {
     setFile(next)
     errors.edited('storedFileId')
-    if (next && !title) setTitle(titleFromFileName(next.name))
+    if (next) setTitle((current) => current || titleFromFileName(next.name))
   }
 
   async function submit(event: FormEvent) {

@@ -2,9 +2,9 @@
 
 | Thuộc tính | Giá trị |
 | --- | --- |
-| Phiên bản | 1.5 |
+| Phiên bản | 1.6 |
 | Trạng thái | Đã duyệt (22/12/2026) |
-| Ngày cập nhật | 22/12/2026 |
+| Ngày cập nhật | 23/12/2026 |
 | Sản phẩm | APC Portal |
 | Đơn vị sở hữu | Câu lạc bộ Lập trình ứng dụng (APC) |
 | Tài liệu đầu vào | [PRD](./01-prd.md), [Roles and Permissions](./02-roles-permissions.md), [User Flows](./03-user-flows.md) |
@@ -19,8 +19,9 @@
 | 1.3 | APC duyệt; cập nhật trạng thái route đã khởi tạo |
 | 1.4 | Ghi nhận các trang thuộc giai đoạn sau lần phát hành đầu theo PRD mục 13.1 (`PAGE-MGT-DATA-03`, `PAGE-OPS-01` đến `PAGE-OPS-09`); `PAGE-MGT-ORG-01` gồm ngày kết thúc nhiệm kỳ |
 | 1.5 | Theo PRD 1.5: gộp hai trang tra cứu thành `/lookup`, tuyển thành viên thành một trang ba tab, bỏ các route đợt tuyển cũ; thêm route Gương mặt, điểm danh bằng mã, giấy, cuộc thi, năm học, website và bàn giao; truy vết `FLOW-30` đến `FLOW-32` |
+| 1.6 | Cập nhật hiện trạng theo mã: menu quản trị, địa chỉ `/contests`, địa chỉ mở tài khoản từ khu Thành viên |
 
-> Tại 27/09/2026: route `/` có giao diện hoàn chỉnh; `/about`, `/news`, `/events`, `/projects`, `/recruitment`, `/login`, `/admin` đã có khung trang tạm. Các route còn lại triển khai theo [docs/plan](./plan/README.md).
+> Tại 23/12/2026: route công khai khai trong `apps/web/src/routes.tsx`, route thành viên và quản trị sinh từ `apps/web/src/lib/menu.ts`. Các trang thuộc giai đoạn sau ở mục 8.10 và mục 9 chưa có route.
 
 ## 1. Mục đích
 
@@ -218,7 +219,7 @@ Logo APC dẫn về trang chủ. Các mục theo thứ tự (khớp `apps/web/sr
 | `PAGE-PUB-23` | Điểm danh bằng mã | `/check-in` | Mã QR trên màn chiếu (`/check-in#<mã>`), địa chỉ ngắn `/vao` để gõ tay 6 số | `FLOW-16`, `EVT-16` |
 | `PAGE-PUB-24` | Khảo sát sau sự kiện | `/survey` | Mã QR trên màn chiếu cuối buổi | `FLOW-16`, `EVT-18` |
 | `PAGE-PUB-25` | Kiểm giấy xác nhận (noindex) | `/certificates/[code]` | Mã QR trên giấy | `FLOW-16`, `MEM-17`, `EVT-19` |
-| `PAGE-PUB-26` | Trang cuộc thi và kết quả | `/contests/[slug]` | Danh sách sự kiện, chi tiết sự kiện | `FLOW-30`, `EVT-21`, `BR-20` |
+| `PAGE-PUB-26` | Trang cuộc thi và kết quả | `/contests`, `/contests/[slug]` | Danh sách sự kiện, chi tiết sự kiện | `FLOW-30`, `EVT-21`, `BR-20` |
 | `PAGE-PUB-27` | Các năm của APC | `/about/years` | Trang giới thiệu | `PUB-09`, `YEAR-05` |
 
 Địa chỉ chuyển hướng:
@@ -459,7 +460,7 @@ flowchart TB
 `PAGE-MGT-01` không dùng một dashboard giống nhau cho mọi vai trò:
 
 - `DEPARTMENT_MANAGER` thấy việc của ban mình: điểm danh hôm nay, đơn mới, lịch phỏng vấn của mình, bài chờ đọc, tờ trình và bản nháp sự kiện, đánh giá học kỳ, bạn chưa đăng nhập; kèm lịch sắp tới và thành viên trong ban.
-- `BOARD` thấy sự kiện hôm nay và việc toàn câu lạc bộ xếp theo hạn: điểm danh chưa chốt, đơn mới, yêu cầu về dữ liệu cá nhân, tờ trình, bài và sự kiện chờ duyệt, bạn cần hỏi thăm, vai trò sắp hết hạn, thư lỗi và đồ chung sắp hết hạn. Buổi nội bộ của một ban là việc của ban đó.
+- `BOARD` thấy sự kiện hôm nay và việc toàn câu lạc bộ xếp theo hạn: điểm danh chưa chốt, đơn mới, yêu cầu về dữ liệu cá nhân, lời báo bị ghi vắng nhầm, tờ trình, bài và sự kiện chờ duyệt, bạn cần hỏi thăm, vai trò sắp hết hạn, tài khoản đang bị khóa, thư lỗi và đồ chung sắp hết hạn. Buổi nội bộ của một ban là việc của ban đó.
 - `TECH_ADMIN` thấy quyết định phân quyền, khôi phục 2 lớp đang chờ và tài khoản bị khóa; không thấy số liệu nghiệp vụ. Tình trạng máy chủ nằm ở trang Hệ thống.
 
 Mọi loại việc lấy từ một API `GET /admin/today`; hết việc thì dòng tự mất.
@@ -483,8 +484,8 @@ Các hành động tạo, sửa, mở, đóng, mở lại và lưu trữ đợt 
 | `PAGE-MGT-MEM-02` | Chi tiết quản lý thành viên; cho tạm nghỉ, ra trường, rời CLB | `/admin/members/[id]` | `SCOPE` | `ALL` | `-` | `FLOW-13`, `MEM-04`, `MEM-11`, `MEM-14` |
 | `PAGE-MGT-MEM-03` | Thêm thành viên: một bạn hoặc nhiều bạn từ tệp CSV, bảng dán | `/admin/members/new` | `-` | `ALL` | `-` | `FLOW-25`, `AUTH-02`, `MEM-08`, `BR-18`, `RP-16` |
 | `PAGE-MGT-MEM-04` | Danh sách tài khoản | `/admin/accounts` | `-` | `ALL` | Trạng thái kỹ thuật | `FLOW-11`, `AUTH-02`, `AUTH-06` đến `AUTH-08` |
-| `PAGE-MGT-MEM-05` | Chi tiết tài khoản | `/admin/accounts/[id]` | `-` | `ALL` | `INCIDENT` và metadata kỹ thuật | `FLOW-11`, `AUTH-06`, `AUTH-08`, `ADM-02` |
-| `PAGE-MGT-MEM-06` | Vai trò và phạm vi của tài khoản | `/admin/accounts/[id]/roles` | `-` | `ALL` | Phần `DUAL` của `TECH_ADMIN` | `FLOW-20`, `ADM-01`, `ADM-08`, `RP-01` đến `RP-19` |
+| `PAGE-MGT-MEM-05` | Chi tiết tài khoản | `/admin/accounts/[id]`, `/admin/members/account/[id]`, `/admin/members/[id]/account` | `-` | `ALL` | `INCIDENT` và metadata kỹ thuật | `FLOW-11`, `AUTH-06`, `AUTH-08`, `ADM-02` |
+| `PAGE-MGT-MEM-06` | Vai trò và phạm vi của tài khoản | `/admin/accounts/[id]/roles`, `/admin/members/account/[id]/roles`, `/admin/members/[id]/account/roles` | `-` | `ALL` | Phần `DUAL` của `TECH_ADMIN` | `FLOW-20`, `ADM-01`, `ADM-08`, `RP-01` đến `RP-19` |
 | `PAGE-MGT-MEM-07` | Phân quyền: người giữ vai trò và việc chờ người thứ hai duyệt | `/admin/access-control` | `-` | Quyết định và theo dõi | Thực hiện phần kỹ thuật | `FLOW-20`, `FLOW-27`, `AUTH-11`, `AUTH-12`, `ADM-08`, `RP-03` |
 | `PAGE-MGT-MEM-08` | Thêm cựu thành viên, khách quen, diễn giả hoặc đối tác | `/admin/members/contacts/new` | `-` | `ALL` | `-` | `FLOW-13`, `MEM-16` |
 | `PAGE-MGT-MEM-09` | Chi tiết khách quen, diễn giả, đối tác hoặc cựu thành viên; gộp hai hồ sơ của một người | `/admin/members/contacts/[id]`, `/admin/members/contacts/[id]/merge`, `/admin/members/[id]/merge` | `-` | `ALL` | `-` | `FLOW-13`, `MEM-16` |
@@ -555,7 +556,7 @@ Xóa vật lý không có nút một bước. Quyết định của `BOARD` và 
 | `PAGE-MGT-ORG-05` | Nội dung nổi bật trang chủ | `/admin/organization/featured-content` | `BOARD`, Trưởng ban Truyền thông | `FLOW-24`, `ORG-04`, `ORG-05` |
 | `PAGE-MGT-WEB-01` | Website: trạng thái các trang, đưa lên web, bản trước | `/admin/website` | `BOARD`, Trưởng ban Truyền thông | `FLOW-24`, `ORG-07` |
 | `PAGE-MGT-WEB-02` | Sửa một trang của website | `/admin/website/edit/home`, `/admin/website/edit/about`, `/admin/website/edit/join` | `BOARD`, Trưởng ban Truyền thông | `FLOW-24`, `ORG-07` |
-| `PAGE-MGT-WEB-03` | Thiết lập website | `/admin/website/settings` | `BOARD`, Trưởng ban Truyền thông | `FLOW-24`, `ORG-07` |
+| `PAGE-MGT-WEB-03` | Thiết lập website | `/admin/website/settings` | `BOARD`; Trưởng ban Truyền thông chỉ sửa phần chia sẻ link và tìm trên Google | `FLOW-24`, `ORG-07` |
 | `PAGE-MGT-WEB-04` | Gương mặt trên web: thành viên và cựu thành viên | `/admin/website/faces`, `?tab=alumni` | `BOARD` | `FLOW-24`, `PUB-09`, `MEM-12` |
 
 Sau khi tạo Ban chuyên môn thành công ở `PAGE-MGT-ORG-03`, hệ thống chuyển đến `PAGE-MGT-ORG-04` với định danh do server cấp. Xem trước thông tin công khai mở trong chế độ preview của `PAGE-PUB-01` hoặc `PAGE-PUB-02`, không tạo bản sao trang riêng.
@@ -706,7 +707,7 @@ Liên kết ngoài chỉ xuất hiện khi người dùng có quyền và phải
 
 ## 10. Menu quản trị theo vai trò
 
-Bảng này khớp `ADMIN_MENU` trong `apps/web/src/lib/menu.ts`. Mục ghi *(sắp có)* đã khai trong menu nhưng chỉ hiện khi trang làm xong.
+Bảng này khớp `ADMIN_MENU` trong `apps/web/src/lib/menu.ts`.
 
 | Nhóm | Trang trong nhóm | `DEPARTMENT_MANAGER` | `BOARD` | `TECH_ADMIN` |
 | --- | --- | --- | --- | --- |
@@ -718,14 +719,15 @@ Bảng này khớp `ADMIN_MENU` trong `apps/web/src/lib/menu.ts`. Mục ghi *(s�
 | Thành viên | Ban, Dữ liệu cá nhân | - | Có | - |
 | Sự kiện | Sự kiện | `SCOPE` | `ALL` | - |
 | Website | Bài viết, Dự án | `SCOPE` | `ALL` | - |
-| Website | Website, Gương mặt *(sắp có)*, Thiết lập | - | `ALL` | - |
+| Website | Website, Thiết lập | Chỉ Trưởng ban Truyền thông; ở Thiết lập chỉ phần chia sẻ link | `ALL` | - |
+| Website | Gương mặt | - | `ALL` | - |
 | Email | Mẫu lời nhắn | - | Có | - |
 | Email | Đã gửi | Không có mục; vẫn mở được thư của ban qua link | `ALL` | Lỗi giao nhận `INCIDENT` |
 | Tài liệu | Tài liệu | `SCOPE` | `ALL` | - |
 | Tài khoản | Tài khoản, Phân quyền | - | Quản lý và quyết định nghiệp vụ | Trạng thái kỹ thuật, phần `DUAL` |
-| Tài khoản | Đồ dùng chung *(sắp có)* | - | Có | - |
+| Tài khoản | Đồ dùng chung | - | Có | - |
 | Tài khoản | Nhật ký | - | Log nghiệp vụ | Log bảo mật và vận hành |
-| Tài khoản | Hệ thống *(sắp có)* | - | `RO` | `ALL` kỹ thuật |
+| Tài khoản | Hệ thống | - | `RO` | `ALL` kỹ thuật |
 
 Một menu chỉ xuất hiện khi người dùng có ít nhất một route con hợp lệ. Nếu quyền hoặc phạm vi hết hiệu lực trong lúc đang sử dụng, menu được cập nhật sau lần kiểm tra quyền tiếp theo và request hiện tại vẫn bị backend từ chối.
 

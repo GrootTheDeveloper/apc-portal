@@ -23,6 +23,15 @@ function claimReload(): boolean {
 }
 
 /**
+ * Safari giữ lại tệp mã tải trước bị hỏng và dùng tiếp cả sau khi tải lại trang, nên phải xin lại các tệp đó trước.
+ */
+async function reloadPage() {
+  const files = [...document.querySelectorAll<HTMLLinkElement>('link[rel="modulepreload"]')]
+  await Promise.allSettled(files.map(({ href }) => fetch(href, { cache: 'reload', signal: AbortSignal.timeout(10_000) })))
+  window.location.reload()
+}
+
+/**
  * Không tải được mã của trang: hỏi thử máy chủ trước. Tới được nghĩa là vừa có bản mới, tệp cũ không còn, nên tự tải lại trang
  * một lần. Không tới được là mất mạng: tải lại lúc đó chỉ ra trang lỗi của trình duyệt.
  */
@@ -35,7 +44,7 @@ function useCodeRecovery(failed: boolean) {
     fetch('/', { method: 'HEAD', cache: 'no-store', signal: AbortSignal.timeout(10_000) }).then(
       ({ ok }) => {
         if (cancelled) return
-        if (ok && claimReload()) window.location.reload()
+        if (ok && claimReload()) void reloadPage()
         else setState('broken')
       },
       () => !cancelled && setState('offline'),
@@ -48,7 +57,12 @@ function useCodeRecovery(failed: boolean) {
   useEffect(() => {
     if (state !== 'offline') return
     window.addEventListener('online', retry)
-    return () => window.removeEventListener('online', retry)
+    // Điện thoại có sóng wifi mà chưa vào được mạng thì không báo `online`, nên cứ năm giây hỏi lại.
+    const timer = setInterval(retry, 5000)
+    return () => {
+      window.removeEventListener('online', retry)
+      clearInterval(timer)
+    }
   }, [state])
   return { state, retry }
 }
@@ -92,7 +106,7 @@ export function RouteErrorBoundary() {
             text="Lỗi này do tụi mình. Bạn tải lại trang giúp tụi mình nhé. Nếu vẫn chưa được, bạn nhắn fanpage kèm đường dẫn đang mở."
             action={
               <div className="flex flex-wrap justify-center gap-3">
-                <Button onClick={() => window.location.reload()}>Tải lại trang</Button>
+                <Button onClick={() => void reloadPage()}>Tải lại trang</Button>
                 <AskFanpage />
                 <Link to="/" className={buttonClass('text')}>
                   Về trang chủ

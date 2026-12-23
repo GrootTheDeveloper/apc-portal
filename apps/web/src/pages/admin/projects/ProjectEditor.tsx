@@ -37,6 +37,8 @@ export function ProjectEditor({ project: initial }: { project?: AdminProjectDeta
   const [busy, setBusy] = useState(false)
   /** bản mới nhất từ API: các lần lưu nối nhau không chờ React vẽ lại */
   const current = useRef(initial)
+  /** cùng khóa cho mọi lần thử tạo dự án: rớt mạng rồi thử lại thì nhận đúng dự án đã tạo, không thành hai */
+  const [createKey] = useState(() => crypto.randomUUID())
   const update = (patch: Partial<ProjectValues>) => setValues((previous) => ({ ...previous, ...patch }))
   const updateFeature = (id: string, patch: Partial<FeatureRow>) => setFeatures((rows) => rows.map((row) => (row.id === id ? { ...row, ...patch } : row)))
 
@@ -54,11 +56,14 @@ export function ProjectEditor({ project: initial }: { project?: AdminProjectDeta
     value,
     async (next) => {
       const { current: known } = current
-      if (known) return keep(await api<AdminProjectDetail>(`${PROJECTS}/${known.id}`, { method: 'PATCH', body: { ...next, updatedAt: known.updatedAt } }))
-      const created = await api<AdminProjectDetail>(PROJECTS, { body: next })
+      const patch = async (on: AdminProjectDetail) => keep(await api<AdminProjectDetail>(`${PROJECTS}/${on.id}`, { method: 'PATCH', body: { ...next, updatedAt: on.updatedAt } }))
+      if (known) return patch(known)
+      const created = await api<AdminProjectDetail>(PROJECTS, { body: next, headers: { 'Idempotency-Key': createKey } })
       keep(created)
       // Đổi địa chỉ mà không qua router: chuyển route sẽ dựng lại trang, mất chữ đang gõ.
       window.history.replaceState(window.history.state, '', `${PROJECTS}/${created.id}`)
+      // Dự án đã tạo từ lần thử trước thì chưa có chữ gõ thêm sau đó.
+      if (projectChanges(next, projectValues(created)).length > 0) await patch(created)
     },
     values.title.trim() !== '' && !unnamed,
   )

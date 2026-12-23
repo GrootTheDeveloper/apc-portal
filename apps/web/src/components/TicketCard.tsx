@@ -17,6 +17,8 @@ export type TicketEvent = {
   previousStartAt?: string | null
   /** có mặt từ; trống thì tính trước giờ bắt đầu 15 phút */
   arriveAt?: string | null
+  /** đang hoãn: ngày giờ cũ không còn đúng */
+  postponedAt?: string | null
   location: string | null
 }
 
@@ -59,13 +61,13 @@ export function TicketCard({ event, code, codeLabel = 'Mã giữ chỗ' }: { eve
     <article className="overflow-hidden rounded-[22px] bg-ink text-paper">
       <img {...uploadedImage(eventPhoto(event.eventType, event.coverImageUrl), '460px')} alt="" width={460} height={180} className="h-[180px] w-full object-cover" />
       <div className="flex items-center gap-4 px-5 pb-4 pt-[18px]">
-        <DateBlock value={event.startAt} />
+        {!event.postponedAt && <DateBlock value={event.startAt} />}
         <div className="min-w-0">
           <h2 className="text-balance font-display text-[23px] font-bold leading-[1.12] [overflow-wrap:anywhere]">{event.title}</h2>
           <p className="mt-1 text-apc-blue-pale">
-            <TicketTime startAt={event.startAt} previousStartAt={event.previousStartAt} />
+            {event.postponedAt ? 'Chưa có ngày mới' : <TicketTime startAt={event.startAt} previousStartAt={event.previousStartAt} />}
             <br />
-            {event.location ? `${event.location}, có mặt từ ${formatTime(arriveAt)}` : 'Online'}
+            {!event.location ? 'Online' : event.postponedAt ? event.location : `${event.location}, có mặt từ ${formatTime(arriveAt)}`}
           </p>
         </div>
       </div>

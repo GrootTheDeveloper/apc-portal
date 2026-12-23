@@ -20,7 +20,7 @@ Mã sự cố	Phát hiện lúc	Nguồn phát hiện	Mức độ	Dịch vụ	Ả
 | Phát hiện lúc, Đóng lúc | `YYYY-MM-DD HH:mm`, giờ Việt Nam |
 | Nguồn phát hiện | UptimeRobot, Netdata, email sao lưu, GitHub Actions, người dùng báo |
 | Mức độ | `SEV1`, `SEV2`, `SEV3` (mục 2) |
-| Dịch vụ | web, api, postgres, clamav, nginx, email, sao lưu, VPS |
+| Dịch vụ | web, api, media, postgres, clamav, nginx, email, sao lưu, VPS |
 | Người xử lý | Vai trò và id tài khoản |
 | Timeline | Mỗi mốc một dòng `HH:mm — việc đã làm`; kèm mã tham chiếu (`x-request-id`) nếu có |
 | Dữ liệu ảnh hưởng | "Không", hoặc loại dữ liệu và khoảng thời gian bị mất/lộ |

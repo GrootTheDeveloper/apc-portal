@@ -482,9 +482,9 @@ button, a { -webkit-tap-highlight-color: transparent; }
 .route-progress { position: fixed; inset: 0 0 auto; z-index: 70; height: 4px; background: var(--red); transform-origin: left; scale: 0.9 1; animation: route-run 8s var(--ease-out); }
 @keyframes appear { from { opacity: 0; } }
 .skeleton > div { animation: appear 150ms 200ms both; }
-/* Chưa vẽ trong lúc chờ thứ sẽ chen lên trên, chờ quá một giây thì vẽ luôn. */
+/* Chưa vẽ trong lúc chờ thứ sẽ chen lên trên, chờ quá một giây thì vẽ luôn. Chỉ làm trong suốt để tiêu đề, ô nhập vẫn nhận tiêu điểm. */
 .hold-paint { animation: hold-paint 1ms 1s backwards; }
-@keyframes hold-paint { from { visibility: hidden; } }
+@keyframes hold-paint { from { opacity: 0; } }
 /* Trang đang tải ngắn hơn màn hình: giữ chân trang ở dưới, để nội dung về không đẩy nó đi. */
 #noi-dung:has(.skeleton) { min-height: 100svh; }
 

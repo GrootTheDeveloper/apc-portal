@@ -11,6 +11,7 @@ import { Icon } from '../../../components/Icon'
 import { ZaloButton } from '../../../components/ZaloButton'
 import { useApi } from '../../../hooks/useApi'
 import { useFormErrors } from '../../../hooks/useFormErrors'
+import { useUnsaved } from '../../../hooks/useUnsaved'
 import { api, ApiError } from '../../../lib/api'
 import { formatDayMonth } from '../../../lib/format'
 import { zaloLink } from '../../../lib/zalo'
@@ -106,6 +107,18 @@ export function MessageDialog({ roundId, app, kind, onReload, onClose }: Message
   )
 }
 
+/** Tin đính chính: đóng khi chưa nhắn thì hỏi lại, vì danh sách đã ghi là đã báo mà bạn ấy chưa biết. */
+function CorrectionMessage({ text, app }: { text: string; app: ApplicationListItem }) {
+  const [sent, setSent] = useState(false)
+  useUnsaved(!sent, undefined, {
+    title: `Bạn chưa nhắn cho ${givenName(app.applicantName)}`,
+    text: 'Bạn ấy chưa biết kết quả đã đổi. Nếu để sau, bạn bấm nút ba chấm ở dòng này rồi chọn Nhắn lại kết quả nhé.',
+    leave: 'Để sau',
+    stay: 'Nhắn luôn',
+  })
+  return <MessageBox label="Tin đính chính" text={text} app={app} onSent={() => setSent(true)} />
+}
+
 const MOVED: Record<Decision, string> = { ACCEPT: 'được nhận', WAITLIST: 'chuyển sang danh sách dự bị', REJECT: 'chuyển sang nhóm không nhận' }
 
 /** Sửa kết quả báo nhầm: chọn kết quả đúng, ghi lý do; lưu xong mới có tin đính chính. */
@@ -147,7 +160,7 @@ export function CorrectResultDialog({ round, app: current, onReload, onClose }: 
         <p role="status" className="mb-3">
           {name} hiện đã {MOVED[decision]}. Bạn nhắn tin đính chính để bạn ấy biết nhé.
         </p>
-        <MessageBox label="Tin đính chính" text={text} app={app} />
+        <CorrectionMessage text={text} app={app} />
         <div className="admin-actions mt-3">
           <ModalCloseButton>Đóng</ModalCloseButton>
         </div>

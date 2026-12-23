@@ -6,10 +6,10 @@ import type { Prisma } from '../../db/generated/client.js'
 import { conflict, notFound } from '../../lib/errors.js'
 import { vnDay } from '../../lib/vnTime.js'
 import { AUDIT_ACTIONS, audit, AuditCategory, AuditResult } from '../audit/service.js'
-import { currentUser } from '../auth/rbac.js'
+import { type AuthUser, currentUser } from '../auth/rbac.js'
 import { checkImages } from './images.js'
 import { type Change, changesOf, clean, contentSchema, EMPTY, noteOf, PAGE_KEYS, type PageContent, type PageKey, pageKeySchema, rebase, SITE_PAGES } from './pages.js'
-import { draftAbout, getSettings, loadSettings, publicSettings, publishSettings, saveSettings, SETTINGS, settingsSchema } from './settings.js'
+import { draftAbout, getSettings, loadSettings, pendingChanges, publicSettings, publishSettings, saveSettings, SETTINGS, valuesSchema } from './settings.js'
 
 // Sửa website: mỗi trang có bản nháp và bản đang chạy, đưa lên lần nào giữ lại lần đó để quay về được.
 
@@ -46,7 +46,7 @@ const versionSelect = {
 
 const newestFirst = [{ publishedAt: 'desc' }, { id: 'desc' }] satisfies Prisma.SitePageVersionOrderByWithRelationInput[]
 
-export async function getOverview() {
+export async function getOverview(user: AuthUser) {
   const [rows, versions, settings] = await Promise.all([
     db.sitePage.findMany(),
     db.sitePageVersion.findMany({ where: { pageKey: { in: PAGE_KEYS } }, select: versionSelect, orderBy: newestFirst, take: 100 }),
@@ -58,7 +58,7 @@ export async function getOverview() {
         const { draft, live, updatedAt } = readPage(key, rows.find((row) => row.key === key))
         return { key, title: SITE_PAGES[key].title, changes: changesOf(key, live, draft), updatedAt }
       }),
-      { key: SETTINGS, title: 'Thiết lập', changes: settings.changes, updatedAt: settings.updatedAt },
+      { key: SETTINGS, title: 'Thiết lập', changes: pendingChanges(user, settings.changed), updatedAt: settings.updatedAt },
     ],
     versions: versions.map(({ pageKey: key, ...version }) => ({
       ...version,
@@ -69,17 +69,17 @@ export async function getOverview() {
   }
 }
 
-export async function getPage(raw: unknown) {
+export async function getPage(user: AuthUser, raw: unknown) {
   const key = pageParam(raw)
-  if (key === SETTINGS) return getSettings()
+  if (key === SETTINGS) return getSettings(user)
   const { draft, live, updatedAt } = readPage(key, await db.sitePage.findUnique({ where: { key } }))
   const { title, sections } = SITE_PAGES[key]
   return { key, title, sections: sections.map((section) => ({ ...section, fields: section.fields.map(({ change: _change, ...field }) => field) })), ...draft, changes: changesOf(key, live, draft), updatedAt }
 }
 
-export async function savePage(raw: unknown, body: unknown) {
+export async function savePage(user: AuthUser, raw: unknown, body: unknown) {
   const key = pageParam(raw)
-  if (key === SETTINGS) return saveSettings(stamp.extend({ values: settingsSchema }).parse(body))
+  if (key === SETTINGS) return saveSettings(user, stamp.extend({ values: valuesSchema(user, body) }).parse(body))
   const { updatedAt } = stamp.parse(body)
   const draft = contentSchema(key).parse(body)
   await checkImages(db, images(key, draft), { path: 'text' })
@@ -107,13 +107,13 @@ async function putLive(tx: Prisma.TransactionClient, key: PageKey, userId: strin
 
 export async function publish(request: FastifyRequest, body: unknown) {
   const { pages } = publishSchema.parse(body)
-  const { id: userId } = currentUser(request)
+  const user = currentUser(request)
   return db.$transaction(async (tx) => {
     const done: { key: string; changes: Change[] }[] = []
     // Thứ tự cố định để hai người bấm cùng lúc không chờ khóa của nhau mãi.
     for (const { key, updatedAt } of [...pages].sort((a, b) => a.key.localeCompare(b.key))) {
       if (key === SETTINGS) {
-        done.push({ key, changes: await publishSettings(tx, updatedAt) })
+        done.push({ key, changes: await publishSettings(tx, user, updatedAt) })
         continue
       }
       const { row, live, draft } = await lockPage(tx, key, updatedAt)
@@ -123,7 +123,7 @@ export async function publish(request: FastifyRequest, body: unknown) {
       await checkImages(tx, images(key, draft), { path: 'text', clean: true })
       // Lần đầu đưa lên: giữ cả bản toàn lời mặc định để quay về được.
       if (!row.live) await tx.sitePageVersion.create({ data: { pageKey: key, data: EMPTY, note: 'bản đầu tiên', publishedAt: new Date(Date.now() - 1000) } })
-      await putLive(tx, key, userId, noteOf(changes), draft, draft)
+      await putLive(tx, key, user.id, noteOf(changes), draft, draft)
     }
     const changed = done.filter((page) => page.changes.length > 0)
     if (changed.length === 0) throw conflict('Web đang chạy đúng bản này rồi, chưa có gì mới để đưa lên.')

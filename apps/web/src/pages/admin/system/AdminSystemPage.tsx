@@ -15,6 +15,7 @@ import { useApi } from '../../../hooks/useApi'
 import { useAuth } from '../../../hooks/useAuth'
 import { useFormErrors } from '../../../hooks/useFormErrors'
 import { useToast } from '../../../hooks/useToast'
+import { useLogout } from '../../../layouts/useLogout'
 import { api } from '../../../lib/api'
 import { hasRole } from '../../../lib/auth'
 import { formatTime, toVnDatetimeInput } from '../../../lib/format'
@@ -27,7 +28,8 @@ const contactText = (name: string) => `Chào ${givenName(name)}, APC Portal đan
 
 /** PAGE-OPS-01: hệ thống đang ra sao, hỏng thì làm gì. Ban Chủ nhiệm xem, người giữ quyền kỹ thuật ghi lần thử khôi phục. */
 export function AdminSystemPage() {
-  const { user, refresh } = useAuth()
+  const { user } = useAuth()
+  const { logout } = useLogout()
   const tech = hasRole(user, 'TECH_ADMIN')
   const status = useApi<SystemStatus>('/admin/system/status')
   const roles = useApi<RoleHolders>('/admin/access-control/roles')
@@ -98,8 +100,8 @@ export function AdminSystemPage() {
         confirmIcon="logout"
         onConfirm={async () => {
           await api('/admin/accounts/revoke-all-sessions', { method: 'POST' })
-          // Phiên của chính mình vừa bị thu hồi: hỏi lại để web đưa về màn đăng nhập.
-          await refresh()
+          // Phiên của chính mình vừa bị thu hồi: về trang chủ như bấm Đăng xuất.
+          logout()
         }}
         onClose={() => setDialog(null)}
       />

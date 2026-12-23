@@ -4,6 +4,7 @@ import { z } from 'zod'
 import { db } from '../../db/client.js'
 import { Prisma } from '../../db/generated/client.js'
 import { conflict, notFound } from '../../lib/errors.js'
+import { idsWith } from '../../lib/searchText.js'
 import { AUDIT_ACTIONS } from '../audit/service.js'
 import { cleanPhone } from '../members/fields.js'
 import { plain } from '../portal/directory.js'
@@ -78,26 +79,34 @@ export async function searchPeople(rawInput: unknown) {
   const name = q ? (phone || email ? null : q) : nameOf(self).split(/\s+/).slice(-2).join(' ')
   const studentId = q ? null : studentIdOf(self)
   const like = (value: string) => ({ contains: value, mode: 'insensitive' as const })
+  const named = async (from: Prisma.Sql, column: Prisma.Sql) => (name ? { id: { in: await idsWith(from, column, name) } } : null)
+  const { sql } = Prisma
+  const [guestNamed, applicantNamed, contactNamed, userNamed] = await Promise.all([
+    named(sql`event_registrations t`, sql`t."guestFullName"`),
+    named(sql`membership_applications t`, sql`t."applicantName"`),
+    named(sql`contacts t`, sql`t."fullName"`),
+    named(sql`users t`, sql`t."fullName"`),
+  ])
   const some = <T>(...conditions: (T | false | null | '')[]) => ({ OR: conditions.filter(Boolean) as T[] })
   const limit = { take: 30, orderBy: { id: 'desc' as const } }
 
   const [registrations, applications] = await Promise.all([
     db.eventRegistration.findMany({
-      where: { userId: null, guestEmail: { not: null }, ...some<Prisma.EventRegistrationWhereInput>(name && { guestFullName: like(name) }, phone && { guestPhone: { contains: phone } }, email && { guestEmail: like(email) }, studentId && { guestStudentId: studentId }) },
+      where: { userId: null, guestEmail: { not: null }, ...some<Prisma.EventRegistrationWhereInput>(guestNamed, phone && { guestPhone: { contains: phone } }, email && { guestEmail: like(email) }, studentId && { guestStudentId: studentId }) },
       select: { id: true, guestEmail: true },
       distinct: ['guestEmail'],
       ...limit,
     }),
     db.membershipApplication.findMany({
-      where: { convertedUserId: null, ...some<Prisma.MembershipApplicationWhereInput>(name && { applicantName: like(name) }, phone && { phoneNumber: { contains: phone } }, email && { applicantEmail: like(email) }, studentId && { studentId }) },
+      where: { convertedUserId: null, ...some<Prisma.MembershipApplicationWhereInput>(applicantNamed, phone && { phoneNumber: { contains: phone } }, email && { applicantEmail: like(email) }, studentId && { studentId }) },
       select: { id: true, applicantEmail: true },
       distinct: ['applicantEmail'],
       ...limit,
     }),
   ])
   const people = await findPeople({
-    contacts: some<Prisma.ContactWhereInput>(name && { fullName: like(name) }, phone && { phoneNumber: { contains: phone } }, email && { email: like(email) }),
-    users: { memberStatus: { not: 'LEFT' }, ...some<Prisma.UserWhereInput>(name && { fullName: like(name) }, phone && { phoneNumber: { contains: phone } }, email && { contactEmail: like(email) }, studentId && { studentId }) },
+    contacts: some<Prisma.ContactWhereInput>(contactNamed, phone && { phoneNumber: { contains: phone } }, email && { email: like(email) }),
+    users: { memberStatus: { not: 'LEFT' }, ...some<Prisma.UserWhereInput>(userNamed, phone && { phoneNumber: { contains: phone } }, email && { contactEmail: like(email) }, studentId && { studentId }) },
     guests: [...registrations.map((row) => ({ ref: row.id, email: row.guestEmail!.toLowerCase() })), ...applications.map((row) => ({ ref: row.id, email: row.applicantEmail.toLowerCase() }))],
   })
   const found = people.filter((person) => !samePerson(person, self) && (q || (!saidDifferent(self, person) && Object.values(sameSigns(self, person)).some(Boolean))))

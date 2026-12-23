@@ -1,4 +1,4 @@
-import { type FormEvent, useState } from 'react'
+import { type FormEvent, useEffect, useRef, useState } from 'react'
 import { Link, useLocation } from 'react-router-dom'
 
 import { Button } from '../../../components/Button'
@@ -27,11 +27,18 @@ export function RecoveryCodesPage() {
   const [codes, setCodes] = useState<string[]>([])
   const [password, setPassword] = useState('')
   const [sending, setSending] = useState(false)
+  const title = useRef<HTMLHeadingElement>(null)
+  // Đổi màn mà không đổi địa chỉ nên tự đưa tiêu điểm tới tiêu đề mới.
+  useEffect(() => {
+    if (codes.length > 0) title.current?.focus({ preventScroll: true })
+  }, [codes])
 
   if (codes.length > 0)
     return (
       <AuthScreen>
-        <h1 className={`${authTitleClass} text-[30px]`}>Lưu mã dự phòng</h1>
+        <h1 ref={title} tabIndex={-1} className={`${authTitleClass} text-[30px] outline-none`}>
+          Lưu mã dự phòng
+        </h1>
         <RecoveryCodes codes={codes} returnTo={returnTo} />
       </AuthScreen>
     )

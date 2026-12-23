@@ -39,7 +39,7 @@ export function PeoplePage() {
 
   return (
     <main className="-mb-14">
-      <Seo title="Gương mặt APC" description="Những người làm nên CLB Lập trình Ứng dụng: Ban Chủ nhiệm, các ban và những người đi trước." path="/people" imageUrl="/assets/home/00-apc-logo.png" />
+      <Seo title="Gương mặt APC" description="Những người làm nên CLB Lập trình Ứng dụng: Ban Chủ nhiệm, các ban và những người đi trước." path="/people" />
       <section className="relative z-[1] bg-apc-gold px-4 pb-6 pt-[22px] text-ink md:px-8 lg:pb-24 lg:pt-[46px]">
         <span aria-hidden className="absolute inset-0 overflow-hidden">
           <img alt="" src="/assets/mascot/manh_vang.webp" width={560} height={522} className="absolute -right-8 -top-6 w-[250px] max-w-none lg:-top-[34px] lg:left-[min(23vw,460px)] lg:right-auto lg:w-[480px]" />

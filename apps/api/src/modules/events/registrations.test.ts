@@ -211,6 +211,8 @@ describe('POST /admin/events/:id/registrations/search', () => {
     const byName = await post('manager', `/admin/events/${eventA}/registrations/search`, { search: `Nguyễn Thị Khách ${tag}` })
     expect(byName.statusCode).toBe(200)
     expect((byName.json().items as { id: string }[]).map((item) => item.id)).toEqual([guestRegA])
+    const plain = await post('manager', `/admin/events/${eventA}/registrations/search`, { search: `nguyen khach ${tag}` })
+    expect((plain.json().items as { id: string }[]).map((item) => item.id)).toEqual([guestRegA])
 
     // Tìm email thành viên khớp dòng của thành viên
     const byEmail = await post('manager', `/admin/events/${eventA}/registrations/search`, {

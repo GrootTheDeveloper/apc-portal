@@ -2,7 +2,7 @@ import { afterAll, beforeAll, describe, expect, it } from 'vitest'
 
 import { db } from '../../db/client.js'
 import type { Settings } from './settings.js'
-import { websiteApp } from '../../../test/website.js'
+import { type UserKey, websiteApp } from '../../../test/website.js'
 
 const INFO = {
   name: 'APC thử',
@@ -28,9 +28,9 @@ afterAll(async () => {
 })
 
 type Loaded = { values: Settings; updatedAt: string; changes: { title: string; note: string }[]; people: { id: string; named: boolean }[] }
-const load = async () => (await web.call('press', 'GET', '/admin/website/pages/settings')).body as Loaded
-const save = (updatedAt: string, values: object) => web.call('press', 'PUT', '/admin/website/pages/settings', { updatedAt, values })
-const publish = (updatedAt: string) => web.call('press', 'POST', '/admin/website/publish', { pages: [{ key: 'settings', updatedAt }] })
+const load = async (user: UserKey = 'board') => (await web.call(user, 'GET', '/admin/website/pages/settings')).body as Loaded
+const save = (updatedAt: string, values: object, user: UserKey = 'board') => web.call(user, 'PUT', '/admin/website/pages/settings', { updatedAt, values })
+const publish = (updatedAt: string, user: UserKey = 'board') => web.call(user, 'POST', '/admin/website/publish', { pages: [{ key: 'settings', updatedAt }] })
 
 describe('Thiết lập website', () => {
   it('sửa nháp, xem trước, rồi đưa lên: gộp vào thông tin CLB, không mất phần khác, không lộ nhóm Zalo', async () => {
@@ -42,7 +42,7 @@ describe('Thiết lập website', () => {
     expect(saved.status, JSON.stringify(saved.body)).toBe(200)
     expect(saved.body.changes.map((change: { title: string }) => change.title)).toEqual(['Tên và liên hệ', 'Fanpage và nhóm Zalo', 'Người phụ trách dữ liệu cá nhân', 'Khi chia sẻ link và tìm trên Google'])
     expect((await web.call(null, 'GET', '/public/about')).body.description).toBe('Câu cũ')
-    const preview = (await web.call('press', 'GET', '/admin/website/preview')).body
+    const preview = (await web.call('board', 'GET', '/admin/website/preview')).body
     expect(preview).toMatchObject({ about: { description: 'Câu mới', privacyContacts: [{ label: 'Người phụ trách', name: null }] }, settings: { umtojUrl: '' } })
 
     expect(await publish(saved.body.updatedAt)).toMatchObject({ status: 200, body: { pages: 1, changes: 4 } })
@@ -78,5 +78,35 @@ describe('Thiết lập website', () => {
       expect(body.issues[0].path, field).toEqual(['values', field])
     }
     expect((await web.call('manager', 'GET', '/admin/website/pages/settings')).status).toBe(403)
+  })
+
+  it('trưởng ban Truyền thông chỉ sửa và đưa lên phần chia sẻ link; thông tin CLB là của Ban Chủ nhiệm', async () => {
+    const share = { shareTitle: 'APC tuyển thành viên', shareText: 'Vào chơi nhé', shareImage: '', indexable: true }
+    const { values, updatedAt } = await load()
+    // Ban Chủ nhiệm đang sửa dở tên CLB, chưa đưa lên.
+    const draft = await save(updatedAt, { ...values, name: 'Tên mới' })
+    expect(draft.status).toBe(200)
+
+    const seen = await load('press')
+    expect(seen).toMatchObject({ values: { name: 'Tên mới' }, changes: [] })
+    for (const club of [{ name: 'Khác' }, { contactEmail: 'moi@apc.test' }, { fanpage: 'https://facebook.com/khac' }, { zaloUrl: '' }, { dataOwnerId: web.users.press.id }, { logo: '' }, values]) {
+      expect((await save(seen.updatedAt, { ...share, ...club }, 'press')).status, Object.keys(club).join()).toBe(403)
+    }
+    expect((await save(seen.updatedAt, { ...share, shareTitle: 'x'.repeat(101) }, 'press')).body.issues[0].path).toEqual(['values', 'shareTitle'])
+
+    const saved = await save(seen.updatedAt, share, 'press')
+    expect(saved).toMatchObject({ status: 200, body: { changes: [{ title: 'Khi chia sẻ link và tìm trên Google' }] } })
+    const settings = async (user: UserKey) => (await web.call(user, 'GET', '/admin/website')).body.pages.find((page: { key: string }) => page.key === 'settings').changes.length
+    expect([await settings('press'), await settings('board')]).toEqual([1, 2])
+
+    expect(await publish(saved.body.updatedAt, 'press')).toMatchObject({ status: 200, body: { changes: 1 } })
+    expect((await web.call(null, 'GET', '/public/site')).body.settings).toMatchObject({ shareTitle: 'APC tuyển thành viên' })
+    expect((await web.call(null, 'GET', '/public/about')).body.name).not.toBe('Tên mới')
+    // Phần của Ban Chủ nhiệm vẫn nằm trong nháp, chờ Ban Chủ nhiệm đưa lên.
+    const left = await load()
+    expect(left).toMatchObject({ values: { name: 'Tên mới' }, changes: [{ title: 'Tên và liên hệ' }] })
+    expect((await publish(left.updatedAt, 'press')).status).toBe(409)
+    expect((await publish(left.updatedAt)).status).toBe(200)
+    expect((await web.call(null, 'GET', '/public/about')).body.name).toBe('Tên mới')
   })
 })

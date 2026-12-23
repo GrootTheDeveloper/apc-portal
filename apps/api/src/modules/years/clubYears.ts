@@ -36,13 +36,14 @@ export async function lockYear(tx: Prisma.TransactionClient, year: number, now =
 }
 
 /**
- * Trong các năm này, năm nào đã chốt. Giữ khóa đọc tới hết transaction để không ai chốt năm giữa chừng; khác `lockYear` ở chỗ
- * không tạo dòng cho năm chưa có. Khóa theo thứ tự năm tăng dần, cùng chiều với lúc sang năm.
+ * Mỗi năm đã chốt (`true`) hay còn mở (`false`); năm chưa có trên Portal thì không nằm trong kết quả. Giữ khóa đọc tới hết
+ * transaction để không ai chốt năm giữa chừng; khác `lockYear` ở chỗ không tạo dòng cho năm chưa có. Khóa theo thứ tự năm
+ * tăng dần, cùng chiều với lúc sang năm.
  */
-export async function lockedYearsAmong(tx: Prisma.TransactionClient, years: number[]) {
+export async function yearLocks(tx: Prisma.TransactionClient, years: number[]) {
   const rows = await tx.$queryRaw<{ startYear: number; lockedAt: Date | null }[]>`
     SELECT "startYear", "lockedAt" FROM club_years WHERE "startYear" = ANY(${years}::int[]) ORDER BY "startYear" FOR SHARE`
-  return rows.flatMap((row) => (row.lockedAt ? row.startYear : []))
+  return new Map(rows.map((row) => [row.startYear, row.lockedAt !== null]))
 }
 
 /** Buổi của cả CLB tính là chương trình của năm: không tính họp nội bộ ban, buổi nháp, buổi đã hủy. */

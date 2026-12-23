@@ -8,6 +8,7 @@ import { schoolYearOf, schoolYearRange } from '../../lib/clubYear.js'
 import { buildUniqueSlug, publicCode, slugify } from '../../lib/ids.js'
 import { shortName } from '../../lib/names.js'
 import { pageArgs, pageQuery, toPage } from '../../lib/pagination.js'
+import { idsWith } from '../../lib/searchText.js'
 import { checkAnswers, type InterviewQuestion, type Question } from '../../lib/questions.js'
 import { endOfVnDay, formatVnDateTime } from '../../lib/vnTime.js'
 import { AUDIT_ACTIONS, audit, AuditCategory, AuditResult } from '../audit/service.js'
@@ -948,19 +949,18 @@ const RESULT_DECISIONS: Partial<Record<ApplicationStatus, ApplicationDecision>> 
 export const STALE_APPLICATION = 'Đơn này vừa có người khác sửa. Bạn tải lại để xem bản mới nhé.'
 
 /** Đơn của đợt trong phạm vi người xem, kèm bộ lọc của danh sách. */
-function applicationFilter(
+async function applicationFilter(
   scope: Prisma.MembershipApplicationWhereInput,
   roundId: string,
   { status, departmentId, search, ids }: { status?: ApplicationStatus | undefined; departmentId?: string | undefined; search?: string | undefined; ids?: string[] | undefined },
-): Prisma.MembershipApplicationWhereInput {
-  const contains = { contains: search ?? '', mode: 'insensitive' as const }
+): Promise<Prisma.MembershipApplicationWhereInput> {
   return {
     recruitmentRoundId: roundId,
     ...(status ? { status } : {}),
     AND: [
       scope,
       departmentId ? { desiredDepartmentId: departmentId } : {},
-      search ? { OR: [{ applicantName: contains }, { applicantEmail: contains }, { studentId: contains }] } : {},
+      search ? { id: { in: await idsWith(Prisma.sql`membership_applications t`, Prisma.sql`concat_ws(' ', t."applicantName", t."applicantEmail", t."studentId")`, search) } } : {},
       ids ? { id: { in: ids } } : {},
     ],
   }
@@ -1020,7 +1020,7 @@ export async function listAdminApplications(user: AuthUser, roundId: string, raw
   const round = await db.recruitmentRound.findUnique({ where: { id: roundId }, select: { id: true } })
   if (!round) throw notFound()
 
-  const where = applicationFilter(scope, roundId, query)
+  const where = await applicationFilter(scope, roundId, query)
   const [total, rows] = await Promise.all([
     db.membershipApplication.count({ where }),
     db.membershipApplication.findMany({
@@ -1350,7 +1350,7 @@ export async function exportApplicationsCsv(
   if (!round) throw notFound()
 
   const apps = await db.membershipApplication.findMany({
-    where: applicationFilter(scope, roundId, query),
+    where: await applicationFilter(scope, roundId, query),
     orderBy: [{ submittedAt: 'desc' }, { id: 'desc' }],
     take: MAX_EXPORT_APPLICATIONS,
     include: {
