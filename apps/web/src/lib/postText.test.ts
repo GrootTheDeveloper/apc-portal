@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 
-import { hasMark, insertLink, joinPost, parseInline, parsePost, splitPost, type TextEdit, toggleLines, toggleMark } from './postText'
+import { hasMark, insertLink, joinPost, parseInline, parsePost, splitPost, type TextEdit, toggleLines, toggleMark, postHeadings } from './postText'
 
 const apply = (text: string, edit: TextEdit) => text.slice(0, edit.from) + edit.insert + text.slice(edit.to)
 
@@ -81,4 +81,8 @@ describe('format buttons', () => {
     expect(text.slice(...edit.select)).toBe('https://')
     expect(apply('https://a.vn', insertLink('https://a.vn', 0, 12))).toBe('[](https://a.vn)')
   })
+})
+
+it('lists the headings as plain text, in order', () => {
+  expect(postHeadings('Mở bài\n\n## Giải *chung cuộc*\nx\n## Hai vòng')).toEqual(['Giải chung cuộc', 'Hai vòng'])
 })

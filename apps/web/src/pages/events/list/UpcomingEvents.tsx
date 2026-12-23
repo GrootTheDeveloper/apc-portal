@@ -10,6 +10,7 @@ import { eventIcon } from '../../../lib/eventVisual'
 import { vnParts } from '../../../lib/format'
 import { typeLabel } from '../text'
 import { CONTEST_TYPE, type EventListItem } from '../types'
+import { RecentEvents } from './PastEvents'
 import { FeaturedEvent, featuredClass } from './FeaturedEvent'
 
 const TYPES = ['Workshop', 'Tech Talk', 'Training', 'Giao lưu', CONTEST_TYPE]
@@ -32,19 +33,24 @@ export function UpcomingEvents({ events: { data, loading, error, reload }, featu
     <>
       {loading && <div aria-hidden className={`${featuredClass} animate-pulse`} />}
       {featured && <FeaturedEvent event={featured} from={from} />}
-      <div className="pt-6 lg:pt-10">
+      {data && all.length === 0 && (
+        <>
+          <div className="mt-6 flex items-center gap-4 rounded-[20px] bg-apc-gold-pale px-5 py-4 lg:mt-10 lg:gap-6 lg:px-7">
+            <img alt="" src="/assets/mascot/nang_hop.webp" width={120} height={110} className="h-[84px] w-auto shrink-0 lg:h-[104px]" />
+            <p>
+              <b className="block font-display text-[21px] font-bold leading-tight lg:text-[26px]">Tụi mình đang chuẩn bị buổi mới</b>
+              Khi có lịch, tụi mình sẽ đăng ở đây. Trong lúc chờ, bạn xem lại vài buổi gần đây nhé.
+            </p>
+          </div>
+          <RecentEvents from={from} />
+        </>
+      )}
+      <div className={`pt-6 lg:pt-10 ${data && all.length === 0 ? 'hidden' : ''}`}>
         <AsyncState
           loading={loading}
           skeleton="cards"
           error={error}
-          empty={all.length === 0}
-          emptyText="Tụi mình đang chuẩn bị buổi mới"
-          emptyNote="Trong lúc chờ, bạn xem lại những buổi đã qua nhé."
-          emptyAction={
-            <Link to="/events?tab=past" className={buttonClass('outline')}>
-              Xem buổi đã qua
-            </Link>
-          }
+          empty={false}
           onRetry={reload}
         >
           <div className="flex items-center justify-between gap-x-5 gap-y-1 max-lg:flex-wrap">

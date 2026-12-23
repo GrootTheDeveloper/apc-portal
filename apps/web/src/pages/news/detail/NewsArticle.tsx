@@ -4,10 +4,12 @@ import { Link } from 'react-router-dom'
 import { Icon } from '../../../components/Icon'
 import { TeamMark } from '../../../components/NewsCard'
 import { PostContent } from '../../../components/PostContent'
+import { PostToc } from '../../../components/PostToc'
 import { newsTeam } from '../../../lib/content'
 import { eventIcon } from '../../../lib/eventVisual'
 import { formatDate } from '../../../lib/format'
 import { uploadedImage } from '../../../lib/image'
+import { postHeadings } from '../../../lib/postText'
 
 export type Article = {
   title: string
@@ -23,6 +25,8 @@ export type Article = {
 
 /** Một bài viết như khách đọc; trang "Xem như khách" của quản trị dùng lại nguyên khối này. */
 export function NewsArticle({ item, back, children }: { item: Article; back?: { to: string; label: string }; children?: ReactNode }) {
+  // Bài ngắn thì khỏi mục lục.
+  const withToc = postHeadings(item.content).length > 1
   const icon = eventIcon(item.event?.eventType ?? '')
   return (
     <article>
@@ -61,27 +65,30 @@ export function NewsArticle({ item, back, children }: { item: Article; back?: { 
         {item.thumbnailUrl && (
           <img alt="" width={1456} height={500} {...uploadedImage(`/api/public/files/${item.thumbnailUrl}`, '(min-width: 1520px) 1456px, 100vw')} className="mx-auto -mt-[90px] h-[210px] w-full max-w-[calc(1520px-64px)] rounded-[20px] bg-soft object-cover object-[50%_40%] md:-mt-[150px] md:h-[500px]" />
         )}
-        <div className="mx-auto mt-6 max-w-[780px] md:mt-11">
-          <p className="mb-8 font-display text-[19px] font-semibold leading-[1.4] [overflow-wrap:anywhere] md:mb-11 md:text-[26px]">{item.summary}</p>
-          <PostContent content={item.content} />
-          {item.event && (
-            <Link to={`/events/${item.event.slug}`} className="mt-7 flex items-center gap-4 rounded-[20px] bg-apc-blue p-4 pr-5 text-paper hover:bg-apc-blue-deep md:mt-9 md:gap-[22px] md:pl-5 md:pr-[26px]">
-              <img alt="" src={icon.src} width={icon.width} height={220} loading="lazy" className="h-[72px] w-[82px] shrink-0 object-contain md:h-24 md:w-[105px]" />
-              <span className="min-w-0 flex-1">
-                <span className="block font-code text-[14px] font-bold text-apc-gold-soft md:text-[15px]">
-                  <span aria-hidden className="opacity-60">
-                    {'// '}
+        <div className={withToc ? 'mx-auto mt-6 max-w-container-max md:mt-11 lg:grid lg:grid-cols-[250px_minmax(0,820px)] lg:justify-center lg:gap-x-[72px] xl:gap-x-[110px]' : 'mx-auto mt-6 max-w-[780px] md:mt-11'}>
+          {withToc && <PostToc content={item.content} className="sticky top-[104px] self-start pt-2 max-lg:hidden" />}
+          <div className="min-w-0">
+            <p className="mb-8 font-display text-[19px] font-semibold leading-[1.4] [overflow-wrap:anywhere] md:mb-11 md:text-[26px]">{item.summary}</p>
+            <PostContent content={item.content} />
+            {item.event && (
+              <Link to={`/events/${item.event.slug}`} className="mt-7 flex items-center gap-4 rounded-[20px] bg-apc-blue p-4 pr-5 text-paper hover:bg-apc-blue-deep md:mt-9 md:gap-[22px] md:pl-5 md:pr-[26px]">
+                <img alt="" src={icon.src} width={icon.width} height={220} loading="lazy" className="h-[72px] w-[82px] shrink-0 object-contain md:h-24 md:w-[105px]" />
+                <span className="min-w-0 flex-1">
+                  <span className="block font-code text-[14px] font-bold text-apc-gold-soft md:text-[15px]">
+                    <span aria-hidden className="opacity-60">
+                      {'// '}
+                    </span>
+                    bài này kể về buổi
                   </span>
-                  bài này kể về buổi
+                  <b className="mt-0.5 block font-display text-[19px] font-bold leading-[1.12] md:text-[26px]">
+                    {item.event.title}, {formatDate(item.event.startAt)}
+                  </b>
                 </span>
-                <b className="mt-0.5 block font-display text-[19px] font-bold leading-[1.12] md:text-[26px]">
-                  {item.event.title}, {formatDate(item.event.startAt)}
-                </b>
-              </span>
-              <Icon name="arrow_forward" className="text-[26px]" />
-            </Link>
-          )}
-          {children}
+                <Icon name="arrow_forward" className="text-[26px]" />
+              </Link>
+            )}
+            {children}
+          </div>
         </div>
       </div>
     </article>

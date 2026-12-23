@@ -167,3 +167,8 @@ export function insertLink(text: string, start: number, end: number): TextEdit {
   const url = start + label.length + 3
   return { from: start, to: end, insert: `[${label}](https://)`, select: [url, url + 'https://'.length] }
 }
+
+const plain = (nodes: readonly Inline[]): string => nodes.map((node) => (typeof node === 'string' ? node : plain(node.children))).join('')
+/** Chữ của các tiêu đề trong bài, đúng thứ tự. */
+export const postHeadings = (content: string) => parsePost(content).flatMap((block) => (block.type === 'heading' ? [plain(block.children)] : []))
+export const headingId = (index: number) => `muc-${index + 1}`

@@ -38,7 +38,7 @@ export function EventsHero({ past, overlap }: { past: boolean; overlap: boolean 
           </h1>
           <p className={`mt-[13px] max-w-[215px] text-[16.5px] leading-[1.45] text-[#E4EFFC] md:max-w-[520px] lg:mt-[18px] lg:text-[19px] lg:leading-normal ${past ? 'max-md:hidden' : ''}`}>
             {past ? (
-              'Bạn có thể bấm Đọc tổng kết để xem lại ảnh và bài kể lại nhé.'
+              'Bạn bấm vào một buổi để xem ảnh và bài kể lại nhé.'
             ) : (
               <>
                 <span className="md:hidden">Buổi nào cũng miễn phí, sinh viên UMT nào đi cũng được.</span>
