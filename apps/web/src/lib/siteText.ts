@@ -35,7 +35,7 @@ export const fill = (text: string, token: string, value: string) => text.replace
 export const SITE_TEXT: Record<SitePageKey, Record<string, string>> = {
   home: {
     'hero.image': '/assets/home/photos/hero.jpg',
-    'hero.alt': 'Tranh 3D: ba linh vật APC là Lửa, Nắng và Sóng đứng trên ngọn đồi xanh giữa trời, Lửa giơ cúp vàng, phía sau là biểu tượng APC khổng lồ',
+    'hero.alt': 'Tranh 3D: ba linh vật APC ráp một chiếc tên lửa lúc chập tối, Lửa vặn ốc trên thang, Sóng đẩy cánh đuôi, Nắng ngồi nhìn lên với chiếc laptop',
     'hero.eyebrow': 'xin chào, tụi mình là APC',
     'hero.title': 'Từ ý tưởng',
     'hero.mark': 'đến sản phẩm thật.',
