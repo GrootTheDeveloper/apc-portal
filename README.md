@@ -4,8 +4,9 @@ Monorepo local-first cho website và cổng thông tin của Applied Programming
 
 ## Trạng thái hiện tại
 
-- Trang chủ theo bản thiết kế đã duyệt được khởi tạo tại route `/` của React/Vite.
+- Website công khai, cổng thành viên `/portal` và trang quản trị `/admin` (React/Vite) dùng API và database thật; chữ và ảnh mẫu chờ nội dung thật.
 - API Node.js/Fastify có health check tại `/health`.
+- Dịch vụ thu nhỏ ảnh viết bằng Rust ([apps/media](./apps/media/README.md)); local chỉ bật khi cần.
 - PostgreSQL, Mailpit và SeaweedFS (lưu tệp qua S3 API) chạy local bằng Docker Compose.
 - Chưa dựng VPS, staging hoặc production; phương án đã chốt tại [docs/06-architecture.md](./docs/06-architecture.md) mục 5.
 
@@ -43,7 +44,6 @@ pnpm --filter @apc/web test:e2e  # chạy test tự động giao diện (Playwri
 pnpm infra:up     # bật PostgreSQL, Mailpit, SeaweedFS
 pnpm infra:down   # tắt hạ tầng local
 pnpm infra:logs   # xem log hạ tầng
-pnpm homepage:import # nhập lại bản thiết kế đã chốt
 ```
 
 Không commit `.env`, dữ liệu volume Docker, `node_modules` hoặc thư mục build.

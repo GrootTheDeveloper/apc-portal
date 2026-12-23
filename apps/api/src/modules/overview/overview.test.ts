@@ -220,6 +220,17 @@ describe('GET /admin/today', () => {
     expect(tasks.find((item: Task) => item.kind === 'NEVER_SIGNED_IN')).toMatchObject({ count: 1, first: { id: users.fresh.id, phoneNumber: '0900000181' } })
   })
 
+  it('báo bị ghi vắng nhầm: Ban Chủ nhiệm được nhắc, kể cả buổi nội bộ của ban, cho tới khi trả lời', async () => {
+    const before = await count('board', 'APPEALS')
+    const event = await newEvent('Buổi đã chốt', inDays(-3), { status: 'ENDED', audience: 'DEPARTMENT', attendanceFinalizedAt: inDays(-2) })
+    const seat = await db.eventRegistration.create({ data: { eventId: event.id, userId: users.member.id, registrationCode: randomUUID(), attendanceStatus: 'ABSENT', appealAt: new Date(0), appealNote: 'Mình có tới' } })
+    expect(await task('board', 'APPEALS')).toMatchObject({ count: before + 1, first: { id: event.id, title: 'Buổi đã chốt' }, names: expect.arrayContaining(['Người member']) })
+    // Trưởng ban xem lời báo ở tab Điểm danh, quyết định là việc của Ban Chủ nhiệm.
+    expect(await task('manager', 'APPEALS')).toBeUndefined()
+    await db.eventRegistration.update({ where: { id: seat.id }, data: { appealResolvedAt: new Date() } })
+    expect(await count('board', 'APPEALS')).toBe(before)
+  })
+
   it('hỏi thăm: hẹn ngày xem lại chưa tới hoặc hỏi xong rồi thì không nhắc', async () => {
     const row = await db.memberFollowUp.create({ data: { userId: users.member.id, source: 'MANUAL', createdById: users.board.id, reviewAt: inDays(5) } })
     expect(await task('manager', 'FOLLOW_UPS')).toBeUndefined()

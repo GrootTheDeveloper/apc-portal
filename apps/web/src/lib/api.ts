@@ -61,6 +61,12 @@ let writes = 0
 const isWrite = (method: string | undefined, path: string) => method !== 'GET' && !/^\/portal\/files$|\/(search|lookup|validate)$/.test(path)
 export const writeCount = () => writes
 
+/**
+ * Lệnh tạo mới ở cổng thành viên và quản trị mà chưa thấy máy chủ trả lời: bấm lại đúng nội dung đó thì gửi cùng khóa, máy chủ
+ * không tạo thêm bản nữa (apps/api/src/lib/replay.ts).
+ */
+const unanswered = new Map<string, string>()
+
 // Quá hạn thì báo lỗi để nút không kẹt mãi ở "Đang xử lý"; tải tệp 20 MB bằng mạng chậm cần lâu hơn.
 const TIMEOUT_MS = 30_000
 const UPLOAD_TIMEOUT_MS = 5 * 60_000
@@ -85,6 +91,11 @@ export async function api<T = unknown>(path: string, { method, body, headers }: 
     init.body = JSON.stringify(body)
   }
 
+  const sent = typeof init.body === 'string' && /^\/(admin|portal)\//.test(path) && init.method === 'POST' && isWrite(init.method, path) ? `${path} ${init.body}` : ''
+  if (sent && !new Headers(headers).has('idempotency-key')) init.headers = { ...init.headers, 'Idempotency-Key': unanswered.get(sent) ?? crypto.randomUUID() }
+  const key = new Headers(init.headers).get('idempotency-key')
+  if (sent && key) unanswered.set(sent, key)
+
   const signal = AbortSignal.timeout(body instanceof FormData ? UPLOAD_TIMEOUT_MS : TIMEOUT_MS)
   init.signal = signal
   const timedOut = () =>
@@ -92,8 +103,8 @@ export async function api<T = unknown>(path: string, { method, body, headers }: 
       0,
       'timeout',
       // Có khóa chống trùng thì gửi lại là an toàn; tải lại trang chỉ làm mất chữ đang điền.
-      new Headers(headers).has('idempotency-key')
-        ? 'Máy chủ phản hồi lâu quá. Bạn cứ bấm gửi lại nhé, đơn của bạn không bị trùng đâu.'
+      key
+        ? 'Máy chủ phản hồi lâu quá. Bạn cứ bấm gửi lại nhé, không bị trùng đâu.'
         : isWrite(init.method, path)
           ? 'Máy chủ phản hồi lâu quá nên tụi mình chưa chắc việc này đã xong. Bạn tải lại trang để xem trước khi làm lại nhé.'
           : 'Máy chủ phản hồi lâu quá. Bạn kiểm tra mạng rồi thử lại nhé.',
@@ -112,6 +123,7 @@ export async function api<T = unknown>(path: string, { method, body, headers }: 
   if (!response.ok && data === undefined && response.status >= 502) {
     throw new ApiError(response.status, 'network', 'Máy chủ chưa trả lời. Bạn chờ một chút rồi thử lại nhé.')
   }
+  unanswered.delete(sent)
   // Sai mật khẩu ở /auth/login cũng là 401 nhưng không phải phiên hết hạn.
   if (response.status === 401 && path !== '/auth/login') unauthorizedHandler?.()
   if (!response.ok) {

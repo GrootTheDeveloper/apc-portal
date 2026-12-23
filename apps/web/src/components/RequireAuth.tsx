@@ -33,7 +33,8 @@ export function RequireAuth({ roles, gate, alumni, onlyFor, compact = false, chi
   }
   const result = guardRedirect(user, { roles, gate, alumni, onlyFor })
   // Chưa đăng nhập hoặc phiên hết hạn/bị thu hồi → đăng nhập rồi quay lại đúng trang.
-  const here = `${location.pathname}${location.search}`
+  // Đọc từ thanh địa chỉ: trang soạn đổi địa chỉ sang bài vừa tạo mà không qua router.
+  const here = `${window.location.pathname}${window.location.search}`
   if (result.action === 'login') return <Navigate to={loginUrl(here)} replace />
   // Còn bước phải qua trước: nhớ trang đang định vào. Đang ở một bước rồi (`gate`) thì chuyền tiếp trang đã nhớ.
   if (result.action === 'redirect') return <Navigate to={result.to} state={gate ? location.state : { returnTo: here }} replace />

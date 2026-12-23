@@ -7,6 +7,7 @@ import { schoolYearOf, schoolYearRange } from '../../lib/clubYear.js'
 import { AppError, conflict, forbidden, notFound } from '../../lib/errors.js'
 import { buildUniqueSlug, publicCode, slugify } from '../../lib/ids.js'
 import { pageArgs, pageQuery, toPage } from '../../lib/pagination.js'
+import { idsWith } from '../../lib/searchText.js'
 import { isZaloPhone, plainPhone, ZALO_RULE } from '../../lib/phone.js'
 import { checkAnswers, QuestionsSchema, type Question, visibleQuestions } from '../../lib/questions.js'
 import { formatVnDateTime, vnDay } from '../../lib/vnTime.js'
@@ -1249,7 +1250,7 @@ export async function listAdminEvents(request: FastifyRequest, rawQuery: unknown
       ...(query.audience ? [{ audience: query.audience }] : []),
       ...(query.departmentId ? [{ departmentId: query.departmentId }] : []),
       ...(query.type ? [{ eventType: query.type }] : []),
-      ...(query.q ? [{ title: { contains: query.q, mode: 'insensitive' as const } }] : []),
+      ...(query.q ? [{ id: { in: await idsWith(Prisma.sql`events t`, Prisma.sql`t.title`, query.q) } }] : []),
       ...(query.year === undefined ? [] : [inYear(query.year)]),
     ],
   }

@@ -1,4 +1,5 @@
-// Thẻ SEO cho trang chi tiết (SEO-01, CMS-04): title, description, canonical, Open Graph.
+// Thẻ SEO cho trang chi tiết (SEO-01, CMS-04): title, description, canonical, robots.
+// Thẻ xem trước khi dán link (og:*) do máy chủ chèn sẵn vào HTML: apps/api/src/modules/seo/pageHead.service.ts.
 // Không dùng thư viện ngoài (react-helmet-async chưa có trong danh sách đã duyệt), chỉnh thẳng <head> trong useEffect.
 
 import { useEffect } from 'react'
@@ -8,12 +9,10 @@ export interface SeoProps {
   title: string
   /** `title` đã là tên đầy đủ, không nối thêm tên CLB */
   fullTitle?: boolean
-  /** Mô tả ngắn cho description và og:description */
+  /** Mô tả ngắn cho máy tìm kiếm */
   description?: string | null
-  /** Đường dẫn trang, vd. `/news/abc` (tự ghép origin cho canonical và og:url) */
+  /** Đường dẫn trang, vd. `/news/abc` (tự ghép origin cho canonical) */
   path: string
-  /** Ảnh cho og:image, tương đối hoặc tuyệt đối */
-  imageUrl?: string | null
   /** Nội dung thẻ robots cho trang riêng tư (form, tra cứu, đăng nhập, portal, admin): vd. "noindex, nofollow" (Sitemap §16) */
   robots?: string
 }
@@ -55,22 +54,13 @@ export function PageTitle({ title }: { title: string }) {
 /**
  * Đặt thẻ <head> cho trang đang xem; rời trang thì trả <head> về như cũ để trang sau không mang thẻ của bài trước.
  *   <Seo title={item.metaTitle || item.title} description={item.metaDescription || item.summary}
- *        path={`/news/${slug}`} imageUrl={item.thumbnailUrl} />
+ *        path={`/news/${slug}`} />
  */
-export function Seo({ title, fullTitle: whole = false, description, path, imageUrl, robots }: SeoProps) {
+export function Seo({ title, fullTitle: whole = false, description, path, robots }: SeoProps) {
   useEffect(() => {
-    const fullTitle = whole ? title : `${title} — ${SITE_NAME}`
-    const url = new URL(path, window.location.origin).href
-    const desc = description ?? ''
-    const hide = show({ title: fullTitle, description: desc })
+    const hide = show({ title: whole ? title : `${title} — ${SITE_NAME}`, description: description ?? '' })
     const added = [
-      addTag('link', { rel: 'canonical', href: url }),
-      addTag('meta', { property: 'og:title', content: fullTitle }),
-      addTag('meta', { property: 'og:description', content: desc }),
-      addTag('meta', { property: 'og:type', content: 'article' }),
-      addTag('meta', { property: 'og:url', content: url }),
-      addTag('meta', { property: 'og:site_name', content: SITE_NAME }),
-      ...(imageUrl ? [addTag('meta', { property: 'og:image', content: new URL(imageUrl, window.location.origin).href })] : []),
+      addTag('link', { rel: 'canonical', href: new URL(path, window.location.origin).href }),
       ...(robots ? [addTag('meta', { name: 'robots', content: robots })] : []),
     ]
 
@@ -78,7 +68,7 @@ export function Seo({ title, fullTitle: whole = false, description, path, imageU
       hide()
       for (const el of added) el.remove()
     }
-  }, [title, whole, description, path, imageUrl, robots])
+  }, [title, whole, description, path, robots])
 
   return null
 }

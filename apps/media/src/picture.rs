@@ -5,7 +5,8 @@ use std::sync::RwLock;
 use std::time::Instant;
 
 use fast_image_resize::Resizer;
-use image::{DynamicImage, ImageDecoder, ImageReader};
+use image::codecs::jpeg::JpegEncoder;
+use image::{DynamicImage, ImageDecoder, ImageReader, Rgb, RgbImage, RgbaImage};
 use moxcms::{ColorProfile, DataColorSpace, Layout, TransformOptions};
 
 pub const WIDTHS: [u32; 3] = [480, 960, 1600];
@@ -13,6 +14,9 @@ pub const MAX_PIXELS: u64 = 40_000_000;
 /// Giới hạn chiều dài của định dạng WebP.
 const MAX_SIDE: u32 = 16_383;
 const QUALITY: f32 = 80.0;
+/// Cạnh dài nhất của ảnh khi dán link.
+const SHARE_SIDE: u32 = 1200;
+const SHARE_QUALITY: u8 = 82;
 
 /// Ảnh giải mã ra quá cỡ này thì chạy một mình, để hai ảnh lớn không cùng lúc chiếm RAM.
 const HEAVY_BYTES: u64 = 60_000_000;
@@ -31,8 +35,15 @@ pub struct Variant {
     pub webp: Vec<u8>,
 }
 
-/// Các bản WebP theo chiều rộng tăng dần; bản cuối là ảnh chính. Không bao giờ phóng to hơn ảnh gốc.
-pub fn process(source: &[u8], deadline: Instant) -> Result<Vec<Variant>, Reject> {
+/// Không bản nào được phóng to hơn ảnh gốc.
+pub struct Pictures {
+    /// Các bản WebP theo chiều rộng tăng dần; bản cuối là ảnh chính.
+    pub variants: Vec<Variant>,
+    /// Ảnh khi dán link: JPEG, vì nhiều ứng dụng nhắn tin chưa đọc được WebP.
+    pub share: Vec<u8>,
+}
+
+pub fn process(source: &[u8], deadline: Instant) -> Result<Pictures, Reject> {
     let mut decoder = ImageReader::new(Cursor::new(source))
         .with_guessed_format()
         .map_err(|_| Reject::Invalid)?
@@ -84,7 +95,9 @@ pub fn process(source: &[u8], deadline: Instant) -> Result<Vec<Variant>, Reject>
     }
     in_time(deadline)?;
     variants.push(encode(&main)?);
-    Ok(variants)
+    in_time(deadline)?;
+    let share = share(&main)?;
+    Ok(Pictures { variants, share })
 }
 
 fn in_time(deadline: Instant) -> Result<(), Reject> {
@@ -155,15 +168,45 @@ fn encode(image: &DynamicImage) -> Result<Variant, Reject> {
     })
 }
 
+fn share(main: &DynamicImage) -> Result<Vec<u8>, Reject> {
+    let scale = f64::from(SHARE_SIDE) / f64::from(main.width().max(main.height()));
+    let small = if scale < 1.0 {
+        &resize(main, scale)?
+    } else {
+        main
+    };
+    let pixels = match small {
+        DynamicImage::ImageRgba8(pixels) => &on_white(pixels),
+        DynamicImage::ImageRgb8(pixels) => pixels,
+        _ => return Err(Reject::Invalid),
+    };
+    let mut jpeg = Vec::new();
+    JpegEncoder::new_with_quality(&mut jpeg, SHARE_QUALITY)
+        .encode_image(pixels)
+        .map_err(|_| Reject::Invalid)?;
+    Ok(jpeg)
+}
+
+/// JPEG không có nền trong suốt.
+fn on_white(image: &RgbaImage) -> RgbImage {
+    RgbImage::from_fn(image.width(), image.height(), |x, y| {
+        let [red, green, blue, alpha] = image.get_pixel(x, y).0.map(u32::from);
+        Rgb([red, green, blue].map(|color| ((color * alpha + 255 * (255 - alpha)) / 255) as u8))
+    })
+}
+
 #[cfg(test)]
 mod tests {
     use std::time::Duration;
 
-    use image::codecs::jpeg::JpegEncoder;
     use image::codecs::png::PngEncoder;
-    use image::{ExtendedColorType, ImageEncoder, ImageFormat, Rgb, RgbImage, Rgba, RgbaImage};
+    use image::{ExtendedColorType, ImageEncoder, ImageFormat, Rgba};
 
     use super::*;
+
+    fn process(source: &[u8], deadline: Instant) -> Result<Vec<Variant>, Reject> {
+        super::process(source, deadline).map(|pictures| pictures.variants)
+    }
 
     fn soon() -> Instant {
         Instant::now() + Duration::from_secs(60)
@@ -241,6 +284,31 @@ mod tests {
                 (variant.width, variant.height)
             );
         }
+    }
+
+    #[test]
+    fn makes_a_jpeg_for_links() {
+        let share = |source: Vec<u8>| {
+            let bytes = super::process(&source, soon()).unwrap().share;
+            assert!(!bytes.windows(4).any(|part| part == b"GPS-"));
+            image::load_from_memory_with_format(&bytes, ImageFormat::Jpeg)
+                .unwrap()
+                .into_rgb8()
+        };
+        let wide = share(jpeg(&two_tone(2000, 1000), 1, None));
+        assert_eq!(wide.dimensions(), (1200, 600));
+        let turned = share(jpeg(&two_tone(2000, 1000), 6, None));
+        assert_eq!(turned.dimensions(), (600, 1200));
+        let small = share(jpeg(&two_tone(300, 200), 1, None));
+        assert_eq!(small.dimensions(), (300, 200));
+        let mut logo = RgbaImage::from_pixel(200, 100, Rgba([200, 0, 0, 0]));
+        for x in 100..200 {
+            (0..100).for_each(|y| logo.put_pixel(x, y, Rgba([200, 0, 0, 255])));
+        }
+        let logo = share(png(&logo));
+        assert!(logo.get_pixel(20, 50).0.iter().all(|color| *color > 250));
+        let [red, green, _] = logo.get_pixel(180, 50).0;
+        assert!(red > 180 && green < 30);
     }
 
     #[test]

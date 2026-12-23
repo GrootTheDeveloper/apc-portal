@@ -1,8 +1,10 @@
 import { type ReactNode, useCallback, useEffect, useMemo, useRef, useState } from 'react'
 
 import { AuthContext, type AuthState } from '../hooks/useAuth'
+import { anyUnsaved, discardUnsaved } from '../hooks/useUnsaved'
 import { api, ApiError, endsSession, onUnauthorized } from '../lib/api'
-import type { Me } from '../lib/auth'
+import { guardRedirect, type Me } from '../lib/auth'
+import { SessionLost } from './SessionLost'
 
 /**
  * Giữ người dùng hiện tại trong bộ nhớ (không localStorage). Hỏi /auth/me khi mở web và mỗi lần quay lại tab,
@@ -12,10 +14,12 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   const [user, setUser] = useState<Me | null>(null)
   const [status, setStatus] = useState<AuthState['status']>('loading')
   const [error, setError] = useState<ApiError>()
-  const statusRef = useRef(status)
+  /** phiên vừa mất mà trang còn chữ chưa lưu: giữ nguyên trang, chờ đăng nhập lại */
+  const [lost, setLost] = useState(false)
+  const latest = useRef({ status, user, lost })
   useEffect(() => {
-    statusRef.current = status
-  }, [status])
+    latest.current = { status, user, lost }
+  }, [status, user, lost])
 
   // Đếm số lần đổi người dùng: /auth/me trả lời trễ, sau khi vừa đăng nhập hay vừa nhập mã xong, thì bỏ qua.
   const changes = useRef(0)
@@ -23,39 +27,61 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     changes.current += 1
     setUser(me)
     setStatus(me ? 'authenticated' : 'guest')
+    setLost(false)
   }, [])
+
+  const endSession = useCallback(() => {
+    const started = changes.current
+    // Form đang gửi phải nhận lỗi xong mới báo là còn chữ chưa lưu, nên chờ một nhịp rồi mới xem.
+    setTimeout(() => {
+      if (changes.current !== started) return
+      if (anyUnsaved()) setLost(true)
+      else setMe(null)
+    }, 100)
+  }, [setMe])
 
   const refresh = useCallback(async () => {
     setStatus((current) => (current === 'error' ? 'loading' : current))
     const started = changes.current
     try {
       const me = await api<Me>('/auth/me')
-      if (changes.current === started) setMe(me)
+      if (changes.current !== started) return me
+      if (latest.current.lost) {
+        // Người khác vừa đăng nhập thì trang này không phải của họ; đúng người mà còn thiếu bước 2 lớp thì chờ tiếp.
+        if (me.id !== latest.current.user?.id) {
+          discardUnsaved()
+          window.location.assign('/')
+          return null
+        }
+        if (guardRedirect(me, { alumni: true }).action !== 'allow') return null
+      }
+      setMe(me)
       return me
     } catch (caught) {
       if (changes.current !== started) return null
       // Chỉ 401 mới là hết phiên. Lỗi mạng, 502/503 lúc máy chủ khởi động lại… thì giữ nguyên người dùng, lần sau hỏi lại.
       // Chưa biết là ai thì báo lỗi chứ không coi là khách, để người đang đăng nhập không bị đẩy ra trang đăng nhập.
       if (endsSession(caught)) {
-        setMe(null)
+        if (latest.current.status === 'authenticated') endSession()
+        else setMe(null)
         return null
       }
       setError(caught instanceof ApiError ? caught : new ApiError(0, 'unknown', 'Tụi mình chưa mở được trang. Bạn thử lại giúp nhé.'))
       setStatus((current) => (current === 'loading' ? 'error' : current))
       return null
     }
-  }, [setMe])
+  }, [endSession, setMe])
 
   useEffect(() => {
     // Bất kỳ request nào nhận 401 khi đang đăng nhập: phiên đã hết hạn hoặc bị thu hồi.
     onUnauthorized(() => {
-      if (statusRef.current === 'authenticated') setMe(null)
+      if (latest.current.status === 'authenticated') endSession()
     })
     // oxlint-disable-next-line react/set-state-in-effect -- hỏi máy chủ một lần khi mở web
     void refresh()
 
     const askAgain = () => {
-      if (document.visibilityState === 'visible' && ['authenticated', 'error'].includes(statusRef.current)) void refresh()
+      if (document.visibilityState === 'visible' && ['authenticated', 'error'].includes(latest.current.status)) void refresh()
     }
     document.addEventListener('visibilitychange', askAgain)
     window.addEventListener('online', askAgain)
@@ -64,7 +90,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       document.removeEventListener('visibilitychange', askAgain)
       window.removeEventListener('online', askAgain)
     }
-  }, [refresh, setMe])
+  }, [refresh, endSession])
 
   const login = useCallback(
     async (username: string, password: string) => {
@@ -90,5 +116,18 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     () => ({ status, user, error, login, logout, refresh, setMe }),
     [status, user, error, login, logout, refresh, setMe],
   )
-  return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>
+  return (
+    <AuthContext.Provider value={value}>
+      {children}
+      {lost && (
+        <SessionLost
+          onBack={async () => (await refresh()) !== null}
+          onLeave={() => {
+            discardUnsaved()
+            setMe(null)
+          }}
+        />
+      )}
+    </AuthContext.Provider>
+  )
 }

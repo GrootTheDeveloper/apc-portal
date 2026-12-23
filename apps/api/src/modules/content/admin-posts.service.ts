@@ -11,7 +11,7 @@ import { AUDIT_ACTIONS, audit, AuditCategory, AuditResult } from '../audit/servi
 import { type AuthUser, canAccessDepartment, canPublishWeb, departmentScope, hasRole } from '../auth/rbac.js'
 import { consentedSubjects } from '../consent/service.js'
 import { publicVisible } from '../events/service.js'
-import { escapeLikeQuery, readMinutes } from './service.js'
+import { readMinutes, titledLike } from './service.js'
 
 // Bài viết và thông báo (docs/03 FLOW-17). Hai chỗ dễ nhầm:
 // - Bài đã đăng: sửa là ghi vào cột `draft`, bản đang chạy chỉ đổi khi PUBLISH lần nữa ("Cập nhật bài").
@@ -318,7 +318,7 @@ export async function listAdminPosts(user: AuthUser, rawQuery: unknown, now = ne
       ...(query.category ? { category: query.category } : {}),
       ...(query.departmentId ? { departmentId: query.departmentId } : {}),
       ...(query.scope ? { scope: query.scope } : {}),
-      ...(query.q ? { title: { contains: escapeLikeQuery(query.q), mode: 'insensitive' } } : {}),
+      ...(await titledLike('posts', query.q)),
     },
   ]
   const views: Record<View, Prisma.PostWhereInput> = {

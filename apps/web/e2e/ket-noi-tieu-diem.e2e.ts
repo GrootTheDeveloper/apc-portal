@@ -40,7 +40,11 @@ test('mất mạng lúc mở trang: báo lỗi và thử lại được, không 
   await expect(page.getByText('Rớt mạng rồi')).toHaveCount(0)
 })
 
-test('sang trang khác thì tiêu điểm tới tiêu đề trang mới', async ({ page }) => {
+test('sang trang khác thì tiêu điểm tới tiêu đề trang mới, kể cả lúc nội dung còn chờ dải đợt tuyển', async ({ page }) => {
+  await page.route('**/api/public/recruitment-rounds*', async (route) => {
+    await new Promise((resolve) => setTimeout(resolve, 900))
+    await route.continue()
+  })
   await page.goto('/news')
   await page.getByRole('navigation').getByRole('link', { name: 'Dự án' }).first().click()
   await expect(page).toHaveURL(/\/projects$/)

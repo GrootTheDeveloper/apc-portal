@@ -65,14 +65,14 @@ export function RoundDialog({ onChanged }: { onChanged: () => void }) {
       {id === 'new' ? (
         <RoundForm go={go} onChanged={onChanged} />
       ) : (
-        <AsyncState loading={loading || (step === 'opened' && refreshing)} error={error} empty={false} onRetry={reload}>
+        // Mỗi bước dựng từ `round`: vừa lưu xong thì chờ bản mới về rồi mới hiện, nếu không chữ sửa trong lúc chờ bị mất.
+        <AsyncState loading={loading || refreshing} error={error} empty={false} onRetry={reload}>
           {round &&
             (opened ? (
               <Opened round={round} onWaiting={() => go(round.id, 'waiting')} />
             ) : waiting ? (
               <WaitingList round={round} />
             ) : round.status === 'DRAFT' && step === 'questions' ? (
-              // Vừa sửa mốc xong thì `round` còn là bản cũ một nhịp: theo mốc mới, nếu không lần tự lưu đầu tiên bị 409.
               <QuestionStep key={round.updatedAt} round={round} go={go} onChanged={changed} />
             ) : (
               <RoundForm key={round.updatedAt} round={round} go={go} onChanged={changed} />
@@ -107,9 +107,11 @@ const inDays = (days: number) => dayOf(new Date(Date.now() + days * DAY))
 const DATES = ['opensAt', 'closesAt', 'interviewFrom', 'interviewTo', 'resultsBy', 'firstMeetingAt', 'replyDueAt'] as const
 type DateField = (typeof DATES)[number]
 /** Mốc bắt đầu tính từ 0 giờ, mốc hạn tính tới hết ngày. */
-const STARTS: readonly DateField[] = ['opensAt', 'interviewFrom', 'firstMeetingAt']
+const STARTS: readonly DateField[] = ['opensAt', 'interviewFrom']
+/** Giờ hẹn hay dùng của CLB, gợi ý cho buổi đầu tiên. */
+const EVENING = '19:00'
 
-type Values = { title: string; targetCount: string; departmentIds: string[]; allowUndecided: boolean; interviewMode: AdminRecruitmentRound['interviewMode'] } & Record<DateField, string>
+type Values = { title: string; targetCount: string; departmentIds: string[]; allowUndecided: boolean; interviewMode: AdminRecruitmentRound['interviewMode']; firstMeetingTime: string } & Record<DateField, string>
 
 const valuesOf = (round: AdminRecruitmentRound): Values => ({
   title: round.title,
@@ -117,6 +119,7 @@ const valuesOf = (round: AdminRecruitmentRound): Values => ({
   departmentIds: round.departments.map((department) => department.id),
   allowUndecided: round.allowUndecided,
   interviewMode: round.interviewMode,
+  firstMeetingTime: toVnDatetimeInput(round.firstMeetingAt).slice(11) || EVENING,
   ...(Object.fromEntries(DATES.map((field) => [field, dayOf(round[field])])) as Record<DateField, string>),
 })
 
@@ -133,6 +136,7 @@ const suggested = (): Omit<Values, 'departmentIds'> => ({
   resultsBy: inDays(18),
   replyDueAt: inDays(20),
   firstMeetingAt: inDays(24),
+  firstMeetingTime: EVENING,
 })
 
 const MODES = [
@@ -195,10 +199,10 @@ function RoundFields({ round, departments, go, onChanged }: { round: AdminRecrui
   function body() {
     const dates = Object.fromEntries(
       DATES.map((field) => {
-        // Ngày không đổi thì gửi lại đúng giờ đang lưu.
-        if (round && values[field] === start[field]) return [field, round[field]]
-        // Buổi đầu có giờ hẹn riêng thì dời ngày vẫn giữ giờ đó.
-        const time = (field === 'firstMeetingAt' && toVnDatetimeInput(round?.firstMeetingAt).slice(11)) || (STARTS.includes(field) ? '00:00' : '23:59')
+        const meeting = field === 'firstMeetingAt'
+        // Không đổi gì thì gửi lại đúng giờ đang lưu.
+        if (round && values[field] === start[field] && (!meeting || values.firstMeetingTime === start.firstMeetingTime)) return [field, round[field]]
+        const time = meeting ? values.firstMeetingTime || EVENING : STARTS.includes(field) ? '00:00' : '23:59'
         return [field, values[field] ? fromVnDatetimeInput(`${values[field]}T${time}`) : null]
       }),
     )
@@ -338,7 +342,7 @@ function RoundFields({ round, departments, go, onChanged }: { round: AdminRecrui
             <FieldError messages={dateProblems} />
           </div>
 
-          <div className="grid gap-3.5 sm:grid-cols-[190px_1fr]">
+          <div className="grid gap-3.5 sm:grid-cols-[150px_150px_1fr]">
             <div>
               <p aria-hidden className="mb-1 font-extrabold">
                 Trả lời trước
@@ -349,6 +353,12 @@ function RoundFields({ round, departments, go, onChanged }: { round: AdminRecrui
               </div>
               <FieldError messages={errors.fields.replyDueAt} />
             </div>
+            <label className="font-extrabold">
+              <span className="mb-1 block">Buổi đầu lúc</span>
+              <span className="flex min-h-11 items-center rounded-[9px] px-3 shadow-[inset_0_0_0_1.5px_var(--edge)] has-[:focus-visible]:outline has-[:focus-visible]:outline-[3px] has-[:focus-visible]:outline-apc-blue">
+                <input type="time" name="firstMeetingTime" value={values.firstMeetingTime} disabled={!values.firstMeetingAt} className="min-w-0 flex-1 bg-transparent font-bold outline-none disabled:text-muted" onChange={(event) => set({ firstMeetingTime: event.target.value })} />
+              </span>
+            </label>
             <div role="group" aria-labelledby="round-mode">
               <p id="round-mode" className="mb-1 font-extrabold">
                 Hình thức phỏng vấn

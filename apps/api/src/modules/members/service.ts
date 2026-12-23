@@ -1,11 +1,12 @@
 import { z } from 'zod'
 
-import type { Prisma } from '../../db/generated/client.js'
+import { Prisma } from '../../db/generated/client.js'
 import type { MemberStatus, MemberStatusAction, OfficerPosition, Role } from '../../db/generated/enums.js'
 import { db } from '../../db/client.js'
 import { schoolYearOf, schoolYearRange } from '../../lib/clubYear.js'
 import { conflict, forbidden, notFound } from '../../lib/errors.js'
 import { pageArgs, pageQuery, toPage } from '../../lib/pagination.js'
+import { idsWith } from '../../lib/searchText.js'
 import { AUDIT_ACTIONS, audit, AuditCategory, AuditResult, type AuditRequestLike } from '../audit/service.js'
 import { activeRoleWhere } from '../accounts/privileged.js'
 import { SEAT_LABEL } from '../accounts/roles.js'
@@ -65,12 +66,7 @@ export async function membersWhere(user: AuthUser, rawFilter: unknown, now = new
     memberStatus: query.status ?? { in: ['ACTIVE', 'PAUSED'] },
   }
 
-  if (query.q) {
-    where.OR = [
-      { fullName: { contains: query.q, mode: 'insensitive' } },
-      { studentId: { contains: query.q, mode: 'insensitive' } },
-    ]
-  }
+  if (query.q) where.id = { in: await idsWith(Prisma.sql`users t`, Prisma.sql`concat_ws(' ', t."fullName", t."studentId")`, query.q) }
 
   // Ai cũng có vai nền MEMBER nên lọc MEMBER là không lọc.
   if (query.role && query.role !== 'MEMBER') where.roles = { some: { role: query.role, ...activeRoleWhere(now) } }

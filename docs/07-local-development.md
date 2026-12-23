@@ -2,9 +2,9 @@
 
 | Thuộc tính | Giá trị |
 | --- | --- |
-| Phiên bản | 1.2 |
+| Phiên bản | 1.3 |
 | Trạng thái | Đã duyệt |
-| Ngày cập nhật | 01/10/2026 |
+| Ngày cập nhật | 23/12/2026 |
 
 Tài liệu này hướng dẫn cài đặt từ một máy Windows chưa có công cụ lập trình nào đến khi mở được trang chủ APC trên trình duyệt. Thời gian dự kiến: 45–60 phút, phần lớn là chờ tải. Máy macOS xem mục 9.
 
@@ -284,6 +284,7 @@ Thay mục 2–5 bằng các bước sau, các mục còn lại giữ nguyên.
 | Mailpit – SMTP | `localhost:1025` |
 | Kho tệp S3 (SeaweedFS) | http://localhost:9000 |
 | Kho tệp – giao diện quản trị | http://localhost:9001 |
+| Dịch vụ ảnh (chỉ khi bật, mục 10.3) | http://127.0.0.1:8090 |
 
 Email do API gửi (qua `enqueueEmail`) được worker trong process API gửi đi sau tối đa khoảng 10 giây và hiện ở Mailpit. `.env` cần có `SMTP_FROM` (xem `.env.example`); thiếu thì email chuyển trạng thái `FAILED` và log API báo "Thiếu cấu hình SMTP_FROM". Xem trạng thái từng email trong bảng `notification_deliveries` bằng `db:studio`.
 
@@ -310,11 +311,15 @@ Lệnh `migrate reset` xóa toàn bộ dữ liệu trong database local. Không 
 2. Đặt `FILE_SCAN_MODE=clamav` trong `.env`, chạy lại `pnpm dev`.
 3. Tắt: `node scripts/compose.mjs --profile scan stop clamav`, đổi lại `FILE_SCAN_MODE=skip`.
 
+**Thu nhỏ ảnh (`apps/media`).** `MEDIA_URL` để trống thì ảnh tải lên được lưu không thu nhỏ. Khi cần thử: `node scripts/compose.mjs --profile media up -d --build media`, đặt `MEDIA_URL=http://127.0.0.1:8090` trong `.env` rồi chạy lại `pnpm dev`. Chi tiết ở [apps/media/README.md](../apps/media/README.md).
+
 ### 10.4. Sửa trang chủ
 
 Trang chủ là các component React trong `apps/web/src/pages/home/sections/`; Navbar và Footer nằm ở `apps/web/src/layouts/`. Sửa trực tiếp các file này, rồi chạy `pnpm check` và mở trang `/` để kiểm tra.
 
-Lệnh `pnpm homepage:import` chỉ làm mới ảnh tham chiếu từ `design-reference/homepage`, không thay đổi giao diện đang chạy.
+Chữ và ảnh trang chủ sửa được ở trang quản trị Website (`/admin/website`), không cần sửa code.
+
+Không chạy `pnpm homepage:import`: lệnh này ghi đè `apps/web/src/pages/home/home.css` bằng CSS của bản tham chiếu trong `design-reference/homepage`.
 
 ### 10.5. Tài khoản mẫu
 

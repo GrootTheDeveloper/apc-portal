@@ -1,4 +1,4 @@
-import { expect, test } from '@playwright/test'
+import { expect, type Locator, test } from '@playwright/test'
 
 import { loginAsAdmin, loginAsUser, noOverflow } from './helpers.js'
 
@@ -169,6 +169,61 @@ test('đổi ảnh đại diện xong thì ảnh trên thanh đầu đổi theo,
   const { avatarUrl } = (await (await saved).json()) as { avatarUrl: string }
   await expect(page).toHaveURL(/\/portal\/profile$/)
   await expect(page.locator('.account-menu summary img')).toHaveAttribute('src', new RegExp(`^${avatarUrl}`))
+})
+
+for (const [who, start] of [['member.a', '/portal/feed'], ['manager.a', '/admin/events']] as const) {
+  test(`đăng xuất ở ${start} thì về trang chủ và ở yên đó`, async ({ page }) => {
+    await loginAsUser(page, who)
+    await page.waitForURL(/\/(portal|admin)/)
+    await page.goto(start)
+    const account = page.locator('.account-menu')
+    await account.locator('summary').click()
+    await account.getByRole('button', { name: 'Đăng xuất' }).click()
+    await expect(page.getByRole('link', { name: 'Đăng nhập' }).first()).toBeVisible()
+    // Trang vừa rời không kịp đẩy sang /login.
+    await page.waitForTimeout(500)
+    await expect(page).toHaveURL(/\/$/)
+  })
+}
+
+/** Lệnh đang chạy dở có thể báo hết phiên trước cả cú bấm, khi đó nút không còn để bấm nữa. */
+const clickOrGone = (target: Locator) => target.click({ timeout: 5000 }).catch(() => undefined)
+
+test('hết phiên lúc đang viết: trang ở yên, đăng nhập lại ở thẻ khác rồi lưu tiếp được', async ({ page, context }) => {
+  await loginAsUser(page, 'member.a')
+  await page.waitForURL(/\/portal/)
+  await page.goto('/portal/profile/edit')
+  const about = page.getByLabel('Một câu về bạn')
+  const text = `Viết dở ${Date.now()}`
+  await about.fill(text)
+  await context.clearCookies()
+  await clickOrGone(page.getByRole('button', { name: 'Lưu', exact: true }).first())
+  const dialog = page.getByRole('alertdialog', { name: 'Bạn cần đăng nhập lại' })
+  await expect(dialog).toBeVisible()
+  await page.keyboard.press('Escape')
+  await expect(dialog).toBeVisible()
+  await dialog.getByRole('button', { name: 'Mình đăng nhập rồi' }).click()
+  await expect(dialog.getByRole('status')).toContainText('chưa thấy bạn đăng nhập')
+
+  const [tab] = await Promise.all([context.waitForEvent('page'), dialog.getByRole('link', { name: /^Đăng nhập lại/ }).click()])
+  await expect(tab).toHaveURL(/\/login$/)
+  await loginAsUser(tab, 'member.a')
+  await tab.waitForURL(/\/portal/)
+  await tab.close()
+  await dialog.getByRole('button', { name: 'Mình đăng nhập rồi' }).click()
+  await expect(dialog).toHaveCount(0)
+  await expect(about).toHaveValue(text)
+  await page.getByRole('button', { name: 'Lưu', exact: true }).first().click()
+  await expect.poll(async () => (await (await page.request.get('/api/portal/me/profile')).json()).tagline).toBe(text)
+})
+
+test('hết phiên mà không viết gì dở thì sang trang đăng nhập, xong về đúng chỗ', async ({ page, context }) => {
+  await loginAsUser(page, 'member.a')
+  await page.waitForURL(/\/portal/)
+  await page.goto('/portal/events')
+  await context.clearCookies()
+  await clickOrGone(page.locator('a[href="/portal/feed"]:visible').first())
+  await expect(page).toHaveURL(/\/login\?returnTo=%2Fportal%2F(events|feed)$/)
 })
 
 test('đăng xuất: còn phần chưa lưu thì hỏi trước, máy chủ lỗi thì ở lại và báo', async ({ page }) => {

@@ -2,9 +2,10 @@ import type { FastifyReply } from 'fastify'
 import { z } from 'zod'
 
 import { db } from '../../db/client.js'
-import { type Prisma, ProjectType } from '../../db/generated/client.js'
+import { Prisma, ProjectType } from '../../db/generated/client.js'
 import { notFound } from '../../lib/errors.js'
 import { pageArgs, pageQuery, toPage } from '../../lib/pagination.js'
+import { idsWith } from '../../lib/searchText.js'
 import { eventListSelect, hideOnlineUrl, publicVisible } from '../events/service.js'
 import { ensureShareCodes } from '../faces/people.js'
 import { sendStoredFile, type FilesContext } from '../files/service.js'
@@ -37,7 +38,7 @@ const newestFirst = [{ publishedAt: { sort: 'desc', nulls: 'last' } }, { id: 'de
 // ─── NEWS (POST) ──────────────────────────────────────────────────────────────
 
 /** Bài công khai: đã công bố và phạm vi PUBLIC. Bài nháp, lưu trữ, nội bộ coi như không tồn tại (docs/02 §12). */
-const publicPost = { status: 'PUBLISHED', scope: 'PUBLIC' } as const
+export const publicPost = { status: 'PUBLISHED', scope: 'PUBLIC' } as const
 
 /** Chỉ select các trường cần hiển thị — KHÔNG lấy authorId, publishedById, departmentId. */
 const newsSearchSelect = {
@@ -201,30 +202,28 @@ export async function projectMemberAvatar(context: FilesContext, reply: FastifyR
   return sendStoredFile(context, reply, { id, purpose: 'AVATAR', visibility: 'INTERNAL', scanStatus: 'CLEAN' }, 'private, no-store')
 }
 
-/** Prisma translates `contains` to SQL LIKE; quote LIKE metacharacters as literals. */
-export function escapeLikeQuery(value: string) {
-  return value.replace(/[\\%_]/g, (character) => `\\${character}`)
-}
+/** Lọc theo tiêu đề cho ô tìm của danh sách bài viết, sự kiện, dự án; chưa gõ gì thì không lọc. */
+export const titledLike = async (table: 'posts' | 'events' | 'projects', q: string | undefined) => (q ? { id: { in: await idsWith(Prisma.raw(`${table} t`), Prisma.sql`t.title`, q) } } : {})
 
 /** Tìm nội dung theo tiêu đề, chỉ trong các nhóm đang công khai. */
 export async function searchPublicContent(rawQuery: unknown) {
   const { q } = publicSearchQuery.parse(rawQuery)
-  const titleFilter = q ? { title: { contains: escapeLikeQuery(q), mode: 'insensitive' as const } } : {}
+  const [inPosts, inEvents, inProjects] = await Promise.all([titledLike('posts', q), titledLike('events', q), titledLike('projects', q)])
   const [news, events, projects] = await Promise.all([
     db.post.findMany({
-      where: { ...publicPost, ...titleFilter },
+      where: { ...publicPost, ...inPosts },
       orderBy: [...newestFirst],
       take: 10,
       select: newsSearchSelect,
     }),
     db.event.findMany({
-      where: { ...publicVisible, ...titleFilter },
+      where: { ...publicVisible, ...inEvents },
       orderBy: [{ startAt: 'desc' }, { id: 'desc' }],
       take: 10,
       select: eventListSelect,
     }),
     db.project.findMany({
-      where: { status: 'PUBLISHED', ...titleFilter },
+      where: { status: 'PUBLISHED', ...inProjects },
       orderBy: [...projectOrder],
       take: 10,
       select: projectCardSelect,

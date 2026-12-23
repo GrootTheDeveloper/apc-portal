@@ -217,7 +217,6 @@ Kịch bản viết từ phiếu việc và User Flow, **không cần chờ ch�
    | --- | --- |
    | Thông tin APC | Tên, sứ mệnh, mô tả ngắn, email liên hệ, fanpage, link UMTOJ, link chính thức khác |
    | Ban chuyên môn | Tên ban, mô tả, đầu mối liên hệ, thứ tự hiển thị |
-   | Số liệu | 4 chỉ số ở phần đầu trang chủ (tên chỉ số, con số, nguồn) |
    | Bài viết | Tiêu đề, tóm tắt, nội dung, chuyên mục, ngày, link ảnh, người cung cấp |
    | Dự án | Tên, mô tả, công nghệ, link sản phẩm, link mã nguồn, thành viên tham gia, link ảnh |
    | Duyệt | Nội dung, người duyệt thuộc Ban Chủ nhiệm, ngày duyệt, được phép công bố (Có/Không) |
@@ -226,7 +225,6 @@ Kịch bản viết từ phiếu việc và User Flow, **không cần chờ ch�
 3. Với mỗi nội dung có tên hoặc ảnh thành viên: nhắn thành viên đó tự bật đồng ý công khai tại `/portal/privacy` (B5). Người khác không bật thay được (MEM-12); trang quản trị C3, C4 tự chặn công bố khi thiếu đồng ý.
 4. Logo, tên đối tác: chỉ đưa lên khi có xác nhận của Ban Chủ nhiệm trong tab Duyệt.
 5. Nhập và công bố do người giữ vai trò `BOARD` thực hiện bằng tài khoản của chính họ (AC-05, RP-18); người phụ trách Q4 chuẩn bị Sheet, hướng dẫn thao tác và kiểm tra kết quả trên trang công khai.
-6. Gửi Ban Chủ nhiệm xác nhận 4 chỉ số trang chủ; người phụ trách C cập nhật số trong `HeroSection.tsx` qua PR.
 
 **Xong khi:**
 
@@ -234,7 +232,6 @@ Kịch bản viết từ phiếu việc và User Flow, **không cần chờ ch�
 - [ ] Đến CN 06/12, mọi trang công khai trên production có nội dung thật, không còn nội dung mẫu.
 - [ ] Mọi dòng trong Sheet đã nhập có "Được phép công bố: Có" kèm người duyệt.
 - [ ] Không có tên, ảnh thành viên nào thiếu đồng ý công khai.
-- [ ] 4 chỉ số trang chủ đã được Ban Chủ nhiệm xác nhận.
 
 ## Liên tục (05/10 – 29/11)
 

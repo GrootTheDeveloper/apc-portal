@@ -30,6 +30,7 @@ export type TodayTask = { count: number; dueAt: string | null } & (
   | { kind: 'APPLICATIONS'; roundId: string; year: number; wholeRound: boolean }
   | { kind: 'INTERVIEWS'; slots: { startAt: string; name: string }[] }
   | { kind: 'DATA_REQUESTS'; firstId: string }
+  | { kind: 'APPEALS'; first: { id: string; title: string }; names: string[] }
   | { kind: 'PROPOSALS'; first: FirstEvent & { returned: boolean } }
   | { kind: 'POSTS'; first: { id: string; title: string }; names: string[] }
   | { kind: 'EVENT_DRAFTS'; first: FirstEvent & { requested: boolean } }
@@ -156,6 +157,15 @@ export function taskLine(task: TodayTask, { departments, now = new Date(), canPu
         phoneNote: due!.text,
         due: due!,
         action: { label: 'Xem', to: count === 1 ? `/admin/data-requests/${task.firstId}` : '/admin/data-requests' },
+      }
+    case 'APPEALS':
+      return {
+        ...base,
+        icon: 'how_to_reg',
+        title: 'Báo bị ghi vắng nhầm',
+        note: `${namesText(task.names)} chờ bạn xem lại, buổi ${task.first.title}`,
+        phoneNote: `${namesText(task.names)} chờ bạn xem lại`,
+        action: { label: 'Xem', to: `/admin/events/${task.first.id}/attendance` },
       }
     case 'PROPOSALS': {
       const days = daysUntil(task.first.startAt, now)

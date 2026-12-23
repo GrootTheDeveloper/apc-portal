@@ -346,7 +346,7 @@ Mức **Bắt buộc** là điều kiện của lần phát hành đầu (mục 
 | YEAR-05 | Ban Chủ nhiệm xem lại từng năm, nhập năm cũ từ tệp và khép năm; năm đã khép chỉ để xem, mở lại phải có lý do | Nên có |
 | YEAR-06 | Bàn giao nhiệm kỳ gồm vai trò, việc đang dở và đồ chung; mỗi mục hoàn tất khi người nhận xác nhận | Nên có |
 | YEAR-07 | Ban Chủ nhiệm giữ danh sách đồ và tài khoản dùng chung với người giữ, người dự phòng và ngày hết hạn; không lưu mật khẩu | Nên có |
-| YEAR-08 | Ban Chủ nhiệm ghi sổ thu chi theo năm học: mỗi khoản có loại, số tiền, ngày, sự kiện liên quan và ảnh hóa đơn; xem tổng, quyết toán từng sự kiện so với dự trù và tải về. Khoản chi thiếu ảnh được tô nổi; khoản đã bỏ không tính vào tổng nhưng vẫn lưu và có nhật ký. Tiền còn lại của năm trước tự chuyển sang năm sau. Năm đã khép thì sổ của năm đó chỉ để xem (`YEAR-05`) | Nên có |
+| YEAR-08 | Ban Chủ nhiệm ghi sổ thu chi theo năm học: mỗi khoản có loại, số tiền, ngày, sự kiện liên quan và ảnh hóa đơn; xem tổng, quyết toán từng sự kiện so với dự trù và tải về. Khoản chi thiếu ảnh được tô nổi; khoản đã bỏ không tính vào tổng nhưng vẫn lưu và có nhật ký. Tiền còn lại của năm trước tự chuyển sang năm sau. Ngày thuộc năm học chưa có trên Portal thì không nhận. Năm đã khép thì sổ của năm đó chỉ để xem (`YEAR-05`) | Nên có |
 
 ## 8. Quy tắc nghiệp vụ
 

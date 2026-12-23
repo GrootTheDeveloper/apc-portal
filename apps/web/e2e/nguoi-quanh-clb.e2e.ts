@@ -93,5 +93,6 @@ test('trưởng ban chỉ thấy tab Trong CLB, mở thẳng hộp liên hệ th
   await page.getByRole('button', { name: /^Cần hỏi thăm/ }).click()
   await expect(page.getByText(/chưa có ai cần hỏi thăm|Bấm vào tên|5 buổi gần nhất/i).first()).toBeVisible()
   await page.goto('/admin/members/contacts/new')
-  await expect(page.getByRole('dialog', { name: 'Thêm liên hệ' })).toHaveCount(0)
+  await expect(page.getByRole('heading', { name: 'Trang này của Ban Chủ nhiệm' })).toBeVisible()
+  await expect(page.getByRole('dialog').getByRole('textbox')).toHaveCount(0)
 })

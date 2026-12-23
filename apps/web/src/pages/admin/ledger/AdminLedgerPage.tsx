@@ -151,14 +151,9 @@ export function AdminLedgerPage() {
     })
   }
 
-  const form = {
-    events: options.data?.events,
-    onRetryEvents: options.error && options.reload,
-    onReload: () => {
-      close()
-      reload()
-    },
-  }
+  // Người khác vừa sửa khoản đang mở: tải lại thì hộp ở yên và hiện bản mới.
+  const editing = dialog?.type === 'edit' ? (data?.items.find((item) => item.id === dialog.entry.id) ?? dialog.entry) : undefined
+  const form = { events: options.data?.events, onRetryEvents: options.error && options.reload, onReload: reload }
 
   return (
     <main>
@@ -259,9 +254,9 @@ export function AdminLedgerPage() {
           <EntryForm {...form} modal onSaved={(entry) => saved(entry, true)} />
         </AdminModal>
       )}
-      {dialog?.type === 'edit' && (
-        <AdminModal narrow title={dialog.entry.title} onClose={close}>
-          <EntryForm {...form} modal entry={dialog.entry} onSaved={(entry) => saved(entry, false)} onArchive={() => setDialog({ type: 'archive', entry: dialog.entry })} />
+      {editing && (
+        <AdminModal narrow title={editing.title} onClose={close}>
+          <EntryForm key={editing.updatedAt} {...form} modal entry={editing} onSaved={(entry) => saved(entry, false)} onArchive={() => setDialog({ type: 'archive', entry: editing })} />
         </AdminModal>
       )}
       {dialog?.type === 'archive' && (

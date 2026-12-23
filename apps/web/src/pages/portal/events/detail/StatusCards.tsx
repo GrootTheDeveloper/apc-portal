@@ -33,7 +33,8 @@ export function TicketCard({ event, canCancel, onCancel }: { event: PortalEventD
 
   async function invite() {
     const link = `${location.origin}${event.audience === 'PUBLIC' ? `/events/${event.slug}` : `/portal/events/${event.id}`}`
-    const text = `${formatWeekday(event.startAt)} lúc ${formatTime(event.startAt)} có ${event.title}${event.location ? ` tại ${event.location}` : ''}. Bạn đi cùng mình nhé: ${link}`
+    const when = event.state === 'postponed' ? '' : `${formatWeekday(event.startAt)} lúc ${formatTime(event.startAt)} có `
+    const text = `${when}${event.title}${event.location ? ` tại ${event.location}` : ''}. Bạn đi cùng mình nhé: ${link}`
     if (!navigator.share) return copy(text, 'Đã chép lời mời, bạn dán gửi bạn bè nhé')
     // Đóng bảng chia sẻ mà không gửi cũng rơi vào đây, không cần báo lỗi.
     await navigator.share({ text }).catch(() => undefined)

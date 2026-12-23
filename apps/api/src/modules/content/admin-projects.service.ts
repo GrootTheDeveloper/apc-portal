@@ -10,7 +10,7 @@ import { normalizeLink } from '../../lib/questions.js'
 import { AUDIT_ACTIONS, audit, AuditCategory, AuditResult } from '../audit/service.js'
 import { type AuthUser, departmentScope, hasRole } from '../auth/rbac.js'
 import { projectPeople } from './project-people.js'
-import { escapeLikeQuery } from './service.js'
+import { titledLike } from './service.js'
 
 // Phần "Hiện trên web" của dự án (docs/03 FLOW-18). Dự án chưa lên web: sửa thẳng vào các cột. Dự án đang trên web: sửa ghi vào
 // cột `draft`, khách vẫn xem bản cũ tới khi publish lần nữa. Người làm và phần Nội bộ: project-internal.service.ts.
@@ -174,7 +174,7 @@ export async function listAdminProjects(user: AuthUser, rawQuery: unknown) {
       {
         ...(query.type ? { type: query.type } : {}),
         ...(query.departmentId ? { departmentId: query.departmentId } : {}),
-        ...(query.q ? { title: { contains: escapeLikeQuery(query.q), mode: 'insensitive' } } : {}),
+        ...(await titledLike('projects', query.q)),
       },
     ],
   }

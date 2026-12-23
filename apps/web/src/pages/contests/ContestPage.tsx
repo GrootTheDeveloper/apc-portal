@@ -63,7 +63,7 @@ function Contest({ contest }: { contest: PublicContest | null }) {
   const short = lineOf(contest, state)
   return (
     <>
-      <Seo title={contest?.title ?? 'APC Contest'} description={contest?.summary ?? 'Cuộc thi lập trình cá nhân của CLB APC. Bạn làm được tới đâu sẽ có điểm tới đó.'} path={contest ? `/contests/${contest.slug}` : '/contests'} imageUrl={contest?.coverImageUrl} />
+      <Seo title={contest?.title ?? 'APC Contest'} description={contest?.summary ?? 'Cuộc thi lập trình cá nhân của CLB APC. Bạn làm được tới đâu sẽ có điểm tới đó.'} path={contest ? `/contests/${contest.slug}` : '/contests'} />
       <section className="relative z-[1] bg-apc-blue px-[18px] text-paper md:px-8">
         <div aria-hidden className="absolute inset-0 overflow-hidden">
           <img alt="" src="/assets/mascot/manh_xanh.webp" width={560} height={507} className="absolute -right-[46px] -top-4 w-[230px] max-w-none lg:right-[31%] lg:-top-[34px] lg:w-[480px]" />

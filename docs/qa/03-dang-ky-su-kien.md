@@ -10,7 +10,7 @@
 | # | Thao tác | Kết quả phải thấy |
 | --- | --- | --- |
 | 1 | Mở trang sự kiện trên hệ thống | Hiển thị danh sách các sự kiện sắp diễn ra và đã diễn ra |
-| 2 | Bấm vào một sự kiện đang mở đăng ký | Mở trang chi tiết sự kiện với thông tin thời gian, địa điểm và nút đăng ký |
+| 2 | Bấm vào một sự kiện đang mở đăng ký | Mở trang chi tiết sự kiện với thông tin thời gian, địa điểm và nút **Giữ chỗ cho mình** |
 
 | Ngày chạy | Người chạy | Kết quả | Issue |
 | --- | --- | --- | --- |
@@ -24,8 +24,8 @@
 
 | # | Thao tác | Kết quả phải thấy |
 | --- | --- | --- |
-| 1 | Mở trang chi tiết sự kiện đang mở, bấm **Đăng ký** | Hiển thị form đăng ký tham gia sự kiện |
-| 2 | Điền thông tin hợp lệ (ví dụ: email 	hamgia1@example.com), bấm xác nhận | Đăng ký thành công, hiển thị mã vé hoặc thông báo xác nhận kèm mã tra cứu |
+| 1 | Mở trang chi tiết sự kiện đang mở, bấm **Giữ chỗ cho mình** | Hiển thị form giữ chỗ |
+| 2 | Điền thông tin hợp lệ (ví dụ: email 	hamgia1@example.com), tick ô đồng ý, bấm **Giữ chỗ** | Hiện "Bạn đã giữ được chỗ rồi!" kèm mã để xem lại |
 
 | Ngày chạy | Người chạy | Kết quả | Issue |
 | --- | --- | --- | --- |
@@ -40,7 +40,7 @@
 
 | # | Thao tác | Kết quả phải thấy |
 | --- | --- | --- |
-| 1 | Mở trang chi tiết sự kiện đã hết chỗ hoặc quá hạn | Nút đăng ký bị vô hiệu hóa hoặc ẩn đi; hoặc khi bấm có thông báo lý do cụ thể (hết chỗ / quá hạn) |
+| 1 | Mở trang chi tiết sự kiện đã hết chỗ hoặc quá hạn | Không có nút **Giữ chỗ cho mình**; thẻ ghi "Đủ ... bạn rồi" khi hết chỗ hoặc "Đã hết hạn giữ chỗ rồi" khi quá hạn |
 
 | Ngày chạy | Người chạy | Kết quả | Issue |
 | --- | --- | --- | --- |
@@ -54,8 +54,8 @@
 
 | # | Thao tác | Kết quả phải thấy |
 | --- | --- | --- |
-| 1 | Mở trang tra cứu vé/sự kiện, nhập mã tra cứu hợp lệ | Hiển thị thông tin đăng ký và trạng thái vé |
-| 2 | Bấm nút **Hủy đăng ký** (nếu sự kiện cho phép hủy trước hạn) | Cập nhật trạng thái thành đã hủy, giải phóng chỗ |
+| 1 | Mở `/lookup`, nhập mã ở KB-03-02 và email đã đăng ký, bấm **Xem** | Hiển thị thông tin đăng ký và trạng thái vé |
+| 2 | Bấm **Hủy giữ chỗ** (nếu còn hạn hủy), xác nhận trong hộp thoại | Cập nhật trạng thái thành đã hủy, giải phóng chỗ |
 
 | Ngày chạy | Người chạy | Kết quả | Issue |
 | --- | --- | --- | --- |

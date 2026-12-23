@@ -2,7 +2,7 @@ import { z } from 'zod'
 
 import { AppError } from '../../lib/errors.js'
 
-// Dịch vụ ảnh (apps/media, viết bằng Rust): nhận ảnh gốc, trả các bản WebP đã xoay đúng chiều và bỏ EXIF, GPS.
+// Dịch vụ ảnh (apps/media, viết bằng Rust): nhận ảnh gốc, trả các bản WebP và một bản JPEG để dán link, đã xoay đúng chiều và bỏ EXIF, GPS.
 
 /** Dịch vụ ảnh không trả lời hoặc trả lời lạ; người gọi tự quyết lưu ảnh nguyên bản. */
 export class MediaUnavailableError extends Error {
@@ -18,6 +18,7 @@ const answerSchema = z.object({
   width: z.number().int().positive(),
   height: z.number().int().positive(),
   variants: z.array(z.object({ width: z.number().int().positive(), data: z.string().min(1) })).min(1),
+  share: z.string().min(1).optional(),
 })
 
 const REJECTIONS: Record<string, string> = {
@@ -51,7 +52,8 @@ export async function shrinkImage(url: string, content: Buffer) {
   // Bản cuối rộng nhất là ảnh chính, các bản trước nhỏ dần về đầu.
   const variants = answer.data.variants.map((item) => ({ width: item.width, content: Buffer.from(item.data, 'base64') }))
   const main = variants.pop()!
-  return { width: answer.data.width, height: answer.data.height, main: main.content, small: variants }
+  const share = answer.data.share === undefined ? null : Buffer.from(answer.data.share, 'base64')
+  return { width: answer.data.width, height: answer.data.height, main: main.content, small: variants, share }
 }
 
 const EXIF = 'Exif\0\0'

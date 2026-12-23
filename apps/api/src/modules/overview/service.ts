@@ -6,7 +6,7 @@ import { endOfVnDay } from '../../lib/vnTime.js'
 import { activeRoleWhere } from '../accounts/privileged.js'
 import { type AuthUser, currentUser, departmentScope, hasRole } from '../auth/rbac.js'
 import { needsNoSeat } from '../events/service.js'
-import { dataRequests, expiringRoles, lockedAccounts, mailAndAssets, myInterviews, newApplications, openFollowUps, pendingDecisions, submittedPosts } from './tasks.js'
+import { dataRequests, expiringRoles, lockedAccounts, mailAndAssets, myInterviews, newApplications, openAppeals, openFollowUps, pendingDecisions, submittedPosts } from './tasks.js'
 
 // Trang Hôm nay của quản trị: một lượt gọi ra đủ trang. Mỗi loại việc là một dòng gộp nên số truy vấn không tăng theo số việc.
 
@@ -177,11 +177,11 @@ async function departmentUpcoming(managed: string[], now: Date) {
 type Task = NonNullable<
   | ReturnType<typeof eventTasks>[number]
   | Awaited<ReturnType<typeof departmentPeople>>['tasks'][number]
-  | Awaited<ReturnType<typeof newApplications | typeof myInterviews | typeof submittedPosts | typeof openFollowUps | typeof dataRequests | typeof mailAndAssets | typeof expiringRoles | typeof pendingDecisions | typeof lockedAccounts>>
+  | Awaited<ReturnType<typeof newApplications | typeof myInterviews | typeof submittedPosts | typeof openFollowUps | typeof dataRequests | typeof openAppeals | typeof mailAndAssets | typeof expiringRoles | typeof pendingDecisions | typeof lockedAccounts>>
 >
 
 /** Thứ tự khi hai việc cùng hạn, hoặc cùng không có hạn. */
-const KINDS: Task['kind'][] = ['FINALIZE', 'APPLICATIONS', 'INTERVIEWS', 'DATA_REQUESTS', 'DECISIONS', 'PROPOSALS', 'POSTS', 'EVENT_DRAFTS', 'FOLLOW_UPS', 'ROLES', 'MAIL', 'LOCKED', 'REVIEWS', 'NEVER_SIGNED_IN']
+const KINDS: Task['kind'][] = ['FINALIZE', 'APPLICATIONS', 'INTERVIEWS', 'DATA_REQUESTS', 'APPEALS', 'DECISIONS', 'PROPOSALS', 'POSTS', 'EVENT_DRAFTS', 'FOLLOW_UPS', 'ROLES', 'MAIL', 'LOCKED', 'REVIEWS', 'NEVER_SIGNED_IN']
 
 function inOrder(tasks: (Task | null)[], now: Date) {
   const soon = now.getTime() + SOON_DAYS * DAY
@@ -218,10 +218,11 @@ export async function getToday(request: FastifyRequest) {
       load('posts', business, () => submittedPosts(user)),
       load('followUps', business, () => openFollowUps(user, now)),
       load('dataRequests', board, () => dataRequests(user)),
+      load('appeals', board, () => openAppeals()),
       load('roles', board, () => expiringRoles(now)),
       load('mail', board, () => mailAndAssets(now)),
       load('decisions', tech, () => pendingDecisions(user)),
-      load('locked', tech, () => lockedAccounts()),
+      load('locked', board || tech, () => lockedAccounts()),
     ]),
     department ? departmentPeople(user, managed, now) : null,
     department ? departmentUpcoming(managed, now) : null,
