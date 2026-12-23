@@ -41,7 +41,7 @@ export function ApplyDone({ receipt }: { receipt: ApplyReceipt }) {
             <Icon name={copied ? 'check' : 'content_copy'} className="text-[20px]" />
             {copied ? 'Đã chép' : 'Chép mã'}
           </button>
-          <p className="mt-2.5 text-[15px]">Bạn lưu mã này lại nhé. Khi xem lại đơn, bạn cần mã này và email đã nộp.</p>
+          <p className="mt-2.5 text-balance text-[15px]">Bạn lưu mã này lại nhé. Khi xem lại đơn, bạn cần mã này và email đã nộp.</p>
           <p role="status" className="text-[14.5px]">
             {copied === false && 'Máy chưa cho chép tự động, bạn nhấn giữ vào mã để chép nhé.'}
             {copied && <span className="sr-only">Đã chép mã đơn.</span>}
