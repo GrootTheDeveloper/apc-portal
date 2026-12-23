@@ -4,7 +4,7 @@ import { Icon } from '../../../components/Icon'
 import { PortalBack } from '../../../components/PortalBack'
 import { useApi } from '../../../hooks/useApi'
 import { useAuth } from '../../../hooks/useAuth'
-import { usePrint } from '../../../hooks/usePrint'
+import { PDF_HINT, usePrint } from '../../../hooks/usePrint'
 import { type MyProfile, myTitle } from '../../../layouts/myProfile'
 import { yearLabel } from '../../../lib/clubYear'
 import { formatDate } from '../../../lib/format'
@@ -51,7 +51,7 @@ function Summary({ profile, journey }: { profile: Profile; journey: JourneyData 
       <div className="mb-3.5 flex flex-wrap items-end justify-between gap-x-6 gap-y-3">
         <div className="min-w-0 flex-1 basis-[320px]">
           <h1 className="portal-title !mb-0">Bản tóm tắt hoạt động</h1>
-          <p className="mt-1 text-muted">Trong hộp in, bạn chọn “Lưu thành PDF” để có tệp gửi đi.</p>
+          <p className="mt-1 text-muted">{PDF_HINT}.</p>
         </div>
         <Button type="button" onClick={() => void print()} className="max-sm:w-full">
           <Icon name="download" />

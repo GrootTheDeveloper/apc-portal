@@ -4,6 +4,11 @@ import { useLocation, useNavigate } from 'react-router-dom'
 import '../components/print.css'
 import { canSave } from '../lib/saveFile'
 
+/** Cách lấy tệp PDF từ màn in; iPhone không có mục “Lưu thành PDF”. */
+export const PDF_HINT = /iPhone|iPad|iPod/.test(navigator.userAgent)
+  ? 'Trong màn in, bạn bấm nút chia sẻ rồi chọn “Lưu vào Tệp” để có tệp gửi đi'
+  : 'Trong hộp in, bạn chọn “Lưu thành PDF” để có tệp gửi đi'
+
 /** Đưa qua `state` của link "Tải về": trang in mở xong là hiện luôn hộp in của trình duyệt. */
 export const DOWNLOAD = { download: true } as const
 
