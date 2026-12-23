@@ -66,6 +66,8 @@ describe('sang năm mới', () => {
       await tx.clubYear.create({ data: { startYear: YEAR, status: 'RUNNING', targetMembers: 20 } })
       const started = new Date(`${YEAR}-11-02T00:00:00Z`)
       await tx.userRole.create({ data: { userId: users.board!.id, role: 'BOARD', position: 'CHAIR', status: 'ACTIVE', startsAt: started, reason: 'test' } })
+      // Tuyển vào đầu năm học mới, trước khi CLB kịp khép năm cũ.
+      await tx.user.update({ where: { id: users.manager!.id }, data: { joinedAt: new Date(`${YEAR + 1}-10-03T00:00:00Z`) } })
       const request = { params: { startYear: String(YEAR) }, body: { programs: 11, visits: 240, posts: null }, user: users.board!, ip: '127.0.0.1', headers: {} } as unknown as FastifyRequest
 
       await expect(openNextYear(tx, request, new Date(`${YEAR + 1}-09-20T00:00:00Z`))).rejects.toMatchObject({ statusCode: 409 })
@@ -75,6 +77,7 @@ describe('sang năm mới', () => {
       expect(old).toMatchObject({ status: 'CLOSED', lockedAt: now, closedAt: now, finalStats: { members: old.members.length } })
       expect(old.members.map((member) => member.userId)).toContain(users.member!.id)
       expect(old.members.map((member) => member.userId)).not.toContain(users.left!.id)
+      expect(old.members.map((member) => member.userId)).not.toContain(users.manager!.id)
       expect(old.officers.filter((officer) => officer.userId === users.board!.id)).toMatchObject([{ position: 'CHAIR', startsAt: started }])
       expect(await tx.clubYear.findUnique({ where: { startYear: YEAR + 1 } })).toMatchObject({ status: 'RUNNING', targetPrograms: 11, targetVisits: 240, targetPosts: null, targetMembers: 20 })
       await expect(openNextYear(tx, request, now)).rejects.toMatchObject({ statusCode: 409 })

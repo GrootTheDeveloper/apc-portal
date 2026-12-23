@@ -17,13 +17,15 @@ const DAY = 24 * 3600 * 1000
 /** Từ ngày 1 tháng 10 cuối năm mới mở được năm sau. */
 const opensAt = (year: number) => new Date(`${year + 1}-10-01T00:00:00+07:00`)
 
-/** Người của năm: đang sinh hoạt, tạm nghỉ, và những bạn vừa ra trường trong năm này. */
+/** Người của năm: đang sinh hoạt, tạm nghỉ, và những bạn vừa ra trường trong năm này. Bạn mới tuyển đầu năm học sau thì thuộc năm sau. */
 function yearMembersWhere(year: number) {
+  const { from, to } = schoolYearRange(year)
   return {
     status: { not: 'INACTIVE' },
+    AND: { OR: [{ joinedAt: null }, { joinedAt: { lt: to } }] },
     OR: [
       { memberStatus: { in: ['ACTIVE', 'PAUSED'] } },
-      { memberStatus: 'ALUMNI', statusChanges: { some: { action: 'GRADUATE', appliedAt: { not: null }, effectiveAt: { gte: schoolYearRange(year).from } } } },
+      { memberStatus: 'ALUMNI', statusChanges: { some: { action: 'GRADUATE', appliedAt: { not: null }, effectiveAt: { gte: from } } } },
     ],
   } satisfies Prisma.UserWhereInput
 }
