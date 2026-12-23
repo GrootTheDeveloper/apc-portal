@@ -75,6 +75,7 @@ it('counts only real writes: a search finishing while someone types must not mar
   await api('/admin/members')
   await api('/admin/events/1/registrations/search', { body: {} })
   await api('/public/lookup', { body: {} })
+  await api('/public/members/by-code', { body: {} })
   await api('/portal/files', { body: new FormData() })
   expect(writeCount()).toBe(before)
   await api('/admin/members/1', { method: 'PATCH', body: {} })

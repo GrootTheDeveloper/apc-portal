@@ -58,7 +58,7 @@ export function onUnauthorized(handler: (() => void) | null) {
 // Số lần ghi dữ liệu thành công trong phiên mở trang: khung quản trị so số này để biết danh sách cần tải lại hay không, form
 // đã lưu hay chưa. Không tính lệnh tìm, tra cứu, kiểm thử (POST để không lộ mã trên URL) và tải tệp (form gắn tệp đó vẫn chưa lưu).
 let writes = 0
-const isWrite = (method: string | undefined, path: string) => method !== 'GET' && !/^\/portal\/files$|\/(search|lookup|validate)$/.test(path)
+const isWrite = (method: string | undefined, path: string) => method !== 'GET' && !/^\/portal\/files$|\/(search|lookup|validate|members\/by-code|certificates\/verify|event-registrations\/certificate)$/.test(path)
 export const writeCount = () => writes
 
 /**
