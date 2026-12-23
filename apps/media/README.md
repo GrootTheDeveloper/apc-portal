@@ -85,7 +85,7 @@ Vì vậy `compose.prod.yaml` đặt `mem_limit: 512m`, `cpus: 1`. Image nặng 
 | Cách | Kết quả |
 | --- | --- |
 | WebP method 6 thay cho 4 | Ở cùng SSIM chỉ nhẹ hơn 2 đến 5%, thời gian nén gấp đôi (356 lên 775 ms cho năm bản) |
-| Mỗi bản một luồng | Container chỉ có 1 CPU nên không nhanh hơn: 356 ms tuần tự, 372 ms nhiều luồng |
+| Mỗi bản một luồng | Container chỉ có 1 CPU nên không nhanh hơn: 356 ms tuần tự, 372 ms nhiều luồng, RAM cao nhất thêm khoảng 20 đến 34 MB |
 | Bật SSE4.1 cho libwebp | Lệch trong mức nhiễu |
 | Thu nhỏ bậc thang (160 từ 480, 480 từ 960) | Bớt khoảng 2 ms mỗi ảnh |
 | Giải mã JPEG thu nhỏ sẵn | Ảnh thường 40 triệu điểm giảm từ 156 xuống 30 MB, nhưng JPEG lũy tiến, loại quyết định `mem_limit`, chỉ giảm từ 113 xuống 105 MB (12 triệu điểm). Thời gian gần như cũ |
