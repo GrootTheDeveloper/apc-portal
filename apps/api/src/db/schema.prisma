@@ -314,7 +314,7 @@ enum FilePurpose {
   CONTENT_IMAGE // Ảnh bài viết, dự án, sự kiện
   AVATAR // Ảnh đại diện — luôn INTERNAL (MEM-10)
   DOCUMENT // Tài liệu nội bộ — chỉ tải qua thư viện tài liệu (D4)
-  COVER // Ảnh bìa hồ sơ thành viên — luôn INTERNAL
+  COVER // Ảnh bìa hồ sơ thành viên, tệp luôn INTERNAL
   FEED_IMAGE // Ảnh trong bài Bảng tin — luôn INTERNAL, tải qua bài để kiểm tra phạm vi ban
   EVENT_RULES // Thể lệ cuộc thi, PDF công khai
   RECEIPT // Ảnh hóa đơn của sổ thu chi, luôn INTERNAL, chỉ tải qua sổ
@@ -427,7 +427,7 @@ model User {
   major         String?
   cohort        String?
   avatarUrl     String?
-  coverUrl      String? // Ảnh bìa hồ sơ trong portal, chỉ người đã đăng nhập xem được
+  coverUrl      String? // Ảnh bìa hồ sơ: trong portal cần đăng nhập, trên trang công khai cần đồng ý PUBLIC_PHOTO
   phoneNumber   String?
   skills        Json?
   interestAreas Json?

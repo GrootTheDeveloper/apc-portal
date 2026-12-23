@@ -88,6 +88,8 @@ function Portrait({ person }: { person: Person }) {
 function Hero({ person }: { person: Person }) {
   const toast = useToast()
   const cohort = cohortLabel(person.cohort)
+  const [broken, setBroken] = useState(false)
+  const cover = broken ? null : person.coverUrl
 
   async function share() {
     const url = window.location.href
@@ -101,7 +103,15 @@ function Hero({ person }: { person: Person }) {
 
   return (
     <section className="relative overflow-hidden bg-ink text-paper">
-      <img aria-hidden alt="" src="/assets/mascot/manh_dam.webp" width={484} height={600} className="pointer-events-none absolute -right-10 -top-8 w-[400px] max-w-none max-md:hidden" />
+      {cover ? (
+        <>
+          {/* Điện thoại: bìa là dải riêng phía trên, chữ không đè lên ảnh. Màn rộng: bìa làm nền dưới lớp phủ xanh than. */}
+          <img {...uploadedImage(cover, '100vw')} alt="" onError={() => setBroken(true)} className="block aspect-[3/1] w-full object-cover sm:absolute sm:inset-0 sm:aspect-auto sm:h-full" />
+          <span aria-hidden className="absolute inset-0 bg-ink/75 max-sm:hidden" />
+        </>
+      ) : (
+        <img aria-hidden alt="" src="/assets/mascot/manh_dam.webp" width={484} height={600} className="pointer-events-none absolute -right-10 -top-8 w-[400px] max-w-none max-md:hidden" />
+      )}
       <div className={`${wrap} relative grid items-center sm:grid-cols-[minmax(0,320px)_minmax(0,1fr)] sm:gap-x-8 lg:grid-cols-[440px_minmax(0,1fr)] lg:gap-x-12`}>
         <Portrait person={person} />
         <div className="min-w-0 pb-5 pt-6 max-sm:order-first sm:py-11">

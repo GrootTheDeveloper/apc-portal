@@ -126,6 +126,7 @@ async function consentedMembers(extra: Prisma.UserWhereInput = {}, now = new Dat
       shareCode: true,
       avatarUrl: true,
       avatarCutout: true,
+      coverUrl: true,
       cohort: true,
       major: true,
       tagline: true,
@@ -141,7 +142,7 @@ async function consentedMembers(extra: Prisma.UserWhereInput = {}, now = new Dat
     .sort((a, b) => compareRank(a.rank, b.rank))
     .map(({ row }) => {
       const shareCode = codes.get(row.id)!
-      return { ...row, shareCode, photo: row.avatarUrl && photos.has(row.id) ? avatarPath(shareCode) : null, hasProfile: profiles.has(row.id) }
+      return { ...row, shareCode, photo: row.avatarUrl && photos.has(row.id) ? avatarPath(shareCode) : null, cover: row.coverUrl && photos.has(row.id) ? `/api/public/members/${shareCode}/cover` : null, hasProfile: profiles.has(row.id) }
     })
 }
 type Consented = Awaited<ReturnType<typeof consentedMembers>>[number]
@@ -378,6 +379,7 @@ export async function getPublicProfile(rawInput: unknown) {
     ...face,
     title: former ? former.title : memberTitle(person),
     isAlumnus: alumnus,
+    coverUrl: person.cover,
     avatarCutout: person.photo !== null && person.avatarCutout,
     /** Chức danh gần nhất đã qua, chỉ khi giờ không giữ vai nào. */
     office: lockedTitle(person) ? null : (offices[0] ?? null),
@@ -395,16 +397,17 @@ export async function getPublicProfile(rawInput: unknown) {
 
 const imageCache = 'private, no-store'
 
-/** Ảnh công khai theo mã; 404 khi thiếu đồng ý ảnh hoặc tên. */
-export async function publicMemberAvatar(context: FilesContext, reply: FastifyReply, code: string) {
-  const user = await db.user.findFirst({ where: { shareCode: code, ...reachable }, select: { id: true, avatarUrl: true } })
+/** Ảnh đại diện hoặc ảnh bìa công khai theo mã; 404 khi thiếu đồng ý ảnh hoặc tên, y như khi chưa có ảnh. */
+export async function publicMemberImage(context: FilesContext, reply: FastifyReply, code: string, purpose: 'AVATAR' | 'COVER') {
+  const user = await db.user.findFirst({ where: { shareCode: code, ...reachable }, select: { id: true, avatarUrl: true, coverUrl: true } })
+  const url = purpose === 'AVATAR' ? user?.avatarUrl : user?.coverUrl
   const key = (purpose: 'PUBLIC_NAME' | 'PUBLIC_PHOTO') => ({ subjectType: 'USER', subjectId: user?.id ?? '', purpose }) as const
-  if (!user?.avatarUrl || !(await hasActiveConsent(key('PUBLIC_NAME'))) || !(await hasActiveConsent(key('PUBLIC_PHOTO')))) {
+  if (!url || !(await hasActiveConsent(key('PUBLIC_NAME'))) || !(await hasActiveConsent(key('PUBLIC_PHOTO')))) {
     throw notFound('Tụi mình không tìm thấy ảnh này.')
   }
-  // avatarUrl lưu dạng `/api/portal/files/<id>`; id tệp là đoạn cuối.
-  const id = user.avatarUrl.split('/').pop() ?? ''
-  return sendStoredFile(context, reply, { id, purpose: 'AVATAR', visibility: 'INTERNAL', scanStatus: 'CLEAN' }, imageCache)
+  // Đường dẫn lưu dạng `/api/portal/files/<id>`; id tệp là đoạn cuối.
+  const id = url.split('/').pop() ?? ''
+  return sendStoredFile(context, reply, { id, purpose, visibility: 'INTERNAL', scanStatus: 'CLEAN' }, imageCache)
 }
 
 /** Ảnh cựu thành viên không có tài khoản, do Ban Chủ nhiệm tải lên hộ. */

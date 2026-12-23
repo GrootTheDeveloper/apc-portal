@@ -38,6 +38,7 @@ export type MemberProject = { id: string; title: string; slug: string; stage: Pr
 export type DirectoryProfile = DirectoryMember & {
   className: string | null
   tagline: string | null
+  coverUrl?: string | null
   jobDescriptionUrl: string | null
   projects: MemberProject[]
   teammates: { total: number; items: { id: string; fullName: string; avatarUrl: string | null }[] }

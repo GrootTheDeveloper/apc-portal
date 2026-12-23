@@ -1,14 +1,19 @@
-import type { ReactNode } from 'react'
+import { type ReactNode, useState } from 'react'
 import { Link } from 'react-router-dom'
 
 import { AsyncState } from '../../../components/AsyncState'
+import { Button } from '../../../components/Button'
 import { buttonClass } from '../../../components/buttonClass'
+import { FileUpload } from '../../../components/FileUpload'
 import { Icon } from '../../../components/Icon'
 import { PersonAvatar } from '../../../components/PersonAvatar'
 import { useApi } from '../../../hooks/useApi'
 import { useAuth } from '../../../hooks/useAuth'
+import { useToast } from '../../../hooks/useToast'
 import { myTitle, usePresentThisYear } from '../../../layouts/myProfile'
+import { api, ApiError } from '../../../lib/api'
 import { safeHttpUrl } from '../../../lib/content'
+import { uploadedImage } from '../../../lib/image'
 import { PROFILE_EDIT } from '../../../lib/menu'
 import { departmentLabel } from '../feed/text'
 import { Block, ProjectRows, ROW, SkillPills } from '../members/MemberBits'
@@ -21,13 +26,16 @@ export function ProfilePage() {
   return (
     <main>
       <AsyncState loading={profile.loading} skeleton="record" error={profile.error} empty={!profile.data} onRetry={profile.reload}>
-        {profile.data && <Profile profile={profile.data} />}
+        {profile.data && <Profile profile={profile.data} onReload={profile.reload} />}
       </AsyncState>
     </main>
   )
 }
 
-function Profile({ profile }: { profile: ProfileData }) {
+function Profile({ profile: loaded, onReload }: { profile: ProfileData; onReload: () => void }) {
+  // Đổi ảnh bìa lưu ngay, nên lấy bản API vừa trả thay cho bản lúc mở trang để trang không phải tải lại.
+  const [saved, setSaved] = useState<ProfileData | null>(null)
+  const profile = saved && saved.updatedAt > loaded.updatedAt ? saved : loaded
   const { user } = useAuth()
   const title = myTitle(user, profile)
   const about = [
@@ -39,11 +47,8 @@ function Profile({ profile }: { profile: ProfileData }) {
 
   return (
     <>
-      <section className="overflow-hidden rounded-[20px] shadow-[inset_0_0_0_1px_#D5DDE8] max-sm:-mx-4 max-sm:rounded-none max-sm:shadow-none">
-        <div aria-hidden className="relative h-[190px] overflow-hidden bg-apc-blue max-sm:h-24">
-          <span className="absolute -right-[30px] -top-[70px] h-[285px] w-[285px] rounded-full bg-apc-gold max-sm:-right-[30px] max-sm:top-[-70px] max-sm:h-36 max-sm:w-36" />
-          <span className="absolute -bottom-[133px] right-[265px] h-[209px] w-[209px] rounded-full bg-apc-red max-sm:-bottom-[67px] max-sm:right-[124px] max-sm:h-[106px] max-sm:w-[106px]" />
-        </div>
+      <section className="relative overflow-hidden rounded-[20px] border border-[#D5DDE8] max-sm:-mx-4 max-sm:rounded-none max-sm:border-0">
+        <Cover profile={profile} onSaved={setSaved} onStale={onReload} />
         <div className="relative flex flex-wrap items-end gap-x-[22px] px-[26px] pb-[22px] max-sm:px-4 max-sm:pb-0">
           <PersonAvatar
             key={profile.avatarUrl}
@@ -115,6 +120,48 @@ function Profile({ profile }: { profile: ProfileData }) {
     </>
   )
 }
+
+/** Dải bìa đầu hồ sơ, kèm nút đổi và bỏ ảnh. Có ảnh thì dải đúng tỉ lệ 4:1 như lúc chỉnh khung. */
+function Cover({ profile, onSaved, onStale }: { profile: ProfileData; onSaved: (profile: ProfileData) => void; onStale: () => void }) {
+  const toast = useToast()
+  const [saving, setSaving] = useState(false)
+
+  async function save(coverFileId: string | null) {
+    setSaving(true)
+    try {
+      onSaved(await api<ProfileData>('/portal/me/profile', { method: 'PATCH', body: { coverFileId, updatedAt: profile.updatedAt } }))
+      toast(coverFileId ? 'Đã đổi ảnh bìa' : 'Đã bỏ ảnh bìa')
+    } catch (caught) {
+      toast(caught instanceof ApiError ? caught.message : 'Tụi mình chưa lưu được ảnh bìa, bạn thử lại nhé.')
+      if (caught instanceof ApiError && caught.status === 409) onStale()
+    } finally {
+      setSaving(false)
+    }
+  }
+
+  return (
+    <>
+      {profile.coverUrl ? (
+        <img {...uploadedImage(profile.coverUrl, '(min-width: 1024px) 1000px, 100vw')} alt="Ảnh bìa của bạn" className="block aspect-[4/1] w-full object-cover" />
+      ) : (
+        <div aria-hidden className="relative h-[190px] overflow-hidden bg-apc-blue max-sm:h-24">
+          <span className="absolute -right-[30px] -top-[70px] h-[285px] w-[285px] rounded-full bg-apc-gold max-sm:-right-[30px] max-sm:top-[-70px] max-sm:h-36 max-sm:w-36" />
+          <span className="absolute -bottom-[133px] right-[265px] h-[209px] w-[209px] rounded-full bg-apc-red max-sm:-bottom-[67px] max-sm:right-[124px] max-sm:h-[106px] max-sm:w-[106px]" />
+        </div>
+      )}
+      <div className="absolute right-3 top-3 z-10 flex max-w-[calc(100%-24px)] items-start justify-end gap-2 max-sm:right-2 max-sm:top-2 [&_.btn]:!min-h-11 [&_.btn]:!bg-paper [&_.btn]:!px-4 [&_.btn]:!text-[15px]">
+        <FileUpload compact purpose="COVER" label={profile.coverUrl ? 'Đổi ảnh bìa' : 'Thêm ảnh bìa'} crop={COVER_CROP} disabled={saving} onUploaded={(id) => void save(id)} />
+        {profile.coverUrl && (
+          <Button type="button" variant="outline" disabled={saving} onClick={() => void save(null)}>
+            Bỏ ảnh bìa
+          </Button>
+        )}
+      </div>
+    </>
+  )
+}
+
+const COVER_CROP = { ratio: 4, phoneRatio: 3, card: { label: 'Trên trang hồ sơ' } }
 
 const RowLink = ({ to, children }: { to: string; children: ReactNode }) => (
   <Link to={to} className="-my-1 inline-flex min-h-11 shrink-0 items-center px-1 font-extrabold text-apc-blue underline">
