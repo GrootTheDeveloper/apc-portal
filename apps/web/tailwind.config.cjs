@@ -1,6 +1,8 @@
 /** @type {import('tailwindcss').Config} */
 module.exports = {
   content: ['./index.html', './src/**/*.{ts,tsx,html}'],
+  // Máy chạm không có rê chuột: màu lúc rê không dính lại sau khi chạm.
+  future: { hoverOnlyWhenSupported: true },
   theme: {
     extend: {
       // Bộ ba màu logo cùng nền, mực và các sắc độ phụ; khớp biến CSS trong src/index.css (DESIGN.md mục 2).
