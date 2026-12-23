@@ -472,6 +472,10 @@ html:not(.icons-ready) .material-symbols-outlined { color: transparent; }
   body:has(.select-bar) .sticky-action { display: none; }
 }
 
+/* iOS 16 trở về trước (lib/olderSafari.ts) */
+.no-popover [popover] { z-index: 60; }
+.no-popover [popover='auto']:not([data-open]) { display: none; }
+
 /* danh sách việc của nút ba chấm, nút Thao tác */
 .action-menu { position: fixed; inset: auto; width: max-content; min-width: 230px; max-width: calc(100vw - 24px); margin: 0; padding: 6px; border: 1.5px solid var(--ink); border-radius: 12px; background: var(--paper); color: var(--ink); }
 .action-menu li > * { display: flex; align-items: center; gap: 11px; width: 100%; min-height: 44px; padding: 0 12px; border-radius: 8px; font-size: 15.5px; font-weight: 700; text-align: left; }
