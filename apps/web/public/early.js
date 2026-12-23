@@ -10,8 +10,9 @@
   const preload = (as, href, more) => {
     const rel = as === 'script' ? 'modulepreload' : 'preload'
     const link = Object.assign(document.createElement('link'), { rel, as, href, ...more })
-    if (as === 'script') link.crossOrigin = 'anonymous'
-    else link.fetchPriority = 'high'
+    // Gói và CSS được trang tải kèm crossorigin, thiếu ở đây là tải hai lần.
+    if (as !== 'image') link.crossOrigin = 'anonymous'
+    if (as !== 'script') link.fetchPriority = 'high'
     document.head.append(link)
   }
 
@@ -52,7 +53,7 @@
   }[name] ?? []
   const small = /^\/(check-in|vao|survey|certificates)(\/|$)/.test(path)
   calls.push('/auth/me')
-  if (area === 'portal') calls.push('/portal/me/profile', '/portal/notifications?pageSize=8')
+  if (area === 'portal') calls.push('/portal/me/profile', `/portal/notifications?pageSize=${path === '/portal/notifications' ? 100 : 8}`)
   else if (!area && !small) calls.push('/public/recruitment-rounds', '/public/about', '/public/site')
   const early = {}
   const call = (path, init) => {

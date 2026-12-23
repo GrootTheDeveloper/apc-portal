@@ -29,7 +29,8 @@ export default defineConfig({
         const needs = (fileName: string, seen: Set<string>): Set<string> => {
           const chunk = chunks.get(fileName)
           if (!chunk || chunk.isEntry || seen.has(`/${fileName}`)) return seen
-          seen.add(`/${fileName}`)
+          // Gói chỉ có CSS thì Vite bỏ khỏi bản dựng, chỉ còn tệp CSS.
+          if (!Object.keys(chunk.modules).every((id) => id.endsWith('.css'))) seen.add(`/${fileName}`)
           for (const css of chunk.viteMetadata?.importedCss ?? []) seen.add(`/${css}`)
           for (const file of chunk.imports) needs(file, seen)
           return seen

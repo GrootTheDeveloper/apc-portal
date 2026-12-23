@@ -121,5 +121,10 @@ it('reuses a call opened before the app loaded once, but not one rejected before
   expect(await api('/portal/me/home')).toBe('mới')
   expect(await api('/public/about')).toBe('mới')
   expect(fetched).toHaveLength(3)
+
+  // Đăng xuất rồi người khác đăng nhập trên cùng máy: không dùng câu trả lời của người trước.
+  vi.stubGlobal('earlyCalls', { '/portal/notifications?pageSize=8': Promise.resolve(reply('của người trước')) })
+  await api('/auth/logout', { method: 'POST' })
+  expect(await api('/portal/notifications?pageSize=8')).toBe('mới')
   vi.unstubAllGlobals()
 })

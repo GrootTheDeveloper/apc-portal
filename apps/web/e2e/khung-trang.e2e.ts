@@ -39,8 +39,13 @@ test('mọi lượt gọi early.js mở sẵn đều được trang dùng: đổ
   }
   await loginAsUser(page, 'member.a')
   await expect(page).toHaveURL(/\/portal/)
-  await page.goto('/portal/feed')
-  await expect.poll(unused, 'bảng tin').toEqual([])
+  for (const path of ['/portal/feed', '/portal/notifications', '/portal/journey/summary']) {
+    const missing: string[] = []
+    page.on('response', (response) => response.status() === 404 && missing.push(response.url()))
+    await page.goto(path)
+    await expect.poll(unused, path).toEqual([])
+    expect(missing).toEqual([])
+  }
 })
 
 test('lịch tháng trên điện thoại: chạm ngày thì hiện buổi của ngày đó, đổi tháng', async ({ page }) => {

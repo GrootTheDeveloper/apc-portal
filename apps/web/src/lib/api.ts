@@ -160,6 +160,10 @@ export async function api<T = unknown>(path: string, { method, body, headers }: 
       data,
     )
   }
-  if (isWrite(init.method, path)) writes += 1
+  if (isWrite(init.method, path)) {
+    writes += 1
+    // Vừa đăng xuất, đăng nhập hay sửa gì thì câu trả lời mở sẵn đã cũ, có khi là của người trước trên cùng máy.
+    globalThis.earlyCalls = undefined
+  }
   return data as T
 }
