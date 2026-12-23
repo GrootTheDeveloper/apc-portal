@@ -114,7 +114,7 @@ export function buildApp(config: AppConfig, deps: AppDeps = {}) {
   app.register(adminProjectsRoutes())
   app.register(portalAnnouncementsRoutes())
   app.register(eventsRoutes(config, { storage }))
-  app.register(aboutRoutes)
+  app.register(aboutRoutes(config))
   app.register(organizationRoutes)
   app.register(websiteRoutes)
   app.register(memberRoutes(config, { storage }))

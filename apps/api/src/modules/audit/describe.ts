@@ -18,6 +18,8 @@ const PHRASES: Record<AuditActionName, string> = {
   'account.revoke_session': 'đã đăng xuất mọi máy của {name}|một bạn',
   'auth.activate': 'đã kích hoạt tài khoản',
   'auth.password_change': 'đã đổi mật khẩu',
+  'auth.password_link': 'đã xin link đặt lại mật khẩu cho {name}|một bạn',
+  'auth.password_link_use': 'đã đặt lại mật khẩu của {name}|một bạn| bằng link gửi qua email',
   'role.grant': 'đã giao vai cho {name}|một bạn',
   'role.revoke': 'đã gỡ vai của {name}|một bạn',
   'role.update_scope': 'đã đổi ban phụ trách của {name}|một bạn',

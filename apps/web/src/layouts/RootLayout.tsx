@@ -24,7 +24,7 @@ const samePage = (a: string, b: string) => a.startsWith(`${b}/`) || b.startsWith
 // Portal, quản trị có khung riêng; điểm danh, khảo sát và trang giấy là một trang gọn: đều không dùng header và footer của trang web.
 const OWN_FRAME = /^\/(admin|portal|check-in|vao|survey|certificates)(\/|$)/
 // Trang chủ có dải lớn riêng; trang tuyển, đăng nhập và tài khoản không cần nhắc nộp đơn. Trang 404 tự ẩn dải bằng CSS.
-const NO_BANNER = /^\/($|(recruitment|login|forgot-password|account)(\/|$))/
+const NO_BANNER = /^\/($|(recruitment|login|forgot-password|reset-password|account)(\/|$))/
 
 /** Layout dùng chung của trang công khai: menu, dải đợt tuyển, nội dung route, dải mời gia nhập, chân trang. */
 export function RootLayout() {

@@ -27,5 +27,7 @@ export type AboutData = {
   /** `name` trống khi người đó chưa đồng ý công khai tên. */
   privacyContacts: { label: string; name: string | null }[]
   memberCount: number
+  /** máy chủ gửi được email: quên mật khẩu thì tự xin link, không cần nhắn CLB */
+  canSendEmail: boolean
   departments: Department[]
 }

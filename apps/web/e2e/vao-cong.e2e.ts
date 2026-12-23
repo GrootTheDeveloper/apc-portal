@@ -20,6 +20,12 @@ async function paste(page: Page, text: string) {
 const confirmCode = (page: Page) => page.getByRole('button', { name: 'Xác nhận', exact: true })
 const PASSWORD = 'con mèo thích ngủ trưa'
 
+/** Cờ gửi được email phụ thuộc cấu hình máy chạy, nên test nào đụng trang Quên mật khẩu thì tự đặt. */
+async function setCanSendEmail(page: Page, canSendEmail: boolean) {
+  const about = (await (await page.request.get('/api/public/about')).json()) as object
+  await page.route('**/api/public/about', (route) => route.fulfill({ json: { ...about, canSendEmail } }))
+}
+
 /** Người dùng của phiên này sau khi đã qua hết các bước, để trả lời giả cho API. */
 async function verifiedMe(page: Page) {
   const me = (await (await page.request.get('/api/auth/me')).json()) as object
@@ -54,6 +60,7 @@ async function signIn(page: Page, account: { email: string }, secret: string) {
 }
 
 test('đăng nhập: báo lỗi đúng ô, hiện/ẩn mật khẩu, sang trang quên mật khẩu', async ({ page }) => {
+  await setCanSendEmail(page, false)
   await page.goto('/login?returnTo=%2Fportal%2Fcard')
   await submit(page).click()
   await expect(page.getByText('Bạn nhập email nhé.')).toBeVisible()
@@ -90,6 +97,7 @@ test('đăng nhập: báo lỗi đúng ô, hiện/ẩn mật khẩu, sang trang 
 })
 
 test('đăng nhập bằng bàn phím: Tab từ email vào thẳng mật khẩu; quên mật khẩu rồi quay lại vẫn nhớ trang định vào', async ({ page }) => {
+  await setCanSendEmail(page, false)
   await page.goto('/portal/events')
   await email(page).focus()
   await page.keyboard.type('member.a@example.com')
@@ -112,6 +120,77 @@ test('đăng nhập bằng bàn phím: Tab từ email vào thẳng mật khẩu;
   await submit(page).dblclick()
   await expect(page).toHaveURL(/\/portal\/events$/)
   expect(sent).toBe(1)
+})
+
+test('quên mật khẩu bằng link: xin link, chờ gửi lại, link hết hạn thì xin link mới, đặt xong thì đăng nhập lại', async ({ page }) => {
+  // Máy chạy test không gửi thư thật nên trả lời thay API; luật của API có test riêng ở passwordLink.test.ts.
+  await setCanSendEmail(page, true)
+  const address = 'han.le+apc@example.com'
+  const asked: string[] = []
+  await page.route('**/api/auth/password-link', (route) => {
+    asked.push((route.request().postDataJSON() as { email: string }).email)
+    return route.fulfill({ json: { message: 'ok' } })
+  })
+  await page.route('**/api/auth/password-link/check', (route) =>
+    (route.request().postDataJSON() as { token: string }).token === 'link.con-han'
+      ? route.fulfill({ status: 204 })
+      : route.fulfill({ status: 409, json: { error: 'link_expired', message: 'Link này đã hết hạn.' } }),
+  )
+  const saved: object[] = []
+  await page.route('**/api/auth/password-link/use', (route) => {
+    const body = route.request().postDataJSON() as { newPassword: string }
+    saved.push(body)
+    return body.newPassword.length < 15
+      ? route.fulfill({ status: 422, json: { error: 'validation', message: 'Có phần chưa đúng.', issues: [{ code: 'custom', path: ['newPassword'], message: 'Mật khẩu cần ít nhất 15 ký tự, bạn thêm vài chữ nữa nhé.' }] } })
+      : route.fulfill({ status: 204 })
+  })
+  const heading = (name: string) => page.getByRole('heading', { name })
+
+  await page.clock.install()
+  await page.goto('/login')
+  await page.getByRole('link', { name: 'Quên mật khẩu?' }).click()
+  const send = page.getByRole('button', { name: 'Gửi link cho mình' })
+  await send.click()
+  await expect(page.getByText('Bạn nhập email nhé.')).toBeVisible()
+  await expect(email(page)).toBeFocused()
+  await email(page).fill(address)
+  await send.dblclick()
+
+  // Vừa gửi link
+  await expect(heading('Bạn kiểm tra hộp thư nhé')).toBeFocused()
+  await expect(page.locator('main')).toContainText(`Nếu ${address} có trong hệ thống APC`)
+  expect(asked).toEqual([address])
+  await expect(page.getByRole('button', { name: /^Gửi lại sau (1:00|0:5\d)$/ })).toBeDisabled()
+  await page.clock.runFor(61_000)
+  await page.getByRole('button', { name: 'Gửi lại', exact: true }).click()
+  await expect(page.getByRole('button', { name: /^Gửi lại sau/ })).toBeDisabled()
+  expect(asked).toHaveLength(2)
+  await page.getByRole('button', { name: 'Sửa lại địa chỉ email' }).click()
+  await expect(email(page)).toHaveValue(address)
+
+  // Link đã hết hạn: mã không nằm lại trên thanh địa chỉ, xin link mới về đúng email ban đầu
+  await page.goto(`/reset-password#token=link.het-han&email=${encodeURIComponent(address)}`)
+  await expect(heading('Link này đã hết hạn rồi')).toBeVisible()
+  await expect(page).toHaveURL(/\/reset-password$/)
+  await page.getByRole('button', { name: 'Gửi link mới' }).click()
+  await expect(heading('Bạn kiểm tra hộp thư nhé')).toBeVisible()
+  expect(asked).toEqual([address, address, address])
+
+  // Link còn hạn
+  await page.goto(`/reset-password#token=link.con-han&email=${encodeURIComponent(address)}`)
+  await expect(page).toHaveURL(/\/reset-password$/)
+  const field = page.getByLabel('Mật khẩu mới', { exact: true })
+  await field.fill('ngắn quá')
+  await field.press('Enter')
+  await expect(page.getByText('Mật khẩu cần ít nhất 15 ký tự, bạn thêm vài chữ nữa nhé.')).toBeVisible()
+  await expect(field).toBeFocused()
+  await field.fill(PASSWORD)
+  await page.getByRole('button', { name: 'Lưu mật khẩu mới' }).click()
+  await expect(heading('Bạn đăng nhập lại được rồi!')).toBeVisible()
+  expect(saved.at(-1)).toEqual({ token: 'link.con-han', newPassword: PASSWORD, confirmPassword: PASSWORD })
+  // Link không cấp phiên: vào Bảng tin thì đăng nhập bằng mật khẩu mới.
+  await page.getByRole('link', { name: 'Vào Bảng tin' }).click()
+  await expect(page).toHaveURL(/\/login\?returnTo=%2Fportal$/)
 })
 
 test('mật khẩu tạm quá hạn: nói rõ và chỉ cách xin Mật khẩu mới', async ({ page }) => {

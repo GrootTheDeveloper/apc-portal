@@ -467,6 +467,7 @@ model User {
   sessions              Session[]
   auditLogs             AuditLog[]
   recoveryCodes         TwoFactorRecoveryCode[]
+  passwordLink          PasswordLink?
 
   twoFactorResets          TwoFactorReset[] @relation("TwoFactorResetTarget")
   twoFactorResetsRequested TwoFactorReset[] @relation("TwoFactorResetRequester")
@@ -666,6 +667,18 @@ model Session {
 }
 
 // Bảng mã khôi phục TOTP (B3, SEC-12). Chỉ lưu bản băm SHA-256; mỗi mã chỉ dùng một lần.
+/// Link đặt lại mật khẩu gửi qua email. Mỗi người tối đa một link: xin link mới thì xóa link cũ, dùng xong cũng xóa.
+model PasswordLink {
+  id        String   @id @default(cuid())
+  userId    String   @unique
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  tokenHashes String[] @default([]) // SHA-256 mã của từng lần gửi thư; trống tới lúc thư được gửi, vì mã chỉ sinh ra khi gửi
+  expiresAt DateTime
+  createdAt DateTime @default(now())
+
+  @@map("password_links")
+}
+
 model TwoFactorRecoveryCode {
   id        String    @id @default(cuid())
   userId    String

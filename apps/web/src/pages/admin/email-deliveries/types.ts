@@ -48,9 +48,14 @@ export const TYPE_LABEL: Record<string, string> = {
   EVENT_REGISTRATION_CANCELLED_MEMBER: 'Đã hủy giữ chỗ (thành viên)',
   EVENT_CANCELLED: 'Hủy buổi',
   ROLE_EXPIRING: 'Vai trò sắp hết hạn',
+  PASSWORD_LINK: 'Link đặt lại mật khẩu',
+  PASSWORD_CHANGED: 'Báo đã đổi mật khẩu',
   TEMPLATE_TEST: 'Gửi thử mẫu',
   TEST: 'Thư thử',
 }
+
+/** Link đặt lại mật khẩu chỉ dùng trong 60 phút: người nhận tự xin link mới, không gửi lại thư cũ. */
+export const canResend = (item: { status: DeliveryStatus; type: string }) => item.status === 'FAILED' && item.type !== 'PASSWORD_LINK'
 
 export const typeLabel = (type: string) => TYPE_LABEL[type] ?? type
 

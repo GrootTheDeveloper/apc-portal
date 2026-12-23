@@ -193,6 +193,8 @@ describe('GET /admin/today', () => {
 
     const mail = await count('board', 'MAIL')
     await db.notificationDelivery.create({ data: { type: 'APPLICATION_STATUS', recipient: 'a@test.local', refType: 'APPLICATION', refId: tag, status: 'FAILED', departmentId: dept.mine } })
+    // Link đặt lại mật khẩu gửi hỏng thì người dùng tự xin lại, không thành việc của Ban Chủ nhiệm.
+    await db.notificationDelivery.create({ data: { type: 'PASSWORD_LINK', recipient: 'a@test.local', refType: 'PASSWORD_LINK', refId: tag, status: 'FAILED' } })
     await db.sharedAsset.createMany({ data: [{ name: `Tên miền ${tag}`, expiresAt: inDays(20) }, { name: `Máy chủ ${tag}`, expiresAt: inDays(90) }] })
     expect(await count('board', 'MAIL')).toBe(mail + 2)
     for (const kind of ['DATA_REQUESTS', 'MAIL']) expect(await task('manager', kind)).toBeUndefined()

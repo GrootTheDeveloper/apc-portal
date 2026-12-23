@@ -365,7 +365,7 @@ Trưởng dự án duyệt 22/12/2026. Người có trạng thái Cựu thành v
 
 | Hành động | Cựu thành viên |
 | --- | --- |
-| Đăng nhập, đổi mật khẩu và tự đăng xuất máy khác của mình | OWN |
+| Đăng nhập, đổi mật khẩu, đặt lại mật khẩu bằng link gửi qua email và tự đăng xuất máy khác của mình | OWN |
 | Xem và sửa hồ sơ của mình ở các trường được phép | OWN |
 | Xem hành trình và giấy của mình | OWN |
 | Cấp hoặc thu hồi đồng ý công khai, tạo yêu cầu dữ liệu cá nhân | OWN |
@@ -439,7 +439,7 @@ sequenceDiagram
 
 | Nhóm | Hành động |
 | --- | --- |
-| Tài khoản | Tạo, khóa, mở khóa, đặt lại mật khẩu, ngừng hoạt động, thu hồi phiên |
+| Tài khoản | Tạo, khóa, mở khóa, đặt lại mật khẩu, xin và dùng link đặt lại mật khẩu, ngừng hoạt động, thu hồi phiên |
 | Phân quyền | Gán/thu hồi vai trò và thay đổi phạm vi ban chuyên môn |
 | Tuyển thành viên | Tạo, mở, đóng và mở lại đợt, nhập đơn từ tệp, hẹn phỏng vấn, thay đổi trạng thái hồ sơ, chốt và báo kết quả, sửa kết quả đã báo, chuyển thành thành viên, xuất dữ liệu |
 | Thành viên | Import/export, thay đổi ban, vai trò, trạng thái và dữ liệu quản lý |

@@ -58,8 +58,10 @@ describe('GET /public/about', () => {
     expect(res.headers['x-ratelimit-limit']).toBeDefined()
 
     const body = res.json()
+    expect(body.canSendEmail).toBe(false)
     expect(Object.keys(body).sort()).toEqual(
       [
+        'canSendEmail',
         'contactEmail',
         'departments',
         'description',

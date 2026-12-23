@@ -423,7 +423,7 @@ flowchart TD
 | Điểm bắt đầu | Người dùng mở trang đăng nhập hoặc cài đặt bảo mật |
 | Điều kiện trước | Tài khoản Đang hoạt động và không bị khóa |
 | Kết quả | Phiên hợp lệ được tạo/cập nhật hoặc kết thúc an toàn |
-| Truy vết | `AUTH-04`, `AUTH-05`, `AUTH-08`, `SEC-03`, `SEC-05`, `SEC-06` |
+| Truy vết | `AUTH-04`, `AUTH-05`, `AUTH-08`, `AUTH-10`, `SEC-03`, `SEC-05`, `SEC-06`, `SEC-08` |
 
 **Luồng chính: đăng nhập**
 
@@ -439,6 +439,14 @@ flowchart TD
 2. Hệ thống xác thực mật khẩu hiện tại và chính sách mật khẩu mới.
 3. Hệ thống cập nhật hash và thu hồi các phiên khác.
 
+**Luồng chính: quên mật khẩu bằng link (chỉ khi máy chủ gửi được email)**
+
+1. Người dùng nhập email ở trang Quên mật khẩu.
+2. Hệ thống luôn trả lời cùng một câu, sau cùng một khoảng thời gian, dù email có tài khoản hay không. Chỉ tài khoản Đang hoạt động được gửi link; link cũ hết hiệu lực. Tài khoản giữ vai `BOARD` hoặc `TECH_ADMIN` (kể cả đang chờ nhận) mà chưa bật xác minh 2 bước thì không được gửi, phải nhận mật khẩu tạm thời từ Ban Chủ nhiệm: nếu không, ai vào được hộp thư sẽ tự bật 2 bước rồi dùng vai. Mỗi email xin tối đa 3 lần một giờ, cách nhau 60 giây; mỗi địa chỉ mạng tối đa 10 lần một giờ.
+3. Mã trong link sinh lúc gửi thư, database chỉ giữ băm. Mã nằm sau dấu `#` nên không vào nhật ký máy chủ; web đọc rồi xóa khỏi thanh địa chỉ.
+4. Người dùng đặt mật khẩu mới theo cùng chính sách mật khẩu.
+5. Hệ thống cập nhật hash, thu hồi mọi phiên, xóa bộ đếm khóa tạm, ghi audit log và gửi thư báo đã đổi. Không cấp phiên mới: người dùng đăng nhập lại, tài khoản có xác minh 2 bước vẫn phải nhập mã.
+
 **Luồng chính: đăng xuất**
 
 1. Người dùng chọn Đăng xuất.
@@ -448,7 +456,8 @@ flowchart TD
 **Nhánh thay thế và lỗi**
 
 - Thông tin đăng nhập sai: hiển thị thông báo chung.
-- Quên mật khẩu: trang hướng dẫn chỉ cách liên hệ Ban Chủ nhiệm để được cấp lại mật khẩu tạm thời, không tự đặt lại.
+- Quên mật khẩu khi máy chủ chưa gửi được email: trang hướng dẫn chỉ cách liên hệ Ban Chủ nhiệm để được cấp lại mật khẩu tạm thời.
+- Link đặt lại mật khẩu quá 60 phút, đã dùng, có link mới hơn, hoặc tài khoản vừa đổi mật khẩu, đổi email, bị khóa (kể cả đã mở khóa lại), bị đăng xuất mọi máy: báo link hết hạn và mời xin link mới.
 - Tài khoản bị khóa/ngừng hoạt động: không tạo phiên.
 - Phiên hết hạn: lưu URL an toàn, chuyển tới đăng nhập rồi quay lại sau khi xác thực.
 - Đổi mật khẩu thất bại: mật khẩu cũ vẫn còn hiệu lực.

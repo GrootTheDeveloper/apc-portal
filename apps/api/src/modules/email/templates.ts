@@ -6,6 +6,7 @@ import { givenName, shortName } from '../../lib/names.js'
 import { formatVnDateTime, formatVnDay, formatVnTime, vnDay } from '../../lib/vnTime.js'
 import { getClubContact } from '../about/service.js'
 import { ROLE_LABEL } from '../accounts/privileged.js'
+import { issueLinkToken } from '../auth/passwordLinkToken.js'
 import { CONTEST_TYPE } from '../events/certificates.js'
 import { type EmailAction, emailLayout, escapeHtml, type RenderedEmail, WEB_BASE_URL } from './layout.js'
 import { compose, MESSAGE_KEYS, messageOf, PROFILE_CODE_NOTE, SEAT_CODE_NOTE, tryCompose, tryFill, vnMoment } from './messages.js'
@@ -19,7 +20,8 @@ export const departmentLabel = (name: string | undefined) => name && (/^ban\s/i.
 const withoutLinks = (name: string) => name.replaceAll('://', ' ').replace(/\.(?=\S)/g, '. ')
 const callName = (fullName: string) => givenName(withoutLinks(fullName))
 
-type Template = (refId: string) => Promise<RenderedEmail | null>
+/** `recipient` chỉ có khi thư đang được gửi đi thật, không có khi dựng lại lời để xem. */
+type Template = (refId: string, recipient?: string) => Promise<RenderedEmail | null>
 
 /** URL do quản trị nhập chỉ nhận http/https (FLOW-18); không đạt thì coi như trực tuyến thuần. */
 const safeHttpUrl = (value: string | null) => (value && /^https?:\/\//.test(value) ? value : null)
@@ -347,6 +349,40 @@ export const EMAIL_TEMPLATES = {
         : '<p>Bạn theo dõi thông báo của CLB để biết tin mới nhé.</p>',
     ].join('\n')
     return { subject, text, html }
+  },
+
+  /**
+   * Link đặt lại mật khẩu; refId là id PasswordLink. Mã sinh ngay lúc gửi, database chỉ giữ băm: gửi lại thì thư sau có mã mới.
+   * Mã và email nằm sau dấu `#` nên trình duyệt không gửi lên máy chủ, không vào nhật ký truy cập.
+   */
+  PASSWORD_LINK: async (linkId, recipient) => {
+    const link = recipient ? await issueLinkToken(linkId, recipient) : null
+    if (!recipient || !link) return null
+    return emailLayout({
+      subject: '[APC] Đặt lại mật khẩu Portal',
+      paragraphs: [
+        `Chào ${callName(link.fullName)},\nTụi mình vừa nhận được yêu cầu đặt lại mật khẩu cho tài khoản của bạn. Bạn bấm nút bên dưới để đặt mật khẩu mới nhé.`,
+        ['Link dùng được một lần, tới ', { bold: formatVnTime(link.expiresAt) }, '.'],
+        'Nếu bạn không yêu cầu, bạn cứ bỏ qua thư này. Mật khẩu của bạn vẫn như cũ.',
+      ],
+      actions: [{ label: 'Đặt mật khẩu mới', url: `${WEB_BASE_URL}/reset-password#token=${link.token}&email=${encodeURIComponent(recipient)}` }],
+      image: 'nang_thu',
+    })
+  },
+
+  /** Báo mật khẩu vừa được đặt lại bằng link; refId là id tài khoản. */
+  PASSWORD_CHANGED: async (userId) => {
+    const user = await db.user.findUnique({ where: { id: userId }, select: { fullName: true, passwordChangedAt: true } })
+    if (!user?.passwordChangedAt) return null
+    return emailLayout({
+      subject: '[APC] Mật khẩu Portal của bạn vừa được đổi',
+      paragraphs: [
+        `Chào ${callName(user.fullName)},\nMật khẩu Portal của bạn vừa được đặt lại lúc ${formatVnDateTime(user.passwordChangedAt)}. Tụi mình cũng đã đăng xuất mọi thiết bị để đảm bảo an toàn.`,
+        'Nếu không phải bạn đổi, bạn nhắn CLB ngay nhé để tụi mình khóa tài khoản giúp bạn.',
+      ],
+      actions: await fanpageLink(),
+      image: 'song_ok',
+    })
   },
 
   /** Email thử cấu hình gửi (POST /admin/email/test); refId là id tài khoản người bấm. */

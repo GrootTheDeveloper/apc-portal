@@ -92,6 +92,10 @@ const environmentSchema = z.object({
 
 export type AppConfig = z.infer<typeof environmentSchema>
 
+/** Đã gửi được email thật. Production còn cần tài khoản SMTP, vì tệp cấu hình mẫu điền sẵn địa chỉ gửi. */
+export const canSendEmail = (config: AppConfig) =>
+  config.SMTP_FROM !== '' && (config.NODE_ENV !== 'production' || (config.SMTP_USER !== '' && config.SMTP_PASSWORD !== ''))
+
 export function loadConfig(environment: NodeJS.ProcessEnv = process.env): AppConfig {
   return environmentSchema.parse(environment)
 }

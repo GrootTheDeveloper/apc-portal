@@ -9,6 +9,7 @@ import { pageArgs, pageQuery, toPage } from '../../lib/pagination.js'
 import { hashPassword } from '../../lib/password.js'
 import { AUDIT_ACTIONS, audit, AuditCategory, type AuditRequestLike, AuditResult } from '../audit/service.js'
 import { fieldError } from '../auth/password-policy.js'
+import { dropPasswordLinks } from '../auth/passwordLinkToken.js'
 import { type AuthUser, hasRole } from '../auth/rbac.js'
 import { SESSION_IDLE_MS, SESSION_MAX_MS } from '../auth/session.js'
 import { memberFields } from '../members/fields.js'
@@ -106,9 +107,10 @@ async function transitionAccount(
   if (count === 0) throw conflict(message)
 }
 
-/** Thu hồi mọi phiên đang mở của tài khoản; trả số phiên bị thu hồi. Dùng chung cho A5, A6. */
+/** Thu hồi mọi phiên đang mở và link đặt lại mật khẩu đang chờ của tài khoản; trả số phiên bị thu hồi. Dùng chung cho A5, A6. */
 export async function revokeAllSessions(tx: Tx, userId: string, now: Date) {
   const { count } = await tx.session.updateMany({ where: { userId, revokedAt: null }, data: { revokedAt: now } })
+  await dropPasswordLinks(tx, userId)
   return count
 }
 
@@ -363,6 +365,7 @@ export async function revokeEverySession(actor: Actor, input: unknown, now = new
   return db.$transaction(async (tx) => {
     const online = await tx.session.groupBy({ by: ['userId'], where: activeSessionWhere(now) })
     const { count } = await tx.session.updateMany({ where: { revokedAt: null }, data: { revokedAt: now } })
+    await dropPasswordLinks(tx)
     const result = { users: online.length, sessions: count }
     await audit(
       actor,

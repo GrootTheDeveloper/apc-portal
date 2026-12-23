@@ -1,16 +1,14 @@
 import { type FormEvent, useState } from 'react'
 
 import { Button } from '../../../components/Button'
-import { Icon } from '../../../components/Icon'
-import { PasswordField } from '../../../components/PasswordField'
 import { useAuth } from '../../../hooks/useAuth'
 import { useLogout } from '../../../layouts/useLogout'
 import { api, ApiError } from '../../../lib/api'
 import { type Me, needsActivation } from '../../../lib/auth'
-import { PASSWORD_MIN, passwordLength } from '../../../lib/passwordLength'
 import { authTitleClass, logoutClass } from '../../auth/authClass'
 import { AuthScreen } from '../../auth/AuthScreen'
 import { Continue } from '../../auth/Continue'
+import { NewPasswordField } from '../../auth/NewPasswordField'
 import { useAuthErrors } from '../../auth/useAuthErrors'
 import { useReturnTo } from '../../auth/useReturnTo'
 
@@ -44,7 +42,6 @@ export function ActivatePage() {
     }
   }
 
-  const { enough, text } = passwordLength(newPassword)
   const name = user?.fullName.trim().split(/\s+/).at(-1)
   /** thành viên cũ quên mật khẩu, vừa được cấp mật khẩu tạm */
   const returning = user?.status === 'ACTIVE'
@@ -60,27 +57,7 @@ export function ActivatePage() {
       </p>
 
       <form className="flex flex-col" onSubmit={handleSubmit} {...errors.form} noValidate aria-busy={submitting}>
-        {/* Cho trình quản lý mật khẩu biết mật khẩu mới thuộc tài khoản nào. */}
-        <input type="text" name="email" autoComplete="username" value={user?.email ?? ''} readOnly hidden />
-        <PasswordField
-          label="Đặt mật khẩu"
-          name="newPassword"
-          autoComplete="new-password"
-          shownAtFirst
-          describedBy="password-hint"
-          value={newPassword}
-          onChange={setNewPassword}
-          errors={errors.fields.newPassword}
-        />
-        <p className="mt-3 flex items-center gap-2 font-bold">
-          <span className={`grid size-[26px] shrink-0 place-items-center rounded-full ${enough ? 'bg-apc-blue text-paper' : 'bg-soft text-muted'}`}>
-            <Icon name={enough ? 'check' : 'edit'} className="text-[18px]" />
-          </span>
-          {text}
-        </p>
-        <p id="password-hint" className="mb-4 mt-1 text-muted">
-          Mật khẩu cần có từ {PASSWORD_MIN} ký tự trở lên. Bạn chọn một câu dễ nhớ là tốt nhất.
-        </p>
+        <NewPasswordField label="Đặt mật khẩu" value={newPassword} onChange={setNewPassword} errors={errors.fields.newPassword} email={user?.email ?? ''} />
         {errors.expired}
         {errors.alert}
         <Button type="submit" className="mt-1 w-full" disabled={submitting}>
