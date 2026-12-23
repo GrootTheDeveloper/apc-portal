@@ -167,7 +167,7 @@ export function PostEditor({ post: initial }: { post?: AdminPostDetail }) {
         </PublishBar>
       </div>
 
-      <div className="grid items-start gap-5 lg:grid-cols-[minmax(0,1fr)_296px]">
+      <div className="grid items-start gap-5 lg:grid-cols-[minmax(0,1fr)_296px] min-[1700px]:grid-cols-[minmax(0,1fr)_420px]">
         <PostBody title={values.title} onTitle={(title) => update({ title })} initial={values.content} onContent={(content) => update({ content })} errors={fields} />
 
         <aside aria-label="Thông tin bài" className="grid min-w-0 gap-3.5">

@@ -153,7 +153,7 @@ export function SearchPage() {
         className={query ? 'lg:min-h-[60svh]' : 'search-start'}
         contentClassName={`mx-auto w-full max-w-[760px] px-4 pb-16 pt-4 md:px-8 md:pt-12 ${query ? 'lg:grid lg:max-w-[1584px] lg:grid-cols-[minmax(0,460px)_minmax(0,1fr)] lg:items-start lg:gap-x-16' : ''}`}
       >
-        <div>
+        <div className={query ? 'lg:sticky lg:top-24' : ''}>
           <h1 className="mb-2.5 font-display text-[30px] font-extrabold leading-[1.05] md:mb-5 md:text-[44px]">Tìm kiếm trong APC</h1>
           {/* key: bấm Lùi, bấm Xóa từ khóa thì ô tìm theo địa chỉ mới. */}
           <SiteSearch key={query} defaultValue={query} autoFocus={!query} />

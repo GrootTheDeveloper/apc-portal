@@ -84,7 +84,7 @@ function PrepContent({ id, prep, reload }: { id: string; prep: Prep; reload: () 
 
   return (
     <>
-      <div className="grid items-start gap-5 text-[16px] lg:grid-cols-[minmax(0,1fr)_368px]">
+      <div className="grid items-start gap-5 text-[16px] lg:grid-cols-[minmax(0,1fr)_340px] xl:grid-cols-[minmax(0,1fr)_368px] min-[1700px]:grid-cols-[minmax(0,1fr)_720px]">
         <div className="grid min-w-0 gap-[18px]">
           {tasks.length === 0 ? (
             <MascotState
@@ -142,7 +142,7 @@ function PrepContent({ id, prep, reload }: { id: string; prep: Prep; reload: () 
           )}
         </div>
 
-        <aside className="grid min-w-0 gap-3.5">
+        <aside className="grid min-w-0 gap-3.5 min-[1700px]:block min-[1700px]:columns-2 min-[1700px]:gap-3.5 min-[1700px]:[&>*]:mb-3.5 min-[1700px]:[&>*]:break-inside-avoid">
           <Organizers
             prep={prep}
             onAdd={() => setDialog({ name: 'organizer' })}
@@ -248,7 +248,7 @@ function TaskRow({ task, startAt, editable, onToggle, onEdit, onRemind }: TaskRo
         {task.late && editable && task.assignee && task.assignee.id !== user?.id && (
           <Button type="button" variant="outline" className="max-sm:order-last" onClick={onRemind}>
             <Icon name="chat" className="text-[20px]" />
-            Nhắc việc
+            <span className="lg:max-xl:sr-only">Nhắc việc</span>
           </Button>
         )}
         <span className={`shrink-0 sm:w-[118px] sm:text-right ${task.late ? 'font-extrabold text-apc-red-deep' : 'font-bold text-muted'}`}>{dueText(task, startAt)}</span>

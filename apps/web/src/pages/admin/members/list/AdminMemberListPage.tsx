@@ -168,7 +168,7 @@ function MemberList() {
           )
         }
       >
-        <SearchField label="Tên hoặc MSSV" value={q} onSearch={(value) => update({}, { search: value, replace: true })} />
+        <SearchField label="Tên hoặc MSSV" placeholder="Tên, MSSV" value={q} onSearch={(value) => update({}, { search: value, replace: true })} />
         <div role="group" aria-label="Lọc nhanh" className="flex flex-wrap gap-2">
           <button type="button" className={pillClass(!followUp)} aria-pressed={!followUp} onClick={() => update({ view: '', asked: '' })}>
             Mọi người {counts.data?.inside}

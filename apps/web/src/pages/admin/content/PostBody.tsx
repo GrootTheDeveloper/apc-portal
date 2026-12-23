@@ -194,7 +194,7 @@ export function PostBody({ title, onTitle, initial, onContent, errors }: PostBod
         </p>
       )}
 
-      <div ref={body} className="px-4 pb-8 pt-5 md:px-11 md:pb-9 md:pt-[26px]">
+      <div ref={body} className="mx-auto max-w-[860px] px-4 pb-8 pt-5 md:px-11 md:pb-9 md:pt-[26px]">
         <GrowingText
           aria-label="Tiêu đề bài viết"
           aria-invalid={!!errors.title}

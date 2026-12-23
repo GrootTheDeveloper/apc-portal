@@ -166,7 +166,7 @@ export function AdminDocumentsListPage() {
                 </h2>
                 <ShortList items={group.items} limit={4} noun="tài liệu" all={filtered}>
                   {(shown) => (
-                    <ul className="flex flex-col gap-1.5">
+                    <ul className="grid gap-1.5 xl:grid-cols-2">
                       {shown.map((document) => (
                         <DocumentRow key={document.id} document={document} />
                       ))}

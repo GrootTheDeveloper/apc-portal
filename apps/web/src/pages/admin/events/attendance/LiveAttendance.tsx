@@ -146,14 +146,14 @@ export function LiveAttendance({ eventId, event, attendance }: LiveProps) {
         </p>
       )}
 
-      <div className="grid items-start gap-4 lg:grid-cols-[minmax(0,1fr)_310px]">
+      <div className="grid items-start gap-4 lg:grid-cols-[minmax(0,1fr)_270px] xl:grid-cols-[minmax(0,1fr)_310px]">
         <div className="min-w-0">
           <div className="mb-2.5 flex flex-wrap items-center gap-2 max-md:flex-col-reverse max-md:items-stretch">
             <div role="group" aria-label="Lọc danh sách" className={`flex min-w-0 flex-1 gap-2 overflow-x-auto ${missing ? 'max-md:hidden' : ''}`}>
               {pills}
             </div>
             {names && <NoPhotoNote names={names} className={missing ? 'hidden' : 'md:hidden'} />}
-            <div className="relative md:w-[250px]">
+            <div className="relative md:w-[250px] lg:max-xl:w-[200px]">
               <SearchField label="Tên hoặc MSSV" value={q} onSearch={setQ} />
               {missing && (
                 <div className="z-10 mt-1.5 rounded-xl border-[1.5px] border-ink bg-paper p-3 max-md:rounded-[14px] max-md:border-[#D5DDE8] md:absolute md:right-0 md:w-[368px]">
@@ -166,7 +166,7 @@ export function LiveAttendance({ eventId, event, attendance }: LiveProps) {
 
           <div className={missing ? 'max-md:hidden' : ''}>
             {shown.length > 0 ? (
-              <ul aria-label="Danh sách điểm danh" className="attendance-list">
+              <ul aria-label="Danh sách điểm danh" className="attendance-list min-[1700px]:grid min-[1700px]:grid-cols-2 min-[1700px]:[&>:nth-child(odd)]:border-r">
                 {shown.map((row) => (
                   <AttendanceItem
                     key={rowKey(row)}

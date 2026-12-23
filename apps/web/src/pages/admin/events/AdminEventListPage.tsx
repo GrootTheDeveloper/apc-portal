@@ -153,7 +153,7 @@ export function AdminEventListPage() {
         onRetry={reload}
       >
         {cards.length > 0 && (
-          <ul className="grid gap-2.5">
+          <ul className="grid gap-2.5 min-[1700px]:grid-cols-2">
             {cards.map((event) => (
               <EventCardRow key={event.id} event={event} />
             ))}

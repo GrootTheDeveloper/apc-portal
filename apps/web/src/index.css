@@ -761,6 +761,17 @@ body:has(.sticky-action) .site-tabs { display: none; }
 
 /* ô tìm hẹp của danh sách bài viết: đủ chỗ cho năm viên lọc cùng hàng */
 @media (min-width: 640px) { .post-search .search-field { width: 180px; min-width: 0; } }
+/* laptop nhỏ: bỏ biểu tượng, thu lề để tab, ô năm và nút chính đứng chung một hàng */
+@media (min-width: 1024px) and (max-width: 1279px) {
+  .admin-area .list-head .pill { padding: 0 9px; }
+  .admin-area .list-head .btn:not(.btn-square) { padding: 0 13px; }
+  .list-head .btn:not(.btn-square) > .material-symbols-outlined, .list-head .select-pale > .material-symbols-outlined:first-child { display: none; }
+  .list-head .sub-tabs > a { padding: 0 8px; }
+  .list-head .select-pale { padding-left: 10px; font-size: 15px; }
+  .list-head .search-field { flex-basis: 160px; min-width: 130px; }
+  .admin-area .list-head .search-field > .field { padding-left: 38px; }
+  .post-search .search-field { width: 130px; }
+}
 @media (max-width: 639px) { .post-search { width: 100%; } }
 
 /* ---------- trang soạn bài (pages/admin/content/PostEditor) ---------- */

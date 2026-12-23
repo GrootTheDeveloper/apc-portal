@@ -87,7 +87,7 @@ export function NewsArticle({ item, back, children }: { item: Article; back?: { 
               <Link to={`/events/${item.event.slug}`} className="mt-7 flex items-center gap-4 rounded-[20px] bg-apc-blue p-4 pr-5 text-paper hover:bg-apc-blue-deep md:mt-9 md:gap-[22px] md:pl-5 md:pr-[26px]">
                 <img alt="" src={icon.src} width={icon.width} height={220} loading="lazy" className="h-[72px] w-[82px] shrink-0 object-contain md:h-24 md:w-[105px]" />
                 <span className="min-w-0 flex-1">
-                  <span className="block font-code text-[14px] font-bold text-apc-gold-soft md:text-[15px]">
+                  <span className="block font-code text-[14px] font-bold text-paper md:text-[15px]">
                     <span aria-hidden className="opacity-60">
                       {'// '}
                     </span>

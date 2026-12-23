@@ -84,12 +84,12 @@ export function AttendanceItem({ row, disabled, waiting, note, selected, onSelec
         </Button>
       )}
       {/* đang chờ gửi thì nhường chỗ cột giờ cho nút Thử lại, tên không bị bóp */}
-      {!waiting && <p className="w-[66px] shrink-0 text-[15px] text-muted max-md:hidden">{status === 'PRESENT' ? time : status === 'EXCUSED' ? 'Có phép' : ''}</p>}
+      {!waiting && <p className="w-[66px] shrink-0 lg:max-xl:w-[52px] text-[15px] text-muted max-md:hidden">{status === 'PRESENT' ? time : status === 'EXCUSED' ? 'Có phép' : ''}</p>}
       <div role="group" aria-label={`Điểm danh ${fullName}`} className="flex shrink-0 gap-1.5 max-md:hidden">
         {CHOICES.map((choice) => {
           const active = status === choice
           return (
-            <button key={choice} type="button" disabled={disabled} aria-pressed={active} onClick={(event) => press(choice, event.detail)} className={`${KEY} min-h-11 rounded-[9px] px-3.5 text-[15px] ${TONES[active ? choice : 'NOT_MARKED']}`}>
+            <button key={choice} type="button" disabled={disabled} aria-pressed={active} onClick={(event) => press(choice, event.detail)} className={`${KEY} min-h-11 rounded-[9px] px-3.5 text-[15px] lg:max-xl:px-2.5 ${TONES[active ? choice : 'NOT_MARKED']}`}>
               {active && choice === 'PRESENT' && <Icon name="check" className="text-[20px]" />}
               {ATTENDANCE_LABELS[choice]}
             </button>
