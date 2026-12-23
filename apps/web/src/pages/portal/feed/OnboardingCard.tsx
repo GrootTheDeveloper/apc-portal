@@ -15,7 +15,7 @@ import { shortName } from './text'
 import type { HomeData, OnboardingStep, SeatEvent } from './types'
 
 const STEPS: Record<OnboardingStep, { icon: string; title: string; note: string }> = {
-  group: { icon: 'forum', title: 'Vào nhóm Zalo của ban', note: 'Cả ban trao đổi ở nhóm này' },
+  group: { icon: 'forum', title: 'Vào nhóm Zalo', note: 'Mọi người trao đổi ở nhóm này' },
   photo: { icon: 'add_a_photo', title: 'Thêm ảnh của bạn', note: 'Để cả nhà nhận ra bạn' },
   profile: { icon: 'badge', title: 'Thêm Zalo và kỹ năng', note: 'Để ban biết bạn giỏi gì' },
   calendar: { icon: 'calendar_add_on', title: 'Đưa lịch vào máy', note: 'Để không lỡ buổi nào' },
