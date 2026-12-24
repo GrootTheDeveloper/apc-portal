@@ -15,7 +15,7 @@ import { NoticesContext, useLoadNotices } from './notices'
 
 /**
  * Khung các trang /portal/* (Sitemap mục 7). Máy tính: logo, năm mục, nút chuyển khu, chuông, menu dưới tên. Điện thoại
- * (dưới 1024px): logo, chuông, ảnh ở trên và thanh dưới bốn mục; các trang riêng của mình gom vào trang Tôi. Nội dung rộng
+ * (dưới 1024px): logo, chuông, ảnh ở trên và thanh dưới năm mục, mục đầu về trang chủ như thanh dưới của trang khách; các trang riêng của mình gom vào trang Tôi. Nội dung rộng
  * tối đa 1520px. Cựu thành viên chỉ có các trang riêng của mình: không chuông, không thanh dưới. Các mục sửa ở src/lib/menu.ts. Quy tắc bố cục: DESIGN.md.
  */
 export function PortalLayout() {
@@ -34,7 +34,7 @@ export function PortalLayout() {
   // Trang gốc của thanh dưới không có đường quay lại, nên tên trang đứng cạnh logo.
   const here = onMe ? 'Tôi' : PORTAL_BOTTOM.find((tab) => tab.to === pathname || tab.also === pathname)?.label
   const bottomClass = (active: boolean) =>
-    `grid min-h-[58px] place-items-center content-center gap-0.5 text-[13.5px] font-bold ${active ? 'text-apc-blue' : 'text-ink'}`
+    `grid min-h-[58px] place-items-center content-center gap-0.5 whitespace-nowrap text-[12.5px] font-bold min-[360px]:text-[13.5px] ${active ? 'text-apc-blue' : 'text-ink'}`
 
   return (
     <MyProfileContext.Provider value={profile}>
@@ -92,8 +92,12 @@ export function PortalLayout() {
         </div>
         <nav
           aria-label="Menu dưới"
-          className={`fixed inset-x-0 bottom-0 z-20 grid grid-cols-4 border-t border-[var(--line)] bg-paper pb-[env(safe-area-inset-bottom)] lg:hidden ${focused || alumni ? 'max-lg:hidden' : ''}`}
+          className={`fixed inset-x-0 bottom-0 z-20 grid grid-cols-5 border-t border-[var(--line)] bg-paper pb-[env(safe-area-inset-bottom)] lg:hidden ${focused || alumni ? 'max-lg:hidden' : ''}`}
         >
+          <Link to="/" className={bottomClass(false)}>
+            <Icon name="home" className="text-[23px]" />
+            Trang chủ
+          </Link>
           {PORTAL_BOTTOM.map((tab) => {
             const active = isPortalLinkActive(pathname, tab)
             return (

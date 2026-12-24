@@ -45,6 +45,7 @@ body { min-width: 320px; min-height: 100vh; margin: 0; padding: 0 env(safe-area-
   .admin-table tr:has(:is(a, .row-link):active) { background: var(--soft); }
 }
 /* Kéo ngang hết hàng thì không kéo nhầm sang trang trước. */
+.asking-session #root { visibility: hidden; }
 :is([class*='overflow-x-auto'], .area-tabs, .sub-tabs, .post-toolbar, .milestones, .faces-window) { overscroll-behavior-x: contain; }
 @media (max-width: 639px) {
   /* iPhone tự phóng to trang khi chữ trong ô nhập dưới 16px. */

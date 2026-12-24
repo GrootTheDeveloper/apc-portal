@@ -64,6 +64,12 @@ export function AccountMenu({ profile, showName = true, className = '' }: { prof
             </ul>
             <ul className="border-t border-[var(--line)]">
               <li>
+                <Link to="/" onClick={close}>
+                  <Icon name="home" className="text-[24px] text-apc-blue" />
+                  Trang chủ CLB
+                </Link>
+              </li>
+              <li>
                 <button type="button" onClick={logout} className="text-apc-red-deep">
                   <Icon name="logout" className="text-[24px]" />
                   Đăng xuất
