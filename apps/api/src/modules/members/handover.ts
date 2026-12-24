@@ -27,7 +27,7 @@ async function heldThings(client: Tx, userId: string, now: Date) {
   const [roles, assets, tasks, events, contacts] = await Promise.all([
     client.userRole.findMany({
       // Vai trưởng của ban đã lưu trữ thì không giao cho ai được nữa, chỉ thôi vai.
-      where: { userId, status: { in: ['PENDING', 'ACTIVE'] }, ...effectiveRoleWindow(now), NOT: { role: 'DEPARTMENT_MANAGER', department: { status: 'ARCHIVED' } } },
+      where: { userId, role: { not: 'TESTER' }, status: { in: ['PENDING', 'ACTIVE'] }, ...effectiveRoleWindow(now), NOT: { role: 'DEPARTMENT_MANAGER', department: { status: 'ARCHIVED' } } },
       orderBy: [{ startsAt: 'asc' }, { id: 'asc' }],
       select: { id: true, role: true, position: true, departmentId: true, department: { select: { name: true } } },
     }),

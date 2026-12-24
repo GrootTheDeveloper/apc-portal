@@ -252,7 +252,7 @@ erDiagram
   role_decisions {
     String id PK
     RoleDecisionAction action "GRANT / REVOKE / EXTEND"
-    Role role "MEMBER / DEPARTMENT_MANAGER / BOARD / TECH_ADMIN. hiện chỉ dùng cho TECH_ADMIN"
+    Role role "MEMBER / DEPARTMENT_MANAGER / BOARD / TECH_ADMIN / TESTER. hiện chỉ dùng cho TECH_ADMIN"
     String userId FK
     String userRoleId FK "tùy chọn. REVOKE: dòng user_roles bị thu hồi; GRANT: dòng được tạo khi thực hiện"
     DateTime expiresAt "tùy chọn. GRANT: ngày hết hạn của vai trò, không muộn hơn SiteSetting.termEndsAt (RP-03)"
@@ -268,7 +268,7 @@ erDiagram
   user_roles {
     String id PK
     String userId FK
-    Role role "MEMBER / DEPARTMENT_MANAGER / BOARD / TECH_ADMIN"
+    Role role "MEMBER / DEPARTMENT_MANAGER / BOARD / TECH_ADMIN / TESTER"
     String departmentId FK "tùy chọn. Bắt buộc khi role = DEPARTMENT_MANAGER (RP-02)"
     OfficerPosition position "tùy chọn. CHAIR / VICE_STANDING / VICE_ACADEMIC / DEPARTMENT_HEAD. Ghế trong Ban Chủ nhiệm, chỉ dùng khi role…"
     RoleAssignmentStatus status "PENDING / ACTIVE / EXPIRED / REVOKED. BOARD/TECH_ADMIN chỉ ACTIVE sau TOTP (RP-13)"
@@ -335,7 +335,7 @@ erDiagram
     ContentStatus status "DRAFT / PUBLISHED / ARCHIVED"
     PostAudience audience "tùy chọn. ALL / DEPARTMENT / ROLES"
     String audienceDepartmentId FK "tùy chọn"
-    Role audienceRoles "MEMBER / DEPARTMENT_MANAGER / BOARD / TECH_ADMIN. Rỗng khi audience khác ROLES"
+    Role audienceRoles "MEMBER / DEPARTMENT_MANAGER / BOARD / TECH_ADMIN / TESTER. Rỗng khi audience khác ROLES"
     String authorId FK
     String departmentId FK "tùy chọn"
     String publishedById FK "tùy chọn"
@@ -710,7 +710,7 @@ erDiagram
     AuditActorType actorType "USER / SERVICE"
     String actorId FK "tùy chọn"
     String serviceName "tùy chọn"
-    Role actorRole "tùy chọn. MEMBER / DEPARTMENT_MANAGER / BOARD / TECH_ADMIN"
+    Role actorRole "tùy chọn. MEMBER / DEPARTMENT_MANAGER / BOARD / TECH_ADMIN / TESTER"
     String action
     String targetType
     String targetId "tùy chọn"
@@ -784,7 +784,7 @@ erDiagram
     String category
     String departmentId FK "tùy chọn"
     DocumentScope scope "DEPARTMENT / CLUB"
-    Role allowedRoles "MEMBER / DEPARTMENT_MANAGER / BOARD / TECH_ADMIN. Rỗng: mọi thành viên trong phạm vi; nếu có thì cần một vai…"
+    Role allowedRoles "MEMBER / DEPARTMENT_MANAGER / BOARD / TECH_ADMIN / TESTER. Rỗng: mọi thành viên trong phạm vi; nếu có thì cần…"
     DocumentStatus status "ACTIVE / ARCHIVED"
     String createdById FK
     String linkUrl "tùy chọn. Tài liệu dạng link, không có phiên bản tệp"
@@ -1085,7 +1085,7 @@ erDiagram
     String handoverId FK
     HandoverItemKind kind "ROLE / TASK / ASSET"
     String title
-    Role role "tùy chọn. MEMBER / DEPARTMENT_MANAGER / BOARD / TECH_ADMIN"
+    Role role "tùy chọn. MEMBER / DEPARTMENT_MANAGER / BOARD / TECH_ADMIN / TESTER"
     OfficerPosition position "tùy chọn. CHAIR / VICE_STANDING / VICE_ACADEMIC / DEPARTMENT_HEAD"
     String departmentId FK "tùy chọn"
     String refType "tùy chọn. PROJECT, ROUND, YEAR_PROGRAM, DATA_REQUEST, ASSET"
@@ -1310,7 +1310,7 @@ erDiagram
 
 | Enum | Giá trị |
 | --- | --- |
-| `Role` | `MEMBER`, `DEPARTMENT_MANAGER`, `BOARD`, `TECH_ADMIN` |
+| `Role` | `MEMBER`, `DEPARTMENT_MANAGER`, `BOARD`, `TECH_ADMIN`, `TESTER` |
 | `AccountStatus` | `PENDING_ACTIVATION`, `ACTIVE`, `LOCKED`, `INACTIVE` |
 | `MemberStatus` | `ACTIVE`, `PAUSED`, `LEFT`, `ALUMNI` |
 | `DepartmentStatus` | `ACTIVE`, `ARCHIVED` |

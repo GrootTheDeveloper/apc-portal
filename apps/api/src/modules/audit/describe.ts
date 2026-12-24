@@ -291,7 +291,7 @@ export async function resolveNames(rows: LogRow[], board: boolean): Promise<Name
   return names
 }
 
-const ROLE_LABEL: Record<string, string> = { BOARD: 'Ban Chủ nhiệm', TECH_ADMIN: 'quyền kỹ thuật', DEPARTMENT_MANAGER: 'Trưởng ban', MEMBER: 'Thành viên' }
+const ROLE_LABEL: Record<string, string> = { TESTER: 'Tester', BOARD: 'Ban Chủ nhiệm', TECH_ADMIN: 'quyền kỹ thuật', DEPARTMENT_MANAGER: 'Trưởng ban', MEMBER: 'Thành viên' }
 
 const STATUS_LABEL: Record<string, string> = {
   DRAFT: 'Nháp', OPEN: 'Đang nhận đơn', CLOSED: 'Đã đóng', ARCHIVED: 'Đã cất', PUBLISHED: 'Đã đăng', CANCELLED: 'Đã hủy', ENDED: 'Đã kết thúc',

@@ -76,12 +76,19 @@ Tài liệu này xác định vai trò, phạm vi và quyền truy cập của A
 | DEPARTMENT_MANAGER | Quản lý Ban chuyên môn | Quản lý thông tin thành viên, sự kiện, nội dung và tài liệu trong ban | Ban chuyên môn |
 | BOARD | Ban Chủ nhiệm | Quản lý toàn bộ nghiệp vụ câu lạc bộ | Toàn câu lạc bộ |
 | TECH_ADMIN | Quản trị viên kỹ thuật | Vận hành, bảo mật, cấu hình, triển khai và khôi phục hệ thống | Hệ thống |
+| TESTER | Tester | Xem và thử mọi trang quản trị | Toàn câu lạc bộ, trừ tài khoản, vai trò và dữ liệu cá nhân của người khác |
 
 Thành viên của một Ban chuyên môn vẫn mang vai trò `MEMBER`. Người quản lý thông tin của ban mang vai trò `DEPARTMENT_MANAGER`.
 
 Trưởng ban Truyền thông là người mang vai trò `DEPARTMENT_MANAGER` của ban có mã `truyen-thong`. Người này có thêm quyền `WEB` ở mục 7, không phải một vai trò riêng (Trưởng dự án duyệt 22/12/2026).
 
 Cựu thành viên là tài khoản đang hoạt động có trạng thái thành viên Cựu thành viên. Quyền của cựu thành viên giới hạn ở mục 8.9.
+
+`TESTER` có quyền của `BOARD` và `TECH_ADMIN` để xem và thử (Trưởng dự án duyệt 24/12/2026), với các giới hạn sau:
+
+- Không phải chức danh: chỉ hiện ở trang Phân quyền và trang tài khoản, không hiện ở hồ sơ, danh bạ, danh sách thành viên hay trang khách; không tính vào số người tối thiểu của `RP-06`, `RP-07`.
+- Chỉ xem, không đổi: tài khoản, vai trò, hồ sơ người khác, yêu cầu dữ liệu, bàn giao, sang năm học.
+- Cần xác minh 2 bước như vai trò đặc quyền, có ngày hết hạn, hết hạn là hết quyền. Do `BOARD` giao. Nhật ký ghi người thực hiện với vai `TESTER`.
 
 Vai trò `BOARD` và `TECH_ADMIN` là vai trò đặc quyền. Quyền đặc quyền chỉ có hiệu lực sau khi tài khoản thiết lập TOTP và lưu mã khôi phục theo quy trình bảo mật.
 

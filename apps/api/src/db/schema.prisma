@@ -19,6 +19,7 @@ enum Role {
   DEPARTMENT_MANAGER
   BOARD
   TECH_ADMIN
+  TESTER // Xem và thử mọi trang quản trị; chỉ hiện ở trang Phân quyền, không phải chức danh
 }
 
 enum AccountStatus {

@@ -36,6 +36,8 @@ export type AuthUser = {
   pendingActivation?: true
   /** Cựu thành viên: chỉ dùng được các API `requireSelf`, không giữ vai trò quản lý nào (docs/02 mục 8.9). */
   alumni?: true
+  /** Giữ vai Tester: có quyền như Ban Chủ nhiệm và người giữ quyền kỹ thuật, trừ các việc ở `TESTER_LOCKED`. */
+  tester?: true
   /** Có khi phiên mới qua mật khẩu mà còn phải nhập mã hoặc thiết lập 2 lớp (FLOW-10): chỉ dùng được API `requireSession`, `requirePasswordSession`. */
   pendingTwoFactor?: true
 }
@@ -74,6 +76,17 @@ export async function denied(request: FastifyRequest, error: AppError): Promise<
   return error
 }
 
+/** Tester chỉ xem, không đổi: tài khoản, vai trò, hồ sơ người khác, bàn giao và sang năm (đổi vai trò), xóa dữ liệu cá nhân. */
+const TESTER_LOCKED = /^\/admin\/(accounts|access-control|members|data-requests|system|years\/:startYear\/(handover|rollover|lock|reopen))(\/|$)/
+/** Gọi bằng POST nhưng chỉ đọc, hoặc chỉ tạo tệp xuất. */
+const ONLY_READS = /\/(search|validate|preview|metadata|export)$/
+
+function testerLocked(request: FastifyRequest) {
+  if (!request.user?.tester || request.method === 'GET' || request.method === 'HEAD') return false
+  const route = request.routeOptions?.url ?? ''
+  return TESTER_LOCKED.test(route) && !ONLY_READS.test(route)
+}
+
 /**
  * Người đang đăng nhập, hoặc ghi audit rồi ném 401. Dùng trong preHandler. Còn thiếu bước nào của việc đăng nhập (đổi mật
  * khẩu tạm, xác minh 2 bước) thì 403, trừ khi route thuộc chính bước đó. Cựu thành viên chỉ qua được khi `allow.alumni`.
@@ -85,6 +98,9 @@ async function authedUser(request: FastifyRequest, allow: { activation?: true; t
   }
   if (request.user.pendingTwoFactor && !allow.twoFactor) {
     throw await denied(request, forbidden('Bạn cần xác minh 2 bước trước khi dùng tài khoản.'))
+  }
+  if (testerLocked(request)) {
+    throw await denied(request, forbidden('Vai Tester xem được trang này nhưng không đổi được tài khoản, vai trò hay dữ liệu cá nhân của người khác. Bạn nhờ Ban Chủ nhiệm giúp nhé.'))
   }
   if (request.user.alumni && !allow.alumni) {
     throw await denied(request, forbidden('Phần này dành cho các bạn đang sinh hoạt ở CLB. Hồ sơ, hành trình và giấy của bạn thì vẫn xem được nhé.'))

@@ -49,7 +49,7 @@ function directorySelect(now: Date) {
       select: { id: true, name: true, code: true },
     },
     roles: {
-      where: activeRoleWhere(now),
+      where: { ...activeRoleWhere(now), role: { not: 'TESTER' } },
       select: {
         role: true,
         departmentId: true,

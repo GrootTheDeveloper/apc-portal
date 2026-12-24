@@ -5,13 +5,13 @@ import { z } from 'zod'
 import { db } from '../../db/client.js'
 import { AppError, conflict, rateLimited, unauthenticated } from '../../lib/errors.js'
 import { hashPassword, verifyPassword } from '../../lib/password.js'
-import { activeRoleWhere, privilegedRoleWhere } from '../accounts/privileged.js'
+import { activeRoleWhere, NEEDS_TWO_FACTOR, privilegedRoleWhere } from '../accounts/privileged.js'
 import { AUDIT_ACTIONS, type AuditActionName, audit, AuditCategory, type AuditRequestLike, AuditResult } from '../audit/service.js'
 import { fieldError, newPasswordSchema, PASSWORD_MAX, passwordString } from './password-policy.js'
 import { type AuthUser, canPublishWeb, type RoleGrant } from './rbac.js'
 
 /** Vai trò đặc quyền chỉ có hiệu lực khi phiên đã nhập mã 2 lớp (RP-13, BR-19). */
-const PRIVILEGED_ROLES = new Set(['BOARD', 'TECH_ADMIN'])
+const PRIVILEGED_ROLES = new Set(NEEDS_TWO_FACTOR)
 
 /**
  * Dựng `request.user` từ database (docs/06 mục 5, quyết định 3). Hook đọc phiên (A2) gọi hàm này.
@@ -19,6 +19,8 @@ const PRIVILEGED_ROLES = new Set(['BOARD', 'TECH_ADMIN'])
  * đã tới `startsAt` và chưa qua `expiresAt` (dòng quá hạn không tính dù chưa chuyển EXPIRED).
  * Phiên chưa `twoFactorVerified` thì bỏ BOARD, TECH_ADMIN (Vai trò & quyền mục 12.1), và nếu tài khoản còn phải nhập mã
  * hoặc thiết lập 2 lớp thì gắn `pendingTwoFactor`: chỉ có mật khẩu thì chưa dùng được API nào khác (FLOW-10, RP-13).
+ * Tester nhận quyền của BOARD và TECH_ADMIN kèm cờ `tester`: rbac.ts chặn phần không được thử, còn chức danh và mọi danh sách
+ * đọc thẳng user_roles nên không thấy bạn ấy là Ban Chủ nhiệm.
  * Cựu thành viên chỉ còn vai trò nền và cờ `alumni` (docs/02 mục 8.9).
  * Tài khoản bị khóa hoặc ngừng hoạt động trả về null, kể cả khi phiên cũ chưa hết hạn (mục 12.5).
  */
@@ -49,9 +51,12 @@ export async function loadAuthUser(
   const stored = user.roles.filter(
     (grant) => !alumni && grant.status === 'ACTIVE' && grant.role !== 'MEMBER' && (session.twoFactorVerified || !PRIVILEGED_ROLES.has(grant.role)),
   )
+  const tester = stored.some((grant) => grant.role === 'TESTER')
+  const real = stored.filter((grant) => grant.role !== 'TESTER')
   const roles: RoleGrant[] = [
     { role: 'MEMBER', departmentId: user.departmentId },
-    ...stored.map((grant) => ({
+    ...(tester ? (['BOARD', 'TECH_ADMIN'] as const).filter((role) => !real.some((grant) => grant.role === role)).map((role) => ({ role, departmentId: null })) : []),
+    ...real.map((grant) => ({
       role: grant.role,
       departmentId: grant.departmentId,
       ...(grant.department ? { departmentCode: grant.department.code } : {}),
@@ -67,6 +72,8 @@ export async function loadAuthUser(
     roles,
     ...(pending ? { pendingActivation: true as const } : {}),
     ...(alumni ? { alumni: true as const } : {}),
+    // Đã là Ban Chủ nhiệm thật thì vai Tester không lấy bớt quyền nào.
+    ...(tester && !real.some((grant) => grant.role === 'BOARD') ? { tester: true as const } : {}),
     ...(pendingTwoFactor ? { pendingTwoFactor: true as const } : {}),
   }
 }
@@ -278,6 +285,7 @@ export async function getMe(user: AuthUser, session: { twoFactorVerified: boolea
     roles: user.roles,
     canPublishWeb: canPublishWeb(user),
     alumni: user.alumni === true,
+    tester: user.tester === true,
     username: profile.username,
     email: profile.email,
     fullName: profile.fullName,

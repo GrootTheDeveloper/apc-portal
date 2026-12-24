@@ -36,6 +36,13 @@ const CARDS: { role: ManagedRole; label: string; icon: string; tone: string; not
     tone: 'bg-apc-gold-pale text-[#6b4700]',
     note: 'Các bạn giữ vai này có thể xem tình trạng máy chủ, bản sao lưu và nhật ký, nhưng không xem được đơn tuyển.',
   },
+  {
+    role: 'TESTER',
+    label: 'Tester',
+    icon: 'visibility',
+    tone: 'bg-soft text-ink',
+    note: 'Các bạn Tester xem và thử được mọi trang quản trị, trừ việc đổi tài khoản, vai trò và dữ liệu cá nhân của người khác. Vai này chỉ hiện ở đây, không hiện ở hồ sơ, danh bạ hay trang khách.',
+  },
 ]
 
 /** Hạn của một vai: mọi người cùng hạn thì ghi một lần, không thì ghi người hết hạn sớm nhất. */
