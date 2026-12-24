@@ -138,7 +138,7 @@ function Editor({ profile, onReload }: { profile: ProfileData; onReload: () => v
   return (
     <>
       <form {...errors.form} onSubmit={submit} noValidate className="flex items-start gap-[34px] max-lg:flex-col max-lg:gap-6">
-        <div className="grid w-full min-w-0 flex-1 gap-6 max-sm:gap-5">
+        <div className="grid w-full min-w-0 flex-1 gap-9 max-sm:gap-8">
           {errors.message && (
             <div role="alert" className="admin-note admin-note-red flex flex-wrap items-center justify-between gap-2">
               <p>{errors.message}</p>
@@ -157,109 +157,121 @@ function Editor({ profile, onReload }: { profile: ProfileData; onReload: () => v
             </div>
           )}
 
-          <section className="grid gap-2">
-            <h2 className={H2}>Ảnh của bạn</h2>
-            <div className="flex items-center gap-4 max-sm:flex-wrap max-sm:gap-x-3.5 max-sm:gap-y-2.5">
-              {avatar(96, 'max-sm:!h-[84px] max-sm:!w-[84px] max-sm:!text-[35px]')}
-              <div className="contents min-w-0 gap-1.5 sm:grid">
-                <div className="flex items-start gap-2 max-sm:flex-col max-sm:gap-1">
-                  <FileUpload compact purpose="AVATAR" label="Tải ảnh lên" disabled={saving} onBusy={setUploading} onUploaded={(id, file) => setPhoto({ id, preview: URL.createObjectURL(file) })} />
-                  {hasPhoto && (
-                    <Button type="button" variant="text" disabled={saving} onClick={() => setPhoto(profile.avatarUrl ? { id: null, preview: null } : null)}>
-                      Bỏ ảnh
-                    </Button>
-                  )}
-                </div>
-                <p className="max-w-[330px] text-[14.5px] text-muted max-sm:max-w-none">
-                  <span className="max-sm:hidden">Bạn chọn ảnh nào cũng được, ảnh sẽ tự cắt vuông ở giữa. </span>
-                  <span className="sm:hidden">Ảnh sẽ tự cắt vuông ở giữa. </span>
-                  {hasPhoto ? 'Nếu bạn bỏ ảnh' : 'Khi bạn chưa có ảnh'}, hồ sơ sẽ hiện chữ {initial}.
-                </p>
-              </div>
-            </div>
-            <FieldError messages={errors.fields.avatarFileId} />
-          </section>
-
-          <Field name="tagline" label="Một câu về bạn" note="Cả CLB thấy câu này. Khi bạn chọn hiện cả hồ sơ trên web thì khách cũng thấy." errors={errors.fields.tagline}>
-            <div className="relative">
-              <textarea {...field('tagline')} rows={3} maxLength={TAGLINE_MAX} aria-describedby={`tagline-count ${errorId('tagline')}`} className={`${inputClass} !block !min-h-[104px] resize-none !pb-8`} />
-              <span id="tagline-count" className="pointer-events-none absolute bottom-2.5 right-3 text-[14.5px] font-bold text-muted">
-                {form.tagline.length}/{TAGLINE_MAX}
-              </span>
-            </div>
-          </Field>
-
-          <Field name="bio" label="Kể thêm về bạn" optional note="Phần này nằm trong hồ sơ của bạn, chưa hiện ở trang nào khác." errors={errors.fields.bio}>
-            <textarea {...field('bio')} rows={3} maxLength={1000} className={`${inputClass} !block !min-h-[104px]`} />
-          </Field>
-
-          <Skills
-            initial={saved.skills}
-            chosen={form.skills}
-            draft={draftSkill}
-            invalid={!!errors.fields.skills}
-            onDraft={setDraftSkill}
-            onChange={(skills) => {
-              set({ skills })
-              errors.edited('skills')
-            }}
+          <Group
+            tone="bg-apc-blue-pale"
+            icon="public"
+            title="Khách vào web cũng thấy"
+            note={
+              <>
+                Các mục này lên trang Gương mặt khi bạn chọn hiện cả hồ sơ ở{' '}
+                <Link to="/portal/privacy" className="tap font-extrabold text-apc-blue underline">
+                  Quyền riêng tư
+                </Link>
+                . {alumni ? '' : 'Bạn chưa chọn thì chỉ người trong CLB thấy. '}Ảnh bìa cũng vậy, bạn đổi ở trang Hồ sơ của tôi.
+              </>
+            }
           >
-            <FieldError messages={errors.fields.skills} />
-          </Skills>
+            <section className="grid gap-2">
+              <h3 className="font-extrabold">Ảnh của bạn</h3>
+              <div className="flex items-center gap-4 max-sm:flex-wrap max-sm:gap-x-3.5 max-sm:gap-y-2.5">
+                {avatar(96, 'max-sm:!h-[84px] max-sm:!w-[84px] max-sm:!text-[35px]')}
+                <div className="contents min-w-0 gap-1.5 sm:grid">
+                  <div className="flex items-start gap-2 max-sm:flex-col max-sm:gap-1">
+                    <FileUpload compact purpose="AVATAR" label="Tải ảnh lên" disabled={saving} onBusy={setUploading} onUploaded={(id, file) => setPhoto({ id, preview: URL.createObjectURL(file) })} />
+                    {hasPhoto && (
+                      <Button type="button" variant="text" disabled={saving} onClick={() => setPhoto(profile.avatarUrl ? { id: null, preview: null } : null)}>
+                        Bỏ ảnh
+                      </Button>
+                    )}
+                  </div>
+                  <p className="max-w-[330px] text-[14.5px] text-muted max-sm:max-w-none">
+                    <span className="max-sm:hidden">Bạn chọn ảnh nào cũng được, ảnh sẽ tự cắt vuông ở giữa. </span>
+                    <span className="sm:hidden">Ảnh sẽ tự cắt vuông ở giữa. </span>
+                    {hasPhoto ? 'Nếu bạn bỏ ảnh' : 'Khi bạn chưa có ảnh'}, hồ sơ sẽ hiện chữ {initial}.
+                  </p>
+                </div>
+              </div>
+              <FieldError messages={errors.fields.avatarFileId} />
+            </section>
 
-          <section className="grid gap-2">
-            <h2 className={`${H2} max-sm:hidden`}>Link của bạn</h2>
-            <Field
-              name="linkUrl"
-              label={
-                <>
-                  <span className="max-sm:hidden">Behance, GitHub hay trang riêng</span>
-                  <span className="sm:hidden">Link của bạn</span>
-                </>
-              }
-              optional
-              errors={errors.fields.linkUrl}
+            <Field name="tagline" label="Một câu về bạn" errors={errors.fields.tagline}>
+              <div className="relative">
+                <textarea {...field('tagline')} rows={3} maxLength={TAGLINE_MAX} aria-describedby={`tagline-count ${errorId('tagline')}`} className={`${inputClass} !block !min-h-[104px] resize-none !pb-8`} />
+                <span id="tagline-count" className="pointer-events-none absolute bottom-2.5 right-3 text-[14.5px] font-bold text-muted">
+                  {form.tagline.length}/{TAGLINE_MAX}
+                </span>
+              </div>
+            </Field>
+
+            <Skills
+              initial={saved.skills}
+              chosen={form.skills}
+              draft={draftSkill}
+              invalid={!!errors.fields.skills}
+              onDraft={setDraftSkill}
+              onChange={(skills) => {
+                set({ skills })
+                errors.edited('skills')
+              }}
             >
-              <input {...field('linkUrl')} inputMode="url" autoComplete="url" autoCapitalize="off" maxLength={300} />
-            </Field>
-          </section>
+              <FieldError messages={errors.fields.skills} />
+            </Skills>
 
-          <div className="grid gap-x-3 gap-y-5 max-sm:grid-cols-[4fr_3fr] sm:grid-cols-3">
-            <Field name="faculty" label="Khoa" errors={errors.fields.faculty} className="max-sm:col-span-2">
-              <input {...field('faculty')} maxLength={120} />
-            </Field>
             <Field name="major" label="Ngành" errors={errors.fields.major}>
               <input {...field('major')} maxLength={120} />
             </Field>
-            <Field name="className" label="Lớp" errors={errors.fields.className}>
-              <input {...field('className')} maxLength={30} />
-            </Field>
-          </div>
+          </Group>
 
-          <Field name="phoneNumber" label="Số Zalo" errors={errors.fields.phoneNumber}>
-            <input {...field('phoneNumber')} type="tel" inputMode="tel" autoComplete="tel" maxLength={30} />
-          </Field>
+          <Group
+            tone="bg-apc-gold-pale"
+            icon={alumni ? 'lock' : 'groups'}
+            title={alumni ? 'Chỉ Ban Chủ nhiệm thấy' : 'Người trong CLB thấy'}
+            note={alumni ? 'Tụi mình dùng để giữ liên lạc với bạn.' : 'Các mục này nằm trong danh bạ thành viên, không lên trang Gương mặt.'}
+          >
+            <div className="grid items-start gap-x-3 gap-y-5 sm:grid-cols-2">
+              <Field name="className" label="Lớp" errors={errors.fields.className}>
+                <input {...field('className')} maxLength={30} />
+              </Field>
+              <Field name="phoneNumber" label="Số Zalo" errors={errors.fields.phoneNumber}>
+                <input {...field('phoneNumber')} type="tel" inputMode="tel" autoComplete="tel" maxLength={30} />
+              </Field>
+            </div>
 
-          {!alumni && (
-            <Switch
-              label="Chia sẻ số Zalo với cả CLB"
-              note="Nếu bạn tắt mục này, chỉ Ban Chủ nhiệm và trưởng ban của bạn mới thấy số."
-              checked={form.showZalo}
-              onChange={(showZalo) => {
-                set({ showZalo })
-                errors.edited('phoneNumber')
-              }}
-            />
-          )}
+            {!alumni && (
+              <Switch
+                label="Chia sẻ số Zalo với cả CLB"
+                note="Nếu bạn tắt mục này, chỉ Ban Chủ nhiệm và trưởng ban của bạn mới thấy số."
+                checked={form.showZalo}
+                onChange={(showZalo) => {
+                  set({ showZalo })
+                  errors.edited('phoneNumber')
+                }}
+              />
+            )}
+          </Group>
 
-          <Extra open={!!errors.fields.contactEmail || !!errors.fields.interestAreas}>
-            <Field name="contactEmail" label="Email liên hệ" optional errors={errors.fields.contactEmail}>
-              <input {...field('contactEmail')} type="email" autoComplete="email" maxLength={254} />
+          <Group tone="bg-soft" icon="lock" title="Không hiện cho mọi người" note={alumni ? 'Khoa, email và lĩnh vực quan tâm thì Ban Chủ nhiệm xem được.' : 'Khoa, email và lĩnh vực quan tâm thì Ban Chủ nhiệm và trưởng ban của bạn xem được.'}>
+            <Field name="faculty" label="Khoa" errors={errors.fields.faculty}>
+              <input {...field('faculty')} maxLength={120} />
             </Field>
-            <Field name="interestAreas" label="Lĩnh vực quan tâm" optional note="Cách nhau bằng dấu phẩy, ví dụ: Làm web, Trí tuệ nhân tạo." errors={errors.fields.interestAreas}>
-              <input {...field('interestAreas')} />
+
+            <Field name="bio" label="Kể thêm về bạn" optional note={ONLY_YOU} errors={errors.fields.bio}>
+              <textarea {...field('bio')} rows={3} maxLength={1000} className={`${inputClass} !block !min-h-[104px]`} />
             </Field>
-          </Extra>
+
+            <Field name="linkUrl" label="Link của bạn" optional note={`Behance, GitHub hay trang riêng. ${ONLY_YOU}`} errors={errors.fields.linkUrl}>
+              <input {...field('linkUrl')} inputMode="url" autoComplete="url" autoCapitalize="off" maxLength={300} />
+            </Field>
+
+            <Extra open={!!errors.fields.contactEmail || !!errors.fields.interestAreas}>
+              <Field name="contactEmail" label="Email liên hệ" optional errors={errors.fields.contactEmail}>
+                <input {...field('contactEmail')} type="email" autoComplete="email" maxLength={254} />
+              </Field>
+              <Field name="interestAreas" label="Lĩnh vực quan tâm" optional note="Cách nhau bằng dấu phẩy, ví dụ: Làm web, Trí tuệ nhân tạo." errors={errors.fields.interestAreas}>
+                <input {...field('interestAreas')} />
+              </Field>
+            </Extra>
+          </Group>
 
           <p className="flex items-center gap-2 text-[15px] text-muted">
             <Icon name="lock" className="text-[20px]" />
@@ -313,6 +325,23 @@ function Editor({ profile, onReload }: { profile: ProfileData; onReload: () => v
 
 const errorId = (name: string) => `profile-${name}-error`
 const H2 = 'font-display text-[21px] font-bold leading-[1.12]'
+const ONLY_YOU = 'Hiện chỉ có bạn thấy phần này.'
+
+/** Một nhóm ô có cùng người xem; đầu nhóm nói rõ ai thấy. */
+function Group({ tone, icon, title, note, children }: { tone: string; icon: string; title: string; note: ReactNode; children: ReactNode }) {
+  return (
+    <section className="grid min-w-0 gap-5">
+      <div className={`flex items-start gap-3 rounded-2xl px-4 py-3 ${tone}`}>
+        <Icon name={icon} className="mt-0.5 text-[26px]" />
+        <div className="min-w-0">
+          <h2 className={H2}>{title}</h2>
+          <p className="mt-0.5 text-[15px] leading-snug">{note}</p>
+        </div>
+      </div>
+      {children}
+    </section>
+  )
+}
 
 function Field({ name, label, optional = false, note, errors, className = '', children }: { name: string; label: ReactNode; optional?: boolean; note?: string; errors?: string[] | undefined; className?: string; children: ReactNode }) {
   return (
@@ -376,7 +405,7 @@ function Skills({ initial, chosen, draft, invalid, onDraft, onChange, children }
 
   return (
     <section className="grid gap-2">
-      <h2 className={H2}>Kỹ năng</h2>
+      <h3 className="font-extrabold">Kỹ năng</h3>
       <p className="-mt-1 text-muted max-sm:sr-only">Bạn chọn bao nhiêu kỹ năng cũng được để mọi người trong CLB dễ tìm thấy bạn hơn.</p>
       <div role="group" aria-label="Kỹ năng của bạn" className="flex flex-wrap gap-[7px]">
         {options.map((item) => {
