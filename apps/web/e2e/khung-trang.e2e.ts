@@ -385,7 +385,7 @@ test('để web mở lâu mà đã có bản mới thì lần sang trang kế ti
   expect(await page.evaluate('window.oldPage')).toBe(true)
   await page.getByRole('link', { name: 'Dự án', exact: true }).first().click()
   await expect(page).toHaveURL(/\/projects$/)
-  await expect.poll(() => page.evaluate('window.oldPage ?? null')).toBeNull()
+  await page.waitForFunction('!window.oldPage')
 })
 
 test('trang Tôi trên điện thoại có mục cài ứng dụng, chỉ cách cài theo từng bước', async ({ page }) => {
