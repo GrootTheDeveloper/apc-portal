@@ -93,10 +93,21 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     const askAgain = () => {
       if (document.visibilityState === 'visible' && ['authenticated', 'error'].includes(latest.current.status)) void refresh()
     }
+    // Bấm Lùi về trang mở từ lần trước: trình duyệt lấy nguyên trang cũ trong bộ nhớ ra. Che lại tới khi biết phiên còn hay hết.
+    const backFromMemory = async (event: PageTransitionEvent) => {
+      if (!event.persisted || !latest.current.user) return
+      const root = document.documentElement
+      root.classList.add('asking-session')
+      await Promise.race([refresh(), new Promise((resolve) => setTimeout(resolve, 4000))])
+      // `endSession` chờ 100 mili giây rồi mới đổi trang.
+      setTimeout(() => root.classList.remove('asking-session'), 150)
+    }
+    window.addEventListener('pageshow', backFromMemory)
     document.addEventListener('visibilitychange', askAgain)
     window.addEventListener('online', askAgain)
     return () => {
       onUnauthorized(null)
+      window.removeEventListener('pageshow', backFromMemory)
       document.removeEventListener('visibilitychange', askAgain)
       window.removeEventListener('online', askAgain)
     }

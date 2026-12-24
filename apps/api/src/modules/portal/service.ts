@@ -53,6 +53,8 @@ const zaloPhone = z
 export const updateProfileSchema = z
   .object({
     avatarFileId: z.string().cuid('Tụi mình không dùng được ảnh này, bạn tải ảnh khác lên giúp nhé.').nullable().optional(),
+    /** false: ảnh tách nền nhưng muốn bo tròn ở trang của mình; chỉ xét khi đổi ảnh */
+    avatarCutout: z.boolean().optional(),
     coverFileId: z.string().cuid('Tụi mình không dùng được ảnh này, bạn tải ảnh khác lên giúp nhé.').nullable().optional(),
     contactEmail: z
       .string()
@@ -117,6 +119,7 @@ export async function getProfile(userId: string) {
     email: user.email,
     contactEmail: user.contactEmail,
     avatarUrl: user.avatarUrl,
+    avatarCutout: user.avatarCutout,
     coverUrl: user.coverUrl,
     studentId: user.studentId,
     faculty: user.faculty,
@@ -157,7 +160,7 @@ export async function updateProfile(userId: string, input: UpdateProfileInput) {
     throw new z.ZodError([{ code: 'custom', path: ['phoneNumber'], message, input: null }])
   }
 
-  const { avatarFileId, coverFileId, updatedAt, contactEmail, ...fields } = input
+  const { avatarFileId, avatarCutout, coverFileId, updatedAt, contactEmail, ...fields } = input
   const updateData = {
     ...fields, // khóa undefined thì Prisma giữ nguyên cột đó
     ...(contactEmail === undefined ? {} : { contactEmail: contactEmail || null }),
@@ -189,7 +192,7 @@ export async function updateProfile(userId: string, input: UpdateProfileInput) {
       throw new z.ZodError([{ code: 'custom', path: [purpose === 'AVATAR' ? 'avatarFileId' : 'coverFileId'], message, input: fileId }])
     }
     updateData[field] = `/api/portal/files/${file.id}`
-    if (purpose === 'AVATAR') updateData.avatarCutout = file.transparent
+    if (purpose === 'AVATAR') updateData.avatarCutout = file.transparent && avatarCutout !== false
   }
 
 

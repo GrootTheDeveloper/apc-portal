@@ -19,6 +19,7 @@ import { useToast } from '../../../hooks/useToast'
 import { useUnsaved } from '../../../hooks/useUnsaved'
 import { MyProfileReloadContext } from '../../../layouts/myProfile'
 import { api } from '../../../lib/api'
+import { AVATAR_CROP } from '../../../lib/avatarCrop'
 import { linkKind, toLink } from '../../../lib/personalLink'
 import { TAG_BLUE } from '../members/MemberBits'
 import { type DirectoryFilters, memberLine, phoneText } from '../members/types'
@@ -82,7 +83,7 @@ function Editor({ profile, onReload }: { profile: ProfileData; onReload: () => v
   const [oldLink] = useState(() => (profile.linkUrl ? [profile.linkUrl] : null))
   const [edits, setEdits] = useState<Partial<Form>>(oldLink ? { links: oldLink } : {})
   const form: Form = { ...saved, ...edits }
-  const [photo, setPhoto] = useState<{ id: string | null; preview: string | null } | null>(null)
+  const [photo, setPhoto] = useState<{ id: string | null; preview: string | null; cutout?: boolean | undefined } | null>(null)
   const [draftSkill, setDraftSkill] = useState('')
   const [draftLink, setDraftLink] = useState('')
   const [saving, setSaving] = useState(false)
@@ -124,7 +125,7 @@ function Editor({ profile, onReload }: { profile: ProfileData; onReload: () => v
     for (const name of changed) body[name] = name === 'interestAreas' ? splitList(form.interestAreas) : form[name]
     if (!same(skills, saved.skills)) body.skills = skills
     if (!same(links, saved.links)) body.links = links
-    if (photo) body.avatarFileId = photo.id
+    if (photo) Object.assign(body, { avatarFileId: photo.id, avatarCutout: photo.cutout })
     if (Object.keys(body).length === 0) return navigate(PROFILE)
     setSaving(true)
     try {
@@ -141,7 +142,7 @@ function Editor({ profile, onReload }: { profile: ProfileData; onReload: () => v
   const hasPhoto = photo ? photo.id !== null : profile.avatarUrl !== null
   const avatar = (size: number, className = '') =>
     photo?.preview ? (
-      <img src={photo.preview} alt="" className={`shrink-0 rounded-full object-cover ${className}`} style={{ width: size, height: size }} />
+      <img src={photo.preview} alt="" className={`shrink-0 rounded-full bg-soft object-cover ${className}`} style={{ width: size, height: size }} />
     ) : (
       <PersonAvatar key={profile.avatarUrl} name={profile.fullName} src={photo ? null : profile.avatarUrl} size={size} className={className} />
     )
@@ -189,7 +190,7 @@ function Editor({ profile, onReload }: { profile: ProfileData; onReload: () => v
                 {avatar(96, 'max-sm:!h-[84px] max-sm:!w-[84px] max-sm:!text-[35px]')}
                 <div className="contents min-w-0 gap-1.5 sm:grid">
                   <div className="flex items-start gap-2 max-sm:flex-col max-sm:gap-1">
-                    <FileUpload compact purpose="AVATAR" label="Tải ảnh lên" disabled={saving} onBusy={setUploading} onUploaded={(id, file) => setPhoto({ id, preview: URL.createObjectURL(file) })} />
+                    <FileUpload compact purpose="AVATAR" label="Tải ảnh lên" crop={{ ...AVATAR_CROP, cutout: photo?.cutout ?? profile.avatarCutout }} current={photo ? photo.preview : profile.avatarUrl} disabled={saving} onBusy={setUploading} onUploaded={(id, file, cutout) => setPhoto({ id, preview: URL.createObjectURL(file), cutout })} />
                     {hasPhoto && (
                       <Button type="button" variant="text" disabled={saving} onClick={() => setPhoto(profile.avatarUrl ? { id: null, preview: null } : null)}>
                         Bỏ ảnh
@@ -197,8 +198,7 @@ function Editor({ profile, onReload }: { profile: ProfileData; onReload: () => v
                     )}
                   </div>
                   <p className="max-w-[330px] text-[14.5px] text-muted max-sm:max-w-none">
-                    <span className="max-sm:hidden">Bạn chọn ảnh nào cũng được, ảnh sẽ tự cắt vuông ở giữa. </span>
-                    <span className="sm:hidden">Ảnh sẽ tự cắt vuông ở giữa. </span>
+                    Chọn ảnh xong, bạn kéo và phóng ảnh cho vừa khung tròn.{' '}
                     {hasPhoto ? 'Nếu bạn bỏ ảnh' : 'Khi bạn chưa có ảnh'}, hồ sơ sẽ hiện chữ {initial}.
                   </p>
                 </div>

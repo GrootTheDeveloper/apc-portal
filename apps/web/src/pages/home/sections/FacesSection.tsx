@@ -7,6 +7,7 @@ import { Icon } from '../../../components/Icon'
 import { useApi } from '../../../hooks/useApi'
 import { useSiteText } from '../../../hooks/useSite'
 import { SectionWait } from '../SectionWait'
+import { useEndlessRow } from '../useEndlessRow'
 
 type Face = {
   fullName: string
@@ -45,15 +46,16 @@ function FaceCard({ face, index, hidden = false }: { face: Face; index: number; 
 const LOOP_FROM = 7
 const SECONDS_EACH = 4
 
-/** Gương mặt APC: mọi thành viên đã đồng ý hiện tên, chạy vòng liên tục. Chưa có ai (hoặc đang tải, lỗi) thì ẩn hẳn mục. */
+/** Gương mặt APC: mọi thành viên đã đồng ý hiện tên, chạy vòng liên tục, kéo về phía nào cũng không hết. Chưa có ai (hoặc đang tải, lỗi) thì ẩn hẳn mục. */
 export function FacesSection() {
   const t = useSiteText('home')
   const { data, loading } = useApi<{ items: Face[] }>('/public/members/featured')
   const items = data?.items ?? []
   const [paused, setPaused] = useState(false)
+  const loop = items.length >= LOOP_FROM
+  const row = useEndlessRow(loop)
   if (loading) return <SectionWait />
   if (items.length === 0) return null
-  const loop = items.length >= LOOP_FROM
 
   const cards = (hidden: boolean) =>
     items.map((face, index) => (
@@ -78,7 +80,7 @@ export function FacesSection() {
             </button>
           )}
         </div>
-        <div className="faces-window mt-5 lg:mt-7" data-rv>
+        <div ref={row} className="faces-window mt-5 lg:mt-7" data-rv>
           <ul className={`flex w-max ${loop ? 'faces-track' : ''} ${paused ? 'is-paused' : ''}`} style={{ '--run': `${items.length * SECONDS_EACH}s` } as CSSProperties}>
             {cards(false)}
             {loop && cards(true)}

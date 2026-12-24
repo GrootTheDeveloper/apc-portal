@@ -112,6 +112,14 @@ export function MePage() {
               </Link>
             </li>
           ))}
+          {user?.alumni && (
+            <li className="lg:hidden">
+              <Link to="/" className={rowClass}>
+                <Icon name="home" className="text-[23px] text-apc-blue" />
+                Trang chủ CLB
+              </Link>
+            </li>
+          )}
           <InstallRow className={rowClass} />
           <li className={rows.length % 2 === 0 ? 'lg:col-span-2' : ''}>
             <button type="button" onClick={logout} className={`${rowClass} text-apc-red`}>

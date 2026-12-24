@@ -2,6 +2,7 @@ import { useEffect, useId, useRef, useState } from 'react'
 
 import { ApiError } from '../lib/api'
 import { DOCUMENT_ACCEPT, type FilePurpose, IMAGE_ACCEPT, rejectReason, uploadFile } from '../lib/upload'
+import { Button } from './Button'
 import { buttonClass } from './buttonClass'
 import { CropDialog, type CropOptions } from './CropDialog'
 import { Icon } from './Icon'
@@ -19,7 +20,7 @@ type FileUploadProps = {
   purpose: FilePurpose
   label?: string
   /** `file` để lấy tên, cỡ tệp khi cần ghi kèm */
-  onUploaded: (id: string, file: File) => void
+  onUploaded: (id: string, file: File, cutout?: boolean) => void
   disabled?: boolean
   /** đang tải lên hay không, để form khóa nút Lưu cho tới khi có tệp */
   onBusy?: (busy: boolean) => void
@@ -27,11 +28,13 @@ type FileUploadProps = {
   compact?: boolean
   /** ảnh bìa: cho người đăng chỉnh khung trước khi tải lên. Ảnh GIF thì bỏ qua bước này để còn chuyển động. */
   crop?: CropOptions | undefined
+  /** ảnh đang dùng: có thì thêm nút chỉnh lại khung của ảnh đó, đi cùng `crop` và `compact` */
+  current?: string | null | undefined
   /** chọn được nhiều tệp một lần, nhận tối đa chừng này tệp; không dùng cùng `crop` */
   max?: number
 }
 
-export function FileUpload({ purpose, label = purpose === 'DOCUMENT' || purpose === 'EVENT_RULES' ? 'Thả tệp vào đây' : 'Thả ảnh vào đây', onUploaded, onBusy, disabled = false, compact = false, crop, max }: FileUploadProps) {
+export function FileUpload({ purpose, label = purpose === 'DOCUMENT' || purpose === 'EVENT_RULES' ? 'Thả tệp vào đây' : 'Thả ảnh vào đây', onUploaded, onBusy, disabled = false, compact = false, crop, current, max }: FileUploadProps) {
   const isImage = purpose !== 'DOCUMENT' && purpose !== 'EVENT_RULES'
   const inputId = useId()
   const inputRef = useRef<HTMLInputElement>(null)
@@ -41,6 +44,10 @@ export function FileUpload({ purpose, label = purpose === 'DOCUMENT' || purpose 
   const [preview, setPreview] = useState('')
   /** ảnh gốc đang chỉnh khung */
   const [cropping, setCropping] = useState<File | null>(null)
+  /** ảnh gốc vừa chọn, để chỉnh lại từ ảnh gốc chứ không phải từ phần đã cắt */
+  const original = useRef<File | null>(null)
+  /** đang chỉnh lại ảnh cũ thì mở đúng kiểu đã chọn, ảnh mới thì mở kiểu tách nền trước */
+  const [adjusting, setAdjusting] = useState(false)
   /** tệp chưa tải được vì mạng hay máy chủ, và các tệp đứng sau: giữ lại để thử tiếp, vì ảnh vừa chụp thường không lưu trong máy */
   const [left, setLeft] = useState<readonly File[]>([])
 
@@ -98,7 +105,7 @@ export function FileUpload({ purpose, label = purpose === 'DOCUMENT' || purpose 
   }
 
   /** Trả về false khi tệp này lỗi, để không tải tiếp các tệp sau. */
-  async function pick(file: File, rest: readonly File[]) {
+  async function pick(file: File, rest: readonly File[], again = false) {
     const reason = rejectReason(file, purpose)
     setError(reason)
     setLeft([])
@@ -113,6 +120,7 @@ export function FileUpload({ purpose, label = purpose === 'DOCUMENT' || purpose 
 
     const croppable = !!crop && file.type !== 'image/gif'
     setCropping(croppable ? file : null)
+    setAdjusting(again)
     if (croppable) setStatus('idle')
     else if (!(await send(file, rest))) {
       setStatus('error')
@@ -122,14 +130,14 @@ export function FileUpload({ purpose, label = purpose === 'DOCUMENT' || purpose 
   }
 
   /** Tải lên, trả về có xong không. */
-  async function send(file: File, rest: readonly File[] = []) {
+  async function send(file: File, rest: readonly File[] = [], cutout?: boolean) {
     setStatus('uploading')
     setError('')
     onBusy?.(true)
     try {
       const id = await uploadFile(file, purpose)
       setStatus('done')
-      uploaded.current(id, file)
+      uploaded.current(id, file, cutout)
       return true
     } catch (caught) {
       setError(caught instanceof ApiError ? caught.message : 'Tụi mình chưa tải được tệp này lên. Bạn thử lại giúp nhé.')
@@ -141,11 +149,26 @@ export function FileUpload({ purpose, label = purpose === 'DOCUMENT' || purpose 
   }
 
   /** Lỗi thì hộp chỉnh khung vẫn mở, khung đã chọn còn nguyên để thử lại. */
-  async function sendCropped(file: File) {
-    if (!(await send(file))) return setStatus('idle')
+  async function sendCropped(file: File, cutout: boolean) {
+    if (!(await send(file, [], cutout))) return setStatus('idle')
+    original.current = cropping
     setFileName(file.name)
     setPreview(URL.createObjectURL(file))
     setCropping(null)
+  }
+
+  async function adjust() {
+    try {
+      const saved = async () => {
+        const blob = await (await fetch(current!)).blob()
+        return new File([blob], 'anh-dang-dung.webp', { type: blob.type })
+      }
+      await pick(original.current ?? (await saved()), [], true)
+    } catch {
+      setFileName('Ảnh đang dùng')
+      setError('Tụi mình chưa mở lại được ảnh này. Bạn thử lại, hoặc chọn ảnh khác giúp nhé.')
+      setStatus('error')
+    }
   }
 
   function cancelCrop() {
@@ -186,6 +209,12 @@ export function FileUpload({ purpose, label = purpose === 'DOCUMENT' || purpose 
         )}
         <input ref={inputRef} id={inputId} type="file" accept={accept} multiple={!!max} className="sr-only" disabled={locked} onChange={handleChange} />
       </label>
+      {crop && current && (
+        <Button type="button" variant="outline" className="ml-2" disabled={locked} onClick={() => void adjust()}>
+          <Icon name="crop" className="text-[20px]" />
+          Chỉnh khung
+        </Button>
+      )}
 
       {preview && !compact && !cropping && <img src={preview} alt="Ảnh bạn vừa chọn" className="max-h-48 w-auto self-start rounded-xl object-contain" />}
 
@@ -217,7 +246,7 @@ export function FileUpload({ purpose, label = purpose === 'DOCUMENT' || purpose 
       </div>
 
       {crop && cropping && (
-        <CropDialog file={cropping} src={preview} options={crop} pending={uploading} error={error} onPickAnother={() => inputRef.current?.click()} onUse={(file) => void sendCropped(file)} onClose={cancelCrop} />
+        <CropDialog file={cropping} src={preview} options={adjusting || crop.cutout === undefined ? crop : { ...crop, cutout: true }} pending={uploading} error={error} onPickAnother={() => inputRef.current?.click()} onUse={(file, cutout) => void sendCropped(file, cutout)} onClose={cancelCrop} />
       )}
     </div>
   )
