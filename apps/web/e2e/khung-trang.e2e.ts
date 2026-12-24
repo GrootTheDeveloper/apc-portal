@@ -109,7 +109,7 @@ test('thành viên: menu dưới tên trên máy tính, trang Tôi trên điện
 
   await page.setViewportSize(PHONE)
   const bottom = page.getByRole('navigation', { name: 'Menu dưới' })
-  await expect(bottom.getByRole('link')).toHaveText([/Bảng tin/, /Sự kiện/, /Ban/, /Tôi/])
+  await expect(bottom.getByRole('link')).toHaveText([/Trang chủ/, /Bảng tin/, /Sự kiện/, /Ban/, /Tôi/])
   await bottom.getByRole('link', { name: 'Tôi' }).click()
   await expect(page).toHaveURL(/\/portal\/me$/)
   await expect(page.getByRole('link', { name: 'Vào khu quản trị' })).toHaveCount(0)
