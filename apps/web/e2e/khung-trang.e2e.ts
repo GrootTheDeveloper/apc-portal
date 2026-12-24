@@ -3,6 +3,8 @@ import { expect, type Locator, test } from '@playwright/test'
 import { loginAsAdmin, loginAsUser, noOverflow } from './helpers.js'
 
 const PHONE = { width: 390, height: 844 }
+/** Các lượt gọi early.js mở sẵn mà chưa trang nào dùng. */
+const EARLY_LEFT = "Object.keys(window.earlyCalls ?? { 'chưa chạy early.js': 0 })"
 
 test('web khách trên điện thoại: mở menu, Esc đóng, tìm từ menu, trang không có thật', async ({ page }) => {
   await page.setViewportSize(PHONE)
@@ -42,11 +44,11 @@ test('chưa có buổi sắp tới: chờ các buổi vừa qua thì giữ chỗ
   await expect(page.locator('main .loading')).toBeAttached()
   await expect(page.getByRole('contentinfo')).not.toBeInViewport()
   await expect(page.getByRole('heading', { name: 'Tụi mình vừa làm' })).toBeVisible()
-  expect(await page.evaluate(() => Object.keys(window.earlyCalls ?? { 'chưa chạy early.js': 0 }))).toEqual([])
+  expect(await page.evaluate(EARLY_LEFT)).toEqual([])
 })
 
 test('mọi lượt gọi early.js mở sẵn đều được trang dùng: đổi địa chỉ API ở trang thì phải sửa cả early.js', async ({ page }) => {
-  const unused = () => page.evaluate(() => Object.keys(window.earlyCalls ?? { 'chưa chạy early.js': 0 }))
+  const unused = () => page.evaluate(EARLY_LEFT)
   for (const path of ['/', '/people', '/news', '/events']) {
     await page.goto(path)
     await expect.poll(unused, path).toEqual([])
@@ -369,4 +371,32 @@ test('đăng xuất: còn phần chưa lưu thì hỏi trước, máy chủ lỗ
   await page.getByRole('button', { name: 'Thử lại' }).click()
   await expect(page).toHaveURL(/\/$/)
   expect((await page.request.get('/api/auth/me')).status()).toBe(401)
+})
+
+test('để web mở lâu mà đã có bản mới thì lần sang trang kế tiếp tải lại cả trang', async ({ page }) => {
+  await page.goto('/news')
+  await page.evaluate("window.oldPage = true; const later = Date.now() + 3600000; Date.now = () => later")
+  await page.route('**/index.html', (route) => route.fulfill({ contentType: 'text/html', body: '<script type="module" src="/assets/index-banmoi00.js"></script>' }))
+  const asked = page.waitForResponse('**/index.html')
+  await page.evaluate("document.dispatchEvent(new Event('visibilitychange'))")
+  await asked
+  // Hỏi thêm một lượt nữa: lượt này đọc xong thì lượt trước chắc chắn cũng xong.
+  await page.evaluate("fetch('/index.html').then((response) => response.text())")
+  expect(await page.evaluate('window.oldPage')).toBe(true)
+  await page.getByRole('link', { name: 'Dự án', exact: true }).first().click()
+  await expect(page).toHaveURL(/\/projects$/)
+  await expect.poll(() => page.evaluate('window.oldPage ?? null')).toBeNull()
+})
+
+test('trang Tôi trên điện thoại có mục cài ứng dụng, chỉ cách cài theo từng bước', async ({ page }) => {
+  await page.setViewportSize(PHONE)
+  await loginAsUser(page, 'member.a')
+  await page.waitForURL(/\/portal/)
+  await page.goto('/portal/me')
+  await page.getByRole('button', { name: 'Cài APC lên điện thoại' }).click()
+  const guide = page.getByRole('dialog', { name: 'Cài APC lên điện thoại' })
+  await expect(guide.getByRole('listitem')).toHaveCount(3)
+  await noOverflow(page)
+  await guide.getByRole('button', { name: 'Đóng', exact: true }).last().click()
+  await expect(guide).toHaveCount(0)
 })

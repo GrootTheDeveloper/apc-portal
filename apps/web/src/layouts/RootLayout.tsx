@@ -7,6 +7,7 @@ import { Toaster } from '../components/Toaster'
 import { UnsavedGuard } from '../components/UnsavedGuard'
 import { useApi } from '../hooks/useApi'
 import { useBackPlace } from '../hooks/useBackPlace'
+import { useFreshVersion } from '../hooks/useFreshVersion'
 import { useReveal } from '../hooks/useReveal'
 import { SiteStateContext } from '../hooks/useSite'
 import { useSiteSource } from '../hooks/useSiteSource'
@@ -34,6 +35,7 @@ export function RootLayout() {
   const navigationType = useNavigationType()
   useReveal(pathname)
   useBackPlace()
+  useFreshVersion(pathname)
 
   const ownFrame = OWN_FRAME.test(pathname)
   const rounds = useApi<Page<RecruitmentRound>>(ownFrame ? null : '/public/recruitment-rounds')

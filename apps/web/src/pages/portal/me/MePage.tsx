@@ -12,6 +12,7 @@ import { ADMIN_ROLES, hasAnyRole } from '../../../lib/auth'
 import { portalAccount } from '../../../lib/menu'
 import { departmentLabel } from '../feed/text'
 import { SkillPills } from '../members/MemberBits'
+import { InstallRow } from './InstallRow'
 
 // Hai mục đứng riêng thành ô lớn.
 const TILES = ['/portal/journey', '/portal/card']
@@ -47,6 +48,7 @@ export function MePage() {
   // Trả lời xong thì API thôi gửi thông báo này, thẻ tự mất.
   const invite = useNotices().items?.find((notice) => notice.type === 'FEATURE_INVITE')
   const canManage = hasAnyRole(user, ['DEPARTMENT_MANAGER', 'BOARD'])
+  const rows = portalAccount(user).filter((item) => !TILES.includes(item.to))
   const about = profile && [profile.department ? departmentLabel(profile.department.name) : 'Chưa vào ban', profile.studentId && `MSSV ${profile.studentId}`].filter(Boolean).join(', ')
 
   return (
@@ -97,7 +99,7 @@ export function MePage() {
         )}
 
         <ul className="mt-3.5 border-t-2 border-ink pt-0.5 lg:mt-0 lg:grid lg:grid-cols-2 lg:gap-3.5 lg:border-t-0 lg:pt-0">
-          {portalAccount(user).filter((item) => !TILES.includes(item.to)).map((item) => (
+          {rows.map((item) => (
             <li key={item.to}>
               <Link to={item.to} className={rowClass}>
                 <Icon name={item.icon} className="text-[23px] text-apc-blue lg:shrink-0 lg:text-[28px]" />
@@ -110,7 +112,8 @@ export function MePage() {
               </Link>
             </li>
           ))}
-          <li className="lg:odd:col-span-2">
+          <InstallRow className={rowClass} />
+          <li className={rows.length % 2 === 0 ? 'lg:col-span-2' : ''}>
             <button type="button" onClick={logout} className={`${rowClass} text-apc-red`}>
               <Icon name="logout" className="text-[23px] lg:shrink-0 lg:text-[28px]" />
               <span className="max-lg:contents lg:min-w-0">
