@@ -375,6 +375,7 @@ test('đăng xuất: còn phần chưa lưu thì hỏi trước, máy chủ lỗ
 
 test('để web mở lâu mà đã có bản mới thì lần sang trang kế tiếp tải lại cả trang', async ({ page }) => {
   await page.goto('/news')
+  await expect(page.getByRole('link', { name: 'Dự án', exact: true }).first()).toBeVisible()
   await page.evaluate("window.oldPage = true; const later = Date.now() + 3600000; Date.now = () => later")
   await page.route('**/index.html', (route) => route.fulfill({ contentType: 'text/html', body: '<script type="module" src="/assets/index-banmoi00.js"></script>' }))
   const asked = page.waitForResponse('**/index.html')
