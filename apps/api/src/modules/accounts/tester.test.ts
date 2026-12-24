@@ -20,7 +20,7 @@ const call = (as: string, method: 'GET' | 'POST' | 'PATCH' | 'PUT', url: string,
   app.inject({ method, url, cookies: { [SESSION_COOKIE]: tokens[as]! }, headers: { origin: config.WEB_URL }, ...(payload && { payload }) })
 const signIn = async (name: string) => {
   const { token } = await createSession(users[name]!.id, { ipAddress: '127.0.0.1', userAgent: 'test' })
-  tokens[name] = name === 'member' ? token : await passTwoFactor(token)
+  tokens[name] = name === 'board' ? await passTwoFactor(token) : token
 }
 
 beforeAll(async () => {
@@ -47,19 +47,23 @@ afterAll(async () => {
 })
 
 describe('vai Tester', () => {
-  it('Ban Chủ nhiệm giao được, chưa bật 2 bước thì chờ; thành viên không tự giao được', async () => {
+  it('Ban Chủ nhiệm giao được, có quyền ngay dù chưa bật 2 bước; thành viên không tự giao được', async () => {
     const id = users.tester!.id
     const { termEndsAt } = (await call('board', 'GET', '/admin/access-control/roles')).json<{ termEndsAt: string | null }>()
     const body = { role: 'TESTER', reason: 'Thử web', expiresAt: new Date(Math.min(Date.now() + 86_400_000, termEndsAt ? Date.parse(termEndsAt) : Infinity)).toISOString() }
     await signIn('member')
     expect((await call('member', 'POST', `/admin/accounts/${id}/roles`, body)).statusCode).toBe(403)
     if (termEndsAt) {
-      expect((await call('board', 'POST', `/admin/accounts/${id}/roles`, body)).json()).toMatchObject({ kind: 'role', status: 'PENDING' })
+      expect((await call('board', 'POST', `/admin/accounts/${id}/roles`, body)).json()).toMatchObject({ kind: 'role', status: 'ACTIVE' })
       expect((await call('board', 'POST', `/admin/accounts/${id}/roles`, body)).statusCode).toBe(409)
-    } else await db.userRole.create({ data: { userId: id, role: 'TESTER', status: 'PENDING', startsAt: new Date(Date.now() - 1000), reason: 'test' } })
-    // Chưa qua 2 bước thì chưa có quyền nào.
-    await db.userRole.updateMany({ where: { userId: id }, data: { status: 'ACTIVE' } })
-    expect(await loadAuthUser(id, { twoFactorVerified: false })).toMatchObject({ roles: [{ role: 'MEMBER' }], pendingTwoFactor: true })
+    } else await db.userRole.create({ data: { userId: id, role: 'TESTER', status: 'ACTIVE', startsAt: new Date(Date.now() - 1000), reason: 'test' } })
+    const tester = (await loadAuthUser(id, { twoFactorVerified: false }))!
+    expect(tester).toMatchObject({ tester: true, roles: [{ role: 'MEMBER' }, { role: 'BOARD' }, { role: 'TECH_ADMIN' }] })
+    expect(tester.pendingTwoFactor).toBeUndefined()
+    // Giữ thêm vai thật thì vai thật vẫn đòi 2 bước.
+    const { id: board } = await db.userRole.create({ data: { userId: id, role: 'BOARD', status: 'ACTIVE', startsAt: new Date(Date.now() - 1000), reason: 'test' } })
+    expect(await loadAuthUser(id, { twoFactorVerified: false })).toMatchObject({ pendingTwoFactor: true })
+    await db.userRole.delete({ where: { id: board } })
   })
 
   it('xem được mọi khu quản trị, thử được việc nghiệp vụ, nhật ký ghi đúng là Tester', async () => {

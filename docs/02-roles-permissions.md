@@ -88,7 +88,7 @@ Cựu thành viên là tài khoản đang hoạt động có trạng thái thàn
 
 - Không phải chức danh: chỉ hiện ở trang Phân quyền và trang tài khoản, không hiện ở hồ sơ, danh bạ, danh sách thành viên hay trang khách; không tính vào số người tối thiểu của `RP-06`, `RP-07`.
 - Chỉ xem, không đổi: tài khoản, vai trò, hồ sơ người khác, yêu cầu dữ liệu, bàn giao, sang năm học.
-- Cần xác minh 2 bước như vai trò đặc quyền, có ngày hết hạn, hết hạn là hết quyền. Do `BOARD` giao. Nhật ký ghi người thực hiện với vai `TESTER`.
+- Chỉ cần mật khẩu, không đòi xác minh 2 bước (Trưởng dự án duyệt 24/12/2026). Có ngày hết hạn, hết hạn là hết quyền. Do `BOARD` giao. Nhật ký ghi người thực hiện với vai `TESTER`.
 
 Vai trò `BOARD` và `TECH_ADMIN` là vai trò đặc quyền. Quyền đặc quyền chỉ có hiệu lực sau khi tài khoản thiết lập TOTP và lưu mã khôi phục theo quy trình bảo mật.
 

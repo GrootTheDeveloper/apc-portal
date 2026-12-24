@@ -165,7 +165,7 @@ export function GrantDialog({ role, place: initialPlace, to, data, viewerId, onC
               </span>
             </p>
           )}
-          {person && role !== 'DEPARTMENT_MANAGER' && !person.twoFactorEnabled && (
+          {person && (role === 'BOARD' || role === 'TECH_ADMIN') && !person.twoFactorEnabled && (
             <p className="admin-note !mb-0">{givenName(person.fullName)} chưa bật xác minh 2 bước. Web sẽ nhắc bạn ấy bật ở lần đăng nhập tới, sau khi bật xong bạn ấy sẽ dùng được vai này.</p>
           )}
 

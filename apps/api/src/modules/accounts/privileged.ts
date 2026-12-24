@@ -6,9 +6,8 @@ import { conflict } from '../../lib/errors.js'
 
 type Tx = Prisma.TransactionClient
 
+/** Vai đặc quyền: đòi xác minh 2 bước, tính vào số người tối thiểu. TESTER không nằm ở đây, chỉ cần mật khẩu và hết hạn là tắt. */
 export const PRIVILEGED: readonly Role[] = ['BOARD', 'TECH_ADMIN']
-/** Vai đòi xác minh 2 bước. Tester không phải vai quản trị thật nên không tính vào số người tối thiểu, hết hạn là tắt. */
-export const NEEDS_TWO_FACTOR: readonly Role[] = [...PRIVILEGED, 'TESTER']
 
 /** Tên vai trò hiển thị trong thông báo lỗi và trên web. */
 export const ROLE_LABEL: Record<Role, string> = {
@@ -32,9 +31,9 @@ export const effectiveRoleWindow = (now: Date) => ({
 /** Điều kiện "vai trò đang có hiệu lực": ACTIVE và trong khoảng hiệu lực. */
 export const activeRoleWhere = (now: Date) => ({ status: 'ACTIVE' as const, ...effectiveRoleWindow(now) })
 
-/** Vai đòi xác minh 2 bước (BOARD, TECH_ADMIN, TESTER) đang hiệu lực hoặc chờ bật, còn trong hạn (RP-13). */
+/** Vai đòi xác minh 2 bước (BOARD, TECH_ADMIN) đang hiệu lực hoặc chờ bật, còn trong hạn (RP-13). */
 export const privilegedRoleWhere = (now: Date) => ({
-  role: { in: [...NEEDS_TWO_FACTOR] },
+  role: { in: [...PRIVILEGED] },
   status: { in: ['ACTIVE' as const, 'PENDING' as const] },
   ...effectiveRoleWindow(now),
 })

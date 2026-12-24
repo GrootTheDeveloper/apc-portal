@@ -120,7 +120,7 @@ export function SetupTwoFactorPage() {
       {step === 1 && (
         <>
           <img src="/assets/mascot/lua_the.webp" alt="" width={80} height={140} className="mx-auto mb-2.5" />
-          <h1 className={`${authTitleClass} text-[31px]`}>Thêm một lớp bảo vệ cho tài khoản {user?.privilegedRole === 'TESTER' ? 'Tester' : board ? 'Ban Chủ nhiệm' : 'Kỹ thuật'}</h1>
+          <h1 className={`${authTitleClass} text-[31px]`}>Thêm một lớp bảo vệ cho tài khoản {board ? 'Ban Chủ nhiệm' : 'Kỹ thuật'}</h1>
           <p className="mb-3.5 mt-2">
             Vì tài khoản này {board ? 'xem được dữ liệu cá nhân của thành viên' : 'quản lý được tài khoản của mọi người'}, tụi mình cần bật xác minh 2 bước. Ngoài mật khẩu,
             mỗi lần đăng nhập bạn điền thêm 6 số từ điện thoại.
