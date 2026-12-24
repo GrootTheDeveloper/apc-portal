@@ -1,3 +1,5 @@
+import { readFileSync } from 'node:fs'
+
 import { expect, test } from '@playwright/test'
 
 import { loginAsUser } from './helpers.js'
@@ -27,6 +29,22 @@ test.describe('Thẻ thành viên (/portal/card)', () => {
     await expect(page.getByRole('img', { name: 'Mã QR tới trang Gương mặt của bạn' })).toBeVisible()
     const [download] = await Promise.all([page.waitForEvent('download'), page.getByRole('button', { name: 'Tải thẻ về' }).click()])
     expect(download.suggestedFilename()).toMatch(/\.png$/)
+    // Mã QR trong ảnh tải về phải vuông, bị bóp là quét không ra.
+    const png = readFileSync(await download.path()).toString('base64')
+    const size = await page.evaluate(async (data) => {
+      const image = new Image()
+      image.src = `data:image/png;base64,${data}`
+      await image.decode()
+      const canvas = Object.assign(document.createElement('canvas'), { width: 572, height: 572 })
+      const context = canvas.getContext('2d')!
+      context.drawImage(image, -142, -204)
+      const { data: dots } = context.getImageData(30, 30, 512, 512)
+      const dark = Array.from({ length: 512 * 512 }, (_, index) => index).filter((index) => dots[index * 4]! < 100)
+      const span = (values: number[]) => values.reduce((most, value) => Math.max(most, value), 0) - values.reduce((least, value) => Math.min(least, value), 512)
+      return { width: span(dark.map((index) => index % 512)), height: span(dark.map((index) => Math.floor(index / 512))) }
+    }, png)
+    expect(size.width).toBeGreaterThan(400)
+    expect(Math.abs(size.width - size.height)).toBeLessThan(6)
     // Đường dẫn rút gọn (không có http://), dạng host/m/<mã>.
     const link = (await page.locator('span', { hasText: '/m/' }).first().innerText()).trim()
     expect(link).toMatch(/\/m\/[\w-]+$/)

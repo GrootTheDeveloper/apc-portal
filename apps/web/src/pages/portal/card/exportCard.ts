@@ -65,7 +65,8 @@ function drawBack(ctx: CanvasRenderingContext2D, qr: HTMLImageElement, shareUrl:
 export async function exportCardPng({ qrSvg, shareUrl, ...card }: MyCard): Promise<Blob> {
   await Promise.all([document.fonts.load(`700 31px ${DISPLAY}`), document.fonts.load(`800 16px ${BODY}`), document.fonts.load(`700 14px ${MONO}`)])
   const [qr, marks, avatar] = await Promise.all([
-    qrSvg ? loadImage(`data:image/svg+xml;utf8,${encodeURIComponent(qrSvg)}`) : null,
+    // Hình vector không ghi cỡ thì trình duyệt coi là 300x150, vẽ vào khung vuông sẽ bị bóp.
+    qrSvg ? loadImage(`data:image/svg+xml;utf8,${encodeURIComponent(qrSvg.replace(/<svg(?![^>]*\swidth=)/, '<svg width="500" height="500"'))}`) : null,
     Promise.all(MARK_PIECES.map(loadImage)),
     card.avatarUrl ? loadImage(card.avatarUrl).catch(() => null) : null,
   ])
