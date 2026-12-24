@@ -47,14 +47,14 @@ pub struct Pictures {
 pub fn process(source: &[u8], deadline: Instant) -> Result<Pictures, Reject> {
     let mut decoder = ImageReader::new(Cursor::new(source))
         .with_guessed_format()
-        .map_err(|_| Reject::Invalid)?
+        .map_err(invalid)?
         .into_decoder()
-        .map_err(|_| Reject::Invalid)?;
+        .map_err(invalid)?;
     let (raw_width, raw_height) = decoder.dimensions();
     if u64::from(raw_width) * u64::from(raw_height) > MAX_PIXELS {
         return Err(Reject::TooManyPixels);
     }
-    let orientation = decoder.orientation().map_err(|_| Reject::Invalid)?;
+    let orientation = decoder.orientation().map_err(invalid)?;
     let icc = decoder.icc_profile().ok().flatten();
 
     let (_shared, _alone) = if decoder.total_bytes() > HEAVY_BYTES {
@@ -69,7 +69,7 @@ pub fn process(source: &[u8], deadline: Instant) -> Result<Pictures, Reject> {
         )
     };
     in_time(deadline)?;
-    let decoded = DynamicImage::from_decoder(decoder).map_err(|_| Reject::Invalid)?;
+    let decoded = DynamicImage::from_decoder(decoder).map_err(invalid)?;
     in_time(deadline)?;
 
     // Thu nhỏ trước, xoay sau: xoay ảnh 1600 điểm rẻ hơn nhiều so với xoay ảnh gốc.
@@ -99,6 +99,12 @@ pub fn process(source: &[u8], deadline: Instant) -> Result<Pictures, Reject> {
     in_time(deadline)?;
     let share = share(&main)?;
     Ok(Pictures { variants, share })
+}
+
+/// Ghi lý do để tra khi có người báo ảnh không tải lên được.
+fn invalid(error: impl std::fmt::Display) -> Reject {
+    eprintln!("ảnh không đọc được: {error}");
+    Reject::Invalid
 }
 
 fn in_time(deadline: Instant) -> Result<(), Reject> {
