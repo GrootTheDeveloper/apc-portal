@@ -102,7 +102,7 @@ test('thành viên: menu dưới tên trên máy tính, trang Tôi trên điện
   await expect(page.getByRole('group', { name: 'Chuyển khu' })).toHaveCount(0)
   const account = page.locator('.account-menu')
   await account.locator('summary').click()
-  await expect(account.getByRole('link')).toHaveText([/Hồ sơ của tôi/, /Hành trình/, /Thẻ của tôi/, /Tài liệu/, /Quyền riêng tư/, /Mật khẩu và bảo mật/])
+  await expect(account.getByRole('link')).toHaveText([/Hồ sơ của tôi/, /Hành trình/, /Thẻ của tôi/, /Tài liệu/, /Quyền riêng tư/, /Mật khẩu và bảo mật/, /Trang chủ CLB/])
   await page.keyboard.press('Escape')
   await expect(account.getByRole('link')).toHaveCount(0)
   await expect(account.locator('summary')).toBeFocused()
@@ -233,6 +233,7 @@ test('đổi ảnh đại diện xong thì ảnh trên thanh đầu đổi theo,
   // Đã có ảnh từ trước thì nút Bỏ ảnh hiện sẵn, nên chờ chính lượt tải lên.
   const uploaded = answer('POST', '/api/portal/files')
   await page.getByLabel('Tải ảnh lên').setInputFiles('public/assets/home/photos/award.jpg')
+  await page.getByRole('dialog', { name: 'Chỉnh ảnh đại diện' }).getByRole('button', { name: 'Dùng khung này' }).click()
   await uploaded
   const saved = answer('PATCH', '/api/portal/me/profile')
   await page.getByRole('button', { name: /^Lưu/ }).first().click()
@@ -400,4 +401,50 @@ test('trang Tôi trên điện thoại có mục cài ứng dụng, chỉ cách 
   await noOverflow(page)
   await guide.getByRole('button', { name: 'Đóng', exact: true }).last().click()
   await expect(guide).toHaveCount(0)
+})
+
+test('từ portal về trang chủ bằng thanh dưới; hết phiên rồi bấm Lùi về trang portal cũ thì phải đăng nhập lại', async ({ page, context }) => {
+  await page.setViewportSize(PHONE)
+  await loginAsUser(page, 'member.a')
+  await expect(page).toHaveURL(/\/portal/)
+  const bottom = page.getByRole('navigation', { name: 'Menu dưới' })
+  await bottom.getByRole('link', { name: 'Trang chủ' }).click()
+  await expect(page).toHaveURL('/')
+  await bottom.getByRole('link', { name: 'Portal' }).click()
+  await expect(page).toHaveURL(/\/portal/)
+
+  // Mở hẳn trang khác rồi bấm Lùi: trình duyệt có thể lấy nguyên trang portal cũ trong bộ nhớ ra.
+  await page.goto('/news')
+  await context.clearCookies()
+  await page.goBack()
+  await expect(page).toHaveURL(/\/login/)
+  await expect(page.getByRole('heading', { name: 'Đăng nhập' })).toBeVisible()
+})
+
+test('hàng gương mặt ở trang chủ: kéo mãi về một phía vẫn đầy thẻ, kéo xong không mở nhầm trang', async ({ page }) => {
+  await page.setViewportSize(PHONE)
+  const items = Array.from({ length: 8 }, (_, index) => ({ fullName: `Bạn ${index}`, title: null, isBoard: false, cohort: null, major: null, quote: null, shareCode: `ban-${index}`, avatarUrl: null }))
+  await page.route('**/api/public/members/featured', (route) => route.fulfill({ json: { items } }))
+  await page.goto('/')
+  const row = page.locator('.faces-window')
+  await row.scrollIntoViewIfNeeded()
+  await expect(row).toHaveClass(/is-endless/)
+  /** Dọc bề ngang, chỗ nào cũng phải có thẻ (khe giữa hai thẻ rộng 14px). */
+  const gaps = () => row.evaluate((element: HTMLElement) => {
+    const box = element.getBoundingClientRect()
+    const cards = [...element.querySelectorAll('li')].map((card) => card.getBoundingClientRect())
+    return [5, 100, 200, 300, box.width - 5].filter((x) => !cards.some((card) => card.left <= box.left + x && card.right >= box.left + x))
+  })
+  for (const way of [-1, 1]) {
+    for (let turn = 0; turn < 7; turn += 1) {
+      const box = (await row.boundingBox())!
+      const from = way < 0 ? box.width - 20 : 20
+      await page.mouse.move(box.x + from, box.y + 60)
+      await page.mouse.down()
+      await page.mouse.move(box.x + from + way * 320, box.y + 60, { steps: 6 })
+      await page.mouse.up()
+      expect(await gaps()).toEqual([])
+    }
+  }
+  await expect(page).toHaveURL('/')
 })

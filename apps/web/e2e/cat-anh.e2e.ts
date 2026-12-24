@@ -1,6 +1,6 @@
 import { expect, test } from '@playwright/test'
 
-import { loginAsAdmin } from './helpers.js'
+import { loginAsAdmin, loginAsUser } from './helpers.js'
 import { auditPage } from './soatTrang.js'
 
 const PHOTO = 'public/assets/home/photos/award.jpg'
@@ -121,4 +121,43 @@ test('điện thoại: hộp chiếm cả màn, xem trước nằm dưới, ch�
   await expect.poll(async () => Number(await zoom.inputValue())).toBeGreaterThan(0)
   expect(errors).toEqual([])
   await context.close()
+})
+
+test('ảnh đại diện: thu người lại trong khung tròn, xem trước, chỉnh lại; máy chủ không đọc được ảnh thì tự vẽ lại rồi gửi', async ({ page }) => {
+  await loginAsUser(page, 'member.a')
+  await page.waitForURL(/\/portal/)
+  await page.goto('/portal/profile/edit')
+  await page.getByLabel('Tải ảnh lên').setInputFiles('public/assets/mascot/lua_chao.webp')
+  const dialog = page.getByRole('dialog', { name: 'Chỉnh ảnh đại diện' })
+  await expect(dialog.getByText('Ảnh tròn', { exact: true })).toBeVisible()
+  await expect(dialog.getByText('Thẻ ở trang Gương mặt', { exact: true })).toBeVisible()
+  // Ảnh tách nền có thêm khoảng trống nên thu nhỏ được hơn lúc mới mở.
+  const width = () => dialog.getByRole('application').locator('img').evaluate((image: HTMLImageElement) => Number.parseFloat(image.style.width))
+  const opened = await width()
+  await dialog.getByRole('slider', { name: 'Phóng ảnh' }).press('Home')
+  expect(await width()).toBeLessThan(opened)
+
+  await expect(dialog.getByRole('button', { name: 'Tách nền' })).toHaveAttribute('aria-pressed', 'true')
+  await dialog.getByRole('button', { name: 'Bo tròn' }).click()
+  const sent: string[] = []
+  await page.route('**/api/portal/files', async (route) => {
+    sent.push(route.request().postDataBuffer()!.toString('latin1').match(/filename="([^"]+)"/)![1]!)
+    if (sent.length === 1) return route.fulfill({ status: 422, json: { error: 'validation', message: 'Tụi mình chưa đọc được ảnh này.' } })
+    return route.continue()
+  })
+  await dialog.getByRole('button', { name: 'Dùng khung này' }).click()
+  await expect(dialog).toBeHidden()
+  expect(sent).toHaveLength(2)
+
+  await page.getByRole('button', { name: 'Chỉnh khung' }).click()
+  await expect(dialog.getByRole('slider', { name: 'Phóng ảnh' })).toBeVisible()
+  await dialog.getByRole('button', { name: 'Quay lại' }).click()
+  const saved = page.waitForRequest((request) => request.method() === 'PATCH')
+  await page.getByRole('button', { name: 'Lưu', exact: true }).first().click()
+  expect((await saved).postDataJSON()).toMatchObject({ avatarCutout: false })
+  await expect(page).toHaveURL(/\/portal\/profile$/)
+  // Mở lại lần sau vẫn chỉnh được ảnh đang dùng.
+  await page.goto('/portal/profile/edit')
+  await page.getByRole('button', { name: 'Chỉnh khung' }).click()
+  await expect(dialog.getByRole('slider', { name: 'Phóng ảnh' })).toBeVisible()
 })

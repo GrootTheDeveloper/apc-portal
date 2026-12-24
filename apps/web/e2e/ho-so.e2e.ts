@@ -44,6 +44,7 @@ test.describe('Hồ sơ của tôi', () => {
     await link.press('Enter')
     await expect(owner.getByRole('listitem').filter({ hasText: `github.com/thu-${tag}` })).toContainText('GitHub')
     await owner.getByLabel('Tải ảnh lên').setInputFiles(AVATAR)
+    await owner.getByRole('dialog', { name: 'Chỉnh ảnh đại diện' }).getByRole('button', { name: 'Dùng khung này' }).click()
     await expect(owner.getByRole('button', { name: 'Bỏ ảnh' })).toBeVisible()
     await owner.getByRole('button', { name: 'Lưu' }).click()
     await expect(owner).toHaveURL(/\/portal\/profile$/)

@@ -1,4 +1,5 @@
-import { api } from './api'
+import { api, ApiError } from './api'
+import { redraw } from './crop'
 
 export type FilePurpose = 'CONTENT_IMAGE' | 'AVATAR' | 'DOCUMENT' | 'COVER' | 'FEED_IMAGE' | 'EVENT_RULES' | 'RECEIPT' | 'ACHIEVEMENT_PROOF'
 
@@ -22,8 +23,20 @@ export function rejectReason(file: File, purpose: FilePurpose) {
   return ''
 }
 
-/** Tải một tệp lên, trả về mã tệp. */
+/** Tải một tệp lên, trả về mã tệp. Ảnh mà máy chủ không đọc được thì vẽ lại rồi gửi thêm một lần. */
 export async function uploadFile(file: File, purpose: FilePurpose) {
+  try {
+    return await send(file, purpose)
+  } catch (error) {
+    const isPhoto = purpose !== 'DOCUMENT' && file.type.startsWith('image/') && file.type !== 'image/gif'
+    if (!isPhoto || !(error instanceof ApiError) || error.status !== 422) throw error
+    const again = await redraw(file).catch(() => null)
+    if (!again) throw error
+    return send(again, purpose)
+  }
+}
+
+async function send(file: File, purpose: FilePurpose) {
   const form = new FormData()
   form.append('purpose', purpose) // purpose phải đứng trước file (server đọc tuần tự)
   form.append('file', file)

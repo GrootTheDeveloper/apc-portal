@@ -76,14 +76,14 @@ export function PersonPage() {
   )
 }
 
-/** Ảnh tách nền đứng trước vòng tròn vàng, ảnh thường nằm trong khung bo góc, chưa có ảnh thì linh vật mở cửa. */
+/** Ai cũng có một vòng tròn: ảnh tách nền đứng trước vòng, ảnh thường nằm gọn trong vòng, chưa có ảnh thì linh vật mở cửa. */
 function Portrait({ person }: { person: Person }) {
   const [broken, setBroken] = useState(false)
   const alt = `Ảnh của ${person.fullName}`
   if (person.avatarUrl && !person.avatarCutout) {
     return (
-      <div data-rv className={`my-6 h-[290px] self-center overflow-hidden rounded-[20px] border-[7px] border-paper lg:h-[440px] ${departmentLook(person.department?.code).card}`}>
-        <FacePhoto src={person.avatarUrl} sizes="(min-width: 1024px) 440px, 100vw" seed={person.fullName} alt={alt} eager />
+      <div data-rv className="my-6 aspect-square w-full max-w-[290px] self-center justify-self-center overflow-hidden rounded-full border-[7px] border-paper bg-apc-gold lg:max-w-[400px]">
+        <FacePhoto src={person.avatarUrl} sizes="(min-width: 1024px) 400px, 290px" seed={person.fullName} alt={alt} eager />
       </div>
     )
   }
@@ -134,7 +134,7 @@ function Hero({ person, cover, back }: { person: Person; cover: ReactNode; back:
         <div className="hidden sm:contents">
           <Portrait person={person} />
         </div>
-        <div className={`absolute -top-10 right-4 h-[88px] w-[88px] overflow-hidden rounded-full border-4 border-ink sm:hidden ${person.avatarCutout ? 'bg-apc-gold' : 'bg-apc-blue-pale'}`}>
+        <div className={`absolute -top-10 right-4 h-[88px] w-[88px] overflow-hidden rounded-full border-4 border-ink sm:hidden ${person.avatarUrl ? 'bg-apc-gold' : 'bg-apc-blue-pale'}`}>
           <FacePhoto src={person.avatarUrl} sizes="88px" seed={person.fullName} eager />
         </div>
         {/* Điện thoại: khóa, ban và nút chia sẻ chung một hàng dưới tên. */}

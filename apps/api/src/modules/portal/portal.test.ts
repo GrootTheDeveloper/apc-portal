@@ -308,6 +308,15 @@ describe('PATCH /portal/me/profile', () => {
 
     const inDb = await db.user.findUniqueOrThrow({ where: { id: user.id } })
     expect(inDb.avatarUrl).toBe(`/api/portal/files/${cleanFile.id}`)
+
+    // Ảnh tách nền: mặc định để người đứng tự do, chọn bo tròn thì thôi; ảnh còn nền thì luôn bo tròn.
+    for (const [transparent, avatarCutout, expected] of [[true, undefined, true], [true, false, false], [false, true, false]] as const) {
+      const file = await createStoredFile(user.id, { purpose: 'AVATAR', scanStatus: 'CLEAN' })
+      await db.storedFile.update({ where: { id: file.id }, data: { transparent } })
+      const { updatedAt } = await db.user.findUniqueOrThrow({ where: { id: user.id } })
+      const saved = await app.inject({ method: 'PATCH', url: '/portal/me/profile', cookies, headers: { origin: ORIGIN }, payload: { avatarFileId: file.id, avatarCutout, updatedAt: updatedAt.toISOString() } })
+      expect(saved.json()).toMatchObject({ avatarCutout: expected })
+    }
   })
 
   it('ảnh chưa quét xong thì không lưu và giữ ảnh cũ', async () => {

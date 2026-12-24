@@ -13,6 +13,7 @@ import { useAuth } from '../../../../hooks/useAuth'
 import { useFormErrors } from '../../../../hooks/useFormErrors'
 import { useToast } from '../../../../hooks/useToast'
 import { api } from '../../../../lib/api'
+import { AVATAR_CROP } from '../../../../lib/avatarCrop'
 import { formatDate, toVnDatetimeInput } from '../../../../lib/format'
 import { departmentLabel } from '../../../portal/feed/text'
 import { type AdminAlumnus, type AdminFace, type AdminFaces, FACES_API } from './types'
@@ -140,6 +141,8 @@ export function AlumnusDialog({ person, seed, members, onClose, onSaved }: Dialo
                     purpose="AVATAR"
                     compact
                     label="Tải ảnh"
+                    crop={AVATAR_CROP}
+                    current={preview}
                     disabled={pending}
                     onUploaded={(id) => {
                       setPhotoFileId(id)
