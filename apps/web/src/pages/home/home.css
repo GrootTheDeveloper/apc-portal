@@ -12,8 +12,9 @@
   .swipe-row > li { flex: none; width: 86%; }
   .swipe-row > li:only-child { width: 100%; }
   .git-log::before { display: none; }
-  .swipe-row, .faces-window { margin-inline: -16px; padding-inline: 16px; overflow-x: auto; scroll-snap-type: x mandatory; scroll-padding-inline: 16px; scrollbar-width: none; }
-  .swipe-row > li, .faces-window li { scroll-snap-align: start; }
+  .swipe-row, .faces-window { margin-inline: -16px; padding-inline: 16px; overflow-x: auto; scrollbar-width: none; }
+  .swipe-row { scroll-snap-type: x mandatory; scroll-padding-inline: 16px; }
+  .swipe-row > li { scroll-snap-align: start; }
 }
 
 /* ---------- hero: ảnh tràn 16:9, lớp phủ xanh than mờ dần bên trái cho chữ ---------- */
@@ -96,13 +97,16 @@
 .git-log li:hover .git-dot { scale: 1.35; }
 
 /* ---------- gương mặt: danh sách lặp hai lần, chạy hết một lượt thì về đầu nên không thấy chỗ nối ---------- */
-/* Điện thoại, hoặc khi tắt chuyển động: đứng yên cho người xem tự vuốt. */
+/* Tay hay chuột kéo thì useEndlessRow dời chính hiệu ứng này, nên kéo về phía nào cũng không hết. Tắt chuyển động: đứng yên, cuộn như thường. */
 .faces-window { overflow-x: auto; scrollbar-width: none; }
 .faces-window li { padding-right: 14px; }
 .faces-track { animation: faces-run var(--run) linear infinite; }
-.faces-window:is(:hover, :focus-within) .faces-track, .faces-track.is-paused { animation-play-state: paused; }
+.faces-window.is-endless { overflow: hidden; touch-action: pan-y; user-select: none; -webkit-user-select: none; }
+.faces-window:focus-within .faces-track, .faces-window.is-held .faces-track, .faces-track.is-paused { animation-play-state: paused; }
+/* Điện thoại coi chỗ vừa chạm là đang trỏ, nên chỉ xét khi có chuột. */
+@media (hover: hover) { .faces-window:hover .faces-track { animation-play-state: paused; } }
 @keyframes faces-run { to { transform: translateX(-50%); } }
-@media (prefers-reduced-motion: reduce), (max-width: 639px) {
+@media (prefers-reduced-motion: reduce) {
   .faces-track { animation: none; }
   .faces-copy, main .faces-pause { display: none; }
 }
