@@ -136,10 +136,15 @@ export async function addAchievement(userId: string, rawInput: unknown) {
   })
 }
 
-/** Sửa gì cũng phải xác nhận lại từ đầu. */
+/** Sửa gì cũng phải xác nhận lại từ đầu, trừ khi chỉ thêm hay đổi tháng của giải đã xác nhận. */
 export async function updateAchievement(userId: string, id: string, rawInput: unknown) {
   const { input, proofFileIds } = await parseInput(userId, rawInput)
   return db.$transaction(async (tx) => {
+    const { month, ...rest } = input
+    if (!proofFileIds) {
+      const kept = await tx.achievement.updateMany({ where: { id, userId, status: 'APPROVED', ...rest }, data: { month } })
+      if (kept.count > 0) return toOwn(await tx.achievement.findUniqueOrThrow({ where: { id }, select: ownSelect }))
+    }
     const { count } = await tx.achievement.updateMany({
       where: { id, userId, status: { not: 'ARCHIVED' } },
       data: { ...input, status: 'PENDING', reviewNote: null, reviewedById: null, reviewedAt: null },

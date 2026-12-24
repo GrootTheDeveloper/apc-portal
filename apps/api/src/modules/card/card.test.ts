@@ -5,6 +5,7 @@ import { afterAll, beforeAll, describe, expect, it } from 'vitest'
 import { buildApp } from '../../app.js'
 import { loadConfig } from '../../config.js'
 import { db } from '../../db/client.js'
+import { genOf } from '../../lib/clubYear.js'
 import type { AuthUser } from '../auth/rbac.js'
 import { recordConsent } from '../consent/service.js'
 import { createMemoryStorage } from '../files/storage.js'
@@ -103,8 +104,29 @@ describe('GET /portal/me/card', () => {
 
   it('không có MSSV, cho biết vai và khách đang thấy gì', async () => {
     const response = await call('me', 'GET', '/portal/me/card')
-    expect(response.json()).toMatchObject({ title: `Ban thẻ ${tag}`, cohort: 'K2026', web: { name: false, photo: false, profile: false }, invited: false })
+    expect(response.json()).toMatchObject({ title: `Ban thẻ ${tag}`, team: `the-${tag}`, avatarCutout: false, cohort: 'K2026', web: { name: false, photo: false, profile: false }, invited: false })
     expect(response.body).not.toContain(`MSSV-me-${tag}`)
+  })
+
+  it('gen tính theo đợt tuyển của CLB, bỏ năm không tuyển', () => {
+    const gen = (day: string) => genOf(new Date(`${day}T05:00:00Z`))
+    expect([gen('2023-10-19'), gen('2025-10-29'), gen('2026-11-01'), gen('2022-10-01'), genOf(null)]).toEqual([1, 2, 3, null, null])
+  })
+
+  it('màu thẻ: cố vấn và Ban Chủ nhiệm có màu riêng, không theo ban; người giữ chức có thẻ riêng', async () => {
+    const team = async () => (await call('other', 'GET', '/portal/me/card')).json().team
+    const lead = async () => (await call('other', 'GET', '/portal/me/card')).json().lead
+    const term = { status: 'ACTIVE' as const, startsAt: new Date(0), expiresAt: new Date(Date.now() + 86_400_000), reason: 'test' }
+    expect(await lead()).toBe(false)
+    const head = await db.userRole.create({ data: { userId: users.other.id, role: 'DEPARTMENT_MANAGER', departmentId, ...term } })
+    expect([await team(), await lead()]).toEqual([`the-${tag}`, true])
+    await db.userRole.delete({ where: { id: head.id } })
+    await db.faceCard.create({ data: { userId: users.other.id, label: 'Ban Cố vấn' } })
+    expect([await team(), await lead()]).toEqual(['advisor', true])
+    await db.userRole.create({ data: { userId: users.other.id, role: 'BOARD', ...term } })
+    expect(await team()).toBe('board')
+    await db.userRole.deleteMany({ where: { userId: users.other.id, role: 'BOARD' } })
+    await db.faceCard.delete({ where: { userId: users.other.id } })
   })
 
   it('401 khi chưa đăng nhập', async () => {

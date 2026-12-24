@@ -5,6 +5,15 @@ export type MyCard = {
   cohort: string | null
   tagline: string | null
   avatarUrl: string | null
+  /** ảnh đã tách nền */
+  avatarCutout: boolean
+  major: string | null
+  /** gen của CLB; null khi chưa biết ngày vào */
+  gen: number | null
+  /** chọn màu thẻ: `board`, `advisor`, mã ban; null khi chưa vào ban */
+  team: string | null
+  /** trưởng ban, Ban Chủ nhiệm, Ban Cố vấn */
+  lead: boolean
   /** khách đang thấy gì; `name` tắt là cả trang ẩn */
   web: WebConsents
   invited: boolean

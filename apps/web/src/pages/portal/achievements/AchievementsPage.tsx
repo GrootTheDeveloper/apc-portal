@@ -114,7 +114,12 @@ function Lists({ data, refreshing, reload, onAdd, onEdit }: ListsProps) {
               />
             </span>
           )}
-          <span className="flex gap-1 lg:w-[168px] lg:justify-end">
+          <span className="flex gap-1 lg:w-[190px] lg:justify-end">
+            {done && item.id && (
+              <button type="button" className={`${TEXT_BUTTON} text-apc-blue`} aria-label={`Sửa ${item.title}`} onClick={() => onEdit(item)}>
+                Sửa
+              </button>
+            )}
             {done ? (
               <button
                 type="button"

@@ -3,9 +3,10 @@ import QRCode from 'qrcode'
 
 import { db } from '../../db/client.js'
 import { AuditCategory, AuditResult } from '../../db/generated/client.js'
+import { genOf } from '../../lib/clubYear.js'
 import { AUDIT_ACTIONS, audit } from '../audit/service.js'
 import { currentUser } from '../auth/rbac.js'
-import { ensureShareCode, memberTitle, newShareCode, titleSelect } from '../faces/people.js'
+import { ensureShareCode, isAdvisor, isBoard, memberTitle, newShareCode, titleSelect } from '../faces/people.js'
 import { webConsents } from '../privacy/consents.service.js'
 
 /**
@@ -18,10 +19,14 @@ async function cardPayload(userId: string, webUrl: string, now = new Date()) {
       where: { id: userId },
       select: {
         ...titleSelect(now),
+        department: { select: { name: true, code: true } },
         fullName: true,
         cohort: true,
         tagline: true,
         avatarUrl: true,
+        avatarCutout: true,
+        major: true,
+        joinedAt: true,
         faceCard: { select: { label: true, invitedAt: true, answeredAt: true } },
       },
     }),
@@ -35,6 +40,13 @@ async function cardPayload(userId: string, webUrl: string, now = new Date()) {
     cohort: user.cohort,
     tagline: user.tagline,
     avatarUrl: user.avatarUrl,
+    avatarCutout: user.avatarCutout,
+    major: user.major,
+    gen: genOf(user.joinedAt),
+    /** Chọn màu thẻ: `board`, `advisor`, mã ban, hoặc null khi chưa vào ban. */
+    team: isBoard(user) ? 'board' : isAdvisor(user) ? 'advisor' : (user.department?.code ?? null),
+    /** Trưởng ban, Ban Chủ nhiệm, Ban Cố vấn: thẻ có nền riêng. */
+    lead: user.roles.length > 0 || isAdvisor(user),
     /** Khách đang thấy gì của mình; `name` tắt là cả trang ẩn. */
     web,
     /** Ban Chủ nhiệm mời lên trang Gương mặt mà mình chưa trả lời. */
