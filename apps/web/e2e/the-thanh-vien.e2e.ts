@@ -47,7 +47,7 @@ test.describe('Thẻ thành viên (/portal/card)', () => {
     expect(size.width).toBeGreaterThan(170)
     expect(Math.abs(size.width - size.height)).toBeLessThan(4)
     await page.getByRole('button', { name: 'Mặt sau', exact: true }).click()
-    await expect(page.getByRole('img', { name: /^Mặt sau thẻ của .*có mã QR/ })).toBeVisible()
+    await expect(page.getByRole('img', { name: /^Mặt sau thẻ của / })).toBeVisible()
     const [back] = await Promise.all([page.waitForEvent('download'), page.getByRole('button', { name: 'Tải mặt sau' }).click()])
     expect(back.suggestedFilename()).toBe('the-thanh-vien-apc-mat-sau.png')
     // Đường dẫn rút gọn (không có http://), dạng host/m/<mã>.

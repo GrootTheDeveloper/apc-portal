@@ -55,7 +55,7 @@ export function PortalCardPage() {
                 ))}
               </div>
               <div className="aspect-[4/5] w-full overflow-hidden rounded-3xl bg-soft">
-                {picture && <img alt={`${side.label} thẻ của ${card.fullName}${onWeb ? ', có mã QR tới trang Gương mặt' : ''}`} src={picture.url} width={CARD_WIDTH} height={CARD_HEIGHT} className="block h-full w-full" />}
+                {picture && <img alt={`${side.label} thẻ của ${card.fullName}${onWeb && side.value === 'front' ? ', có mã QR tới trang Gương mặt' : ''}`} src={picture.url} width={CARD_WIDTH} height={CARD_HEIGHT} className="block h-full w-full" />}
                 {failed && (
                   <div role="alert" className="grid h-full place-content-center justify-items-center gap-3 p-6 text-center font-bold">
                     Tụi mình chưa tạo được ảnh thẻ, bạn thử lại giúp nhé.

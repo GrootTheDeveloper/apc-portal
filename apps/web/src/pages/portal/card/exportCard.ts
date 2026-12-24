@@ -1,4 +1,3 @@
-import { shortName } from '../feed/text'
 import type { MyCard } from './types'
 
 const MARK_PIECES = ['/assets/home/mark/mark-red.png', '/assets/home/mark/mark-gold.png', '/assets/home/mark/mark-blue.png']
@@ -151,7 +150,7 @@ export async function drawCard(card: MyCard): Promise<CardSides> {
     fontsReady(card.fullName),
   ])
   const look = LOOKS[card.team ?? ''] ?? CLUB
-  const [front, back] = await Promise.all([paint((ctx) => drawFront(ctx, card, look, qr, marks, avatar)), paint((ctx) => drawBack(ctx, card, look, qr, marks))])
+  const [front, back] = await Promise.all([paint((ctx) => drawFront(ctx, card, look, qr, marks, avatar)), paint((ctx) => drawBack(ctx, card, look, marks))])
   return { front, back }
 }
 
@@ -173,8 +172,8 @@ function drawBase(ctx: Ctx, card: MyCard, look: Look) {
   round(ctx, { x: 120, y: 90, w: 840, h: 1150 }, 64, '#FFFFFF')
 }
 
-/** Mặt sau: mã QR lớn trên nền sóng. Trang đang ẩn thì chưa có mã, chỉ có logo và tên CLB. */
-function drawBack(ctx: Ctx, card: MyCard, look: Look, qr: HTMLImageElement | null, marks: HTMLImageElement[]) {
+/** Mặt sau: logo lớn viền trắng trên nền sóng. */
+function drawBack(ctx: Ctx, card: MyCard, look: Look, marks: HTMLImageElement[]) {
   drawBase(ctx, card, look)
   ctx.save()
   ctx.beginPath()
@@ -184,21 +183,17 @@ function drawBack(ctx: Ctx, card: MyCard, look: Look, qr: HTMLImageElement | nul
   drawWaves(ctx, 792, 1102, look)
   ctx.restore()
 
-  ctx.textAlign = 'center'
-  const middle = CARD_WIDTH / 2
-  if (!qr) {
-    round(ctx, { x: 240, y: 365, w: 600, h: 600 }, 56, '#FFFFFF')
-    for (const img of marks) ctx.drawImage(img, middle - 121, 420, 242, 300)
-    text(ctx, 'APC UMT', middle, 830, TITLE, 76, INK, 520)
-    text(ctx, 'CLB Lập trình Ứng dụng', middle, 885, BODY, 34, MUTED, 520)
-    return
-  }
-  round(ctx, { x: 220, y: 270, w: 640, h: 790 }, 56, '#FFFFFF')
-  ctx.drawImage(qr, 280, 330, 520, 520)
-  text(ctx, `Quét để gặp ${shortName(card.fullName)}`, middle, 942, TITLE, 52, INK, 540)
-  for (const img of marks) ctx.drawImage(img, middle - 96, 972, 42, 52)
-  ctx.textAlign = 'left'
-  text(ctx, 'APC UMT', middle - 40, 1010, STRONG, 32, MUTED)
+  const [w, h] = [500, 620]
+  const [x, y] = [(CARD_WIDTH - w) / 2, 665 - h / 2]
+  // Viền: in bóng trắng của logo quanh một vòng tròn rồi đặt logo lên trên.
+  const shape = Object.assign(document.createElement('canvas'), { width: w, height: h })
+  const white = shape.getContext('2d')!
+  for (const img of marks) white.drawImage(img, 0, 0, w, h)
+  white.globalCompositeOperation = 'source-in'
+  white.fillStyle = '#FFFFFF'
+  white.fillRect(0, 0, w, h)
+  for (let step = 0; step < 72; step++) ctx.drawImage(shape, x + Math.cos((step * Math.PI) / 36) * 20, y + Math.sin((step * Math.PI) / 36) * 20)
+  for (const img of marks) ctx.drawImage(img, x, y, w, h)
 }
 
 function drawFront(ctx: Ctx, card: MyCard, look: Look, qr: HTMLImageElement | null, marks: HTMLImageElement[], avatar: HTMLImageElement | null) {
