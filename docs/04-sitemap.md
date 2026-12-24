@@ -373,7 +373,7 @@ Các trang không có mục riêng vào từ trang liên quan: Giấy xác nhậ
 | `PAGE-MEM-10` | Hồ sơ danh bạ thành viên | `/portal/members/[id]` | Các trường được phép trong danh bạ | `MEM-06`, `MEM-10`, `DATA-02` |
 | `PAGE-MEM-11` | Hồ sơ của tôi | `/portal/profile` | `OWN` | `FLOW-12`, `MEM-02`, `MEM-03` |
 | `PAGE-MEM-12` | Quyền riêng tư của tôi: hiện gì trên web, dùng ảnh trên fanpage, tự tải dữ liệu, gửi và theo dõi yêu cầu sửa, xóa, gỡ ảnh | `/portal/privacy` | `OWN` | `FLOW-12`, `FLOW-28`, `MEM-12`, `DATA-07` |
-| `PAGE-MEM-19` | Thẻ của tôi: mặt trước, QR, đổi mã chia sẻ | `/portal/card` | `OWN` | `MEM-12` |
+| `PAGE-MEM-19` | Thẻ của tôi: ảnh thẻ theo màu ban, có QR, tải về, đổi mã chia sẻ | `/portal/card` | `OWN` | `MEM-12` |
 | `PAGE-MEM-20` | Hành trình: buổi đã đi, mốc, giấy của tôi và bản tóm tắt để in | `/portal/journey`, `/portal/journey?tab=certificates`, `/portal/journey/summary` | `OWN` | `FLOW-16`, `MEM-05`, `MEM-17`, `EVT-08`, `EVT-19` |
 | `PAGE-MEM-21` | Ban của tôi: bài của ban, họp sắp tới, tài liệu, người trong ban | `/portal/department` | Ban của mình; BOARD xem mọi ban | Quyết định của trưởng dự án |
 | `PAGE-MEM-13` | Yêu cầu dữ liệu cá nhân: mục "Yêu cầu của bạn" trong `PAGE-MEM-12` | `/portal/privacy#requests`; `/portal/data-requests` chuyển về đây | `OWN` | `FLOW-28`, `DATA-06`, `DATA-10` |

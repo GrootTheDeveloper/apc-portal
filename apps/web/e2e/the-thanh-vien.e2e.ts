@@ -20,13 +20,14 @@ test.describe('Thẻ thành viên (/portal/card)', () => {
     await setLevel('OFF')
     await page.goto('/portal/card')
     await expect(page.getByRole('article', { name: /^Thẻ thành viên / })).toBeVisible()
-    await expect(page.getByRole('img', { name: 'Mã QR tới trang Gương mặt của bạn' })).toHaveCount(0)
+    await expect(page.getByRole('img', { name: /^Thẻ của / })).toBeVisible()
+    await expect(page.getByRole('img', { name: /có mã QR/ })).toHaveCount(0)
     await page.getByRole('link', { name: 'Xem trước' }).click()
     await expect(page).toHaveURL(/\/portal\/(privacy|featured-invite)$/)
 
     await setLevel('NAME_PHOTO')
     await page.goto('/portal/card')
-    await expect(page.getByRole('img', { name: 'Mã QR tới trang Gương mặt của bạn' })).toBeVisible()
+    await expect(page.getByRole('img', { name: /có mã QR/ })).toBeVisible()
     const [download] = await Promise.all([page.waitForEvent('download'), page.getByRole('button', { name: 'Tải thẻ về' }).click()])
     expect(download.suggestedFilename()).toMatch(/\.png$/)
     // Mã QR trong ảnh tải về phải vuông, bị bóp là quét không ra.
@@ -35,16 +36,16 @@ test.describe('Thẻ thành viên (/portal/card)', () => {
       const image = new Image()
       image.src = `data:image/png;base64,${data}`
       await image.decode()
-      const canvas = Object.assign(document.createElement('canvas'), { width: 572, height: 572 })
+      const canvas = Object.assign(document.createElement('canvas'), { width: 200, height: 200 })
       const context = canvas.getContext('2d')!
-      context.drawImage(image, -142, -204)
-      const { data: dots } = context.getImageData(30, 30, 512, 512)
-      const dark = Array.from({ length: 512 * 512 }, (_, index) => index).filter((index) => dots[index * 4]! < 100)
-      const span = (values: number[]) => values.reduce((most, value) => Math.max(most, value), 0) - values.reduce((least, value) => Math.min(least, value), 512)
-      return { width: span(dark.map((index) => index % 512)), height: span(dark.map((index) => Math.floor(index / 512))) }
+      context.drawImage(image, -722, -1032)
+      const { data: dots } = context.getImageData(0, 0, 200, 200)
+      const dark = Array.from({ length: 200 * 200 }, (_, index) => index).filter((index) => dots[index * 4]! < 100)
+      const span = (values: number[]) => values.reduce((most, value) => Math.max(most, value), 0) - values.reduce((least, value) => Math.min(least, value), 200)
+      return { width: span(dark.map((index) => index % 200)), height: span(dark.map((index) => Math.floor(index / 200))) }
     }, png)
-    expect(size.width).toBeGreaterThan(400)
-    expect(Math.abs(size.width - size.height)).toBeLessThan(6)
+    expect(size.width).toBeGreaterThan(170)
+    expect(Math.abs(size.width - size.height)).toBeLessThan(4)
     // Đường dẫn rút gọn (không có http://), dạng host/m/<mã>.
     const link = (await page.locator('span', { hasText: '/m/' }).first().innerText()).trim()
     expect(link).toMatch(/\/m\/[\w-]+$/)

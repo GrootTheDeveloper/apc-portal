@@ -170,7 +170,7 @@ const toFace = (row: Consented, work: string | null = null) => ({
   avatarUrl: row.photo,
 })
 
-const isBoard = (row: Consented) => row.roles.some((grant) => grant.role === 'BOARD')
+export const isBoard = (row: { roles: { role: string }[] }) => row.roles.some((grant) => grant.role === 'BOARD')
 
 /** Hàng gương mặt ở trang chủ: Ban Chủ nhiệm đứng đầu. */
 export async function listFeaturedMembers() {
@@ -184,7 +184,7 @@ export async function listFeaturedMembers() {
 }
 
 /** Thẻ ghi vai cố vấn thì đứng ở mục Ban Cố vấn. */
-const isAdvisor = (row: Consented) => !isBoard(row) && /cố vấn/i.test(row.faceCard?.label ?? '')
+export const isAdvisor = (row: { roles: { role: string }[]; faceCard: { label: string | null } | null }) => !isBoard(row) && /cố vấn/i.test(row.faceCard?.label ?? '')
 
 /** Chưa ai được giao ghế trong nhiệm kỳ này thì hiện Ban Chủ nhiệm gần nhất đã ghi trong các năm học, kèm năm. */
 export async function lastBoard<T extends { id: string }>(rows: T[]) {

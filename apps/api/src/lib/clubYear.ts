@@ -21,3 +21,13 @@ export const schoolYearOf = (value: Date | string) => yearFrom(SCHOOL_YEAR_MONTH
 export const schoolYearRange = (year: number) => rangeFrom(SCHOOL_YEAR_MONTH, year)
 export const termYearOf = (value: Date | string) => yearFrom(TERM_MONTH, value)
 export const termYearRange = (year: number) => rangeFrom(TERM_MONTH, year)
+
+const FIRST_YEAR = 2023
+/** Các năm học CLB không tuyển, không tính là một gen. */
+const NO_INTAKE = [2024]
+/** Gen của CLB theo đợt tuyển: 2023-2024 là Gen 1, 2025-2026 là Gen 2. Chưa biết ngày vào CLB thì null. */
+export function genOf(joinedAt: Date | null): number | null {
+  if (!joinedAt) return null
+  const year = schoolYearOf(joinedAt)
+  return year < FIRST_YEAR ? null : year - FIRST_YEAR + 1 - NO_INTAKE.filter((skipped) => skipped <= year).length
+}
