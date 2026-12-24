@@ -3,6 +3,7 @@ import { Link, useLocation, useParams } from 'react-router-dom'
 
 import { AsyncState } from '../../../../components/AsyncState'
 import { buttonClass } from '../../../../components/buttonClass'
+import { CoverShapes } from '../../../../components/CoverShapes'
 import { Icon } from '../../../../components/Icon'
 import { PersonAvatar } from '../../../../components/PersonAvatar'
 import { PortalBack } from '../../../../components/PortalBack'
@@ -49,18 +50,18 @@ function Profile({ member }: { member: DirectoryProfile }) {
       <Seo title={member.fullName} description="Hồ sơ danh bạ thành viên CLB APC." path={`/portal/members/${member.id}`} robots="noindex, nofollow" />
       <aside className="w-full shrink-0 rounded-[20px] max-sm:contents sm:overflow-hidden lg:w-[340px]">
         <div className="sticky top-[var(--portal-header)] z-0 bg-soft sm:contents">
-          {cover && (
-            <img {...uploadedImage(cover, '100vw')} alt="" onError={() => setFailedCover(cover)} className="block aspect-[3/1] min-h-[148px] w-full object-cover sm:hidden" />
+          {cover ? (
+            <img {...uploadedImage(cover, '100vw')} alt="" onError={() => setFailedCover(cover)} className="block aspect-[4/1] w-full object-cover sm:hidden" />
+          ) : (
+            <CoverShapes className="aspect-[4/1] sm:hidden" />
           )}
-          <div className={cover ? 'hidden sm:contents' : 'contents'}>
+          <div className="hidden sm:contents">
             <Photo key={member.id} name={member.fullName} src={member.avatarUrl} />
           </div>
         </div>
-        <div className="bg-ink px-5 pb-5 pt-4 text-paper max-sm:relative max-sm:z-10 max-sm:-mt-6 max-sm:rounded-t-[24px] max-sm:px-4 max-sm:pt-4">
-          {cover && (
-            <PersonAvatar key={member.id} name={member.fullName} src={member.avatarUrl} size={92} className="absolute -top-[46px] right-4 border-[5px] border-ink sm:hidden" />
-          )}
-          <h1 className={`font-display text-[34px] font-extrabold leading-[1.05] [overflow-wrap:anywhere] max-sm:text-[28px] ${cover ? 'max-sm:min-h-[38px] max-sm:pr-[104px]' : ''}`}>{member.fullName}</h1>
+        <div className="bg-ink px-5 pb-5 pt-4 text-paper max-sm:relative max-sm:z-10 max-sm:px-4">
+          <PersonAvatar key={member.id} name={member.fullName} src={member.avatarUrl} size={88} className="absolute -top-10 right-4 border-4 border-ink sm:hidden" />
+          <h1 className="font-display text-[34px] font-extrabold leading-[1.05] [overflow-wrap:anywhere] max-sm:min-h-[38px] max-sm:pr-[100px] max-sm:text-[28px]">{member.fullName}</h1>
           <p className="text-[17px] font-extrabold text-apc-gold-soft">
             {memberTitle(member)}
             <span className="sm:hidden">{[cohort, member.className && `lớp ${member.className}`].filter(Boolean).map((item) => `, ${item}`)}</span>

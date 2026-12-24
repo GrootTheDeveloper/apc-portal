@@ -4,6 +4,7 @@ import { Link } from 'react-router-dom'
 import { AsyncState } from '../../../components/AsyncState'
 import { Button } from '../../../components/Button'
 import { buttonClass } from '../../../components/buttonClass'
+import { CoverShapes } from '../../../components/CoverShapes'
 import { FileUpload } from '../../../components/FileUpload'
 import { Icon } from '../../../components/Icon'
 import { PersonAvatar } from '../../../components/PersonAvatar'
@@ -49,13 +50,13 @@ function Profile({ profile: loaded, onReload }: { profile: ProfileData; onReload
     <div className="relative -mx-4 -mt-1.5 sm:contents">
       <section className="max-sm:contents sm:relative sm:overflow-hidden sm:rounded-[20px] sm:border sm:border-[#D5DDE8]">
         <Cover profile={profile} onSaved={setSaved} onStale={onReload} />
-        <div className="relative flex flex-wrap items-end gap-x-[22px] px-[26px] pb-[22px] max-sm:z-10 max-sm:-mt-[24px] max-sm:grid max-sm:grid-cols-[minmax(0,1fr)_92px] max-sm:items-start max-sm:gap-x-3 max-sm:rounded-t-[24px] max-sm:bg-paper max-sm:px-4 max-sm:pb-0">
+        <div className="relative flex flex-wrap items-end gap-x-[22px] px-[26px] pb-[22px] max-sm:z-10 max-sm:grid max-sm:grid-cols-[minmax(0,1fr)_88px] max-sm:items-start max-sm:gap-x-3 max-sm:bg-paper max-sm:px-4 max-sm:pb-0">
           <PersonAvatar
             key={profile.avatarUrl}
             name={profile.fullName}
             src={profile.avatarUrl}
             size={150}
-            className="-mt-[62px] max-sm:col-start-2 max-sm:row-start-1 max-sm:-mt-[46px] max-[366px]:!-mt-[24px] max-sm:!h-[92px] max-sm:!w-[92px] max-sm:border-[5px] max-sm:border-paper max-sm:!text-[38px] sm:shadow-[0_0_0_6px_#fff]"
+            className="-mt-[62px] max-sm:col-start-2 max-sm:row-start-1 max-sm:-mt-10 max-sm:!h-[88px] max-sm:!w-[88px] max-sm:border-4 max-sm:border-paper max-sm:!text-[38px] sm:shadow-[0_0_0_6px_#fff]"
           />
           <div className="min-w-0 flex-1 pb-1 max-sm:col-start-1 max-sm:row-start-1 max-sm:pt-4 max-sm:[overflow-wrap:anywhere]">
             <h1 className="font-display text-[42px] font-extrabold leading-[1.05] [overflow-wrap:anywhere] max-lg:text-[34px] max-sm:text-[29px]">{profile.fullName}</h1>
@@ -120,7 +121,7 @@ function Profile({ profile: loaded, onReload }: { profile: ProfileData; onReload
   )
 }
 
-/** Ảnh bìa dùng khung 3:1 trên điện thoại và 4:1 từ 640px. */
+/** Ảnh bìa giữ khung 4:1 ở mọi cỡ màn, chỗ nào cũng thấy đủ phần đã chọn. */
 function Cover({ profile, onSaved, onStale }: { profile: ProfileData; onSaved: (profile: ProfileData) => void; onStale: () => void }) {
   const toast = useToast()
   const [saving, setSaving] = useState(false)
@@ -144,19 +145,22 @@ function Cover({ profile, onSaved, onStale }: { profile: ProfileData; onSaved: (
     <>
       <div className="sticky top-[var(--portal-header)] z-0 bg-apc-blue sm:contents">
         {cover ? (
-          <img {...uploadedImage(cover, '(min-width: 1024px) 1000px, 100vw')} alt="Ảnh bìa của bạn" onError={() => setFailedCover(cover)} className="block aspect-[4/1] w-full object-cover max-sm:aspect-[3/1]" />
+          <img {...uploadedImage(cover, '(min-width: 1024px) 1000px, 100vw')} alt="Ảnh bìa của bạn" onError={() => setFailedCover(cover)} className="block aspect-[4/1] w-full object-cover" />
         ) : (
-          <div aria-hidden className="relative h-[190px] overflow-hidden bg-apc-blue max-sm:h-[148px]">
-            <span className="absolute -right-[30px] -top-[70px] h-[285px] w-[285px] rounded-full bg-apc-gold max-sm:-right-[30px] max-sm:top-[-70px] max-sm:h-36 max-sm:w-36" />
-            <span className="absolute -bottom-[133px] right-[265px] h-[209px] w-[209px] rounded-full bg-apc-red max-sm:-bottom-[67px] max-sm:right-[124px] max-sm:h-[106px] max-sm:w-[106px]" />
-          </div>
+          <CoverShapes className="h-[190px] max-sm:aspect-[4/1] max-sm:h-auto" />
         )}
       </div>
       {/* Các nút cuộn cùng nội dung: nằm trên thẻ (z-10) để thấy báo lỗi chọn ảnh, nhưng dưới thanh đầu trang (z-20) để không che chuông. */}
-      <div className="absolute right-3 top-3 z-[15] flex max-w-[calc(100%-24px)] items-start justify-end gap-2 max-sm:right-[8px] max-sm:top-[8px] max-sm:max-w-[calc(100%-68px)] sm:[&_.btn]:!min-h-11 [&_.btn]:!bg-paper sm:[&_.btn]:!px-4 max-[366px]:[&_.btn]:!px-2 [&_.btn]:!text-[15px]">
+      {/* Trên điện thoại ảnh bìa thấp, nút chỉ còn biểu tượng để không che ảnh; chữ vẫn còn cho trình đọc màn hình. */}
+      <div
+        className={`absolute right-3 top-3 z-[15] flex max-w-[calc(100%-24px)] items-start justify-end gap-2 max-sm:left-[8px] max-sm:right-auto max-sm:top-[8px] max-sm:max-w-[calc(100%-68px)] sm:[&_.btn]:!min-h-11 [&_.btn]:!bg-paper sm:[&_.btn]:!px-4 sm:[&_.btn]:!text-[15px] ${
+          profile.coverUrl ? 'max-sm:[&_.btn]:!h-11 max-sm:[&_.btn]:!w-11 max-sm:[&_.btn]:!min-w-0 max-sm:[&_.btn]:!gap-0 max-sm:[&_.btn]:!p-0 max-sm:[&_.btn]:!text-[0px]' : 'max-sm:[&_.btn]:!text-[15px]'
+        }`}
+      >
         <FileUpload compact purpose="COVER" label={profile.coverUrl ? 'Đổi ảnh bìa' : 'Thêm ảnh bìa'} crop={COVER_CROP} disabled={saving} onUploaded={(id) => void save(id)} />
         {profile.coverUrl && (
           <Button type="button" variant="outline" disabled={saving} onClick={() => void save(null)}>
+            <Icon name="delete" className="text-[20px] sm:hidden" />
             Bỏ ảnh bìa
           </Button>
         )}
@@ -165,7 +169,7 @@ function Cover({ profile, onSaved, onStale }: { profile: ProfileData; onSaved: (
   )
 }
 
-const COVER_CROP = { ratio: 4, phoneRatio: 3, card: { label: 'Trên trang hồ sơ' } }
+const COVER_CROP = { ratio: 4, phoneRatio: 4, card: { label: 'Trên laptop' } }
 
 const RowLink = ({ to, children }: { to: string; children: ReactNode }) => (
   <Link to={to} className="-my-1 inline-flex min-h-11 shrink-0 items-center px-1 font-extrabold text-apc-blue underline">
