@@ -418,7 +418,7 @@ describe('yêu cầu dữ liệu cá nhân', () => {
     for (const purpose of purposes) await call('memberA', 'PUT', '/portal/privacy/consents', { purpose, granted: true })
     await call('memberA', 'PUT', '/portal/privacy/consents', { purpose: 'PUBLIC_PHOTO', projectId: projectA.id, granted: true })
 
-    await db.user.update({ where: { id: userId }, data: { coverUrl: '/api/portal/files/anh-bia', tagline: 'Câu cũ', bio: 'Kể cũ', linkUrl: 'https://cu.test', showZalo: true, className: 'SE23A' } })
+    await db.user.update({ where: { id: userId }, data: { coverUrl: '/api/portal/files/anh-bia', tagline: 'Câu cũ', bio: 'Kể cũ', linkUrl: 'https://cu.test', links: ['https://github.com/cu'], showZalo: true, className: 'SE23A' } })
     await db.contact.create({ data: { userId, fullName: 'x', groups: ['ALUMNI'], phoneNumber: '0900', quote: 'Câu nói cũ' } })
     const { id: contactId } = await db.contact.findUniqueOrThrow({ where: { userId } })
     const merged = await db.contact.create({ data: { fullName: `Gộp ${tag}`, groups: ['GUEST'], phoneNumber: '0911', mergedIntoId: contactId, mergedAt: new Date(), mergeBackup: { before: { phoneNumber: '0900' } } } })
@@ -446,6 +446,7 @@ describe('yêu cầu dữ liệu cá nhân', () => {
       tagline: null,
       bio: null,
       linkUrl: null,
+      links: [],
       className: null,
       fullName: `Người memberA ${tag}`,
       studentId: `B5-memberA-${tag}`,
@@ -472,6 +473,7 @@ describe('yêu cầu dữ liệu cá nhân', () => {
       'tagline',
       'bio',
       'linkUrl',
+      'links',
       'className',
     ])
     const text = JSON.stringify(log)

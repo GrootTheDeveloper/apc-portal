@@ -365,7 +365,7 @@ export async function getPublicProfile(rawInput: unknown) {
   const departmentId = person.departmentId ?? ''
   const offices = await officesOf(person.id, now)
   const [profile, department, peers, projects, history] = await Promise.all([
-    person.hasProfile ? db.user.findUniqueOrThrow({ where: { id: person.id }, select: { skills: true } }) : null,
+    person.hasProfile ? db.user.findUniqueOrThrow({ where: { id: person.id }, select: { skills: true, links: true } }) : null,
     alumnus ? null : db.department.findFirst({ where: { id: departmentId, status: 'ACTIVE' }, select: { code: true, name: true, description: true } }),
     alumnus ? [] : consentedMembers({ departmentId, id: { not: person.id }, memberStatus: { notIn: [...FORMER] } }),
     person.hasProfile
@@ -390,6 +390,7 @@ export async function getPublicProfile(rawInput: unknown) {
     ...history,
     department: department && { ...department, description: department.description ?? '' },
     skills: normalizeStringList(profile?.skills),
+    links: profile?.links ?? [],
     projects: projects.flatMap(({ part, leftAt, project }) => (leftAt || project.stage === 'DONE' ? [] : [{ ...project, part }])),
     doneItems: projects.flatMap((row) => row.doneItems),
     peers: peers.slice(0, PEERS_SHOWN).map((row) => {

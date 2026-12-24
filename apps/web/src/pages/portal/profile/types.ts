@@ -16,7 +16,9 @@ export type ProfileData = {
   showZalo: boolean
   tagline: string | null
   bio: string | null
+  /** link điền từ trước, chưa hiện cho ai */
   linkUrl: string | null
+  links: string[]
   skills: string[]
   interestAreas: string[]
   department: { id: string; name: string; code: string } | null

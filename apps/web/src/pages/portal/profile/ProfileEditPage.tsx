@@ -1,4 +1,4 @@
-import { type FormEvent, type ReactNode, useContext, useEffect, useState } from 'react'
+import { type FormEvent, type ReactNode, useContext, useEffect, useRef, useState } from 'react'
 import { Link, useNavigate } from 'react-router-dom'
 
 import { AsyncState } from '../../../components/AsyncState'
@@ -8,6 +8,7 @@ import { FieldError } from '../../../components/FieldError'
 import { FileUpload } from '../../../components/FileUpload'
 import { inputClass } from '../../../components/formClass'
 import { Icon } from '../../../components/Icon'
+import { LinkIcon, PersonalLinks } from '../../../components/PersonalLinks'
 import { PersonAvatar } from '../../../components/PersonAvatar'
 import { StickyAction } from '../../../components/StickyAction'
 import { Switch } from '../../../components/Switch'
@@ -18,6 +19,7 @@ import { useToast } from '../../../hooks/useToast'
 import { useUnsaved } from '../../../hooks/useUnsaved'
 import { MyProfileReloadContext } from '../../../layouts/myProfile'
 import { api } from '../../../lib/api'
+import { linkKind, toLink } from '../../../lib/personalLink'
 import { TAG_BLUE } from '../members/MemberBits'
 import { type DirectoryFilters, memberLine, phoneText } from '../members/types'
 import { CorrectionDialog } from './CorrectionDialog'
@@ -25,22 +27,24 @@ import { linkText, type ProfileData, splitList } from './types'
 
 const PROFILE = '/portal/profile'
 const TAGLINE_MAX = 100
+const MAX_LINKS = 5
+const BAD_LINK = 'Link chưa đúng, bạn thử lại dạng github.com/ten-cua-ban nhé.'
 /** Gợi ý thêm khi danh bạ còn ít kỹ năng. */
 const COMMON_SKILLS = ['Thiết kế', 'Lập trình', 'Viết nội dung', 'Dựng video', 'Chụp ảnh', 'Tổ chức']
 
-const TEXT_FIELDS = ['tagline', 'bio', 'linkUrl', 'faculty', 'major', 'className', 'phoneNumber', 'contactEmail'] as const
+const TEXT_FIELDS = ['tagline', 'bio', 'faculty', 'major', 'className', 'phoneNumber', 'contactEmail'] as const
 type TextField = (typeof TEXT_FIELDS)[number]
-type Form = Record<TextField, string> & { showZalo: boolean; skills: string[]; interestAreas: string }
+type Form = Record<TextField, string> & { showZalo: boolean; skills: string[]; links: string[]; interestAreas: string }
 
 /** Giá trị đang lưu, viết lại theo cách ô nhập hiện ra. */
 function savedForm(profile: ProfileData): Form {
   const text = Object.fromEntries(TEXT_FIELDS.map((field) => [field, profile[field] ?? ''])) as Record<TextField, string>
   return {
     ...text,
-    linkUrl: linkText(text.linkUrl),
     phoneNumber: phoneText(text.phoneNumber),
     showZalo: profile.showZalo,
     skills: profile.skills,
+    links: profile.links,
     interestAreas: profile.interestAreas.join(', '),
   }
 }
@@ -74,10 +78,13 @@ function Editor({ profile, onReload }: { profile: ProfileData; onReload: () => v
   const alumni = useAuth().user?.alumni
   // Chỉ giữ phần đã sửa, phủ lên bản đang lưu: tải lại bản mới nhất vẫn còn chữ đang gõ, và chỉ gửi những ô có đổi.
   const saved = savedForm(profile)
-  const [edits, setEdits] = useState<Partial<Form>>({})
+  // Link điền từ trước chưa hiện cho ai: đặt sẵn vào danh sách, bạn ấy bấm Lưu thì mới hiện.
+  const [oldLink] = useState(() => (profile.linkUrl ? [profile.linkUrl] : null))
+  const [edits, setEdits] = useState<Partial<Form>>(oldLink ? { links: oldLink } : {})
   const form: Form = { ...saved, ...edits }
   const [photo, setPhoto] = useState<{ id: string | null; preview: string | null } | null>(null)
   const [draftSkill, setDraftSkill] = useState('')
+  const [draftLink, setDraftLink] = useState('')
   const [saving, setSaving] = useState(false)
   const [uploading, setUploading] = useState(false)
   const [asking, setAsking] = useState(false)
@@ -87,7 +94,7 @@ function Editor({ profile, onReload }: { profile: ProfileData; onReload: () => v
   const reloadFrame = useContext(MyProfileReloadContext)
 
   const changed = (Object.keys(edits) as (keyof Form)[]).filter((field) => !same(edits[field], saved[field]))
-  const dirty = changed.length > 0 || photo !== null || draftSkill.trim() !== ''
+  const dirty = changed.some((name) => name !== 'links' || !same(edits.links, oldLink)) || photo !== null || draftSkill.trim() !== '' || draftLink.trim() !== ''
   useUnsaved(dirty && !saving)
   useEffect(() => () => {
     if (photo?.preview) URL.revokeObjectURL(photo.preview)
@@ -109,9 +116,14 @@ function Editor({ profile, onReload }: { profile: ProfileData; onReload: () => v
     if (saving || uploading) return
     // Kỹ năng vừa gõ mà chưa bấm Thêm vẫn được tính.
     const skills = [...form.skills, ...splitList(draftSkill).filter((item) => !hasItem(form.skills, item))]
+    // Link vừa dán mà chưa bấm Thêm cũng vậy.
+    const lastLink = draftLink.trim() && toLink(draftLink)
+    if (lastLink === null) return errors.reject({ links: [BAD_LINK] })
+    const links = lastLink && !form.links.includes(lastLink) ? [...form.links, lastLink] : form.links
     const body: Record<string, unknown> = {}
     for (const name of changed) body[name] = name === 'interestAreas' ? splitList(form.interestAreas) : form[name]
     if (!same(skills, saved.skills)) body.skills = skills
+    if (!same(links, saved.links)) body.links = links
     if (photo) body.avatarFileId = photo.id
     if (Object.keys(body).length === 0) return navigate(PROFILE)
     setSaving(true)
@@ -164,7 +176,7 @@ function Editor({ profile, onReload }: { profile: ProfileData; onReload: () => v
             note={
               <>
                 Các mục này lên trang Gương mặt khi bạn chọn hiện cả hồ sơ ở{' '}
-                <Link to="/portal/privacy" className="tap font-extrabold text-apc-blue underline">
+                <Link to="/portal/privacy" className="tap font-extrabold text-[#0B4A94] underline">
                   Quyền riêng tư
                 </Link>
                 . {alumni ? '' : 'Bạn chưa chọn thì chỉ người trong CLB thấy. '}Ảnh bìa cũng vậy, bạn đổi ở trang Hồ sơ của tôi.
@@ -217,6 +229,21 @@ function Editor({ profile, onReload }: { profile: ProfileData; onReload: () => v
               <FieldError messages={errors.fields.skills} />
             </Skills>
 
+            <Links
+              items={form.links}
+              draft={draftLink}
+              errors={errors.fields.links}
+              onDraft={(text) => {
+                setDraftLink(text)
+                errors.edited('links')
+              }}
+              onChange={(links) => {
+                set({ links })
+                errors.edited('links')
+              }}
+              onBad={() => errors.reject({ links: [BAD_LINK] })}
+            />
+
             <Field name="major" label="Ngành" errors={errors.fields.major}>
               <input {...field('major')} maxLength={120} />
             </Field>
@@ -257,10 +284,6 @@ function Editor({ profile, onReload }: { profile: ProfileData; onReload: () => v
 
             <Field name="bio" label="Kể thêm về bạn" optional note={ONLY_YOU} errors={errors.fields.bio}>
               <textarea {...field('bio')} rows={3} maxLength={1000} className={`${inputClass} !block !min-h-[104px]`} />
-            </Field>
-
-            <Field name="linkUrl" label="Link của bạn" optional note={`Behance, GitHub hay trang riêng. ${ONLY_YOU}`} errors={errors.fields.linkUrl}>
-              <input {...field('linkUrl')} inputMode="url" autoComplete="url" autoCapitalize="off" maxLength={300} />
             </Field>
 
             <Extra open={!!errors.fields.contactEmail || !!errors.fields.interestAreas}>
@@ -304,6 +327,7 @@ function Editor({ profile, onReload }: { profile: ProfileData; onReload: () => v
                   ))}
                 </ul>
               )}
+              <PersonalLinks links={form.links} pill="bg-paper text-ink hover:text-ink" className="mt-2.5 justify-center" />
             </div>
           </div>
           <div className="max-sm:[&>.sticky-action]:flex-row-reverse lg:[&>.sticky-action]:flex-col lg:[&>.sticky-action]:gap-3.5">
@@ -369,6 +393,107 @@ function Extra({ open, children }: { open: boolean; children: ReactNode }) {
       </summary>
       <div className="mt-2 grid gap-5">{children}</div>
     </details>
+  )
+}
+
+type LinksProps = {
+  items: readonly string[]
+  draft: string
+  errors?: string[] | undefined
+  onDraft: (text: string) => void
+  onChange: (links: string[]) => void
+  onBad: () => void
+}
+
+/** Dán link nào thì nhận ra ngay là trang gì và thêm luôn vào danh sách. */
+function Links({ items, draft, errors, onDraft, onChange, onBad }: LinksProps) {
+  const input = useRef<HTMLInputElement>(null)
+  const [said, setSaid] = useState('')
+  const guess = toLink(draft)
+  const full = items.length >= MAX_LINKS
+
+  function add(link: string | null) {
+    if (!link) return onBad()
+    if (!items.includes(link)) onChange([...items, link])
+    setSaid(`Đã thêm ${linkKind(link).label}`)
+    onDraft('')
+  }
+
+  return (
+    <div className="grid gap-2">
+      <label htmlFor="profile-links" className="font-extrabold">
+        Link của bạn <span className="text-[14.5px] font-semibold text-muted">(nếu có)</span>
+      </label>
+      <p id="profile-links-note" className="-mt-1 text-[14.5px] text-muted">
+        Bạn dán link GitHub, LinkedIn, Facebook hay trang riêng, tụi mình tự nhận ra đó là trang nào. Thêm được tối đa {MAX_LINKS} link.
+      </p>
+      {items.length > 0 && (
+        <ul className="grid gap-2">
+          {items.map((url) => (
+            <li key={url} className="flex min-h-[54px] items-center gap-3 rounded-xl bg-soft py-1 pl-3.5 pr-1">
+              <LinkIcon url={url} className="text-[22px] text-apc-blue" />
+              <span className="min-w-0 flex-1">
+                <b className="block truncate font-extrabold leading-snug">{linkKind(url).label}</b>
+                {linkText(url) !== linkKind(url).label && <span className="block truncate text-[14.5px] leading-snug text-muted">{linkText(url)}</span>}
+              </span>
+              <button
+                type="button"
+                aria-label={`Bỏ link ${linkText(url)}`}
+                onClick={() => {
+                  onChange(items.filter((item) => item !== url))
+                  setSaid(`Đã bỏ ${linkKind(url).label}`)
+                  input.current?.focus()
+                }}
+                className="grid h-11 w-11 shrink-0 place-items-center rounded-full hover:bg-[#dde4ee]"
+              >
+                <Icon name="close" className="text-[21px]" />
+              </button>
+            </li>
+          ))}
+        </ul>
+      )}
+      <div className="flex gap-2">
+        <div className="relative min-w-0 flex-1">
+          <span className="pointer-events-none absolute inset-y-0 left-3.5 flex items-center text-apc-blue">{guess ? <LinkIcon url={guess} className="text-[20px]" /> : <Icon name="link" className="text-[21px]" />}</span>
+          <input
+            ref={input}
+            id="profile-links"
+            name="links"
+            value={draft}
+            readOnly={full}
+            inputMode="url"
+            autoComplete="url"
+            autoCapitalize="off"
+            maxLength={300}
+            placeholder={full ? `Đã đủ ${MAX_LINKS} link` : 'Dán link vào đây'}
+            aria-invalid={!!errors}
+            aria-describedby="profile-links-note profile-links-error"
+            className={`${inputClass} !pl-11`}
+            onChange={(event) => onDraft(event.target.value)}
+            onPaste={(event) => {
+              const link = full || draft.trim() ? null : toLink(event.clipboardData.getData('text'))
+              if (!link) return
+              event.preventDefault()
+              add(link)
+            }}
+            onKeyDown={(event) => {
+              if (event.key !== 'Enter' || event.nativeEvent.isComposing || !draft.trim()) return
+              event.preventDefault() // Enter là thêm link, không gửi cả form
+              add(guess)
+            }}
+          />
+        </div>
+        <Button type="button" variant="outline" disabled={full || !draft.trim()} onClick={() => add(guess)}>
+          Thêm
+        </Button>
+      </div>
+      <div id="profile-links-error">
+        <FieldError messages={errors} />
+      </div>
+      <p role="status" className="sr-only">
+        {said}
+      </p>
+    </div>
   )
 }
 

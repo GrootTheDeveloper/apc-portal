@@ -48,6 +48,8 @@ async function makeUser(name: string, extra: Partial<Prisma.UserUncheckedCreateI
       cohort: 'Khóa 4',
       major: 'Kỹ thuật phần mềm',
       skills: ['Thiết kế'],
+      links: ['https://github.com/ban-nay'],
+      linkUrl: 'https://cu.test',
       status: 'ACTIVE',
       mustChangePassword: false,
       departmentId,
@@ -217,13 +219,14 @@ describe('khách xem', () => {
     await project('Nhap', 'RUNNING', 'DRAFT')
 
     const profile = (await lookup(`me-${tag}`)).json()
-    expect(profile).toMatchObject({ skills: ['Thiết kế'], department: { code: `gm-${tag}`, description: 'Mô tả ban' }, projects: [{ slug: `gm-chay-${tag}`, part: 'Phần Chay' }] })
+    expect(JSON.stringify(profile)).not.toContain('cu.test')
+    expect(profile).toMatchObject({ skills: ['Thiết kế'], links: ['https://github.com/ban-nay'], department: { code: `gm-${tag}`, description: 'Mô tả ban' }, projects: [{ slug: `gm-chay-${tag}`, part: 'Phần Chay' }] })
     expect([...profile.doneItems].sort()).toEqual(['Xong Chay', 'Xong Cu'])
     // `other` cùng ban nhưng chưa đồng ý.
     expect(profile.peers.map((face: Face) => face.shareCode).sort()).toEqual([`board-${tag}`, `head-${tag}`])
 
     await revoke(users.me.id, 'PUBLIC_PROFILE')
-    expect((await lookup(`me-${tag}`)).json()).toMatchObject({ cohort: null, quote: null, skills: [], projects: [], doneItems: [] })
+    expect((await lookup(`me-${tag}`)).json()).toMatchObject({ cohort: null, quote: null, skills: [], links: [], projects: [], doneItems: [] })
 
     // Người đã rời CLB thì không hiện, dù lời đồng ý còn đó.
     await db.user.update({ where: { id: users.head.id }, data: { memberStatus: 'LEFT' } })

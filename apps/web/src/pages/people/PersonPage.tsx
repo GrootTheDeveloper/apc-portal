@@ -7,6 +7,7 @@ import { CoverShapes } from '../../components/CoverShapes'
 import { FacePhoto } from '../../components/FacePhoto'
 import { Icon } from '../../components/Icon'
 import { JoinStrip } from '../../components/JoinBand'
+import { PersonalLinks } from '../../components/PersonalLinks'
 import { Seo } from '../../components/Seo'
 import { useApi } from '../../hooks/useApi'
 import { useToast } from '../../hooks/useToast'
@@ -151,6 +152,7 @@ function Hero({ person, cover, back }: { person: Person; cover: ReactNode; back:
           <h1 className="mb-1 mt-2 font-display text-[clamp(38px,5vw,66px)] font-extrabold leading-[1.08] tracking-[-0.015em] [overflow-wrap:anywhere] max-sm:order-1 max-sm:my-0 max-sm:w-full max-sm:text-[28px]">{person.fullName}</h1>
           <p className="inline-block rounded-lg bg-apc-red px-3 py-0.5 font-display text-[21px] font-extrabold leading-[1.35] max-sm:order-3 max-sm:min-w-0 max-sm:rounded-md max-sm:px-2.5 max-sm:py-px max-sm:text-[16px] max-sm:[overflow-wrap:anywhere] lg:text-[24px]">{roleTag(person)}</p>
           {person.quote && <p className="mt-4 font-display text-[20px] font-semibold leading-[1.35] [overflow-wrap:anywhere] max-sm:order-6 max-sm:mt-1 max-sm:w-full max-sm:text-[17.5px] lg:text-[22px]">“{person.quote}”</p>}
+          <PersonalLinks compact links={person.links} pill="bg-paper/15 text-paper hover:text-paper" className="mt-4 max-sm:order-8 max-sm:mt-2.5 max-sm:w-full" />
           <div className="mt-5 flex flex-wrap items-center justify-between gap-x-8 gap-y-[18px] max-sm:contents">
             {person.skills.length > 0 && (
               <ul aria-label="Kỹ năng" className="flex min-w-0 flex-wrap gap-2 max-sm:order-7 max-sm:mt-2.5 max-sm:w-full max-sm:gap-1.5">

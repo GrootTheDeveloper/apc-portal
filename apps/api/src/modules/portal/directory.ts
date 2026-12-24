@@ -166,6 +166,7 @@ export async function getDirectoryMember(rawParams: unknown, now = new Date()) {
       ...directorySelect(now),
       className: true,
       tagline: true,
+      links: true,
       coverUrl: true,
     },
   })
@@ -188,6 +189,7 @@ export async function getDirectoryMember(rawParams: unknown, now = new Date()) {
     ...toDirectoryMember(row, now),
     className: row.className,
     tagline: row.tagline,
+    links: row.links,
     coverUrl: row.coverUrl,
     jobDescriptionUrl: department?.jobDescriptionUrl ?? null,
     projects,

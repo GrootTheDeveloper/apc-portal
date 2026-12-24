@@ -237,10 +237,12 @@ describe('PATCH /portal/me/profile', () => {
       const { updatedAt } = await db.user.findUniqueOrThrow({ where: { id: user.id } })
       return app.inject({ method: 'PATCH', url: '/portal/me/profile', cookies, headers: { origin: ORIGIN }, payload: { ...payload, updatedAt: updatedAt.toISOString() } })
     }
+    // Link điền từ trước chỉ mình thấy, lưu danh sách mới thì thôi giữ.
+    await db.user.update({ where: { id: user.id }, data: { linkUrl: 'https://cu.test' } })
     const saved = await patch({
       tagline: '  Mê poster.  ',
       bio: 'Vào APC từ năm nhất.',
-      linkUrl: 'behance.net/minhanh',
+      links: ['behance.net/minhanh', 'https://github.com/minhanh', 'https://behance.net/minhanh'],
       faculty: 'Công nghệ',
       major: 'Kỹ thuật phần mềm',
       className: 'SE23A',
@@ -251,19 +253,21 @@ describe('PATCH /portal/me/profile', () => {
     expect(saved.statusCode).toBe(200)
     expect(saved.json()).toMatchObject({
       tagline: 'Mê poster.',
-      linkUrl: 'https://behance.net/minhanh',
+      links: ['https://behance.net/minhanh', 'https://github.com/minhanh'],
+      linkUrl: null,
       className: 'SE23A',
       phoneNumber: '0900000112',
       showZalo: true,
       skills: ['figma', 'React'],
     })
-    expect((await patch({ tagline: '', linkUrl: '' })).json()).toMatchObject({ tagline: null, linkUrl: null, bio: 'Vào APC từ năm nhất.' })
+    expect((await patch({ tagline: '', links: [] })).json()).toMatchObject({ tagline: null, links: [], bio: 'Vào APC từ năm nhất.' })
 
     for (const [field, value] of [
       ['tagline', 'a'.repeat(101)],
-      ['linkUrl', 'javascript:alert(1)'],
-      ['linkUrl', 'mailto:ai-do@example.com'],
-      ['linkUrl', 'khong phai link'],
+      ['links', ['javascript:alert(1)']],
+      ['links', ['mailto:ai-do@example.com']],
+      ['links', ['khong phai link']],
+      ['links', Array.from({ length: 6 }, (_, index) => `https://example.com/${index}`)],
       ['phoneNumber', '12345'],
       // Đang chia sẻ số thì không bỏ trống số được.
       ['phoneNumber', ''],

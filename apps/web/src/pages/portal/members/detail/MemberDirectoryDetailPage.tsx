@@ -6,6 +6,7 @@ import { buttonClass } from '../../../../components/buttonClass'
 import { CoverShapes } from '../../../../components/CoverShapes'
 import { Icon } from '../../../../components/Icon'
 import { PersonAvatar } from '../../../../components/PersonAvatar'
+import { PersonalLinks } from '../../../../components/PersonalLinks'
 import { PortalBack } from '../../../../components/PortalBack'
 import { Seo } from '../../../../components/Seo'
 import { useApi } from '../../../../hooks/useApi'
@@ -117,6 +118,11 @@ function Profile({ member }: { member: DirectoryProfile }) {
         <Block title="Kỹ năng">
           {member.skills.length > 0 ? <SkillPills items={member.skills} /> : <p className="text-muted">Bạn ấy chưa chọn kỹ năng nào.</p>}
         </Block>
+        {!!member.links?.length && (
+          <Block title="Link">
+            <PersonalLinks links={member.links} pill="bg-soft text-ink hover:text-ink" />
+          </Block>
+        )}
         {member.projects.length > 0 && (
           <Block title="Dự án">
             <ProjectRows projects={member.projects} wide />

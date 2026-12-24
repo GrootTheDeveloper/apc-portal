@@ -27,6 +27,7 @@ export type Person = Omit<Face, 'work'> & {
   isAlumnus: boolean
   department: { code: string; name: string; description: string } | null
   skills: string[]
+  links?: string[]
   projects: { title: string; slug: string; stage: ProjectStage; thumbnailUrl: string | null; part: string | null }[]
   doneItems: string[]
   peers: Omit<Face, 'quote' | 'work'>[]

@@ -144,9 +144,9 @@ function WebSettings({ card, consents: initial, onReportPhoto }: { card: MyCard;
   const setLevel = (next: WebLevel) => void save({ level: next }, () => setWeb(LEVEL_WEB[next]))
 
   const seen = !web.name
-    ? 'Khi bạn bật công tắc đầu tiên, khách xem web sẽ thấy ảnh đại diện, ảnh bìa, tên, ban, khóa, câu giới thiệu, kỹ năng và dự án của bạn.'
+    ? 'Khi bạn bật công tắc đầu tiên, khách xem web sẽ thấy ảnh đại diện, ảnh bìa, tên, ban, khóa, câu giới thiệu, kỹ năng, link và dự án của bạn.'
     : web.profile
-      ? 'Khách xem web đang thấy ảnh đại diện, ảnh bìa, tên, ban, khóa, câu giới thiệu, kỹ năng và dự án của bạn.'
+      ? 'Khách xem web đang thấy ảnh đại diện, ảnh bìa, tên, ban, khóa, câu giới thiệu, kỹ năng, link và dự án của bạn.'
       : web.photo
         ? 'Khách xem web đang thấy ảnh đại diện, ảnh bìa, tên và vai trò của bạn.'
         : 'Khách xem web đang thấy tên và vai trò của bạn, chưa thấy ảnh.'

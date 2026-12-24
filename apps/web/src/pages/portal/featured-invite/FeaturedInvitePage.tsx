@@ -111,7 +111,7 @@ function Invite({ card, onAnswer }: { card: MyCard; onAnswer: (yes: boolean) => 
       <div>
         <h2 className="mb-2 mt-6 font-extrabold">Hiển thị trên web</h2>
         <LevelChoice value={level} onChange={setLevel} disabled={pending} />
-        <p className="mt-2 text-[15px] text-muted">{level === 'FULL' ? 'Khách thấy thêm khóa, ngành, câu giới thiệu, kỹ năng và dự án của bạn.' : 'Khách chỉ thấy tên, ảnh và vai trò của bạn.'}</p>
+        <p className="mt-2 text-[15px] text-muted">{level === 'FULL' ? 'Khách thấy thêm khóa, ngành, câu giới thiệu, kỹ năng, link và dự án của bạn.' : 'Khách chỉ thấy tên, ảnh và vai trò của bạn.'}</p>
 
         <Link to={PROFILE_EDIT} className={`${textLink} mt-3`}>
           Sửa hồ sơ trước

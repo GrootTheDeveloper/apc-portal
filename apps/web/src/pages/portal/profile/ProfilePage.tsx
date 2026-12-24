@@ -7,15 +7,16 @@ import { buttonClass } from '../../../components/buttonClass'
 import { CoverShapes } from '../../../components/CoverShapes'
 import { FileUpload } from '../../../components/FileUpload'
 import { Icon } from '../../../components/Icon'
+import { LinkIcon } from '../../../components/PersonalLinks'
 import { PersonAvatar } from '../../../components/PersonAvatar'
 import { useApi } from '../../../hooks/useApi'
 import { useAuth } from '../../../hooks/useAuth'
 import { useToast } from '../../../hooks/useToast'
 import { myTitle, usePresentThisYear } from '../../../layouts/myProfile'
 import { api, ApiError } from '../../../lib/api'
-import { safeHttpUrl } from '../../../lib/content'
 import { uploadedImage } from '../../../lib/image'
 import { PROFILE_EDIT } from '../../../lib/menu'
+import { linkKind } from '../../../lib/personalLink'
 import { departmentLabel } from '../feed/text'
 import { Block, ProjectRows, ROW, SkillPills } from '../members/MemberBits'
 import { cohortLabel, phoneText } from '../members/types'
@@ -44,7 +45,6 @@ function Profile({ profile: loaded, onReload }: { profile: ProfileData; onReload
     cohortLabel(profile.cohort),
     profile.className && `lớp ${profile.className}`,
   ].filter(Boolean)
-  const link = safeHttpUrl(profile.linkUrl)
 
   return (
     <div className="relative -mx-4 -mt-1.5 sm:contents">
@@ -92,11 +92,14 @@ function Profile({ profile: loaded, onReload }: { profile: ProfileData; onReload
           <Block title="Liên hệ" className="min-w-0">
             <ul className="grid gap-2">
               <ContactRow
-                icon="chat"
+                icon={<Icon name="chat" className="text-[24px] text-apc-blue" />}
                 title={profile.phoneNumber ? `Zalo ${phoneText(profile.phoneNumber)}` : 'Bạn chưa thêm số Zalo'}
                 note={!profile.phoneNumber ? 'Bạn thêm ở mục Sửa hồ sơ nhé' : user?.alumni ? 'Chỉ Ban Chủ nhiệm thấy, đổi ở mục Sửa hồ sơ' : profile.showZalo ? 'Cả CLB thấy, đổi ở mục Sửa hồ sơ' : 'Chỉ Ban Chủ nhiệm và trưởng ban của bạn thấy, đổi ở mục Sửa hồ sơ'}
               />
-              {link && <ContactRow icon="link" title={linkText(link)} note="Trang riêng của bạn" href={link} />}
+              {profile.links.map((url) => (
+                <ContactRow key={url} icon={<LinkIcon url={url} className="text-[22px] text-apc-blue" />} title={linkKind(url).label} note={linkKind(url).path ? linkText(url) : 'Trang riêng của bạn'} href={url} />
+              ))}
+              {profile.linkUrl && <ContactRow icon={<Icon name="lock" className="text-[24px] text-apc-blue" />} title={linkText(profile.linkUrl)} note="Mới chỉ bạn thấy. Bạn mở Sửa hồ sơ rồi bấm Lưu để hiện link này nhé." />}
             </ul>
           </Block>
           <div className="grid min-w-0 gap-2 max-lg:gap-5">
@@ -177,14 +180,14 @@ const RowLink = ({ to, children }: { to: string; children: ReactNode }) => (
   </Link>
 )
 
-function ContactRow({ icon, title, note, href }: { icon: string; title: string; note: string; href?: string }) {
+function ContactRow({ icon, title, note, href }: { icon: ReactNode; title: string; note: string; href?: string }) {
   const content = (
     <>
       <span className="min-w-0 flex-1 [overflow-wrap:anywhere]">
         <b className="block font-extrabold">{title}</b>
         <span className="text-[14.5px] text-muted">{note}</span>
       </span>
-      <Icon name={icon} className="text-[24px] text-apc-blue" />
+      {icon}
     </>
   )
   return (
