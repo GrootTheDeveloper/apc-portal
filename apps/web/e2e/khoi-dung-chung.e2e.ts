@@ -65,14 +65,17 @@ test('tab và ô năm nằm trên URL; ô tìm tự lọc, đổi bộ lọc th�
   await expect(bar).toHaveCount(0)
 })
 
-test('lời báo có nút phụ, tự ẩn sau 5 giây', async () => {
+test('lời báo có nút phụ, tự ẩn sau vài giây, bấm dấu X thì tắt ngay', async () => {
   await page.getByRole('button', { name: 'Cất bài' }).click()
   await expect(page.getByRole('status').filter({ hasText: 'Đã cất bài viết' })).toBeAttached()
   await page.getByRole('button', { name: 'Hoàn tác' }).click()
   const toast = page.locator('.toast')
   await expect(toast).toContainText('Đã lấy lại bài viết')
   await page.mouse.move(0, 0)
-  await expect(toast).toHaveCount(0, { timeout: 7000 })
+  await expect(toast).toHaveCount(0)
+  await page.getByRole('button', { name: 'Cất bài' }).click()
+  await toast.getByRole('button', { name: 'Đóng lời báo' }).click()
+  await expect(toast).toHaveCount(0, { timeout: 1000 })
 })
 
 test('lời báo có nút phụ: phím Tab tới thẳng nút, Shift Tab về chỗ cũ, trình đọc màn hình biết có nút', async () => {

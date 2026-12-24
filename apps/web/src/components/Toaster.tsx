@@ -23,8 +23,8 @@ export function Toaster() {
 
   useEffect(() => {
     if (!toast || held) return
-    // Câu dài, vd cách mở bằng trình duyệt khi đang ở trong Zalo, cần thêm giờ đọc.
-    const timer = setTimeout(hideToast, Math.max(toast.action ? 10_000 : 5000, toast.text.length * 80))
+    // Câu càng dài càng cần thêm giờ đọc: "Đã lưu hồ sơ của bạn" khoảng 3 giây.
+    const timer = setTimeout(hideToast, Math.max(toast.action ? 10_000 : 0, 2000 + toast.text.length * 60))
     return () => clearTimeout(timer)
   }, [toast, held])
 
@@ -86,6 +86,17 @@ export function Toaster() {
                 {toast.action.label}
               </button>
             )}
+            <button
+              type="button"
+              aria-label="Đóng lời báo"
+              onClick={() => {
+                setHeld(false)
+                hideToast()
+              }}
+              className="grid w-11 shrink-0 place-items-center !p-0"
+            >
+              <Icon name="close" className="text-[22px]" />
+            </button>
           </div>
         </div>
       )}

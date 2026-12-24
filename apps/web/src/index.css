@@ -543,7 +543,7 @@ html:not(.icons-ready) .material-symbols-outlined { color: transparent; }
 
 /* báo làm xong */
 .toast { position: fixed; inset: auto auto 20px 50%; width: min(440px, calc(100vw - 24px)); margin: 0; padding: 0; border: 0; border-radius: 12px; background: var(--ink); color: var(--paper); translate: -50% 0; }
-.toast > div { display: flex; align-items: center; gap: 11px; min-height: 62px; padding: 9px 9px 9px 15px; }
+.toast > div { display: flex; align-items: center; gap: 11px; min-height: 62px; padding: 9px 7px 9px 15px; }
 .toast b { flex: 1; min-width: 0; overflow-wrap: anywhere; }
 .toast button { min-height: 44px; padding: 0 12px; border-radius: 9px; color: var(--gold-soft); font-weight: 800; white-space: nowrap; }
 @media (hover: hover) { .toast button:hover { text-decoration: underline; } }
