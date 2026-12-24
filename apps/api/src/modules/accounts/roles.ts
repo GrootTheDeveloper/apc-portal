@@ -164,7 +164,7 @@ const roleAudit = (
 // ─── GÁN ────────────────────────────────────────────────────────────────────
 
 /**
- * BOARD gán vai trò; `replaceRoleId` thì người đang giữ thôi vai ngay lúc đó. DEPARTMENT_MANAGER: ACTIVE ngay. BOARD, TESTER: ACTIVE ngay (thu hồi phiên cũ) nếu đã có 2 lớp,
+ * BOARD gán vai trò; `replaceRoleId` thì người đang giữ thôi vai ngay lúc đó. DEPARTMENT_MANAGER: ACTIVE ngay. TESTER cũng ACTIVE ngay. BOARD: ACTIVE ngay (thu hồi phiên cũ) nếu đã có 2 lớp,
  * không thì PENDING đến khi xong B3. TECH_ADMIN: chỉ ghi quyết định, chờ TECH_ADMIN khác thực hiện.
  */
 export async function grantRoleInTx(tx: Tx, actor: Actor, userId: string, input: unknown, options: RoleOptions) {
@@ -209,7 +209,7 @@ export async function grantRoleInTx(tx: Tx, actor: Actor, userId: string, input:
     })
     if (holder) throw conflict(`${holder.user.fullName} đang giữ chức ${SEAT_LABEL[position]}. Bạn tải lại trang rồi thử lại nhé.`)
   }
-  const enrolled = await hasTwoFactorEnrolled(tx, userId)
+  const enrolled = body.role === 'TESTER' || (await hasTwoFactorEnrolled(tx, userId))
   const row = await tx.userRole.create({
     data: { userId, role: body.role, position, status: enrolled ? 'ACTIVE' : 'PENDING', startsAt: now, expiresAt, reason: body.reason, grantedById: actorId(actor) },
   })

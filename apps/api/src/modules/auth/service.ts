@@ -5,13 +5,13 @@ import { z } from 'zod'
 import { db } from '../../db/client.js'
 import { AppError, conflict, rateLimited, unauthenticated } from '../../lib/errors.js'
 import { hashPassword, verifyPassword } from '../../lib/password.js'
-import { activeRoleWhere, NEEDS_TWO_FACTOR, privilegedRoleWhere } from '../accounts/privileged.js'
+import { activeRoleWhere, PRIVILEGED, privilegedRoleWhere } from '../accounts/privileged.js'
 import { AUDIT_ACTIONS, type AuditActionName, audit, AuditCategory, type AuditRequestLike, AuditResult } from '../audit/service.js'
 import { fieldError, newPasswordSchema, PASSWORD_MAX, passwordString } from './password-policy.js'
 import { type AuthUser, canPublishWeb, type RoleGrant } from './rbac.js'
 
 /** Vai trò đặc quyền chỉ có hiệu lực khi phiên đã nhập mã 2 lớp (RP-13, BR-19). */
-const PRIVILEGED_ROLES = new Set(NEEDS_TWO_FACTOR)
+const PRIVILEGED_ROLES = new Set(PRIVILEGED)
 
 /**
  * Dựng `request.user` từ database (docs/06 mục 5, quyết định 3). Hook đọc phiên (A2) gọi hàm này.

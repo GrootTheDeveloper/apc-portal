@@ -27,7 +27,7 @@ export type Me = {
   twoFactorVerified?: boolean
   hasPrivilegedRole?: boolean
   /** vai đòi xác minh 2 bước, kể cả khi `roles` chưa có vì phiên chưa nhập mã; chỉ để gọi tên vai */
-  privilegedRole?: 'BOARD' | 'TECH_ADMIN' | 'TESTER' | null
+  privilegedRole?: 'BOARD' | 'TECH_ADMIN' | null
   /**
    * Bước 2 lớp còn thiếu: `setup` → /account/setup-two-factor, `verify` → /account/two-factor,
    * `regenerate` (vừa dùng mã khôi phục) → /account/recovery-codes.
