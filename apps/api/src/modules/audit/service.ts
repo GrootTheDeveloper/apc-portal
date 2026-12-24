@@ -327,7 +327,7 @@ function auditRow(request: AuditRequestLike, params: AuditParams) {
   } else {
     // ip lấy từ Fastify (tôn trọng cấu hình trustProxy), không đọc thẳng x-forwarded-for vì client tự đặt được.
     actorId = request.user?.id ?? null
-    actorRole = resolveUserRole(request.user?.roles)
+    actorRole = request.user?.tester ? 'TESTER' : resolveUserRole(request.user?.roles)
     ipAddress = request.ip ?? null
     userAgent = request.headers['user-agent']?.slice(0, 500) ?? null
   }

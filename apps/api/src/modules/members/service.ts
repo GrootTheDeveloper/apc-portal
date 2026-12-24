@@ -108,7 +108,7 @@ export async function listMembers(user: AuthUser, input: unknown, now = new Date
         status: true,
         updatedAt: true,
         department: { select: { id: true, name: true } },
-        roles: { where: activeRoleWhere(now), select: { role: true, departmentId: true } },
+        roles: { where: { ...activeRoleWhere(now), role: { not: 'TESTER' } }, select: { role: true, departmentId: true } },
       },
     }),
   ])
@@ -201,7 +201,7 @@ export async function getMemberDetail(actor: Actor, id: string, now = new Date()
       departmentId: true,
       department: { select: { id: true, name: true, code: true, status: true } },
       roles: {
-        where: { status: { in: ['ACTIVE', 'PENDING'] } },
+        where: { status: { in: ['ACTIVE', 'PENDING'] }, role: { not: 'TESTER' } },
         select: {
           id: true,
           role: true,

@@ -5,7 +5,7 @@ import { daysUntil } from '../../../lib/vnTime'
 // Kiểu dữ liệu khớp apps/api/src/modules/accounts/service.ts. BOARD và TECH_ADMIN nhận trường khác nhau
 // (Vai trò & quyền §8.2): BOARD thấy thông tin nghiệp vụ, TECH_ADMIN thấy trạng thái kỹ thuật.
 
-export type ManagedRole = 'DEPARTMENT_MANAGER' | 'BOARD' | 'TECH_ADMIN'
+export type ManagedRole = 'DEPARTMENT_MANAGER' | 'BOARD' | 'TECH_ADMIN' | 'TESTER'
 export type RoleStatus = 'PENDING' | 'ACTIVE' | 'EXPIRED' | 'REVOKED'
 /** Ba ghế của Ban Chủ nhiệm. */
 export type Seat = 'CHAIR' | 'VICE_STANDING' | 'VICE_ACADEMIC'
@@ -59,7 +59,7 @@ export const accountState = ({ status, mustChangePassword }: Pick<AccountRow, 's
   status === 'INACTIVE' ? 'closed' : status === 'LOCKED' ? 'locked' : status === 'PENDING_ACTIVATION' || mustChangePassword ? 'waiting' : 'using'
 
 const STATE_ORDER: AccountState[] = ['waiting', 'locked', 'using', 'closed']
-const ROLE_ORDER: ManagedRole[] = ['BOARD', 'TECH_ADMIN', 'DEPARTMENT_MANAGER']
+const ROLE_ORDER: ManagedRole[] = ['BOARD', 'TECH_ADMIN', 'DEPARTMENT_MANAGER', 'TESTER']
 const SEATS = ['CHAIR', 'VICE_STANDING', 'VICE_ACADEMIC'] as const satisfies readonly Seat[]
 
 /** Bạn cần giúp lên đầu, rồi tới Ban Chủ nhiệm (theo ghế), người giữ quyền kỹ thuật, trưởng ban, thành viên. */
@@ -145,6 +145,7 @@ export const ROLE_LABEL: Record<ManagedRole, string> = {
   DEPARTMENT_MANAGER: 'Trưởng ban',
   BOARD: 'Ban Chủ nhiệm',
   TECH_ADMIN: 'Giữ quyền kỹ thuật',
+  TESTER: 'Tester',
 }
 
 export const SEAT_LABEL: Record<Seat, string> = { CHAIR: 'Chủ nhiệm', VICE_STANDING: 'Phó Chủ nhiệm thường trực', VICE_ACADEMIC: 'Phó Chủ nhiệm chuyên môn' }

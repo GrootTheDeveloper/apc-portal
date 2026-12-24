@@ -19,13 +19,15 @@ export type Me = {
   mustChangePassword: boolean
   /** cựu thành viên: chỉ mở được các trang riêng của mình (docs/02 mục 8.9) */
   alumni?: boolean
+  /** vai Tester: `roles` có đủ quyền để xem và thử, nhưng chức danh vẫn là thành viên */
+  tester?: boolean
   /** đăng được bài công khai và sửa website: Ban Chủ nhiệm, Trưởng ban Truyền thông */
   canPublishWeb?: boolean
   twoFactorEnabled?: boolean
   twoFactorVerified?: boolean
   hasPrivilegedRole?: boolean
   /** vai đòi xác minh 2 bước, kể cả khi `roles` chưa có vì phiên chưa nhập mã; chỉ để gọi tên vai */
-  privilegedRole?: 'BOARD' | 'TECH_ADMIN' | null
+  privilegedRole?: 'BOARD' | 'TECH_ADMIN' | 'TESTER' | null
   /**
    * Bước 2 lớp còn thiếu: `setup` → /account/setup-two-factor, `verify` → /account/two-factor,
    * `regenerate` (vừa dùng mã khôi phục) → /account/recovery-codes.
@@ -47,6 +49,7 @@ export function hasAnyRole(user: Me | null, roles: readonly Role[]): boolean {
 /** Chức danh cao nhất để hiện cạnh tên. `managedDepartment`: tên ban đang làm trưởng, dạng "Ban Truyền thông". */
 export function roleTitle(user: Me | null, managedDepartment?: string | null): string {
   if (user?.alumni) return 'Cựu thành viên'
+  if (user?.tester) return 'Thành viên'
   if (hasRole(user, 'BOARD')) return 'Ban Chủ nhiệm'
   if (hasRole(user, 'DEPARTMENT_MANAGER')) return managedDepartment ? `Trưởng ban ${managedDepartment.replace(/^Ban /, '')}` : 'Trưởng ban'
   if (hasRole(user, 'TECH_ADMIN')) return 'Giữ quyền kỹ thuật'
@@ -70,6 +73,7 @@ export function whoText(user: Me | null): string | undefined {
   if (!user) return undefined
   if (user.alumni) return 'Bạn đang là cựu thành viên, hồ sơ, hành trình và giấy của bạn vẫn ở trang của bạn nhé.'
   const department = user.departmentName && `Ban ${user.departmentName.replace(/^Ban /, '')}`
+  if (user.tester) return 'Bạn đang giữ vai Tester.'
   if (hasRole(user, 'BOARD')) return 'Bạn đang là thành viên Ban Chủ nhiệm.'
   if (hasRole(user, 'DEPARTMENT_MANAGER')) return `Bạn đang là ${roleTitle(user, department).replace(/^T/, 't')}.`
   if (hasRole(user, 'TECH_ADMIN')) return 'Bạn đang giữ quyền kỹ thuật.'

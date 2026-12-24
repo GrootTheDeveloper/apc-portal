@@ -12,7 +12,7 @@ import {
   generateRecoveryCodes,
   hashRecoveryCode,
 } from '../../lib/totpCrypto.js'
-import { effectiveRoleWindow } from '../accounts/privileged.js'
+import { effectiveRoleWindow, NEEDS_TWO_FACTOR } from '../accounts/privileged.js'
 import { audit, AUDIT_ACTIONS, AuditCategory, AuditResult } from '../audit/service.js'
 import { fieldError, passwordString } from './password-policy.js'
 import { denied } from './rbac.js'
@@ -158,12 +158,12 @@ export async function confirmTwoFactorSetup(
       })
     }
 
-    // 3. Chuyển vai trò đặc quyền (BOARD, TECH_ADMIN) từ PENDING sang ACTIVE (RP-13, FLOW-27). Lời giao vai đã quá hạn thì
+    // 3. Chuyển vai trò đặc quyền (BOARD, TECH_ADMIN, TESTER) từ PENDING sang ACTIVE (RP-13, FLOW-27). Lời giao vai đã quá hạn thì
     // thôi: vai đặc quyền đang ACTIVE không tự tắt khi quá hạn, nên không được bật lên từ một nhiệm kỳ cũ.
     await tx.userRole.updateMany({
       where: {
         userId,
-        role: { in: ['BOARD', 'TECH_ADMIN'] },
+        role: { in: [...NEEDS_TWO_FACTOR] },
         status: 'PENDING',
         ...effectiveRoleWindow(new Date()),
       },

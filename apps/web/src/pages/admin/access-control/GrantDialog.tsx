@@ -13,7 +13,7 @@ import { useToast } from '../../../hooks/useToast'
 import { api, type Page } from '../../../lib/api'
 import { type AccountRow, bareDepartment, expiryFor, givenName, type ManagedRole, type RoleHolders, type Seat, SEAT_SHORT, shortName, vnDate } from '../accounts/accountTypes'
 
-const TITLE: Record<ManagedRole, string> = { BOARD: 'Giao vai Ban Chủ nhiệm', DEPARTMENT_MANAGER: 'Giao vai Trưởng ban', TECH_ADMIN: 'Giao quyền kỹ thuật' }
+const TITLE: Record<ManagedRole, string> = { BOARD: 'Giao vai Ban Chủ nhiệm', DEPARTMENT_MANAGER: 'Giao vai Trưởng ban', TECH_ADMIN: 'Giao quyền kỹ thuật', TESTER: 'Giao vai Tester' }
 const personLine = (account: AccountRow) => [account.department ? `Ban ${bareDepartment(account.department.name)}` : 'Chưa có ban', account.cohort].filter(Boolean).join(', ')
 
 type GrantDialogProps = {
@@ -35,7 +35,7 @@ export function GrantDialog({ role, place: initialPlace, to, data, viewerId, onC
   const [userId, setUserId] = useState(to ?? '')
   const [placeId, setPlaceId] = useState(initialPlace ?? '')
   const [expiresOn, setExpiresOn] = useState(data.termEndsAt ? vnDate(data.termEndsAt) : '')
-  const [reason, setReason] = useState('Giao vai cho nhiệm kỳ này')
+  const [reason, setReason] = useState(role === 'TESTER' ? 'Thử web trước khi mở cho cả CLB' : 'Giao vai cho nhiệm kỳ này')
   const [pending, setPending] = useState(false)
   const errors = useFormErrors()
 
@@ -192,6 +192,9 @@ export function GrantDialog({ role, place: initialPlace, to, data, viewerId, onC
             <input name="reason" className={inputClass} value={reason} maxLength={500} onChange={(event) => setReason(event.target.value)} aria-invalid={!!errors.fields.reason} disabled={pending} />
             <FieldError messages={errors.fields.reason} />
           </label>
+          {role === 'TESTER' && (
+            <p className="admin-note admin-note-gold !mb-0">Bạn ấy sẽ xem được mọi trang quản trị, kể cả MSSV, số điện thoại và đơn ứng tuyển. Những gì bạn ấy thử đều diễn ra trên web thật.</p>
+          )}
           {role === 'TECH_ADMIN' && <p className="text-muted">Quyền kỹ thuật cần hai người đồng ý: bạn gửi, rồi một bạn đang giữ quyền này duyệt.</p>}
           {noApprover && (
             <p className="admin-note admin-note-gold !mb-0">

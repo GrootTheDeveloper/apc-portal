@@ -216,7 +216,7 @@ export async function getRoles(user: { id: string }) {
     db.userRole.findMany({
       where: {
         userId: user.id,
-        role: { not: 'MEMBER' },
+        role: { notIn: ['MEMBER', 'TESTER'] },
       },
       include: {
         department: { select: { id: true, name: true, code: true } },

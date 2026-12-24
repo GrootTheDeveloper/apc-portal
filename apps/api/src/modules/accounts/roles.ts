@@ -11,7 +11,7 @@ import { listExpiringRoles } from './roleExpiry.js'
 import { listActiveDepartments, reasonSchema, revokeAllSessions } from './service.js'
 
 // Vai trò & phạm vi (A6, FLOW-20, Vai trò & quyền §8.6, §9):
-//   DEPARTMENT_MANAGER, BOARD, đổi ban: BOARD làm trực tiếp.
+//   DEPARTMENT_MANAGER, BOARD, TESTER, đổi ban: BOARD làm trực tiếp.
 //   TECH_ADMIN (DUAL): BOARD ghi quyết định (role_decisions) → một TECH_ADMIN khác đang hoạt động thực hiện.
 // Mỗi thao tác có hàm `...InTx(tx, ...)` (test chạy trong transaction rồi rollback) và hàm bọc mở transaction.
 // Mọi thao tác ghi lấy `lockPrivilegedRoles` đầu tiên (xếp hàng với khóa/ngừng hoạt động của A5) và đổi trạng thái
@@ -21,7 +21,7 @@ type Tx = Prisma.TransactionClient
 type Actor = AuditRequestLike & { user: AuthUser | null }
 export type RoleOptions = { enforcePrivilegedMinimum: boolean; now?: Date }
 
-const MANAGED_ROLES = ['DEPARTMENT_MANAGER', 'BOARD', 'TECH_ADMIN'] as const
+const MANAGED_ROLES = ['DEPARTMENT_MANAGER', 'BOARD', 'TECH_ADMIN', 'TESTER'] as const
 /** Ba ghế của Ban Chủ nhiệm. */
 const SEATS = ['CHAIR', 'VICE_STANDING', 'VICE_ACADEMIC'] as const satisfies readonly OfficerPosition[]
 export const SEAT_LABEL: Record<(typeof SEATS)[number], string> = { CHAIR: 'Chủ nhiệm', VICE_STANDING: 'Phó Chủ nhiệm thường trực', VICE_ACADEMIC: 'Phó Chủ nhiệm chuyên môn' }
@@ -102,7 +102,7 @@ async function parseExpiry(tx: Tx, role: Role, expiresAt: string | null | undefi
 }
 
 /** Không giao trùng một vai trò đặc quyền đang có hoặc đang chờ. Giữ cả hai vai thì được (BR-21, RP-19). */
-async function assertNotHeld(tx: Tx, userId: string, role: 'BOARD' | 'TECH_ADMIN', now: Date) {
+async function assertNotHeld(tx: Tx, userId: string, role: 'BOARD' | 'TECH_ADMIN' | 'TESTER', now: Date) {
   const held = await tx.userRole.count({ where: { userId, role, status: { in: ['PENDING', 'ACTIVE'] }, ...effectiveRoleWindow(now) } })
   const waiting = await tx.roleDecision.count({ where: { userId, role, action: 'GRANT', status: 'PENDING' } })
   if (held + waiting > 0) throw conflict(`Bạn này đã có hoặc đang chờ nhận vai ${ROLE_LABEL[role]} rồi.`)
@@ -164,7 +164,7 @@ const roleAudit = (
 // ─── GÁN ────────────────────────────────────────────────────────────────────
 
 /**
- * BOARD gán vai trò; `replaceRoleId` thì người đang giữ thôi vai ngay lúc đó. DEPARTMENT_MANAGER: ACTIVE ngay. BOARD: ACTIVE ngay (thu hồi phiên cũ) nếu đã có 2 lớp,
+ * BOARD gán vai trò; `replaceRoleId` thì người đang giữ thôi vai ngay lúc đó. DEPARTMENT_MANAGER: ACTIVE ngay. BOARD, TESTER: ACTIVE ngay (thu hồi phiên cũ) nếu đã có 2 lớp,
  * không thì PENDING đến khi xong B3. TECH_ADMIN: chỉ ghi quyết định, chờ TECH_ADMIN khác thực hiện.
  */
 export async function grantRoleInTx(tx: Tx, actor: Actor, userId: string, input: unknown, options: RoleOptions) {
@@ -200,7 +200,7 @@ export async function grantRoleInTx(tx: Tx, actor: Actor, userId: string, input:
     return { kind: 'decision' as const, id: decision.id, status: decision.status }
   }
 
-  const position = body.position ?? null
+  const position = body.role === 'BOARD' ? (body.position ?? null) : null
   if (position) {
     // Mỗi ghế một người; đã giữ `lockPrivilegedRoles` nên hai bạn giao cùng lúc thì người sau thấy người trước.
     const holder = await tx.userRole.findFirst({
@@ -211,11 +211,11 @@ export async function grantRoleInTx(tx: Tx, actor: Actor, userId: string, input:
   }
   const enrolled = await hasTwoFactorEnrolled(tx, userId)
   const row = await tx.userRole.create({
-    data: { userId, role: 'BOARD', position, status: enrolled ? 'ACTIVE' : 'PENDING', startsAt: now, expiresAt, reason: body.reason, grantedById: actorId(actor) },
+    data: { userId, role: body.role, position, status: enrolled ? 'ACTIVE' : 'PENDING', startsAt: now, expiresAt, reason: body.reason, grantedById: actorId(actor) },
   })
   await replaceHolder(tx, actor, body, options)
   if (enrolled) await revokeAllSessions(tx, userId, now)
-  await audit(actor, roleAudit(AUDIT_ACTIONS.ROLE_GRANT, userId, body.reason, { role: 'BOARD', position, status: row.status, userRoleId: row.id }), tx)
+  await audit(actor, roleAudit(AUDIT_ACTIONS.ROLE_GRANT, userId, body.reason, { role: body.role, position, status: row.status, userRoleId: row.id }), tx)
   return { kind: 'role' as const, id: row.id, status: row.status }
 }
 

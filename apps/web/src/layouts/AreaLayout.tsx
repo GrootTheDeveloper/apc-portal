@@ -149,7 +149,7 @@ function PhoneMenu({ dialog, title, sections, current, profile, open, onClose }:
         <PersonAvatar name={user?.fullName ?? '?'} src={profile?.avatarUrl} />
         <p className="min-w-0 flex-1 font-extrabold leading-snug">
           <span className="block truncate">{user?.fullName}</span>
-          <span className="text-[14.5px] font-semibold text-apc-blue-pale">{myTitle(user, profile)}</span>
+          <span className="text-[14.5px] font-semibold text-apc-blue-pale">{user?.tester ? 'Tester' : myTitle(user, profile)}</span>
         </p>
         <button type="button" aria-label="Đóng menu" className="grid h-11 w-11 shrink-0 place-items-center rounded-[10px] bg-paper/15" onClick={close}>
           <Icon name="close" />
