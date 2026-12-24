@@ -1388,8 +1388,8 @@ async function seedYears(roundId: string, projects: Record<string, string>, docu
 async function seedAchievements(projects: Record<string, string>) {
   const board = u('board')
   const proofUrl = 'https://example.com/minh-chung'
-  const approved = (who: string, title: string, organizer: string, year: number, days: number) => ({
-    userId: u(who), title, organizer, year, proofUrl, status: 'APPROVED' as const, reviewedById: who === 'board' ? u('thu.ha') : board, reviewedAt: ago(days * DAY), createdAt: ago((days + 2) * DAY),
+  const approved = (who: string, title: string, organizer: string, year: number, days: number, month: number | null = null) => ({
+    userId: u(who), title, organizer, year, month, proofUrl, status: 'APPROVED' as const, reviewedById: who === 'board' ? u('thu.ha') : board, reviewedAt: ago(days * DAY), createdAt: ago((days + 2) * DAY),
   })
   const proofs: { storedFileId: string; order: number }[] = []
   for (const [order, name] of ['contest.jpg', 'award.jpg', 'demoday.jpg', 'hackathon.jpg'].entries()) {
@@ -1398,11 +1398,11 @@ async function seedAchievements(projects: Record<string, string>) {
   }
   const [olympic] = await db.achievement.createManyAndReturn({
     data: [
-      approved('gia.long', 'Giải Ba khối chuyên Tin', 'Olympic Tin học Sinh viên miền Nam', YEAR - 1, 20),
-      approved('gia.long', 'Giải Nhì Hackathon Thành phố xanh', 'Trung tâm Sáng tạo trẻ', YEAR, 12),
+      approved('gia.long', 'Giải Ba khối chuyên Tin', 'Olympic Tin học Sinh viên miền Nam', YEAR - 1, 20, 11),
+      approved('gia.long', 'Giải Nhì Hackathon Thành phố xanh', 'Trung tâm Sáng tạo trẻ', YEAR, 12, 1),
       approved('gia.long', 'Giải Khuyến khích Lập trình ứng dụng', 'Ngày hội Công nghệ sinh viên', YEAR, 10),
       approved('nhat.quang', 'Giải Nhất Olympic Tin học cấp trường', 'Khoa Công nghệ', YEAR, 15),
-      approved('board', 'Giải Ba Phân tích dữ liệu trẻ', 'CLB Dữ liệu Miền Nam', YEAR, 18),
+      approved('board', 'Giải Ba Phân tích dữ liệu trẻ', 'CLB Dữ liệu Miền Nam', YEAR, 18, 1),
       { userId: u('gia.long'), title: 'Giải Ba Đêm lập trình 24 giờ', organizer: 'Cộng đồng Mã nguồn mở', year: YEAR, proofUrl, createdAt: ago(2 * DAY) },
       { userId: u('gia.minh'), title: 'Giải Nhì Thiết kế web sinh viên', organizer: 'Nhà văn hóa Sinh viên', year: YEAR, proofUrl, createdAt: ago(4 * DAY) },
       { userId: u('mai.chi'), title: 'Giải Ba Phim ngắn học đường', organizer: 'Hội Sinh viên trường', year: YEAR, createdAt: ago(DAY) },

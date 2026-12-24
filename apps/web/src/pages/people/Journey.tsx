@@ -5,6 +5,7 @@ import { Button } from '../../components/Button'
 import { Icon } from '../../components/Icon'
 import { yearLabel } from '../../lib/clubYear'
 import { eventIcon } from '../../lib/eventVisual'
+import { monthYear } from '../../lib/format'
 import { uploadedImage } from '../../lib/image'
 import { projectImage } from '../../lib/project'
 import { capitalize } from '../../lib/when'
@@ -85,7 +86,6 @@ function Awards({ awards, pins }: { awards: JourneyAward[]; pins: string[] }) {
   const top = ordered[0]!
   const rest = ordered.slice(1)
   const [rank, name] = splitRank(top.title)
-  const year = name.includes(String(top.year)) ? '' : String(top.year)
   const alone = rest.length === 0
   return (
     <section className={section}>
@@ -102,8 +102,9 @@ function Awards({ awards, pins }: { awards: JourneyAward[]; pins: string[] }) {
             {rank && (
               <p className={`text-balance font-display font-extrabold leading-[0.95] tracking-[-0.03em] ${rank.length > 12 ? 'text-[clamp(40px,4.4vw,64px)]' : 'text-[clamp(56px,7vw,104px)]'}`}>{rank}</p>
             )}
-            <h3 className="mt-2 text-balance font-display text-[clamp(25px,2.3vw,34px)] font-bold leading-[1.15]">{capitalize([name, year].filter(Boolean).join(' '))}</h3>
-            <p className="mt-2 font-bold">{top.organizer}</p>
+            {name && <h3 className="mt-2 text-pretty font-display text-[clamp(25px,2.3vw,34px)] font-bold leading-[1.15]">{capitalize(name)}</h3>}
+            <p className="mt-2 font-bold">{monthYear(top.year, top.month)}</p>
+            <p className="font-bold">{top.organizer}</p>
             <Confirmed className="mt-3.5 rounded-full bg-paper py-1.5 pl-2.5 pr-3.5 text-ink">Ban Chủ nhiệm đã xác nhận</Confirmed>
           </div>
         </article>
@@ -144,7 +145,7 @@ function AwardRow({ award }: { award: JourneyAward }) {
         <h3 className="font-display text-[19.5px] font-bold leading-tight sm:text-[22px]">
           {rank && <b className="font-extrabold text-apc-red">{rank}</b>} {name}
         </h3>
-        <p className="text-[15px] text-muted">{award.organizer}</p>
+        <p className="text-[15px] text-muted">{[award.month && `Tháng ${award.month}`, award.organizer].filter(Boolean).join(', ')}</p>
       </div>
       <Confirmed className="whitespace-nowrap text-apc-blue max-sm:col-start-2">Đã xác nhận</Confirmed>
     </li>

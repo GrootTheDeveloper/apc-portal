@@ -223,7 +223,7 @@ erDiagram
     String major "tùy chọn"
     String cohort "tùy chọn"
     String avatarUrl "tùy chọn"
-    String coverUrl "tùy chọn. Ảnh bìa hồ sơ trong portal, chỉ người đã đăng nhập xem được"
+    String coverUrl "tùy chọn. Ảnh bìa hồ sơ: trong portal cần đăng nhập, trên trang công khai cần đồng ý PUBLIC_PHOTO"
     String phoneNumber "tùy chọn"
     Json skills "tùy chọn"
     Json interestAreas "tùy chọn"
@@ -966,6 +966,7 @@ erDiagram
     String title
     String organizer
     Int year "Năm dương lịch ghi trên giải"
+    Int month "tùy chọn. 1 tới 12, để trống khi không nhớ tháng"
     String proofUrl "tùy chọn. Chỉ http/https; chỉ chính chủ và Ban Chủ nhiệm thấy"
     AchievementStatus status "PENDING / APPROVED / RETURNED / ARCHIVED"
     String reviewNote "tùy chọn. Lời nhắn khi trả lại"

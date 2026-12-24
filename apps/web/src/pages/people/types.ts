@@ -40,7 +40,7 @@ export type Person = Omit<Face, 'work'> & {
   journey?: Journey
 }
 
-export type JourneyAward = { key: string; title: string; organizer: string; year: number; fromClub: boolean }
+export type JourneyAward = { key: string; title: string; organizer: string; year: number; month: number | null; fromClub: boolean }
 export type JourneyProject = { key: string; slug: string; title: string; summary: string; stage: ProjectStage; stageNote: string | null; thumbnailUrl: string | null; part: string | null }
 export type JourneyEvent = { key: string; slug: string; title: string; eventType: string; coverImageUrl: string | null; label: string; note: string | null }
 export type JourneyYear = { year: number; title: string | null; organized: JourneyEvent[]; joined: { at: string; department: string | null } | null }

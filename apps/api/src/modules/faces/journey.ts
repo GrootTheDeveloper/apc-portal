@@ -6,7 +6,7 @@ type JourneyYear = { year: number; title: string | null; organized: JourneyEvent
 type JourneyProject = Omit<Works['projects'][number], 'active' | 'at'>
 export type Journey = {
   pins: string[]
-  awards: { key: string; title: string; organizer: string; year: number; fromClub: boolean }[]
+  awards: { key: string; title: string; organizer: string; year: number; month: number | null; fromClub: boolean }[]
   projects: JourneyProject[]
   years: JourneyYear[]
 }
@@ -35,7 +35,7 @@ export function buildJourney(works: Works, { pins, hidden, joinedAt, titles, dep
   const years = new Set([...titles.keys(), ...organized.map((event) => schoolYearOf(event.startAt)), ...(joinedYear === null ? [] : [joinedYear])])
   return {
     pins: pins.filter((key) => shown.has(key)).slice(0, 3),
-    awards: awards.map(({ key, title, organizer, year, fromClub }) => ({ key, title, organizer, year, fromClub })),
+    awards: awards.map(({ key, title, organizer, year, month, fromClub }) => ({ key, title, organizer, year, month, fromClub })),
     projects: projects.map(({ key, slug, title, summary, stage, stageNote, thumbnailUrl, part }) => ({ key, slug, title, summary, stage, stageNote, thumbnailUrl, part })),
     years: [...years]
       .sort((a, b) => b - a)

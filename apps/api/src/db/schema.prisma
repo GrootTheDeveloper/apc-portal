@@ -1989,6 +1989,7 @@ model Achievement {
   title     String
   organizer String
   year      Int // Năm dương lịch ghi trên giải
+  month     Int? // 1 tới 12, để trống khi không nhớ tháng
   proofUrl  String? // Chỉ http/https; chỉ chính chủ và Ban Chủ nhiệm thấy
   status    AchievementStatus @default(PENDING)
 

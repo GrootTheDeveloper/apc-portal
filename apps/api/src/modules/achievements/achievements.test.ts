@@ -25,8 +25,8 @@ const code = `tt-${tag}`
 let departmentId = ''
 let newYears: number[] = []
 
-type Item = { key: string; id: string | null; kind: string; title: string; detail: string; year: number; source: string; status: string; proofUrl: string | null; reviewNote: string | null }
-const award = { title: 'Giải Ba khối chuyên Tin', organizer: 'Hội thi toàn quốc', year: 2024, proofUrl: 'https://example.com/minh-chung' }
+type Item = { key: string; id: string | null; kind: string; title: string; detail: string; year: number; month: number | null; source: string; status: string; proofUrl: string | null; reviewNote: string | null }
+const award = { title: 'Giải Ba khối chuyên Tin', organizer: 'Hội thi toàn quốc', year: 2024, month: 8, proofUrl: 'https://example.com/minh-chung' }
 const add = async (key = 'me', data: object = {}) => (await call(key, 'POST', '/portal/me/achievements', { ...award, ...data })).json<{ id: string; updatedAt: string; status: string }>()
 const showcase = async () => (await call('me', 'GET', '/portal/me/showcase')).json<{ items: Item[]; pins: string[]; hidden: string[]; publicProfile: boolean; shareCode: string | null }>()
 const profile = async () => (await call(null, 'POST', '/public/members/by-code', { code })).json()
@@ -61,14 +61,15 @@ afterAll(async () => {
 })
 
 describe('thêm, sửa, xóa', () => {
-  it('chưa đăng nhập thì 401; thêm xong là đang chờ; link và năm sai thì 422', async () => {
+  it('chưa đăng nhập thì 401; thêm xong là đang chờ; link, tháng và năm sai thì 422', async () => {
     expect((await call(null, 'POST', '/portal/me/achievements', award)).statusCode).toBe(401)
     expect((await call('me', 'POST', '/portal/me/achievements', award)).statusCode).toBe(201)
     for (const proofUrl of ['javascript:alert(1)', 'data:text/html,x', 'ftp://example.com/a', 'https://a:b@example.com']) {
       expect((await call('me', 'POST', '/portal/me/achievements', { ...award, proofUrl })).statusCode, proofUrl).toBe(422)
     }
     for (const year of [1999, yearOf(new Date()) + 1]) expect((await call('me', 'POST', '/portal/me/achievements', { ...award, year })).statusCode).toBe(422)
-    expect((await showcase()).items).toMatchObject([{ kind: 'AWARD', source: 'SELF', status: 'PENDING', title: award.title, detail: award.organizer, year: 2024, proofUrl: award.proofUrl }])
+    for (const month of [0, 13]) expect((await call('me', 'POST', '/portal/me/achievements', { ...award, month })).statusCode).toBe(422)
+    expect((await showcase()).items).toMatchObject([{ kind: 'AWARD', source: 'SELF', status: 'PENDING', title: award.title, detail: award.organizer, year: 2024, month: 8, proofUrl: award.proofUrl }])
   })
 
   it('người khác sửa, xóa thì 404; xóa chỉ là cất đi', async () => {
@@ -217,8 +218,8 @@ describe('trang công khai', () => {
     expect(page.journey).toEqual({
       pins: [key.won, key.own],
       awards: [
-        { key: key.won, title: 'Giải Nhất', organizer: 'Cuộc thi đã báo', year: NOW_YEAR, fromClub: true },
-        { key: key.own, title: award.title, organizer: award.organizer, year: 2024, fromClub: false },
+        { key: key.won, title: 'Giải Nhất', organizer: 'Cuộc thi đã báo', year: NOW_YEAR, month: expect.any(Number), fromClub: true },
+        { key: key.own, title: award.title, organizer: award.organizer, year: 2024, month: 8, fromClub: false },
       ].sort((a, b) => b.year - a.year),
       projects: [{ key: key.active, slug: active.slug, title: 'Đang làm', summary: '', stage: 'BUILDING', stageNote: null, thumbnailUrl: null, part: 'Giao diện' }],
       years: [

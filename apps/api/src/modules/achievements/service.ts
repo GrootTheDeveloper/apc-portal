@@ -13,7 +13,7 @@ import { type FilesContext, sendStoredFile } from '../files/service.js'
 import { notify } from '../notices/notify.js'
 import { personalLink } from '../portal/service.js'
 import { lockUser } from '../privacy/consents.service.js'
-import { loadWorks, type Works, yearOf } from './works.js'
+import { loadWorks, monthOf, type Works, yearOf } from './works.js'
 
 const MAX_ACHIEVEMENTS = 30
 const MAX_PINS = 3
@@ -22,6 +22,7 @@ const NOT_FOUND = 'Tụi mình không tìm thấy thành tích này. Bạn tải
 
 const BAD_PHOTO = 'Tụi mình không dùng được ảnh này, bạn tải ảnh khác lên giúp nhé.'
 
+const FUTURE = 'Tháng này chưa tới, bạn xem lại nhé.'
 const inputSchema = z.strictObject({
   title: z.string().trim().min(1, 'Bạn điền tên giải giúp tụi mình nhé.').max(150, 'Tên giải tối đa 150 ký tự, bạn viết gọn lại nhé.'),
   organizer: z.string().trim().min(1, 'Bạn điền nơi tổ chức giúp tụi mình nhé.').max(150, 'Nơi tổ chức tối đa 150 ký tự, bạn viết gọn lại nhé.'),
@@ -30,10 +31,11 @@ const inputSchema = z.strictObject({
     .int()
     .min(2000, 'Năm nhận từ 2000 tới năm nay, bạn xem lại nhé.')
     .refine((year) => year <= yearOf(new Date()), 'Năm nhận từ 2000 tới năm nay, bạn xem lại nhé.'),
+  month: z.number('Bạn chọn lại tháng giúp tụi mình nhé.').int().min(1).max(12).nullish().transform((value) => value ?? null),
   proofUrl: personalLink.transform((value) => value ?? null),
   // Không gửi thì giữ các ảnh đang có, gửi mảng rỗng thì bỏ hết.
   proofFileIds: z.array(z.string().cuid(BAD_PHOTO)).max(MAX_PROOFS, `Mỗi giải tối đa ${MAX_PROOFS} ảnh thôi bạn nhé.`).transform((list) => [...new Set(list)]).optional(),
-})
+}).refine(({ year, month }) => !month || year < yearOf(new Date()) || month <= monthOf(new Date()), { path: ['month'], message: FUTURE })
 const keys = (max: number, message: string) => z.array(z.string().min(1).max(100)).max(max, message).transform((list) => [...new Set(list)])
 const showcaseSchema = z.strictObject({ pins: keys(MAX_PINS, `Bạn ghim tối đa ${MAX_PINS} mục nhé.`), hidden: keys(500, 'Danh sách này dài quá. Bạn tải lại trang rồi thử lại nhé.') })
 const updatedAt = z.iso.datetime({ error: 'Tụi mình chưa rõ bạn đang xem bản nào. Bạn tải lại trang rồi thử lại nhé.' })
@@ -43,10 +45,10 @@ const listQuery = pageQuery.extend({ status: z.enum(['PENDING', 'APPROVED', 'RET
 
 /** Mọi mục của một bạn, kể cả giải đang chờ. */
 const toItems = ({ awards, projects, organized }: Works) => {
-  const club = { id: null, source: 'CLUB' as const, status: 'APPROVED' as const, proofUrl: null, proofs: [], reviewNote: null }
+  const club = { id: null, month: null, source: 'CLUB' as const, status: 'APPROVED' as const, proofUrl: null, proofs: [], reviewNote: null }
   return [
-    ...awards.map(({ key, id, title, organizer, year, fromClub, status, proofUrl, proofs, reviewNote }) => ({
-      key, kind: 'AWARD' as const, id, title, detail: organizer, year, source: fromClub ? ('CLUB' as const) : ('SELF' as const), status, proofUrl, proofs: toProofs(proofs), reviewNote,
+    ...awards.map(({ key, id, title, organizer, year, month, fromClub, status, proofUrl, proofs, reviewNote }) => ({
+      key, kind: 'AWARD' as const, id, title, detail: organizer, year, month, source: fromClub ? ('CLUB' as const) : ('SELF' as const), status, proofUrl, proofs: toProofs(proofs), reviewNote,
     })),
     ...projects.map(({ key, title, part, summary, at }) => ({ ...club, key, kind: 'PROJECT' as const, title, detail: part || summary, year: yearOf(at) })),
     ...organized.map(({ key, title, label, startAt }) => ({ ...club, key, kind: 'EVENT' as const, title, detail: label, year: yearOf(startAt) })),
@@ -94,7 +96,7 @@ const toProofs = (proofs: { id: string; storedFileId: string }[]) => proofs.map(
 const toOwn = <T extends { proofs: { id: string; storedFileId: string }[] }>(row: T) => ({ ...row, proofs: toProofs(row.proofs) })
 const proofRows = (fileIds: string[]) => fileIds.map((storedFileId, order) => ({ storedFileId, order }))
 
-const ownSelect = { id: true, title: true, organizer: true, year: true, proofUrl: true, proofs: proofSelect, status: true, reviewNote: true, createdAt: true, updatedAt: true } satisfies Prisma.AchievementSelect
+const ownSelect = { id: true, title: true, organizer: true, year: true, month: true, proofUrl: true, proofs: proofSelect, status: true, reviewNote: true, createdAt: true, updatedAt: true } satisfies Prisma.AchievementSelect
 
 /** Ảnh minh chứng phải do chính mình tải, đúng mục đích và đã quét xong. */
 async function parseInput(userId: string, rawInput: unknown) {
