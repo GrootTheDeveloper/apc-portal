@@ -57,4 +57,15 @@ test.describe('Danh bạ thành viên (/portal/members)', () => {
     await expect(page).toHaveURL(/\/portal\/members$/)
     await expect(page.getByRole('searchbox')).toHaveValue('')
   })
+
+  test('điện thoại: chạm vào ảnh hay khoảng trống của dòng cũng mở hồ sơ', async ({ page }) => {
+    await loginAsUser(page, 'member.a')
+    await page.waitForURL(/\/portal/)
+    await page.setViewportSize({ width: 390, height: 844 })
+    await page.goto('/portal/members?q=user+manager.a')
+    const row = page.getByRole('list', { name: 'Danh sách thành viên' }).getByRole('listitem')
+    await expect(row).toHaveCount(1)
+    await row.click({ position: { x: 20, y: 20 } })
+    await expect(page.getByRole('heading', { level: 1, name: 'User manager.a' })).toBeVisible()
+  })
 })

@@ -48,13 +48,13 @@ export function AdminSystemPage() {
       <Seo title="Hệ thống" description="Tình trạng máy chủ, sao lưu và các dịch vụ của APC Portal." path="/admin/system" robots="noindex, nofollow" />
       <h1 className="sr-only">Hệ thống</h1>
 
-      <AsyncState loading={status.loading} skeleton="cards" error={status.error} empty={!data} emptyText="Tụi mình chưa đo được tình trạng máy chủ" onRetry={status.reload}>
+      <AsyncState loading={status.loading} error={status.error} empty={!data} emptyText="Tụi mình chưa đo được tình trạng máy chủ" onRetry={status.reload}>
         {data && (
           <>
             <section className={`flex flex-wrap items-center gap-4 rounded-[14px] px-5 py-4 text-white sm:gap-6 ${serious ? 'bg-apc-red-deep' : 'bg-apc-blue'}`}>
               <img src={`/assets/mascot/${serious ? 'lua_sua' : problems > 0 ? 'lua_viec' : 'nang_ngu'}.webp`} alt="" className="h-24 w-24 shrink-0 object-contain max-sm:h-16 max-sm:w-16" />
               <div className="min-w-[190px] flex-1" role="status">
-                <p className="font-code text-[13px] font-bold text-apc-gold-pale">// đo lúc {formatTime(data.measuredAt)}, {dayLabel(data.measuredAt)}</p>
+                <p className="text-[14.5px] font-bold text-apc-gold-pale">Đo lúc {formatTime(data.measuredAt)}, {dayLabel(data.measuredAt)}</p>
                 <h2 className="font-display text-[34px] font-extrabold leading-tight max-sm:text-[26px]">
                   {problems === 0 ? 'Hệ thống đang ổn định' : `Có ${problems} việc cần xem`}
                 </h2>

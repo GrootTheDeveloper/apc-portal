@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
 
 import { useApi } from '../../../../hooks/useApi'
+import { showToast } from '../../../../hooks/useToast'
 import { useUnsaved } from '../../../../hooks/useUnsaved'
 import { api, ApiError } from '../../../../lib/api'
 import { shortName } from '../../recruitment/board'
@@ -63,6 +64,14 @@ export function useAttendance(eventId: string, userId: string) {
 
   const queueRef = useRef(queue)
   const sending = useRef(false)
+  /** đã rời trang: lượt đang gửi mà hỏng thì không còn ai gửi lại, phải báo */
+  const left = useRef(false)
+  useEffect(() => {
+    left.current = false
+    return () => {
+      left.current = true
+    }
+  }, [])
   const rows = useMemo(() => (data ? serverRows(data, saved) : []), [data, saved])
   const latest = useRef({ rows, reload })
   useEffect(() => {
@@ -110,6 +119,9 @@ export function useAttendance(eventId: string, userId: string) {
       }
     } catch (caught) {
       const failure = caught instanceof ApiError ? caught : new ApiError(500, 'unknown', '')
+      if (left.current) {
+        showToast(isTemporary(failure) ? `Còn ${Object.keys(queueRef.current).length} lượt điểm danh chưa gửi được. Bạn mở lại buổi này để tụi mình gửi tiếp nhé.` : `Lượt điểm danh vừa rồi chưa ghi được. ${failure.message}`)
+      }
       if (isTemporary(failure)) setStuck(failure.code === 'network' ? 'network' : 'server')
       else {
         setLost({ message: failure.message, names: namesOf(Object.keys(queueRef.current)) })

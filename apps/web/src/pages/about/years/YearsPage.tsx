@@ -108,7 +108,7 @@ function OpenYear({ item, index, focus }: { item: PublicYear; index: number; foc
                 <b className="mb-1 block font-display text-[19px] font-bold leading-[1.2] lg:text-[26px]">{lead}</b>
                 {rest}{' '}
                 {item.running && (
-                  <Link to="/projects" className="font-extrabold text-apc-blue underline underline-offset-2 hover:text-apc-blue-deep">
+                  <Link to="/projects" className="tap font-extrabold text-apc-blue-deep underline underline-offset-2 hover:text-ink">
                     Xem dự án
                   </Link>
                 )}

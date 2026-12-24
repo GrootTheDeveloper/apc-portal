@@ -38,83 +38,90 @@ export function EventView({ event, action, back, others, fanpage }: EventViewPro
   const chip = seatChip(event)
   const over = state === 'past' || state === 'cancelled'
   const who = state === 'members_only' ? 'Dành cho thành viên APC, miễn phí' : 'Ai cũng tham gia được, miễn phí'
+  const cover = (className: string) => (
+    <EventCover event={event} sizes="(min-width: 1024px) 820px, 100vw" className={`[&.bg-apc-blue]:bg-ink ${state === 'cancelled' ? 'grayscale' : ''} ${className}`} />
+  )
   return (
     <>
-      <section className="relative bg-apc-blue px-4 pb-[112px] text-paper md:px-8 lg:pb-[170px]">
-        <div aria-hidden className="absolute inset-0 overflow-hidden">
-          <img alt="" src="/assets/mascot/manh_xanh.webp" width={560} height={507} className="absolute -right-[46px] -top-4 w-[230px] max-w-none lg:-right-[60px] lg:-top-[34px] lg:w-[480px]" />
-        </div>
-        <div className="relative mx-auto w-full max-w-container-max pt-2 lg:pt-[18px]">
-          {!over && <img alt="" src="/assets/mascot/nang_ve.webp" width={406} height={420} className="pointer-events-none absolute -right-2 top-0 h-[100px] w-auto lg:hidden" />}
-          <div className="lg:max-w-[min(760px,calc(100%-430px))]">
-            {back && (
-              <Link to={back.to} className="inline-flex min-h-11 items-center gap-1.5 font-extrabold text-paper hover:text-paper hover:underline">
-                <Icon name="arrow_back" className="text-[20px]" />
-                {back.label}
-              </Link>
-            )}
-            <p className="mb-2 mt-1.5 flex flex-wrap gap-[7px] pr-[90px] lg:mb-2.5 lg:mt-3.5 lg:pr-0">
-              <span className={`${CHIP} bg-paper text-[#0B4A94]`}>{typeLabel(event.eventType)}</span>
-              {chip && <span className={`${CHIP} ${chip.className}`}>{chip.label}</span>}
-            </p>
-            <h1 className="text-balance font-display text-[34px] font-extrabold leading-[1.04] tracking-[-0.02em] [overflow-wrap:anywhere] max-lg:pr-[70px] lg:text-[56px]">{event.title}</h1>
-            {!over && (
-              <p className="mt-1.5 lg:mt-2">
-                <Mark className="font-display text-[20px] font-extrabold leading-[1.15] lg:text-[32px] lg:leading-[1.05]">{who}.</Mark>
-              </p>
-            )}
-            {event.summary && <p className="mt-3.5 text-[19px] font-bold leading-normal text-[#E4EFFC] max-lg:hidden">{event.summary}</p>}
+      {/* Điện thoại: ảnh bìa đứng yên dưới thanh đầu trang, phần còn lại là tấm thẻ trượt đè lên. */}
+      <div className="sticky top-0 z-0 h-[clamp(232px,66vw,320px)] sm:hidden">{cover(`h-full [div&]:pb-6 ${back ? '[div&]:pt-[72px]' : ''}`)}</div>
+      <div className="max-sm:relative max-sm:z-10 max-sm:-mt-6 max-sm:rounded-t-[24px] max-sm:bg-paper sm:contents">
+        <section className="relative bg-apc-blue px-4 pb-[112px] max-sm:rounded-[inherit] text-paper md:px-8 lg:pb-[170px]">
+          <div aria-hidden className="absolute inset-0 overflow-hidden rounded-[inherit]">
+            <img alt="" src="/assets/mascot/manh_xanh.webp" width={560} height={507} className="absolute -right-[46px] -top-4 w-[230px] max-w-none lg:-right-[60px] lg:-top-[34px] lg:w-[480px]" />
           </div>
-        </div>
-      </section>
-
-      <div className="relative z-[1] -mt-[84px] px-4 md:px-8 lg:-mt-[126px]">
-        <div className="mx-auto w-full max-w-container-max">
-          {/* Màn hẹp xếp một cột: thẻ giờ, ảnh và nội dung, rồi mới tới địa điểm. */}
-          <div className="grid grid-cols-[minmax(0,1fr)] items-start gap-x-10 lg:grid-cols-[minmax(0,1fr)_384px]">
-            <aside aria-label="Giờ, chỗ và địa điểm" className="max-lg:contents lg:sticky lg:top-24 lg:order-2 lg:-mt-[70px] lg:grid lg:gap-3.5">
-              <div className="relative max-lg:order-1">
-                {!over && <img alt="" src="/assets/mascot/nang_ve.webp" width={406} height={420} className="pointer-events-none absolute -top-[161px] right-[34px] h-[168px] w-auto max-lg:hidden" />}
-                {action}
-              </div>
-              <div className="grid gap-3.5 max-lg:order-3 max-lg:mt-3.5">
-                <Place event={event} />
-                {fanpage && <AskFanpage href={fanpage} />}
-                {event.partner && <Partner partner={event.partner} />}
-                {!over && (
-                  <p className="flex gap-2.5 px-1.5 text-[15px] text-muted">
-                    <Icon name="photo_camera" />
-                    Trong buổi tụi mình có chụp ảnh, nếu bạn không muốn lên hình thì cứ báo tụi mình nhé.
-                  </p>
-                )}
-              </div>
-            </aside>
-            <div className="min-w-0 max-lg:order-2 max-lg:mt-3.5 lg:order-1">
-              <EventCover event={event} sizes="(min-width: 1024px) 820px, 100vw" className={`h-[200px] rounded-[20px] sm:h-[320px] lg:h-[430px] [&.bg-apc-blue]:bg-ink ${state === 'cancelled' ? 'grayscale' : ''}`} />
-              <Program event={event} who={over ? null : who} />
-              <Host event={event} />
+          <div className="relative mx-auto w-full max-w-container-max pt-2 lg:pt-[18px]">
+            {!over && <img alt="" src="/assets/mascot/nang_ve.webp" width={406} height={420} className="pointer-events-none absolute -right-2 top-0 h-[100px] w-auto max-sm:hidden lg:hidden" />}
+            <div className="lg:max-w-[min(760px,calc(100%-430px))]">
+              {back && (
+                <Link data-back to={back.to} className="inline-flex min-h-11 items-center gap-1.5 font-extrabold text-paper hover:text-paper hover:underline">
+                  <Icon name="arrow_back" className="text-[20px]" />
+                  {back.label}
+                </Link>
+              )}
+              <p className="mb-2 mt-1.5 flex flex-wrap gap-[7px] sm:pr-[90px] lg:mb-2.5 lg:mt-3.5 lg:pr-0">
+                <span className={`${CHIP} bg-paper text-[#0B4A94]`}>{typeLabel(event.eventType)}</span>
+                {chip && <span className={`${CHIP} ${chip.className}`}>{chip.label}</span>}
+              </p>
+              <h1 className="text-balance font-display text-[34px] font-extrabold leading-[1.04] tracking-[-0.02em] [overflow-wrap:anywhere] sm:max-lg:pr-[70px] lg:text-[56px]">{event.title}</h1>
+              {!over && (
+                <p className="mt-1.5 lg:mt-2">
+                  <Mark className="font-display text-[min(20px,5.4vw)] font-extrabold leading-[1.15] lg:text-[32px] lg:leading-[1.05]">{who}.</Mark>
+                </p>
+              )}
+              {event.summary && <p className="mt-3.5 text-[19px] font-bold leading-normal text-[#E4EFFC] max-lg:hidden">{event.summary}</p>}
             </div>
           </div>
+        </section>
 
-          {others && others.items.length > 0 && (
-            <section className="mt-9 lg:mt-[60px]">
-              <div className="mb-4 flex flex-wrap items-end justify-between gap-x-5 lg:mb-6">
-                <h2 className={heading}>
-                  Các buổi khác <span className="text-apc-red">sắp tới</span>
-                </h2>
-                <Link to="/events" className="inline-flex min-h-11 items-end text-[17px] font-extrabold text-apc-red underline underline-offset-2 max-lg:hidden">
-                  Xem cả lịch →
-                </Link>
+        <div className="relative z-[1] -mt-[84px] px-4 md:px-8 lg:-mt-[126px]">
+          <div className="mx-auto w-full max-w-container-max">
+            {/* Màn hẹp xếp một cột: thẻ giờ, ảnh và nội dung, rồi mới tới địa điểm. */}
+            <div className="grid grid-cols-[minmax(0,1fr)] items-start gap-x-10 lg:grid-cols-[minmax(0,1fr)_384px]">
+              <aside aria-label="Giờ, chỗ và địa điểm" className="max-lg:contents lg:sticky lg:top-24 lg:order-2 lg:-mt-[70px] lg:grid lg:gap-3.5">
+                <div className="relative max-lg:order-1">
+                  {!over && <img alt="" src="/assets/mascot/nang_ve.webp" width={406} height={420} className="pointer-events-none absolute -top-[161px] right-[34px] h-[168px] w-auto max-lg:hidden" />}
+                  {action}
+                </div>
+                <div className="grid gap-3.5 max-lg:order-3 max-lg:mt-3.5">
+                  <Place event={event} />
+                  {fanpage && <AskFanpage href={fanpage} />}
+                  {event.partner && <Partner partner={event.partner} />}
+                  {!over && (
+                    <p className="flex gap-2.5 px-1.5 text-[15px] text-muted">
+                      <Icon name="photo_camera" />
+                      Trong buổi tụi mình có chụp ảnh, nếu bạn không muốn lên hình thì cứ báo tụi mình nhé.
+                    </p>
+                  )}
+                </div>
+              </aside>
+              <div className="min-w-0 max-lg:order-2 max-lg:mt-3.5 lg:order-1">
+                {cover('rounded-[20px] max-sm:hidden sm:h-[320px] lg:h-[430px]')}
+                <Program event={event} who={over ? null : who} />
+                <Host event={event} />
               </div>
-              <ul className="grid gap-x-[22px] gap-y-[18px] sm:grid-cols-2 lg:grid-cols-3">
-                {others.items.map((item) => (
-                  <li key={item.slug} className="min-w-0">
-                    <EventCard event={item} coverClass="sm:h-[200px]" linkState={{ from: others.from }} />
-                  </li>
-                ))}
-              </ul>
-            </section>
-          )}
+            </div>
+
+            {others && others.items.length > 0 && (
+              <section className="mt-9 lg:mt-[60px]">
+                <div className="mb-4 flex flex-wrap items-end justify-between gap-x-5 lg:mb-6">
+                  <h2 className={heading}>
+                    Các buổi khác <span className="text-apc-red">sắp tới</span>
+                  </h2>
+                  <Link to="/events" className="inline-flex min-h-11 items-end text-[17px] font-extrabold text-apc-red underline underline-offset-2 max-lg:hidden">
+                    Xem cả lịch →
+                  </Link>
+                </div>
+                <ul className="grid gap-x-[22px] gap-y-[18px] sm:grid-cols-2 lg:grid-cols-3">
+                  {others.items.map((item) => (
+                    <li key={item.slug} className="min-w-0">
+                      <EventCard event={item} coverClass="sm:h-[200px]" linkState={{ from: others.from }} />
+                    </li>
+                  ))}
+                </ul>
+              </section>
+            )}
+          </div>
         </div>
       </div>
     </>

@@ -12,7 +12,7 @@ import { departmentLabel, shortName } from '../pages/portal/feed/text'
 type NoticeData = {
   COMMENT_REPLY: { postId: string; body: string }
   DEPARTMENT_POST: { postId: string; body: string; departmentName: string | null }
-  EVENT_TIME_CHANGED: { eventId: string; title: string; startAt: string; previousStartAt: string | null; postponed: boolean }
+  EVENT_TIME_CHANGED: { eventId: string; title: string; startAt: string; previousStartAt: string | null; postponed: boolean; /** false: hoãn rồi mở lại đúng giờ cũ */ moved: boolean }
   EVENT_CANCELLED: { eventId: string; title: string; reason: string | null }
   FEATURE_INVITE: Record<string, never>
   CERTIFICATE_READY: { certificateId: string; title: string | null; startAt: string | null; /** chỉ có khi là giấy khen */ praise: { year: number; term: number } | null }
@@ -35,9 +35,10 @@ type NoticeView = { icon: string; tone: 'gold' | 'blue' | 'red' | 'ink'; title: 
 const REQUEST_NAMES = { EXPORT: 'Yêu cầu xuất dữ liệu', CORRECTION: 'Yêu cầu sửa thông tin', DELETION: 'Yêu cầu xóa dữ liệu', PHOTO_REMOVAL: 'Yêu cầu gỡ ảnh' }
 
 /** "19:00 thứ Sáu, trễ 30 phút so với giờ cũ" */
-function newTimeText({ startAt, previousStartAt }: NoticeData['EVENT_TIME_CHANGED'], now: Date): string {
+function newTimeText({ startAt, previousStartAt, moved }: NoticeData['EVENT_TIME_CHANGED'], now: Date): string {
   const days = daysUntil(startAt, now)
   const day = days >= 0 && days < 7 ? weekday(startAt) : weekdayDate(startAt)
+  if (!moved) return `Giờ vẫn là ${formatTime(startAt)} ${day}.`
   const text = `Giờ mới là ${formatTime(startAt)} ${day}`
   if (!previousStartAt) return `${text}.`
   const minutes = Math.round((new Date(startAt).getTime() - new Date(previousStartAt).getTime()) / 60_000)
@@ -71,7 +72,7 @@ export function noticeView(notice: Notice, now = new Date()): NoticeView {
     case 'EVENT_TIME_CHANGED':
       if (notice.data.postponed)
         return { icon: 'schedule', tone: 'gold', title: `${notice.data.title} đang tạm hoãn`, text: 'Khi có giờ mới, tụi mình sẽ báo bạn ngay nhé.', action: 'Mở buổi', to: `/portal/events/${notice.data.eventId}` }
-      return { icon: 'schedule', tone: 'gold', title: `${notice.data.title} đổi giờ`, text: newTimeText(notice.data, now), action: 'Mở buổi', to: `/portal/events/${notice.data.eventId}` }
+      return { icon: 'schedule', tone: 'gold', title: `${notice.data.title} ${notice.data.moved ? 'đổi giờ' : 'vẫn diễn ra'}`, text: newTimeText(notice.data, now), action: 'Mở buổi', to: `/portal/events/${notice.data.eventId}` }
     case 'EVENT_CANCELLED':
       return { icon: 'event_busy', tone: 'red', title: `${notice.data.title} đã hủy`, text: notice.data.reason ?? '', action: 'Mở buổi', to: `/portal/events/${notice.data.eventId}` }
     case 'FEATURE_INVITE':

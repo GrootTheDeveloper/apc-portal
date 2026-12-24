@@ -44,7 +44,7 @@ function Loader({ page }: { page: SitePageKey }) {
         <Icon name="arrow_back" className="text-[20px]" />
         Thoát
       </Link>
-      <AsyncState loading={detail.loading} skeleton="record" error={detail.error} empty={false} onRetry={detail.reload}>
+      <AsyncState loading={detail.loading} error={detail.error} empty={false} onRetry={detail.reload}>
         {null}
       </AsyncState>
     </main>

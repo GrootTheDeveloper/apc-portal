@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 
-import { affectsRegisteredUsers, capacityValue, changeTimes, emptyEventForm, needsNoSeat, optionGroupOf, paperDeadline, showsEndDate, toEventForm, toEventPayload, validateEventForm } from './eventForm'
+import { affectsRegisteredUsers, capacityValue, changesSchedule, changeTimes, emptyEventForm, needsNoSeat, optionGroupOf, paperDeadline, showsEndDate, toEventForm, toEventPayload, validateEventForm } from './eventForm'
 import type { AdminEvent } from './types'
 
 const valid = emptyEventForm({ title: 'Workshop Git', description: 'Làm quen Git.', date: '2026-12-25', from: '19:00', to: '21:00', location: 'Phòng 502', capacity: '40' })
@@ -160,6 +160,7 @@ describe('validateEventForm', () => {
     expect(validateEventForm({ ...valid, registrationOpensAt: '2026-12-20T08:00', registrationClosesAt: '2026-12-20T08:00' }).registrationClosesAt).toBeTruthy()
     expect(validateEventForm({ ...valid, arriveAt: '19:30' }).arriveAt).toBeTruthy()
     expect(validateEventForm({ ...valid, format: 'online', onlineUrl: 'meet.test' }).onlineUrl).toBeTruthy()
+    expect(validateEventForm({ ...valid, format: 'both', onlineUrl: ' ' }).onlineUrl).toBeTruthy()
     expect(validateEventForm({ ...valid, onlineUrl: 'meet.test' })).toEqual({})
   })
 
@@ -202,11 +203,14 @@ describe('validateEventForm', () => {
   })
 })
 
-it('chỉ hỏi lại khi giờ, số chỗ hoặc đối tượng đổi thật', () => {
+it('chỉ hỏi lại khi lịch, số chỗ hoặc đối tượng đổi thật; đổi lịch thì nói rõ là sẽ gửi email', () => {
   expect(affectsRegisteredUsers({ ...saved, title: 'Tên khác' })).toBe(false)
   expect(affectsRegisteredUsers({ ...saved, from: '18:00' })).toBe(true)
   expect(affectsRegisteredUsers({ ...saved, capacity: '' })).toBe(true)
   expect(affectsRegisteredUsers({ ...saved, audience: 'CLUB' })).toBe(true)
+  expect(affectsRegisteredUsers({ ...saved, location: 'Phòng 503' })).toBe(true)
+  expect(changesSchedule({ ...saved, location: 'Phòng 503' })).toBe(true)
+  expect(changesSchedule({ ...saved, capacity: '' })).toBe(false)
   expect(capacityValue(' ')).toBeNull()
 })
 

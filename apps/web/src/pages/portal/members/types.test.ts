@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 
-import { cohortLabel, joinedText, memberLine, memberTitle, peopleText, phoneText, safeAvatarSrc } from './types'
+import { cohortLabel, joinedText, memberLine, memberTitle, phoneText, safeAvatarSrc } from './types'
 
 const media = { id: 'dept-a', name: 'Ban Truyền thông', code: 'truyen-thong' }
 
@@ -37,11 +37,7 @@ describe('danh bạ thành viên', () => {
     expect(joinedText('2026-12-17T03:00:00Z', now)).toBe('Mới tham gia 5 ngày trước')
   })
 
-  it('nối tên bạn cùng ban và tách số điện thoại cho dễ đọc', () => {
-    expect(peopleText(['Nguyễn Minh Anh'], 1)).toBe('Minh Anh')
-    expect(peopleText(['Nguyễn Minh Anh', 'Đào Khánh Vân'], 2)).toBe('Minh Anh và Khánh Vân')
-    expect(peopleText(['Nguyễn Minh Anh', 'Đào Khánh Vân', 'Hồ Gia Long'], 3)).toBe('Minh Anh, Khánh Vân và Gia Long')
-    expect(peopleText(['Nguyễn Minh Anh', 'Đào Khánh Vân', 'Hồ Gia Long'], 5)).toBe('Minh Anh, Khánh Vân và 3 bạn nữa')
+  it('tách số điện thoại cho dễ đọc', () => {
     expect(phoneText('0900000142')).toBe('0900 000 142')
   })
 })

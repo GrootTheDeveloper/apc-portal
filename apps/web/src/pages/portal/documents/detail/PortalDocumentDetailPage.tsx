@@ -19,7 +19,7 @@ export function PortalDocumentDetailPage() {
 
   return (
     <main>
-      <AsyncState loading={loading} skeleton="record" error={error} empty={!data} emptyText="Tụi mình không tìm thấy tài liệu này. Bạn xem lại ở mục Tài liệu nhé." onRetry={reload}>
+      <AsyncState loading={loading} error={error} empty={!data} emptyText="Tụi mình không tìm thấy tài liệu này. Bạn xem lại ở mục Tài liệu nhé." onRetry={reload}>
         {data && (
           <>
             <Seo title={data.title} description="Tài liệu nội bộ APC dành cho thành viên." path={`/portal/documents/${id}`} robots="noindex, nofollow" />
@@ -37,7 +37,7 @@ export function PortalDocumentDetailPage() {
               </div>
             </div>
             {data.description && <p className="mt-3 whitespace-pre-line [overflow-wrap:anywhere]">{data.description}</p>}
-            <div className="mt-4">
+            <div className="mt-4 max-sm:[&>.btn]:w-full">
               {version?.scanStatus === 'CLEAN' && (
                 <a className={buttonClass()} href={downloadUrl(data.id, version.id)}>
                   <Icon name="download" className="text-[20px]" />

@@ -31,10 +31,11 @@ export function PortalEventsListPage() {
   const past = params.get('tab') === 'past'
   return (
     <main>
-      <h1 className="sr-only">Sự kiện</h1>
       {past ? (
         <>
-          <Tabs />
+          <div className="mb-2.5 lg:mb-3.5">
+            <Head />
+          </div>
           <PastEvents />
         </>
       ) : (
@@ -44,8 +45,9 @@ export function PortalEventsListPage() {
   )
 }
 
-const Tabs = () => (
-  <div className="mb-2.5 max-sm:[&>.sub-tabs]:w-full">
+const Head = () => (
+  <div className="max-sm:w-full max-sm:[&>.sub-tabs]:w-full lg:flex lg:items-end lg:gap-6">
+    <h1 className="portal-title max-lg:sr-only lg:!mb-0">Sự kiện</h1>
     <SubTabs label="Sự kiện" tabs={TABS} />
   </div>
 )
@@ -71,9 +73,7 @@ function Calendar() {
     <div className="grid gap-3 lg:grid-cols-[minmax(0,1fr)_350px] lg:items-start lg:gap-[26px] xl:grid-cols-[minmax(0,1fr)_370px]">
       <section className="min-w-0">
         <div className="mb-2.5 flex flex-wrap items-center justify-between gap-x-3 gap-y-1 lg:mb-3.5">
-          <div className="max-sm:w-full max-sm:[&>.sub-tabs]:w-full">
-            <SubTabs label="Sự kiện" tabs={TABS} />
-          </div>
+          <Head />
           <div className="flex items-center gap-1.5 max-sm:w-full">
             <h2 aria-live="polite" className="mr-auto font-display text-[25px] font-extrabold leading-tight sm:mr-1 sm:text-[26px]">
               Tháng {monthNumber}, {year}
@@ -89,7 +89,7 @@ function Calendar() {
             </Button>
           </div>
         </div>
-        <AsyncState loading={events.loading} skeleton="cards" error={events.error} refreshing={events.refreshing} empty={false} onRetry={events.reload}>
+        <AsyncState loading={events.loading} error={events.error} refreshing={events.refreshing} empty={false} onRetry={events.reload}>
           <PortalEventCalendar monthKey={month} events={items} selected={selected} now={now} onSelect={select} />
         </AsyncState>
         <div className="max-lg:hidden">
@@ -104,7 +104,7 @@ function Calendar() {
             !events.refreshing && <p className="rounded-2xl bg-soft px-[18px] py-4 text-muted">Tháng này chưa có buổi nào. Bạn xem thử tháng khác nhé.</p>
           )}
           {rest.length > 0 && (
-            <section className="mt-4 lg:hidden">
+            <section className="mt-4 lg:mt-6">
               <h2 className="mb-2 font-display text-[21px] font-bold leading-tight">Các buổi còn lại trong tháng</h2>
               <ul className="grid gap-[11px]">
                 {rest.map((event) => (
@@ -155,7 +155,7 @@ function CalendarFile() {
   }
 
   return (
-    <section className="mt-1 flex items-center gap-3 rounded-[14px] bg-apc-blue-pale px-4 py-3.5 lg:mt-4 lg:gap-4 lg:px-[18px]">
+    <section className="mt-1 flex items-center gap-3 rounded-[14px] max-sm:flex-wrap bg-apc-blue-pale px-4 py-3.5 lg:mt-4 lg:gap-4 lg:px-[18px]">
       <Icon name="calendar_add_on" className="text-[30px] text-apc-blue lg:text-[34px]" />
       <div className="min-w-0 flex-1">
         <h2 className="font-display text-[19px] font-bold leading-tight">Thêm lịch APC vào điện thoại</h2>
@@ -167,7 +167,7 @@ function CalendarFile() {
           </p>
         )}
       </div>
-      <Button type="button" variant="blue" disabled={pending} onClick={download} className="shrink-0">
+      <Button type="button" variant="blue" disabled={pending} onClick={download} className="shrink-0 max-sm:w-full">
         <Icon name="download" className="text-[20px] max-lg:hidden" />
         {pending ? (
           'Đang tải…'

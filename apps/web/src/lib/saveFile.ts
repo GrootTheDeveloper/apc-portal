@@ -6,7 +6,8 @@ export const insideApp = (userAgent: string) =>
 
 /** Có tải tệp hay in được không; không được thì báo luôn cách mở bằng trình duyệt. */
 export function canSave(): boolean {
-  if (!insideApp(navigator.userAgent)) return true
+  // Web đã thêm vào màn hình chính của iPhone cũng không ghi "Safari" nhưng tải được.
+  if ((navigator as { standalone?: boolean }).standalone || !insideApp(navigator.userAgent)) return true
   showToast('Ứng dụng bạn đang dùng chưa cho tải về. Bạn bấm dấu ba chấm ở góc màn hình, chọn Mở bằng trình duyệt rồi thử lại nhé.')
   return false
 }

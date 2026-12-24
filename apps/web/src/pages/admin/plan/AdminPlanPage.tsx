@@ -16,25 +16,13 @@ import { api, ApiError } from '../../../lib/api'
 import { hasRole } from '../../../lib/auth'
 import { yearLabel } from '../../../lib/clubYear'
 import { vnParts } from '../../../lib/format'
+import { currentMonthKey } from '../../../lib/vnTime'
 import { adminPageReady } from '../../../lib/menu'
 import { documentHref, yearOptions } from '../years/types'
-import { groupByMonth, markerIcon, type MonthRow, type OutsideEvent, type Person, type Plan, type PlanEvent, type PlanProgram, shortName } from './plan'
+import { eventLine, groupByMonth, markerIcon, type MonthRow, type OutsideEvent, type Person, type Plan, type PlanProgram, shortName } from './plan'
 import { CopyDialog, EventFromProgramDialog, PlanFileDialog, ProgramDialog, type ProgramDialogMode } from './PlanDialogs'
 
 type Dialog = { type: 'program'; mode: ProgramDialogMode; program?: PlanProgram } | { type: 'event'; program: PlanProgram } | { type: 'copy' } | { type: 'file' }
-
-/** "25/12" */
-function dayMonth(value: string) {
-  const { day, month } = vnParts(value)
-  return `${String(day).padStart(2, '0')}/${String(month).padStart(2, '0')}`
-}
-
-function eventLine(event: PlanEvent, done: boolean) {
-  const day = event.final ? `Chung kết ${dayMonth(event.startAt)}` : dayMonth(event.startAt)
-  if (event.draft) return `${day}, buổi còn nháp`
-  if (done) return event.present === null ? `${day}, chưa chốt điểm danh` : `${day}, ${event.present} người`
-  return event.capacity === null ? `${day}, ${event.registered} bạn đã giữ chỗ` : `${day}, đã giữ chỗ ${event.registered}/${event.capacity}`
-}
 
 const CardLink = ({ to, children }: { to: string; children: ReactNode }) => (
   <Link to={to} className="tap font-bold text-apc-blue hover:underline">
@@ -211,8 +199,12 @@ export function AdminPlanPage() {
     )
   }
 
+  const [showPast, setShowPast] = useState(false)
   const rows = plan ? groupByMonth(plan) : []
   const empty = !!plan && rows.length === 0
+  // Tháng đã qua gấp lại để vào là thấy ngay tháng này; năm cũ thì hiện hết.
+  const past = rows.filter((row) => row.month < currentMonthKey())
+  const folded = !showPast && past.length > 0 && past.length < rows.length
   const inPlan = plan?.programs.filter((program) => program.kind === 'PROGRAM' && program.inPlan && program.status !== 'CANCELLED').length ?? 0
   const fileHref = plan?.document && documentHref(plan.document)
 
@@ -270,7 +262,6 @@ export function AdminPlanPage() {
 
       <AsyncState
         loading={loading}
-        skeleton="cards"
         error={error}
         refreshing={refreshing}
         empty={empty}
@@ -294,8 +285,14 @@ export function AdminPlanPage() {
             </Link>
           )}
         </div>
+        {past.length > 0 && past.length < rows.length && (
+          <Button type="button" variant="text" className="mb-1.5" aria-expanded={!folded} onClick={() => setShowPast(folded)}>
+            <Icon name={folded ? 'expand_more' : 'expand_less'} className="text-[20px]" />
+            {folded ? `Xem ${past.length} tháng đã qua` : 'Gấp các tháng đã qua'}
+          </Button>
+        )}
         <ol aria-label="Kế hoạch theo tháng" className="grid gap-2.5">
-          {rows.map((row) => (
+          {(folded ? rows.slice(past.length) : rows).map((row) => (
             <Month key={row.month} row={row} programCard={programCard} outsideCard={outsideCard} menuFor={menuFor} />
           ))}
         </ol>

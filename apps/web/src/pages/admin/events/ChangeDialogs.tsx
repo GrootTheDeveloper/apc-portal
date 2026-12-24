@@ -16,6 +16,7 @@ import { useToast } from '../../../hooks/useToast'
 import { api, ApiError } from '../../../lib/api'
 import { formatTime, formatWeekday, toVnDatetimeInput } from '../../../lib/format'
 import { copyText } from '../../../lib/zalo'
+import { needsNoSeat } from './eventForm'
 import { cancelText, canDecide, changeText, changeTitle, lowerFirst, postponeText, restoreDaysLeft } from './eventText'
 import { FormAlert, Optional } from './fields'
 import { EMPTY_RESCHEDULE, readReschedule, type RescheduleForm } from './reschedule'
@@ -268,8 +269,10 @@ export function CancelDialog({ event, onClose, onDone, onReload }: DialogProps) 
           <p>
             {event.registeredCount > 0 ? (
               <>
-                <b>{event.registeredCount} người đã giữ chỗ</b> sẽ thấy buổi này đã hủy và nhận email báo hủy, kèm theo lý do bạn ghi.
+                <b>{event.registeredCount} người đã giữ chỗ</b> sẽ thấy buổi này đã hủy, kèm theo lý do bạn ghi. Nếu đã kết nối hộp thư, mọi người cũng nhận email báo hủy.
               </>
+            ) : needsNoSeat(event) ? (
+              'Các bạn được mời sẽ thấy ở chuông là buổi này đã hủy, kèm theo lý do bạn ghi.'
             ) : (
               'Chưa có ai giữ chỗ. Trang sự kiện sẽ ghi buổi này đã hủy, kèm theo lý do bạn ghi.'
             )}
@@ -389,7 +392,7 @@ export function NoticeDialog({ event, onClose, onReload }: { event: AdminEvent; 
     <AdminModal small title={changeTitle(event)} onClose={onClose}>
       <div className="grid gap-4 px-1 pb-4 sm:px-2">
         <AsyncState loading={notices.loading} error={notices.error} empty={false} onRetry={notices.reload}>
-          <CopyMessage text={message} label={`${notices.data?.memberCount ?? 0} thành viên`} />
+          <CopyMessage text={message} label={needsNoSeat(event) ? 'Tin nhắn cho nhóm Zalo' : `${notices.data?.memberCount ?? 0} thành viên`} />
           {guests.length > 0 && (
             <section>
               <div className="flex items-center gap-3">

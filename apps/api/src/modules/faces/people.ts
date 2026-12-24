@@ -12,6 +12,7 @@ import { loadWorks } from '../achievements/works.js'
 import { consentedSubjects, hasActiveConsent } from '../consent/service.js'
 import { type FilesContext, sendStoredFile } from '../files/service.js'
 import { normalizeStringList } from '../portal/directory.js'
+import { currentYear } from '../years/clubYears.js'
 import { buildJourney, EMPTY_JOURNEY } from './journey.js'
 
 // Những gương mặt khách xem được. Đồng ý được hỏi lại ở mỗi lần gọi, không lưu đệm: tắt là mất ngay (BR-20).
@@ -342,8 +343,11 @@ async function journeyOf(person: Consented, offices: { year: number; title: stri
   const departments = new Map(memberships.map(({ year, department }) => [year, departmentTitle(department!.name)]))
   if (!isFormer(person)) {
     const title = lockedTitle(person) ?? person.faceCard?.label ? memberTitle(person) : null
-    if (title) titles.set(schoolYearOf(now), title)
-    if (person.department) departments.set(schoolYearOf(now), departmentTitle(person.department.name))
+    // Từ 01/09 tới lúc sang năm có hai năm chưa khép: năm CLB đang khép và năm học mới.
+    for (let year = Math.max(await currentYear(db, now), user.joinedAt ? schoolYearOf(user.joinedAt) : 0); year <= schoolYearOf(now); year++) {
+      if (title) titles.set(year, title)
+      if (person.department) departments.set(year, departmentTitle(person.department.name))
+    }
   }
   return { joinedAt: user.joinedAt, journey: buildJourney(works, { pins: user.showcasePins, hidden: user.showcaseHidden, joinedAt: user.joinedAt, titles, departments }) }
 }
@@ -361,7 +365,7 @@ export async function getPublicProfile(rawInput: unknown) {
   const departmentId = person.departmentId ?? ''
   const offices = await officesOf(person.id, now)
   const [profile, department, peers, projects, history] = await Promise.all([
-    person.hasProfile ? db.user.findUniqueOrThrow({ where: { id: person.id }, select: { skills: true } }) : null,
+    person.hasProfile ? db.user.findUniqueOrThrow({ where: { id: person.id }, select: { skills: true, links: true } }) : null,
     alumnus ? null : db.department.findFirst({ where: { id: departmentId, status: 'ACTIVE' }, select: { code: true, name: true, description: true } }),
     alumnus ? [] : consentedMembers({ departmentId, id: { not: person.id }, memberStatus: { notIn: [...FORMER] } }),
     person.hasProfile
@@ -386,6 +390,7 @@ export async function getPublicProfile(rawInput: unknown) {
     ...history,
     department: department && { ...department, description: department.description ?? '' },
     skills: normalizeStringList(profile?.skills),
+    links: profile?.links ?? [],
     projects: projects.flatMap(({ part, leftAt, project }) => (leftAt || project.stage === 'DONE' ? [] : [{ ...project, part }])),
     doneItems: projects.flatMap((row) => row.doneItems),
     peers: peers.slice(0, PEERS_SHOWN).map((row) => {

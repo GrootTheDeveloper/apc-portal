@@ -6,6 +6,7 @@ import { FacePhoto } from '../../../components/FacePhoto'
 import { Icon } from '../../../components/Icon'
 import { useApi } from '../../../hooks/useApi'
 import { useSiteText } from '../../../hooks/useSite'
+import { SectionWait } from '../SectionWait'
 
 type Face = {
   fullName: string
@@ -29,7 +30,7 @@ function FaceCard({ face, index, hidden = false }: { face: Face; index: number; 
   return (
     <Link to={`/people/${face.shareCode}`} tabIndex={hidden ? -1 : undefined} className="group flex h-full flex-col overflow-hidden rounded-[20px] text-paper">
       <span className={`block h-[190px] overflow-hidden lg:h-[clamp(190px,32vh,280px)] ${face.isBoard ? 'bg-apc-gold-pale' : 'bg-apc-blue-pale'}`}>
-        <FacePhoto src={face.avatarUrl} sizes="260px" seed={index} />
+        <FacePhoto src={face.avatarUrl} sizes="(min-width: 1024px) 240px, 160px" seed={index} />
       </span>
       <span className="block flex-1 bg-ink px-[15px] pb-[15px] pt-3">
         <b className="block font-display text-[18px] font-bold leading-[1.12] lg:text-[21px]">{face.fullName}</b>
@@ -47,8 +48,10 @@ const SECONDS_EACH = 4
 /** Gương mặt APC: mọi thành viên đã đồng ý hiện tên, chạy vòng liên tục. Chưa có ai (hoặc đang tải, lỗi) thì ẩn hẳn mục. */
 export function FacesSection() {
   const t = useSiteText('home')
-  const items = useApi<{ items: Face[] }>('/public/members/featured').data?.items ?? []
+  const { data, loading } = useApi<{ items: Face[] }>('/public/members/featured')
+  const items = data?.items ?? []
   const [paused, setPaused] = useState(false)
+  if (loading) return <SectionWait />
   if (items.length === 0) return null
   const loop = items.length >= LOOP_FROM
 

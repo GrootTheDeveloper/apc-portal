@@ -21,7 +21,7 @@ import { PublishBar } from '../../../components/PublishBar'
 import { RecordHead } from '../../../components/Record'
 import { SearchField } from '../../../components/SearchField'
 import { SelectBar } from '../../../components/SelectBar'
-import { Skeleton } from '../../../components/Skeleton'
+import { Loading } from '../../../components/Loading'
 import { SubTabs } from '../../../components/SubTabs'
 import { Switch } from '../../../components/Switch'
 import { WaitState } from '../../../components/WaitState'
@@ -251,7 +251,7 @@ export function BlocksPage() {
           <Wrong />
         </Block>
         <Block title="Đang tải">
-          <Skeleton shape="record" />
+          <Loading />
         </Block>
         <Block title="Mất mạng">
           <AsyncState loading={false} error={kept} empty={false} onRetry={() => toast('Đang tải lại')}>

@@ -210,7 +210,7 @@ export function ContactDetailPage() {
   return (
     <main className={editing ? undefined : 'person-box'}>
       {/* Form dựng từ `person`: đang tải bản mới thì chờ, để chữ gõ trong lúc đó không bị mất. */}
-      <AsyncState loading={contact.loading || (editing && contact.refreshing)} error={contact.error} empty={false} skeleton="record" onRetry={contact.reload}>
+      <AsyncState loading={contact.loading || (editing && contact.refreshing)} error={contact.error} empty={false} onRetry={contact.reload}>
         {person &&
           (editing ? (
             <>

@@ -5,6 +5,7 @@ import { notFound } from '../../lib/errors.js'
 import { pageArgs, pageQuery, toPage } from '../../lib/pagination.js'
 import type { AuthUser } from '../auth/rbac.js'
 import type { PraiseContent } from '../certificates/service.js'
+import { reopenedAsBefore } from '../events/scheduleChange.js'
 import { memberVisibleWhere } from '../events/service.js'
 import { authorSelect, LEFT_NAME, toAuthor, VISIBLE_COMMENT, visibleWhere } from '../feed/visibility.js'
 import type { NoticeType } from './notify.js'
@@ -69,6 +70,9 @@ async function loadTargets(user: AuthUser, rows: { type: string; refId: string }
     }),
   ])
 
+  // Hoãn rồi mở lại đúng giờ cũ thì chuông không được nói là đổi giờ.
+  const kept = new Set((await Promise.all(events.map(async ({ id }) => ((await reopenedAsBefore(id)) ? id : [])))).flat())
+
   const targets = new Map<string, Record<string, unknown>>()
   const put = (type: NoticeType, id: string, data: Record<string, unknown>) => targets.set(`${type}:${id}`, data)
   for (const row of comments) put('COMMENT_REPLY', row.id, { postId: row.postId, body: excerpt(row.body) })
@@ -77,7 +81,7 @@ async function loadTargets(user: AuthUser, rows: { type: string; refId: string }
     const event = { eventId: row.id, title: row.title }
     // Đổi giờ rồi hủy thì chỉ còn thông báo hủy.
     if (row.status === 'CANCELLED') put('EVENT_CANCELLED', row.id, { ...event, reason: row.cancelReason })
-    else put('EVENT_TIME_CHANGED', row.id, { ...event, startAt: row.startAt, previousStartAt: row.previousStartAt, postponed: row.postponedAt !== null })
+    else put('EVENT_TIME_CHANGED', row.id, { ...event, startAt: row.startAt, previousStartAt: row.previousStartAt, postponed: row.postponedAt !== null, moved: !kept.has(row.id) })
   }
   if (invite) put('FEATURE_INVITE', user.id, {})
   for (const row of certificates) {

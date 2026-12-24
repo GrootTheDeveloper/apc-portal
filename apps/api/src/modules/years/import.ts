@@ -63,8 +63,17 @@ function readTable(text: string): Row[] {
   return rowsSchema.parse(body.map((record) => Object.fromEntries(columns.flatMap((column, index) => (column ? [[column, record[index] ?? '']] : [])))))
 }
 
+const EXCEL_MONTHS = ['jan', 'feb', 'mar', 'apr', 'may', 'jun', 'jul', 'aug', 'sep', 'oct', 'nov', 'dec']
+/** Mở tệp mẫu bằng Excel rồi lưu lại thì "03/2025" thành "Mar-25", máy tiếng Việt là "Thg3-25". */
+function fromExcel(text: string) {
+  const [, number, name = '', year] = /^(?:thg\s?(\d{1,2})|([a-z]{3}))-(\d{2})$/i.exec(text) ?? []
+  const month = Number(number) || EXCEL_MONTHS.indexOf(name.toLowerCase()) + 1
+  return month ? `${month}/20${year}` : text
+}
+
 /** Ngày của năm cũ: đủ ngày, chỉ tháng hoặc chỉ năm đều được. Trả tháng để xếp và chữ để hiện. */
-function readDate(raw: string, year: number): { month: Date; label: string } | { error: string } {
+function readDate(text: string, year: number): { month: Date; label: string } | { error: string } {
+  const raw = fromExcel(text)
   const iso = /^(\d{4})-(\d{1,2})-(\d{1,2})$/.exec(raw)
   const parts = iso ? [iso[3], iso[2], iso[1]] : raw.split('/')
   if (!iso && !/^(\d{1,2}\/){0,2}\d{4}$/.test(raw)) return { error: 'Tụi mình chưa đọc được ngày này. Bạn ghi như 15/11/2024, 11/2024 hoặc 2024 nhé.' }

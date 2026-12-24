@@ -197,6 +197,19 @@ describe('POST /portal/feed/:id/like', () => {
     expect(second.json()).toEqual({ liked: false, likeCount: 0 })
   })
 
+  it('nói rõ muốn thích: mất câu trả lời rồi bấm lại, hay bấm hai lần liền, vẫn là thích', async () => {
+    const id = await newPost('board', 'Mạng chập chờn')
+    const commentId = (await call('memberB', 'POST', `/portal/feed/${id}/comments`, { body: 'Hay' })).json().id as string
+    for (const url of [`/portal/feed/${id}/like`, `/portal/feed/comments/${commentId}/like`]) {
+      const like = (liked: boolean) => call('memberA', 'POST', url, { liked })
+      expect((await like(true)).json()).toEqual({ liked: true, likeCount: 1 })
+      expect((await like(true)).json()).toEqual({ liked: true, likeCount: 1 })
+      await Promise.all([like(false), like(false)])
+      expect((await like(false)).json()).toEqual({ liked: false, likeCount: 0 })
+      expect((await call('memberA', 'POST', url, { liked: 'có' })).statusCode).toBe(422)
+    }
+  })
+
   it('từ chối: 401, bài ngoài phạm vi 404', async () => {
     const id = await newPost('managerA', 'Riêng ban A', 'DEPARTMENT', deptA)
     expect((await call(null, 'POST', `/portal/feed/${id}/like`)).statusCode).toBe(401)
@@ -367,9 +380,22 @@ describe('bảng tin kiểu mạng xã hội', () => {
     expect(ok.statusCode).toBe(201)
     const id = ok.json().id as string
     const post = (await call('memberA', 'GET', '/portal/feed?pageSize=100')).json().items.find((p: { id: string }) => p.id === id)
-    expect(post.imageUrl).toBe(`/api/portal/feed/${id}/image`)
+    expect(post.imageUrl).toBe(`/api/portal/feed/${id}/image?v=${mine.id}`)
     expect((await call(null, 'GET', `/portal/feed/${id}/image`)).statusCode).toBe(401)
     expect((await call('memberB', 'GET', `/portal/feed/${id}/image`)).statusCode).toBe(404)
+  })
+
+  it('đổi ảnh của bài thì địa chỉ ảnh đổi theo, trình duyệt không hiện lại ảnh cũ đang nhớ', async () => {
+    const file = () =>
+      db.storedFile.create({
+        data: { storageKey: `feed-test/${randomUUID()}`, originalName: 'a.png', mimeType: 'image/png', size: 1, purpose: 'FEED_IMAGE', uploadedById: ids.board, scanStatus: 'CLEAN' },
+      })
+    const [before, after] = [await file(), await file()]
+    const id = (await call('board', 'POST', '/portal/feed', { audience: 'ALL', body: 'Có ảnh', imageFileId: before.id })).json().id as string
+    const imageUrl = async () => (await call('memberA', 'GET', `/portal/feed?postId=${id}`)).json().items[0].imageUrl as string
+    const old = await imageUrl()
+    expect((await call('board', 'PATCH', `/portal/feed/${id}`, { body: 'Có ảnh', imageFileId: after.id })).statusCode).toBe(200)
+    expect(await imageUrl()).not.toBe(old)
   })
 })
 

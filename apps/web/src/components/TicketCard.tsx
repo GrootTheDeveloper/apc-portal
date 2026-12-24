@@ -56,9 +56,8 @@ function TicketTime({ startAt, previousStartAt }: Pick<TicketEvent, 'startAt' | 
 export function TicketCard({ event, code, codeLabel = 'Mã giữ chỗ' }: { event: TicketEvent; code: string; codeLabel?: string }) {
   const [copied, setCopied] = useState<boolean | null>(null)
   const shownCode = formatCode(code)
-  // Buổi đổi giờ thì giờ có mặt nhập trước đó có thể đã cũ, nên tính lại từ giờ mới.
   const dateOnly = isDateOnly(event)
-  const arriveAt = (!event.previousStartAt && event.arriveAt) || new Date(new Date(event.startAt).getTime() - QUARTER)
+  const arriveAt = event.arriveAt || new Date(new Date(event.startAt).getTime() - QUARTER)
   return (
     <article className="overflow-hidden rounded-[22px] bg-ink text-paper">
       <img {...uploadedImage(eventPhoto(event.eventType, event.coverImageUrl), '460px')} alt="" width={460} height={180} className="h-[180px] w-full object-cover" />

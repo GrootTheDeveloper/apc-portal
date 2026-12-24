@@ -26,11 +26,11 @@ export function RequestCard({ request }: { request: DataRequest }) {
         : `Ban Chủ nhiệm sẽ xác minh rồi ${request.type === 'CORRECTION' ? 'sửa lại cho bạn' : 'làm giúp bạn'}. ${user?.alumni ? 'Bạn theo dõi kết quả ngay ở đây nhé.' : 'Khi hoàn tất, tụi mình sẽ báo qua chuông thông báo.'}`
 
   return (
-    <article className="rounded-2xl px-[18px] py-3.5 shadow-[inset_0_0_0_1px_#D5DDE8]">
+    <article className="rounded-2xl px-[18px] py-3.5 max-lg:shadow-[inset_0_0_0_1px_#D5DDE8] lg:bg-soft">
       <div className="flex flex-wrap items-center gap-2">
         <h3 className="min-w-0 flex-1 font-display text-[19px] font-bold leading-[1.15] [overflow-wrap:anywhere]">{requestTitle(request)}</h3>
         <span className={`${TAG} ${badge.className}`}>{badge.label}</span>
-        {due && <span className={`${TAG} bg-soft`}>{due}</span>}
+        {due && <span className={`${TAG} bg-soft lg:bg-paper`}>{due}</span>}
       </div>
       <ol className="mt-3 grid grid-cols-3 gap-2">
         {steps.map((step, index) => {
@@ -43,7 +43,7 @@ export function RequestCard({ request }: { request: DataRequest }) {
           )
         })}
       </ol>
-      {note && <p className="mt-2.5 whitespace-pre-line text-[15px] text-muted [overflow-wrap:anywhere]">{note}</p>}
+      {note && <p className="mt-2.5 whitespace-pre-line text-[15px] text-muted [overflow-wrap:anywhere] lg:max-w-prose">{note}</p>}
       {request.closedAt && <p className="mt-1 text-[14.5px] text-muted">Đóng ngày {formatDate(request.closedAt)}.</p>}
       {request.exportFile && request.status === 'COMPLETED' && (
         <div className="mt-2.5">

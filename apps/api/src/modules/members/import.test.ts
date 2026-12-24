@@ -103,6 +103,7 @@ describe('nhập nhiều thành viên', () => {
     expect(pasted.statusCode).toBe(200)
     expect(pasted.json()).toEqual({
       errors: [],
+      ignored: [],
       rows: [expect.objectContaining({ fullName: 'Mạc Thu Trang', department: `D5 Active ${tag}`, className: 'KT26B', cohort: '' })],
     })
     const semicolon = await validate({ text: `﻿Họ và tên;MSSV;Lớp;Ngành;Email;Ban\nHứa Bảo Châu;CHAU-${tag};SE26A;Kinh tế, quản trị;d5-chau-${tag}@example.com;d5-${tag}\n` })
@@ -111,6 +112,11 @@ describe('nhập nhiều thành viên', () => {
 
     expect((await validate({ rows: [row('A')] }, 'manager')).statusCode).toBe(403)
     expect((await validate({ rows: [row('A')] }, null)).statusCode).toBe(401)
+  })
+
+  it('cột có dữ liệu mà không nhận ra tên thì nói rõ là bỏ qua, cột số thứ tự thì thôi', async () => {
+    const read = await validate({ text: `STT\tHọ và tên\tMSSV\tLớp\tĐiện thoại\tFacebook\tGhi chú\tEmail\tBan\n1\tĐỗ Gia Bảo\tBAO-${tag}\tSE26A\t0900000183\tfb.com/bao\t\td5-bao-${tag}@example.com\td5-${tag}\n` })
+    expect(read.json()).toMatchObject({ errors: [], ignored: ['Facebook'], rows: [{ phoneNumber: '0900000183' }] })
   })
 
   it('thiếu cột, quá 500 dòng hoặc bảng trống thì báo rõ (422)', async () => {
@@ -190,6 +196,9 @@ describe('tải danh sách', () => {
     await db.user.update({ where: { id: users.manager.id }, data: { studentId: `QL-${tag}`, className: 'SE24A' } })
     const full = await download({ departmentId })
     expect(full.text).toContain(HEADER.join(','))
+    // Tệp tải về nhập lại được ngay, kể cả số Zalo đã thêm dấu để Excel giữ số 0.
+    const again = await validate({ text: full.text })
+    expect(again.json().rows.filter((item: { phoneNumber: string }) => item.phoneNumber)).toContainEqual(expect.objectContaining({ phoneNumber: '0900000182' }))
     const audit = await db.auditLog.findFirstOrThrow({ where: { targetType: 'EXPORT_FILE', targetId: full.id, action: 'member.export' } })
     expect(audit).toMatchObject({ actorId: boardId, metadata: { kind: 'member', rowCount: await db.user.count({ where: { departmentId } }) } })
 

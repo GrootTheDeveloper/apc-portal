@@ -1,6 +1,6 @@
 // Kiểu dữ liệu và nhãn của trang quản trị bài viết, khớp apps/api/src/modules/content/admin-posts.service.ts.
 
-import type { Role } from '../../../lib/auth.js'
+import { hasRole, type Me, type Role } from '../../../lib/auth.js'
 import type { Page } from '../../../lib/api.js'
 
 export type ContentStatus = 'DRAFT' | 'PUBLISHED' | 'ARCHIVED'
@@ -112,6 +112,18 @@ export function initialPostValues(post?: AdminPostDetail): PostValues {
     pinned: post?.pinned ?? false,
     toFeed: post?.toFeed ?? true,
   }
+}
+
+/**
+ * Đổi giữa bài công khai và thông báo nội bộ: đặt sẵn đúng những gì API sẽ lưu, để đăng xong không báo nhầm là còn chỗ chưa đưa
+ * lên. Trưởng ban chỉ gửi được cho ban mình quản lý.
+ */
+export function scopePatch(scope: ContentScope, user: Me | null): Partial<PostValues> {
+  if (scope === 'PUBLIC') return { scope, audience: null, audienceDepartmentId: null, audienceRoles: [], toFeed: true }
+  const internal = { scope, audienceRoles: [], pinned: false, toFeed: false, eventId: null }
+  if (hasRole(user, 'BOARD')) return { ...internal, audience: 'ALL', audienceDepartmentId: null }
+  const managed = user?.roles.find((grant) => grant.role === 'DEPARTMENT_MANAGER' && grant.departmentId !== null)
+  return { ...internal, audience: 'DEPARTMENT', audienceDepartmentId: managed?.departmentId ?? null }
 }
 
 /** Phần gửi lên API. Bài công khai không gửi đối tượng nhận, API tự bỏ trống. */

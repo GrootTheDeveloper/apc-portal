@@ -139,6 +139,8 @@ test('hẹn phỏng vấn, ghi phiếu rồi chốt; chưa báo thì bạn nộp
   await decide.getByRole('button', { name: 'Chốt kết quả' }).click()
   await board.getByRole('dialog', { name: 'Đã ghi kết quả 1 bạn' }).getByRole('link', { name: 'Sang Báo kết quả' }).click()
   await expect(resultRow()).toContainText('Chưa nhắn')
+  // Hai hộp chồng nhau cùng đóng thì trang vẫn cuộn được.
+  expect(await board.evaluate('getComputedStyle(document.documentElement).overflow')).not.toBe('hidden')
 
   await lookUp()
   await expect(heading('Hẹn gặp bạn nhé')).toBeVisible()
@@ -170,6 +172,11 @@ test('báo kết quả qua Zalo, bạn ấy nhận lời trên điện thoại, 
   const account = board.getByRole('status').filter({ hasText: 'Đã tạo tài khoản' })
   await expect(account.getByRole('definition').first()).toHaveText(EMAIL)
   temporaryPassword = (await account.getByRole('definition').nth(1).textContent())!
+  // Lỡ sang tab khác rồi quay lại thì mật khẩu tạm vẫn còn.
+  await board.getByRole('link', { name: /^Phỏng vấn/ }).click()
+  await expect(account).toHaveCount(0)
+  await board.getByRole('link', { name: /^Báo kết quả/ }).click()
+  await expect(account.getByRole('definition').nth(1)).toHaveText(temporaryPassword)
   await account.getByRole('button', { name: 'Chép tin' }).click()
   await expect(account.getByRole('button', { name: 'Đã chép tin' })).toBeVisible()
   const text = await board.evaluate<string>('navigator.clipboard.readText()')
@@ -186,10 +193,10 @@ test('lần đầu đăng nhập trên điện thoại: đặt mật khẩu, và
   }
   await phone.goto('/login')
   await signIn(temporaryPassword)
-  await expect(heading('Chào Trọn, mừng bạn đến với CLB!')).toBeVisible()
+  await expect(heading('Chào Trọn, mừng bạn đến với APC Portal!')).toBeVisible()
   // Chưa đặt mật khẩu thì chưa vào được Portal.
   await phone.goto('/portal/feed')
-  await expect(heading('Chào Trọn, mừng bạn đến với CLB!')).toBeVisible()
+  await expect(heading('Chào Trọn, mừng bạn đến với APC Portal!')).toBeVisible()
   await phone.getByLabel('Đặt mật khẩu', { exact: true }).fill(PASSWORD)
   await phone.getByRole('button', { name: 'Lưu và vào Portal' }).click()
   await expect(phone).toHaveURL(/\/portal\/feed$/)

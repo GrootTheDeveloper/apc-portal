@@ -43,7 +43,7 @@ async function guestRegistrationEmailData(refId: string) {
       registrationCode: true,
       guestFullName: true,
       event: {
-        select: { title: true, status: true, startAt: true, endAt: true, location: true, onlineUrl: true, eventType: true, qualifierStartAt: true },
+        select: { title: true, status: true, startAt: true, endAt: true, postponedAt: true, location: true, onlineUrl: true, eventType: true, qualifierStartAt: true },
       },
     },
   })
@@ -62,7 +62,7 @@ async function memberRegistrationEmailData(refId: string) {
     select: {
       user: { select: { fullName: true } },
       event: {
-        select: { id: true, title: true, status: true, startAt: true, endAt: true, location: true, onlineUrl: true },
+        select: { id: true, title: true, status: true, startAt: true, endAt: true, postponedAt: true, location: true, onlineUrl: true },
       },
     },
   })
@@ -107,13 +107,14 @@ function registrationValues(fullName: string, event: EventInfo) {
 }
 
 /** Thư báo đã hủy giữ chỗ; buổi còn mở thì nút dẫn tới `url` để giữ lại. */
-function seatCancelled(fullName: string, event: { title: string; status: string; startAt: Date }, where: string, url: string) {
-  const open = event.status === 'PUBLISHED'
+function seatCancelled(fullName: string, event: { title: string; status: string; startAt: Date; postponedAt: Date | null }, where: string, url: string) {
+  const waiting = event.status === 'PUBLISHED' && event.postponedAt !== null
+  const open = event.status === 'PUBLISHED' && !waiting
   return emailLayout({
     subject: `[APC] Bạn đã hủy giữ chỗ: ${event.title}`,
     paragraphs: [
-      [`Thân chào bạn ${callName(fullName)},\nBạn đã hủy giữ chỗ ở buổi `, { bold: event.title }, ` (diễn ra lúc ${formatVnDateTime(event.startAt)}).`],
-      open ? `Nếu bạn muốn tham gia lại, bạn có thể giữ chỗ lần nữa ${where} trước khi hết hạn.` : 'Bạn theo dõi thông báo của CLB để biết tin mới nhé.',
+      [`Thân chào bạn ${callName(fullName)},\nBạn đã hủy giữ chỗ ở buổi `, { bold: event.title }, waiting ? ' (đang tạm hoãn).' : ` (diễn ra lúc ${formatVnDateTime(event.startAt)}).`],
+      open ? `Nếu bạn muốn tham gia lại, bạn có thể giữ chỗ lần nữa ${where} trước khi hết hạn.` : waiting ? 'Khi buổi có ngày mới, bạn giữ chỗ lại được nếu còn chỗ nhé.' : 'Bạn theo dõi thông báo của CLB để biết tin mới nhé.',
     ],
     actions: [open ? { label: 'Giữ chỗ lại', url, kind: 'outline' } : { label: 'Xem buổi khác', url: EVENTS_URL, kind: 'outline' }],
     image: 'song_vay',
@@ -189,6 +190,7 @@ export const decidedResultText = async (applicationId: string) => (await applica
 const interviewInviteSelect = {
   id: true,
   startAt: true,
+  previousStartAt: true,
   endAt: true,
   mode: true,
   location: true,
@@ -218,6 +220,10 @@ function interviewValues(interview: Prisma.InterviewGetPayload<{ select: typeof 
   }
 }
 
+/** Đổi giờ thì nói ngay từ đầu, kẻo bạn ấy có hai lời hẹn khác giờ mà không biết giờ nào đúng. */
+const movedNote = ({ previousStartAt, startAt }: { previousStartAt: Date | null; startAt: Date }) =>
+  previousStartAt ? `Tụi mình đổi giờ hẹn phỏng vấn của bạn từ ${vnMoment(previousStartAt)} sang ${vnMoment(startAt)} nhé.\n\n` : ''
+
 async function interviewInvite(interviewId: string, render: typeof compose | typeof tryCompose) {
   const interview = await db.interview.findUnique({ where: { id: interviewId }, select: interviewInviteSelect })
   // Đơn đã rút, đã có kết quả hoặc giờ hẹn đã qua thì lời mời không còn đúng.
@@ -225,6 +231,8 @@ async function interviewInvite(interviewId: string, render: typeof compose | typ
   const place = interviewUrl(interview) ?? interview.location
   return render('APPLICATION_INTERVIEW', interviewValues(interview), {
     body: interview.inviteText,
+    ...(interview.previousStartAt && { subject: '[APC] Đổi giờ phỏng vấn của bạn' }),
+    before: movedNote(interview),
     lines: [codeLine(interview.application.profileCode)],
     button: { url: LOOKUP_URL },
     links: [{ label: 'Thêm vào lịch', url: calendarUrl({ title: 'Phỏng vấn vào APC', startAt: interview.startAt, endAt: interview.endAt, place }), kind: 'link' }],
@@ -249,7 +257,7 @@ export async function interviewMessages(ids: string[]) {
     interviews.flatMap((interview) => {
       const values = interviewValues(interview)
       const text = (interview.inviteText && tryFill(interview.inviteText, values)) || tryFill(template.body, values)
-      return text ? [[interview.id, text] as const] : []
+      return text ? [[interview.id, movedNote(interview) + text] as const] : []
     }),
   )
 }

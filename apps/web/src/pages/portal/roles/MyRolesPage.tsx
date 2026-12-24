@@ -1,4 +1,5 @@
 import { AsyncState } from '../../../components/AsyncState'
+import { PortalBack } from '../../../components/PortalBack'
 import { useApi } from '../../../hooks/useApi'
 import { formatDate } from '../../../lib/format'
 import { departmentLabel } from '../feed/text'
@@ -47,6 +48,7 @@ export function MyRolesPage() {
 
   return (
     <main className="max-w-[760px]">
+      <PortalBack to="/portal/account/security">Mật khẩu và bảo mật</PortalBack>
       <h1 className="portal-title">Vai trò của tôi</h1>
       <AsyncState loading={loading} error={error} empty={!roles || roles.length === 0} emptyText="Tụi mình chưa thấy vai trò nào của bạn" onRetry={reload}>
         <ul className="grid gap-3">

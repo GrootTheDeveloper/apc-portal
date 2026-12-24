@@ -1,4 +1,4 @@
-import { useSearchParams } from 'react-router-dom'
+import { useLocation, useSearchParams } from 'react-router-dom'
 
 import { useSchoolYear } from '../hooks/useSchoolYear'
 import { schoolYearOptions, yearLabel } from '../lib/clubYear'
@@ -17,6 +17,7 @@ type YearSelectProps = {
 /** Ô chọn năm học, tự ghi `?year=` và đưa danh sách về trang 1. Trang đọc năm bằng `useSchoolYear()`. */
 export function YearSelect({ value, onChange, options, anyYear = false }: YearSelectProps) {
   const [params, setParams] = useSearchParams()
+  const { state } = useLocation()
   const urlYear = useSchoolYear()
   const year = value ?? urlYear
   return (
@@ -33,7 +34,8 @@ export function YearSelect({ value, onChange, options, anyYear = false }: YearSe
           if (event.target.value) next.set('year', event.target.value)
           else next.delete('year')
           next.delete('page')
-          setParams(next)
+          // Từ khóa đang tìm của vài danh sách nằm trong `state`.
+          setParams(next, { state })
         }}
       >
         {anyYear && <option value="">Mọi năm học</option>}

@@ -123,7 +123,7 @@ export function AccountDetailPage() {
 
   return (
     <main className="person-box">
-      <AsyncState loading={account.loading} error={account.error} empty={false} skeleton="record" onRetry={account.reload}>
+      <AsyncState loading={account.loading} error={account.error} empty={false} onRetry={account.reload}>
         {data && (
           <>
             <ModalTitle>{`Tài khoản của ${data.fullName}`}</ModalTitle>

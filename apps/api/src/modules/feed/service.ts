@@ -2,7 +2,7 @@ import type { FastifyReply, FastifyRequest } from 'fastify'
 import { z } from 'zod'
 
 import { db } from '../../db/client.js'
-import { Prisma } from '../../db/generated/client.js'
+import type { Prisma } from '../../db/generated/client.js'
 import { AppError, conflict, forbidden, notFound } from '../../lib/errors.js'
 import { pageArgs, pageQuery, toPage } from '../../lib/pagination.js'
 import { AUDIT_ACTIONS, audit, type AuditActionName, AuditCategory, AuditResult } from '../audit/service.js'
@@ -200,7 +200,8 @@ export async function listFeed(request: FastifyRequest, rawQuery: unknown) {
       id: post.id,
       hidden,
       body: post.body,
-      imageUrl: post.imageFileId && !hidden ? `/api/portal/feed/${post.id}/image` : null,
+      // Kèm mã tệp để đổi ảnh thì địa chỉ đổi theo, trình duyệt không hiện lại ảnh cũ đang nhớ.
+      imageUrl: post.imageFileId && !hidden ? `/api/portal/feed/${post.id}/image?v=${post.imageFileId}` : null,
       audience: post.audience,
       department: post.department,
       pinned: post.pinned,
@@ -340,6 +341,10 @@ export async function hidePost(request: FastifyRequest, id: string) {
 
 export async function restorePost(request: FastifyRequest, id: string) {
   await loadOwned(currentUser(request), id)
+  // Thẻ của bài website đã gỡ hoặc đã cất thì hiện lại cũng không ai thấy (visibleWhere).
+  if (await db.feedPost.count({ where: { id, newsPost: { NOT: { status: 'PUBLISHED', scope: 'PUBLIC' } } } })) {
+    throw conflict('Bài này không còn ở trang Tin tức nên thẻ chưa hiện lại được. Bạn đăng lại bài ở mục Bài viết trước nhé.')
+  }
   await db.$transaction(async (tx) => {
     await changePost(tx, id, 'HIDDEN', { status: 'ACTIVE', hiddenById: null })
     await feedAudit(tx, request, AUDIT_ACTIONS.FEED_POST_RESTORE, id)
@@ -360,19 +365,23 @@ export async function setPinned(request: FastifyRequest, id: string, pinned: boo
   return { id, pinned }
 }
 
+/**
+ * Web nói rõ muốn thích hay thôi: mất câu trả lời rồi bấm lại, hay bấm ở máy khác đang hiện bản cũ, thì không thành ngược lại.
+ * Không gửi gì thì đảo lượt đang có.
+ */
+const likeBody = z.strictObject({ liked: z.boolean() }).nullish()
+
 /** Thích là bật/tắt: mỗi người một lượt mỗi bài (unique postId+userId). */
 export async function toggleLike(request: FastifyRequest, id: string) {
   const user = currentUser(request)
+  const wanted = likeBody.parse(request.body)?.liked
   await loadVisible(user, id)
-  const removed = await db.feedLike.deleteMany({ where: { postId: id, userId: user.id } })
-  if (removed.count === 0) {
-    // Hai yêu cầu song song cùng tạo: bản thứ hai trùng unique thì coi như đã thích.
-    await db.feedLike.create({ data: { postId: id, userId: user.id } }).catch((error) => {
-      if (!(error instanceof Prisma.PrismaClientKnownRequestError && error.code === 'P2002')) throw error
-    })
-  }
+  const mine = { postId: id, userId: user.id }
+  const liked = wanted ?? (await db.feedLike.count({ where: mine })) === 0
+  if (liked) await db.feedLike.createMany({ data: mine, skipDuplicates: true })
+  else await db.feedLike.deleteMany({ where: mine })
   const likeCount = await db.feedLike.count({ where: { postId: id, user: ACTIVE_USER } })
-  return { liked: removed.count === 0, likeCount }
+  return { liked, likeCount }
 }
 
 export async function listComments(request: FastifyRequest, id: string, rawQuery: unknown) {
@@ -421,16 +430,15 @@ export async function createComment(request: FastifyRequest, id: string, rawInpu
 /** Thích bình luận là bật/tắt, như thích bài. */
 export async function toggleCommentLike(request: FastifyRequest, id: string) {
   const user = currentUser(request)
+  const wanted = likeBody.parse(request.body)?.liked
   const comment = await db.feedComment.findFirst({ where: { id, ...VISIBLE_COMMENT, post: visibleWhere(user) }, select: { id: true } })
   if (!comment) throw notFound('Bình luận này không còn nữa.')
-  const removed = await db.feedCommentLike.deleteMany({ where: { commentId: id, userId: user.id } })
-  if (removed.count === 0) {
-    await db.feedCommentLike.create({ data: { commentId: id, userId: user.id } }).catch((error) => {
-      if (!(error instanceof Prisma.PrismaClientKnownRequestError && error.code === 'P2002')) throw error
-    })
-  }
+  const mine = { commentId: id, userId: user.id }
+  const liked = wanted ?? (await db.feedCommentLike.count({ where: mine })) === 0
+  if (liked) await db.feedCommentLike.createMany({ data: mine, skipDuplicates: true })
+  else await db.feedCommentLike.deleteMany({ where: mine })
   const likeCount = await db.feedCommentLike.count({ where: { commentId: id, user: ACTIVE_USER } })
-  return { liked: removed.count === 0, likeCount }
+  return { liked, likeCount }
 }
 
 /** Ảnh đính kèm bài: cùng phạm vi xem với bài, ngoài phạm vi 404. */

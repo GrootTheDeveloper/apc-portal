@@ -1,11 +1,10 @@
-import { Link } from 'react-router-dom'
-
 import { AsyncState } from '../../../components/AsyncState'
 import { Button } from '../../../components/Button'
 import { Icon } from '../../../components/Icon'
+import { PortalBack } from '../../../components/PortalBack'
 import { useApi } from '../../../hooks/useApi'
 import { useAuth } from '../../../hooks/useAuth'
-import { usePrint } from '../../../hooks/usePrint'
+import { PDF_HINT, usePrint } from '../../../hooks/usePrint'
 import { type MyProfile, myTitle } from '../../../layouts/myProfile'
 import { yearLabel } from '../../../lib/clubYear'
 import { formatDate } from '../../../lib/format'
@@ -23,9 +22,9 @@ export function SummaryPage() {
   const ready = !!profile.data && !!journey.data
   return (
     <main className="mx-auto max-w-[800px]">
+      <PortalBack to="/portal/journey?tab=certificates">Giấy của bạn</PortalBack>
       <AsyncState
         loading={profile.loading || journey.loading}
-        skeleton="record"
         error={profile.error ?? journey.error}
         empty={!ready}
         onRetry={() => {
@@ -51,12 +50,8 @@ function Summary({ profile, journey }: { profile: Profile; journey: JourneyData 
     <>
       <div className="mb-3.5 flex flex-wrap items-end justify-between gap-x-6 gap-y-3">
         <div className="min-w-0 flex-1 basis-[320px]">
-          <Link to="/portal/journey?tab=certificates" className="inline-flex min-h-11 items-center gap-1.5 font-extrabold text-apc-blue max-lg:hidden">
-            <Icon name="arrow_back" className="text-[20px]" />
-            Giấy của bạn
-          </Link>
-          <h1 className="font-display text-[29px] font-extrabold leading-[1.05] lg:text-[40px]">Bản tóm tắt hoạt động</h1>
-          <p className="mt-1 text-muted">Trong hộp in, bạn chọn “Lưu thành PDF” để có tệp gửi đi.</p>
+          <h1 className="portal-title !mb-0">Bản tóm tắt hoạt động</h1>
+          <p className="mt-1 text-muted">{PDF_HINT}.</p>
         </div>
         <Button type="button" onClick={() => void print()} className="max-sm:w-full">
           <Icon name="download" />

@@ -7,9 +7,9 @@ Nhận một ảnh tải lên, trả các bản WebP nhỏ hơn và một bản 
 | Yêu cầu | Trả về |
 | --- | --- |
 | `GET /health` | `{"status":"ok"}` |
-| `POST /v1/images`, thân là byte ảnh JPEG, PNG, WebP hoặc GIF | `{"width":1600,"height":1200,"variants":[{"width":480,"height":360,"data":"<WebP base64>"}, …],"share":"<JPEG base64>"}` |
+| `POST /v1/images`, thân là byte ảnh JPEG, PNG, WebP hoặc GIF | `{"width":1600,"height":1200,"variants":[{"width":160,"height":120,"data":"<WebP base64>"}, …],"share":"<JPEG base64>"}` |
 
-- Các bản rộng 480, 960, 1600, xếp tăng dần, không bao giờ rộng hơn ảnh gốc. Bản cuối là ảnh chính, `width`/`height` là cỡ của nó. Ảnh gốc rộng 1122 thì có 480, 960, 1122.
+- Các bản rộng 160 (ảnh đại diện nhỏ), 480, 960, 1200 (ảnh rộng cả màn điện thoại), 1600, xếp tăng dần, không bao giờ rộng hơn ảnh gốc. Bản cuối là ảnh chính, `width`/`height` là cỡ của nó. Ảnh gốc rộng 1122 thì có 160, 480, 960, 1122.
 - `share` là ảnh khi dán link: JPEG vì nhiều ứng dụng nhắn tin chưa đọc được WebP, cạnh dài tối đa 1200, nền trong suốt thành trắng.
 - Ảnh động (GIF, WebP) chỉ giữ khung đầu tiên. API không gửi GIF sang đây mà lưu nguyên bản.
 - Ảnh Display P3 của điện thoại được đổi về sRGB trước khi bỏ hồ sơ màu, để màu không bị nhạt đi.
@@ -69,4 +69,25 @@ Vì vậy `compose.prod.yaml` đặt `mem_limit: 512m`, `cpus: 1`. Image nặng 
 
 Ảnh tự sinh ít cạnh sắc nên nén nhỏ hơn ảnh chụp thật; hai dòng cuối gần với thực tế hơn.
 
-Đo lại: `cargo run --release --example sample -- 4000 3000 anh.jpg` rồi `curl -H 'Expect:' --data-binary @anh.jpg http://127.0.0.1:8090/v1/images`.
+### Thêm cỡ 1200 (24/12/2026)
+
+Điện thoại rộng 390 điểm, mật độ 3, cần ảnh rộng 1.170 điểm. Trước khi có cỡ này, trình duyệt phải lấy bản 1600. Đo trên 20 ảnh thật 1600 x 1200, máy đo đang bận việc khác nên cột thời gian lấy lần nhanh nhất trong 15 lần, rồi tính trung bình các ảnh.
+
+| | Chưa có cỡ 1200 | Có cỡ 1200 |
+| --- | --- | --- |
+| Ảnh điện thoại trên phải tải | 154 KB | 96 KB |
+| Thời gian xử lý một ảnh | 274 ms | 374 ms |
+| RAM cao nhất, trung bình các ảnh | 21,1 MB | 21,3 MB |
+| RAM cao nhất, ảnh 40 triệu điểm | 166 MB | 166 MB |
+
+### Đã đo và không dùng
+
+| Cách | Kết quả |
+| --- | --- |
+| WebP method 6 thay cho 4 | Ở cùng SSIM chỉ nhẹ hơn 2 đến 5%, thời gian nén gấp đôi (356 lên 775 ms cho năm bản) |
+| Mỗi bản một luồng | Container chỉ có 1 CPU nên không nhanh hơn: 356 ms tuần tự, 372 ms nhiều luồng, RAM cao nhất thêm khoảng 20 đến 34 MB |
+| Bật SSE4.1 cho libwebp | Lệch trong mức nhiễu |
+| Thu nhỏ bậc thang (160 từ 480, 480 từ 960) | Bớt khoảng 2 ms mỗi ảnh |
+| Giải mã JPEG thu nhỏ sẵn | Ảnh thường 40 triệu điểm giảm từ 156 xuống 30 MB, nhưng JPEG lũy tiến, loại quyết định `mem_limit`, chỉ giảm từ 113 xuống 105 MB (12 triệu điểm). Thời gian gần như cũ |
+
+Đo lại: sinh ảnh bằng `cargo run --release --example sample -- 4000 3000 anh.jpg`, đo thời gian, RAM, cỡ từng bản bằng `cargo run --release --example bench -- anh.jpg`. Đo cả lượt gọi: `curl -H 'Expect:' --data-binary @anh.jpg http://127.0.0.1:8090/v1/images`.

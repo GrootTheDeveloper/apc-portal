@@ -745,6 +745,8 @@ const BODY: Record<string, object> = {
   'POST /portal/events/:id/survey': { rating: 5 },
   'PATCH /portal/feed/:id': { body: 'Sửa bài người khác' },
   'POST /portal/feed/:id/comments': { body: 'Chào ban A' },
+  'POST /portal/feed/:id/like': { liked: true },
+  'POST /portal/feed/comments/:id/like': { liked: true },
   'POST /portal/projects/:id/logs': { body: 'Ghi vào dự án người khác' },
   'PATCH /admin/content/posts/:id': { title: 'Sửa bài người khác', updatedAt: stamp },
   'PATCH /admin/content/posts/:id/status': { action: 'ARCHIVE', updatedAt: stamp },

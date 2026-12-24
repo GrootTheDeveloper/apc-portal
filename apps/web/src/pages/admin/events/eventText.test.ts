@@ -1,6 +1,6 @@
 import { expect, it } from 'vitest'
 
-import { cancelText, canDecide, changeNews, changeText, changeTitle, departmentText, inviteText, momentLabel, placeText, rangeText, restoreDaysLeft, sublineText } from './eventText'
+import { cancelText, canDecide, changeNews, changeText, changeTitle, departmentText, inviteText, momentLabel, placeText, rangeText, restoreDaysLeft, shortcutOf, sublineText } from './eventText'
 
 const now = new Date('2026-12-22T03:00:00Z')
 const event = {
@@ -82,6 +82,19 @@ it('trưởng ban chỉ tự quyết buổi trong ban', () => {
   expect(canDecide(user('DEPARTMENT_MANAGER'), { audience: 'PUBLIC' })).toBe(false)
   expect(canDecide(user('DEPARTMENT_MANAGER'), { audience: 'DEPARTMENT' })).toBe(true)
   expect(canDecide(user('BOARD'), { audience: 'CLUB' })).toBe(true)
+})
+
+it('lối tắt: tới ngày thì Điểm danh, buổi của cả CLB không cần giữ chỗ cũng vậy', () => {
+  const tab = (startAt: string, expectedCount: number | null = null) => shortcutOf({ ...event, startAt, expectedCount, attendanceFinalizedAt: null }, now)?.tab
+  const [today, soon, later] = ['2026-12-22T11:30:00Z', '2026-12-24T12:00:00Z', '2027-01-08T12:00:00Z']
+  expect([today, soon, later].map((day) => tab(day))).toEqual(['attendance', 'prep', 'registrations'])
+  expect([today, soon, later].map((day) => tab(day, 31))).toEqual(['attendance', 'prep', undefined])
+  expect(shortcutOf({ ...event, status: 'DRAFT', expectedCount: null, attendanceFinalizedAt: null }, now)).toBeNull()
+  expect(shortcutOf({ ...event, startAt: today, expectedCount: 31, attendanceFinalizedAt: today }, now)?.tab).toBe('summary')
+})
+
+it('chủ nhật đứng giữa câu thì viết thường cả hai chữ', () => {
+  expect(cancelText('Workshop Git', '2026-12-27T12:00:00Z', 'Diễn giả bận')).toContain('Workshop Git chủ nhật 27/12 xin phép hủy vì diễn giả bận.')
 })
 
 it('khôi phục được trong 30 ngày kể từ lúc hủy', () => {

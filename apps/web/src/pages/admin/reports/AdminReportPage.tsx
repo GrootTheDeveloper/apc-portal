@@ -329,7 +329,7 @@ function ReportContent({ data, onPick, reload }: { data: Report; onPick: (period
         </Section>
 
         <Section title="Tuyển thành viên" note={!locked && <p className="no-print ml-auto text-[14.5px] text-muted">Web tự đếm các số liệu này, riêng ô màu vàng thì bạn nhập tay.</p>}>
-          <ul className="grid grid-cols-2 gap-2.5 md:grid-cols-4">
+          <ul className="grid grid-cols-2 gap-2.5 lg:grid-cols-4">
             {[
               { value: recruitment.rounds, label: 'đợt tuyển' },
               { value: recruitment.applications, label: year === data.current ? 'hồ sơ, tính tới hôm nay' : 'hồ sơ' },
@@ -455,7 +455,7 @@ export function AdminReportPage() {
   return (
     <main>
       {!data && <ReportHead year={year} term={term} onPick={pick} />}
-      <AsyncState loading={loading} skeleton="record" error={error} empty={false} refreshing={refreshing} onRetry={reload}>
+      <AsyncState loading={loading} error={error} empty={false} refreshing={refreshing} onRetry={reload}>
         {data && <ReportContent key={`${data.year}-${data.term}`} data={data} onPick={pick} reload={reload} />}
       </AsyncState>
     </main>

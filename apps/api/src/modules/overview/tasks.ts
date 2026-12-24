@@ -48,6 +48,28 @@ export async function myInterviews(user: AuthUser, now: Date) {
   return { kind: 'INTERVIEWS' as const, count: rows.length, dueAt: rows[0].startAt, slots: rows.map((row) => ({ startAt: row.startAt, name: row.application.applicantName })) }
 }
 
+/** Đợt đóng quá ngần này ngày thì thôi nhắc việc còn sót. */
+const OLD_ROUND_DAYS = 90
+
+/** Các bạn đang chờ Ban Chủ nhiệm ở đợt mới nhất còn việc: xin đổi giờ, phỏng vấn xong chưa chốt, chốt rồi chưa báo, đồng ý rồi chưa có tài khoản. */
+export async function waitingApplicants(now: Date) {
+  const waiting = {
+    reschedules: { status: 'INTERVIEW', decision: null, interviews: { some: { status: 'SCHEDULED', endAt: { gt: now }, rescheduleRequest: { not: null } } } },
+    undecided: { status: 'INTERVIEW', decision: null, interviews: { some: { status: 'SCHEDULED', endAt: { lte: now } } } },
+    untold: { status: { not: 'WITHDRAWN' }, decision: { not: null }, resultNotifiedAt: null },
+    joined: { status: 'ACCEPTED', resultNotifiedAt: { not: null }, offerReply: 'JOIN', convertedUserId: null },
+  } satisfies Record<string, Prisma.MembershipApplicationWhereInput>
+  const round = await db.recruitmentRound.findFirst({
+    where: { ...openRound, closesAt: { gt: new Date(now.getTime() - OLD_ROUND_DAYS * DAY) }, applications: { some: { OR: Object.values(waiting) } } },
+    orderBy: [{ opensAt: 'desc' }, { id: 'desc' }],
+    select: { id: true, clubYear: true, opensAt: true, resultsBy: true },
+  })
+  if (!round) return null
+  const count = (where: Prisma.MembershipApplicationWhereInput) => db.membershipApplication.count({ where: { AND: [{ recruitmentRoundId: round.id }, where] } })
+  const [reschedules, undecided, untold, joined] = await Promise.all([count(waiting.reschedules), count(waiting.undecided), count(waiting.untold), count(waiting.joined)])
+  return { kind: 'RESULTS' as const, count: reschedules + undecided + untold + joined, dueAt: round.resultsBy, roundId: round.id, year: round.clubYear ?? schoolYearOf(round.opensAt), reschedules, undecided, untold, joined }
+}
+
 /** Bài đã gửi, chờ người đọc và đăng. Trưởng ban không tự duyệt bài của mình nên bài đó không tính. */
 export async function submittedPosts(user: AuthUser) {
   const rows = await db.post.findMany({

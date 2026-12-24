@@ -26,7 +26,7 @@ export function AdminMailingPage() {
     <main>
       <Seo title="Soạn thư" description="Soạn thư gửi từ CLB APC." path="/admin/mailings" robots="noindex, nofollow" />
       <h1 className="sr-only">Soạn thư</h1>
-      <AsyncState loading={loaded.loading} error={loaded.error} empty={false} skeleton="record" onRetry={loaded.reload}>
+      <AsyncState loading={loaded.loading} error={loaded.error} empty={false} onRetry={loaded.reload}>
         {mailing?.status === 'SENT' ? (
           <SentMailing mailing={mailing} />
         ) : (

@@ -10,11 +10,12 @@ import { useApi } from '../hooks/useApi'
 import { useAuth } from '../hooks/useAuth'
 import { useMediaMatch } from '../hooks/useMediaMatch'
 import { hasAnyRole } from '../lib/auth'
-import { isUnder, type MenuGroup, type MenuItem, menuPages, visibleMenu } from '../lib/menu'
+import { ADMIN_BOTTOM, isUnder, type MenuGroup, type MenuItem, menuPages, visibleMenu } from '../lib/menu'
 import { AccountMenu } from './AccountMenu'
 import { type MyProfile, myTitle, useMyProfile } from './myProfile'
 
-const SEARCH_BUTTON = 'grid h-11 w-11 shrink-0 place-items-center rounded-[7px] max-lg:ml-auto lg:h-10 lg:w-10'
+const SEARCH_BUTTON = 'grid h-11 w-11 shrink-0 place-items-center rounded-[7px] max-lg:order-1 max-lg:ml-auto lg:h-10 lg:w-10'
+const BOTTOM_ITEM = 'grid min-h-[59px] place-items-center content-center gap-0.5 whitespace-nowrap text-[12.5px] font-bold focus-visible:outline-apc-gold-soft focus-visible:outline-offset-[-3px] min-[360px]:text-[13.5px]'
 
 /** Ctrl K ở bất cứ trang nào. Đang mở hộp thoại thì thôi, vì hộp che mất ô tìm. */
 function useSearchKey(open: () => void) {
@@ -218,7 +219,7 @@ type AreaLayoutProps = {
 /**
  * Khung của /admin (Sitemap mục 8, 10; portal có khung riêng ở PortalLayout), không có header và footer của trang web: thanh trái
  * theo nhóm; một hàng trên cùng gồm tìm nhanh, tab các trang của nhóm, nút chuyển khu và tài khoản; rồi tới thẳng nội dung.
- * Dưới 1024px thanh trái thành menu phủ kín màn, hàng tab xuống dòng riêng. Menu sửa trong src/lib/menu.ts. Quy tắc bố
+ * Dưới 1024px thanh trái thành thanh dưới và menu phủ kín màn, hàng tab xuống dòng riêng. Menu sửa trong src/lib/menu.ts. Quy tắc bố
  * cục trang: DESIGN.md.
  */
 export function AreaLayout({ title, root, menu }: AreaLayoutProps) {
@@ -227,6 +228,10 @@ export function AreaLayout({ title, root, menu }: AreaLayoutProps) {
   const profile = useMyProfile()
   const drawer = useRef<HTMLDialogElement>(null)
   const [open, setOpen] = useState(false)
+  function openMenu() {
+    drawer.current?.showModal()
+    setOpen(true)
+  }
   // Bộ lọc đang dùng của từng danh sách: từ hồ sơ bấm nút về thì còn nguyên.
   const [filters, setFilters] = useState<Record<string, { search: string; state: unknown }>>({})
   if (filters[pathname]?.search !== query || filters[pathname]?.state !== state) setFilters({ ...filters, [pathname]: { search: query, state } })
@@ -241,10 +246,11 @@ export function AreaLayout({ title, root, menu }: AreaLayoutProps) {
   const recordTabs = (record?.parent?.children ?? []).filter((page) => page.page && page.tab && record?.page.tab && hasAnyRole(user, page.roles))
   const backLabel = record?.parent === record?.group.items[0] ? record?.group.label : record?.parent?.label
   // Nhóm đang mở: mục có đường dẫn dài nhất khớp với trang (để /admin không khớp mọi trang con của nó).
-  const openItem = sections
-    .flatMap((section) => section.items)
+  const items = sections.flatMap((section) => section.items)
+  const openItem = items
     .filter((item) => pathname === item.to || (item.to !== root && isUnder(pathname, item.to)))
     .sort((a, b) => b.to.length - a.to.length)[0]
+  const bottom = ADMIN_BOTTOM.flatMap((to) => items.find((item) => item.to === to) ?? []).slice(0, 4)
   const current = sections.find((section) => (openItem ? section.items.includes(openItem) : section.label === hit?.group.label))
   const groupTabs = current?.items.map((item) => (
     <NavLink key={item.to} to={item.to} end={current.items.some((other) => other !== item && isUnder(other.to, item.to))}>
@@ -263,7 +269,7 @@ export function AreaLayout({ title, root, menu }: AreaLayoutProps) {
     )
 
   return (
-    <div className="admin-area flex min-h-screen bg-paper">
+    <div className="admin-area area-shell flex min-h-screen bg-paper">
       <a href="#area-content" className="sr-only focus:not-sr-only focus:fixed focus:left-2 focus:top-2 focus:z-50 focus:bg-paper focus:p-3">
         Tới nội dung
       </a>
@@ -298,33 +304,35 @@ export function AreaLayout({ title, root, menu }: AreaLayoutProps) {
               aria-label={`Mở menu ${title.toLowerCase()}`}
               aria-haspopup="dialog"
               aria-expanded={open}
-              onClick={() => {
-                drawer.current?.showModal()
-                setOpen(true)
-              }}
+              onClick={openMenu}
             >
               <Icon name="menu" />
             </button>
             {hasAnyRole(user, ['DEPARTMENT_MANAGER', 'BOARD']) ? <SearchLink active={pathname === '/admin/search'} /> : <QuickSearch />}
+            {/* Điện thoại: hàng trên là tên trang hoặc nút về danh sách, các tab xuống hàng dưới. */}
+            {record?.parent ? (
+              <Link to={{ pathname: record.parent.to, search: filters[record.parent.to]?.search ?? '' }} state={filters[record.parent.to]?.state} data-back className="area-back">
+                <Icon name="arrow_back" className="text-[20px]" />
+                <span className="sr-only">Về </span>
+                {backLabel}
+              </Link>
+            ) : (
+              <b className="min-w-0 flex-1 truncate font-display text-[21px] font-bold lg:hidden">{openItem ? (openItem === current?.items[0] ? current?.label : openItem.label) : hit?.page.label}</b>
+            )}
             {record?.parent ? (
               <nav aria-label={record.page.title ?? record.page.label} className="area-tabs">
-                <Link to={{ pathname: record.parent.to, search: filters[record.parent.to]?.search ?? '' }} state={filters[record.parent.to]?.state} className="area-back">
-                  <Icon name="arrow_back" className="text-[20px]" />
-                  <span className="sr-only">Về </span>
-                  {backLabel}
-                </Link>
                 <RecordTabs record={record.page} tabs={recordTabs} params={params} pathname={pathname} />
                 {record.page.keepTabs && groupTabs}
                 <div id="record-tabs" className="contents" />
               </nav>
             ) : (
               current && (
-                <nav aria-label={current.label} className="area-tabs">
+                <nav aria-label={current.label} className={`area-tabs ${current.items.length === 1 ? 'max-lg:hidden' : ''}`}>
                   {groupTabs}
                 </nav>
               )
             )}
-            <div className="flex shrink-0 items-center gap-1 lg:ml-auto">
+            <div className="flex shrink-0 items-center gap-1 max-lg:order-2 lg:ml-auto">
               <AreaSwitch current="admin" />
               <AccountMenu profile={profile} showName={!record} className="max-lg:hidden" />
             </div>
@@ -334,6 +342,18 @@ export function AreaLayout({ title, root, menu }: AreaLayoutProps) {
           <Outlet />
         </div>
       </div>
+      <nav aria-label="Menu dưới" className="area-bottom fixed inset-x-0 bottom-0 z-20 grid auto-cols-fr grid-flow-col bg-ink pb-[env(safe-area-inset-bottom)] text-paper lg:hidden">
+        {bottom.map((item) => (
+          <Link key={item.to} to={item.to} aria-current={item === openItem ? 'page' : undefined} className={`${BOTTOM_ITEM} ${item === openItem ? 'text-apc-gold' : ''}`}>
+            <Icon name={item.icon ?? 'chevron_right'} className={`text-[23px] ${item === openItem ? '[font-variation-settings:"FILL"_1]' : ''}`} />
+            {item.to === '/admin/members' ? 'Thành viên' : item.label}
+          </Link>
+        ))}
+        <button type="button" aria-haspopup="dialog" aria-expanded={open} onClick={openMenu} className={BOTTOM_ITEM}>
+          <Icon name="more_horiz" className="text-[23px]" />
+          Thêm
+        </button>
+      </nav>
     </div>
   )
 }

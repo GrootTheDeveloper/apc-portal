@@ -41,6 +41,8 @@ export function FileUpload({ purpose, label = purpose === 'DOCUMENT' || purpose 
   const [preview, setPreview] = useState('')
   /** ảnh gốc đang chỉnh khung */
   const [cropping, setCropping] = useState<File | null>(null)
+  /** tệp chưa tải được vì mạng hay máy chủ, và các tệp đứng sau: giữ lại để thử tiếp, vì ảnh vừa chụp thường không lưu trong máy */
+  const [left, setLeft] = useState<readonly File[]>([])
 
   // Tải lên mất vài giây, lúc đó form có thể đã đổi: báo về bằng hàm của lần vẽ mới nhất để không ghi đè chữ vừa gõ.
   const uploaded = useRef(onUploaded)
@@ -85,16 +87,21 @@ export function FileUpload({ purpose, label = purpose === 'DOCUMENT' || purpose 
     return () => document.removeEventListener('paste', onPaste)
   }, [locked])
 
-  async function handleChange(event: React.ChangeEvent<HTMLInputElement>) {
+  function handleChange(event: React.ChangeEvent<HTMLInputElement>) {
     const files = [...(event.target.files ?? [])].slice(0, max ?? 1)
     event.target.value = ''
-    for (const file of files) if (!(await pick(file))) break
+    void pickAll(files)
+  }
+
+  async function pickAll(files: readonly File[]) {
+    for (const [index, file] of files.entries()) if (!(await pick(file, files.slice(index + 1)))) break
   }
 
   /** Trả về false khi tệp này lỗi, để không tải tiếp các tệp sau. */
-  async function pick(file: File) {
+  async function pick(file: File, rest: readonly File[]) {
     const reason = rejectReason(file, purpose)
     setError(reason)
+    setLeft([])
     // Đang chỉnh khung mà chọn nhầm tệp thì giữ ảnh cũ, hộp chỉnh khung tự báo lỗi.
     if (reason && cropping) return
     setFileName(file.name)
@@ -107,7 +114,7 @@ export function FileUpload({ purpose, label = purpose === 'DOCUMENT' || purpose 
     const croppable = !!crop && file.type !== 'image/gif'
     setCropping(croppable ? file : null)
     if (croppable) setStatus('idle')
-    else if (!(await send(file))) {
+    else if (!(await send(file, rest))) {
       setStatus('error')
       return false
     }
@@ -115,7 +122,7 @@ export function FileUpload({ purpose, label = purpose === 'DOCUMENT' || purpose 
   }
 
   /** Tải lên, trả về có xong không. */
-  async function send(file: File) {
+  async function send(file: File, rest: readonly File[] = []) {
     setStatus('uploading')
     setError('')
     onBusy?.(true)
@@ -126,6 +133,7 @@ export function FileUpload({ purpose, label = purpose === 'DOCUMENT' || purpose 
       return true
     } catch (caught) {
       setError(caught instanceof ApiError ? caught.message : 'Tụi mình chưa tải được tệp này lên. Bạn thử lại giúp nhé.')
+      if (caught instanceof ApiError && (caught.status === 0 || caught.status >= 500)) setLeft([file, ...rest])
       return false
     } finally {
       onBusy?.(false)
@@ -199,6 +207,11 @@ export function FileUpload({ purpose, label = purpose === 'DOCUMENT' || purpose 
             <span className="min-w-0 [overflow-wrap:anywhere]">
               {fileName}: {error}
             </span>
+            {left.length > 0 && (
+              <button type="button" className="tap ml-auto shrink-0 underline" onClick={() => void pickAll(left)}>
+                Thử lại
+              </button>
+            )}
           </p>
         )}
       </div>

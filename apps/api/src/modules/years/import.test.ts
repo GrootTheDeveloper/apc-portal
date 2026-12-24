@@ -64,6 +64,11 @@ describe('nhập năm cũ', () => {
     expect(await saved(FILE)).toBeNull()
   })
 
+  it('tháng do Excel tự đổi lúc lưu tệp mẫu vẫn đọc được', async () => {
+    const response = await call('board', 'POST', '/admin/years/import/validate', { year: 2024, text: 'Loại,Tên,Ngày\nBuổi,Buổi một,Mar-25\nBuổi,Buổi hai,Thg10-24\nBuổi,Buổi ba,Abc-25\n' })
+    expect(response.json().errors).toMatchObject([{ row: 2, column: 'date' }])
+  })
+
   it('còn một dòng sai thì không ghi dòng nào', async () => {
     const { rows } = (await validate({ year: FILE, text: TEXT })).json() as View
     const response = await commit({ year: FILE, rows: [...rows, { ...rows[3], date: 'hôm qua' }] })

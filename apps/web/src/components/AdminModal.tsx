@@ -1,12 +1,13 @@
 import { createContext, type FormEvent, type MouseEvent, type ReactNode, useContext, useEffect, useLayoutEffect, useRef, useState } from 'react'
 
+import { useSheetDrag } from '../hooks/useSheetDrag'
 import { anyUnsaved, draftSaver, leaveText, UnsavedContext, type LeaveText, type SaveDraft, type UnsavedScope, useUnsavedCheck } from '../hooks/useUnsaved'
 import { writeCount } from '../lib/api'
 import { Button } from './Button'
 import type { ButtonVariant } from './buttonClass'
 import { LeaveDialog } from './UnsavedGuard'
 
-type AdminModalProps = { title: string; onClose: () => void; children: ReactNode; narrow?: boolean; /** hộp nhỏ cho một việc ngắn: hỏi lại, đổi vài ô */ small?: boolean; /** hộp nhỏ, trên điện thoại trượt lên từ đáy thay vì phủ kín màn */ sheet?: boolean }
+type AdminModalProps = { title: string; onClose: () => void; children: ReactNode; narrow?: boolean; /** hộp nhỏ cho một việc ngắn: hỏi lại, đổi vài ô */ small?: boolean; /** hộp nhỏ, trên điện thoại trượt lên từ đáy thay vì phủ kín màn */ sheet?: boolean; /** trang con có địa chỉ riêng: nút Lùi tự đóng */ page?: boolean }
 
 type Head = { title: string; note?: string | undefined }
 
@@ -37,7 +38,7 @@ export function ModalCloseButton({ disabled = false, variant = 'outline', classN
  * ngoài hoặc `ModalCloseButton`. Đã nhập dở mà chưa lưu thì mọi cách đóng đều hỏi lại (STATE-08), kể cả link và nút Lùi
  * (UnsavedGuard); lưu thành công (API ghi dữ liệu) thì thôi hỏi. Là form thì con trỏ vào sẵn ô đầu tiên.
  */
-export function AdminModal({ title, onClose, children, narrow = false, small = false, sheet = false }: AdminModalProps) {
+export function AdminModal({ title, onClose, children, narrow = false, small = false, sheet = false, page = false }: AdminModalProps) {
   const ref = useRef<HTMLDialogElement>(null)
   const closeButton = useRef<HTMLButtonElement>(null)
   /** form vừa gõ và số lần ghi lúc đó: có lần ghi mới (đã lưu) hoặc form đã biến mất thì không còn gì để mất */
@@ -58,13 +59,7 @@ export function AdminModal({ title, onClose, children, narrow = false, small = f
     const dialog = ref.current
     if (!dialog) return
     dialog.showModal()
-    // Trang nền không cuộn khi modal đang mở.
-    const { overflow } = document.documentElement.style
-    document.documentElement.style.overflow = 'hidden'
-    return () => {
-      document.documentElement.style.overflow = overflow
-      dialog.close()
-    }
+    return () => dialog.close()
   }, [])
 
   // Nội dung tải sau nên chờ form hiện ra rồi mới đưa con trỏ vào; người dùng đã bấm chỗ khác thì thôi. Trang xem chi tiết
@@ -114,6 +109,8 @@ export function AdminModal({ title, onClose, children, narrow = false, small = f
     return () => document.removeEventListener('keydown', onKeyDown)
   }, [])
 
+  const drag = useSheetDrag(requestClose)
+
   function handleInput(event: FormEvent<HTMLDialogElement>) {
     const target = event.target as HTMLElement
     // Ô tìm, bộ lọc, tin để chép không phải dữ liệu cần lưu; ô của hộp chồng bên trên do hộp đó tự lo.
@@ -125,6 +122,7 @@ export function AdminModal({ title, onClose, children, narrow = false, small = f
   return (
     <dialog
       ref={ref}
+      data-page={page || undefined}
       aria-label={name}
       className={`admin-modal ${sheet ? 'admin-modal-small admin-modal-sheet' : small ? 'admin-modal-small' : narrow ? 'admin-modal-narrow' : ''}`}
       onInput={handleInput}
@@ -144,7 +142,7 @@ export function AdminModal({ title, onClose, children, narrow = false, small = f
       }}
     >
       <div className="admin-modal-frame">
-        <header className="flex items-center justify-between gap-3 border-b border-[#d5dde8] py-2.5 pl-4 pr-2.5">
+        <header {...(sheet ? drag : {})} className="flex items-center justify-between gap-3 border-b border-[#d5dde8] py-2.5 pl-4 pr-2.5">
           <div className="min-w-0">
             <p className="font-display text-[22px] font-bold leading-tight">{name}</p>
             {head?.note && <p className="text-[15px] text-muted">{head.note}</p>}

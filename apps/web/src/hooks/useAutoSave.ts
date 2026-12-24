@@ -1,6 +1,6 @@
 import { useContext, useEffect, useRef, useState } from 'react'
 
-import { ApiError, isOffline } from '../lib/api'
+import { ApiError } from '../lib/api'
 import { UnsavedContext, useUnsavedCheck } from './useUnsaved'
 
 export type AutoSave = {
@@ -12,7 +12,12 @@ export type AutoSave = {
   error: ApiError | null
   /** lưu ngay phần còn lại, không lưu được thì ném lỗi; gọi trước khi đưa ra ngoài */
   flush: () => Promise<void>
+  /** nhận `value` làm bản đã lưu, vd khi trang đổi ô nhập theo bản của người khác */
+  accept: (value: unknown) => void
 }
+
+/** Rớt mạng, quá hạn hoặc máy chủ đang thay bản mới: chưa biết đã lưu chưa, thử lại được. */
+const noAnswer = (error: unknown) => error instanceof ApiError && ['network', 'timeout'].includes(error.code)
 
 /**
  * Tự lưu nháp của trang soạn: ngừng sửa 1 giây thì lưu, mỗi lúc chỉ một lần gửi, đang gửi mà sửa tiếp thì lưu thêm lần nữa.
@@ -35,14 +40,25 @@ export function useAutoSave<T>(value: T, save: (value: T) => Promise<unknown>, r
   })
   const savedKey = useRef(key)
   const running = useRef<Promise<void> | null>(null)
+  /** bản gửi đi mà không thấy trả lời: máy chủ có thể đã lưu, nên gửi lại đúng bản đó trước rồi mới tới bản mới */
+  const unsure = useRef<typeof latest.current | null>(null)
 
   async function run() {
     setSaving(true)
     setError(null)
     try {
-      while (latest.current.key !== savedKey.current) {
-        const current = latest.current
-        await current.save(current.value)
+      while (unsure.current || latest.current.key !== savedKey.current) {
+        const again = unsure.current
+        const current = again ?? latest.current
+        unsure.current = null
+        try {
+          await current.save(current.value)
+        } catch (caught) {
+          if (noAnswer(caught)) unsure.current = current
+          // Bản cũ bị từ chối thì thôi, còn bản đang hiện trên màn.
+          else if (again) continue
+          throw caught
+        }
         savedKey.current = current.key
         setSaved({ key: current.key, at: new Date() })
       }
@@ -59,6 +75,13 @@ export function useAutoSave<T>(value: T, save: (value: T) => Promise<unknown>, r
       running.current = null
     })
     return running.current
+  }
+
+  function accept(next: unknown) {
+    savedKey.current = JSON.stringify(next)
+    unsure.current = null
+    setSaved({ key: savedKey.current, at: null })
+    setError(null)
   }
 
   const dirty = key !== saved.key
@@ -81,13 +104,18 @@ export function useAutoSave<T>(value: T, save: (value: T) => Promise<unknown>, r
     () => (ready && !stale ? flush : undefined),
   )
 
-  const offline = isOffline(error ?? undefined)
+  const waiting = ready && noAnswer(error)
   useEffect(() => {
-    if (!offline) return
+    if (!waiting) return
     const again = () => void flushRef.current().catch(() => {})
     window.addEventListener('online', again)
-    return () => window.removeEventListener('online', again)
-  }, [offline])
+    // Sóng yếu thì máy vẫn tưởng còn mạng nên không có sự kiện `online`: cứ 10 giây tự thử lại.
+    const timer = setInterval(again, 10_000)
+    return () => {
+      window.removeEventListener('online', again)
+      clearInterval(timer)
+    }
+  }, [waiting])
 
-  return { savedAt: saved.at, saving, dirty, error, flush }
+  return { savedAt: saved.at, saving, dirty, error, flush, accept }
 }

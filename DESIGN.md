@@ -2,7 +2,7 @@
 version: 02
 name: APC-Portal-design-system
 description: |
-  APC Portal speaks in the three colours hidden in the club's logo - flame red, wave blue and the gold swoosh - laid down as whole, flat fields of colour on a white page with deep navy ink. The logo itself is the motif: it is built from three separate pieces (red flame, gold swoosh, blue wave) that spell A, P and C, and the site assembles, splits and reuses those pieces. Type is rounded and heavy like the logo lettering (Baloo 2 for headings, Nunito for text) with JetBrains Mono for everything that reads like code: section labels written as `// comments`, chips, dates, paths. Buttons behave like keyboard keys. Motion is quick and springy but never required to read the page: sections rise into view and the home page snaps one screen at a time.
+  APC Portal speaks in the three colours hidden in the club's logo - flame red, wave blue and the gold swoosh - laid down as whole, flat fields of colour on a white page with deep navy ink. The logo itself is the motif: it is built from three separate pieces (red flame, gold swoosh, blue wave) that spell A, P and C, and the site assembles, splits and reuses those pieces. Type is rounded and heavy like the logo lettering (Baloo 2 for headings, Nunito for text) with JetBrains Mono for everything that reads like code: section labels written as `// comments`, chips, dates, paths. Buttons behave like keyboard keys. Motion is quick and springy but never required to read the page: sections rise into view.
 
 colors:
   red: "#C23B22"          # primary: main CTA, Join/Recruitment fields, highlights
@@ -124,7 +124,7 @@ Rules:
 ## 4. Layout
 
 - **Container**: `mx-auto w-full max-w-container-max` (1520px) with `px-4 md:px-8`. Split sections that bleed to the edge align their inner text with `lg:pl-[max(32px,calc((100vw-1520px)/2+32px))]`.
-- **Home page**: every section has class `screen` (`min-height: 100svh` on desktop ≥1024×640) and uses vh-based clamps for padding and type so it fits exactly one screen. `html.snap-home` enables mandatory scroll snap (`home.css`); the `.snap-end` sentinel after the footer is the last snap point, showing the Join band and the footer together.
+- **Home page**: every section has class `screen` (`min-height: 100svh` on desktop ≥1024×640) and uses vh-based clamps for padding and type so it fits exactly one screen.
 - **Inner pages**: `PageHero` field on top, then content sections with `py-[clamp(40px,7vh,80px)]`. Lists are either a 3-up grid of cards (`gap-x-8 gap-y-14`, 2-up from `sm`/`md`, 1-up on phones) or a ruled list of rows.
 - **Split sections** (home Activities, Projects, Login): two halves, one a colour field, one white, each with its own job (action vs. explanation, photo vs. list).
 - Grid children that hold long text, code or truncated strings need `min-w-0`.
@@ -139,13 +139,13 @@ Rules:
 
 | Piece | Where | Notes |
 |---|---|---|
-| `buttonClass(variant, extra)` / `<Button>` | `components/buttonClass.ts`, `Button.tsx` | Keycap button: lifts on hover, sinks on press. Variants `primary`, `blue`, `outline`, `text`, `danger`, `light` (when to use each: mục Khối dùng chung). Use `buttonClass` on `<Link>`/`<a>` that should look like a button; never wrap a `<Button>` in a `<Link>`. |
+| `buttonClass(variant, extra)` / `<Button>` | `components/buttonClass.ts`, `Button.tsx` | Keycap button: colour changes on hover, sinks on press. It never moves on hover. Variants `primary`, `blue`, `outline`, `text`, `danger`, `light` (when to use each: mục Khối dùng chung). Use `buttonClass` on `<Link>`/`<a>` that should look like a button; never wrap a `<Button>` in a `<Link>`. |
 | `pillClass(active)` | `components/buttonClass.ts` | Filter pills; give the group `role="group"` and each pill `aria-pressed`. |
 | `<Eyebrow>` | `components/Eyebrow.tsx` | `// comment` label as a `<p>`; colour via `className`, accepts `data-rv` and `style`. |
 | `<PageHero>` | `components/PageHero.tsx` | Header field for inner pages: `tone` ink/red/blue/gold, `comment`, `title`, `lede`, `top` (breadcrumb), `aside` (actions), `compact` for long titles. |
 | `<Breadcrumb>` | `components/Breadcrumb.tsx` | Mono path `trang chủ / sự kiện / …`, inherits colour from its field. |
 | `<Pagination>` | `components/Pagination.tsx` | Keycap number keys; current page is a pressed navy key. |
-| `<AsyncState>` | `components/AsyncState.tsx` | Loading (grey skeleton), error and empty (mascot, one title, one line, one button), success. Every page uses it. |
+| `<AsyncState>` | `components/AsyncState.tsx` | Loading (three mascots hopping in turn, `<Loading>`), error and empty (mascot, one title, one line, one button), success. Every page uses it. |
 | `<StatusScreen>` | `components/StatusScreen.tsx` | 404 inside the portal or admin frame, and pages still being built: big red code next to the explanation. |
 | `<NotFound>` | `pages/NotFound.tsx` | Public 404: gold field, mascot, search box, two buttons. Its `<main>` has class `no-banner`, which hides the recruitment strip. `public/maintenance.html` is the same layout in blue, fully self-contained. |
 | `<Navbar>` / `<SiteFooter>` | `layouts/` | Public frame. From 1280px: logo, seven links, search, one account button (`Đăng nhập`, or `Vào Portal` once signed in). Below that: a text button `Menu` / `Đóng` opening a full-screen menu. The footer has three columns; `Xem lại đơn, vé` (`/lookup`) is the only lookup link. |
@@ -174,10 +174,10 @@ Forms: inputs are white with a thin grey inset border (`inputClass`); options to
 
 - **Reveal**: `useReveal()` (in `RootLayout`) adds `.in` to each `main section` as it enters the viewport; children with `data-rv` (`data-rv="left"|"right"` for sideways) rise and fade in, staggered with `style={{ '--d': '90ms' }}`. Content is visible by default. It is hidden only once JS has added `rv-on` and the user has not asked for reduced motion.
 - **Rise**: `.rise` for things visible on load (hero).
-- **Home**: logo pieces assemble in Values, an auto-advancing accordion in Activities, and snap scrolling between screens.
-- **Feedback**: buttons lift and sink, photos zoom inside their frame, row arrows nudge, titles turn red on hover.
+- **Home**: logo pieces assemble in Values, an accordion in Activities that opens on tap; scrolling is ordinary, never snapped.
+- **Feedback**: buttons sink on press, photos zoom inside their frame, row arrows nudge, titles turn red on hover.
 - Animate with the individual `translate` / `scale` / `rotate` properties so motion never overwrites Tailwind `transform` utilities. Durations 150-700ms, easing `--ease-out`.
-- `prefers-reduced-motion`: all animation and transition durations collapse, reveal is skipped, snap stays but scrolling is instant.
+- `prefers-reduced-motion`: all animation and transition durations collapse, reveal is skipped.
 
 ## 9. Do and don't
 
@@ -197,9 +197,9 @@ Don't
 
 | Width | Changes |
 |---|---|
-| < 768px | One column; split sections stack (colour half first); nav is a full-screen menu; home sections grow to fit content (no snap). |
+| < 768px | One column; split sections stack (colour half first); nav is a full-screen menu; home sections grow to fit content. |
 | 768-1023px | 2-up grids; split sections still stacked. |
-| ≥ 1024px | 3-up grids, split sections side by side, one-screen home sections with snap (when the window is at least 640px tall). |
+| ≥ 1024px | 3-up grids, split sections side by side, one-screen home sections (when the window is at least 640px tall). |
 
 ## 11. Known gaps
 
@@ -210,7 +210,7 @@ Don't
 
 Khu này là công cụ làm việc: dày thông tin, vào thẳng việc. Phần này **thay** các quy tắc tiêu đề lớn, mảng màu, phím bấm nổi ở trên.
 
-**Khung** (`AreaLayout`): không có header và footer của trang web. Thanh trái 84px theo nhóm (Tổng quan, Thành viên, Sự kiện, Website, Email, Tài liệu, Tài khoản); một hàng trên cùng gồm nút tìm, tab các trang của nhóm, nút chuyển khu `AreaSwitch` (Của tôi, Quản trị), tên và ảnh mở `AccountMenu`. Dưới 1024px: thanh trái thành menu phủ kín màn (`<dialog>`, mục đang mở xổ sẵn trang con, cuối menu là "Về trang của tôi"), hàng tab xuống dòng riêng, gạch chân đỏ, cuộn ngang. Nội dung rộng hết màn hình. Trang con **không** tự đặt breadcrumb, link "← Quay lại", `max-w-*`, `mx-auto`, `px-gutter`, `py-*` ở `<main>`.
+**Khung** (`AreaLayout`): không có header và footer của trang web. Thanh trái 84px theo nhóm (Tổng quan, Thành viên, Sự kiện, Website, Email, Tài liệu, Tài khoản); một hàng trên cùng gồm nút tìm, tab các trang của nhóm, nút chuyển khu `AreaSwitch` (Của tôi, Quản trị), tên và ảnh mở `AccountMenu`. Dưới 1024px: thanh dưới bốn trang hay mở (`ADMIN_BOTTOM`) và nút Thêm, tự ẩn khi đang chọn dòng, soạn bài hay điền form dài; thanh trái thành menu phủ kín màn (`<dialog>`, mục đang mở xổ sẵn trang con, cuối menu là "Về trang của tôi"), hàng trên có tên trang (hoặc nút về danh sách), kính lúp và nút sang khu kia; hàng tab xuống dòng riêng, gạch chân đỏ, cuộn ngang, nhóm chỉ có một trang thì không vẽ hàng tab. Nội dung rộng hết màn hình. Trang con **không** tự đặt breadcrumb, link "← Quay lại", `max-w-*`, `mx-auto`, `px-gutter`, `py-*` ở `<main>`.
 
 **Thêm trang**: mọi mục của menu đã khai sẵn trong `ADMIN_MENU`; mục chưa có `page` thì chưa hiện và mở thẳng ra 404. Làm xong trang chỉ thêm dòng `page:`. Trang vẫn cho một vai mở qua link nhưng không muốn hiện trên menu của vai đó thì khai `menuRoles`.
 
@@ -227,7 +227,7 @@ Khu này là công cụ làm việc: dày thông tin, vào thẳng việc. Phầ
 
 **Trang hồ sơ** (`src/components/Record.tsx`):
 - Hàng trên cùng là của hồ sơ đó: nút tìm, nút về danh sách có chữ ("← Sự kiện"), rồi các tab kèm số đếm. Tab là route riêng thì khai báo `tab`, `icon`, `count` trong menu; tab cùng trang thì truyền `tabs` cho `RecordBar` và giữ trên URL bằng `?tab=`.
-- Dưới đó là `RecordHead`: ảnh, tên, một dòng thông tin, nhãn tình trạng, tối đa hai nút hay dùng, rồi nút **Thao tác** viền trắng. Đầu hồ sơ đứng yên khi đổi tab: tab là route riêng thì trang đó cũng đặt đầu hồ sơ (sự kiện dùng `EventTabHead`). Hồ sơ người thì thêm `boxed`.
+- Dưới đó là `RecordHead`: ảnh, tên, một dòng thông tin, nhãn tình trạng, tối đa hai nút hay dùng, rồi nút **Thao tác** viền trắng (điện thoại chỉ còn ba chấm). Đầu hồ sơ đứng yên khi đổi tab: tab là route riêng thì trang đó cũng đặt đầu hồ sơ (sự kiện dùng `EventTabHead`). Hồ sơ người thì thêm `boxed`.
 - Mọi việc còn lại nằm trong nút Thao tác (`RecordHead actions`), mỗi mục có icon, việc khó gỡ để cuối và khai `danger`. Từ hai nhóm trở lên mới hiện tên nhóm. Không rải nút trong nội dung.
 - Nội dung là một khung liền hai cột (`RecordFrame`): trái là thông tin nền chia nhóm; phải là các mục tóm tắt `RecordSection` (icon, tên mục viết hoa, thao tác của mục) gồm các dòng `RecordRow` (nhãn, giá trị, thao tác của dòng). Bảng để ở tab riêng, không để ở tab Thông tin.
 - Giá trị trống ghi nghiêng "Chưa có thông tin", không dùng dấu gạch.
@@ -244,9 +244,11 @@ Nút, ô nhập, nhãn, pill chung tự thu gọn trong `.admin-area` (`src/inde
 
 Chỗ của từng thành viên, không phải công cụ quản lý: thoáng, có hình, có dấu ấn cá nhân. Dùng chung nút, ô nhập, bảng, modal với khu quản trị; khác ở khung và nhịp.
 
-**Khung** (`PortalLayout`): từ 1024px là logo, năm mục (Bảng tin, Sự kiện, Hành trình, Ban, Thẻ của tôi), nút chuyển khu `AreaSwitch` (chỉ người có vai quản trị), chuông, tên và ảnh mở `AccountMenu`. Danh bạ cả CLB thuộc mục Ban. Dưới 1024px: logo, chuông, ảnh ở trên và thanh dưới bốn mục (Bảng tin, Sự kiện, Ban, Tôi); mục Tôi là trang `/portal/me`, gom mọi trang riêng của mình, và các trang đó tự có link "← Tôi" ở đầu. Không có cột mục bên trái. Nội dung rộng tối đa 1280px, trang không tự đặt lề. Thêm trang: khai báo ở `PORTAL_MENU`, muốn có mục thì thêm vào `PORTAL_TABS` hoặc `PORTAL_ACCOUNT`; trang phụ thì đặt link ở trang liên quan.
+**Khung** (`PortalLayout`): từ 1024px là logo, năm mục (Bảng tin, Sự kiện, Hành trình, Ban, Thẻ của tôi), nút chuyển khu `AreaSwitch` (chỉ người có vai quản trị), chuông, tên và ảnh mở `AccountMenu`. Danh bạ cả CLB thuộc mục Ban. Dưới 1024px: logo, chuông, ảnh ở trên và thanh dưới bốn mục (Bảng tin, Sự kiện, Ban, Tôi); mục Tôi là trang `/portal/me`, gom mọi trang riêng của mình, và các trang đó tự có đường về "← Tôi". Đường quay lại của mọi trang con là `<PortalBack to="…">`: điện thoại thì đứng thay logo trên thanh đầu trang, màn rộng hơn thì ở đầu nội dung. Không có cột mục bên trái. Nội dung rộng tối đa 1520px, trang không tự đặt lề. Thêm trang: khai báo ở `PORTAL_MENU`, muốn có mục thì thêm vào `PORTAL_TABS` hoặc `PORTAL_ACCOUNT`; trang phụ thì đặt link ở trang liên quan.
 
-**Khối**: `.portal-card` (nền trắng, viền 1px, bo 8px), cách nhau 16px; tiêu đề khối `.portal-h2` (14px, đậm, in hoa, chữ phụ). Bố cục thường là cột chính co giãn và cột phải tối đa 320 đến 380px.
+**Tên trang**: luôn là `<h1 className="portal-title">` (29px, từ 1024px là 44px), không tự gõ cỡ chữ. Điện thoại: trang gốc của thanh dưới (Bảng tin, Sự kiện, Ban, Tôi) có tên cạnh logo trên thanh đầu trang, `PortalLayout` tự đặt, nên h1 của trang thêm `max-lg:sr-only`; trang con thì đường quay lại ở thanh đầu trang, tên ở đầu nội dung. Laptop: tên ở đầu nội dung, hàng tab đứng cùng hàng bên phải tên (riêng mục Ban, hai trang chung một hàng tab ở trên cùng). Trang của một người, một ban, một buổi thì tên của họ là tên trang. Riêng Bảng tin ở laptop chỉ có tên cho trình đọc màn hình, để bài đầu lên cao.
+
+**Khối**: `.portal-card` (nền trắng, viền 1px, bo 8px), cách nhau 16px; tiêu đề khối `.portal-h2` (14px, đậm, in hoa, chữ phụ). Bài trên Bảng tin thêm `.edge-card`: điện thoại chạy sát hai mép màn, ngăn nhau bằng một vạch. Bố cục thường là cột chính co giãn và cột phải tối đa 320 đến 380px.
 
 **Màu len lỏi, không tràn**: nền luôn trắng. Mảng đặc chỉ dùng cho điểm nhấn của trang: khối sự kiện tiếp theo (navy), ô số liệu (xanh, vàng), đầu trang ban (xanh), thẻ thành viên. Mỗi màn một nút đỏ.
 
@@ -263,6 +265,7 @@ Xem thử mọi khối ở `/admin/ui` khi chạy bản phát triển. Mỗi kh�
 
 **`ListHead`**: hai hàng đầu của trang danh sách. Không có tab cấp hai thì đặt viên lọc vào `tabs`.
 `<ListHead tabs={<SubTabs …/>} extra={<YearSelect />} action={<Link className={buttonClass()} to="…">Thêm</Link>} more={<ActionMenu compact … />}>ô tìm, ô chọn</ListHead>`
+Trang có từ hai ô chọn (tính cả ô năm) thì đưa ô tìm vào `search`, ô chọn vào `filters={{ fields, count, onClear }}`: điện thoại gom chúng vào tấm sau nút Lọc (`FilterSheet`), từ 640px vẫn bày ra như thường.
 
 **`SubTabs`**: tab cấp hai gạch chân, mỗi tab một link; tab mặc định là link không có tham số.
 `<SubTabs label="Tuyển" tabs={[{ to: '/admin/recruitment', label: 'Xét đơn', count: 12 }, { to: '/admin/recruitment?tab=results', label: 'Báo kết quả' }]} />`
@@ -287,8 +290,11 @@ Trang giữ năm ở nơi khác thì truyền `value`, `onChange`; `options` là
 
 **Đang mở trang khác** (`RouteProgress`, đặt sẵn một lần ở `routes.tsx`): vạch đỏ chạy ở mép trên khi mã của trang tải quá 150ms. Trang không tự thêm. Mã của trang tải hỏng thì `RouteErrorBoundary` tự tải lại một lần, hoặc báo rớt mạng rồi tự mở tiếp khi có mạng.
 
-**`StickyAction`**: nút chính của màn điện thoại, dính đáy, tự nằm trên thanh menu dưới của khu thành viên. `ListHead action` đã bọc sẵn.
+**`StickyAction`**: nút chính của màn điện thoại, dính đáy, tự nằm trên thanh menu dưới. `ListHead action` đã bọc sẵn.
 `<StickyAction><Button>Giữ chỗ</Button></StickyAction>`
+
+**Quay lại trên điện thoại** (`useBackPlace`, `UnsavedGuard`, đặt sẵn ở khung trang): nút Lùi về đúng chỗ đang đọc, đang mở hộp thì chỉ đóng hộp. Link quay lại của trang con thêm `data-back` để về đúng bộ lọc cũ. Phần đang xổ, số trang không nằm trên URL thì dùng `useKept` thay `useState`.
+`<Link data-back to="/news"><Icon name="arrow_back" />Tin tức</Link>` · `const [page, setPage] = useKept('bài', 1)`
 
 **`ActionMenu`**: nút Thao tác, hoặc nút ba chấm khi có `compact`. Trong bảng thì nhãn ghi rõ của dòng nào.
 `<ActionMenu label="Thao tác" items={[{ label: 'Sửa', icon: 'edit', onClick: edit }, { label: 'Hủy buổi', icon: 'event_busy', danger: true, onClick: ask }]} />`
@@ -325,7 +331,7 @@ Bản chưa công khai thì thêm `direct`: bấm là lưu nốt rồi đi tiế
 `<ZaloButton phone={member.phoneNumber} text="Chào Long, …" onSent={markSent} />`
 Trong danh sách người thì thêm `compactName={member.fullName}`: nút vuông chỉ có icon.
 
-**`AsyncState`**: bọc mọi phần tải từ API. `skeleton` chọn hình khung mờ đúng hình trang: `list` (mặc định), `cards` cho lưới thẻ, `record` cho trang một đối tượng; `compact` cho chỗ nhúng nhỏ trong form, trong thẻ, mỗi trạng thái một dòng chữ; `filtered` khi đang tìm hoặc lọc; `emptyNote` nói vì sao trống; `emptyAction` là một việc để bấm. Rớt mạng thì tự tải lại khi có mạng; máy chủ đang thay bản mới, thử nhiều lần quá và web hỏng đều có màn riêng.
+**`AsyncState`**: bọc mọi phần tải từ API. lúc tải hiện ba linh vật nhảy lần lượt (`<Loading>`), mới mở web thì ba bạn đứng giữa màn trắng (`#splash`) tới khi trang đủ phông, dữ liệu và ảnh đầu; `compact` cho chỗ nhúng nhỏ trong form, trong thẻ, mỗi trạng thái một dòng chữ; `filtered` khi đang tìm hoặc lọc; `emptyNote` nói vì sao trống; `emptyAction` là một việc để bấm. Rớt mạng thì tự tải lại khi có mạng; máy chủ đang thay bản mới, thử nhiều lần quá và web hỏng đều có màn riêng.
 `<AsyncState loading={…} error={…} empty={items.length === 0} filtered={!!q} emptyText={`Không thấy ai tên “${q}”`} emptyNote="Bạn đang lọc trong ban Chuyên môn." onRetry={reload}>…</AsyncState>`
 
 **`MascotState`**: màn trống, lỗi hay hết việc tự dựng ngoài `AsyncState`. `kind`: `empty`, `search`, `denied`, `offline`, `broken`, `updating`, `rest`.

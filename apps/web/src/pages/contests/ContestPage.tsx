@@ -13,6 +13,7 @@ import { useFanpage } from '../../hooks/useFanpage'
 import { guardRedirect } from '../../lib/auth'
 import { deadline, splitEdition } from '../../lib/contest'
 import { formatDate, formatDayMonth, vnParts } from '../../lib/format'
+import { uploadedImage } from '../../lib/image'
 import { Mark } from '../events/list/EventsHero'
 import { type ContestState, contestState, type PublicContest, rulesUrl } from './types'
 
@@ -45,7 +46,7 @@ export function ContestPage() {
     <main>
       {contest === undefined ? (
         <div className={`${wrapClass} px-4 py-10 md:px-8`}>
-          <AsyncState loading={loading} skeleton="record" error={error} empty={false} onRetry={reload}>
+          <AsyncState loading={loading} error={error} empty={false} onRetry={reload}>
             {null}
           </AsyncState>
         </div>
@@ -72,6 +73,10 @@ function Contest({ contest }: { contest: PublicContest | null }) {
         </div>
         <div className={`relative ${wrapClass} pb-[120px] pt-[22px] lg:min-h-[440px] lg:pb-[62px] lg:pt-[46px]`}>
           <div className="lg:max-w-[600px]">
+            <Link data-back to="/events" className="mb-1 inline-flex min-h-11 items-center gap-1.5 font-extrabold text-paper hover:text-paper hover:underline">
+              <Icon name="arrow_back" className="text-[20px]" />
+              Sự kiện
+            </Link>
             <Eyebrow>cuộc thi lập trình của clb</Eyebrow>
             <h1 className="mt-1.5 font-display text-[50px] font-extrabold leading-[1.03] tracking-[-0.02em] [overflow-wrap:anywhere] lg:mt-2 lg:text-[76px]">
               {name}
@@ -159,7 +164,7 @@ function Contest({ contest }: { contest: PublicContest | null }) {
               ))}
             </div>
             <p className="mt-3">
-              Bạn còn thắc mắc? <FanpageLink url={fanpage} className="inline-flex min-h-8 items-center font-extrabold text-apc-blue underline underline-offset-2" />
+              Bạn còn thắc mắc? <FanpageLink url={fanpage} className="inline-flex min-h-11 items-center font-extrabold text-apc-blue underline underline-offset-2" />
             </p>
           </div>
           {contest?.previous && <Previous contest={contest.previous} />}
@@ -182,7 +187,7 @@ function Contest({ contest }: { contest: PublicContest | null }) {
 }
 
 const Eyebrow = ({ children }: { children: ReactNode }) => (
-  <p className="font-code text-[15px] font-bold text-apc-gold-soft">
+  <p className="font-code text-[15px] font-bold text-apc-gold-pale">
     <span aria-hidden className="opacity-60">
       {'// '}
     </span>
@@ -192,7 +197,7 @@ const Eyebrow = ({ children }: { children: ReactNode }) => (
 
 const Photo = ({ className }: { className: string }) => (
   <div className={className}>
-    <img src="/assets/home/photos/contest.jpg" alt="Linh vật APC giơ cúp chạy về đích" className="h-full w-full rounded-[20px] border-[7px] border-paper object-cover object-[50%_42%]" />
+    <img {...uploadedImage('/assets/home/photos/contest.jpg', '(min-width: 640px) 520px, 100vw')} alt="Linh vật APC giơ cúp chạy về đích" className="h-full w-full rounded-[20px] border-[7px] border-paper object-cover object-[50%_42%]" />
   </div>
 )
 
@@ -358,7 +363,7 @@ function Previous({ contest }: { contest: NonNullable<PublicContest['previous']>
   const { topPrize } = contest
   return (
     <article className="overflow-hidden rounded-[20px] bg-ink text-paper">
-      <img src="/assets/home/photos/award.jpg" alt="Ba linh vật nâng cúp" loading="lazy" className="h-[170px] w-full object-cover object-[50%_30%] sm:h-[250px]" />
+      <img loading="lazy" {...uploadedImage('/assets/home/photos/award.jpg', '(min-width: 1024px) 50vw, 100vw')} alt="Ba linh vật nâng cúp" className="h-[170px] w-full object-cover object-[50%_30%] sm:h-[250px]" />
       <div className="px-[22px] pb-[22px] pt-[18px]">
         <Eyebrow>lần trước</Eyebrow>
         <h2 className="mb-0.5 mt-1 font-display text-[32px] font-extrabold leading-[1.05] [overflow-wrap:anywhere] lg:text-[40px]">

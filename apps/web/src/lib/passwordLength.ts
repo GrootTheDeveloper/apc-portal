@@ -1,5 +1,5 @@
 /** Khớp PASSWORD_MIN của API (password-policy.ts). */
-export const PASSWORD_MIN = 15
+export const PASSWORD_MIN = 8
 
 /** Đếm theo ký tự sau khi chuẩn hóa để chữ có dấu không bị tính thành hai. */
 export function passwordLength(value: string): { enough: boolean; text: string } {

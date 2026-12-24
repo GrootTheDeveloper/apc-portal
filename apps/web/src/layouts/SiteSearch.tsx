@@ -27,7 +27,7 @@ export function SiteSearch({ onSearch, defaultValue, autoFocus = false }: SiteSe
           maxLength={100}
           enterKeyHint="search"
           placeholder="Tìm sự kiện, tin tức, thành viên"
-          className="min-w-0 flex-1 bg-transparent text-[16.5px] font-bold outline-none placeholder:text-ink"
+          className="min-w-0 flex-1 bg-transparent text-[16.5px] font-bold !outline-none placeholder:text-ink"
         />
       </label>
     </form>

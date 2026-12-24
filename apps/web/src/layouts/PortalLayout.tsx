@@ -4,6 +4,7 @@ import { Link, Outlet, useLocation } from 'react-router-dom'
 import { AreaSwitch } from '../components/AreaSwitch'
 import { Icon } from '../components/Icon'
 import { PersonAvatar } from '../components/PersonAvatar'
+import { PortalBack } from '../components/PortalBack'
 import { useAuth } from '../hooks/useAuth'
 import { portalHome } from '../lib/auth'
 import { isPortalLinkActive, isUnder, PORTAL_BOTTOM, portalTabs, PROFILE_EDIT } from '../lib/menu'
@@ -15,7 +16,7 @@ import { NoticesContext, useLoadNotices } from './notices'
 /**
  * Khung các trang /portal/* (Sitemap mục 7). Máy tính: logo, năm mục, nút chuyển khu, chuông, menu dưới tên. Điện thoại
  * (dưới 1024px): logo, chuông, ảnh ở trên và thanh dưới bốn mục; các trang riêng của mình gom vào trang Tôi. Nội dung rộng
- * tối đa 1280px. Cựu thành viên chỉ có các trang riêng của mình: không chuông, không thanh dưới. Các mục sửa ở src/lib/menu.ts. Quy tắc bố cục: DESIGN.md.
+ * tối đa 1520px. Cựu thành viên chỉ có các trang riêng của mình: không chuông, không thanh dưới. Các mục sửa ở src/lib/menu.ts. Quy tắc bố cục: DESIGN.md.
  */
 export function PortalLayout() {
   const { user } = useAuth()
@@ -28,25 +29,32 @@ export function PortalLayout() {
   const focused = pathname === PROFILE_EDIT
   // Trang riêng của mình: không thuộc ba mục đầu của thanh dưới, cũng không phải thông báo (vào từ chuông).
   const mine = !PORTAL_BOTTOM.some((link) => isPortalLinkActive(pathname, link)) && !['/portal/notifications', '/portal/announcements'].some((to) => isUnder(pathname, to))
+  // Các trang con này tự có đường quay lại trang cha của mình.
+  const ownBack = ['/portal/profile/achievements', '/portal/projects', '/portal/journey/summary', '/portal/certificates', '/portal/account/roles'].some((to) => isUnder(pathname, to))
+  // Trang gốc của thanh dưới không có đường quay lại, nên tên trang đứng cạnh logo.
+  const here = onMe ? 'Tôi' : PORTAL_BOTTOM.find((tab) => tab.to === pathname || tab.also === pathname)?.label
   const bottomClass = (active: boolean) =>
     `grid min-h-[58px] place-items-center content-center gap-0.5 text-[13.5px] font-bold ${active ? 'text-apc-blue' : 'text-ink'}`
 
   return (
     <MyProfileContext.Provider value={profile}>
     <NoticesContext.Provider value={notices}>
-      <div className="admin-area portal-area min-h-screen bg-paper" style={focused || alumni ? ({ '--tabbar': '0px' } as CSSProperties) : undefined}>
+      <div className="admin-area portal-area min-h-screen bg-paper max-sm:[--portal-header:3.75rem]" style={focused || alumni ? ({ '--tabbar': '0px' } as CSSProperties) : undefined}>
         <a href="#area-content" className="sr-only focus:not-sr-only focus:fixed focus:left-2 focus:top-2 focus:z-50 focus:bg-paper focus:p-3">
           Tới nội dung
         </a>
-        <header className={`sticky top-0 z-20 bg-paper ${focused ? 'max-lg:hidden' : ''}`}>
-          <div className="mx-auto flex max-w-[1280px] items-center gap-3 px-4 py-2 lg:px-8 lg:pb-3 lg:pt-5">
-            <Link to={portalHome(user)} className="flex min-h-11 min-w-11 shrink-0 items-center lg:-mr-2.5" aria-label={alumni ? 'Về trang của bạn' : 'Về Bảng tin'}>
+        <header className={`sticky top-0 z-20 bg-paper max-sm:h-[var(--portal-header)] ${focused ? 'max-lg:hidden' : ''}`}>
+          <div className="mx-auto flex max-w-[1520px] items-center gap-3 px-4 py-2 lg:box-content lg:px-8 lg:pb-3 lg:pt-5 2xl:px-10">
+            {/* PortalBack đặt đường quay lại của trang con vào đây trên điện thoại, logo nhường chỗ. */}
+            <div id="portal-back" className="flex min-w-0 empty:hidden" />
+            <Link to={portalHome(user)} className="portal-logo flex min-h-11 min-w-11 shrink-0 items-center lg:-mr-2.5" aria-label={alumni ? 'Về trang của bạn' : 'Về Bảng tin'}>
               <span className="mark-stack block w-7 lg:w-8">
                 {['red', 'gold', 'blue'].map((color) => (
                   <img key={color} src={`/assets/home/mark/mark-${color}.png`} alt="" />
                 ))}
               </span>
             </Link>
+            {here && <b aria-hidden className="portal-here min-w-0 truncate font-display text-[21px] font-bold lg:hidden">{here}</b>}
             <nav aria-label="Menu thành viên" className="flex min-w-0 gap-1 overflow-x-auto max-lg:hidden">
               {portalTabs(user).map((tab) => {
                 const active = isPortalLinkActive(pathname, tab)
@@ -55,8 +63,8 @@ export function PortalLayout() {
                     key={tab.to}
                     to={tab.to}
                     aria-current={active ? 'page' : undefined}
-                    className={`inline-flex min-h-11 items-center whitespace-nowrap rounded-lg px-3.5 text-[16px] font-bold transition-colors focus-visible:outline-offset-[-3px] ${
-                      active ? 'bg-apc-blue text-paper' : 'text-apc-blue hover:bg-soft'
+                    className={`inline-flex min-h-11 items-center whitespace-nowrap rounded-lg px-3.5 text-[16px] font-bold transition-colors ${
+                      active ? 'bg-apc-blue text-paper focus-visible:outline-offset-[-6px] focus-visible:outline-paper' : 'text-apc-blue hover:bg-soft focus-visible:outline-offset-[-3px]'
                     }`}
                   >
                     {tab.label}
@@ -74,13 +82,9 @@ export function PortalLayout() {
             </div>
           </div>
         </header>
-        <div id="area-content" tabIndex={-1} className="mx-auto max-w-[1280px] px-4 pb-24 pt-1.5 outline-none lg:px-8 lg:pb-10">
-          {/* Thành tích đã có nút về Hồ sơ của tôi. */}
-          {mine && !onMe && !focused && pathname !== '/portal/profile/achievements' && (
-            <Link to="/portal/me" className="mb-1 inline-flex min-h-11 items-center gap-1.5 font-extrabold text-apc-blue lg:hidden">
-              <Icon name="arrow_back" className="text-[20px]" />
-              Tôi
-            </Link>
+        <div id="area-content" tabIndex={-1} className="mx-auto max-w-[1520px] px-4 pb-24 pt-1.5 outline-none lg:box-content lg:px-8 lg:pb-10 2xl:px-10">
+          {mine && !onMe && !focused && !ownBack && (
+            <PortalBack to="/portal/me" className="lg:hidden">Tôi</PortalBack>
           )}
           <MyProfileReloadContext.Provider value={reload}>
             <Outlet />

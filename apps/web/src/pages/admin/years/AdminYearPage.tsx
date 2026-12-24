@@ -277,7 +277,7 @@ export function AdminYearPage() {
                 <tr key={program.id} className="relative cursor-pointer">
                   <td className="whitespace-nowrap font-bold text-muted max-sm:hidden">{timeOf(program)}</td>
                   <td>
-                    <button type="button" aria-haspopup="dialog" className="text-left font-bold text-apc-blue after:absolute after:inset-0 hover:underline" onClick={() => setDialog(program)}>
+                    <button type="button" aria-haspopup="dialog" className="row-link" onClick={() => setDialog(program)}>
                       {program.title}
                     </button>
                     {program.lesson && (
@@ -329,7 +329,7 @@ export function AdminYearPage() {
         </p>
       )}
 
-      <AsyncState loading={loading} skeleton="record" error={error} refreshing={refreshing} empty={false} onRetry={reload}>
+      <AsyncState loading={loading} error={error} refreshing={refreshing} empty={false} onRetry={reload}>
         {year && sparse && table}
         {year && !sparse && (
           <>
@@ -363,12 +363,12 @@ export function AdminYearPage() {
                 Số liệu này được nhập tay từ báo cáo năm.
               </p>
             )}
-            <div className="mt-4 grid items-start gap-4 lg:grid-cols-[minmax(0,1fr)_350px]">
+            <div className="mt-4 grid items-start gap-4 lg:grid-cols-[minmax(0,1fr)_350px] min-[1700px]:grid-cols-[minmax(0,1fr)_640px]">
               {table}
               <div className="grid min-w-0 gap-4">
                 <section className="admin-panel px-4 py-2.5">
                   <h2 className="mb-1.5 font-display text-[20px] font-bold">Ai giữ vai gì</h2>
-                  <ul>
+                  <ul className="min-[1700px]:grid min-[1700px]:grid-cols-2 min-[1700px]:gap-x-6">
                     {year.officers.map((officer) => (
                       <li key={officer.id} className="flex items-center gap-3 border-t border-[#d5dde8] py-1.5">
                         <PersonAvatar name={officer.fullName} src={officer.avatarUrl} size={36} />

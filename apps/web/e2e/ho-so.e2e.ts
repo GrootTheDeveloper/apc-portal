@@ -34,6 +34,15 @@ test.describe('Hồ sơ của tôi', () => {
     await owner.getByLabel('Kỹ năng khác').fill(`Hàn mạch ${tag}`)
     await owner.getByLabel('Kỹ năng khác').press('Enter')
     await expect(owner.getByRole('button', { name: `Hàn mạch ${tag}` })).toHaveAttribute('aria-pressed', 'true')
+    // Dán link: gõ sai thì báo ở ô, đúng thì nhận ra là trang gì.
+    const link = owner.getByRole('textbox', { name: 'Link của bạn' })
+    for (const button of await owner.getByRole('button', { name: /^Bỏ link/ }).all()) await button.click()
+    await link.fill('khong phai link')
+    await link.press('Enter')
+    await expect(owner.getByText('Link chưa đúng, bạn thử lại dạng github.com/ten-cua-ban nhé.')).toBeVisible()
+    await link.fill(`github.com/thu-${tag}`)
+    await link.press('Enter')
+    await expect(owner.getByRole('listitem').filter({ hasText: `github.com/thu-${tag}` })).toContainText('GitHub')
     await owner.getByLabel('Tải ảnh lên').setInputFiles(AVATAR)
     await expect(owner.getByRole('button', { name: 'Bỏ ảnh' })).toBeVisible()
     await owner.getByRole('button', { name: 'Lưu' }).click()
@@ -52,6 +61,7 @@ test.describe('Hồ sơ của tôi', () => {
     await expect(friend.getByRole('link', { name: /^Nhắn Zalo cho User member\.b/ })).toHaveAttribute('href', `https://zalo.me/${phone}`)
     await list.getByRole('link', { name: 'User member.b', exact: true }).click()
     await expect(friend.getByText(`${shown}, bạn ấy chia sẻ với cả CLB`)).toBeVisible()
+    await expect(friend.getByRole('link', { name: 'GitHub' })).toHaveAttribute('href', `https://github.com/thu-${tag}`)
     await expect(friend.getByText('Buổi đã tham gia')).toHaveCount(0)
 
     await owner.goto('/portal/profile/edit')

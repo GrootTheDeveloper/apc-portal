@@ -23,6 +23,8 @@ beforeAll(async () => {
   await people.add('manager', 'DEPARTMENT_MANAGER')
   await people.add('member')
   await people.add('left', null, { memberStatus: 'LEFT' })
+  // Tuyển vào đầu năm học mới, trước khi CLB kịp khép năm cũ.
+  await people.add('recruit', null, { joinedAt: new Date(`${YEAR + 1}-10-03T00:00:00Z`) })
   await app.ready()
   current = (await view()).year
 })
@@ -60,9 +62,9 @@ describe('sang năm mới', () => {
 
   it('chưa tới tháng 10 thì chưa mở; mở xong thì khóa năm cũ, chép chỉ tiêu, và bấm lại 409', async () => {
     await rolledBack(async (tx) => {
-      // Chặn tệp test khác xóa người giữa lúc chụp danh sách.
-      await tx.$executeRaw`LOCK TABLE users IN SHARE ROW EXCLUSIVE MODE`
       await tx.clubYear.updateMany({ where: { status: 'RUNNING' }, data: { status: 'CLOSED' } })
+      // Chặn tệp test khác xóa hay khóa dòng người giữa lúc chụp danh sách; khóa sau dòng năm, cùng thứ tự với API, để không chờ chéo.
+      await tx.$executeRaw`LOCK TABLE users IN EXCLUSIVE MODE`
       await tx.clubYear.create({ data: { startYear: YEAR, status: 'RUNNING', targetMembers: 20 } })
       const started = new Date(`${YEAR}-11-02T00:00:00Z`)
       await tx.userRole.create({ data: { userId: users.board!.id, role: 'BOARD', position: 'CHAIR', status: 'ACTIVE', startsAt: started, reason: 'test' } })
@@ -75,6 +77,7 @@ describe('sang năm mới', () => {
       expect(old).toMatchObject({ status: 'CLOSED', lockedAt: now, closedAt: now, finalStats: { members: old.members.length } })
       expect(old.members.map((member) => member.userId)).toContain(users.member!.id)
       expect(old.members.map((member) => member.userId)).not.toContain(users.left!.id)
+      expect(old.members.map((member) => member.userId)).not.toContain(users.recruit!.id)
       expect(old.officers.filter((officer) => officer.userId === users.board!.id)).toMatchObject([{ position: 'CHAIR', startsAt: started }])
       expect(await tx.clubYear.findUnique({ where: { startYear: YEAR + 1 } })).toMatchObject({ status: 'RUNNING', targetPrograms: 11, targetVisits: 240, targetPosts: null, targetMembers: 20 })
       await expect(openNextYear(tx, request, now)).rejects.toMatchObject({ statusCode: 409 })

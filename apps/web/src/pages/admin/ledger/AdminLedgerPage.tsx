@@ -6,9 +6,9 @@ import { AsyncState } from '../../../components/AsyncState'
 import { Button } from '../../../components/Button'
 import { ConfirmDialog } from '../../../components/ConfirmDialog'
 import { Icon } from '../../../components/Icon'
+import { ListHead } from '../../../components/ListHead'
 import { MascotState } from '../../../components/MascotState'
 import { Pagination } from '../../../components/Pagination'
-import { StickyAction } from '../../../components/StickyAction'
 import { YearSelect } from '../../../components/YearSelect'
 import { useApi } from '../../../hooks/useApi'
 import { useSchoolYear } from '../../../hooks/useSchoolYear'
@@ -157,31 +157,27 @@ export function AdminLedgerPage() {
 
   return (
     <main>
-      <div className="mb-3.5 flex flex-wrap items-end gap-3 max-sm:gap-2">
-        <div className="min-w-0 flex-1">
-          <p className="font-code text-[15px] font-bold text-apc-blue max-sm:text-[14px]">
-            {`// năm học ${yearLabel(year)}`}
-          </p>
-          <h1 className="font-display text-[34px] font-extrabold leading-[1.05] max-sm:text-[28px]">Sổ thu chi</h1>
-        </div>
-        <div className="max-sm:order-1 max-sm:basis-full">
-          <YearSelect />
-        </div>
-        <Button type="button" variant="outline" disabled={busy || !data || data.total === 0} onClick={() => download('/admin/ledger/export', { year })}>
-          <Icon name="download" className="text-[20px]" />
-          Tải sổ về Excel
-        </Button>
-        {data && !data.locked && (
-          <div className="lg:hidden">
-            <StickyAction>
-              <Button type="button" onClick={() => setDialog({ type: 'new' })}>
-                <Icon name="add" className="text-[20px]" />
-                Ghi khoản mới
-              </Button>
-            </StickyAction>
-          </div>
-        )}
-      </div>
+      <h1 className="sr-only">Sổ thu chi</h1>
+      <ListHead
+        tabs={<YearSelect />}
+        action={
+          data &&
+          !data.locked && (
+            <Button type="button" className="lg:hidden" onClick={() => setDialog({ type: 'new' })}>
+              <Icon name="add" className="text-[20px]" />
+              Ghi khoản mới
+            </Button>
+          )
+        }
+        more={
+          <Button type="button" variant="outline" disabled={busy || !data || data.total === 0} onClick={() => download('/admin/ledger/export', { year })}>
+            <Icon name="download" className="text-[20px]" />
+            <span>
+              Tải sổ<span className="max-sm:sr-only"> về Excel</span>
+            </span>
+          </Button>
+        }
+      />
 
       <AsyncState loading={loading} error={error} empty={false} onRetry={reload}>
         {data && (

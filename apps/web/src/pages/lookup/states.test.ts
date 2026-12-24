@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 
-import { applicationState, mapUrl, ticketState, timeChange } from './states'
+import { applicationState, handedOver, mapUrl, ticketState, timeChange } from './states'
 import type { ApplicationResult } from './types'
 
 const now = new Date('2026-12-20T05:00:00Z')
@@ -26,14 +26,16 @@ describe('applicationState', () => {
 })
 
 it('ticketState: buổi hủy đứng trước, rồi tới chỗ đã hủy, rồi buổi đã qua', () => {
-  const ticket = (status: 'REGISTERED' | 'CANCELLED', eventStatus: 'PUBLISHED' | 'CANCELLED' | 'ENDED', endAt = '2026-12-21T00:00:00Z', postponedAt: string | null = null) =>
-    ticketState({ status, event: { status: eventStatus, endAt, postponedAt } }, now)
+  const ticket = (status: 'REGISTERED' | 'CANCELLED', eventStatus: 'PUBLISHED' | 'CANCELLED' | 'ENDED', endAt = '2026-12-21T00:00:00Z', postponedAt: string | null = null, cancelReason: string | null = null) =>
+    ticketState({ status, event: { status: eventStatus, endAt, postponedAt, cancelReason } }, now)
   expect(ticket('REGISTERED', 'PUBLISHED')).toBe('seated')
   expect(ticket('REGISTERED', 'PUBLISHED', '2026-12-19T00:00:00Z')).toBe('past')
   expect(ticket('REGISTERED', 'PUBLISHED', '2026-12-19T00:00:00Z', '2026-12-18T00:00:00Z')).toBe('seated')
   expect(ticket('REGISTERED', 'ENDED')).toBe('past')
   expect(ticket('CANCELLED', 'ENDED')).toBe('cancelled')
   expect(ticket('CANCELLED', 'CANCELLED')).toBe('eventCancelled')
+  // Đã hủy rồi lưu trữ.
+  expect(ticket('REGISTERED', 'ENDED', undefined, null, 'Phòng trùng lịch')).toBe('eventCancelled')
 })
 
 it('timeChange nói trễ hay sớm bao lâu, khác ngày thì ghi ngày', () => {
@@ -47,4 +49,16 @@ it('timeChange nói trễ hay sớm bao lâu, khác ngày thì ghi ngày', () =>
 it('mapUrl tìm trường khi nơi hẹn là phòng học, tìm đúng tên khi là quán', () => {
   expect(decodeURIComponent(mapUrl('Phòng 502'))).toContain('Trường+Đại+học')
   expect(decodeURIComponent(mapUrl('Quán Góc Sân'))).toContain('Quán+Góc+Sân')
+})
+
+it('mã và email trong lịch sử của tab chỉ dùng được 30 phút, để người ngồi sau trên máy chung không mở được', () => {
+  const mine = { email: 'an@st.umt.edu.vn', code: '7K2F9MXD3HQ8' }
+  const at = now.getTime()
+  const minutes = (value: number) => at + value * 60_000
+  expect(handedOver(null, at)).toBeNull()
+  expect(handedOver({ reminder: {} }, at)).toBeNull()
+  // Vừa được trang khác đưa sang thì chưa có giờ.
+  expect(handedOver(mine, at)).toEqual({ ...mine, at, fresh: true })
+  expect(handedOver({ ...mine, at }, minutes(29))).toEqual({ ...mine, at, fresh: false })
+  expect(handedOver({ ...mine, at }, minutes(31))).toBe('expired')
 })

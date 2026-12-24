@@ -36,10 +36,10 @@ const headingClass = 'font-display font-extrabold leading-[1.08] tracking-[-0.02
 const markClass = 'mt-[0.09em] inline-block rounded-[0.12em] bg-apc-gold px-[0.15em] pb-[0.05em] text-ink'
 
 /** Mảnh lửa của logo phóng to, chìm trong nền đỏ. */
-export function Shard({ className }: { className: string }) {
+export function Shard({ className, eager = false }: { className: string; eager?: boolean }) {
   return (
     <div aria-hidden className="absolute inset-0 overflow-hidden">
-      <img alt="" loading="lazy" src="/assets/mascot/manh_do.webp" width={560} height={503} className={`pointer-events-none absolute max-w-none ${className}`} />
+      <img alt="" loading={eager ? 'eager' : 'lazy'} src="/assets/mascot/manh_do.webp" width={560} height={503} className={`pointer-events-none absolute max-w-none ${className}`} />
     </div>
   )
 }
@@ -55,7 +55,7 @@ export function JoinStrip({ band, round }: { band: Band; round: OpenRound }) {
   return (
     <aside aria-label="Gia nhập APC" className="join-band relative mt-14 bg-apc-red text-paper">
       <Shard className="-right-10 -top-28 w-[480px] max-md:-right-16 max-md:-top-10 max-md:w-[290px]" />
-      <div className="relative mx-auto max-w-container-max px-4 py-7 md:px-8 md:py-11 lg:pr-[270px]">
+      <div className="relative mx-auto max-w-[1584px] px-4 py-7 md:px-8 md:py-11 lg:pr-[270px]">
         <div className="flex flex-col items-start gap-5 lg:flex-row lg:items-center lg:gap-8">
           <p className={`${headingClass} relative z-[1] text-[clamp(28px,3.4vw,44px)]`}>
             {/* Điện thoại: câu đầu chừa chỗ cho linh vật, câu nhấn nằm trọn một dòng, đè lên chân linh vật. */}
@@ -83,7 +83,7 @@ export function HomeJoinBand({ round }: { round: OpenRound }) {
   return (
     <section aria-label="Gia nhập APC" className="relative bg-apc-red text-paper lg:mt-11">
       <Shard className="-right-8 -top-16 w-[560px] max-lg:-bottom-16 max-lg:-right-16 max-lg:top-auto max-lg:w-[330px]" />
-      <div className="relative mx-auto max-w-container-max px-4 pb-[190px] pt-8 md:px-8 lg:py-[50px]">
+      <div className="relative mx-auto max-w-[1584px] px-4 pb-[190px] pt-8 md:px-8 lg:py-[50px]">
         <div className="max-w-[640px]">
           <h2 className={`${headingClass} text-[clamp(36px,4.4vw,56px)]`}>
             {t('join.title')}

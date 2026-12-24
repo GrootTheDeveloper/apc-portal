@@ -318,7 +318,7 @@ describe('gộp hai hồ sơ', () => {
     await keep('EVENT_REGISTRATION', visits[0]!.id)
 
     const suggested = (await post('/admin/people/search', { except: application.id })).json().items
-    expect(suggested).toEqual([expect.objectContaining({ fullName: `Quang Vinh ${tag}`, kind: 'GUEST', visits: 2 })])
+    expect(suggested).toEqual([expect.objectContaining({ fullName: `Quang Vinh ${tag}`, kind: 'GUEST', visits: 2, same: { phone: true, studentId: false, name: true } })])
     const guestRef = suggested[0].id
     expect((await post('/admin/people/search', { except: application.id, q: 'quang vinh' })).json().items.map((item: any) => item.id)).toContain(guestRef)
 

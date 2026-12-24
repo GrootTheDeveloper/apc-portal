@@ -360,7 +360,7 @@ describe('POST /auth/password-link/use', () => {
   it('theo đúng luật mật khẩu đang có; sai luật thì link vẫn còn dùng được', async () => {
     const user = await createUser('luat')
     const token = await freshToken(user)
-    const short = await use(token, 'ngắn quá')
+    const short = await use(token, 'ngắn')
     expect(short.statusCode).toBe(422)
     expect(short.json().issues[0].path).toEqual(['newPassword'])
     expect((await use(token, PASSWORD)).statusCode).toBe(422)

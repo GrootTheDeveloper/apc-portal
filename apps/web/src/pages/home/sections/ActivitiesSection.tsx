@@ -1,6 +1,7 @@
 import { useState, type CSSProperties } from 'react'
 import { Eyebrow } from '../../../components/Eyebrow'
 import { useSiteText } from '../../../hooks/useSite'
+import { uploadedImage } from '../../../lib/image'
 
 // Bốn chặng từ ý tưởng tới sản phẩm; tên và lời của từng chặng là `activities.title1`, `activities.text1`…
 const STAGES = [
@@ -31,22 +32,28 @@ const delay = (ms: number) => ({ '--d': `${ms}ms` }) as CSSProperties
 export function ActivitiesSection() {
   const t = useSiteText('home')
   const [active, setActive] = useState(0)
-  // Tự chuyển chặng khi thanh tiến trình chạy hết; tắt khi người dùng bật giảm chuyển động.
-  const [auto] = useState(() => !window.matchMedia('(prefers-reduced-motion: reduce)').matches)
+  // Ảnh lớn chỉ tải khi bạn sắp mở chặng đó (rê chuột, chạm hoặc Tab tới).
+  const [seen, setSeen] = useState([0])
+  const see = (index: number) => setSeen((now) => (now.includes(index) ? now : [...now, index]))
+  // Ảnh đang hiện chỉ đổi khi ảnh mới đã tải xong, để ô ảnh không trống lúc chờ.
+  const [loaded, setLoaded] = useState([0])
+  const [photo, setPhoto] = useState(0)
+  if (photo !== active && loaded.includes(active)) setPhoto(active)
   const current = STAGES[active]
 
   return (
     <section id="activities" className="screen relative grid overflow-hidden bg-ink text-paper lg:grid-cols-2">
       {/* Ảnh của chặng đang chọn, tràn sát mép phải */}
-      <div className="relative aspect-[4/3] overflow-hidden lg:order-2 lg:aspect-auto">
-        {STAGES.map((item, index) => (
+      <div className="relative aspect-[4/3] overflow-hidden max-sm:hidden lg:order-2 lg:aspect-auto">
+        {STAGES.map((item, index) => seen.includes(index) && (
           <img
             key={item.stage}
-            alt={index === active ? item.alt : ''}
-            className={`stage-photo absolute inset-0 h-full w-full object-cover object-[50%_5%] ${index === active ? 'is-on' : ''}`}
+            alt={index === photo ? item.alt : ''}
+            className={`stage-photo absolute inset-0 h-full w-full object-cover object-[50%_5%] ${index === photo ? 'is-on' : ''}`}
             height={1402}
             loading="lazy"
-            src={item.img}
+            onLoad={() => setLoaded((now) => [...now, index])}
+            {...uploadedImage(item.img, '(min-width: 1024px) 50vw, 100vw')}
             width={1122}
           />
         ))}
@@ -55,7 +62,7 @@ export function ActivitiesSection() {
         </p>
       </div>
 
-      <div className="flex items-center px-4 py-[42px] lg:py-[clamp(40px,8vh,88px)] md:px-8 lg:pl-[max(32px,calc((100vw-1520px)/2+32px))] lg:pr-16">
+      <div className="flex items-center px-4 py-8 sm:py-[42px] lg:py-[clamp(40px,8vh,88px)] md:px-8 lg:pl-[max(32px,calc((100vw-1520px)/2+32px))] lg:pr-16">
         <div className="w-full max-w-[620px]">
           <Eyebrow data-rv className="text-apc-gold-soft">
             learn → practice → build → ship
@@ -71,7 +78,21 @@ export function ActivitiesSection() {
             {t('activities.text')}
           </p>
 
-          <ol data-rv className="stages mt-[clamp(20px,4vh,40px)] border-t border-paper/20" style={delay(180)}>
+          {/* Điện thoại: cả bốn chặng mở sẵn, mỗi chặng một ảnh nhỏ. */}
+          <ol className="mt-5 grid gap-5 sm:hidden">
+            {STAGES.map((item, index) => (
+              <li key={item.stage} data-rv className="flex items-start gap-3.5">
+                <img alt="" loading="lazy" {...uploadedImage(item.img, '96px')} width={96} height={96} className="h-24 w-24 shrink-0 rounded-2xl object-cover object-[50%_5%]" />
+                <div className="min-w-0">
+                  <p className="font-display text-[25px] font-extrabold leading-none text-apc-gold">{item.stage}</p>
+                  <b className="mt-1 block leading-snug">{t(`activities.title${index + 1}`)}</b>
+                  <p className="mt-0.5 text-[16px] leading-normal text-paper/85">{t(`activities.text${index + 1}`)}</p>
+                </div>
+              </li>
+            ))}
+          </ol>
+
+          <ol data-rv className="stages max-sm:hidden mt-[clamp(20px,4vh,40px)] border-t border-paper/20" style={delay(180)}>
             {STAGES.map((item, index) => {
               const on = index === active
               return (
@@ -81,7 +102,9 @@ export function ActivitiesSection() {
                     aria-controls={`stage-${item.stage}`}
                     aria-expanded={on}
                     className={`stage-row flex w-full items-baseline gap-4 py-[clamp(10px,1.9vh,18px)] text-left ${on ? 'is-on' : ''}`}
-                    onClick={() => setActive(index)}
+                    onClick={() => { see(index); setActive(index) }}
+                    onFocus={() => see(index)}
+                    onPointerEnter={() => see(index)}
                   >
                     <span className="w-7 shrink-0 font-code text-[14px] font-bold text-paper/50">{String(index + 1).padStart(2, '0')}</span>
                     <span className="stage-word font-display text-[clamp(28px,min(3.2vw,5.4vh),46px)] font-extrabold leading-none">
@@ -94,13 +117,6 @@ export function ActivitiesSection() {
                       <p className="pb-[clamp(12px,2vh,20px)] pl-11 text-[clamp(15px,2.1vh,17px)] leading-normal text-paper/85">{t(`activities.text${index + 1}`)}</p>
                     </div>
                   </div>
-                  {auto && on && (
-                    <span
-                      aria-hidden
-                      className="stage-bar absolute bottom-[-1px] left-0 h-[3px] w-full bg-apc-gold"
-                      onAnimationEnd={() => setActive((index + 1) % STAGES.length)}
-                    />
-                  )}
                 </li>
               )
             })}

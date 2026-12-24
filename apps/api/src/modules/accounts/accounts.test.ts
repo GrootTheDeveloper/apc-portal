@@ -209,6 +209,8 @@ describe('create account', () => {
     const again = { fullName: 'Người khác', email: `hao2-${tag}@test.local`, departmentId: departmentA.id }
     expect((await call('POST', '/admin/accounts', tokens.board, { ...again, studentId: profile.studentId })).json()).toMatchObject({ error: 'conflict', field: 'studentId' })
     expect((await call('POST', '/admin/accounts', tokens.board, { ...again, email: `hao-${tag}@test.local` })).json()).toMatchObject({ error: 'conflict', field: 'email' })
+    const blank = await call('POST', '/admin/accounts', tokens.board, { email: '', fullName: '', departmentId: '' })
+    expect(blank.json().issues).toMatchObject([{ path: ['email'] }, { path: ['fullName'] }, { path: ['departmentId'], message: 'Bạn chọn ban cho bạn ấy nhé.' }])
     const empty = await call('POST', '/admin/accounts', tokens.board, { ...again, studentId: '', className: '' })
     expect(empty.statusCode).toBe(422)
     expect(empty.json().issues).toMatchObject([{ path: ['studentId'], message: 'MSSV còn trống.' }, { path: ['className'], message: 'Lớp còn trống.' }])
@@ -370,10 +372,11 @@ describe('góp ý review A5', () => {
     expect((await db.user.findUniqueOrThrow({ where: { id: target.id } })).status).toBe('ACTIVE')
   })
 
-  it('refuses invalid transitions with 409: lock a LOCKED or INACTIVE account, reset the password of an INACTIVE one', async () => {
+  it('refuses invalid transitions with 409: lock a LOCKED or INACTIVE account, reset the password of either', async () => {
     const locked = await createUser('already-locked')
     await db.user.update({ where: { id: locked.id }, data: { status: 'LOCKED' } })
     expect((await call('POST', `/admin/accounts/${locked.id}/lock`, tokens.board, { reason: 'Khóa lần hai' })).statusCode).toBe(409)
+    expect((await call('POST', `/admin/accounts/${locked.id}/reset-password`, tokens.board, { reason: 'Cấp lại' })).statusCode).toBe(409)
 
     const inactive = await createUser('already-inactive')
     await db.user.update({ where: { id: inactive.id }, data: { status: 'INACTIVE', deactivatedAt: new Date() } })

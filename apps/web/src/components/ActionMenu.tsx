@@ -44,9 +44,23 @@ export function ActionMenu({ label, items, compact = false }: ActionMenuProps) {
   // Danh sách đứng yên theo cửa sổ, nên trang cuộn thì đặt lại cho dính vào nút. Không đóng: bàn phím vừa tới nút là trang còn cuộn mượt.
   useEffect(() => {
     if (!open) return
+    // iOS 17 tới 18.2 không tự đóng khi chạm ra ngoài. Cú chạm đó chỉ đóng danh sách, không bấm luôn vào thứ nằm dưới.
+    function onPointerDown({ target, pointerType }: PointerEvent) {
+      if (menu.current?.contains(target as Node) || button.current?.contains(target as Node)) return
+      menu.current?.hidePopover()
+      if (pointerType === 'mouse') return
+      const swallow = (event: Event) => {
+        event.preventDefault()
+        event.stopPropagation()
+      }
+      document.addEventListener('click', swallow, { capture: true, once: true })
+      setTimeout(() => document.removeEventListener('click', swallow, { capture: true }), 500)
+    }
+    document.addEventListener('pointerdown', onPointerDown)
     window.addEventListener('scroll', placeMenu, { capture: true, passive: true })
     window.addEventListener('resize', placeMenu)
     return () => {
+      document.removeEventListener('pointerdown', onPointerDown)
       window.removeEventListener('scroll', placeMenu, { capture: true })
       window.removeEventListener('resize', placeMenu)
     }

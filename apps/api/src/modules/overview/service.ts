@@ -6,7 +6,8 @@ import { endOfVnDay } from '../../lib/vnTime.js'
 import { activeRoleWhere } from '../accounts/privileged.js'
 import { type AuthUser, currentUser, departmentScope, hasRole } from '../auth/rbac.js'
 import { needsNoSeat } from '../events/service.js'
-import { dataRequests, expiringRoles, lockedAccounts, mailAndAssets, myInterviews, newApplications, openAppeals, openFollowUps, pendingAchievements, pendingDecisions, submittedPosts } from './tasks.js'
+import { semesterSelect, termAt, termRange } from '../years/terms.js'
+import { dataRequests, expiringRoles, lockedAccounts, mailAndAssets, myInterviews, newApplications, openAppeals, openFollowUps, pendingAchievements, pendingDecisions, submittedPosts, waitingApplicants } from './tasks.js'
 
 // Trang Hôm nay của quản trị: một lượt gọi ra đủ trang. Mỗi loại việc là một dòng gộp nên số truy vấn không tăng theo số việc.
 
@@ -111,8 +112,7 @@ async function departmentPeople(user: AuthUser, managed: string[], now: Date) {
     db.clubYear.findFirst({
       where: { status: 'RUNNING' },
       select: {
-        semester2StartsAt: true,
-        semester3StartsAt: true,
+        ...semesterSelect,
         reports: { where: { reviewsFinalizedAt: { not: null } }, select: { term: true } },
         reviews: { distinct: ['term'], select: { term: true } },
       },
@@ -135,10 +135,12 @@ async function departmentPeople(user: AuthUser, managed: string[], now: Date) {
     .sort((a, b) => Number(b.isManager) - Number(a.isManager) || a.fullName.localeCompare(b.fullName, 'vi') || a.id.localeCompare(b.id))
 
   const waiting = people.filter((person) => person.neverSignedIn)
-  const term = year?.semester3StartsAt && year.semester3StartsAt <= now ? 3 : year?.semester2StartsAt && year.semester2StartsAt <= now ? 2 : 1
+  const term = year ? termAt(now, year) : 1
+  const termEnd = year && termRange(year.startYear, term, year)?.to
   // Chỉ nhắc đánh giá khi CLB đã bắt đầu chọn mức cho kỳ này và Ban Chủ nhiệm chưa chốt.
   const reviewing = year?.reviews.some((review) => review.term === term) && !year.reports.some((report) => report.term === term)
-  const toReview = reviewing ? people.filter((person) => person.id !== user.id && !person.isPaused) : []
+  // Cùng những bạn của trang Đánh giá: vào CLB sau khi kỳ này kết thúc thì chưa tính.
+  const toReview = reviewing ? people.filter((person) => person.id !== user.id && !person.isPaused && !(person.joinedAt && termEnd && person.joinedAt >= termEnd)) : []
   const left = toReview.filter((person) => !person.reviewedTerms.includes(term)).length
   return {
     people: {
@@ -177,11 +179,11 @@ async function departmentUpcoming(managed: string[], now: Date) {
 type Task = NonNullable<
   | ReturnType<typeof eventTasks>[number]
   | Awaited<ReturnType<typeof departmentPeople>>['tasks'][number]
-  | Awaited<ReturnType<typeof newApplications | typeof myInterviews | typeof submittedPosts | typeof openFollowUps | typeof dataRequests | typeof openAppeals | typeof pendingAchievements | typeof mailAndAssets | typeof expiringRoles | typeof pendingDecisions | typeof lockedAccounts>>
+  | Awaited<ReturnType<typeof newApplications | typeof myInterviews | typeof waitingApplicants | typeof submittedPosts | typeof openFollowUps | typeof dataRequests | typeof openAppeals | typeof pendingAchievements | typeof mailAndAssets | typeof expiringRoles | typeof pendingDecisions | typeof lockedAccounts>>
 >
 
 /** Thứ tự khi hai việc cùng hạn, hoặc cùng không có hạn. */
-const KINDS: Task['kind'][] = ['FINALIZE', 'APPLICATIONS', 'INTERVIEWS', 'DATA_REQUESTS', 'APPEALS', 'DECISIONS', 'PROPOSALS', 'POSTS', 'EVENT_DRAFTS', 'ACHIEVEMENTS', 'FOLLOW_UPS', 'ROLES', 'MAIL', 'LOCKED', 'REVIEWS', 'NEVER_SIGNED_IN']
+const KINDS: Task['kind'][] = ['FINALIZE', 'APPLICATIONS', 'INTERVIEWS', 'RESULTS', 'DATA_REQUESTS', 'APPEALS', 'DECISIONS', 'PROPOSALS', 'POSTS', 'EVENT_DRAFTS', 'ACHIEVEMENTS', 'FOLLOW_UPS', 'ROLES', 'MAIL', 'LOCKED', 'REVIEWS', 'NEVER_SIGNED_IN']
 
 function inOrder(tasks: (Task | null)[], now: Date) {
   const soon = now.getTime() + SOON_DAYS * DAY
@@ -215,6 +217,7 @@ export async function getToday(request: FastifyRequest) {
     Promise.all([
       load('applications', business, () => newApplications(user)),
       load('interviews', business, () => myInterviews(user, now)),
+      load('results', board, () => waitingApplicants(now)),
       load('posts', business, () => submittedPosts(user)),
       load('followUps', business, () => openFollowUps(user, now)),
       load('dataRequests', board, () => dataRequests(user)),

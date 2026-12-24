@@ -9,6 +9,8 @@ export type ShowcaseItem = {
   detail: string
   /** năm dương lịch */
   year: number
+  /** chỉ giải mới có */
+  month: number | null
   source: 'CLUB' | 'SELF'
   status: 'PENDING' | 'APPROVED' | 'RETURNED'
   proofUrl: string | null

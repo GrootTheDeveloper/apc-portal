@@ -9,7 +9,10 @@ describe('khóa', () => {
   it('đoán từ MSSV, không đúng dạng thì để trống', () => {
     expect(cohortFromStudentId('20260156', now)).toBe('Khóa 5')
     expect(cohortFromStudentId(' 20220001 ', now)).toBe('Khóa 1')
-    for (const other of ['2026015', '20210001', '20270001', 'U1234567', '']) expect(cohortFromStudentId(other, now)).toBe('')
+    // MSSV 10 số: hai số đầu là năm vào học
+    expect(cohortFromStudentId('2301700001', now)).toBe('Khóa 2')
+    expect(cohortFromStudentId('2601700001', now)).toBe('Khóa 5')
+    for (const other of ['2026015', '20210001', '20270001', '2101700001', '2701700001', 'U1234567', '']) expect(cohortFromStudentId(other, now)).toBe('')
   })
   it('khóa mới nhất đứng đầu', () => expect(cohortOptions(now)).toEqual(['Khóa 5', 'Khóa 4', 'Khóa 3', 'Khóa 2', 'Khóa 1']))
 })

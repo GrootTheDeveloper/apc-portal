@@ -5,12 +5,12 @@ import { fieldErrors, pathErrors, withoutFields } from './formErrors'
 
 it('groups 422 issues by field and ignores other errors', () => {
   const error = new ApiError(422, 'validation', 'Có phần chưa đúng, bạn xem lại giúp tụi mình nhé.', [
-    { path: ['newPassword'], message: 'Mật khẩu phải có ít nhất 15 ký tự.' },
+    { path: ['newPassword'], message: 'Mật khẩu phải có ít nhất 8 ký tự.' },
     { path: ['newPassword'], message: 'Mật khẩu quá phổ biến.' },
     { path: ['confirmPassword'], message: 'Mật khẩu nhập lại không khớp.' },
   ])
   expect(fieldErrors(error)).toEqual({
-    newPassword: ['Mật khẩu phải có ít nhất 15 ký tự.', 'Mật khẩu quá phổ biến.'],
+    newPassword: ['Mật khẩu phải có ít nhất 8 ký tự.', 'Mật khẩu quá phổ biến.'],
     confirmPassword: ['Mật khẩu nhập lại không khớp.'],
   })
   expect(fieldErrors(new ApiError(403, 'forbidden', 'x'))).toEqual({})

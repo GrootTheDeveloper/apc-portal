@@ -75,8 +75,8 @@ export function PortalCardPage() {
   return (
     <main>
       <Seo title="Thẻ của tôi" robots="noindex, nofollow" path="/portal/card" />
-      <h1 className="mb-2.5 font-display text-[29px] font-extrabold leading-[1.05] lg:sr-only">Thẻ của tôi</h1>
-      <AsyncState loading={loaded.loading} skeleton="cards" error={loaded.error} empty={false} onRetry={loaded.reload}>
+      <h1 className="portal-title">Thẻ của tôi</h1>
+      <AsyncState loading={loaded.loading} error={loaded.error} empty={false} onRetry={loaded.reload}>
         {card && (
           <div className="grid items-start gap-x-6 sm:grid-cols-2 lg:grid-cols-[minmax(0,380px)_minmax(0,380px)_minmax(280px,1fr)]">
             {/* Chưa có mã QR thì điện thoại đưa mặt ảnh lên đầu. */}
@@ -95,15 +95,6 @@ export function PortalCardPage() {
               {card.avatarUrl && <div className="mt-3 grid sm:hidden">{photoLink}</div>}
             </div>
             <aside className="min-w-0 max-lg:mt-6 max-sm:order-2 max-sm:mt-3 sm:max-lg:col-span-2">
-              <p className="font-code text-[15px] font-bold text-apc-blue max-lg:hidden">
-                <span aria-hidden className="opacity-60">
-                  {'// '}
-                </span>
-                thẻ của tôi
-              </p>
-              <p aria-hidden className="mb-3 mt-1 font-display text-[clamp(32px,3.4vw,44px)] font-extrabold leading-[1.05] max-lg:hidden">
-                Thẻ thành viên APC
-              </p>
               <div className="max-sm:hidden">
                 <Note title="Dùng như danh thiếp">Khi có người quét mã ở mặt sau thẻ, trang Gương mặt của bạn sẽ hiện ra.</Note>
                 <Note title="Bạn chọn thông tin hiển thị">
@@ -180,7 +171,7 @@ function CardBack({ name, shareUrl, qrSvg }: { name: string; shareUrl: string; q
         <p className="mt-1 text-[15px]">Trang chỉ hiển thị những thông tin bạn cho phép</p>
       </div>
       <div className="flex w-full items-center gap-2 rounded-xl bg-ink/25 p-1.5 pl-3.5">
-        <span className="min-w-0 flex-1 overflow-hidden whitespace-nowrap text-left font-code text-[14px] font-bold">{shortUrl(shareUrl)}</span>
+        <span className="min-w-0 flex-1 truncate text-left font-code text-[14px] font-bold">{shortUrl(shareUrl)}</span>
         <button
           type="button"
           className="inline-flex min-h-11 shrink-0 items-center gap-1.5 rounded-[9px] bg-paper px-3 text-[15px] font-extrabold text-ink hover:bg-apc-blue-pale focus-visible:outline-paper"

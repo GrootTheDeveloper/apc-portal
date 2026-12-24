@@ -6,9 +6,12 @@ import { Button } from '../../../components/Button'
 import { buttonClass } from '../../../components/buttonClass'
 import { ConfirmDialog } from '../../../components/ConfirmDialog'
 import { Icon } from '../../../components/Icon'
+import { PortalBack } from '../../../components/PortalBack'
+import { StickyAction } from '../../../components/StickyAction'
 import { Switch } from '../../../components/Switch'
 import { useApi } from '../../../hooks/useApi'
 import { api, ApiError } from '../../../lib/api'
+import { monthYear } from '../../../lib/format'
 import { AchievementDialog } from './AchievementDialog'
 import { MAX_PINS, type Picks, pinFirst, pinnedItems, setShown, type Showcase, type ShowcaseItem, togglePin } from './showcase'
 
@@ -27,24 +30,23 @@ export function AchievementsPage() {
 
   return (
     <main>
-      <Link to="/portal/profile" className="inline-flex min-h-11 items-center gap-1.5 font-extrabold text-apc-blue">
-        <Icon name="arrow_back" className="text-[20px]" />
-        Hồ sơ của tôi
-      </Link>
+      <PortalBack to="/portal/profile">Hồ sơ của tôi</PortalBack>
       <div className="flex flex-wrap items-center justify-between gap-3">
-        <h1 className="font-display text-[42px] font-extrabold leading-[1.05] max-sm:text-[31px]">Thành tích của tôi</h1>
+        <h1 className="portal-title !mb-0">Thành tích của tôi</h1>
         {data && (
-          <div className="flex gap-3 max-sm:w-full max-sm:flex-col-reverse">
+          <div className="flex gap-3">
             {data.shareCode && (
-              <Link to={`/people/${data.shareCode}`} className={buttonClass('outline')}>
+              <Link to={`/people/${data.shareCode}`} className={buttonClass('outline', 'max-sm:!px-0 max-sm:!shadow-none max-sm:!text-apc-blue')}>
                 <Icon name="public" className="text-[20px]" />
                 Xem trang
               </Link>
             )}
-            <Button type="button" onClick={add}>
-              <Icon name="add" className="text-[21px]" />
-              Thêm thành tích
-            </Button>
+            <StickyAction>
+              <Button type="button" onClick={add}>
+                <Icon name="add" className="text-[21px]" />
+                Thêm thành tích
+              </Button>
+            </StickyAction>
           </div>
         )}
       </div>
@@ -69,6 +71,7 @@ function Lists({ data, refreshing, reload, onAdd, onEdit }: ListsProps) {
   const approved = data.items.filter((item) => item.status === 'APPROVED')
 
   async function save(next: Picks) {
+    if (busy) return
     setSaving(true)
     setError('')
     try {
@@ -89,7 +92,7 @@ function Lists({ data, refreshing, reload, onAdd, onEdit }: ListsProps) {
         <div className="min-w-0 flex-1 [overflow-wrap:anywhere] max-lg:basis-full">
           <b className="block text-[18px] font-extrabold leading-snug">{item.title}</b>
           <p className="text-[15px] text-muted">
-            {[item.detail, item.year].filter(Boolean).join(', ')}. {item.source === 'SELF' ? 'Bạn tự thêm' : CLUB_SOURCE[item.kind]}
+            {[monthYear(item.year, item.month), item.detail].filter(Boolean).join(', ')}. {item.source === 'SELF' ? 'Bạn tự thêm' : CLUB_SOURCE[item.kind]}
           </p>
           {item.proofs.length > 0 && (
             <p className="flex items-center gap-1 text-[15px] text-muted">
@@ -117,7 +120,8 @@ function Lists({ data, refreshing, reload, onAdd, onEdit }: ListsProps) {
                 type="button"
                 aria-pressed={pinned}
                 aria-label={`${pinned ? 'Đang ghim' : 'Ghim'} ${item.title}`}
-                disabled={busy || (!pinned && (!shown || picks.pins.length >= MAX_PINS))}
+                aria-disabled={busy}
+                disabled={!pinned && (!shown || picks.pins.length >= MAX_PINS)}
                 onClick={() => save(togglePin(picks, item.key))}
                 className={`inline-flex min-h-11 items-center gap-1.5 rounded-full px-4 text-[15px] font-extrabold disabled:opacity-60 ${pinned ? 'bg-ink text-paper' : 'bg-paper text-ink disabled:text-muted'}`}
               >
@@ -202,7 +206,7 @@ function Lists({ data, refreshing, reload, onAdd, onEdit }: ListsProps) {
                   </button>
                 </div>
                 <h3 className="mt-3 font-display text-[23px] font-bold leading-[1.15] [overflow-wrap:anywhere] max-sm:text-[21px]">{item.title}</h3>
-                <p className="mt-1 text-[15.5px] font-bold">{item.detail}</p>
+                <p className="mt-1 text-[15.5px] font-bold">{[item.month && `Tháng ${item.month}`, item.detail].filter(Boolean).join(', ')}</p>
                 {index > 0 && (
                   <button type="button" disabled={busy} onClick={() => save(pinFirst(picks, item.key))} aria-label={`Đưa lên đầu ${item.title}`} className="mt-auto inline-flex min-h-11 w-fit items-center gap-1 pt-2 text-[15px] font-extrabold underline">
                     <Icon name="arrow_upward" className="text-[19px]" />

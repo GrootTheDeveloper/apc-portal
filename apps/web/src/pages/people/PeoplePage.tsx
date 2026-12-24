@@ -1,4 +1,4 @@
-import { type CSSProperties, useState } from 'react'
+import type { CSSProperties } from 'react'
 import { Link, useSearchParams } from 'react-router-dom'
 
 import { AsyncState } from '../../components/AsyncState'
@@ -7,10 +7,12 @@ import { FanpageLink } from '../../components/FanpageLink'
 import { Icon } from '../../components/Icon'
 import { Seo } from '../../components/Seo'
 import { useApi } from '../../hooks/useApi'
+import { useKept } from '../../hooks/useKept'
 import { useSiteContext } from '../../layouts/siteData'
 import { yearLabel } from '../../lib/clubYear'
 import { safeHttpUrl } from '../../lib/content'
 import { type DepartmentLook, departmentLook } from '../../lib/departmentLook'
+import { uploadedImage } from '../../lib/image'
 import { cohortLabel } from '../portal/members/types'
 import { type Alumnus, breakBefore, type DepartmentFaces, type Face, numberWord, type People, plainDepartment, splitUnplaced } from './types'
 
@@ -51,7 +53,7 @@ export function PeoplePage() {
   return (
     <main className="-mb-14">
       <Seo title="Gương mặt APC" description={about.charAt(0).toUpperCase() + about.slice(1)} path="/people" />
-      <section className="relative z-[1] bg-apc-gold px-4 pb-6 pt-[22px] text-ink md:px-8 lg:pb-24 lg:pt-[46px]">
+      <section className="relative z-[1] bg-apc-gold px-4 pb-6 pt-[22px] text-ink md:px-8 lg:min-h-[509px] lg:pb-24 lg:pt-[46px]">
         <span aria-hidden className="absolute inset-0 overflow-hidden">
           <img alt="" src="/assets/mascot/manh_vang.webp" width={560} height={522} className="absolute -right-8 -top-6 w-[250px] max-w-none lg:-top-[34px] lg:left-[min(23vw,460px)] lg:right-auto lg:w-[480px]" />
         </span>
@@ -69,8 +71,10 @@ export function PeoplePage() {
               <span className="mt-[0.09em] inline-block whitespace-nowrap rounded-[0.12em] bg-apc-red px-[0.15em] pb-[0.05em] text-paper">CLB APC</span>
             </h1>
             <p className="mt-3 min-h-[1.5em] text-[17px] leading-normal lg:mt-[18px] lg:text-[19px]">{data && `Hiện có ${data.memberCount} bạn ở ${numberWord(departments.length)} ban.`}</p>
-            {chips && (
-              <div role="group" aria-label="Lọc theo ban" className="-mx-4 mt-4 flex gap-2 overflow-x-auto px-4 pb-1 [scrollbar-width:none] md:mx-0 md:flex-wrap md:px-0 lg:mt-6">
+            {!chips ? (
+              <div aria-hidden className="mt-4 h-[100px] lg:mt-6" />
+            ) : (
+              <div role="group" aria-label="Lọc theo ban" className="mt-4 flex flex-wrap gap-2 pb-1 lg:mt-6">
                 {chips.map((chip) => (
                   <button
                     key={chip.code}
@@ -104,7 +108,7 @@ export function PeoplePage() {
 
       <section aria-label="Các ban" className={`px-4 md:px-8 ${data && data.board.length > 0 ? 'pt-[92px] lg:pt-[150px]' : 'pt-10 lg:pt-[72px]'}`}>
         <div className="mx-auto w-full max-w-container-max">
-          <AsyncState loading={people.loading} skeleton="cards" error={people.error} empty={!data} onRetry={people.reload}>
+          <AsyncState loading={people.loading} error={people.error} empty={!data} onRetry={people.reload}>
             {filter === '' && unplaced.length > 0 && (
               <div className="mb-3 grid grid-cols-2 gap-3 md:grid-cols-3 lg:mb-10 lg:grid-cols-6 lg:gap-4">
                 {unplaced.map((face, position) => (
@@ -115,7 +119,7 @@ export function PeoplePage() {
             {data && filter !== ALUMNI && <Departments key={filter} departments={filter ? groupsShown.filter((item) => item.code === filter) : groupsShown} />}
             {data && filter === '' && (
               <figure data-rv className="mt-8 overflow-hidden rounded-[20px] bg-ink text-paper lg:mt-10">
-                <img alt="Tranh 3D: ba linh vật Lửa, Nắng, Sóng nằm cạnh nhau trên một bàn phím khổng lồ giữa trời đêm" loading="lazy" src="/assets/home/photos/hackathon.jpg" width={1200} height={800} className="h-[200px] w-full object-cover object-[50%_38%] md:h-[300px] lg:h-[380px]" />
+                <img alt="Tranh 3D: ba linh vật Lửa, Nắng, Sóng nằm cạnh nhau trên một bàn phím khổng lồ giữa trời đêm" loading="lazy" {...uploadedImage('/assets/home/photos/hackathon.jpg', '100vw')} width={1200} height={800} className="h-[200px] w-full object-cover object-[50%_38%] md:h-[300px] lg:h-[380px]" />
                 <figcaption className="px-4 py-3">
                   <b className="block font-display text-[22px] font-bold leading-[1.12]">Sinh hoạt hằng tuần</b>
                   Mỗi tuần tụi mình gặp nhau một buổi.
@@ -154,8 +158,8 @@ function BoardCard({ face, index }: { face: Face; index: number }) {
 type StyledDepartment = DepartmentFaces & { look: DepartmentLook }
 
 function Departments({ departments }: { departments: StyledDepartment[] }) {
-  // Mở sẵn mọi ban, ai muốn gọn thì tự bấm.
-  const [expanded, setExpanded] = useState<readonly string[]>(departments.map((item) => item.code))
+  // Cả nhà: mỗi ban một hàng, bấm mới mở hết. Đã lọc còn một ban thì mở sẵn.
+  const [expanded, setExpanded] = useKept<readonly string[]>('ban đang mở', departments.length === 1 ? departments.map((item) => item.code) : [])
   // Từ hai ban chưa có ai lên web trở lên thì gom vào một khung cuối lưới.
   const empty = departments.filter((item) => item.items.length === 0)
   const grouped = empty.length > 1 ? empty : []
@@ -177,7 +181,7 @@ function Departments({ departments }: { departments: StyledDepartment[] }) {
             >
               <img
                 alt=""
-                loading="lazy"
+                loading={index === 0 ? 'eager' : 'lazy'}
                 src={`/assets/mascot/${department.look.image}.webp`}
                 width={department.look.width}
                 height={380}

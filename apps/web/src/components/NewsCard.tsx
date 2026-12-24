@@ -38,21 +38,33 @@ export function NewsByline({ item, className = '' }: { item: NewsItem; className
 type NewsCardProps = {
   item: NewsItem
   linkState?: { from: string }
-  /** ảnh bên trái, chữ bên phải ở mọi cỡ màn; bình thường chỉ điện thoại mới vậy */
+  /** Giữ dạng hàng ngang trên màn rộng. */
   row?: boolean
+  sidebar?: boolean
 }
 
 /** Thẻ bài viết: ảnh bìa, chuyên mục, tiêu đề, câu mở đầu, ai viết và ngày đăng. Cả thẻ là một link. */
-export function NewsCard({ item, linkState, row = false }: NewsCardProps) {
+export function NewsCard({ item, linkState, row = false, sidebar = false }: NewsCardProps) {
   return (
-    <Link to={`/news/${item.slug}`} state={linkState} className={`news-card grid min-w-0 items-center gap-x-3.5 max-md:grid-cols-[118px_minmax(0,1fr)] ${row ? 'md:grid-cols-[196px_minmax(0,1fr)] md:gap-x-5' : 'md:block'}`}>
-      <NewsCover fileId={item.thumbnailUrl} slug={item.slug} className={`h-28 ${row ? 'md:h-[148px]' : 'md:h-[200px]'}`} />
-      <div className={`min-w-0 ${row ? '' : 'md:mt-3.5'}`}>
+    <Link
+      to={`/news/${item.slug}`}
+      state={linkState}
+      className={`news-card group grid min-w-0 grid-cols-[minmax(0,1fr)_88px] items-center gap-x-3.5 sm:grid-cols-[118px_minmax(0,1fr)] ${row ? 'md:grid-cols-[196px_minmax(0,1fr)] md:gap-x-5' : 'md:block'} ${sidebar ? 'xl:grid xl:grid-cols-[minmax(0,1fr)_72px]' : ''}`}
+    >
+      <NewsCover
+        fileId={item.thumbnailUrl}
+        slug={item.slug}
+        sizes={sidebar ? '(min-width: 1280px) 72px, (min-width: 768px) 33vw, 118px' : '(min-width: 768px) 480px, 118px'}
+        className={`h-[88px] max-sm:order-last sm:h-28 ${row ? 'md:h-[148px]' : 'md:h-[200px]'} ${sidebar ? 'xl:order-last xl:h-[72px]' : ''}`}
+      />
+      <div className={`min-w-0 ${row ? '' : 'md:mt-3.5'} ${sidebar ? 'xl:mt-0' : ''}`}>
         <NewsTag category={item.category} />
-        <h3 className={`mt-1.5 font-display text-[18px] font-bold leading-[1.18] ${row ? 'md:text-[22px]' : 'md:text-[24px] md:leading-[1.12]'}`}>{item.title}</h3>
-        {!row && <p className="mt-1.5 line-clamp-2 text-muted max-md:hidden">{item.summary}</p>}
-        {!row && <NewsByline item={item} className="mt-2.5 max-md:hidden" />}
-        <p className={`mt-1.5 text-[15px] text-muted ${row ? '' : 'md:hidden'}`}>
+        <h3 className={`mt-1.5 font-display text-[18px] font-bold leading-[1.18] [overflow-wrap:anywhere] group-hover:text-apc-red max-sm:line-clamp-2 ${row ? 'md:text-[22px]' : 'md:text-[24px] md:leading-[1.12]'} ${sidebar ? 'xl:line-clamp-2 xl:text-[18px]' : ''}`}>
+          {item.title}
+        </h3>
+        {!row && <p className={`mt-1.5 line-clamp-2 text-muted max-md:hidden ${sidebar ? 'xl:hidden' : ''}`}>{item.summary}</p>}
+        {!row && <NewsByline item={item} className={`mt-2.5 max-md:hidden ${sidebar ? 'xl:hidden' : ''}`} />}
+        <p className={`mt-1.5 text-[15px] text-muted max-sm:hidden ${row ? '' : 'md:hidden'}`}>
           {newsTeam(item)}
           {item.publishedAt && `, ${pastDate({ startAt: item.publishedAt })}`}
         </p>

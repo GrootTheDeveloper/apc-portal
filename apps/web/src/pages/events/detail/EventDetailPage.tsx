@@ -25,8 +25,8 @@ export function EventDetailPage() {
   if (error?.status === 404) return <NotFound />
   if (!event) {
     return (
-      <main className="mx-auto w-full max-w-container-max px-4 py-10 md:px-8">
-        <AsyncState loading={loading} skeleton="record" error={error} empty={false} onRetry={reload}>
+      <main className="mx-auto w-full max-w-[1584px] px-4 py-10 md:px-8">
+        <AsyncState loading={loading} error={error} empty={false} onRetry={reload}>
           {null}
         </AsyncState>
       </main>
@@ -37,7 +37,7 @@ export function EventDetailPage() {
   const others = (upcoming.data?.items ?? []).filter((item) => item.slug !== event.slug && item.status === 'PUBLISHED' && !item.isPostponed).slice(0, 3)
   return (
     <>
-      <main key={event.id}>
+      <main key={event.id} className="max-sm:-mt-[72px]">
         <Seo title={event.title} description={(event.summary ?? event.description.split('\n\n')[0]!).slice(0, 160)} path={`/events/${event.slug}`} />
         <EventView
           event={event}

@@ -406,7 +406,7 @@ flowchart TD
 1. Thành viên nhập email và mật khẩu tạm thời.
 2. Hệ thống xác thực và chỉ cho truy cập màn hình Đổi mật khẩu.
 3. Thành viên nhập mật khẩu mới và xác nhận.
-4. Hệ thống kiểm tra mật khẩu dài 15 đến 128 ký tự, không nằm trong blocklist và khác mật khẩu tạm thời.
+4. Hệ thống kiểm tra mật khẩu dài 8 đến 128 ký tự, không nằm trong blocklist và khác mật khẩu tạm thời.
 5. Hệ thống lưu hash mới, vô hiệu hóa mật khẩu tạm thời và kích hoạt tài khoản.
 6. Hệ thống tạo phiên mới và mở thẳng Bảng tin, có thẻ Bắt đầu cho người mới.
 7. Thẻ Bắt đầu hỏi bạn ấy có muốn hiện trên web CLB không. Đồng ý thì khách xem web thấy tên, ảnh, ban và chức vụ, không thấy khóa, kỹ năng hay liên hệ. Chưa trả lời thì không hiện; đổi lại được ở mục Quyền riêng tư.

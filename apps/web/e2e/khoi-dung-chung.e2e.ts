@@ -65,14 +65,17 @@ test('tab và ô năm nằm trên URL; ô tìm tự lọc, đổi bộ lọc th�
   await expect(bar).toHaveCount(0)
 })
 
-test('lời báo có nút phụ, tự ẩn sau 5 giây', async () => {
+test('lời báo có nút phụ, tự ẩn sau vài giây, bấm dấu X thì tắt ngay', async () => {
   await page.getByRole('button', { name: 'Cất bài' }).click()
   await expect(page.getByRole('status').filter({ hasText: 'Đã cất bài viết' })).toBeAttached()
   await page.getByRole('button', { name: 'Hoàn tác' }).click()
   const toast = page.locator('.toast')
   await expect(toast).toContainText('Đã lấy lại bài viết')
   await page.mouse.move(0, 0)
-  await expect(toast).toHaveCount(0, { timeout: 7000 })
+  await expect(toast).toHaveCount(0)
+  await page.getByRole('button', { name: 'Cất bài' }).click()
+  await toast.getByRole('button', { name: 'Đóng lời báo' }).click()
+  await expect(toast).toHaveCount(0, { timeout: 1000 })
 })
 
 test('lời báo có nút phụ: phím Tab tới thẳng nút, Shift Tab về chỗ cũ, trình đọc màn hình biết có nút', async () => {
@@ -234,9 +237,12 @@ test('điện thoại: nút chính dính đáy, có dòng được chọn thì t
     const box = (await locator.boundingBox())!
     return box.y + box.height
   }
-  await expect.poll(() => bottom(page.locator('.sticky-action'))).toBe(844)
+  const menu = page.getByRole('navigation', { name: 'Menu dưới' })
+  await expect.poll(() => bottom(menu)).toBe(844)
+  await expect.poll(() => bottom(page.locator('.sticky-action'))).toBe(844 - 59)
   await page.getByLabel('Hồ Gia Long').check()
   await expect(page.locator('.sticky-action')).toBeHidden()
+  await expect(menu).toBeHidden()
   await expect.poll(() => bottom(page.locator('.select-bar'))).toBe(844)
   await page.getByRole('button', { name: 'Bỏ chọn' }).click()
 
@@ -250,5 +256,6 @@ test('điện thoại: nút chính dính đáy, có dòng được chọn thì t
   // Trang soạn: nút đưa lên web luôn trong tầm tay.
   await page.goto('/admin/ui?tab=compose')
   await expect.poll(() => bottom(page.locator('.publish-bar'))).toBe(844)
+  await expect(menu).toBeHidden()
   await noOverflow(page)
 })

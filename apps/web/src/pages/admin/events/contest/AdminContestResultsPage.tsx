@@ -186,7 +186,8 @@ function PublishStep({ results, isBoard, alive, ready, onOpen }: StepProps) {
 
 function PapersStep({ results, isBoard, alive, ready, onOpen }: StepProps) {
   const { prizes, participation, issued } = results.papers
-  const enabled = alive && ready && isBoard && prizes + participation > 0
+  const published = results.publishedAt !== null
+  const enabled = alive && published && isBoard && prizes + participation > 0
   return (
     <Step title="4. Cấp giấy">
       {enabled && (
@@ -197,7 +198,7 @@ function PapersStep({ results, isBoard, alive, ready, onOpen }: StepProps) {
         </p>
       )}
       <StepButton icon="description" label={issued > 0 ? 'Cấp lại giấy' : 'Cấp giấy'} enabled={enabled} onClick={onOpen} />
-      {!enabled && <p className={`mt-1.5 ${note}`}>{!alive ? NOT_ALIVE : ready ? (isBoard ? 'Chưa có bạn nào thi đủ các vòng.' : issued > 0 ? `Đã cấp ${issued} giấy.` : 'Ban Chủ nhiệm sẽ cấp giấy cho các bạn.') : `${waiting(results, 'Khi đã có điểm')}, bạn có thể cấp giấy.`}</p>}
+      {!enabled && <p className={`mt-1.5 ${note}`}>{!alive ? NOT_ALIVE : ready ? (isBoard ? (published ? 'Chưa có bạn nào thi đủ các vòng.' : 'Bạn báo kết quả trước rồi cấp giấy nhé.') : issued > 0 ? `Đã cấp ${issued} giấy.` : 'Ban Chủ nhiệm sẽ cấp giấy cho các bạn.') : `${waiting(results, 'Khi đã có điểm')}, bạn có thể cấp giấy.`}</p>}
     </Step>
   )
 }

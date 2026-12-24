@@ -3,9 +3,10 @@ import { useState } from 'react'
 import { FieldError } from '../../../components/FieldError'
 import { inputClass, labelClass } from '../../../components/formClass'
 import { useApi } from '../../../hooks/useApi'
+import { useAuth } from '../../../hooks/useAuth'
 import type { Role } from '../../../lib/auth'
 import { ROLE_LABEL } from '../members/members.types'
-import { AUDIENCE_LABEL, AUDIENCE_ROLES, audienceError, type PostAudience, type PostValues } from './postTypes'
+import { AUDIENCE_LABEL, AUDIENCE_ROLES, audienceError, type PostAudience, type PostValues, scopePatch } from './postTypes'
 
 type PostOptionsProps = {
   values: PostValues
@@ -21,6 +22,7 @@ const radioClass = 'h-5 w-5 shrink-0 accent-apc-blue'
 
 /** Phần ít dùng của trang soạn: ai đọc được, tên và mô tả trên Google. */
 export function PostOptions({ values, onChange, board, published, fields }: PostOptionsProps) {
+  const { user } = useAuth()
   const internal = values.scope === 'INTERNAL'
   const [startOpen] = useState(internal)
   const departments = useApi<{ departments: { id: string; name: string }[] }>(board && internal ? '/public/about' : null).data?.departments ?? []
@@ -35,11 +37,11 @@ export function PostOptions({ values, onChange, board, published, fields }: Post
         <fieldset disabled={published}>
           <legend className="font-extrabold">Ai đọc được</legend>
           <label className={radioRow}>
-            <input type="radio" name="scope" className={radioClass} checked={!internal} onChange={() => onChange({ scope: 'PUBLIC', toFeed: true })} />
+            <input type="radio" name="scope" className={radioClass} checked={!internal} onChange={() => onChange(scopePatch('PUBLIC', user))} />
             Mọi người, ở trang Tin tức
           </label>
           <label className={radioRow}>
-            <input type="radio" name="scope" className={radioClass} checked={internal} onChange={() => onChange({ scope: 'INTERNAL', audience: board ? 'ALL' : 'DEPARTMENT' })} />
+            <input type="radio" name="scope" className={radioClass} checked={internal} onChange={() => onChange(scopePatch('INTERNAL', user))} />
             Chỉ thành viên, ở mục Thông báo
           </label>
           {published && <p className="text-[14.5px] text-muted">Bài này đã đăng nên không đổi được người đọc nữa.</p>}

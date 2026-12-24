@@ -2,6 +2,7 @@ import { type Prisma } from '../../db/generated/client.js'
 import { schoolYearOf, schoolYearRange, termYearOf, termYearRange } from '../../lib/clubYear.js'
 import { conflict } from '../../lib/errors.js'
 import { departmentTitle, POSITION_LABEL } from '../faces/people.js'
+import { currentYear } from '../years/clubYears.js'
 
 /** Một giai đoạn giữ cùng một vai. `to` là null khi còn đang giữ. */
 export type TenurePeriod = { from: string; to: string | null; role: string; events: number }
@@ -103,6 +104,8 @@ export async function buildTenure(tx: Prisma.TransactionClient, userId: string):
       })),
   ]
   const byYear = new Map(user.yearMemberships.map((row) => [row.year, row.department?.name ?? null]))
+  // Danh sách của một năm chỉ được ghi lại lúc sang năm; năm chưa khép thì theo ban đang có.
+  const current = await currentYear(tx, now)
   return {
     joinedAt: joinedAt.toISOString(),
     leftAt: leftAt?.toISOString() ?? null,
@@ -110,7 +113,7 @@ export async function buildTenure(tx: Prisma.TransactionClient, userId: string):
       joinedAt,
       leftAt,
       now,
-      departmentOf: (year) => (!left && year === schoolYearOf(now) ? user.department?.name : byYear.get(year)),
+      departmentOf: (year) => (year >= current ? user.department?.name : byYear.get(year)),
       held,
       attended: user.eventRegistrations.map((row) => row.event.startAt),
     }),

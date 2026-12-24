@@ -118,7 +118,7 @@ function Certificates({ items }: { items: MemberDetail['certificates'] }) {
       <ul className="member-rows">
         {items.map((item) => (
           <li key={item.id}>
-            <Link to={`/certificates/${item.code}`} className="block font-extrabold text-apc-blue hover:underline [overflow-wrap:anywhere]">
+            <Link to={`/certificates/${item.code}`} className="block font-extrabold max-lg:flex max-lg:min-h-11 max-lg:items-center text-apc-blue hover:underline [overflow-wrap:anywhere]">
               {item.eventTitle ?? CERTIFICATE_LABEL[item.kind]}
             </Link>
             <span className="text-[15px] text-muted">{[item.eventTitle && CERTIFICATE_LABEL[item.kind], item.roleLabel, formatDate(item.issuedAt), `Mã ${formatCode(item.code)}`].filter(Boolean).join(' · ')}</span>
@@ -292,13 +292,14 @@ function MemberRecord({ detail, onReload }: { detail: MemberDetail; onReload: ()
 
   const action = (group: string, label: string, icon: string, open: Dialog, danger = false): RecordAction => ({ group, label, icon, danger, onClick: () => setDialog(open) })
   const moving = 'Tạm nghỉ hoặc rời'
-  const password = action('Tài khoản', 'Cấp lại mật khẩu', 'key', 'password')
+  // Đang khóa thì mở khóa ở trang Tài khoản trước, mật khẩu mới mới dùng được.
+  const password = ['INACTIVE', 'LOCKED'].includes(profile.accountStatus) ? [] : [action('Tài khoản', 'Cấp lại mật khẩu', 'key', 'password')]
   const merge: RecordAction = { group: 'Hồ sơ', label: 'Gộp với người khác', icon: 'merge', to: `${base}/merge` }
   const tenure = certificates.find(({ kind }) => kind === 'TENURE')
   const paper: RecordAction[] = tenure ? [{ group: 'Hồ sơ', label: 'Tải giấy xác nhận', icon: 'download', to: `/certificates/${tenure.code}` }] : []
   const actions: Record<MemberStatus, RecordAction[]> = {
     ACTIVE: [
-      ...(profile.accountStatus === 'INACTIVE' ? [] : [password]),
+      ...password,
       { group: 'Tài khoản', label: 'Giao vai', icon: 'swap_horiz', to: `${base}/account/roles` },
       merge,
       ...paper,
@@ -309,7 +310,7 @@ function MemberRecord({ detail, onReload }: { detail: MemberDetail; onReload: ()
       action(moving, 'Xóa tư cách thành viên', 'person_off', 'EXPEL', true),
     ],
     PAUSED: [merge, action(moving, 'Tạm nghỉ thêm', 'pause_circle', 'EXTEND'), action(moving, 'Ra trường', 'school', 'GRADUATE'), action(moving, 'Rời CLB', 'logout', 'LEAVE', true)],
-    ALUMNI: [...(profile.accountStatus === 'INACTIVE' ? [] : [password]), merge, ...paper],
+    ALUMNI: [...password, merge, ...paper],
     LEFT: [],
   }
   const StatusDialog = typeof dialog === 'string' && dialog in STATUS_DIALOGS ? STATUS_DIALOGS[dialog as keyof typeof STATUS_DIALOGS] : null

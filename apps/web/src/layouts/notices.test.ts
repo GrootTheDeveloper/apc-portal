@@ -14,13 +14,15 @@ describe('noticeView', () => {
   })
 
   it('đổi giờ: nói giờ mới và chênh bao nhiêu; đổi sang ngày khác thì nhắc giờ cũ', () => {
-    const text = (startAt: string, previousStartAt: string | null) => view({ type: 'EVENT_TIME_CHANGED', data: { eventId: 'e', title: 'Workshop Git', startAt, previousStartAt, postponed: false } }).text
+    const text = (startAt: string, previousStartAt: string | null) => view({ type: 'EVENT_TIME_CHANGED', data: { eventId: 'e', title: 'Workshop Git', startAt, previousStartAt, postponed: false, moved: true } }).text
     expect(text('2026-12-25T12:00:00Z', '2026-12-25T11:30:00Z')).toBe('Giờ mới là 19:00 thứ Sáu, trễ 30 phút so với giờ cũ.')
     expect(text('2026-12-25T10:00:00Z', '2026-12-25T11:30:00Z')).toBe('Giờ mới là 17:00 thứ Sáu, sớm 1 giờ 30 phút so với giờ cũ.')
     expect(text('2026-12-30T12:00:00Z', '2026-12-25T12:00:00Z')).toBe('Giờ mới là 19:00 thứ Tư 30/12, giờ cũ là 19:00 thứ Sáu 25/12.')
     expect(text('2026-12-25T12:00:00Z', null)).toBe('Giờ mới là 19:00 thứ Sáu.')
-    const postponed = view({ type: 'EVENT_TIME_CHANGED', data: { eventId: 'e', title: 'Workshop Git', startAt: '2026-12-25T12:00:00Z', previousStartAt: null, postponed: true } })
+    const postponed = view({ type: 'EVENT_TIME_CHANGED', data: { eventId: 'e', title: 'Workshop Git', startAt: '2026-12-25T12:00:00Z', previousStartAt: null, postponed: true, moved: true } })
     expect(postponed).toMatchObject({ title: 'Workshop Git đang tạm hoãn', to: '/portal/events/e' })
+    const kept = view({ type: 'EVENT_TIME_CHANGED', data: { eventId: 'e', title: 'Workshop Git', startAt: '2026-12-25T12:00:00Z', previousStartAt: '2026-12-24T12:00:00Z', postponed: false, moved: false } })
+    expect(kept).toMatchObject({ title: 'Workshop Git vẫn diễn ra', text: 'Giờ vẫn là 19:00 thứ Sáu.' })
   })
 
   it('giấy khen nói học kỳ, giấy của buổi nói tên buổi', () => {

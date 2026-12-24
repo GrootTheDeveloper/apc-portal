@@ -37,10 +37,10 @@ type PanelProps = { tone?: keyof typeof TONES; icon: string; iconClass?: string;
 function Panel({ tone = 'white', icon, iconClass, title, children, action }: PanelProps) {
   return (
     <div className={`mt-[18px] rounded-2xl p-[18px] ${TONES[tone].box}`}>
-      <span aria-hidden className={`grid h-12 w-12 place-items-center rounded-[13px] ${iconClass ?? TONES[tone].icon}`}>
+      <span aria-hidden className={`grid h-12 w-12 place-items-center rounded-[13px] max-sm:hidden ${iconClass ?? TONES[tone].icon}`}>
         <Icon name={icon} className="text-[26px]" />
       </span>
-      <h2 className="mt-2.5 text-balance font-display text-[25px] font-extrabold leading-[1.1]">{title}</h2>
+      <h2 className="text-balance font-display text-[25px] font-extrabold leading-[1.1] sm:mt-2.5">{title}</h2>
       <div className="mt-0.5 [overflow-wrap:anywhere]">{children}</div>
       {action && <div className="mt-4">{action}</div>}
     </div>
@@ -108,13 +108,13 @@ export function EventActionCard({ event, fanpage, onChanged, preview = false }: 
         )
       case 'postponed':
         return (
-          <Panel icon="event_repeat" iconClass={GOLD_ICON} title="Buổi này đang hoãn" action={<OtherEvents />}>
+          <Panel icon="event_repeat" iconClass={GOLD_ICON} title="Buổi này đang hoãn" action={seated ? <Link to={`/portal/events/${event.id}`} className={buttonClass('blue', 'w-full')}>Xem lại vé</Link> : <OtherEvents />}>
             {event.postponeReason && `${event.postponeReason.trim().replace(/\.$/, '')}. `}
             {seated ? 'Chỗ của bạn vẫn được giữ, khi có ngày mới tụi mình sẽ báo ngay.' : 'Khi có ngày mới, tụi mình sẽ nhận giữ chỗ lại nhé.'}
           </Panel>
         )
       case 'live':
-        return <Live event={event} />
+        return <Live event={event} member={member !== null} />
     }
     if (seated) return <Seated event={event} registration={mine.data!} now={now} onChanged={changed} />
     switch (state) {
@@ -174,7 +174,7 @@ export function EventActionCard({ event, fanpage, onChanged, preview = false }: 
 
   return (
     <div className="rounded-[20px] bg-ink p-[18px] text-paper lg:p-[26px]">
-      <When event={event} off={state === 'cancelled'} />
+      <When event={event} off={state === 'cancelled' || state === 'postponed'} />
       {body()}
     </div>
   )
@@ -313,10 +313,12 @@ function Seated({ event, registration, now, onChanged }: { event: EventDetail; r
         title="Bạn có chỗ rồi"
         action={
           <>
-            <Link to={`/portal/events/${event.id}`} className={buttonClass('blue', 'w-full')}>
-              <Icon name="confirmation_number" />
-              Xem lại vé
-            </Link>
+            <StickyAction>
+              <Link to={`/portal/events/${event.id}`} className={buttonClass('blue', 'w-full')}>
+                <Icon name="confirmation_number" />
+                Xem lại vé
+              </Link>
+            </StickyAction>
             {cancellable && (
               <Button type="button" variant="text" className="mt-2 w-full" onClick={() => setAsking(true)}>
                 Hủy giữ chỗ
@@ -325,7 +327,7 @@ function Seated({ event, registration, now, onChanged }: { event: EventDetail; r
           </>
         }
       >
-        Còn {timeLeft(event.startAt, now)} nữa là tụi mình gặp nhau.
+        {new Date(event.startAt) <= now ? 'Buổi đang diễn ra rồi, bạn mở vé để vào nhé.' : `Còn ${timeLeft(event.startAt, now)} nữa là tụi mình gặp nhau.`}
       </Panel>
       <ConfirmDialog
         keep
@@ -348,10 +350,10 @@ function Seated({ event, registration, now, onChanged }: { event: EventDetail; r
   )
 }
 
-function Live({ event }: { event: EventDetail }) {
+function Live({ event, member }: { event: EventDetail; member: boolean }) {
   if (!event.location)
     return (
-      <Panel tone="red" icon="sensors" title="Đang diễn ra rồi!" action={<Link to="/lookup" className={buttonClass('gold', 'w-full')}>Xem lại vé</Link>}>
+      <Panel tone="red" icon="sensors" title="Đang diễn ra rồi!" action={<Link to={member ? `/portal/events/${event.id}` : '/lookup'} className={buttonClass('gold', 'w-full')}>Xem lại vé</Link>}>
         Buổi này diễn ra online, nếu đã giữ chỗ thì bạn mở vé để vào nhé.
       </Panel>
     )
@@ -364,14 +366,14 @@ function Live({ event }: { event: EventDetail }) {
         <div className="max-sm:contents">
           <StickyAction>
             <Link to="/check-in" state={{ eventTitle: event.title }} className={buttonClass('gold', 'w-full')}>
-              <Icon name="qr_code_scanner" />
-              Quét mã điểm danh
+              <Icon name="dialpad" />
+              Nhập mã điểm danh
             </Link>
           </StickyAction>
         </div>
       }
     >
-      Bạn cứ đến thẳng {event.location} rồi quét mã trên màn chiếu để điểm danh.
+      Bạn cứ đến thẳng {event.location}. Để điểm danh, bạn mở camera quét mã trên màn chiếu, hoặc bấm nút dưới đây rồi nhập 6 số.
     </Panel>
   )
 }
@@ -383,10 +385,12 @@ function MembersOnly({ slug }: { slug: string }) {
       iconClass={BLUE_ICON}
       title="Buổi dành riêng cho APC"
       action={
-        <Link to={loginUrl(`/events/${slug}`)} className={buttonClass('blue', 'w-full')}>
-          <Icon name="login" />
-          Đăng nhập để giữ chỗ
-        </Link>
+        <StickyAction>
+          <Link to={loginUrl(`/events/${slug}`)} className={buttonClass('blue', 'w-full')}>
+            <Icon name="login" />
+            Đăng nhập để giữ chỗ
+          </Link>
+        </StickyAction>
       }
     >
       Nếu là thành viên, bạn đăng nhập để giữ chỗ. Nếu chưa vào CLB, bạn có thể{' '}

@@ -1,9 +1,10 @@
 import { type ReactNode, useCallback, useEffect, useMemo, useRef, useState } from 'react'
 
+import { forgetSeen } from '../hooks/useApi'
 import { AuthContext, type AuthState } from '../hooks/useAuth'
 import { showToast } from '../hooks/useToast'
 import { anyUnsaved, discardUnsaved } from '../hooks/useUnsaved'
-import { api, ApiError, endsSession, onUnauthorized } from '../lib/api'
+import { api, ApiError, endsSession, onUnauthorized, setSender } from '../lib/api'
 import { guardRedirect, type Me } from '../lib/auth'
 import { SessionLost } from './SessionLost'
 
@@ -26,6 +27,8 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   const changes = useRef(0)
   const setMe = useCallback((me: Me | null) => {
     changes.current += 1
+    setSender(me?.id)
+    if (latest.current.user && latest.current.user.id !== me?.id) forgetSeen()
     setUser(me)
     setStatus(me ? 'authenticated' : 'guest')
     setLost(false)
@@ -47,20 +50,20 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     try {
       const me = await api<Me>('/auth/me')
       if (changes.current !== started) return me
-      if (latest.current.lost) {
-        // Người khác vừa đăng nhập thì trang này không phải của họ; đúng người mà còn thiếu bước 2 lớp thì chờ tiếp.
-        if (me.id !== latest.current.user?.id) {
-          discardUnsaved()
-          window.location.assign('/')
-          return null
-        }
-        if (guardRedirect(me, { alumni: true }).action !== 'allow') return null
-        // Vai vừa đổi thì trang này có thể đóng lại: để yên cho chép ra, lần sau quay lại thẻ mới đổi theo vai mới.
-        if (JSON.stringify(me.roles) !== JSON.stringify(latest.current.user?.roles)) {
-          setLost(false)
-          showToast('Vai của bạn vừa đổi. Bạn chép phần đang viết ra chỗ khác trước nhé.')
-          return me
-        }
+      // Người khác vừa đăng nhập ở thẻ khác: trang này còn dữ liệu của người trước, không phải của họ.
+      if (latest.current.user && me.id !== latest.current.user.id) {
+        discardUnsaved()
+        window.location.assign('/')
+        return null
+      }
+      // Vừa đăng nhập lại mà còn thiếu bước 2 lớp thì chờ tiếp.
+      if (latest.current.lost && guardRedirect(me, { alumni: true }).action !== 'allow') return null
+      // Vai vừa đổi thì trang này có thể đóng lại: còn chữ chưa lưu thì để yên cho chép ra, lần sau quay lại thẻ mới đổi theo vai mới.
+      const access = (one: Me) => JSON.stringify([one.roles, one.twoFactor])
+      if (latest.current.user && access(me) !== access(latest.current.user) && anyUnsaved()) {
+        setLost(false)
+        showToast('Vai của bạn vừa đổi. Bạn chép phần đang viết ra chỗ khác trước nhé.')
+        return me
       }
       setMe(me)
       return me

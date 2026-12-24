@@ -301,6 +301,9 @@ describe('báo kết quả và cấp giấy', () => {
     await db.contestScore.createMany({ data: [{ registrationId: member.id, round: 'QUALIFIER', points: 1, seconds: 1 }, { registrationId: member.id, round: 'FINAL', points: 1, seconds: 1 }] })
     await call('manager', 'PUT', `${url}/prizes/${body.prizes[0].id}/winners`, { registrationIds: [people[0].id] })
 
+    // Giấy in tên giải, nên báo kết quả trước rồi mới cấp.
+    expect((await issue('board')).status).toBe(409)
+    expect((await call('board', 'POST', `${url}/results/publish`)).status).toBe(200)
     expect((await issue('board')).body.issued).toBe(3)
     const paper = (id: string) => db.certificate.findFirst({ where: { registrationId: id, kind: 'CONTEST' } })
     const first = await paper(people[0].id)
@@ -314,7 +317,7 @@ describe('báo kết quả và cấp giấy', () => {
     expect(mail?.text).toContain('/lookup')
 
     expect((await issue('board')).body.issued).toBe(0)
-    await call('manager', 'PUT', `${url}/prizes/${body.prizes[0].id}/winners`, { registrationIds: [people[1].id] })
+    await call('board', 'PUT', `${url}/prizes/${body.prizes[0].id}/winners`, { registrationIds: [people[1].id] })
     expect((await issue('board')).body.issued).toBe(2)
     expect(await paper(people[0].id)).toMatchObject({ id: first!.id, code: first!.code, roleLabel: 'Thí sinh' })
   })
@@ -328,7 +331,7 @@ describe('đăng ký dự thi', () => {
     const input = form({ judgeAccount: 'Nha.Ky', allowPhoto: true, publicName: true })
     const { status, body } = await register(event.slug, input)
     expect(status).toBe(201)
-    expect(body.ticket.contest).toMatchObject({ studentId: input.studentId, cohort: 'Khóa 5', faculty: 'Công nghệ', phoneNumber: '0900000111', judgeAccount: 'nha.ky', result: null, publicName: null })
+    expect(body.ticket.contest).toMatchObject({ studentId: input.studentId, cohort: 'Khóa 5', faculty: 'Công nghệ', phoneNumber: '0900000111', judgeAccount: 'nha.ky', resultsOut: false, result: null, publicName: null })
     const saved = await db.eventRegistration.findUniqueOrThrow({ where: { registrationCode: body.registrationCode } })
     expect(saved).toMatchObject({ guestKind: 'UMT', guestCohort: 'Khóa 5' })
     const consents = await db.consentRecord.findMany({ where: { subjectId: saved.id, revokedAt: null } })

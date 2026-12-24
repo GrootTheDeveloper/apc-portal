@@ -9,13 +9,15 @@ import { choiceClass } from '../../../components/formClass'
 import { Icon } from '../../../components/Icon'
 import { QuestionField } from '../../../components/QuestionField'
 import { useFormErrors } from '../../../hooks/useFormErrors'
-import { useUnsaved } from '../../../hooks/useUnsaved'
+import { type LeaveText, useUnsaved } from '../../../hooks/useUnsaved'
 import { shortDate, timeLeft, useSiteContext } from '../../../layouts/siteData'
 import { api, ApiError } from '../../../lib/api'
 import { departmentLabel } from '../../../lib/documents'
 import { fieldErrors } from '../../../lib/formErrors'
+import { showResult } from '../../../lib/showResult'
 import { authLinkClass } from '../../auth/authClass'
 import { FormAlert } from '../../auth/AuthScreen'
+import { WithLookupLink } from '../../events/register/WithLookupLink'
 import { boxClass, FormField, Problem, SelectBox } from '../FormField'
 import { roundSteps } from '../roundSteps'
 import type { RecruitmentRound } from '../types'
@@ -24,6 +26,9 @@ import { answerErrors, type ApplyValues, clearDraft, cohortFromStudentId, cohort
 import { ApplyFrame } from './ApplyFrame'
 
 const isDuplicate = (error: unknown) => error instanceof ApiError && error.status === 409 && error.data?.reason === 'duplicate'
+
+const LEAVE: LeaveText = { title: 'Đơn của bạn chưa gửi', text: 'Nếu bạn rời trang bây giờ, những gì vừa điền sẽ mất.', leave: 'Rời trang', stay: 'Điền tiếp' }
+const LEAVE_SENDING: LeaveText = { ...LEAVE, title: 'Đơn của bạn đang gửi', text: 'Nếu rời trang bây giờ, bạn có thể chưa kịp thấy mã đơn.', stay: 'Chờ gửi xong' }
 
 type ApplyFormProps = {
   round: RecruitmentRound
@@ -52,7 +57,8 @@ export function ApplyForm({ round, invite, deadInvite }: ApplyFormProps) {
   const errors = useFormErrors({ applicantEmail: email?.message })
 
   const dirty = JSON.stringify(values) !== JSON.stringify(start)
-  useUnsaved(dirty && !sending)
+  // Đang gửi vẫn hỏi: rời trang lúc này mà lần gửi hỏng thì mất cả đơn. Gửi xong ở nguyên đường dẫn nên không bị hỏi.
+  useUnsaved(dirty, undefined, sending ? LEAVE_SENDING : LEAVE)
   useEffect(() => {
     if (dirty) saveDraft(round.slug, draft)
   }, [round.slug, dirty, draft])
@@ -103,7 +109,7 @@ export function ApplyForm({ round, invite, deadInvite }: ApplyFormProps) {
         headers: { 'Idempotency-Key': draft.key },
       })
       // Giữ trong lịch sử của tab: tải lại trang vẫn thấy mã, bấm Lùi không quay về đơn đã gửi.
-      navigate(pathname, { replace: true, state: { receipt } })
+      showResult(navigate, pathname, { receipt }, { text: 'Tụi mình đã nhận đơn của bạn rồi nhé.', label: 'Xem đơn' })
     } catch (caught) {
       setSending(false)
       if (isDuplicate(caught)) return setDuplicate(true)
@@ -116,7 +122,7 @@ export function ApplyForm({ round, invite, deadInvite }: ApplyFormProps) {
   const { fields, paths } = errors
 
   return (
-    <ApplyFrame aside={<RoundAside round={round} fanpage={fanpage} />}>
+    <ApplyFrame aside={<RoundAside round={round} fanpage={fanpage} />} back={{ to: `/recruitment/${round.slug}`, label: 'Gia nhập APC' }}>
       <p className="mb-1.5 text-[15px] font-bold text-muted">Bước {part}/2</p>
       <h1 ref={title} tabIndex={-1} className="font-display text-[32px] font-extrabold leading-[1.1] outline-none lg:text-[36px]">
         {part === 1 ? 'Đơn gia nhập APC' : 'Vài câu hỏi cho bạn'}
@@ -149,7 +155,7 @@ export function ApplyForm({ round, invite, deadInvite }: ApplyFormProps) {
                 </span>
               </p>
             )}
-            {deadInvite && <p className="rounded-xl bg-apc-gold-pale px-3.5 py-3 font-bold text-[#6b4700]">{deadInvite} Nếu chưa gửi, bạn vẫn có thể nộp đơn ở dưới đây.</p>}
+            {deadInvite && <p className="rounded-xl bg-apc-gold-pale px-3.5 py-3 font-bold text-[#6b4700]"><WithLookupLink message={deadInvite} /> Nếu chưa gửi, bạn vẫn có thể nộp đơn ở dưới đây.</p>}
             <GroupTitle>Về bạn</GroupTitle>
             <FormField label="Họ và tên" errors={fields.applicantName}>
               {(field) => <input {...field} {...text('applicantName')} name="applicantName" autoComplete="name" maxLength={100} className={boxClass} />}
@@ -226,11 +232,11 @@ export function ApplyForm({ round, invite, deadInvite }: ApplyFormProps) {
                 <Icon name="error" className="mt-0.5 text-[22px] text-apc-red-deep" />
                 <p>
                   <b className="block text-apc-red-deep">Không tạo thêm đơn mới</b>
-                  Nếu đã nộp, bạn có thể chọn{' '}
+                  Có thể bạn đã nộp đơn trong đợt này rồi. Bạn dùng mã đơn và email để mở lại ở{' '}
                   <Link to="/lookup" target="_blank" className={authLinkClass}>
                     Xem lại đơn, vé
-                  </Link>{' '}
-                  hoặc <FanpageLink url={fanpage} className={authLinkClass}>nhắn fanpage</FanpageLink>.
+                  </Link>
+                  . Nếu bạn mất mã hoặc chưa nộp lần nào, bạn <FanpageLink url={fanpage} className={authLinkClass}>nhắn fanpage</FanpageLink> giúp tụi mình nhé.
                 </p>
               </div>
             )}

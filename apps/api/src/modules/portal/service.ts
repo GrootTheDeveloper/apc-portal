@@ -5,6 +5,7 @@ import type { Prisma } from '../../db/generated/client.js'
 import { AppError, conflict, notFound } from '../../lib/errors.js'
 import { type PageQuery, pageArgs, toPage } from '../../lib/pagination.js'
 import { isZaloPhone, plainPhone, ZALO_RULE } from '../../lib/phone.js'
+import { PRIVILEGED } from '../accounts/privileged.js'
 import { hasActiveConsent } from '../consent/service.js'
 import { openMeetingUrl } from '../events/seats.js'
 import { ensureShareCode } from '../faces/people.js'
@@ -21,7 +22,8 @@ const optionalText = (max: number) =>
     .optional()
 
 /** Link cá nhân: gõ thiếu https:// thì tự thêm; chỉ nhận địa chỉ web thật, không nhận javascript:, mailto:. */
-export const personalLink = z
+const MAX_LINKS = 5
+const webLink = z
   .string()
   .trim()
   .max(300, 'Link này dài quá 300 ký tự, bạn dùng link ngắn hơn nhé.')
@@ -31,6 +33,7 @@ export const personalLink = z
     const url = URL.canParse(value) ? new URL(value) : null
     return !!url && url.hostname.includes('.') && !url.username && !url.password
   }, 'Link chưa đúng, bạn thử lại dạng github.com/ten-cua-ban nhé.')
+export const personalLink = webLink
   .transform((value) => value || null)
   .nullable()
   .optional()
@@ -71,7 +74,11 @@ export const updateProfileSchema = z
       .optional(),
     tagline: optionalText(100),
     bio: optionalText(1000),
-    linkUrl: personalLink,
+    links: z
+      .array(webLink)
+      .max(MAX_LINKS, `Bạn thêm tối đa ${MAX_LINKS} link giúp tụi mình nhé.`)
+      .transform((items) => [...new Set(items.filter(Boolean))])
+      .optional(),
     faculty: optionalText(120),
     major: optionalText(120),
     className: optionalText(30),
@@ -121,6 +128,7 @@ export async function getProfile(userId: string) {
     tagline: user.tagline,
     bio: user.bio,
     linkUrl: user.linkUrl,
+    links: user.links,
     skills: Array.isArray(user.skills) ? (user.skills as string[]) : [],
     interestAreas: Array.isArray(user.interestAreas) ? (user.interestAreas as string[]) : [],
     departmentId: user.departmentId,
@@ -153,6 +161,7 @@ export async function updateProfile(userId: string, input: UpdateProfileInput) {
   const updateData = {
     ...fields, // khóa undefined thì Prisma giữ nguyên cột đó
     ...(contactEmail === undefined ? {} : { contactEmail: contactEmail || null }),
+    ...(fields.links && { linkUrl: null }),
     updatedAt: new Date(), // luôn có cột để ghi: updateMany với data rỗng trả count 0, tưởng nhầm là xung đột
   } as Prisma.UserUpdateManyMutationInput
 
@@ -230,9 +239,9 @@ export async function getRoles(user: { id: string }) {
   }
 
   // Không trả lý do, người cấp (docs/plan/T-thanh-vien.md T3).
-  // Đánh giá hiệu lực thời gian thực: nếu đã quá hạn expiresAt thì chuyển trạng thái thành EXPIRED.
+  // Đánh giá hiệu lực thời gian thực: quá hạn expiresAt thì là EXPIRED, trừ vai quản trị chưa có người nhận (RP-03).
   const roleItems = storedRoles.map((r) => {
-    const isExpired = r.expiresAt !== null && r.expiresAt <= now
+    const isExpired = r.expiresAt !== null && r.expiresAt <= now && !(r.status === 'ACTIVE' && PRIVILEGED.includes(r.role))
     const effectiveStatus = isExpired ? ('EXPIRED' as const) : r.status
 
     return {

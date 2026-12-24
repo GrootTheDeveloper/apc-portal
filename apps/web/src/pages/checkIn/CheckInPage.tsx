@@ -2,9 +2,10 @@ import { Link, useLocation } from 'react-router-dom'
 
 import { AsyncState } from '../../components/AsyncState'
 import { buttonClass } from '../../components/buttonClass'
+import { Icon } from '../../components/Icon'
 import { Seo } from '../../components/Seo'
 import { useAuth } from '../../hooks/useAuth'
-import { ACTIVATE_PATH, needsActivation } from '../../lib/auth'
+import { ACTIVATE_PATH, guardRedirect } from '../../lib/auth'
 import { CheckInRedirect } from './CheckInRedirect'
 import { GuestCheckIn } from './GuestCheckIn'
 import { MemberCheckIn } from './MemberCheckIn'
@@ -25,23 +26,32 @@ export function CheckInPage() {
 
 function Screen() {
   const { status, user, refresh } = useAuth()
-  if (user && needsActivation(user))
+  const next = user && guardRedirect(user, { alumni: true })
+  if (next?.action === 'redirect') {
+    const activating = next.to === ACTIVATE_PATH
     return (
       <Stage>
-        <Message mascot="lua_the" title="Bạn đặt mật khẩu mới trước nhé" text="Đặt xong, bạn quét lại mã trên màn chiếu là tụi mình ghi nhận ngay.">
-          <Link to={ACTIVATE_PATH} className={buttonClass('primary', 'w-full')}>
-            Đặt mật khẩu
+        <Message mascot="lua_the" title={activating ? 'Bạn đặt mật khẩu mới trước nhé' : 'Bạn xác minh 2 bước trước nhé'} text="Xong bước này, tụi mình đưa bạn quay lại đây để điểm danh tiếp.">
+          <Link to={next.to} state={{ returnTo: '/check-in' }} className={buttonClass('primary', 'w-full')}>
+            {activating ? 'Đặt mật khẩu' : 'Xác minh 2 bước'}
           </Link>
         </Message>
       </Stage>
     )
+  }
   // Cựu thành viên tới chơi thì điểm danh như khách.
   if (user && !user.alumni) return <MemberCheckIn key={user.id} user={user} />
   if (user || status === 'guest') return <GuestCheckIn />
   return (
     <Stage>
       {status === 'error' ? (
-        <Offline onRetry={() => void refresh()} />
+        <>
+          <Link to="/" className="-mt-5 mb-2 flex min-h-11 w-fit items-center gap-1.5 font-extrabold text-apc-blue hover:underline">
+            <Icon name="arrow_back" className="text-[20px]" />
+            Trang chủ
+          </Link>
+          <Offline onRetry={() => void refresh()} />
+        </>
       ) : (
         <AsyncState loading empty={false}>
           {null}

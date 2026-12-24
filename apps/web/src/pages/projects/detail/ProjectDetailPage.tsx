@@ -19,7 +19,7 @@ export function ProjectDetailPage() {
 
   return (
     <main>
-      <AsyncState loading={loading} skeleton="record" error={error} empty={false} onRetry={reload}>
+      <AsyncState loading={loading} error={error} empty={false} onRetry={reload}>
         {item && (
           <>
             <Seo
@@ -31,7 +31,7 @@ export function ProjectDetailPage() {
               key={slug}
               item={item}
               back={
-                <Link to={from ?? '/projects'} className="inline-flex min-h-11 items-center gap-1.5 font-extrabold hover:underline">
+                <Link data-back to={from ?? '/projects'} className="inline-flex min-h-11 items-center gap-1.5 font-extrabold hover:underline">
                   <Icon name="arrow_back" className="text-[20px]" />
                   {from ? 'Kết quả tìm kiếm' : 'Dự án'}
                 </Link>

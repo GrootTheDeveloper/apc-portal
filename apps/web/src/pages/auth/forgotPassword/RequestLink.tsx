@@ -40,7 +40,17 @@ export function RequestLink({ fanpage }: { fanpage: string | undefined }) {
   }
 
   return (
-    <AuthScreen>
+    <AuthScreen
+      guide={{
+        tone: 'ink',
+        mascot: 'nang_thu',
+        title: 'Bạn kiểm tra email nhé',
+        tips: [
+          'Nếu chưa thấy thư từ APC, bạn thử tìm trong mục Thư rác hoặc Quảng cáo nhé.',
+          'Bạn có 60 phút để mở liên kết trong thư mới nhất và đặt lại mật khẩu.',
+        ],
+      }}
+    >
       <img src="/assets/mascot/song_quen.webp" alt="" width={126} height={190} className="mx-auto mb-3" />
       <h1 className={`${authTitleClass} text-[34px]`}>Bạn quên mật khẩu?</h1>
       <p className="mb-5 mt-1.5">Không sao đâu, bạn nhập email đăng nhập nhé. Tụi mình sẽ gửi link để bạn đặt mật khẩu mới.</p>

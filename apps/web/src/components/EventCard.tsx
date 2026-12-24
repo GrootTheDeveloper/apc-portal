@@ -27,7 +27,7 @@ export function EventCard({ event, linkState, coverClass = 'sm:h-[230px]' }: Eve
   return (
     <Link to={`/events/${event.slug}`} state={linkState} className="group flex min-w-0 items-center gap-3.5 text-ink hover:text-ink sm:block">
       <span className="relative block w-[116px] shrink-0 overflow-hidden rounded-2xl sm:w-auto sm:rounded-[20px]">
-        <EventCover event={event} compact sizes="(min-width: 1024px) 400px, (min-width: 640px) 50vw, 116px" className={`h-28 ${coverClass} ${off ? 'opacity-60 grayscale' : ''}`} />
+        <EventCover event={event} compact lazy sizes="(min-width: 1024px) 400px, (min-width: 640px) 50vw, 116px" className={`h-28 ${coverClass} ${off ? 'opacity-60 grayscale' : ''}`} />
         <span aria-hidden className="absolute left-[7px] top-[7px] w-11 rounded-[9px] bg-paper pb-[3px] pt-1 text-center sm:left-3.5 sm:top-3.5 sm:w-[62px] sm:rounded-xl sm:pb-[5px] sm:pt-1.5">
           <b className="block font-display text-[20px] font-extrabold leading-[0.95] sm:text-[30px]">{String(day).padStart(2, '0')}</b>
           <span className="block text-[12px] font-extrabold leading-tight sm:text-[13.5px] sm:leading-normal">Th{month}</span>

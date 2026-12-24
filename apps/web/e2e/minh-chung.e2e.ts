@@ -48,3 +48,19 @@ test('tải nhiều ảnh minh chứng, bỏ một ảnh, gửi; Ban Chủ nhi�
   await member.getByRole('alertdialog').getByRole('button', { name: 'Xóa' }).click()
   await expect(row).toHaveCount(0)
 })
+
+test('đang tải nhiều ảnh thì rớt mạng: bấm Thử lại là tải tiếp, không phải chọn lại', async ({ page }) => {
+  await loginAsUser(page, 'member.a')
+  await page.waitForURL(/\/portal/)
+  await page.goto('/portal/profile/achievements')
+  await page.getByRole('button', { name: 'Thêm thành tích' }).click()
+  const form = page.getByRole('dialog', { name: 'Thêm thành tích' })
+  let sent = 0
+  await page.route('**/api/portal/files', (route) => (++sent === 2 ? route.abort() : route.continue()))
+  await form.locator('input[type=file]').setInputFiles(['award', 'contest', 'demoday'].map(photo))
+  await expect(form.getByRole('alert')).toContainText('contest.jpg')
+  await expect(form.getByRole('img', { name: /^Ảnh minh chứng/ })).toHaveCount(1)
+  await form.getByRole('button', { name: 'Thử lại' }).click()
+  await expect(form.getByRole('img', { name: /^Ảnh minh chứng/ })).toHaveCount(3)
+  await expect(form.getByRole('alert')).toHaveCount(0)
+})

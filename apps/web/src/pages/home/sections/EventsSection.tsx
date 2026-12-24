@@ -33,7 +33,7 @@ export function EventsSection({ items = [] }: { items?: HomeEvent[] }) {
           </h2>
         </div>
 
-        <ul className="mt-3.5 grid gap-3 lg:col-span-2 lg:row-start-2 lg:mt-[clamp(18px,3.5vh,32px)]">
+        <ul className="swipe-row mt-3.5 grid gap-3 lg:col-span-2 lg:row-start-2 lg:mt-[clamp(18px,3.5vh,32px)]">
           {items.map((event, index) => {
             const start = vnParts(event.startAt)
             const weekday = WEEKDAYS[new Date(Date.UTC(start.year, start.month - 1, start.day)).getUTCDay()]
@@ -42,7 +42,7 @@ export function EventsSection({ items = [] }: { items?: HomeEvent[] }) {
             return (
               <li key={event.slug} data-rv style={{ '--d': `${120 + index * 90}ms` } as CSSProperties}>
                 <Link
-                  className="group grid grid-cols-[76px_minmax(0,1fr)] items-center gap-3.5 rounded-[20px] bg-paper p-3 md:p-3.5 lg:grid-cols-[84px_84px_minmax(0,1fr)_200px_160px_30px] lg:gap-5 lg:pr-6"
+                  className="group grid h-full grid-cols-[76px_minmax(0,1fr)] items-center gap-3.5 rounded-[20px] bg-paper p-3 md:p-3.5 lg:grid-cols-[84px_84px_minmax(0,1fr)_200px_160px_30px] lg:gap-5 lg:pr-6"
                   to={`/events/${event.slug}`}
                 >
                   <span className="rounded-xl bg-apc-blue pb-[9px] pt-[11px] text-center text-paper">

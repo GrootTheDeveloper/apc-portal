@@ -2,7 +2,20 @@ import { formatTime } from '../../lib/format'
 import { formatDay } from '../../lib/when'
 import { daysUntil } from '../../lib/vnTime'
 import type { RegistrationLookupResult } from '../events/types'
-import type { ApplicationResult } from './types'
+import type { ApplicationResult, Credentials } from './types'
+
+const HANDED_MS = 30 * 60_000
+
+/**
+ * Mã và email nằm trong `state` của trang, không lên URL vì URL bị ghi log (OPS-11). Tải lại hay bấm Lùi vẫn mở được đơn,
+ * nhưng quá 30 phút từ lúc mở thì thôi: máy dùng chung, người ngồi sau không mở được. `fresh` là vừa được đưa sang, lịch sử chưa ghi giờ.
+ */
+export function handedOver(state: unknown, now = Date.now()): (Credentials & { at: number; fresh: boolean }) | 'expired' | null {
+  const { email, code, at } = (state ?? {}) as Partial<Record<keyof Credentials | 'at', unknown>>
+  if (typeof email !== 'string' || typeof code !== 'string') return null
+  if (typeof at !== 'number') return { email, code, at: now, fresh: true }
+  return now - at < HANDED_MS ? { email, code, at, fresh: false } : 'expired'
+}
 
 export type ApplicationState =
   | 'reading'
@@ -40,8 +53,9 @@ export function applicationState(app: Pick<ApplicationResult, 'status' | 'interv
 
 export type TicketState = 'seated' | 'cancelled' | 'eventCancelled' | 'past'
 
-export function ticketState(ticket: Pick<RegistrationLookupResult, 'status'> & { event: Pick<RegistrationLookupResult['event'], 'status' | 'postponedAt' | 'endAt'> }, now = new Date()): TicketState {
-  if (ticket.event.status === 'CANCELLED') return 'eventCancelled'
+export function ticketState(ticket: Pick<RegistrationLookupResult, 'status'> & { event: Pick<RegistrationLookupResult['event'], 'status' | 'postponedAt' | 'endAt' | 'cancelReason'> }, now = new Date()): TicketState {
+  // Buổi đã hủy rồi lưu trữ thì vẫn là đã hủy.
+  if (ticket.event.status === 'CANCELLED' || ticket.event.cancelReason) return 'eventCancelled'
   if (ticket.status === 'CANCELLED') return 'cancelled'
   // Đang hoãn thì chưa diễn ra, dù ngày cũ đã qua.
   if (ticket.event.status === 'PUBLISHED' && ticket.event.postponedAt) return 'seated'

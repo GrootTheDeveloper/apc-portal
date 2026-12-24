@@ -48,7 +48,7 @@ async function makeEvent(data: { title: string; startAt: Date; status?: 'DRAFT' 
 }
 
 type Card = { id: string; title: string; state: string; status: string; month: string; updatedAt: string; owner: { id: string } | null; event: { id: string; canOpen: boolean; registered: number; present: number | null } | null }
-type Plan = { year: number; locked: boolean; canEdit: boolean; programs: Card[]; outside: { id: string; title: string; month: string; done: boolean; event: { canOpen: boolean } }[]; years: { year: number; state: string }[]; document: { id: string } | null }
+type Plan = { year: number; locked: boolean; canEdit: boolean; programs: Card[]; outside: { id: string; title: string; month: string; done: boolean; event: { canOpen: boolean; needsSeat: boolean } }[]; years: { year: number; state: string }[]; document: { id: string } | null }
 const plan = async (year: number, user: UserKey = 'board') => (await call(user, 'GET', `/admin/years/${year}/programs`)).json() as Plan
 const card = async (year: number, id: string) => (await plan(year)).programs.find((program) => program.id === id)!
 
@@ -296,6 +296,7 @@ describe('kế hoạch năm', () => {
     const at = new Date(`${PLAN}-12-10T11:00:00Z`)
     const theirs = await makeEvent({ title: 'Ngày hội', startAt: at, departmentId: deptB })
     const mine = await makeEvent({ title: 'Seminar', startAt: at, departmentId: deptA, status: 'PUBLISHED' })
+    const meeting = await makeEvent({ title: 'Họp mặt', startAt: at, audience: 'CLUB', status: 'PUBLISHED' })
     const hidden = [
       await makeEvent({ title: 'Họp ban', startAt: at, audience: 'DEPARTMENT', departmentId: deptB }),
       await makeEvent({ title: 'Nháp', startAt: at, status: 'DRAFT' }),
@@ -303,7 +304,8 @@ describe('kế hoạch năm', () => {
     ].map(({ id }) => id)
     const { outside } = await plan(PLAN, 'manager')
     expect(outside.find(({ id }) => id === theirs.id)).toMatchObject({ month: `${PLAN}-12`, done: true, event: { canOpen: false } })
-    expect(outside.find(({ id }) => id === mine.id)).toMatchObject({ done: false, event: { canOpen: true } })
+    expect(outside.find(({ id }) => id === mine.id)).toMatchObject({ done: false, event: { canOpen: true, needsSeat: true } })
+    expect(outside.find(({ id }) => id === meeting.id)).toMatchObject({ event: { needsSeat: false } })
     expect(outside.filter(({ id }) => hidden.includes(id))).toEqual([])
 
     // Đưa vào kế hoạch thì rời nhóm "ngoài kế hoạch"; gắn lần nữa vào việc khác thì 409.

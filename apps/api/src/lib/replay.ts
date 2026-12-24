@@ -5,10 +5,15 @@ type Answer = { status: number; type: string; body: unknown }
 /** Người dùng bấm gửi lại trong ngần này phút là cùng. */
 const KEEP_MS = 15 * 60_000
 const KEY = /^[\w-]{16,64}$/
+/**
+ * Đồng ý, giữ liên lạc, đăng xuất các máy, tải dữ liệu của mình: làm lại không hại gì. Trả câu cũ thì sai: tắt ở máy này, bật ở máy kia
+ * rồi tắt lại mà không ghi thì tên vẫn còn trên web.
+ */
+const AGAIN = /\/privacy\/consents$|\/me\/(alumni|data-export)$|\/revoke-sessions$/
 
 /**
- * Lệnh POST có header `Idempotency-Key`: rớt mạng sau khi máy chủ đã ghi rồi gửi lại cùng khóa thì nhận câu trả lời cũ, không tạo
- * thêm bản nữa. Khóa gắn với người gửi và đường dẫn; lệnh bị từ chối thì lần sau làm lại từ đầu. Nhớ trong RAM vì API chỉ chạy
+ * Lệnh ghi có header `Idempotency-Key`: rớt mạng sau khi máy chủ đã ghi rồi gửi lại cùng khóa thì nhận câu trả lời cũ, không làm
+ * thêm lần nữa. Khóa gắn với người gửi và đường dẫn; lệnh bị từ chối thì lần sau làm lại từ đầu. Nhớ trong RAM vì API chỉ chạy
  * một tiến trình; khởi động lại thì như chưa từng gửi. Gọi sau `registerSession`.
  */
 export function registerReplay(app: FastifyInstance) {
@@ -17,11 +22,13 @@ export function registerReplay(app: FastifyInstance) {
 
   app.addHook('preHandler', async (request, reply) => {
     const key = request.headers['idempotency-key']
-    if (request.method !== 'POST' || !request.user || typeof key !== 'string' || !KEY.test(key)) return
+    if (request.method === 'GET' || !request.user || typeof key !== 'string' || !KEY.test(key)) return
     const now = Date.now()
     for (const [name, { at }] of kept) if (now - at > KEEP_MS) kept.delete(name)
 
-    const name = `${request.user.id} ${request.url.replace(/\?.*/s, '')} ${key}`
+    const path = request.url.replace(/\?.*/s, '')
+    if (AGAIN.test(path)) return
+    const name = `${request.user.id} ${path} ${key}`
     const found = kept.get(name)
     if (found) {
       const { status, type, body } = await found.answer

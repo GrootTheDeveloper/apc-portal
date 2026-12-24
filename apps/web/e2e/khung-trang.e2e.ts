@@ -3,6 +3,8 @@ import { expect, type Locator, test } from '@playwright/test'
 import { loginAsAdmin, loginAsUser, noOverflow } from './helpers.js'
 
 const PHONE = { width: 390, height: 844 }
+/** Các lượt gọi early.js mở sẵn mà chưa trang nào dùng. */
+const EARLY_LEFT = "Object.keys(window.earlyCalls ?? { 'chưa chạy early.js': 0 })"
 
 test('web khách trên điện thoại: mở menu, Esc đóng, tìm từ menu, trang không có thật', async ({ page }) => {
   await page.setViewportSize(PHONE)
@@ -29,6 +31,60 @@ test('web khách trên điện thoại: mở menu, Esc đóng, tìm từ menu, t
   await noOverflow(page)
   await page.getByRole('main').getByRole('link', { name: 'Về trang chủ' }).click()
   await expect(page).toHaveURL(/\/$/)
+})
+
+test('chưa có buổi sắp tới: chờ các buổi vừa qua thì giữ chỗ, và early.js đã hỏi sẵn đúng địa chỉ', async ({ page }) => {
+  await page.route(/\/public\/events\?when=upcoming/, (route) => route.fulfill({ json: { items: [], total: 0, page: 1, pageSize: 100 } }))
+  await page.route(/\/public\/events\?when=past&pageSize=6$/, async (route) => {
+    await new Promise((done) => setTimeout(done, 1500))
+    await route.continue()
+  })
+  await page.goto('/events')
+  await expect(page.getByText('Tụi mình đang chuẩn bị buổi mới')).toBeVisible()
+  await expect(page.locator('main .loading')).toBeAttached()
+  await expect(page.getByRole('contentinfo')).not.toBeInViewport()
+  await expect(page.getByRole('heading', { name: 'Tụi mình vừa làm' })).toBeVisible()
+  expect(await page.evaluate(EARLY_LEFT)).toEqual([])
+})
+
+test('mọi lượt gọi early.js mở sẵn đều được trang dùng: đổi địa chỉ API ở trang thì phải sửa cả early.js', async ({ page }) => {
+  const unused = () => page.evaluate(EARLY_LEFT)
+  for (const path of ['/', '/people', '/news', '/events']) {
+    await page.goto(path)
+    await expect.poll(unused, path).toEqual([])
+  }
+  await loginAsUser(page, 'member.a')
+  await expect(page).toHaveURL(/\/portal/)
+  for (const path of ['/portal/feed', '/portal/notifications', '/portal/journey/summary']) {
+    const missing: string[] = []
+    page.on('response', (response) => response.status() === 404 && missing.push(response.url()))
+    await page.goto(path)
+    await expect.poll(unused, path).toEqual([])
+    expect(missing).toEqual([])
+  }
+})
+
+test('lịch tháng trên điện thoại: chạm ngày thì hiện buổi của ngày đó, đổi tháng', async ({ page }) => {
+  const event = (day: number, title: string) => ({
+    slug: `buoi-${day}`, title, coverImageUrl: null, eventType: 'Workshop', status: 'ENDED', isPostponed: false, isOnline: false, location: 'Phòng 502',
+    startAt: `2026-10-${day}T11:30:00.000Z`, endAt: `2026-10-${day}T13:30:00.000Z`, capacity: null, registeredCount: 0,
+  })
+  await page.route(/\/public\/events\?month=/, (route) => {
+    const items = route.request().url().includes('month=2026-10') ? [event(12, 'Buổi đầu tháng'), event(20, 'Buổi cuối tháng')] : []
+    return route.fulfill({ json: { items, total: items.length, page: 1, pageSize: 100 } })
+  })
+  await page.setViewportSize(PHONE)
+  await page.goto('/events?view=calendar&month=2026-10&day=12')
+  const last = page.getByRole('button', { name: '20/10: Buổi cuối tháng' })
+  await expect(page.getByRole('link', { name: /Buổi đầu tháng/ })).toBeVisible()
+  await expect(last).toHaveAttribute('aria-pressed', 'false')
+  await last.click()
+  await expect(last).toHaveAttribute('aria-pressed', 'true')
+  await expect(page.getByRole('link', { name: /Buổi cuối tháng/ })).toBeVisible()
+  await expect(page.getByRole('link', { name: /Buổi đầu tháng/ })).toBeHidden()
+  await noOverflow(page)
+  await page.getByRole('button', { name: 'Tháng sau' }).click()
+  await expect(page.getByText('Tháng này chưa có buổi nào')).toBeVisible()
 })
 
 test('chân trang chỉ còn một link xem lại đơn và vé, dẫn tới trang tra cứu', async ({ page }) => {
@@ -91,6 +147,20 @@ test('quản trị: chuyển khu, menu điện thoại xổ mục đang mở và
   await expect(page).toHaveURL(/\/admin\/recruitment$/)
   await expect(drawer).toBeHidden()
   await noOverflow(page)
+
+  // Thanh dưới: nút chính nằm ngay trên nó, chọn dòng thì nhường chỗ, nút Thêm mở menu.
+  const bottom = page.getByRole('navigation', { name: 'Menu dưới' })
+  await bottom.getByRole('link', { name: 'Thành viên' }).click()
+  await expect(bottom.getByRole('link')).toHaveText([/Hôm nay/, /Thành viên/, /Sự kiện/, /Bài viết/])
+  const action = page.locator('.sticky-action')
+  await expect.poll(async () => { const box = await action.boundingBox(); return box && box.y + box.height }).toBe((await bottom.boundingBox())!.y)
+  await page.locator('.admin-table tbody').getByRole('checkbox').first().check()
+  await expect(page.locator('.select-bar')).toBeVisible()
+  await expect(bottom).toBeHidden()
+  await page.getByRole('button', { name: 'Bỏ chọn' }).click()
+  await bottom.getByRole('button', { name: 'Thêm' }).click()
+  await expect(drawer).toBeVisible()
+  await page.keyboard.press('Escape')
 
   // Máy tính bảng: mở menu rồi xoay ngang thì menu tự đóng, thanh trái bấm được ngay.
   await page.setViewportSize({ width: 820, height: 1180 })
@@ -217,6 +287,22 @@ test('hết phiên lúc đang viết: trang ở yên, đăng nhập lại ở th
   await expect.poll(async () => (await (await page.request.get('/api/portal/me/profile')).json()).tagline).toBe(text)
 })
 
+test('người khác đăng nhập ở thẻ khác: quay lại thẻ cũ thì không còn thấy hồ sơ của người trước', async ({ page, context }) => {
+  await loginAsUser(page, 'member.a')
+  await page.waitForURL(/\/portal/)
+  await page.goto('/portal/profile/edit')
+  await page.getByLabel('Một câu về bạn').fill('Chữ của người trước')
+  await context.clearCookies()
+  const tab = await context.newPage()
+  await loginAsUser(tab, 'member.b')
+  await tab.waitForURL(/\/portal/)
+  await tab.close()
+  await page.evaluate("document.dispatchEvent(new Event('visibilitychange'))")
+  await expect(page).toHaveURL('/')
+  await page.goBack()
+  await expect(page.getByLabel('Một câu về bạn')).not.toHaveValue('Chữ của người trước')
+})
+
 test('hết phiên mà không viết gì dở thì sang trang đăng nhập, xong về đúng chỗ', async ({ page, context }) => {
   await loginAsUser(page, 'member.a')
   await page.waitForURL(/\/portal/)
@@ -236,6 +322,25 @@ test('vừa được giao Ban Chủ nhiệm khi đang mở web: bấm sang trang
   await page.route('**/api/auth/me', (route) => route.fulfill({ json: { ...me, privilegedRole: 'BOARD', twoFactor: 'setup' } }))
   await page.route('**/api/admin/today', (route) => route.fulfill({ status: 403, json: { error: 'forbidden', message: 'Bạn chưa mở được phần này.' } }))
   await page.getByRole('navigation', { name: 'Menu quản trị' }).getByRole('link', { name: 'Tổng quan' }).click()
+  await expect(page).toHaveURL(/\/account\/setup-two-factor$/)
+})
+
+test('vai vừa đổi lúc đang viết dở: quay lại thẻ thì trang ở yên và báo, lưu xong mới tới bước bật 2 lớp', async ({ page }) => {
+  await loginAsUser(page, 'member.a')
+  await page.waitForURL(/\/portal/)
+  await page.goto('/portal/profile/edit')
+  const about = page.getByLabel('Một câu về bạn')
+  const text = `Viết dở lúc đổi vai ${Date.now()}`
+  await about.fill(text)
+  const me = await (await page.request.get('/api/auth/me')).json()
+  await page.route('**/api/auth/me', (route) => route.fulfill({ json: { ...me, privilegedRole: 'BOARD', twoFactor: 'setup' } }))
+  const comeBack = () => page.evaluate("document.dispatchEvent(new Event('visibilitychange'))")
+  await comeBack()
+  await expect(page.getByRole('status').getByText('Vai của bạn vừa đổi.', { exact: false })).toBeVisible()
+  await expect(about).toHaveValue(text)
+  await page.getByRole('button', { name: 'Lưu', exact: true }).first().click()
+  await expect(page).toHaveURL(/\/portal\/profile$/)
+  await comeBack()
   await expect(page).toHaveURL(/\/account\/setup-two-factor$/)
 })
 
@@ -266,4 +371,33 @@ test('đăng xuất: còn phần chưa lưu thì hỏi trước, máy chủ lỗ
   await page.getByRole('button', { name: 'Thử lại' }).click()
   await expect(page).toHaveURL(/\/$/)
   expect((await page.request.get('/api/auth/me')).status()).toBe(401)
+})
+
+test('để web mở lâu mà đã có bản mới thì lần sang trang kế tiếp tải lại cả trang', async ({ page }) => {
+  await page.goto('/news')
+  await expect(page.getByRole('link', { name: 'Dự án', exact: true }).first()).toBeVisible()
+  await page.evaluate("window.oldPage = true; const later = Date.now() + 3600000; Date.now = () => later")
+  await page.route('**/index.html', (route) => route.fulfill({ contentType: 'text/html', body: '<script type="module" src="/assets/index-banmoi00.js"></script>' }))
+  const asked = page.waitForResponse('**/index.html')
+  await page.evaluate("document.dispatchEvent(new Event('visibilitychange'))")
+  await asked
+  // Hỏi thêm một lượt nữa: lượt này đọc xong thì lượt trước chắc chắn cũng xong.
+  await page.evaluate("fetch('/index.html').then((response) => response.text())")
+  expect(await page.evaluate('window.oldPage')).toBe(true)
+  await page.getByRole('link', { name: 'Dự án', exact: true }).first().click()
+  await expect(page).toHaveURL(/\/projects$/)
+  await page.waitForFunction('!window.oldPage')
+})
+
+test('trang Tôi trên điện thoại có mục cài ứng dụng, chỉ cách cài theo từng bước', async ({ page }) => {
+  await page.setViewportSize(PHONE)
+  await loginAsUser(page, 'member.a')
+  await page.waitForURL(/\/portal/)
+  await page.goto('/portal/me')
+  await page.getByRole('button', { name: 'Cài APC lên điện thoại' }).click()
+  const guide = page.getByRole('dialog', { name: 'Cài APC lên điện thoại' })
+  await expect(guide.getByRole('listitem')).toHaveCount(3)
+  await noOverflow(page)
+  await guide.getByRole('button', { name: 'Đóng', exact: true }).last().click()
+  await expect(guide).toHaveCount(0)
 })

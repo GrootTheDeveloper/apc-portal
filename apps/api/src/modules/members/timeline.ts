@@ -1,6 +1,7 @@
 import { db } from '../../db/client.js'
 import { schoolYearOf, schoolYearRange } from '../../lib/clubYear.js'
 import { SEAT_LABEL } from '../accounts/roles.js'
+import { currentYear } from '../years/clubYears.js'
 import { attendanceSummary } from './attendance.js'
 
 /** Một mốc ở khối "Từ ngày đầu đến nay", mới nhất trước. Web tự viết thành câu. */
@@ -9,7 +10,7 @@ export type TimelineItem =
   | { kind: 'JOINED'; at: Date; submittedAt: Date | null; interviewedAt: Date | null }
   | { kind: 'GUEST'; at: Date; events: string[]; count: number }
 
-type Person = { id: string; email: string; joinedAt: Date | null; createdAt: Date; department: { name: string } | null; leftAt: Date | null; /** vai đang giữ, cho năm học này */ title: string | null }
+type Person = { id: string; email: string; joinedAt: Date | null; createdAt: Date; department: { name: string } | null; leftAt: Date | null; /** vai đang giữ, cho năm chưa khép */ title: string | null }
 
 const GUEST_EVENTS_SHOWN = 2
 
@@ -23,7 +24,8 @@ export async function memberTimeline(person: Person, now: Date): Promise<Timelin
   const end = person.leftAt && person.leftAt < now ? person.leftAt : now
   const years = Array.from({ length: Math.max(1, schoolYearOf(end) - schoolYearOf(start) + 1) }, (_, index) => schoolYearOf(end) - index)
 
-  const [seats, led, projects, memberships, offices, guestSeats] = await Promise.all([
+  const [current, seats, led, projects, memberships, offices, guestSeats] = await Promise.all([
+    currentYear(db, now),
     Promise.all(years.map(async (year) => (await attendanceSummary([person.id], schoolYearRange(year))).get(person.id) ?? null)),
     db.eventOrganizer.findMany({ where: { userId: person.id, isLead: true, event: { status: { in: ['PUBLISHED', 'ENDED'] }, startAt: { lte: now } } }, select: { event: { select: { startAt: true } } } }),
     db.projectMember.findMany({
@@ -42,7 +44,7 @@ export async function memberTimeline(person: Person, now: Date): Promise<Timelin
 
   const officeOf = (year: number) => {
     const office = offices.find((row) => row.year === year)
-    return office ? (office.position === 'DEPARTMENT_HEAD' ? 'Trưởng ban' : SEAT_LABEL[office.position]) : year === schoolYearOf(now) ? person.title : null
+    return office ? (office.position === 'DEPARTMENT_HEAD' ? 'Trưởng ban' : SEAT_LABEL[office.position]) : year >= current ? person.title : null
   }
 
   return [

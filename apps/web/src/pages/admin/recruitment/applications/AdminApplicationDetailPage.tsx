@@ -49,13 +49,10 @@ export function AdminApplicationDetailPage() {
   const { id = '', applicationId = '' } = useParams<{ id: string; applicationId: string }>()
   const path = `/admin/recruitment/${id}/applications/${applicationId}`
   const { data, loading, error, reload } = useApi<ApplicationDetail>(path)
-  const [version, setVersion] = useState(0)
   return (
     <main>
       <AsyncState loading={loading} error={error} empty={!data} emptyText="Tụi mình không tìm thấy đơn này." onRetry={reload}>
-        {data && (
-          <ApplicationRecord key={`${data.id}:${version}`} app={data} path={path} onReload={reload} onNoteChanged={() => setVersion((current) => current + 1)} />
-        )}
+        {data && <ApplicationRecord key={data.id} app={data} path={path} onReload={reload} />}
       </AsyncState>
     </main>
   )
@@ -67,11 +64,9 @@ type ApplicationRecordProps = {
   app: ApplicationDetail
   path: string
   onReload: () => void
-  /** người khác vừa sửa ghi chú: dựng lại hộp để ô ghi chú theo bản mới */
-  onNoteChanged: () => void
 }
 
-function ApplicationRecord({ app, path, onReload, onNoteChanged }: ApplicationRecordProps) {
+function ApplicationRecord({ app, path, onReload }: ApplicationRecordProps) {
   const { user } = useAuth()
   const isBoard = hasRole(user, 'BOARD')
   const [dialog, setDialog] = useState<Dialog | null>(null)
@@ -124,13 +119,20 @@ function ApplicationRecord({ app, path, onReload, onNoteChanged }: ApplicationRe
     setTheirs(null)
   })
 
-  const takeTheirs = useRef(false)
+  /** Chỉ ô ghi chú đổi theo bản mới, phiếu đang gõ dở bên cạnh đứng yên. */
+  function takeNote({ internalNote, updatedAt }: ApplicationDetail) {
+    base.current = internalNote
+    stamp.current = updatedAt
+    setNote(internalNote ?? '')
+    save.accept(internalNote ?? '')
+    setTheirs(null)
+  }
+
   useEffect(() => {
     if (app.updatedAt < stamp.current) return
-    // Ghi chú do chính mình vừa lưu thì không dựng lại, kẻo mất phiếu đang gõ dở bên cạnh.
     if (app.internalNote !== base.current) {
-      if (save.dirty && !takeTheirs.current) return setTheirs(app)
-      onNoteChanged()
+      if (save.dirty) return setTheirs(app)
+      takeNote(app)
     }
     stamp.current = app.updatedAt
     // oxlint-disable-next-line react/exhaustive-deps -- chỉ xét khi có bản mới từ máy chủ
@@ -232,8 +234,7 @@ function ApplicationRecord({ app, path, onReload, onNoteChanged }: ApplicationRe
               <Button
                 variant="outline"
                 onClick={() => {
-                  if (theirs.updatedAt === app.updatedAt) return onNoteChanged()
-                  takeTheirs.current = true
+                  takeNote(theirs)
                   onReload()
                 }}
               >
@@ -362,7 +363,7 @@ function ApplicationRecord({ app, path, onReload, onNoteChanged }: ApplicationRe
         open={dialog?.kind === 'withdraw'}
         danger
         title={`Rút đơn của ${app.applicantName}?`}
-        description="Bạn ấy sẽ nhận email báo đơn đã rút, và đơn dừng lại ở đây."
+        description="Đơn sẽ dừng lại ở đây. Nếu đã kết nối hộp thư, bạn ấy nhận email báo đơn đã rút."
         cancelLabel="Giữ lại"
         confirmLabel="Rút đơn"
         onConfirm={async ({ reason }) => {

@@ -11,7 +11,7 @@ import { vnParts } from '../../../lib/format'
 import { typeLabel } from '../text'
 import { CONTEST_TYPE, type EventListItem } from '../types'
 import { RecentEvents } from './PastEvents'
-import { FeaturedEvent, featuredClass } from './FeaturedEvent'
+import { FeaturedEvent } from './FeaturedEvent'
 
 const TYPES = ['Workshop', 'Tech Talk', 'Training', 'Giao lưu', CONTEST_TYPE]
 
@@ -31,7 +31,6 @@ export function UpcomingEvents({ events: { data, loading, error, reload }, featu
 
   return (
     <>
-      {loading && <div aria-hidden className={`${featuredClass} animate-pulse`} />}
       {featured && <FeaturedEvent event={featured} from={from} />}
       {data && all.length === 0 && (
         <>
@@ -48,7 +47,6 @@ export function UpcomingEvents({ events: { data, loading, error, reload }, featu
       <div className={`pt-6 lg:pt-10 ${data && all.length === 0 ? 'hidden' : ''}`}>
         <AsyncState
           loading={loading}
-          skeleton="cards"
           error={error}
           empty={false}
           onRetry={reload}

@@ -17,13 +17,14 @@ export function Toaster() {
   useEffect(() => {
     if (!toast) return
     const element = box.current
-    element?.showPopover()
-    return () => element?.hidePopover()
+    element?.showPopover?.()
+    return () => element?.hidePopover?.()
   }, [toast])
 
   useEffect(() => {
     if (!toast || held) return
-    const timer = setTimeout(hideToast, toast.action ? 10_000 : 5000)
+    // Câu càng dài càng cần thêm giờ đọc: "Đã lưu hồ sơ của bạn" khoảng 3 giây.
+    const timer = setTimeout(hideToast, Math.max(toast.action ? 10_000 : 0, 2000 + toast.text.length * 60))
     return () => clearTimeout(timer)
   }, [toast, held])
 
@@ -85,6 +86,17 @@ export function Toaster() {
                 {toast.action.label}
               </button>
             )}
+            <button
+              type="button"
+              aria-label="Đóng lời báo"
+              onClick={() => {
+                setHeld(false)
+                hideToast()
+              }}
+              className="grid w-11 shrink-0 place-items-center !p-0"
+            >
+              <Icon name="close" className="text-[22px]" />
+            </button>
           </div>
         </div>
       )}

@@ -111,7 +111,9 @@ function checkChoice(question: Question, value: unknown): string | null {
   return text && text.length <= 200 ? OTHER_PREFIX + text : null
 }
 
-const WRONG_CHOICE = 'Lựa chọn này không có trong câu hỏi, hoặc ô Khác còn trống hay dài quá 200 ký tự. Bạn xem lại giúp nhé.'
+const WRONG_CHOICE = 'Lựa chọn này không có trong câu hỏi, hoặc ý bạn ghi ở ô Khác dài quá 200 ký tự. Bạn xem lại giúp nhé.'
+const BLANK_OTHER = 'Bạn chọn Khác mà chưa ghi gì. Bạn gõ ý của mình, hoặc bỏ chọn mục này nhé.'
+const choiceError = (value: unknown) => ([value].flat().some((item) => typeof item === 'string' && item.startsWith(OTHER_PREFIX) && !item.slice(OTHER_PREFIX.length).trim()) ? BLANK_OTHER : WRONG_CHOICE)
 
 function checkAnswer(question: Question, value: unknown): Checked {
   switch (question.type) {
@@ -131,12 +133,12 @@ function checkAnswer(question: Question, value: unknown): Checked {
     }
     case 'single_choice': {
       const choice = checkChoice(question, value)
-      return choice ? { value: choice } : { error: WRONG_CHOICE }
+      return choice ? { value: choice } : { error: choiceError(value) }
     }
     case 'multiple_choice': {
       if (!Array.isArray(value)) return { error: WRONG_CHOICE }
       const choices = value.map((item) => checkChoice(question, item))
-      if (choices.includes(null)) return { error: WRONG_CHOICE }
+      if (choices.includes(null)) return { error: choiceError(value) }
       const unique = [...new Set(choices as string[])]
       return { value: unique.length > 0 ? unique : undefined }
     }

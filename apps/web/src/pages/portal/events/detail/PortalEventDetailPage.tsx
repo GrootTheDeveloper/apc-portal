@@ -7,11 +7,13 @@ import { buttonClass } from '../../../../components/buttonClass'
 import { ConfirmDialog } from '../../../../components/ConfirmDialog'
 import { Icon } from '../../../../components/Icon'
 import { MascotState } from '../../../../components/MascotState'
+import { PortalBack } from '../../../../components/PortalBack'
 import { PageTitle } from '../../../../components/Seo'
 import { StickyAction } from '../../../../components/StickyAction'
 import { WithSite } from '../../../../components/WithSite'
 import { useApi } from '../../../../hooks/useApi'
 import { DOWNLOAD } from '../../../../hooks/usePrint'
+import { isPhone } from '../../../../hooks/usePortalMobile'
 import { useToast } from '../../../../hooks/useToast'
 import { api, ApiError } from '../../../../lib/api'
 import { safeHttpUrl } from '../../../../lib/content'
@@ -57,10 +59,7 @@ function EventPage({ eventId }: { eventId: string }) {
   const view = event && sessionView(event, now)
   return (
     <main>
-      <Link to={view?.state === 'past' ? '/portal/events?tab=past' : '/portal/events'} className="mb-1 inline-flex min-h-11 items-center gap-1.5 font-extrabold text-apc-blue hover:underline">
-        <Icon name="arrow_back" className="text-[20px]" />
-        Sự kiện
-      </Link>
+      <PortalBack to={view?.state === 'past' ? '/portal/events?tab=past' : '/portal/events'}>Sự kiện</PortalBack>
       {error?.status === 404 ? (
         <>
           <PageTitle title="Không tìm thấy buổi này" />
@@ -76,7 +75,7 @@ function EventPage({ eventId }: { eventId: string }) {
           />
         </>
       ) : (
-        <AsyncState loading={loading} skeleton="record" error={error} empty={false} onRetry={refresh}>
+        <AsyncState loading={loading} error={error} empty={false} onRetry={refresh}>
           {event && view && <EventView event={event} view={view} now={now} refreshing={refreshing} reload={refresh} />}
         </AsyncState>
       )}
@@ -99,17 +98,20 @@ function EventView({ event, view, now, refreshing, reload }: ViewProps) {
   const { state, meeting } = view
   const past = state === 'past'
   const stopped = state === 'cancelled' || state === 'postponed'
-  const hasTicket = state === 'registered' || (state === 'postponed' && event.myRegistration?.status === 'REGISTERED')
+  const hasTicket = state === 'registered' || (state === 'postponed' && event.needsSeat && event.myRegistration?.status === 'REGISTERED')
   const certificateTo = event.certificateId && hasPage(PORTAL_MENU, '/portal/certificates/:id') ? `/portal/certificates/${event.certificateId}` : null
   const meetingUrl = safeHttpUrl(event.onlineUrl)
 
   async function register() {
+    if (pending || refreshing) return
     setPending(true)
     setProblem('')
     try {
       await api(`/portal/events/${event.id}/registrations`, { method: 'POST' })
       setJustRegistered(true)
       reload()
+      // Dải báo và vé nằm ở đầu trang.
+      if (isPhone()) window.scrollTo(0, 0)
     } catch (caught) {
       setProblem(caught instanceof ApiError ? caught.message : 'Tụi mình chưa giữ được chỗ. Bạn thử lại giúp nhé.')
       // Vừa hết chỗ hay vừa hết hạn: lấy tình trạng mới để nút đổi theo.
@@ -133,9 +135,10 @@ function EventView({ event, view, now, refreshing, reload }: ViewProps) {
 
   const mains: Record<NonNullable<SessionView['main']>, ReactNode> = {
     register: (
-      <Button type="button" className={MAIN} disabled={pending || refreshing} onClick={register}>
+      // aria-disabled: khóa hẳn lúc chờ là mất tiêu điểm, xong việc bàn phím bị đẩy ra khỏi trang.
+      <Button type="button" className={MAIN} aria-disabled={pending || refreshing} onClick={register}>
         <Icon name="confirmation_number" />
-        {pending ? 'Đang giữ chỗ…' : 'Giữ chỗ'}
+        {pending || (justRegistered && refreshing) ? 'Đang giữ chỗ…' : 'Giữ chỗ'}
       </Button>
     ),
     calendar: (
@@ -261,7 +264,7 @@ function EventView({ event, view, now, refreshing, reload }: ViewProps) {
         danger
         reason="none"
         title="Hủy giữ chỗ?"
-        description={`Chỗ của bạn ở ${event.title} sẽ nhường cho bạn khác. Nếu còn chỗ, bạn vẫn giữ lại được.`}
+        description={`Chỗ của bạn ở ${event.title} sẽ nhường cho bạn khác. ${state === 'postponed' ? 'Buổi có ngày mới thì bạn giữ lại được nếu còn chỗ.' : 'Nếu còn chỗ, bạn vẫn giữ lại được.'}`}
         cancelLabel="Giữ lại"
         confirmLabel="Hủy giữ chỗ"
         onConfirm={cancel}

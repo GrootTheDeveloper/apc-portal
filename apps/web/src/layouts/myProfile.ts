@@ -5,10 +5,12 @@ import { type Me, roleTitle } from '../lib/auth'
 import { schoolYearOf } from '../lib/clubYear'
 import type { JourneyData } from '../pages/portal/journey/journey'
 
-/** Phần của GET /portal/me/profile mà khung trang cần: ảnh, ban, MSSV và chức danh. */
+/** Phần của GET /portal/me/profile mà khung trang và trang Tôi cần. */
 export type MyProfile = {
   avatarUrl: string | null
   studentId: string | null
+  tagline: string | null
+  skills: string[]
   department: { name: string } | null
   roles: { role: string; status: string; department?: { name: string } | null }[]
 }

@@ -24,13 +24,15 @@ beforeAll(async () => {
     made += 1
     return reply.code(201).send({ id: made, sent: request.body })
   })
+  app.patch('/entries', async () => ({ id: (made += 1) }))
+  app.patch('/portal/privacy/consents', async () => ({ id: (made += 1) }))
   app.post('/members', async () => ({ id: (made += 1), temporaryPassword: 'x' }))
   await app.ready()
 })
 afterAll(() => app.close())
 
-const send = async (key?: string, { user = 'an', url = '/entries', body = {} as object } = {}) => {
-  const response = await app.inject({ method: 'POST', url, payload: body, headers: { ...(user && { 'x-test-user': user }), ...(key && { 'idempotency-key': key }) } })
+const send = async (key?: string, { user = 'an', url = '/entries', body = {} as object, method = 'POST' as 'POST' | 'PATCH' } = {}) => {
+  const response = await app.inject({ method, url, payload: body, headers: { ...(user && { 'x-test-user': user }), ...(key && { 'idempotency-key': key }) } })
   return { status: response.statusCode, body: response.json() }
 }
 const key = () => crypto.randomUUID()
@@ -42,6 +44,8 @@ describe('gửi lại cùng một lệnh', () => {
     expect(first).toMatchObject({ status: 201, body: { sent: { amount: 1 } } })
     expect(second).toEqual(first)
     expect(await send(mine)).toEqual(first)
+    const edit = key()
+    expect(await send(edit, { method: 'PATCH' })).toEqual(await send(edit, { method: 'PATCH' }))
   })
 
   it('khác khóa, khác người, khác đường dẫn hoặc không có khóa thì là lệnh mới', async () => {
@@ -60,6 +64,12 @@ describe('gửi lại cùng một lệnh', () => {
     const member = key()
     const first = await send(member, { url: '/members' })
     expect((await send(member, { url: '/members' })).body.id).not.toBe(first.body.id)
+  })
+
+  it('đổi đồng ý thì lần nào cũng ghi, không trả câu cũ', async () => {
+    const mine = key()
+    const change = () => send(mine, { method: 'PATCH', url: '/portal/privacy/consents' })
+    expect((await change()).body.id).not.toBe((await change()).body.id)
   })
 
   it('khách chưa đăng nhập thì bỏ qua khóa', async () => {

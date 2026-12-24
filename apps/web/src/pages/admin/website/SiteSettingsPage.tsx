@@ -29,7 +29,7 @@ export function SiteSettingsPage() {
   const detail = useApi<SettingsDetail>(`${WEBSITE}/pages/settings`)
   return (
     <main>
-      <AsyncState loading={detail.loading} skeleton="record" error={detail.error} empty={false} onRetry={detail.reload}>
+      <AsyncState loading={detail.loading} error={detail.error} empty={false} onRetry={detail.reload}>
         {detail.data && <SettingsForm detail={detail.data} />}
       </AsyncState>
     </main>
@@ -51,6 +51,15 @@ function SettingsForm({ detail }: { detail: SettingsDetail }) {
     setSavedAt(saved.updatedAt)
     setChanges(saved.changes)
   })
+  /** Đưa lên web hay đổi ngày hết nhiệm kỳ thì mốc sửa đã đổi: lấy lại để lần lưu sau không bị coi là đè lên người khác. */
+  const refreshStamp = () =>
+    api<SettingsDetail>(`${WEBSITE}/pages/settings`).then(
+      (fresh) => {
+        updatedAt.current = fresh.updatedAt
+        setSavedAt(fresh.updatedAt)
+      },
+      () => {},
+    )
   const errors = pathErrors(save.error)
   const set = (patch: Partial<Settings>) => setValues((current) => ({ ...current, ...patch }))
   const nothingNew = changes.length === 0 && !save.dirty
@@ -108,7 +117,8 @@ function SettingsForm({ detail }: { detail: SettingsDetail }) {
           Bạn sửa được phần Khi chia sẻ link và tìm trên Google. Các phần còn lại là thông tin CLB, do Ban Chủ nhiệm sửa.
         </p>
       )}
-      <form noValidate onSubmit={(event) => event.preventDefault()} className="grid items-start gap-[18px] lg:grid-cols-2">
+      {/* Không phải <form>: hộp đổi ngày hết nhiệm kỳ có form riêng, mà form không lồng nhau được. */}
+      <div className="grid items-start gap-[18px] lg:grid-cols-2">
         <fieldset disabled={!isBoard} className="grid min-w-0 gap-[18px]">
           <Card title="Tên và liên hệ">
             <div className="flex items-center gap-3.5">
@@ -195,9 +205,9 @@ function SettingsForm({ detail }: { detail: SettingsDetail }) {
             <FieldError messages={errors['values.shareImage']} />
           </Card>
 
-          {isBoard && <TermCard />}
+          {isBoard && <TermCard onSaved={refreshStamp} />}
         </div>
-      </form>
+      </div>
 
       <PublishDialog
         open={asking}
@@ -210,11 +220,7 @@ function SettingsForm({ detail }: { detail: SettingsDetail }) {
         onDone={(done) => {
           setPublished(done)
           setChanges([])
-          // Đưa lên xong thì mốc sửa đã đổi: lấy lại để lần lưu sau không bị coi là đè lên người khác.
-          void api<SettingsDetail>(`${WEBSITE}/pages/settings`).then((fresh) => {
-            updatedAt.current = fresh.updatedAt
-            setSavedAt(fresh.updatedAt)
-          }, () => {})
+          void refreshStamp()
         }}
         onReload={() => window.location.reload()}
       />

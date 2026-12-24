@@ -35,6 +35,9 @@ const partsFormat = new Intl.DateTimeFormat('en-GB', {
 /** "2026-09-27T17:30:00Z" → "28/09/2026" */
 export const formatDate = (value: string | Date) => dateFormat.format(new Date(value))
 
+/** "Tháng 8/2026", không rõ tháng thì "Năm 2026" */
+export const monthYear = (year: number, month: number | null | undefined) => (month ? `Tháng ${month}/${year}` : `Năm ${year}`)
+
 /** "2026-09-27T17:30:00Z" → "00:30 28/09/2026" */
 export const formatDateTime = (value: string | Date) => dateTimeFormat.format(new Date(value))
 

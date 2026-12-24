@@ -82,7 +82,7 @@ export function AdminYearsPage() {
                     <tr key={row.year} className={running ? 'bg-apc-blue-pale' : ''}>
                       <td>
                         <Link to={`/admin/years/${row.year}`} className="tap font-display text-[20px] leading-tight underline">
-                          {yearLabel(row.year)}
+                          <span className="whitespace-nowrap">{yearLabel(row.year)}</span>
                         </Link>
                         {running ? (
                           <span className="block">

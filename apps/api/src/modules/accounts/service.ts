@@ -50,7 +50,7 @@ export const createAccountSchema = z.object({
     .optional(), // không gửi thì tự sinh từ họ tên
   email: memberFields.email,
   fullName: memberFields.fullName,
-  departmentId: z.string().trim().min(1).nullish(),
+  departmentId: z.string().trim().min(1, 'Bạn chọn ban cho bạn ấy nhé.').nullish(),
   // Hồ sơ: không gửi thì để trống, thành viên bổ sung sau.
   studentId: memberFields.studentId.optional(),
   className: memberFields.className.optional(),
@@ -308,7 +308,8 @@ export async function resetTemporaryPassword(actor: Actor, userId: string, input
   const body = actionBase.extend({ reason: reasonSchema.optional() }).parse(input ?? {})
   return db.$transaction(async (tx) => {
     const user = await loadTarget(tx, actor, userId, body.updatedAt)
-    assertFrom(user.status, ['PENDING_ACTIVATION', 'ACTIVE', 'LOCKED'], 'Tài khoản này đã ngừng hoạt động rồi.')
+    // Đang khóa thì mật khẩu mới cũng không vào được, mà hạn 72 giờ vẫn chạy.
+    assertFrom(user.status, ['PENDING_ACTIVATION', 'ACTIVE'], user.status === 'LOCKED' ? 'Bạn mở khóa tài khoản trước, rồi cấp lại mật khẩu nhé.' : 'Tài khoản này đã ngừng hoạt động rồi.')
     return reissueTemporaryPassword(tx, actor, userId, body.reason, options.now)
   })
 }

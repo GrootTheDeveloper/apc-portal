@@ -86,7 +86,7 @@ function Scanned({ token }: { token: string }) {
     return <MascotState heading="h1" kind="search" title="Khảo sát này chưa mở được" text={error.status === 422 ? 'Bạn quét lại mã trên màn chiếu giúp tụi mình nhé.' : error.message} action={<Leave />} />
   }
   return (
-    <AsyncState loading={loading} skeleton="record" error={error} empty={!data} onRetry={reload}>
+    <AsyncState loading={loading} error={error} empty={!data} onRetry={reload}>
       {data && (data.answered || seen ? <Thanks text="Tụi mình đã ghi câu trả lời của bạn cho buổi này rồi." /> : <Survey title={data.title} token={token} />)}
     </AsyncState>
   )

@@ -29,6 +29,20 @@ export function sublineText(event: Placed & Timed & Pick<AdminEventRow, 'eventTy
   return `Sơ loại ${formatDayMonth(event.qualifierStartAt)}, chung kết ${lowerFirst(formatWeekday(event.startAt))}, ${event.location ? `tại ${event.location}` : placeText(event)}`
 }
 
+type Shortcut = { label: string; icon: string; tab: string }
+
+/** Lối tắt hợp lúc này nhất của một buổi. Buổi không cần giữ chỗ thì không có danh sách giữ chỗ để xem. */
+export function shortcutOf(event: Pick<AdminEventRow, 'status' | 'startAt' | 'eventType' | 'postponedAt' | 'expectedCount' | 'attendanceFinalizedAt'>, now = new Date()): Shortcut | null {
+  if (event.status === 'DRAFT') return null
+  const seats = event.expectedCount === null
+  if (seats && event.eventType === CONTEST_TYPE) return { label: 'Xem thí sinh', icon: 'group', tab: 'registrations' }
+  if (event.attendanceFinalizedAt) return { label: 'Tổng kết', icon: 'summarize', tab: 'summary' }
+  const days = daysUntil(event.startAt, now)
+  if (!event.postponedAt && days <= 0) return { label: 'Điểm danh', icon: 'qr_code_2', tab: 'attendance' }
+  if (!event.postponedAt && days <= 3) return { label: 'Chuẩn bị', icon: 'checklist', tab: 'prep' }
+  return seats ? { label: 'Xem ai giữ chỗ', icon: 'group', tab: 'registrations' } : null
+}
+
 type Moment = Pick<AdminEventRow, 'status' | 'startAt' | 'endAt' | 'postponedAt' | 'publishRequestedAt' | 'eventType' | 'registrationOpensAt' | 'registrationClosesAt'> & Partial<Pick<AdminEvent, 'attendanceFinalizedAt'>>
 export type Tone = 'red' | 'gold' | 'blue' | 'plain'
 
@@ -54,7 +68,7 @@ const isTaking = (event: Moment, now: Date) =>
 /** Tên ban lưu có khi kèm chữ "Ban", có khi không; không có ban là buổi của cả CLB. */
 export const departmentText = (name: string | undefined) => (name ? `Ban ${name.replace(/^Ban /, '')}` : 'Cả CLB')
 
-export const lowerFirst = (text: string) => text.charAt(0).toLowerCase() + text.slice(1)
+export const lowerFirst = (text: string) => (text.startsWith('Chủ Nhật') ? text.replace('Chủ Nhật', 'chủ nhật') : text.charAt(0).toLowerCase() + text.slice(1))
 
 /** Hạ chữ đầu của lý do khi nối vào giữa câu, trừ tên riêng và chữ viết tắt. */
 export const midSentence = (text: string) => (/^\p{Lu}\p{Ll}*\s+[\p{Ll}\d]/u.test(text) ? lowerFirst(text) : text)

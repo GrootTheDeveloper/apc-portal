@@ -13,7 +13,7 @@ export function AdminProjectPreviewPage() {
   const { data: project, loading, error, reload } = useApi<AdminProjectDetail>(id ? `${PROJECTS}/${id}` : null)
   return (
     <main>
-      <AsyncState loading={loading} skeleton="record" error={error} empty={false} onRetry={reload}>
+      <AsyncState loading={loading} error={error} empty={false} onRetry={reload}>
         {project && (
           <>
             <Seo title={`Xem trước: ${project.title}`} path={`${PROJECTS}/${project.id}/preview`} robots="noindex, nofollow" />

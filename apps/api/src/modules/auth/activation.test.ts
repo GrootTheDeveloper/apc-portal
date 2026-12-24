@@ -6,7 +6,7 @@ import { buildApp } from '../../app.js'
 import { loadConfig } from '../../config.js'
 import { db } from '../../db/client.js'
 import { hashPassword, verifyPassword } from '../../lib/password.js'
-import { passwordProblems } from './password-policy.js'
+import { newPasswordSchema, passwordProblems } from './password-policy.js'
 import { SESSION_COOKIE } from './session.js'
 
 // A4 — kích hoạt tài khoản và đổi mật khẩu, test với Postgres thật.
@@ -106,7 +106,10 @@ describe('password policy (SEC-11)', () => {
   })
 
   it('rejects short, too long, common, repetitive and username-based passwords', () => {
-    expect(passwordProblems('a'.repeat(5) + 'bcdefghij', 'x').join()).toContain('ít nhất 15')
+    expect(passwordProblems('mưa rơi', 'x').join()).toContain('ít nhất 8')
+    expect(passwordProblems('mưa rơi!', 'x')).toEqual([])
+    const own = newPasswordSchema({ username: 'han', email: 'han.2300001234@st.umt.edu.vn' })
+    expect(own.safeParse({ newPassword: '2300001234', confirmPassword: '2300001234' }).success).toBe(false)
     expect(passwordProblems('x'.repeat(129), 'u').join()).toContain('tối đa 128')
     expect(passwordProblems('Password12345678', 'u').join()).toContain('phổ biến')
     expect(passwordProblems('abcabcabcabcabcabc', 'u').join()).toContain('phổ biến')
@@ -151,7 +154,8 @@ describe('POST /auth/activate', () => {
     const user = await createUser('weak')
     const { token } = await login(user.username, TEMP)
     const cases = [
-      [{ newPassword: '12345678901234', confirmPassword: '12345678901234' }, 'ít nhất 15'],
+      [{ newPassword: 'mưa rơi', confirmPassword: 'mưa rơi' }, 'ít nhất 8'],
+      [{ newPassword: '12345678', confirmPassword: '12345678' }, 'phổ biến'],
       [{ newPassword: 'matkhau123456789', confirmPassword: 'matkhau123456789' }, 'phổ biến'],
       [{ newPassword: NEW, confirmPassword: `${NEW}!` }, 'chưa khớp'],
       [{ newPassword: TEMP, confirmPassword: TEMP }, 'khác mật khẩu tạm'],

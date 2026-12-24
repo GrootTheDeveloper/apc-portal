@@ -36,7 +36,7 @@ test('Ban Chủ nhiệm mời, trưởng ban đồng ý thì khách thấy, tắ
   await guest.goto('/people')
   await face.click()
   await expect(guest.getByRole('heading', { name: 'User manager.a' })).toBeVisible()
-  await expect(guest.getByText('Trưởng ban A')).toBeVisible()
+  await expect(guest.getByText('Trưởng ban A').first()).toBeVisible()
   const url = guest.url()
 
   await head.goto('/portal/privacy')

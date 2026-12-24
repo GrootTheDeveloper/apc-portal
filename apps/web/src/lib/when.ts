@@ -30,6 +30,9 @@ export function dayLabel(value: string | Date, now: Date = new Date()): string {
 /** "18:30 tối nay" */
 export const timeAndDay = (value: string | Date, now?: Date) => `${formatTime(value)} ${dayLabel(value, now)}`
 
+/** Mốc còn ở phía trước; chưa đặt hoặc đã qua thì `null`, để không hẹn lại một ngày cũ. */
+export const ahead = (value: string | null | undefined, now = new Date()) => (value && new Date(value) > now ? value : null)
+
 export const capitalize = (text: string) => text.charAt(0).toUpperCase() + text.slice(1)
 
 /** "Thứ Ba 29/12, 08:00, Phòng 402" */

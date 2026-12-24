@@ -4,22 +4,23 @@ import type { PortalEventListItem } from './types'
 
 // Màu và chữ của một sự kiện trong khu thành viên: lịch tháng, thẻ sự kiện, ảnh bìa mặc định.
 
-type Look = { chip: string; /** ô ngày trong danh sách */ box: string; cover: string; mascot: string }
+type Look = { chip: string; /** chấm trên lịch điện thoại */ dot: string; /** ô ngày trong danh sách */ box: string; cover: string; mascot: string }
 
-const RED = 'bg-apc-red-pale text-apc-red-deep'
-const GOLD = 'bg-apc-gold text-ink'
-const PALE_GOLD = 'bg-[#FCE7C4] text-[#6B4700]'
-const BLUE = 'bg-apc-blue-pale text-[#0B4A94]'
+const RED_CHIP = 'bg-apc-red-pale text-apc-red-deep'
+const BLUE_CHIP = 'bg-apc-blue-pale text-[#0B4A94]'
+const RED = { chip: RED_CHIP, box: RED_CHIP, dot: 'bg-apc-red' }
+const BLUE = { chip: BLUE_CHIP, box: BLUE_CHIP, dot: 'bg-apc-blue' }
+const GOLD = { chip: 'bg-apc-gold text-ink', box: 'bg-[#FCE7C4] text-[#6B4700]', dot: 'bg-apc-gold' }
 
 const LOOKS: Record<string, Look> = {
-  Workshop: { chip: RED, box: RED, cover: 'bg-apc-blue', mascot: 'nang_laptop' },
-  'Tech Talk': { chip: RED, box: RED, cover: 'bg-apc-gold', mascot: 'song_mic' },
-  Training: { chip: BLUE, box: BLUE, cover: 'bg-apc-red', mascot: 'song_sach' },
-  'Cuộc thi': { chip: GOLD, box: PALE_GOLD, cover: 'bg-ink', mascot: 'lua_cup' },
-  Hackathon: { chip: GOLD, box: PALE_GOLD, cover: 'bg-ink', mascot: 'song_code' },
-  'Giao lưu': { chip: GOLD, box: PALE_GOLD, cover: 'bg-apc-red-pale', mascot: 'nhom_daptay' },
+  Workshop: { ...RED, cover: 'bg-apc-blue', mascot: 'nang_laptop' },
+  'Tech Talk': { ...RED, cover: 'bg-apc-gold', mascot: 'song_mic' },
+  Training: { ...BLUE, cover: 'bg-apc-red', mascot: 'song_sach' },
+  'Cuộc thi': { ...GOLD, cover: 'bg-ink', mascot: 'lua_cup' },
+  Hackathon: { ...GOLD, cover: 'bg-ink', mascot: 'song_code' },
+  'Giao lưu': { ...GOLD, cover: 'bg-apc-red-pale', mascot: 'nhom_daptay' },
 }
-const OTHER: Look = { chip: BLUE, box: BLUE, cover: 'bg-apc-red-pale', mascot: 'nhom_daptay' }
+const OTHER: Look = { ...BLUE, cover: 'bg-apc-red-pale', mascot: 'nhom_daptay' }
 
 export const eventLook = (eventType: string) => LOOKS[eventType] ?? OTHER
 

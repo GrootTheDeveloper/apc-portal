@@ -13,6 +13,7 @@ import { safeHttpUrl } from '../../../lib/content'
 import { awardYears, type ShowcaseItem } from './showcase'
 
 const MAX_PHOTOS = 5
+const MONTHS = Array.from({ length: 12 }, (_, index) => index + 1)
 type Photo = { fileId: string; src: string }
 type Props = { item: ShowcaseItem | null; onClose: () => void; onSaved: () => void }
 
@@ -43,7 +44,7 @@ export function AchievementDialog({ item, onClose, onSaved }: Props) {
     try {
       await api(item ? `/portal/me/achievements/${item.id}` : '/portal/me/achievements', {
         method: item ? 'PATCH' : 'POST',
-        body: { title, organizer, year: Number(form.get('year')), proofUrl: proofUrl || undefined, ...(photos !== saved && { proofFileIds: photos.map((photo) => photo.fileId) }) },
+        body: { title, organizer, year: Number(form.get('year')), month: Number(form.get('month')) || null, proofUrl: proofUrl || undefined, ...(photos !== saved && { proofFileIds: photos.map((photo) => photo.fileId) }) },
       })
       toast('Đã gửi để Ban Chủ nhiệm xác nhận')
       onSaved()
@@ -69,11 +70,18 @@ export function AchievementDialog({ item, onClose, onSaved }: Props) {
             <input name="title" className={inputClass} defaultValue={item?.title} maxLength={200} placeholder="Ví dụ: Giải Ba Olympic Tin học" aria-invalid={!!errors.fields.title} />
             <FieldError messages={errors.fields.title} />
           </label>
-          <div className="grid items-start gap-3 sm:grid-cols-[minmax(0,1fr)_120px]">
+          <div className="grid grid-cols-2 items-start gap-3">
             <label className="field-label flex flex-col">
-              Nơi tổ chức
-              <input name="organizer" className={inputClass} defaultValue={item?.detail} maxLength={200} placeholder="Trường, CLB hoặc đơn vị" aria-invalid={!!errors.fields.organizer} />
-              <FieldError messages={errors.fields.organizer} />
+              Tháng
+              <select name="month" className={inputClass} defaultValue={item?.month ?? ''} aria-invalid={!!errors.fields.month}>
+                <option value="">Không nhớ</option>
+                {MONTHS.map((month) => (
+                  <option key={month} value={month}>
+                    Tháng {month}
+                  </option>
+                ))}
+              </select>
+              <FieldError messages={errors.fields.month} />
             </label>
             <label className="field-label flex flex-col">
               Năm
@@ -85,6 +93,11 @@ export function AchievementDialog({ item, onClose, onSaved }: Props) {
               <FieldError messages={errors.fields.year} />
             </label>
           </div>
+          <label className="field-label flex flex-col">
+            Nơi tổ chức
+            <input name="organizer" className={inputClass} defaultValue={item?.detail} maxLength={200} placeholder="Trường, CLB hoặc đơn vị" aria-invalid={!!errors.fields.organizer} />
+            <FieldError messages={errors.fields.organizer} />
+          </label>
           <div>
             <label htmlFor="proofUrl" className="field-label">
               Minh chứng <span className="font-semibold text-muted">(không bắt buộc)</span>

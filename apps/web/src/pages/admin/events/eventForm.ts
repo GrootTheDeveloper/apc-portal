@@ -322,7 +322,11 @@ export function validateEventForm(values: EventFormValues, { requireDepartment =
     else if (startAt && qualifierEndAt > startAt) errors.qualifierEndAt = 'Vòng sơ loại cần xong trước khi chung kết bắt đầu.'
   }
 
-  if (values.format !== 'onsite' && values.onlineUrl.trim() && !isLink(values.onlineUrl)) errors.onlineUrl = 'Link họp cần bắt đầu bằng http:// hoặc https://.'
+  if (values.format !== 'onsite') {
+    // Thiếu link thì API không biết buổi này online, trang sự kiện sẽ báo là chưa có địa điểm.
+    if (!values.onlineUrl.trim()) errors.onlineUrl = 'Bạn dán link họp nhé. Nếu chưa có link, bạn chọn Gặp trực tiếp rồi ghi địa điểm là “Online”.'
+    else if (!isLink(values.onlineUrl)) errors.onlineUrl = 'Link họp cần bắt đầu bằng http:// hoặc https://.'
+  }
   if (arriveAt && startAt && arriveAt > startAt) errors.arriveAt = `Giờ có mặt cần trước giờ bắt đầu ${values.from}.`
 
   if (values.groupUrl.trim() && !isLink(values.groupUrl)) errors.groupUrl = 'Link nhóm cần bắt đầu bằng http:// hoặc https://.'
@@ -350,11 +354,14 @@ export function validateEventForm(values: EventFormValues, { requireDepartment =
 
 const hasNewTimes = (values: EventFormValues) => 'startAt' in toEventPayload(values) || 'endAt' in toEventPayload(values)
 
-/** Đổi giờ, số chỗ hoặc đối tượng của buổi đã có người giữ chỗ thì phải hỏi lại; sửa rồi trả về như cũ không tính. */
-export function affectsRegisteredUsers(values: EventFormValues): boolean {
+const changesAny = (values: EventFormValues, keys: readonly (keyof EventPayload)[]) => {
   const payload = toEventPayload(values)
-  return (['startAt', 'endAt', 'capacity', 'audience'] as const).some((key) => key in payload)
+  return keys.some((key) => key in payload)
 }
+/** Đổi giờ hoặc chỗ: lưu xong là API gửi email cho mọi bạn đang giữ chỗ. */
+export const changesSchedule = (values: EventFormValues) => changesAny(values, ['startAt', 'endAt', 'location', 'onlineUrl', 'qualifierStartAt', 'qualifierEndAt'])
+/** Đổi lịch, số chỗ hoặc đối tượng của buổi đã có người giữ chỗ thì phải hỏi lại; sửa rồi trả về như cũ không tính. */
+export const affectsRegisteredUsers = (values: EventFormValues) => changesSchedule(values) || changesAny(values, ['capacity', 'audience'])
 
 /** Trường cần hồ sơ trước buổi 30 ngày, 45 ngày nếu có đơn vị ngoài trường. Buổi nội bộ và buổi chưa có ngày thì không có hạn. */
 export function paperDeadline(event: { audience: EventAudience; startAt: string; hasPartner: boolean }, now = new Date()) {

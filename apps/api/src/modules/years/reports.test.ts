@@ -331,12 +331,32 @@ describe('đánh giá học kỳ', () => {
     expect(changes).toEqual(expect.arrayContaining([expect.objectContaining({ change: 'finalizeReviews', term: 1 }), { change: 'reviewAfterFinalize', term: 1, userId: users.member.id }]))
   })
 
+  it('chốt đánh giá lúc báo cáo còn trống: người đang mở Sơ kết vẫn lưu được phần đang gõ', async () => {
+    expect((await call('board', 'GET', report(2))).json().report.updatedAt).toBeNull()
+    expect((await call('board', 'POST', `${reviews(2)}/finalize`)).statusCode).toBe(200)
+    expect((await call('board', 'PATCH', report(2), { strengths: 'Đang gõ dở', updatedAt: null })).statusCode).toBe(200)
+    // Đã có người viết thì bản trống là bản cũ.
+    expect((await call('board', 'PATCH', report(2), { strengths: 'Ghi đè', updatedAt: null })).statusCode).toBe(409)
+  })
+
   it('năm đang chạy lấy thành viên hiện tại; bạn tạm nghỉ thì để kỳ sau', async () => {
     const { year, term, items } = (await call('manager', 'GET', reviews('current', 'current'))).json() as { year: number; term: number; items: Item[] }
     expect(items.find((item) => item.id === users.paused.id)).toMatchObject({ paused: true })
     expect(items.find((item) => item.id === users.member.id)).toMatchObject({ paused: false })
     const response = await call('manager', 'PUT', `${reviews(term, year)}/${users.paused.id}`, { level: 'STEADY', updatedAt: null })
     expect(response.statusCode).toBe(409)
+  })
+
+  it('bạn vào CLB sau khi kỳ đó kết thúc thì không nằm trong danh sách, cũng không bị đặt Đều đặn', async () => {
+    const { startYear } = await db.clubYear.findFirstOrThrow({ where: { status: 'RUNNING' } })
+    await db.user.update({ where: { id: users.member.id }, data: { joinedAt: new Date(`${startYear + 1}-10-03T00:00:00Z`) } })
+    const { items } = await list('manager', 1, startYear)
+    expect(items.map((item) => item.id)).toContain(users.paused.id)
+    expect(items.map((item) => item.id)).not.toContain(users.member.id)
+    expect((await call('manager', 'POST', `${reviews(1, startYear)}/fill`, {})).statusCode).toBe(200)
+    expect((await db.memberReview.findMany({ where: { year: startYear, user: { departmentId: departments[0]! } }, select: { userId: true } })).map(({ userId }) => userId)).not.toContain(users.member.id)
+    await db.memberReview.deleteMany({ where: { reviewerId: users.manager.id, year: startYear } })
+    await db.user.update({ where: { id: users.member.id }, data: { joinedAt: null } })
   })
 
   it('năm đã chốt và học kỳ chưa mở thì không chọn được', async () => {

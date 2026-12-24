@@ -437,7 +437,8 @@ model User {
   className String? // Lớp, in trên giấy và danh sách nộp trường
   tagline   String? // Một câu về mình, tối đa 100 ký tự; ra web khi còn đồng ý PUBLIC_PROFILE
   bio       String? // Kể về mình; ra web khi còn đồng ý PUBLIC_PROFILE
-  linkUrl   String? // Chỉ http/https
+  linkUrl   String? // Link điền từ trước khi có `links`, chỉ chính chủ thấy; lưu `links` thì xóa
+  links     String[]  @default([]) // Tối đa 5, chỉ http/https; cả CLB thấy, ra web khi còn đồng ý PUBLIC_PROFILE
   showZalo  Boolean   @default(false) // Cho hiện phoneNumber trong danh bạ, chỉ chính chủ bật
   joinedAt  DateTime? // Ngày vào CLB; khác createdAt là ngày tạo tài khoản. Trống là chưa biết
 
@@ -1989,6 +1990,7 @@ model Achievement {
   title     String
   organizer String
   year      Int // Năm dương lịch ghi trên giải
+  month     Int? // 1 tới 12, để trống khi không nhớ tháng
   proofUrl  String? // Chỉ http/https; chỉ chính chủ và Ban Chủ nhiệm thấy
   status    AchievementStatus @default(PENDING)
 

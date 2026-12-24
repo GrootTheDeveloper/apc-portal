@@ -1,5 +1,5 @@
 import { type FormEvent, type ReactNode, useContext, useEffect, useRef, useState } from 'react'
-import { Link, useNavigate } from 'react-router-dom'
+import { Link, useLocation, useNavigate } from 'react-router-dom'
 
 import { type ActionItem, ActionMenu } from '../../../components/ActionMenu'
 import { buttonClass } from '../../../components/buttonClass'
@@ -8,6 +8,7 @@ import { CopyMessage } from '../../../components/CopyMessage'
 import { Icon } from '../../../components/Icon'
 import { PersonAvatar } from '../../../components/PersonAvatar'
 import { useAuth } from '../../../hooks/useAuth'
+import { useKept } from '../../../hooks/useKept'
 import { useToast } from '../../../hooks/useToast'
 import { MyProfileContext } from '../../../layouts/myProfile'
 import { api, ApiError, type Page } from '../../../lib/api'
@@ -32,7 +33,7 @@ const postLink = (id: string) => `${window.location.origin}/portal/feed?post=${i
 
 function RoleChip({ author }: { author: FeedAuthor }) {
   if (!author.roleLabel) return null
-  return <span className="whitespace-nowrap rounded-[7px] bg-apc-blue-pale px-2 py-px text-[14px] font-extrabold text-[#0B4A94]">{author.roleLabel}</span>
+  return <span className="rounded-[7px] bg-apc-blue-pale px-2 py-px text-[14px] sm:whitespace-nowrap font-extrabold text-[#0B4A94]">{author.roleLabel}</span>
 }
 
 const Heart = ({ filled, className }: { filled: boolean; className: string }) => (
@@ -132,12 +133,15 @@ export function PostCard({ post, onChanged, expanded = false }: { post: FeedPost
   const [commentCount, setCommentCount] = useState(post.commentCount)
   const [comments, setComments] = useState<FeedComment[]>(post.latestComments)
   const [fullPage, setFullPage] = useState(0) // 0 = mới hiện vài bình luận gần nhất; n = đã tải tới trang n
-  const [hasMore, setHasMore] = useState(post.commentCount > post.latestComments.filter((c) => !c.hidden).length)
+  const more = post.commentCount > post.latestComments.filter((c) => !c.hidden).length
+  const [hasMore, setHasMore] = useState(more)
   /** Điện thoại: bình luận gập lại, chạm mới mở. Máy tính luôn hiện. */
-  const [open, setOpen] = useState(expanded)
+  const [open, setOpen] = useKept(`bình luận ${post.id}`, expanded)
   const [draft, setDraft] = useState('')
   const [replyTo, setReplyTo] = useState<FeedComment | null>(null)
   const [replyDraft, setReplyDraft] = useState('')
+  /** nút Trả lời vừa bấm, để ô trả lời đóng thì tiêu điểm quay về */
+  const replyButton = useRef<HTMLButtonElement>(null)
   const [error, setError] = useState('')
   const [action, setAction] = useState<Action | null>(null)
   const [editing, setEditing] = useState(false)
@@ -146,6 +150,21 @@ export function PostCard({ post, onChanged, expanded = false }: { post: FeedPost
   /** đang lưu lượt thích; tách khỏi `busy` để vẫn gửi được bình luận ngay sau đó */
   const liking = useRef(false)
   const input = useRef<HTMLInputElement>(null)
+  /** đổi ở mỗi lần bấm link, kể cả link về đúng trang đang mở */
+  const { key: visit } = useLocation()
+
+  // Bài vừa tải lại: số và bình luận đổi theo, trừ khi đang mở cả danh sách bình luận.
+  const [seen, setSeen] = useState(post)
+  if (seen !== post) {
+    setSeen(post)
+    setLiked(post.likedByMe)
+    setLikeCount(post.likeCount)
+    setCommentCount(post.commentCount)
+    if (fullPage === 0) {
+      setComments(post.latestComments)
+      setHasMore(more)
+    }
+  }
 
   /** Chạy một việc, lỗi thì báo ngay dưới bài. */
   async function attempt(run: () => Promise<void>) {
@@ -164,7 +183,7 @@ export function PostCard({ post, onChanged, expanded = false }: { post: FeedPost
       setLiked(!liked)
       setLikeCount(likeCount + (liked ? -1 : 1))
       try {
-        const result = await api<{ liked: boolean; likeCount: number }>(`/portal/feed/${post.id}/like`, { method: 'POST' })
+        const result = await api<{ liked: boolean; likeCount: number }>(`/portal/feed/${post.id}/like`, { body: { liked: !liked } })
         setLiked(result.liked)
         setLikeCount(result.likeCount)
       } catch (caught) {
@@ -178,7 +197,7 @@ export function PostCard({ post, onChanged, expanded = false }: { post: FeedPost
 
   const toggleCommentLike = (comment: FeedComment) =>
     attempt(async () => {
-      const result = await api<{ liked: boolean; likeCount: number }>(`/portal/feed/comments/${comment.id}/like`, { method: 'POST' })
+      const result = await api<{ liked: boolean; likeCount: number }>(`/portal/feed/comments/${comment.id}/like`, { body: { liked: !comment.likedByMe } })
       setComments((all) => all.map((c) => (c.id === comment.id ? { ...c, likedByMe: result.liked, likeCount: result.likeCount } : c)))
     })
 
@@ -192,12 +211,19 @@ export function PostCard({ post, onChanged, expanded = false }: { post: FeedPost
     if (result.total <= result.pageSize) setCommentCount(result.items.filter((c) => !c.hidden).length)
   }
 
-  // Mở riêng một bài (từ chuông, từ link): cần thấy cả bình luận cũ, không chỉ vài cái mới nhất.
+  // Mở riêng một bài (từ chuông, từ link): cần thấy cả bình luận cũ, không chỉ vài cái mới nhất. Đang mở sẵn bài đó mà bấm
+  // chuông thì tải lại, để thấy câu vừa được báo.
   useEffect(() => {
     // oxlint-disable-next-line react/set-state-in-effect -- tải dữ liệu lần đầu cho bài đang mở riêng
     if (expanded && !post.hidden) void attempt(() => loadComments(1))
-    // oxlint-disable-next-line react-hooks/exhaustive-deps -- chỉ chạy khi mở bài khác
-  }, [expanded, post.id, post.hidden])
+    // oxlint-disable-next-line react-hooks/exhaustive-deps -- chỉ chạy khi mở bài khác hoặc bấm lại link của bài
+  }, [expanded, post.id, post.hidden, visit])
+
+  function closeReply() {
+    setReplyTo(null)
+    setReplyDraft('')
+    replyButton.current?.focus()
+  }
 
   async function send(event: FormEvent, text: string, parentId?: string) {
     event.preventDefault()
@@ -207,10 +233,8 @@ export function PostCard({ post, onChanged, expanded = false }: { post: FeedPost
       const created = await api<FeedComment>(`/portal/feed/${post.id}/comments`, { method: 'POST', body: { body: text, ...(parentId ? { parentId } : {}) } })
       setComments((all) => [...all, created])
       setCommentCount((count) => count + 1)
-      if (parentId) {
-        setReplyTo(null)
-        setReplyDraft('')
-      } else setDraft('')
+      if (parentId) closeReply()
+      else setDraft('')
     })
     setBusy(false)
   }
@@ -349,7 +373,8 @@ export function PostCard({ post, onChanged, expanded = false }: { post: FeedPost
               type="button"
               className={`${smallButton} text-apc-blue`}
               aria-label={`Trả lời bình luận của ${comment.author.name}`}
-              onClick={() => {
+              onClick={(event) => {
+                replyButton.current = event.currentTarget
                 setReplyTo(comment)
                 setReplyDraft('')
               }}
@@ -375,8 +400,8 @@ export function PostCard({ post, onChanged, expanded = false }: { post: FeedPost
                     value={replyDraft}
                     busy={busy}
                     onChange={setReplyDraft}
-                    onSubmit={(event) => void send(event, replyDraft, comment.id)}
-                    onCancel={() => setReplyTo(null)}
+                    onSubmit={(event) => void send(event, replyDraft, replyTo.id)}
+                    onCancel={closeReply}
                   />
                 </li>
               )}
@@ -387,7 +412,7 @@ export function PostCard({ post, onChanged, expanded = false }: { post: FeedPost
     )
 
   return (
-    <article className="portal-card overflow-hidden rounded-[10px]">
+    <article className="portal-card edge-card overflow-hidden rounded-[10px]">
       <header className="flex items-center gap-2.5 px-4 pt-3.5">
         <PersonAvatar name={post.author.name} src={post.author.avatarUrl} size={44} />
         <div className="min-w-0 flex-1">
@@ -418,7 +443,7 @@ export function PostCard({ post, onChanged, expanded = false }: { post: FeedPost
       )}
 
       <div className="px-4 pb-2.5 lg:pb-3">
-        <div className="grid grid-cols-3 border-[var(--line)] text-[15.5px] font-extrabold lg:mt-2.5 lg:border-y">
+        <div className="grid grid-cols-3 border-[var(--line)] text-[15.5px] max-sm:-mx-2.5 max-sm:flex max-sm:[&>button]:px-2.5 font-extrabold lg:mt-2.5 lg:border-y">
           <button type="button" className="flex min-h-[46px] items-center justify-center gap-1.5 text-apc-red hover:bg-soft" aria-pressed={liked} aria-label={`Thích bài viết, ${likeCount} lượt thích`} onClick={toggleLike}>
             <Heart filled={liked} className="text-[21px]" />
             {likeCount}
@@ -519,6 +544,7 @@ function CommentForm({ ref, label, avatarUrl, size, value, busy, autoFocus = fal
           className="portal-round !pl-[15px] !pr-[50px]"
           placeholder={label}
           maxLength={COMMENT_MAX}
+          enterKeyHint="send"
           value={value}
           onChange={(event) => onChange(event.target.value)}
           onKeyDown={(event) => event.key === 'Escape' && onCancel?.()}

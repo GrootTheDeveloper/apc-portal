@@ -58,6 +58,29 @@ test('năm chưa có dữ liệu vẫn mở được và chép được từ nă
   await noOverflow(page)
 })
 
+test('sửa tên một việc gắn với dự án đã cất thì việc vẫn gắn với dự án đó', async ({ page }) => {
+  await loginAsAdmin(page, 'board')
+  await page.goto('/admin/plan?year=2092')
+  const title = `Làm web cũ ${Date.now()}`
+  const send = (method: string, path: string, body: object) =>
+    page.evaluate(async ([method, path, body]) => (await (await fetch(`/api/admin${path}`, { method: method!, headers: { 'Content-Type': 'application/json' }, body: body! })).json()) as { id: string; updatedAt: string }, [method, path, JSON.stringify(body)])
+  const { id, updatedAt } = await send('POST', '/content/projects', { title })
+  await send('POST', '/years/2092/programs', { title, month: '2092-10', projectId: id })
+  await send('PATCH', `/content/projects/${id}/status`, { action: 'archive', updatedAt })
+  await page.reload()
+
+  const card = page.getByRole('listitem').filter({ has: page.getByRole('heading', { level: 3, name: title }) }).last()
+  await expect(card.getByText('Đang chuẩn bị')).toBeVisible()
+  await card.getByRole('button', { name: `Việc khác với ${title}` }).click()
+  await page.getByRole('button', { name: 'Sửa', exact: true }).click()
+  const form = page.getByRole('dialog', { name: 'Sửa việc' })
+  await form.getByLabel('Tên', { exact: false }).first().fill(`${title} đợt 2`)
+  await form.getByRole('button', { name: 'Lưu' }).click()
+  await expect(form).toHaveCount(0)
+  await expect(page.getByRole('heading', { level: 3, name: `${title} đợt 2` })).toBeVisible()
+  await expect(card.getByText('Đang chuẩn bị')).toBeVisible()
+})
+
 test('quản lý ban chỉ xem kế hoạch, không vào được Các năm', async ({ page }) => {
   await loginAsUser(page, 'manager.a')
   await page.waitForURL(/\/(portal|admin)/)

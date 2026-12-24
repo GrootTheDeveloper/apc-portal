@@ -83,6 +83,17 @@ test('chạm là ghi, rớt mạng giữ lại rồi tự gửi, không ghi đè
   await mark(person('Hữu Phước'), 'Có mặt').click()
   await expect(person('Hữu Phước').getByText('Vừa có người khác ghi Vắng có phép', { exact: false })).toBeVisible()
   await expect(mark(person('Hữu Phước'), 'Vắng có phép')).toHaveAttribute('aria-pressed', 'true')
+
+  // Vừa bấm xong đã rời trang mà lượt đó không tới máy chủ: báo để quay lại, không để kẹt im lặng.
+  await board.route(`**/events/${id}/attendance`, async (route) => {
+    if (route.request().method() !== 'PATCH') return route.fallback()
+    await new Promise((resolve) => setTimeout(resolve, 1500))
+    await route.abort()
+  })
+  await mark(person('Bảo Châu'), 'Có mặt').click()
+  await board.locator('.area-back').click()
+  await expect(board.getByRole('status').getByText('Còn 1 lượt điểm danh chưa gửi được', { exact: false })).toBeVisible()
+  await board.unroute(`**/events/${id}/attendance`)
 })
 
 test('chọn nhiều, thêm nhanh có hỏi đồng ý, chiếu mã, chốt, rồi sửa kèm lý do', async () => {

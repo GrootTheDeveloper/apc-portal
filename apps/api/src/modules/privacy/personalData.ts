@@ -273,6 +273,7 @@ export async function personalDataRows(userId: string, scopes: readonly DataScop
         tagline: true,
         bio: true,
         linkUrl: true,
+        links: true,
         joinedAt: true,
         skills: true,
         interestAreas: true,
@@ -306,7 +307,7 @@ export async function personalDataRows(userId: string, scopes: readonly DataScop
       'Chia sẻ số Zalo với CLB': user.showZalo ? 'Có' : 'Không',
       'Một câu về mình': user.tagline,
       'Kể thêm về mình': user.bio,
-      'Link cá nhân': user.linkUrl,
+      'Link cá nhân': [...user.links, ...(user.linkUrl ? [user.linkUrl] : [])],
       'Ảnh đại diện': user.avatarUrl,
       'Ảnh bìa': user.coverUrl,
       'Mục đang ghim ở trang cá nhân': user.showcasePins,
@@ -350,7 +351,7 @@ export async function personalDataRows(userId: string, scopes: readonly DataScop
       db.projectMember.findMany({ where: { userId }, orderBy: { createdAt: 'asc' }, select: { createdAt: true, part: true, doneItems: true, since: true, leftAt: true, project: { select: { title: true } } } }),
       db.certificate.findMany({ where: { userId }, orderBy: { issuedAt: 'asc' }, select: certificateSelect }),
       db.clubYearMember.findMany({ where: { userId }, orderBy: { year: 'asc' }, select: { year: true, department: { select: { name: true } } } }),
-      db.achievement.findMany({ where: { userId }, orderBy: [{ year: 'asc' }, { createdAt: 'asc' }], select: { id: true, title: true, organizer: true, year: true, proofUrl: true, proofs: { select: { id: true }, orderBy: { order: 'asc' } }, status: true, reviewNote: true, reviewedAt: true, createdAt: true } }),
+      db.achievement.findMany({ where: { userId }, orderBy: [{ year: 'asc' }, { createdAt: 'asc' }], select: { id: true, title: true, organizer: true, year: true, month: true, proofUrl: true, proofs: { select: { id: true }, orderBy: { order: 'asc' } }, status: true, reviewNote: true, reviewedAt: true, createdAt: true } }),
     ])
     for (const item of registrations) addRegistration(add, item)
     for (const item of projects) {
@@ -361,6 +362,7 @@ export async function personalDataRows(userId: string, scopes: readonly DataScop
     for (const item of achievements) {
       add('Thành tích tự thêm', item.title, {
         'Nơi tổ chức': item.organizer,
+        ...filled({ 'Tháng': item.month }),
         'Năm': item.year,
         'Trạng thái': item.status,
         'Thêm lúc': item.createdAt,

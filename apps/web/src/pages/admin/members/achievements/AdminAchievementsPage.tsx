@@ -13,7 +13,7 @@ import { useAuth } from '../../../../hooks/useAuth'
 import { useToast } from '../../../../hooks/useToast'
 import { api, ApiError, type Page } from '../../../../lib/api'
 import { safeHttpUrl } from '../../../../lib/content'
-import { formatDate } from '../../../../lib/format'
+import { formatDate, monthYear } from '../../../../lib/format'
 import { cohortLabel } from '../../../portal/members/types'
 
 const LIST = '/admin/members/achievements'
@@ -26,6 +26,7 @@ type Row = {
   title: string
   organizer: string
   year: number
+  month: number | null
   proofUrl: string | null
   proofs: { id: string }[]
   status: Status
@@ -128,7 +129,7 @@ export function AdminAchievementsPage() {
                         <td className="[overflow-wrap:anywhere]">
                           <b className="block text-[16.5px] font-extrabold leading-snug">{row.title}</b>
                           <span className="text-muted">
-                            {row.organizer}, {row.year}
+                            {monthYear(row.year, row.month)}, {row.organizer}
                           </span>
                         </td>
                         <td>

@@ -140,8 +140,8 @@ test('quên mật khẩu bằng link: xin link, chờ gửi lại, link hết h�
   await page.route('**/api/auth/password-link/use', (route) => {
     const body = route.request().postDataJSON() as { newPassword: string }
     saved.push(body)
-    return body.newPassword.length < 15
-      ? route.fulfill({ status: 422, json: { error: 'validation', message: 'Có phần chưa đúng.', issues: [{ code: 'custom', path: ['newPassword'], message: 'Mật khẩu cần ít nhất 15 ký tự, bạn thêm vài chữ nữa nhé.' }] } })
+    return body.newPassword.length < 8
+      ? route.fulfill({ status: 422, json: { error: 'validation', message: 'Có phần chưa đúng.', issues: [{ code: 'custom', path: ['newPassword'], message: 'Mật khẩu cần ít nhất 8 ký tự, bạn thêm vài chữ nữa nhé.' }] } })
       : route.fulfill({ status: 204 })
   })
   const heading = (name: string) => page.getByRole('heading', { name })
@@ -179,10 +179,14 @@ test('quên mật khẩu bằng link: xin link, chờ gửi lại, link hết h�
   // Link còn hạn
   await page.goto(`/reset-password#token=link.con-han&email=${encodeURIComponent(address)}`)
   await expect(page).toHaveURL(/\/reset-password$/)
+  // Tải lại trang thì mã không còn: chỉ đường về thư, không báo nhầm là link hết hạn.
+  await page.reload()
+  await expect(heading('Bạn mở lại link trong thư nhé')).toBeVisible()
+  await page.goto(`/reset-password#token=link.con-han&email=${encodeURIComponent(address)}`)
   const field = page.getByLabel('Mật khẩu mới', { exact: true })
-  await field.fill('ngắn quá')
+  await field.fill('ngắn')
   await field.press('Enter')
-  await expect(page.getByText('Mật khẩu cần ít nhất 15 ký tự, bạn thêm vài chữ nữa nhé.')).toBeVisible()
+  await expect(page.getByText('Mật khẩu cần ít nhất 8 ký tự, bạn thêm vài chữ nữa nhé.')).toBeVisible()
   await expect(field).toBeFocused()
   await field.fill(PASSWORD)
   await page.getByRole('button', { name: 'Lưu mật khẩu mới' }).click()
@@ -211,16 +215,21 @@ test('đặt mật khẩu: người mới vào thẳng Bảng tin, người cũ 
   const account = await board.createAccount()
 
   await page.goto('/login')
-  await signIn(page, account, account.temporaryPassword)
-  await expect(page.getByRole('heading', { name: 'Chào Hân, mừng bạn đến với CLB!' })).toBeVisible()
+  // Zalo trên điện thoại chỉ chép được cả tin: dán vào ô mật khẩu là đủ, email tự điền theo.
+  await password(page).focus()
+  await paste(page, `Bạn đăng nhập bằng email ${account.email} và mật khẩu tạm ${account.temporaryPassword}.\nMật khẩu dùng được trong 72 giờ nhé.`)
+  await expect(email(page)).toHaveValue(account.email)
+  await expect(password(page)).toHaveValue(account.temporaryPassword)
+  await submit(page).click()
+  await expect(page.getByRole('heading', { name: 'Chào Hân, mừng bạn đến với APC Portal!' })).toBeVisible()
   await expect(page.getByText(account.email)).toBeVisible()
 
   const field = page.getByLabel('Đặt mật khẩu', { exact: true })
   const save = page.getByRole('button', { name: 'Lưu và vào Portal' })
-  await field.fill('ngắn quá')
-  await expect(page.getByText('Được 8 ký tự, bạn thêm 7 ký tự nữa nhé')).toBeVisible()
+  await field.fill('ngắn')
+  await expect(page.getByText('Được 4 ký tự, bạn thêm 4 ký tự nữa nhé')).toBeVisible()
   await save.click()
-  await expect(page.getByText('Mật khẩu cần ít nhất 15 ký tự')).toBeVisible()
+  await expect(page.getByText('Mật khẩu cần ít nhất 8 ký tự')).toBeVisible()
   await field.fill(PASSWORD)
   await expect(page.getByText('Đủ dài rồi, 22 ký tự')).toBeVisible()
 

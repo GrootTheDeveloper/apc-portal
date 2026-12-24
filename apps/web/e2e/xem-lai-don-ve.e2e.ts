@@ -36,6 +36,24 @@ test('vé sự kiện trên điện thoại: gõ sai có một hộp báo, gõ m
   // Mã và email không lên địa chỉ trang.
   await expect(page).toHaveURL(/\/lookup$/)
   await noOverflow(page)
+  // Tải lại trang, hay đi xem chỗ khác rồi bấm Lùi, thì không phải gõ lại mã.
+  await page.reload()
+  await expect(page.getByRole('heading', { name: 'Chỗ của bạn vẫn được giữ' })).toBeVisible()
+  await page.getByRole('contentinfo').getByRole('link', { name: 'Tin tức' }).click()
+  await expect(page).toHaveURL(/\/news$/)
+  await page.goBack()
+  await expect(page.getByRole('heading', { name: 'Chỗ của bạn vẫn được giữ' })).toBeVisible()
+  // Máy dùng chung: nửa tiếng sau người khác bấm Lùi thì chỉ thấy màn gõ mã trống, tải lại cũng vậy.
+  await page.getByRole('contentinfo').getByRole('link', { name: 'Tin tức' }).click()
+  await expect(page).toHaveURL(/\/news$/)
+  await page.clock.setFixedTime(Date.now() + 31 * 60_000)
+  await page.goBack()
+  await expect(page.getByLabel('Mã', { exact: true })).toHaveValue('')
+  await page.clock.setFixedTime(Date.now())
+  await page.reload()
+  await expect(page.getByLabel('Mã', { exact: true })).toHaveValue('')
+  await look(page, registrationCode, email)
+  await expect(page.getByRole('heading', { name: 'Chỗ của bạn vẫn được giữ' })).toBeVisible()
 
   await page.getByRole('button', { name: 'Hủy giữ chỗ' }).click()
   const dialog = page.getByRole('alertdialog', { name: 'Bạn muốn hủy chỗ này?' })
@@ -44,6 +62,11 @@ test('vé sự kiện trên điện thoại: gõ sai có một hộp báo, gõ m
   await expect(dialog).toBeHidden()
   await page.getByRole('button', { name: 'Hủy giữ chỗ' }).click()
   await dialog.getByRole('button', { name: 'Hủy giữ chỗ' }).click()
+  await expect(page.getByRole('heading', { name: 'Chỗ của bạn đã được hủy' })).toBeVisible()
+
+  await page.getByRole('main').getByRole('link', { name: 'Nhập mã khác' }).click()
+  await expect(page.getByLabel('Mã', { exact: true })).toHaveValue('')
+  await look(page, registrationCode, email)
   await expect(page.getByRole('heading', { name: 'Chỗ của bạn đã được hủy' })).toBeVisible()
 
   // Bấm lại link trên menu thì về màn gõ mã.
@@ -82,6 +105,22 @@ test('trọn luồng khách: từ danh sách tới vé, hủy ở Xem lại đơ
 
   const second = await take()
   expect(second).not.toBe(first)
+  // Rời trang vé khi còn đang hỏi lại vé: không bị kéo ngược về.
+  let release = () => {}
+  const held = new Promise<void>((resolve) => (release = resolve))
+  await page.route('**/api/public/lookup', async (route) => {
+    await held
+    await route.fallback()
+  })
+  await page.reload()
+  await page.getByRole('contentinfo').getByRole('link', { name: 'Gương mặt APC' }).click()
+  await expect(page).toHaveURL(/\/people$/)
+  const answered = page.waitForResponse('**/api/public/lookup')
+  release()
+  await answered
+  await page.waitForTimeout(300)
+  await expect(page).toHaveURL(/\/people$/)
+  await page.unroute('**/api/public/lookup')
   await page.goto('/lookup')
   await look(page, first, email)
   await expect(main.getByRole('alert')).toContainText('chưa tìm thấy đơn hay vé nào khớp')

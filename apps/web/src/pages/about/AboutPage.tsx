@@ -29,8 +29,8 @@ export function AboutPage() {
           </SiteSection>
         )
       ) : (
-        <div className="mx-auto w-full max-w-container-max px-4 pt-10 md:px-8 lg:pt-[76px]">
-          <AsyncState loading={about.loading} error={about.error} empty={false} skeleton="cards" onRetry={about.reload}>
+        <div className="mx-auto w-full max-w-[1584px] px-4 pt-10 md:px-8 lg:pt-[76px]">
+          <AsyncState loading={about.loading} error={about.error} empty={false} onRetry={about.reload}>
             {null}
           </AsyncState>
         </div>

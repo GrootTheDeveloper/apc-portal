@@ -70,7 +70,7 @@ export function AdminDocumentDetailPage() {
   return (
     <main>
       <Seo title={document?.title ?? 'Tài liệu'} description="Quản lý tài liệu nội bộ APC." path={`/admin/documents/${id}`} robots="noindex, nofollow" />
-      <AsyncState loading={detail.loading || versions.loading} skeleton="record" error={detail.error ?? versions.error} empty={!document} emptyText="Tụi mình không tìm thấy tài liệu này." onRetry={reload}>
+      <AsyncState loading={detail.loading || versions.loading} error={detail.error ?? versions.error} empty={!document} emptyText="Tụi mình không tìm thấy tài liệu này." onRetry={reload}>
         {document && (
           <div className="person-box">
             <ModalTitle>{document.title}</ModalTitle>

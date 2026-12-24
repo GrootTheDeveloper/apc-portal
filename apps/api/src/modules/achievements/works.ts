@@ -5,6 +5,7 @@ import { vnDay } from '../../lib/vnTime.js'
 const prizeTitle = (name: string) => (/^giải /i.test(name) ? name : `Giải ${name}`)
 
 export const yearOf = (value: Date | string) => Number(vnDay(value).slice(0, 4))
+export const monthOf = (value: Date | string) => Number(vnDay(value).slice(5, 7))
 
 /**
  * Giải, dự án và buổi đã tổ chức của một bạn, nguồn chung cho trang công khai và trang Thành tích của tôi. Chỉ lấy dự án, buổi và
@@ -14,7 +15,7 @@ export async function loadWorks(userId: string) {
   const [own, prizes, projects, organizing] = await Promise.all([
     db.achievement.findMany({
       where: { userId, status: { not: 'ARCHIVED' } },
-      select: { id: true, title: true, organizer: true, year: true, status: true, proofUrl: true, proofs: { select: { id: true, storedFileId: true }, orderBy: { order: 'asc' } }, reviewNote: true, reviewedAt: true, createdAt: true },
+      select: { id: true, title: true, organizer: true, year: true, month: true, status: true, proofUrl: true, proofs: { select: { id: true, storedFileId: true }, orderBy: { order: 'asc' } }, reviewNote: true, reviewedAt: true, createdAt: true },
     }),
     db.eventRegistration.findMany({
       where: {
@@ -60,6 +61,7 @@ export async function loadWorks(userId: string) {
         title: prizeTitle(prize!.name),
         organizer: event.title,
         year: yearOf(event.endAt),
+        month: monthOf(event.endAt) as number | null,
         status: 'APPROVED' as const,
         proofUrl: null,
         proofs: [],
@@ -67,7 +69,7 @@ export async function loadWorks(userId: string) {
         fromClub: true,
         at: event.resultsPublishedAt!,
       })),
-    ].sort((a, b) => b.year - a.year || b.at.getTime() - a.at.getTime() || a.key.localeCompare(b.key)),
+    ].sort((a, b) => b.year - a.year || (b.month ?? 0) - (a.month ?? 0) || b.at.getTime() - a.at.getTime() || a.key.localeCompare(b.key)),
     projects: projects
       .map(({ part, since, leftAt, project: { id, publishedAt, createdAt, ...project } }) => ({
         ...project,

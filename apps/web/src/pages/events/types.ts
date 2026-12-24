@@ -94,6 +94,8 @@ export type RegistrationLookupResult = {
     qualifierStartAt: string | null
     qualifierEndAt: string | null
     rulesFileId: string | null
+    /** đã báo kết quả; bạn không có điểm thì `result` vẫn trống */
+    resultsOut: boolean
     /** null khi chưa báo kết quả */
     result: ContestResult | null
     /** đang cho hiện tên ở trang cuộc thi; null khi không đạt giải */
@@ -111,6 +113,8 @@ export type RegistrationLookupResult = {
     postponedAt: string | null
     /** nhóm Zalo của buổi; cùng với `onlineUrl` chỉ có khi còn giữ chỗ */
     groupUrl: string | null
+    /** khách có mặt thì được giấy tham gia, cấp lúc chốt điểm danh */
+    guestCertificate: boolean
     status: EventStatus
     /** buổi đã rút khỏi web khách thì trạng thái luôn là đã hủy và không có giờ */
     startAt: string

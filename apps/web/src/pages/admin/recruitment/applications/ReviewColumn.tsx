@@ -6,20 +6,21 @@ import { PersonAvatar } from '../../../../components/PersonAvatar'
 import type { ApplicationListItem, RecruitmentInvite } from '../../../recruitment/types'
 import { applicationSummary, capitalize, cardNote, cohortLabel, columnLinkClass, columnOf, departmentLabel } from '../board'
 
-/** Mỗi cột hiện chừng này thẻ, còn lại bấm mới mở. */
+/** Mỗi cột hiện chừng này thẻ, còn lại bấm mới mở. Chỉ dư một thẻ thì hiện luôn. */
 const FIRST_CARDS = 4
 
 /** Một cột của bảng xét đơn; điện thoại thì bỏ nền và tên cột, vì ô chọn bước phía trên đã nói tên. */
 export function Column({ label, footer, className, children }: { label: string; footer?: ReactNode; className: string; children: ReactNode[] }) {
   const [open, setOpen] = useState(false)
   const count = children.length
+  const short = count > FIRST_CARDS + 1 && !open
   return (
     <section aria-label={`${label}, ${count} bạn`} className={`min-w-0 md:rounded-xl md:border-t-4 md:bg-soft md:p-2.5 ${className}`}>
       <h2 className="mb-2 flex items-center justify-between px-1 font-display text-[18px] font-bold leading-tight max-md:sr-only">
         {label} <span>{count}</span>
       </h2>
-      {count === 0 ? <p className="px-1 pb-1 text-[15px] text-muted">Chưa có đơn nào ở bước này.</p> : <ul className="grid gap-2">{open ? children : children.slice(0, FIRST_CARDS)}</ul>}
-      {count > FIRST_CARDS && !open && (
+      {count === 0 ? <p className="px-1 pb-1 text-[15px] text-muted">Chưa có đơn nào ở bước này.</p> : <ul className="grid gap-2">{short ? children.slice(0, FIRST_CARDS) : children}</ul>}
+      {short && (
         <button type="button" className={columnLinkClass} onClick={() => setOpen(true)}>
           Xem {count - FIRST_CARDS} bạn nữa
         </button>
@@ -48,7 +49,7 @@ export function ApplicationCard({ roundId, item, siblings, viewerId, selected, o
   return (
     <li className={`relative rounded-[10px] p-2.5 ${selected ? 'bg-paper shadow-[inset_0_0_0_2px_#1568C9]' : 'bg-paper shadow-[inset_0_0_0_1px_#d5dde8] hover:bg-apc-blue-pale'}`}>
       <div className="flex items-center gap-2.5">
-        <PersonAvatar name={item.applicantName} size={34} />
+        <PersonAvatar name={item.applicantName} size={34} className="lg:max-xl:hidden" />
         <div className="min-w-0 flex-1 leading-snug">
           <Link
             to={`/admin/recruitment/${roundId}/applications/${item.id}`}
@@ -92,7 +93,7 @@ export function InviteCard({ invite, onOpen }: { invite: RecruitmentInvite; onOp
   return (
     <li className="relative rounded-[10px] bg-paper p-2.5 shadow-[inset_0_0_0_1px_#d5dde8] hover:bg-apc-blue-pale">
       <div className="flex items-center gap-2.5">
-        <PersonAvatar name={invite.fullName} size={34} />
+        <PersonAvatar name={invite.fullName} size={34} className="lg:max-xl:hidden" />
         <div className="min-w-0 flex-1 leading-snug">
           <button type="button" onClick={onOpen} className="block text-left font-extrabold outline-none [overflow-wrap:anywhere] after:absolute after:inset-0 after:rounded-[10px] focus-visible:after:shadow-[inset_0_0_0_3px_#1568C9]">
             {invite.fullName}

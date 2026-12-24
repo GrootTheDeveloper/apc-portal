@@ -33,7 +33,8 @@ export function MascotState({ kind, title, text, action, heading: Heading = 'h2'
   const [file, width] = MASCOTS[kind]
   return (
     <div className="mascot-state">
-      <img src={`/assets/mascot/${file}.webp`} alt="" width={width} height={320} />
+      {/* Đang rớt mạng thì hình cũng không tải được: ẩn đi thay vì để khung hình vỡ. */}
+      <img src={`/assets/mascot/${file}.webp`} alt="" width={width} height={320} onError={(event) => (event.currentTarget.style.display = 'none')} />
       <Heading>{title}</Heading>
       {text && <p>{text}</p>}
       {action && <div>{action}</div>}

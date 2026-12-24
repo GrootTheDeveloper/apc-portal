@@ -10,7 +10,7 @@ import { hashPassword } from '../../lib/password.js'
 import { vnDay } from '../../lib/vnTime.js'
 import { SESSION_COOKIE } from '../auth/session.js'
 import { getHandover, handOver } from './handover.js'
-import { applyDueStatusChanges, clearExpiredContacts } from './status.service.js'
+import { applyDueStatusChanges, changeMemberStatus, clearExpiredContacts } from './status.service.js'
 
 // Có bài đi trọn một luồng nhiều request, cần hạn chờ rộng hơn mặc định khi máy đang nặng.
 vi.setConfig({ testTimeout: 20_000 })
@@ -357,6 +357,16 @@ describe('ra trường', () => {
     expect(await statusOf(target.id)).toBe('ALUMNI')
     expect(await db.userRole.findFirstOrThrow({ where: { userId: heir.id } })).toMatchObject({ role: 'DEPARTMENT_MANAGER', grantedById: board.id })
   }, 30_000)
+
+  it('ra trường tháng 10, lúc CLB đang khép năm cũ, thì ghi năm đó chứ không phải năm sau', async () => {
+    const { startYear } = await db.clubYear.findFirstOrThrow({ where: { status: 'RUNNING' } })
+    const { id } = await person()
+    const { updatedAt } = await db.user.findUniqueOrThrow({ where: { id } })
+    const actor = { service: 'test', user: { id: board.id, departmentId: null, roles: [] } }
+    const input = { action: 'GRADUATE', effectiveOn: `${startYear + 1}-10-05`, updatedAt: updatedAt.toISOString() }
+    await changeMemberStatus(actor, id, input, { ...OPTIONS, now: new Date(`${startYear + 1}-10-05T03:00:00Z`) })
+    expect(await db.contact.findUniqueOrThrow({ where: { userId: id } })).toMatchObject({ graduatedYear: startYear + 1 })
+  })
 
   it('quyền kỹ thuật: chỉ tạo yêu cầu chờ người thứ hai duyệt, không trao ngay', async () => {
     const target = await person({ role: 'TECH_ADMIN' })

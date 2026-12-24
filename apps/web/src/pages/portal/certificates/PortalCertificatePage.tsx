@@ -1,7 +1,7 @@
-import { Link, useParams } from 'react-router-dom'
+import { useParams } from 'react-router-dom'
 
 import { AsyncState } from '../../../components/AsyncState'
-import { Icon } from '../../../components/Icon'
+import { PortalBack } from '../../../components/PortalBack'
 import { PageTitle } from '../../../components/Seo'
 import { useApi } from '../../../hooks/useApi'
 import { type PaperData, paperTitle } from '../../certificates/paper'
@@ -11,21 +11,17 @@ import { PaperScreen } from '../../certificates/PaperScreen'
 export function PortalCertificatePage() {
   const { id = '' } = useParams()
   const { data, loading, error, reload } = useApi<PaperData>(`/portal/certificates/${encodeURIComponent(id)}`)
+  const back = (
+    <PortalBack to="/portal/journey?tab=certificates">Giấy của bạn</PortalBack>
+  )
   return (
     <main className="mx-auto max-w-[1000px]">
-      <AsyncState loading={loading} skeleton="record" error={error} empty={!data} onRetry={reload}>
+      {!data && <div className="mb-2">{back}</div>}
+      <AsyncState loading={loading} error={error} empty={!data} onRetry={reload}>
         {data && (
           <>
             <PageTitle title={paperTitle(data)} />
-            <PaperScreen
-              paper={data}
-              back={
-                <Link to="/portal/journey?tab=certificates" className="inline-flex min-h-11 items-center gap-1.5 font-extrabold text-apc-blue max-lg:hidden">
-                  <Icon name="arrow_back" className="text-[20px]" />
-                  Giấy của bạn
-                </Link>
-              }
-            />
+            <PaperScreen paper={data} back={back} />
           </>
         )}
       </AsyncState>

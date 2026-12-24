@@ -316,6 +316,12 @@ describe('GET /public/events', () => {
 // ─── GET /public/events/:slug ─────────────────────────────────────────────
 
 describe('GET /public/events/:slug', () => {
+  it('tên buổi dài sinh slug hơn 100 ký tự vẫn mở được', async () => {
+    const event = await createEvent({ suffix: 'ten-rat-dai-'.repeat(17) })
+    expect(event.slug.length).toBeGreaterThan(200)
+    expect((await app.inject({ url: `/public/events/${event.slug}` })).statusCode).toBe(200)
+  })
+
   it('trả về chi tiết đầy đủ của sự kiện công khai, có tên ban tổ chức', async () => {
     const department = await db.department.create({
       data: { name: `Ban test ${tag}`, code: `ban-test-${tag}` },

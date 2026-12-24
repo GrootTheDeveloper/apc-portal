@@ -48,7 +48,7 @@ export function AuditLogDetailPage() {
         </IncidentGate>
       ) : (
         <div>
-          <AsyncState loading={log.loading} skeleton="record" error={log.error} empty={!item} emptyText="Tụi mình không tìm thấy dòng nhật ký này." onRetry={log.reload}>
+          <AsyncState loading={log.loading} error={log.error} empty={!item} emptyText="Tụi mình không tìm thấy dòng nhật ký này." onRetry={log.reload}>
             {item && (
               <>
                 <AdminPanel filters={<><h1 className="admin-title">{`${actorLabel(item)} ${item.summary}`}</h1><span className={`admin-badge ${item.result === 'SUCCESS' ? 'admin-badge-blue' : 'admin-badge-red'}`}>{RESULT_LABEL[item.result]}</span></>}>

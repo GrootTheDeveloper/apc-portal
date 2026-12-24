@@ -11,7 +11,7 @@ import { AUDIT_ACTIONS, audit, AuditCategory, AuditResult } from '../audit/servi
 import { canAccessDepartment, currentUser } from '../auth/rbac.js'
 import { createExport, type ExportsContext } from '../exports/service.js'
 import { isEditableStatus, lockEditableEvent } from './prep.service.js'
-import { httpUrl, optionalText } from './service.js'
+import { httpUrl, needsNoSeat, optionalText } from './service.js'
 
 // Tổng kết một buổi: ai tới, mọi người thấy sao, dặn lại người làm sau. Góp ý ẩn danh, không trả gì dò ra được người viết.
 
@@ -77,6 +77,7 @@ export async function getEventSummary(request: FastifyRequest, id: string) {
       title: true,
       status: true,
       audience: true,
+      capacity: true,
       startAt: true,
       endAt: true,
       postponedAt: true,
@@ -97,7 +98,7 @@ export async function getEventSummary(request: FastifyRequest, id: string) {
 
   const certificates = { registration: { eventId: id }, revokedAt: null } satisfies Prisma.CertificateWhereInput
   const [registered, counts, ratings, comments, memberCertificates, guestCertificates, recap] = await Promise.all([
-    db.eventRegistration.count({ where: { eventId: id, status: 'REGISTERED' } }),
+    needsNoSeat(event) ? 0 : db.eventRegistration.count({ where: { eventId: id, status: 'REGISTERED' } }),
     countPresent(id, event.startAt),
     db.surveyResponse.groupBy({ by: ['rating'], where: { eventId: id }, _count: { _all: true } }),
     // Mã của câu trả lời là ngẫu nhiên, nên xếp theo mã thì không lộ thứ tự gửi.
@@ -107,7 +108,7 @@ export async function getEventSummary(request: FastifyRequest, id: string) {
     findRecap(db, id),
   ])
 
-  const { onlineUrl, department, organizers, status, postponedAt: _postponedAt, cancelledAt: _cancelledAt, ...rest } = event
+  const { onlineUrl, department, organizers, status, capacity: _capacity, postponedAt: _postponedAt, cancelledAt: _cancelledAt, ...rest } = event
   return {
     ...rest,
     state: heldState(event),

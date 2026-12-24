@@ -6,6 +6,8 @@ import { RoundBanner } from '../components/RoundBanner'
 import { Toaster } from '../components/Toaster'
 import { UnsavedGuard } from '../components/UnsavedGuard'
 import { useApi } from '../hooks/useApi'
+import { useBackPlace } from '../hooks/useBackPlace'
+import { useFreshVersion } from '../hooks/useFreshVersion'
 import { useReveal } from '../hooks/useReveal'
 import { SiteStateContext } from '../hooks/useSite'
 import { useSiteSource } from '../hooks/useSiteSource'
@@ -17,6 +19,7 @@ import { Navbar } from './Navbar'
 import type { SiteContext } from './siteData'
 import { SiteFooter } from './SiteFooter'
 import { SitePreviewBar } from './SitePreviewBar'
+import { SiteTabs } from './SiteTabs'
 
 /** Hai đường dẫn cùng một danh sách: danh sách ↔ trang con của nó. */
 const samePage = (a: string, b: string) => a.startsWith(`${b}/`) || b.startsWith(`${a}/`)
@@ -26,35 +29,13 @@ const OWN_FRAME = /^\/(admin|portal|check-in|vao|survey|certificates)(\/|$)/
 // Trang chủ có dải lớn riêng; trang tuyển, đăng nhập và tài khoản không cần nhắc nộp đơn. Trang 404 tự ẩn dải bằng CSS.
 const NO_BANNER = /^\/($|(recruitment|login|forgot-password|reset-password|account)(\/|$))/
 
-/**
- * Ảnh còn đang tải làm đổi bố cục thì trình duyệt ngắt cuộn mượt: trang đứng lại mà chưa tới đầu thì nhảy nốt lên. Người dùng tự
- * cuộn, bấm phím, hoặc trang tự cuộn xuống chỗ khác thì thôi.
- */
-function settleAtTop() {
-  const own = ['wheel', 'touchstart', 'pointerdown', 'keydown'] as const
-  let before = window.scrollY
-  const stop = () => {
-    clearInterval(timer)
-    for (const type of own) window.removeEventListener(type, stop)
-  }
-  const timer = setInterval(() => {
-    const now = window.scrollY
-    if (now > 0 && now < before) {
-      before = now
-      return
-    }
-    if (now > 0 && now === before) window.scrollTo({ top: 0, behavior: 'instant' })
-    stop()
-  }, 150)
-  for (const type of own) window.addEventListener(type, stop, { passive: true })
-  return stop
-}
-
 /** Layout dùng chung của trang công khai: menu, dải đợt tuyển, nội dung route, dải mời gia nhập, chân trang. */
 export function RootLayout() {
   const { pathname, search, hash, key } = useLocation()
   const navigationType = useNavigationType()
   useReveal(pathname)
+  useBackPlace()
+  useFreshVersion(pathname)
 
   const ownFrame = OWN_FRAME.test(pathname)
   const rounds = useApi<Page<RecruitmentRound>>(ownFrame ? null : '/public/recruitment-rounds')
@@ -69,8 +50,8 @@ export function RootLayout() {
     if (hash) document.getElementById(hash.slice(1))?.scrollIntoView({ behavior: 'instant' })
   }, [pathname, hash])
 
-  // Sang trang khác (hoặc bấm lại link trang đang mở) thì lướt lên đầu trang. Nút Lùi/Tiến (POP) giữ vị trí cũ do trình
-  // duyệt khôi phục; chỉ đổi bộ lọc hay số trang trên URL thì không cuộn.
+  // Sang trang khác (hoặc bấm lại link trang đang mở) thì đứng ngay ở đầu trang. Nút Lùi/Tiến (POP) thì useBackPlace đưa về chỗ cũ;
+  // chỉ đổi bộ lọc hay số trang trên URL thì không cuộn.
   const last = useRef({ pathname, search, key })
   useEffect(() => {
     const { current: previous } = last
@@ -79,10 +60,8 @@ export function RootLayout() {
     if (previous.pathname === pathname && previous.search !== search) return
     // Portal, quản trị: chi tiết mở thành modal, danh sách phía sau giữ nguyên vị trí.
     if (/^\/(admin|portal)\/./.test(pathname) && samePage(previous.pathname, pathname)) return
-    // Không ghi `behavior`: CSS đã đặt cuộn mượt và tự tắt khi máy bật giảm chuyển động.
-    window.scrollTo({ top: 0 })
-    // Có hash thì trang mới tự cuộn tới mục đó khi tải xong.
-    return hash ? undefined : settleAtTop()
+    // instant: trượt lên từ từ thì trang mới trông như đang trôi.
+    window.scrollTo({ top: 0, behavior: 'instant' })
   }, [pathname, search, hash, key, navigationType])
 
   if (ownFrame)
@@ -106,7 +85,8 @@ export function RootLayout() {
           Bỏ qua menu
         </a>
         <Navbar round={round} fanpage={about.data?.fanpage} />
-        {round && !NO_BANNER.test(pathname) && <RoundBanner round={round} />}
+        {/* Trang cá nhân, bài viết, buổi sự kiện trên điện thoại: ảnh bìa phải sát thanh đầu trang, dải mời đã có ở cuối. */}
+        {round && !NO_BANNER.test(pathname) && <RoundBanner round={round} className={/^\/(people|news|events)\/[^/]+$/.test(pathname) ? 'max-sm:hidden' : ''} />}
         {/* Chờ biết có dải đợt tuyển hay không rồi mới vẽ, để dải hiện ra không đẩy cả trang xuống. */}
         <div id="noi-dung" tabIndex={-1} className={`scroll-mt-20 outline-none ${rounds.loading && !NO_BANNER.test(pathname) ? 'hold-paint' : ''}`}>
           <Outlet context={{ round, rounds, about } satisfies SiteContext} />
@@ -114,8 +94,7 @@ export function RootLayout() {
         <JoinBand path={pathname} round={round} />
       </div>
       <SiteFooter email={about.data?.contactEmail ?? 'apc.sot@umt.edu.vn'} fanpage={about.data?.fanpage} />
-      {/* mốc cuối trang cho cuộn hít (home.css) */}
-      <div aria-hidden className="snap-end h-px" />
+      <SiteTabs />
       <UnsavedGuard />
       <Toaster />
     </SiteStateContext>

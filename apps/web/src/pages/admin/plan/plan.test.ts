@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 
-import { groupByMonth, markerIcon, monthLabel, type OutsideEvent, planMonths, type PlanProgram, shortName } from './plan'
+import { eventLine, groupByMonth, markerIcon, monthLabel, type OutsideEvent, planMonths, type PlanProgram, shortName } from './plan'
 
 const program = (id: string, month: string, rest: Partial<PlanProgram> = {}): PlanProgram => ({
   id,
@@ -18,6 +18,13 @@ const program = (id: string, month: string, rest: Partial<PlanProgram> = {}): Pl
   project: null,
   round: null,
   ...rest,
+})
+
+it('dòng của buổi: buổi không cần giữ chỗ thì không đếm người giữ chỗ', () => {
+  const event = { id: 'e', startAt: '2027-01-08T11:00:00Z', draft: false, final: false, needsSeat: true, capacity: 40, registered: 3, present: null, canOpen: true }
+  expect(eventLine(event, false)).toBe('08/01, đã giữ chỗ 3/40')
+  expect(eventLine({ ...event, needsSeat: false, capacity: null }, false)).toBe('08/01, không cần giữ chỗ')
+  expect(eventLine({ ...event, needsSeat: false, capacity: null, present: 21 }, true)).toBe('08/01, 21 người')
 })
 
 describe('kế hoạch theo tháng', () => {

@@ -402,10 +402,10 @@ export async function updateRecruitmentRound(request: FastifyRequest, id: string
       select: boardRoundSelect,
     })
 
-    // Hạn dời thì link mời chưa dùng cũng theo hạn mới; lời mời đã bỏ thì hết hạn từ lúc bỏ nên không sống lại.
+    // Hạn dời thì link mời chưa dùng cũng theo hạn mới; lời mời đã bỏ (hết hạn từ lúc bỏ) và đã xóa tên thì không sống lại.
     if (moved('closesAt')) {
       await tx.recruitmentInvite.updateMany({
-        where: { recruitmentRoundId: id, applicationId: null, OR: [{ expiresAt: round.closesAt }, { expiresAt: { gt: now } }] },
+        where: { recruitmentRoundId: id, applicationId: null, phoneNumber: { not: '' }, OR: [{ expiresAt: round.closesAt }, { expiresAt: { gt: now } }] },
         data: { expiresAt: updated.closesAt },
       })
     }

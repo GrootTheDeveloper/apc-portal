@@ -1,4 +1,4 @@
-import { useEffect, useMemo } from 'react'
+import { useMemo } from 'react'
 import { Link, useLocation } from 'react-router-dom'
 
 import { buttonClass } from '../../components/buttonClass'
@@ -18,6 +18,7 @@ import { JudgeSection } from './sections/JudgeSection'
 import { NewsSection } from './sections/NewsSection'
 import { ProjectsSection } from './sections/ProjectsSection'
 import { ValuesSection } from './sections/ValuesSection'
+import { SectionWait } from './SectionWait'
 import './home.css'
 
 export function HomePage() {
@@ -25,18 +26,11 @@ export function HomePage() {
   // Lựa chọn nổi bật đang đánh dấu ở quản trị, chưa lưu.
   const preview = (location.state as { previewFeatured?: Record<string, string[]> } | null)?.previewFeatured
   const options = useMemo(() => (preview ? ({ method: 'POST', body: preview } as const) : undefined), [preview])
-  const { data, error } = useApi<HomeData>(preview ? '/admin/organization/featured-content/preview' : '/public/home', options)
+  const { data, error, loading } = useApi<HomeData>(preview ? '/admin/organization/featured-content/preview' : '/public/home', options)
   const { round } = useSiteContext()
   const { site, editing } = useSite()
   const { shareTitle, shareText } = site.settings
   const bannerHidden = site.pages.home.hidden.includes('banner')
-
-  // Trang chủ: mỗi phần vừa một màn hình và cuộn luôn hít trọn vào một phần (CSS trong home.css, chỉ áp dụng màn rộng).
-  useEffect(() => {
-    if (editing) return
-    document.documentElement.classList.add('snap-home')
-    return () => document.documentElement.classList.remove('snap-home')
-  }, [editing])
 
   return (
     <main>
@@ -68,16 +62,16 @@ export function HomePage() {
         <FacesSection />
       </SiteSection>
       <SiteSection page="home" name="events">
-        <EventsSection items={data?.events} />
+        {loading ? <SectionWait /> : <EventsSection items={data?.events} />}
       </SiteSection>
       <SiteSection page="home" name="judge">
         <JudgeSection />
       </SiteSection>
       <SiteSection page="home" name="projects">
-        <ProjectsSection items={data?.projects} />
+        {loading ? <SectionWait /> : <ProjectsSection items={data?.projects} />}
       </SiteSection>
       <SiteSection page="home" name="news">
-        <NewsSection items={data?.news} />
+        {loading ? <SectionWait /> : <NewsSection items={data?.news} />}
       </SiteSection>
       <SiteSection page="home" name="join">
         <HomeJoinBand round={round} />

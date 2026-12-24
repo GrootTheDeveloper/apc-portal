@@ -14,8 +14,9 @@ import type { Page } from '../../../lib/api'
 import { NEWS_CATEGORIES, type NewsItem, newsTeam } from '../../../lib/content'
 import { pastDate } from '../../events/text'
 
-const PAGE_SIZE = 12
-const PINNED = 'relative z-[2] mx-auto -mt-[62px] grid max-w-[calc(1520px-64px)] overflow-hidden rounded-[20px] bg-ink text-paper md:-mt-[106px] md:min-h-[350px] md:grid-cols-2'
+// 1 bài lớn, 3 bài bên cạnh, rồi 3 hàng 3 bài.
+const PAGE_SIZE = 13
+const PINNED = 'relative z-[2] mx-auto -mt-[62px] grid max-w-container-max overflow-hidden rounded-[20px] bg-ink text-paper md:-mt-[106px] md:min-h-[350px] md:grid-cols-2'
 
 /** Bài đang ghim: thẻ lớn đè lên mép dưới của mảng vàng. */
 function PinnedPost({ item }: { item: NewsItem }) {
@@ -25,7 +26,7 @@ function PinnedPost({ item }: { item: NewsItem }) {
   return (
     <article className={PINNED}>
       {deadline && <p className="absolute left-3 top-3 z-[1] rounded-[7px] bg-apc-gold px-2.5 py-1 font-display text-[16px] font-bold leading-[1.1] text-ink md:left-5 md:top-5 md:px-3.5 md:text-[20px]">{deadline}</p>}
-      <NewsCover fileId={item.thumbnailUrl} slug={item.slug} sizes="(min-width: 768px) 800px, 100vw" className="h-[138px] !rounded-none md:h-0 md:min-h-full" />
+      <NewsCover fileId={item.thumbnailUrl} slug={item.slug} eager sizes="(min-width: 768px) 800px, 100vw" className="h-[138px] !rounded-none md:h-0 md:min-h-full" />
       <div className="flex flex-col justify-center px-[18px] pb-5 pt-4 md:px-[38px] md:py-8">
         <p className="mb-2.5 flex gap-[7px]">
           <span className="rounded-[7px] bg-apc-blue-pale px-[9px] py-0.5 text-[14px] font-extrabold text-[#0B4A94]">Đang ghim</span>
@@ -71,8 +72,7 @@ export function NewsListPage() {
     setSearchParams(next)
   }
 
-  // Đang tải thì giữ sẵn chỗ cho bài ghim để trang không nhảy.
-  const overlap = loading || !!pinned
+  const overlap = !!pinned
   return (
     <main>
       <Seo title="Tin tức" description="Thông báo và bài viết của CLB APC." path="/news" />
@@ -98,10 +98,10 @@ export function NewsListPage() {
       </section>
 
       <div className="px-4 md:px-8">
-        {pinned ? <PinnedPost item={pinned} /> : loading && <div aria-hidden className={`${PINNED} h-[280px]`} />}
+        {pinned && <PinnedPost item={pinned} />}
 
         <div className="mx-auto max-w-container-max pt-6 md:pt-10">
-          <div role="group" aria-label="Lọc theo mục" className="-mr-4 flex gap-2 overflow-x-auto pr-4 [scrollbar-width:none] md:mr-0 md:flex-wrap md:pr-0">
+          <div role="group" aria-label="Lọc theo mục" className="flex flex-wrap gap-2">
             {['', ...NEWS_CATEGORIES].map((option) => (
               <button key={option} type="button" aria-pressed={category === option} onClick={() => update({ category: option })} className={pillClass(category === option) + ' !min-h-11 shrink-0'}>
                 {option || 'Tất cả'}
@@ -112,7 +112,6 @@ export function NewsListPage() {
           <div className="mt-5 md:mt-7">
             <AsyncState
               loading={loading}
-              skeleton="cards"
               error={error}
               refreshing={refreshing}
               empty={!lead}
@@ -128,17 +127,25 @@ export function NewsListPage() {
               onRetry={reload}
             >
               {lead && (
-                <div className="grid items-start gap-7 lg:grid-cols-[1.06fr_1fr] lg:gap-11">
-                  <Link to={`/news/${lead.slug}`} className="news-card block">
-                    <NewsCover fileId={lead.thumbnailUrl} slug={lead.slug} sizes="(min-width: 768px) 800px, 100vw" className="h-[206px] md:h-[356px]" />
-                    <div className="mt-4">
+                <div className="grid items-start gap-4 sm:gap-7 lg:grid-cols-[1.06fr_1fr] lg:gap-11">
+                  <Link to={`/news/${lead.slug}`} className={`news-card block min-w-0 ${pinned ? 'max-sm:grid max-sm:grid-cols-[minmax(0,1fr)_88px] max-sm:items-center max-sm:gap-x-3.5' : ''}`}>
+                    <NewsCover
+                      fileId={lead.thumbnailUrl}
+                      slug={lead.slug}
+                      eager
+                      sizes={pinned ? '(min-width: 640px) 800px, 88px' : '(min-width: 768px) 800px, 100vw'}
+                      className={`h-[206px] md:h-[356px] ${pinned ? 'max-sm:order-last max-sm:h-[88px]' : ''}`}
+                    />
+                    <div className={`mt-4 ${pinned ? 'max-sm:mt-0' : ''}`}>
                       <NewsTag category={lead.category} />
+                      <h2 className={`mt-2 font-display text-[26px] font-extrabold leading-[1.08] tracking-[-0.015em] [overflow-wrap:anywhere] md:text-[34px] ${pinned ? 'max-sm:mt-1.5 max-sm:line-clamp-2 max-sm:text-[18px] max-sm:font-bold max-sm:leading-[1.18]' : ''}`}>
+                        {lead.title}
+                      </h2>
+                      <p className={`mt-2 text-[16px] md:text-[17px] ${pinned ? 'max-sm:hidden' : ''}`}>{lead.summary}</p>
+                      <NewsByline item={lead} className={`mt-2.5 ${pinned ? 'max-sm:hidden' : ''}`} />
                     </div>
-                    <h2 className="mt-2 font-display text-[26px] font-extrabold leading-[1.08] tracking-[-0.015em] md:text-[34px]">{lead.title}</h2>
-                    <p className="mt-2 text-[16px] md:text-[17px]">{lead.summary}</p>
-                    <NewsByline item={lead} className="mt-2.5" />
                   </Link>
-                  <div className="grid gap-5 md:gap-7">
+                  <div className="grid gap-4 sm:gap-5 md:gap-7">
                     {others.slice(0, 3).map((item) => (
                       <NewsCard key={item.id} item={item} row />
                     ))}
@@ -146,7 +153,7 @@ export function NewsListPage() {
                 </div>
               )}
               {others.length > 3 && (
-                <div className="mt-5 grid gap-x-[26px] gap-y-5 md:mt-12 md:grid-cols-2 md:gap-y-12 lg:grid-cols-3">
+                <div className="mt-4 grid gap-x-[26px] gap-y-4 sm:mt-5 sm:gap-y-5 md:mt-12 md:grid-cols-2 md:gap-y-12 lg:grid-cols-3">
                   {others.slice(3).map((item) => (
                     <NewsCard key={item.id} item={item} />
                   ))}

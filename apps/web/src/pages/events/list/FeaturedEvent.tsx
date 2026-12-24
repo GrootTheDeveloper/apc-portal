@@ -24,7 +24,7 @@ export function FeaturedEvent({ event, from }: { event: EventListItem; from: str
   const note = seats || state === 'open' ? null : seatChip(event)?.label
   return (
     <article className={`${featuredClass} grid lg:grid-cols-[430px_minmax(0,1fr)]`}>
-      <div className="relative h-[184px] lg:h-auto">
+      <div className="relative h-[132px] sm:h-[184px] lg:h-auto">
         <EventCover event={event} sizes="(min-width: 1024px) 430px, 100vw" className="absolute inset-0 h-full" />
       </div>
       <div className="flex min-w-0 flex-col justify-center px-[18px] pb-[18px] pt-4 lg:px-[38px] lg:py-8">

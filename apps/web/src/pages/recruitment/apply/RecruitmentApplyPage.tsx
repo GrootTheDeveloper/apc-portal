@@ -1,5 +1,5 @@
 import { useMemo, useState } from 'react'
-import { Link, useLocation, useParams } from 'react-router-dom'
+import { Link, Navigate, useLocation, useParams } from 'react-router-dom'
 
 import { AsyncState } from '../../../components/AsyncState'
 import { buttonClass } from '../../../components/buttonClass'
@@ -8,8 +8,9 @@ import { Icon } from '../../../components/Icon'
 import { Seo } from '../../../components/Seo'
 import { useApi } from '../../../hooks/useApi'
 import { useAuth } from '../../../hooks/useAuth'
-import { shortDate, useSiteContext } from '../../../layouts/siteData'
+import { applyPath, shortDate, useSiteContext } from '../../../layouts/siteData'
 import { formatTime } from '../../../lib/format'
+import { resultOf } from '../../../lib/showResult'
 import { authLinkClass } from '../../auth/authClass'
 import { MascotScreen } from '../MascotScreen'
 import { RemindScreen } from '../remind/RemindScreen'
@@ -25,7 +26,7 @@ export function RecruitmentApplyPage() {
   const { slug } = useParams<{ slug: string }>()
   const { state } = useLocation()
   const { status } = useAuth()
-  const receipt = (state as { receipt?: ApplyReceipt } | null)?.receipt
+  const receipt = useMemo(() => resultOf<{ receipt?: ApplyReceipt }>(state)?.receipt, [state])
   const { data: round, loading, error, reload } = useApi<RecruitmentRound>(slug && !receipt ? `/public/recruitment-rounds/${slug}` : null)
   const seo = <Seo title={receipt ? 'Đã nhận đơn của bạn' : 'Nộp đơn gia nhập APC'} path={`/recruitment/${slug}/apply`} robots="noindex, nofollow" />
 
@@ -47,6 +48,8 @@ export function RecruitmentApplyPage() {
         </MascotScreen>
       </>
     )
+  // Link của đợt đã cất: trang Gia nhập APC nói đợt nào đang mở.
+  if (error?.status === 404) return <Navigate to="/recruitment" replace />
   return (
     <>
       {seo}
@@ -55,7 +58,7 @@ export function RecruitmentApplyPage() {
         <RoundScreen key={round.id} round={round} />
       ) : (
         <ApplyFrame>
-          <AsyncState loading={loading} skeleton="record" error={error} empty={false} onRetry={reload}>
+          <AsyncState loading={loading} error={error} empty={false} onRetry={reload}>
             {null}
           </AsyncState>
         </ApplyFrame>
@@ -65,10 +68,14 @@ export function RecruitmentApplyPage() {
 }
 
 function RoundScreen({ round }: { round: RecruitmentRound }) {
-  // Xét một lần lúc mở trang: đợt hết giờ khi đang điền thì chữ vẫn còn, máy chủ báo lý do lúc gửi.
-  const [phase] = useState(() => roundPhase(round))
-  if (phase === 'open') return <OpenRound round={round} />
+  const { round: open } = useSiteContext()
+  const phase = roundPhase(round)
+  // Đã mở biểu mẫu thì giữ nguyên: đợt hết giờ khi đang điền thì chữ vẫn còn, máy chủ báo lý do lúc gửi.
+  const [opened, setOpened] = useState(false)
+  if (phase === 'open' && !opened) setOpened(true)
+  if (phase === 'open' || opened) return <OpenRound round={round} />
   if (phase === 'upcoming') return <RemindScreen opensAt={round.opensAt} />
+  if (open && open.id !== round.id) return <Navigate to={applyPath(open)} replace />
   return <ClosedScreen closesAt={round.closesAt} />
 }
 
@@ -83,7 +90,7 @@ function OpenRound({ round }: { round: RecruitmentRound }) {
   if (error?.status === 404) return <ApplyForm key={token} round={round} deadInvite={error.message} />
   return (
     <ApplyFrame>
-      <AsyncState loading={loading} skeleton="record" error={error} empty={false} onRetry={reload}>
+      <AsyncState loading={loading} error={error} empty={false} onRetry={reload}>
         {null}
       </AsyncState>
     </ApplyFrame>

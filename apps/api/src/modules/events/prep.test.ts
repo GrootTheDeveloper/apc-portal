@@ -253,6 +253,27 @@ describe('việc của buổi', () => {
     expect((await call('manager', 'POST', `${event.id}/tasks/from-template`, { template: 'WORKSHOP', keys: [] })).statusCode).toBe(422)
   })
 
+  it('dời buổi lui mấy ngày thì hạn việc chưa xong dời theo; đang hoãn thì chưa việc nào trễ', async () => {
+    const event = await makeEvent({ startAt: from(DAY) })
+    const task = (doneAt: Date | null) => db.departmentTask.create({ data: { eventId: event.id, title: 'Việc', phase: 'BEFORE', dueAt: from(-DAY), doneAt, createdById: users.manager.id } })
+    const [open, done] = [await task(null), await task(new Date())]
+    const late = async () => (await call('manager', 'GET', `${event.id}/prep`)).json().tasks.filter((row: { late: boolean }) => row.late).length
+    expect(await late()).toBe(1)
+    const { updatedAt } = await db.event.update({ where: { id: event.id }, data: { postponedAt: new Date() } })
+    expect(await late()).toBe(0)
+
+    const [startAt, endAt] = [event.startAt, event.endAt].map((at) => new Date(at.getTime() + 14 * DAY).toISOString())
+    expect((await call('manager', 'PATCH', event.id, { startAt, endAt, updatedAt: updatedAt.toISOString() })).statusCode).toBe(200)
+    const dueAt = async (id: string) => (await db.departmentTask.findUniqueOrThrow({ where: { id } })).dueAt!.getTime()
+    expect(await dueAt(open.id)).toBe(open.dueAt!.getTime() + 14 * DAY)
+    expect(await dueAt(done.id)).toBe(done.dueAt!.getTime())
+
+    // Dời nhầm rồi sửa về ngày cũ: hạn cũng về như cũ.
+    const { updatedAt: again } = await db.event.findUniqueOrThrow({ where: { id: event.id } })
+    expect((await call('manager', 'PATCH', event.id, { startAt: event.startAt.toISOString(), endAt: event.endAt.toISOString(), updatedAt: again.toISOString() })).statusCode).toBe(200)
+    expect(await dueAt(open.id)).toBe(open.dueAt!.getTime())
+  })
+
   it('việc tự đánh dấu theo dữ liệu của buổi, không đánh dấu tay được', async () => {
     const event = await makeEvent({ startAt: from(-3 * HOUR) })
     await call('manager', 'POST', `${event.id}/tasks/from-template`, { template: 'WORKSHOP', keys: ['show-code', 'finalize', 'recap', 'report'] })

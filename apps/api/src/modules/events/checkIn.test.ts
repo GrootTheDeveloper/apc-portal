@@ -263,9 +263,10 @@ describe('khách tự điểm danh', () => {
   it('chưa đồng ý hoặc thiếu ô thì 422 đúng tên ô; không xin giữ liên lạc thì không ghi', async () => {
     const { id, code } = await createEvent()
     const email = newEmail()
-    const refused = await call(null, 'POST', '/public/check-ins', { code, email, guest: { ...umt, consent: false, className: '' } })
+    const refused = await call(null, 'POST', '/public/check-ins', { code, email, guest: { ...umt, consent: false, className: '', studentId: '' } })
     expect(refused.status).toBe(422)
-    expect(refused.body.issues.map(({ path }: { path: string }) => String(path)).sort()).toEqual(['className', 'consent'])
+    // Mỗi ô một câu, ô để trống không báo hai lỗi.
+    expect(refused.body.issues.map(({ path }: { path: string }) => String(path)).sort()).toEqual(['className', 'consent', 'studentId'])
 
     await call(null, 'POST', '/public/check-ins', { code, email, guest: { kind: 'OTHER_SCHOOL', fullName: 'Võ An', school: 'Đại học Thử', consent: true } })
     const row = await db.eventRegistration.findUniqueOrThrow({ where: { eventId_guestEmail: { eventId: id, guestEmail: email } } })
@@ -416,6 +417,15 @@ describe('báo bị ghi vắng', () => {
     expect((await call('member', 'POST', url, { note: 'Lần hai' })).status).toBe(409)
     expect((await call('member', 'POST', `${url}/cancel`)).body).toMatchObject({ canAppeal: true, appeal: null, attendanceStatus: 'ABSENT' })
     expect((await call('member', 'POST', `${url}/cancel`)).status).toBe(409)
+  })
+
+  it('không có tên trong danh sách mà lời báo không được nhận thì không để lại một lượt vắng', async () => {
+    const { id } = await createEvent(finalized())
+    await call('member', 'POST', `/portal/events/${id}/appeal`, { note: 'Mình có đến' })
+    const row = await mine(id, 'member')
+    expect((await call('board', 'POST', `/admin/events/${id}/claims/${row!.id}`, { accept: false })).status).toBe(200)
+    expect(await mine(id, 'member')).toMatchObject({ status: 'CANCELLED', attendanceStatus: 'NOT_MARKED' })
+    expect((await call('member', 'GET', `/portal/events/${id}/my-attendance`)).body).toMatchObject({ canAppeal: false, appeal: { state: 'declined' } })
   })
 
   it('được nhận thì thành có mặt, báo cho người gửi và không rút lại được nữa', async () => {

@@ -75,7 +75,7 @@ export function MessageDialog({ roundId, app, kind, onReload, onClose }: Message
     <AdminModal small title={`Nhắn ${zaloLink(app.phoneNumber) ? 'Zalo ' : ''}cho ${app.applicantName}`} onClose={onClose}>
       <p className="mb-3">
         {zaloLink(app.phoneNumber) ? 'Khi bạn bấm Nhắn Zalo, web sẽ chép sẵn tin nhắn rồi mở khung chat.' : 'Bạn ấy chưa có số Zalo đúng dạng, nên bạn gửi tin này qua email nhé.'}
-        {first && ' Sau khi bạn nhắn xong, dòng này sẽ tự cập nhật thành Đã nhắn, và bạn ấy cũng nhận email báo kết quả.'}
+        {first && ' Sau khi bạn nhắn xong, dòng này sẽ tự cập nhật thành Đã nhắn. Nếu đã kết nối hộp thư, bạn ấy cũng nhận email báo kết quả.'}
       </p>
       <AsyncState loading={loading} error={error} empty={!data} onRetry={reload}>
         {data && <MessageBox label={kind === 'reminder' ? 'Tin nhắc trả lời' : `Tin báo ${app.decision ? DECISION_LABELS[app.decision] : ''}`} text={data.text} app={app} onSent={() => void send()} />}

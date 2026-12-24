@@ -55,11 +55,27 @@ function RemindForm({ opensAt }: { opensAt: string | undefined }) {
 
   return (
     <MascotScreen
+      back={
+        <Link to="/recruitment" className="mb-1 inline-flex min-h-11 items-center gap-1.5 font-extrabold text-apc-blue hover:underline">
+          <Icon name="arrow_back" className="text-[20px]" />
+          Gia nhập APC
+        </Link>
+      }
       image="nang_gio"
       width={294}
       height={320}
       imageClass="mb-3 h-[170px]"
       title="Tụi mình chưa mở đợt tuyển"
+      guide={opensAt ? undefined : {
+        tone: 'red',
+        mascot: 'nang_gio',
+        title: 'Hẹn bạn đợt tuyển tới!',
+        tips: [
+          'Bạn dùng số điện thoại đang nhận tin nhắn Zalo nhé.',
+          'Khi APC mở đợt tuyển, bạn sẽ nhận được lời nhắc để nộp đơn gia nhập.',
+          'Nếu đổi ý, bạn có thể xóa tên ngay trên màn hình xác nhận.',
+        ],
+      }}
       text={
         opensAt
           ? `Đợt này bắt đầu nhận đơn lúc ${formatTime(opensAt)} ${weekdayDate(opensAt)}. Bạn để lại tên và số Zalo, tới lúc đó tụi mình sẽ nhắn bạn ngay.`
@@ -68,14 +84,16 @@ function RemindForm({ opensAt }: { opensAt: string | undefined }) {
     >
       <form {...errors.form} noValidate aria-busy={sending} onSubmit={submit} className="mt-[18px] grid grid-cols-1 gap-[13px]">
         {errors.message && <FormAlert message={errors.message} />}
-        <FormField label="Tên bạn" errors={errors.fields.fullName}>
-          {(field) => <input {...field} name="fullName" autoComplete="name" maxLength={100} className={boxClass} value={form.fullName} onChange={(event) => setForm({ ...form, fullName: event.target.value })} />}
-        </FormField>
-        <FormField label="Số Zalo" errors={errors.fields.phoneNumber}>
-          {(field) => (
-            <input {...field} name="phoneNumber" type="tel" autoComplete="tel" maxLength={30} className={boxClass} value={form.phoneNumber} onChange={(event) => setForm({ ...form, phoneNumber: event.target.value })} />
-          )}
-        </FormField>
+        <div className={opensAt ? 'contents' : 'grid grid-cols-1 gap-[13px] lg:[@media(max-height:600px)]:grid-cols-2'}>
+          <FormField label="Tên bạn" errors={errors.fields.fullName}>
+            {(field) => <input {...field} name="fullName" autoComplete="name" maxLength={100} className={boxClass} value={form.fullName} onChange={(event) => setForm({ ...form, fullName: event.target.value })} />}
+          </FormField>
+          <FormField label="Số Zalo" errors={errors.fields.phoneNumber}>
+            {(field) => (
+              <input {...field} name="phoneNumber" type="tel" autoComplete="tel" maxLength={30} className={boxClass} value={form.phoneNumber} onChange={(event) => setForm({ ...form, phoneNumber: event.target.value })} />
+            )}
+          </FormField>
+        </div>
         <div>
           <label className="flex cursor-pointer items-center gap-3 rounded-[14px] bg-soft px-3.5 py-[11px] font-bold leading-[1.4]">
             <input

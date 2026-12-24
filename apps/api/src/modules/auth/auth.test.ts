@@ -14,7 +14,7 @@ const config = loadConfig({ NODE_ENV: 'test' })
 const app = buildApp(config)
 const ORIGIN = config.WEB_URL
 const PASSWORD = 'mat-khau-test-du-15-ky-tu'
-const GENERIC = 'Email hoặc mật khẩu chưa khớp, bạn kiểm tra lại nhé. Nếu dùng mật khẩu tạm, bạn chép rồi dán nguyên từ tin nhắn Zalo.'
+const GENERIC = 'Email hoặc mật khẩu chưa khớp, bạn kiểm tra lại nhé. Nếu dùng mật khẩu tạm, bạn chép cả tin nhắn Zalo rồi dán vào ô mật khẩu. Sai 5 lần liền thì bạn đợi 15 phút rồi thử lại nhé.'
 const tag = randomUUID().slice(0, 8)
 const createdUserIds: string[] = []
 let passwordHash: string

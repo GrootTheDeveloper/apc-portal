@@ -15,7 +15,7 @@ export function AdminPostEditPage() {
   const restorable = archived && post.canPublish && restoreDaysLeft(post.archivedAt) > 0
   return (
     <main>
-      <AsyncState loading={loading} skeleton="record" error={error} empty={false} onRetry={reload}>
+      <AsyncState loading={loading} error={error} empty={false} onRetry={reload}>
         {post?.canEdit ? (
           <PostEditor key={post.id} post={post} />
         ) : (

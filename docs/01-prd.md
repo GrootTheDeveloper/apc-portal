@@ -221,14 +221,14 @@ Mức **Bắt buộc** là điều kiện của lần phát hành đầu (mục 
 | --- | --- | --- |
 | MEM-01 | Trang đầu sau đăng nhập là Bảng tin, có sự kiện sắp tới, sự kiện mình phụ trách, việc mình đang nhận và thẻ Bắt đầu cho người mới; thông báo mới nằm ở chuông | Bắt buộc |
 | MEM-02 | Hồ sơ gồm họ tên, ảnh đại diện, ảnh bìa, email tài khoản, email liên hệ, số Zalo, mã số sinh viên, khoa, ngành, lớp, khóa, câu giới thiệu, phần kể về mình, link cá nhân, kỹ năng, lĩnh vực quan tâm, ban và vai trò | Bắt buộc |
-| MEM-03 | Thành viên chỉnh sửa ảnh đại diện, ảnh bìa (trang công khai chỉ hiện khi đồng ý đăng ảnh), câu giới thiệu, phần kể về mình, link cá nhân, kỹ năng, lĩnh vực quan tâm, khoa, ngành, lớp, số Zalo và email liên hệ; email liên hệ là trường riêng, không thay email tài khoản dùng để đăng nhập và nhận email hệ thống | Bắt buộc |
+| MEM-03 | Thành viên chỉnh sửa ảnh đại diện, ảnh bìa (trang công khai chỉ hiện khi đồng ý đăng ảnh), câu giới thiệu, phần kể về mình, tối đa 5 link cá nhân (trang công khai chỉ hiện khi đồng ý hiện cả hồ sơ), kỹ năng, lĩnh vực quan tâm, khoa, ngành, lớp, số Zalo và email liên hệ; email liên hệ là trường riêng, không thay email tài khoản dùng để đăng nhập và nhận email hệ thống | Bắt buộc |
 | MEM-04 | Chỉ Ban Chủ nhiệm được sửa họ tên, mã số sinh viên, khóa, email tài khoản, ban, vai trò và trạng thái thành viên; thành viên gửi yêu cầu khi các trường này sai | Bắt buộc |
 | MEM-05 | Thành viên xem lịch sử hoạt động và trạng thái tham gia của chính mình | Bắt buộc |
 | MEM-06 | Danh sách thành viên nội bộ chỉ hiển thị thông tin phù hợp với quyền của người xem | Bắt buộc |
 | MEM-07 | Danh sách quản trị hỗ trợ tìm kiếm, lọc theo ban/vai trò/trạng thái và phân trang | Bắt buộc |
 | MEM-08 | Ban Chủ nhiệm nhập thành viên hiện hữu từ CSV hoặc bảng dán từ Excel bằng bước kiểm tra trước, báo lỗi theo dòng và chỉ ghi dữ liệu khi toàn bộ lô hợp lệ | Bắt buộc |
 | MEM-09 | Ban Chủ nhiệm xuất danh sách thành viên theo phạm vi dữ liệu được phép; thao tác xuất được ghi audit log | Bắt buộc |
-| MEM-10 | Danh bạ nội bộ mặc định hiển thị họ tên, ảnh đại diện, ảnh bìa (ở hồ sơ từng người), ban, vai trò, lớp, khóa, câu giới thiệu, kỹ năng và dự án đã công khai; không hiển thị mã số sinh viên, email hoặc buổi đã tham gia. Số Zalo chỉ hiện khi chính chủ bật, mặc định tắt | Bắt buộc |
+| MEM-10 | Danh bạ nội bộ mặc định hiển thị họ tên, ảnh đại diện, ảnh bìa (ở hồ sơ từng người), ban, vai trò, lớp, khóa, câu giới thiệu, kỹ năng, link cá nhân và dự án đã công khai; không hiển thị mã số sinh viên, email hoặc buổi đã tham gia. Số Zalo chỉ hiện khi chính chủ bật, mặc định tắt | Bắt buộc |
 | MEM-11 | Trạng thái thành viên gồm Đang hoạt động, Tạm ngưng, Cựu thành viên và Ngừng tham gia; trạng thái thành viên độc lập với trạng thái đăng nhập của tài khoản, trừ khi chuyển Ngừng tham gia (rời CLB hoặc bị xóa tư cách): tài khoản chuyển Ngừng hoạt động, mọi phiên và vai trò quản lý, đặc quyền bị thu hồi (`RP-09`) | Bắt buộc |
 | MEM-12 | Thành viên xem, cấp hoặc thu hồi sự đồng ý công khai tên, hình ảnh hay thông tin cá nhân theo từng mục đích/đối tượng, gồm cả việc dùng ảnh trên fanpage; chưa trả lời được coi là không đồng ý. Người quản lý nội dung chỉ xem trạng thái hiệu lực và không được đồng ý thay thành viên. Với cựu thành viên chưa từng có tài khoản, Ban Chủ nhiệm hỏi trực tiếp rồi ghi lại câu trả lời, ngày hỏi và người hỏi | Bắt buộc |
 | MEM-13 | Cựu thành viên vẫn đăng nhập được và chỉ thấy hồ sơ, hành trình, giấy, quyền riêng tư và bảo mật của mình; không vào Bảng tin, danh bạ, tài liệu và ban | Nên có |
@@ -595,7 +595,7 @@ Hoãn sự kiện không phải một trạng thái: sự kiện vẫn Đã côn
 | SEC-08 | Thông báo lỗi đăng nhập và tra cứu hồ sơ không tiết lộ tài khoản hoặc email có tồn tại hay không |
 | SEC-09 | Các thao tác quản trị quan trọng phải được ghi audit log; payload được tối thiểu hóa và redaction, không chứa mật khẩu, token, TOTP, mã khôi phục, mã hồ sơ/đăng ký hoặc toàn bộ nội dung biểu mẫu nhạy cảm |
 | SEC-10 | Dependency và Docker image được quét lỗ hổng trong CI trước khi phát hành |
-| SEC-11 | Mật khẩu người dùng dài tối thiểu 15 và tối đa 128 ký tự, cho phép khoảng trắng/Unicode, không bắt buộc quy tắc trộn ký tự, từ chối mật khẩu phổ biến hoặc đã lộ và không ép đổi định kỳ nếu không có mật khẩu tạm thời, đặt lại hoặc bằng chứng lộ lọt |
+| SEC-11 | Mật khẩu người dùng dài tối thiểu 8 và tối đa 128 ký tự, cho phép khoảng trắng/Unicode, không bắt buộc quy tắc trộn ký tự, từ chối mật khẩu phổ biến hoặc đã lộ và không ép đổi định kỳ nếu không có mật khẩu tạm thời, đặt lại hoặc bằng chứng lộ lọt |
 | SEC-12 | `BOARD` và `TECH_ADMIN` sử dụng TOTP; mã khôi phục có entropy cao, chỉ hiển thị một lần, được băm khi lưu và mỗi mã chỉ dùng một lần |
 | SEC-13 | Production bật HSTS, Content-Security-Policy, chống clickjacking, `X-Content-Type-Options` và `Referrer-Policy` phù hợp |
 | SEC-14 | Backup và dữ liệu truyền tới kho backup được mã hóa; khóa mã hóa được lưu tách khỏi file backup |

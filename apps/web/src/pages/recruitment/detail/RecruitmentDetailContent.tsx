@@ -9,14 +9,13 @@ import { FanpageButton } from '../../../components/FanpageButton'
 import { Icon } from '../../../components/Icon'
 import { Shard } from '../../../components/JoinBand'
 import { SiteSection } from '../../../components/SiteSection'
-import { useApi } from '../../../hooks/useApi'
 import { useSiteText } from '../../../hooks/useSite'
-import { applyPath, shortDate, timeLeft } from '../../../layouts/siteData'
+import { applyPath, shortDate, type SiteContext, timeLeft } from '../../../layouts/siteData'
 import { schoolYearOf, yearLabel } from '../../../lib/clubYear'
 import { formatTime } from '../../../lib/format'
 import { faqOf, fill, RESULTS_BY } from '../../../lib/siteText'
-import { formatDay } from '../../../lib/when'
-import type { AboutData, Department } from '../../about/types'
+import { ahead, formatDay } from '../../../lib/when'
+import type { Department } from '../../about/types'
 import { roundPhase } from '../roundPhase'
 import { roundSteps } from '../roundSteps'
 import type { RecruitmentRound } from '../types'
@@ -65,23 +64,24 @@ const Section = ({ children, className = '' }: { children: ReactNode; className?
 )
 
 /** Trang giới thiệu của một đợt tuyển: dùng ở trang Gia nhập APC, trang của từng đợt và bản xem trước trong quản trị. */
-export function RecruitmentDetailContent({ round, last }: RoundProps & { /** đợt vừa đóng, khi chưa có đợt mới */ last?: RecruitmentRound | undefined }) {
-  const about = useApi<AboutData>('/public/about')
+export function RecruitmentDetailContent({ round, last, back, about }: RoundProps & { /** đợt vừa đóng, khi chưa có đợt mới */ last?: RecruitmentRound | undefined; back?: ReactNode; about: SiteContext['about'] }) {
   const fanpage = about.data?.fanpage
   const phase = round && roundPhase(round)
   const closed = phase === 'closed' ? round : last
   const steps = roundSteps(round)
   const t = useSiteText('join')
-  const resultsBy = round?.resultsBy && new Date(round.resultsBy) > new Date() ? `Kết quả sẽ có chậm nhất vào ngày ${shortDate(round.resultsBy)}.` : ''
+  const dueAt = ahead(round?.resultsBy)
+  const resultsBy = dueAt ? `Kết quả sẽ có chậm nhất vào ngày ${shortDate(dueAt)}.` : ''
   const faq = faqOf(t)
 
   return (
     <main>
       <SiteSection page="join" name="hero">
         <section className="relative z-[1] bg-apc-red text-paper">
-          <Shard className="right-[330px] top-[-34px] w-[480px] max-lg:-right-16 max-lg:top-0 max-lg:w-[330px]" />
-          <div className="relative mx-auto flow-root max-w-container-max px-4 pt-8 md:px-8 lg:pb-[66px] lg:pt-[46px]">
+          <Shard eager className="right-[330px] top-[-34px] w-[480px] max-lg:-right-16 max-lg:top-0 max-lg:w-[330px]" />
+          <div className="relative mx-auto flow-root max-w-[1584px] px-4 pt-8 md:px-8 lg:pb-[66px] lg:pt-[46px]">
             <div className="lg:max-w-[600px]">
+              {back}
               <Eyebrow className="text-apc-gold-pale">{round ? `đợt tuyển ${yearLabel(round.clubYear ?? schoolYearOf(round.opensAt))}` : 'gia nhập apc'}</Eyebrow>
               <h1 className={`${bandTitleClass} mt-2 text-[clamp(46px,6vw,76px)]`}>
                 {t('hero.title')}
@@ -192,7 +192,7 @@ export function RecruitmentDetailContent({ round, last }: RoundProps & { /** đ�
           <h2 className={headingClass}>
             {t('departments.title')} <span className="text-apc-red">{t('departments.mark')}</span>
           </h2>
-          <AsyncState loading={about.loading} skeleton="cards" error={about.error} empty={about.data?.departments.length === 0} emptyText="Tụi mình đang cập nhật các ban" onRetry={about.reload}>
+          <AsyncState loading={about.loading} error={about.error} empty={about.data?.departments.length === 0} emptyText="Tụi mình đang cập nhật các ban" onRetry={about.reload}>
             {about.data && <Bans round={round} departments={about.data.departments} />}
           </AsyncState>
         </Section>
@@ -228,7 +228,7 @@ export function RecruitmentDetailContent({ round, last }: RoundProps & { /** đ�
       <SiteSection page="join" name="apply">
         <section className="relative mt-10 bg-apc-red text-paper lg:mt-[124px]">
           <Shard className="-right-8 -top-[60px] w-[560px] max-lg:-bottom-20 max-lg:-right-16 max-lg:top-auto max-lg:w-[330px]" />
-          <div className="relative mx-auto max-w-container-max px-4 pb-[190px] pt-8 md:px-8 lg:pb-[54px] lg:pt-[50px]">
+          <div className="relative mx-auto max-w-[1584px] px-4 pb-[190px] pt-8 md:px-8 lg:pb-[54px] lg:pt-[50px]">
             <div className="lg:max-w-[640px]">
               <h2 className={`${bandTitleClass} text-[clamp(36px,4.4vw,56px)]`}>
                 {phase === 'open' ? t('apply.title') : 'Hẹn bạn'}

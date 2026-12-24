@@ -111,23 +111,29 @@ export function Offline({ pending = false, onRetry }: { pending?: boolean; onRet
   )
 }
 
+/** Mã đang nhớ là của buổi trước: bỏ đi để nhập mã của buổi này. */
+export const OtherCode = ({ onClick }: { onClick: () => void }) => (
+  <button type="button" onClick={onClick} className={quietClass}>
+    Nhập mã khác
+  </button>
+)
+
 /** Buổi không điểm danh bằng mã được. Đã chốt thì thành viên có lối báo lại; lý do khác thì đọc lời của máy chủ. */
-export function Blocked({ error, member }: { error: ApiError; member: boolean }) {
+export function Blocked({ error, member, onOther }: { error: ApiError; member: boolean; onOther: () => void }) {
   const eventId = typeof error.data?.eventId === 'string' ? error.data.eventId : null
   const finalized = error.data?.reason === 'finalized'
-  const home = member ? (
-    <Link to="/portal/feed" className={quietClass}>
-      Về Bảng tin
-    </Link>
-  ) : (
-    <Link to="/events" className={quietClass}>
-      Xem buổi khác của APC
-    </Link>
+  const more = (
+    <>
+      <OtherCode onClick={onOther} />
+      <Link to={member ? '/portal/feed' : '/events'} className={quietClass}>
+        {member ? 'Về Bảng tin' : 'Xem buổi khác của APC'}
+      </Link>
+    </>
   )
   if (!finalized)
     return (
       <Message mascot="song_dongho" title="Chưa điểm danh được" text={error.message}>
-        {home}
+        {more}
       </Message>
     )
   return (
@@ -146,7 +152,7 @@ export function Blocked({ error, member }: { error: ApiError; member: boolean })
           Báo ban tổ chức
         </Link>
       )}
-      {home}
+      {more}
     </Message>
   )
 }

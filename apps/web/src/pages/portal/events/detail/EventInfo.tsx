@@ -125,7 +125,7 @@ function When({ event, view, now }: Info & { now: Date }) {
     return (
       <>
         {range}
-        {view.meeting && ', đang diễn ra'}
+        {view.meeting && new Date(event.startAt) <= now && ', đang diễn ra'}
       </>
     )
   }

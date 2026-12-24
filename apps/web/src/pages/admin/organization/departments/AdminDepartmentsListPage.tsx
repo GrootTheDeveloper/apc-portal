@@ -108,7 +108,7 @@ export function AdminDepartmentsListPage() {
         emptyNote={isCurrent ? 'Bạn thêm ban đầu tiên để xếp các bạn vào nhé.' : undefined}
         onRetry={reload}
       >
-        <ul className="grid gap-3">
+        <ul className="grid gap-3 min-[1700px]:grid-cols-2">
           {[...active, ...archived].map((department, index) => (
             <DepartmentRow key={department.id} department={department} index={index} actions={isCurrent ? actionsOf(department) : undefined} />
           ))}

@@ -223,7 +223,7 @@ export function AdminPostListPage() {
         }
         onRetry={reload}
       >
-        <ul className="grid gap-2.5">
+        <ul className="grid gap-2.5 min-[1700px]:grid-cols-2">
           {posts.map((post) => (
             <PostRow key={post.id} post={post} board={hasRole(user, 'BOARD')} busy={busy} onAct={(action) => void act(post, action)} onArchive={() => setArchiving(post)} />
           ))}

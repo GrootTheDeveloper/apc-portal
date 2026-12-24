@@ -1,7 +1,8 @@
+import { formatDayMonth } from '../../../lib/format'
 import type { YearChoice, YearDocument } from '../years/types'
 
 export type Person = { id: string; fullName: string; avatarUrl: string | null }
-export type PlanEvent = { id: string; startAt: string; draft: boolean; final: boolean; capacity: number | null; registered: number; present: number | null; canOpen: boolean }
+export type PlanEvent = { id: string; startAt: string; draft: boolean; final: boolean; needsSeat: boolean; capacity: number | null; registered: number; present: number | null; canOpen: boolean }
 
 export type PlanProgram = {
   id: string
@@ -63,6 +64,15 @@ export function groupByMonth({ programs, outside }: Pick<Plan, 'programs' | 'out
       markers: shown.filter((program) => program.kind === 'MARKER' && program.month === month),
     }
   })
+}
+
+/** Dòng dưới tên buổi: "24/12, đã giữ chỗ 36/40", xong rồi thì "10/12, 21 người". */
+export function eventLine(event: PlanEvent, done: boolean) {
+  const day = event.final ? `Chung kết ${formatDayMonth(event.startAt)}` : formatDayMonth(event.startAt)
+  if (event.draft) return `${day}, buổi còn nháp`
+  if (done) return event.present === null ? `${day}, chưa chốt điểm danh` : `${day}, ${event.present} người`
+  if (!event.needsSeat) return `${day}, không cần giữ chỗ`
+  return event.capacity === null ? `${day}, ${event.registered} bạn đã giữ chỗ` : `${day}, đã giữ chỗ ${event.registered}/${event.capacity}`
 }
 
 /** Tên gọi trên thẻ: hai từ cuối, "Nguyễn Minh Anh" → "Minh Anh". */

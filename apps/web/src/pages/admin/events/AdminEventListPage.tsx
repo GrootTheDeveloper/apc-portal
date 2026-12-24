@@ -13,13 +13,12 @@ import { YearSelect } from '../../../components/YearSelect'
 import { useApi } from '../../../hooks/useApi'
 import { useAuth } from '../../../hooks/useAuth'
 import { useSchoolYear } from '../../../hooks/useSchoolYear'
-import { yearLabel } from '../../../lib/clubYear'
+import { schoolYearOf, yearLabel } from '../../../lib/clubYear'
 import { eventIcon } from '../../../lib/eventVisual'
 import { formatDayMonth } from '../../../lib/format'
 import { ADMIN_MENU, hasPage } from '../../../lib/menu'
-import { daysUntil } from '../../../lib/vnTime'
 import { EVENT_TYPES } from '../../events/types'
-import { canDecide, departmentText, midSentence, momentLabel, restoreDaysLeft, sublineText, type Tone } from './eventText'
+import { canDecide, departmentText, midSentence, momentLabel, restoreDaysLeft, shortcutOf, sublineText, type Tone } from './eventText'
 import { PublishedDialog, RestoreConfirm } from './EventDialogs'
 import { type AdminEvent, type AdminEventPage, type AdminEventRow, CONTEST_TYPE, type EventView, PAPER_LABELS } from './types'
 
@@ -71,7 +70,8 @@ export function AdminEventListPage() {
   const published = (location.state as { published?: AdminEvent } | null)?.published
 
   // Sắp tới và Nháp là việc còn phải lo nên gồm mọi năm học, trừ khi chọn hẳn một năm; API tính số trên các viên theo cùng luật.
-  const everyYear = (view === 'upcoming' || view === 'draft') && !searchParams.has('year')
+  const anyYear = view === 'upcoming' || view === 'draft'
+  const everyYear = anyYear && !searchParams.has('year')
 
   const query = new URLSearchParams({ view, page: String(page), pageSize: String(PAGE_SIZE) })
   if (searchParams.has('year')) query.set('year', String(year))
@@ -112,22 +112,27 @@ export function AdminEventListPage() {
             ))}
           </div>
         }
-        extra={<YearSelect anyYear={view === 'upcoming' || view === 'draft'} />}
+        extra={<YearSelect anyYear={anyYear} />}
         action={
           <Link to="/admin/events/new" className={buttonClass()}>
             <Icon name="add" className="text-[20px]" />
             Tạo sự kiện
           </Link>
         }
-      >
-        <SearchField label="Tìm tên buổi" value={q} onSearch={(value) => update({ q: value }, true)} />
-        <FilterSelect label="Loại sự kiện" value={type} onChange={(value) => update({ type: value })}>
-          <option value="">Loại: tất cả</option>
-          {EVENT_TYPES.map((option) => (
-            <option key={option}>{option}</option>
-          ))}
-        </FilterSelect>
-      </ListHead>
+        search={<SearchField label="Tìm tên buổi" value={q} onSearch={(value) => update({ q: value }, true)} />}
+        filters={{
+          count: [anyYear ? searchParams.has('year') : year !== schoolYearOf(new Date()), type].filter(Boolean).length,
+          onClear: () => update({ year: '', type: '' }),
+          fields: (
+            <FilterSelect label="Loại sự kiện" value={type} onChange={(value) => update({ type: value })}>
+              <option value="">Loại: tất cả</option>
+              {EVENT_TYPES.map((option) => (
+                <option key={option}>{option}</option>
+              ))}
+            </FilterSelect>
+          ),
+        }}
+      />
 
       <AsyncState
         loading={loading}
@@ -153,7 +158,7 @@ export function AdminEventListPage() {
         onRetry={reload}
       >
         {cards.length > 0 && (
-          <ul className="grid gap-2.5">
+          <ul className="grid gap-2.5 min-[1700px]:grid-cols-2">
             {cards.map((event) => (
               <EventCardRow key={event.id} event={event} />
             ))}
@@ -177,16 +182,6 @@ export function AdminEventListPage() {
       {published && <PublishedDialog event={published} onClose={() => navigate({ pathname: location.pathname, search: location.search }, { replace: true, state: null })} />}
     </main>
   )
-}
-
-/** Lối tắt hợp lúc này nhất của một buổi; trang chưa có thì lùi về việc kế tiếp. */
-function shortcutOf(event: AdminEventRow): { label: string; icon: string; tab: string } | null {
-  if (event.status === 'DRAFT' || event.expectedCount !== null) return null
-  if (event.eventType === CONTEST_TYPE) return { label: 'Xem thí sinh', icon: 'group', tab: 'registrations' }
-  const days = daysUntil(event.startAt)
-  if (!event.postponedAt && days <= 0) return { label: 'Điểm danh', icon: 'qr_code_2', tab: 'attendance' }
-  if (!event.postponedAt && days <= 3 && hasPage(ADMIN_MENU, '/admin/events/:id/prep')) return { label: 'Chuẩn bị', icon: 'checklist', tab: 'prep' }
-  return { label: 'Xem ai giữ chỗ', icon: 'group', tab: 'registrations' }
 }
 
 /** Buổi sắp tới hoặc bản nháp. Bấm đâu trên dòng cũng mở buổi, nút bên phải là lối tắt riêng. */

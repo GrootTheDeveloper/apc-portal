@@ -11,7 +11,9 @@ import { Icon } from '../../../components/Icon'
 import { MascotState } from '../../../components/MascotState'
 import { Pagination } from '../../../components/Pagination'
 import { PersonAvatar } from '../../../components/PersonAvatar'
+import { ShortList } from '../../../components/ShortList'
 import { useApi } from '../../../hooks/useApi'
+import { useKept } from '../../../hooks/useKept'
 import { useAuth } from '../../../hooks/useAuth'
 import { useToast } from '../../../hooks/useToast'
 import { api, ApiError, type Page } from '../../../lib/api'
@@ -62,12 +64,12 @@ export function DepartmentPage() {
           </FilterSelect>
         )}
       </div>
-      <AsyncState loading={view.loading} skeleton="record" error={view.error} empty={!data} onRetry={view.reload}>
+      <AsyncState loading={view.loading} error={view.error} empty={!data} onRetry={view.reload}>
         {data &&
           (data.department ? (
             <>
               <Intro department={data.department} count={data.members.length} meeting={data.nextMeeting} />
-              <div className="mt-6 grid items-start gap-x-[30px] gap-y-6 max-sm:mt-3.5 max-sm:gap-y-5 lg:grid-cols-[minmax(0,1fr)_360px]">
+              <div className="mt-6 grid items-start gap-x-[30px] gap-y-6 max-sm:mt-3.5 max-sm:gap-y-5 lg:grid-cols-2">
                 {/* Đổi ban thì mở lại từ trang đầu của danh sách bài. */}
                 <Posts key={data.department.id} department={data.department} canWrite={data.canManage} />
                 <Members members={data.members} />
@@ -189,7 +191,7 @@ function Intro({ department, count, meeting }: { department: Department; count: 
 
 function Posts({ department, canWrite }: { department: Department; canWrite: boolean }) {
   const toast = useToast()
-  const [page, setPage] = useState(1)
+  const [page, setPage] = useKept('bài', 1)
   const [writing, setWriting] = useState(false)
   const [open, setOpen] = useState<FeedPost | null>(null)
   const posts = useApi<Page<FeedPost>>(`/portal/feed?departmentId=${encodeURIComponent(department.id)}&page=${page}&pageSize=${PAGE_SIZE}`, undefined, { keepPrevious: true })
@@ -282,7 +284,7 @@ function PostRow({ post, onOpen }: { post: FeedPost; onOpen: (post: FeedPost) =>
     setBusy(true)
     setLike({ on: !like.on, count: like.count + (like.on ? -1 : 1) })
     try {
-      const result = await api<{ liked: boolean; likeCount: number }>(`/portal/feed/${post.id}/like`, { method: 'POST' })
+      const result = await api<{ liked: boolean; likeCount: number }>(`/portal/feed/${post.id}/like`, { body: { liked: !like.on } })
       setLike({ on: result.liked, count: result.likeCount })
     } catch (caught) {
       setLike(before)
@@ -293,7 +295,7 @@ function PostRow({ post, onOpen }: { post: FeedPost; onOpen: (post: FeedPost) =>
   }
 
   return (
-    <li className="relative flex items-start gap-3.5 border-t border-[#D5DDE8] py-[15px] max-sm:rounded-[14px] max-sm:border-0 max-sm:bg-soft max-sm:px-3.5 max-sm:py-2.5">
+    <li className="relative flex items-start gap-3.5 border-t border-[#D5DDE8] py-[15px] lg:border-t-2 lg:border-soft max-sm:rounded-[14px] max-sm:border-0 max-sm:bg-soft max-sm:px-3.5 max-sm:py-2.5">
       <PersonAvatar name={post.author.name} src={post.author.avatarUrl} size={44} className="max-sm:hidden" />
       <div className="min-w-0 flex-1">
         <h3 className="font-normal">
@@ -306,7 +308,7 @@ function PostRow({ post, onOpen }: { post: FeedPost; onOpen: (post: FeedPost) =>
         </h3>
         {/* Vùng bấm phủ cả dòng; nút tim nằm trên. */}
         <button type="button" onClick={() => onOpen({ ...post, likedByMe: like.on, likeCount: like.count })} className="mt-0.5 block w-full text-left after:absolute after:inset-0">
-          <span className="line-clamp-3 whitespace-pre-line [overflow-wrap:anywhere]">{post.body}</span>
+          <span className="line-clamp-3 whitespace-pre-line [overflow-wrap:anywhere] lg:max-w-prose">{post.body}</span>
           <span className="sr-only">Mở bài và {post.commentCount} bình luận</span>
         </button>
         {!post.hidden && (
@@ -336,9 +338,11 @@ function Members({ members }: { members: DepartmentMember[] }) {
       {members.length === 0 ? (
         <p className="border-t border-[#D5DDE8] py-3 text-muted">Ban chưa có thành viên nào.</p>
       ) : (
-        <ul>
-          {members.map((member) => (
-            <li key={member.id} className="flex items-center gap-3 border-t border-[#D5DDE8] py-2.5 max-sm:border-b max-sm:border-t-0">
+        <ShortList items={members} limit={6} noun="bạn">
+          {(shown) => (
+        <ul className="xl:grid xl:grid-cols-2 xl:gap-x-6">
+          {shown.map((member) => (
+            <li key={member.id} className="flex items-center gap-3 border-t border-[#D5DDE8] py-2.5 max-sm:border-b max-sm:border-t-0 lg:border-t-2 lg:border-soft">
               <PersonAvatar name={member.fullName} src={member.avatarUrl} size={46} />
               <div className="min-w-0 flex-1 [overflow-wrap:anywhere]">
                 <Link to={`/portal/members/${member.id}`} className="tap font-extrabold hover:text-apc-blue hover:underline">
@@ -350,6 +354,8 @@ function Members({ members }: { members: DepartmentMember[] }) {
             </li>
           ))}
         </ul>
+          )}
+        </ShortList>
       )}
       <Link to="/portal/documents" className={`${ROW} mt-2.5 min-h-12 font-extrabold hover:bg-apc-blue-pale`}>
         <Icon name="folder_open" className="text-[24px] text-apc-blue" />

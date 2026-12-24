@@ -3,6 +3,7 @@ import { Link, useSearchParams } from 'react-router-dom'
 import { AdminPanel } from '../../../../components/AdminPanel'
 import { AsyncState } from '../../../../components/AsyncState'
 import { Pagination } from '../../../../components/Pagination'
+import { PortalBack } from '../../../../components/PortalBack'
 import { Seo } from '../../../../components/Seo'
 import { useApi } from '../../../../hooks/useApi'
 import type { Page } from '../../../../lib/api'
@@ -38,6 +39,7 @@ export function PortalAnnouncementsListPage() {
   return (
     <main>
       <Seo title="Thông báo nội bộ" robots="noindex, nofollow" path="/portal/announcements" />
+      <PortalBack to="/portal/notifications">Thông báo</PortalBack>
       <h1 className="portal-title">Thông báo nội bộ</h1>
       <AdminPanel>
         <AsyncState

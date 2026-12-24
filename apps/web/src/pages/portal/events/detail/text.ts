@@ -32,7 +32,7 @@ export function audienceText({ audience, departmentName }: Pick<PortalEventDetai
 /** "Hỏi Minh Anh, Ban Truyền thông", chưa ghi ai phụ trách thì hỏi đầu mối viết tay. */
 export function hostText({ host, contactPoint, departmentName }: Pick<PortalEventDetail, 'host' | 'contactPoint' | 'departmentName'>) {
   if (host) return `Hỏi ${host.name}${host.departmentName ? `, ${departmentText(host.departmentName)}` : ''}`
-  return `Hỏi ${contactPoint ?? departmentText(departmentName ?? undefined)}`
+  return `Hỏi ${contactPoint ?? (departmentName ? departmentText(departmentName) : 'Ban Chủ nhiệm')}`
 }
 
 /** "Hoàng, Minh, Linh và các bạn khác"; không ai đồng ý hiện tên thì để trống. */

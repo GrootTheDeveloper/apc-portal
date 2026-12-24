@@ -85,6 +85,7 @@ type Person = {
   className: string
   skills: string[]
   tagline?: string
+  links?: string[]
   position?: OfficerPosition
   /** Đồng ý lên web: cả hồ sơ, chỉ tên, hoặc chưa trả lời. */
   web?: 'FULL' | 'NAME'
@@ -94,7 +95,7 @@ const PEOPLE: Person[] = [
   { username: 'board', name: 'Trần Quốc Bảo', dept: 'chuyen-mon', k: 2, className: 'DS23A', skills: ['Quản lý', 'Python'], tagline: 'Cần gì cứ nhắn, tối mình rảnh.', position: 'CHAIR', web: 'FULL', zalo: true },
   { username: 'thu.ha', name: 'Lê Thu Hà', dept: 'nhan-su', k: 2, className: 'SE23A', skills: ['Viết nội dung', 'Quản lý'], tagline: 'Thích lịch gọn và trà đào.', position: 'VICE_STANDING', web: 'FULL', zalo: true },
   { username: 'nhat.quang', name: 'Phan Nhật Quang', dept: 'chuyen-mon', k: 2, className: 'SE23B', skills: ['C++', 'Thuật toán'], tagline: 'Hỏi gì về thuật toán cũng được.', position: 'VICE_ACADEMIC', web: 'FULL' },
-  { username: 'gia.long', name: 'Hồ Gia Long', dept: 'chuyen-mon', k: 1, className: 'SE22B', skills: ['Backend', 'Docker', 'Node.js'], tagline: 'Giữ UMTOJ chạy.', position: 'DEPARTMENT_HEAD', web: 'FULL', zalo: true },
+  { username: 'gia.long', name: 'Hồ Gia Long', dept: 'chuyen-mon', k: 1, className: 'SE22B', skills: ['Backend', 'Docker', 'Node.js'], tagline: 'Giữ UMTOJ chạy.', links: ['https://github.com/gialong-demo', 'https://www.linkedin.com/in/gialong-demo', 'https://gialong.example.com'], position: 'DEPARTMENT_HEAD', web: 'FULL', zalo: true },
   { username: 'minh.anh', name: 'Nguyễn Minh Anh', dept: 'truyen-thong', k: 2, className: 'KT23A', skills: ['Thiết kế đồ họa', 'Dựng video', 'Viết nội dung', 'Figma'], tagline: 'Poster nào cũng làm được, cho mình ba ngày.', position: 'DEPARTMENT_HEAD', zalo: true },
   { username: 'ngoc.vy', name: 'Đinh Ngọc Vy', dept: 'su-kien', k: 3, className: 'SE24A', skills: ['Tổ chức sự kiện', 'MC'], tagline: 'Có checklist cho mọi thứ.', position: 'DEPARTMENT_HEAD', web: 'FULL', zalo: true },
   { username: 'thao.nguyen', name: 'Bùi Thảo Nguyên', dept: 'nhan-su', k: 2, className: 'SE23B', skills: ['Tổ chức sự kiện', 'Dựng video'], tagline: 'Nhớ tên mọi người sau một lần gặp.', position: 'DEPARTMENT_HEAD', web: 'FULL', zalo: true },
@@ -363,6 +364,7 @@ async function seedPeople() {
       skills: person.skills,
       interestAreas: person.skills.slice(0, 1),
       tagline: person.tagline ?? null,
+      links: person.links ?? [],
       bio: person.username === 'gia.minh' ? 'Mình vào APC vì muốn làm một thứ cho trường dùng thật. Giờ đang lo giao diện web của UMTOJ.' : null,
       joinedAt,
       createdAt: isNew || pending ? ago(3 * HOUR) : joinedAt,
@@ -1388,8 +1390,8 @@ async function seedYears(roundId: string, projects: Record<string, string>, docu
 async function seedAchievements(projects: Record<string, string>) {
   const board = u('board')
   const proofUrl = 'https://example.com/minh-chung'
-  const approved = (who: string, title: string, organizer: string, year: number, days: number) => ({
-    userId: u(who), title, organizer, year, proofUrl, status: 'APPROVED' as const, reviewedById: who === 'board' ? u('thu.ha') : board, reviewedAt: ago(days * DAY), createdAt: ago((days + 2) * DAY),
+  const approved = (who: string, title: string, organizer: string, year: number, days: number, month: number | null = null) => ({
+    userId: u(who), title, organizer, year, month, proofUrl, status: 'APPROVED' as const, reviewedById: who === 'board' ? u('thu.ha') : board, reviewedAt: ago(days * DAY), createdAt: ago((days + 2) * DAY),
   })
   const proofs: { storedFileId: string; order: number }[] = []
   for (const [order, name] of ['contest.jpg', 'award.jpg', 'demoday.jpg', 'hackathon.jpg'].entries()) {
@@ -1398,11 +1400,11 @@ async function seedAchievements(projects: Record<string, string>) {
   }
   const [olympic] = await db.achievement.createManyAndReturn({
     data: [
-      approved('gia.long', 'Giải Ba khối chuyên Tin', 'Olympic Tin học Sinh viên miền Nam', YEAR - 1, 20),
-      approved('gia.long', 'Giải Nhì Hackathon Thành phố xanh', 'Trung tâm Sáng tạo trẻ', YEAR, 12),
+      approved('gia.long', 'Giải Ba khối chuyên Tin', 'Olympic Tin học Sinh viên miền Nam', YEAR - 1, 20, 11),
+      approved('gia.long', 'Giải Nhì Hackathon Thành phố xanh', 'Trung tâm Sáng tạo trẻ', YEAR, 12, 1),
       approved('gia.long', 'Giải Khuyến khích Lập trình ứng dụng', 'Ngày hội Công nghệ sinh viên', YEAR, 10),
       approved('nhat.quang', 'Giải Nhất Olympic Tin học cấp trường', 'Khoa Công nghệ', YEAR, 15),
-      approved('board', 'Giải Ba Phân tích dữ liệu trẻ', 'CLB Dữ liệu Miền Nam', YEAR, 18),
+      approved('board', 'Giải Ba Phân tích dữ liệu trẻ', 'CLB Dữ liệu Miền Nam', YEAR, 18, 1),
       { userId: u('gia.long'), title: 'Giải Ba Đêm lập trình 24 giờ', organizer: 'Cộng đồng Mã nguồn mở', year: YEAR, proofUrl, createdAt: ago(2 * DAY) },
       { userId: u('gia.minh'), title: 'Giải Nhì Thiết kế web sinh viên', organizer: 'Nhà văn hóa Sinh viên', year: YEAR, proofUrl, createdAt: ago(4 * DAY) },
       { userId: u('mai.chi'), title: 'Giải Ba Phim ngắn học đường', organizer: 'Hội Sinh viên trường', year: YEAR, createdAt: ago(DAY) },

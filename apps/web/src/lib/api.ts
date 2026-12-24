@@ -55,17 +55,38 @@ export function onUnauthorized(handler: (() => void) | null) {
   unauthorizedHandler = handler
 }
 
+/** Người đang dùng thẻ này. Người khác đăng nhập ở thẻ bên thì máy chủ trả 401 cho lệnh của thẻ này, không làm dưới tên họ. */
+let sender: string | undefined
+export const setSender = (id: string | undefined) => {
+  sender = id
+}
+
 // Số lần ghi dữ liệu thành công trong phiên mở trang: khung quản trị so số này để biết danh sách cần tải lại hay không, form
 // đã lưu hay chưa. Không tính lệnh tìm, tra cứu, kiểm thử (POST để không lộ mã trên URL) và tải tệp (form gắn tệp đó vẫn chưa lưu).
 let writes = 0
-const isWrite = (method: string | undefined, path: string) => method !== 'GET' && !/^\/portal\/files$|\/(search|lookup|validate)$/.test(path)
+const isWrite = (method: string | undefined, path: string) => method !== 'GET' && !/^\/portal\/files$|\/(search|lookup|validate|members\/by-code|certificates\/verify|event-registrations\/certificate)$/.test(path)
 export const writeCount = () => writes
 
 /**
- * Lệnh tạo mới ở cổng thành viên và quản trị mà chưa thấy máy chủ trả lời: bấm lại đúng nội dung đó thì gửi cùng khóa, máy chủ
- * không tạo thêm bản nữa (apps/api/src/lib/replay.ts).
+ * Lệnh ghi ở cổng thành viên và quản trị mà chưa thấy máy chủ trả lời: gửi lại đúng nội dung đó thì dùng cùng khóa, máy chủ
+ * không làm thêm lần nữa (apps/api/src/lib/replay.ts). Lệnh sửa thì mỗi đường dẫn chỉ nhớ lần gửi cuối.
  */
-const unanswered = new Map<string, string>()
+const unanswered = new Map<string, { body: string; key: string }>()
+
+declare global {
+  var earlyCalls: Record<string, Promise<Response | undefined>> | undefined
+}
+
+/** Lượt gọi `public/early.js` đã mở sẵn lúc vào web, mỗi lượt dùng một lần. Hỏng hoặc để quá 15 giây thì thôi, gọi lại như thường. */
+async function takeEarly(path: string, body: unknown) {
+  const key = `${path}${body ?? ''}`
+  const call = globalThis.earlyCalls?.[key]
+  if (!call) return undefined
+  delete globalThis.earlyCalls![key]
+  const response = performance.now() < 15_000 ? await call : undefined
+  // Chưa đăng nhập thì /auth/me trả 401 là câu trả lời đúng; lượt khác bị 401 có thể là của lúc chưa đăng nhập.
+  return response?.ok || path === '/auth/me' ? response : undefined
+}
 
 // Quá hạn thì báo lỗi để nút không kẹt mãi ở "Đang xử lý"; tải tệp 20 MB bằng mạng chậm cần lâu hơn.
 const TIMEOUT_MS = 30_000
@@ -91,10 +112,16 @@ export async function api<T = unknown>(path: string, { method, body, headers }: 
     init.body = JSON.stringify(body)
   }
 
-  const sent = typeof init.body === 'string' && /^\/(admin|portal)\//.test(path) && init.method === 'POST' && isWrite(init.method, path) ? `${path} ${init.body}` : ''
-  if (sent && !new Headers(headers).has('idempotency-key')) init.headers = { ...init.headers, 'Idempotency-Key': unanswered.get(sent) ?? crypto.randomUUID() }
+  if (sender && /^\/(admin|portal)\//.test(path)) init.headers = { ...init.headers, 'X-Sent-By': sender }
+
+  const text = typeof init.body === 'string' && /^\/(admin|portal)\//.test(path) && isWrite(init.method, path) ? init.body : ''
+  const sent = text && `${init.method} ${path}${init.method === 'POST' ? ` ${text}` : ''}`
+  if (sent && !new Headers(headers).has('idempotency-key')) {
+    const before = unanswered.get(sent)
+    init.headers = { ...init.headers, 'Idempotency-Key': before?.body === text ? before.key : crypto.randomUUID() }
+  }
   const key = new Headers(init.headers).get('idempotency-key')
-  if (sent && key) unanswered.set(sent, key)
+  if (sent && key) unanswered.set(sent, { body: text, key })
 
   const signal = AbortSignal.timeout(body instanceof FormData ? UPLOAD_TIMEOUT_MS : TIMEOUT_MS)
   init.signal = signal
@@ -110,16 +137,23 @@ export async function api<T = unknown>(path: string, { method, body, headers }: 
           : 'Máy chủ phản hồi lâu quá. Bạn kiểm tra mạng rồi thử lại nhé.',
     )
 
+  const lost = () => (signal.aborted ? timedOut() : new ApiError(0, 'network', 'Tụi mình chưa kết nối được máy chủ. Bạn kiểm tra mạng rồi thử lại nhé.'))
+
   let response: Response
   try {
-    response = await fetch(`/api${path}`, init)
+    response = (await takeEarly(path, init.body)) ?? (await fetch(`/api${path}`, init))
   } catch {
-    if (signal.aborted) throw timedOut()
-    throw new ApiError(0, 'network', 'Tụi mình chưa kết nối được máy chủ. Bạn kiểm tra mạng rồi thử lại nhé.')
+    throw lost()
   }
 
-  const data = response.status === 204 ? undefined : await response.json().catch(() => undefined)
-  if (data === undefined && signal.aborted) throw timedOut()
+  const data =
+    response.status === 204
+      ? undefined
+      : await response.json().catch((caught: unknown) => {
+          // Không phải JSON thì xét theo mã trả lời ở dưới; còn lại là trả lời đứt giữa chừng, coi như rớt mạng.
+          // So theo tên: Safari ném DOMException tên SyntaxError.
+          if ((caught as Error).name !== 'SyntaxError') throw lost()
+        })
   if (!response.ok && data === undefined && response.status >= 502) {
     throw new ApiError(response.status, 'network', 'Máy chủ chưa trả lời. Bạn chờ một chút rồi thử lại nhé.')
   }
@@ -135,6 +169,10 @@ export async function api<T = unknown>(path: string, { method, body, headers }: 
       data,
     )
   }
-  if (isWrite(init.method, path)) writes += 1
+  if (isWrite(init.method, path)) {
+    writes += 1
+    // Vừa đăng xuất, đăng nhập hay sửa gì thì câu trả lời mở sẵn đã cũ, có khi là của người trước trên cùng máy.
+    globalThis.earlyCalls = undefined
+  }
   return data as T
 }

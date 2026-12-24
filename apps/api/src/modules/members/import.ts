@@ -43,6 +43,7 @@ const ALIASES: Record<string, Column> = {
   'zalo': 'phoneNumber',
   'sđt': 'phoneNumber',
   'số điện thoại': 'phoneNumber',
+  'điện thoại': 'phoneNumber',
   'ban chuyên môn': 'department',
 }
 
@@ -60,8 +61,8 @@ export async function memberCsvTemplate() {
   return Buffer.from(`﻿${stringify([Object.values(COLUMNS), example], { record_delimiter: 'windows' })}`, 'utf8')
 }
 
-/** Các cột xếp theo thứ tự nào cũng được. */
-function readTable(text: string): RawRow[] {
+/** Các cột xếp theo thứ tự nào cũng được. `ignored`: cột có dữ liệu mà không nhận ra tên, trừ cột số thứ tự. */
+function readTable(text: string): { rows: RawRow[]; ignored: string[] } {
   const [head = [], ...body] = readCsv(text)
   const columns = head.map((name) => {
     const key = name.normalize('NFC').trim().toLowerCase()
@@ -69,7 +70,10 @@ function readTable(text: string): RawRow[] {
   })
   const missing = REQUIRED.filter((column) => !columns.includes(column)).map((column) => COLUMNS[column])
   if (missing.length > 0) throw csvError(`Dòng đầu cần có tên cột. Bảng này còn thiếu cột ${missing.join(', ')}. Bạn xem tệp mẫu giúp tụi mình nhé.`)
-  return rowsSchema.parse(body.map((record) => Object.fromEntries(columns.flatMap((column, index) => (column ? [[column, record[index] ?? '']] : [])))))
+  return {
+    rows: rowsSchema.parse(body.map((record) => Object.fromEntries(columns.flatMap((column, index) => (column ? [[column, record[index] ?? '']] : []))))),
+    ignored: head.map((name) => name.trim()).filter((name, index) => name && !columns[index] && !/^(stt|tt|#)$/i.test(name) && body.some((record) => record[index]?.trim())),
+  }
 }
 
 /** So tên ban không phân biệt hoa thường, dấu và chữ "Ban" đứng đầu. */
@@ -124,9 +128,9 @@ async function checkRows(tx: Tx, rows: RawRow[]) {
 /** Bước xem trước, chưa ghi gì: đọc bảng (`text`) hoặc kiểm lại các dòng vừa sửa (`rows`). */
 export async function inspectMemberImport(input: unknown) {
   const body = z.object({ rows: rowsSchema.optional(), text: z.string().max(MAX_TEXT, 'Bảng này dài quá, bạn chia ra nhập vài lần giúp nhé.').default('') }).parse(input ?? {})
-  const rows = body.rows ?? readTable(body.text)
+  const { rows, ignored } = body.rows ? { rows: body.rows, ignored: [] } : readTable(body.text)
   const { errors, departments } = await checkRows(db, rows)
-  return { rows: rows.map((row, index) => ({ ...row, department: departments[index]?.name ?? row.department })), errors }
+  return { rows: rows.map((row, index) => ({ ...row, department: departments[index]?.name ?? row.department })), errors, ignored }
 }
 
 /**

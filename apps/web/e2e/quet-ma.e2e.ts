@@ -85,12 +85,16 @@ test('thành viên quét mã, bấm một lần là có mặt, quét lại thì 
   await member.goto(`/check-in/${code}`)
   await expect(member.getByRole('heading', { name: /đã có mặt từ \d{2}:\d{2}$/ })).toBeVisible()
   await expect(member).toHaveURL(/\/check-in$/)
+  await expect(member.getByText(`ở buổi ${title}`)).toBeVisible()
+  await member.getByRole('button', { name: 'Nhập mã khác' }).click()
+  await expect(member.getByLabel('Mã 6 số')).toHaveValue('')
+  await member.goto(`/check-in#${code}`)
 })
 
 test('gõ tay 6 số ở /vao: sai thì báo ngay dưới ô, sửa xong gửi được', async () => {
   const { id } = await createEvent(-1)
   const code = await openCode(id)
-  await member.evaluate(() => sessionStorage.clear())
+  // Tab còn nhớ mã của buổi trước (test trên): gõ /vao vẫn ra ô nhập mã.
   await member.goto('/vao')
   await expect(member).toHaveURL(/\/check-in$/)
   const digits = member.getByLabel('Mã 6 số')
@@ -111,11 +115,12 @@ test('gõ tay 6 số ở /vao: sai thì báo ngay dưới ô, sửa xong gửi �
 })
 
 test('khách chưa giữ chỗ điền thêm rồi nhận mã; gõ lại email thì không thấy mã nữa', async () => {
-  const { id } = await createEvent(-1)
+  const { id, title } = await createEvent(-1)
   const code = await openCode(id)
   const email = `khach-${tag}@example.com`
   await guest.goto(`/check-in#${code}`)
   await expect(guest.getByRole('heading', { name: 'Chào bạn mới!' })).toBeVisible()
+  await expect(guest.getByText(title, { exact: true })).toBeVisible()
   await guest.getByRole('button', { name: 'Mình đã có mặt' }).click()
   await expect(guest.getByText('Bạn nhập email nhé.')).toBeVisible()
   await guest.getByLabel('Email').fill(email)
@@ -137,6 +142,10 @@ test('khách chưa giữ chỗ điền thêm rồi nhận mã; gõ lại email t
   await expect(guest.getByText(/^Khôi có mặt lúc \d{2}:\d{2}$/)).toBeVisible()
   await expect(guest.getByText(/^[2-9A-Z]{4} [2-9A-Z]{4} [2-9A-Z]{4}$/)).toBeVisible()
   await noOverflow(guest)
+  // Mở vé ngay, không phải gõ lại mã; vé nói đã có mặt chứ không mời hủy chỗ.
+  await guest.getByRole('link', { name: 'Xem lại vé' }).click()
+  await expect(guest.getByRole('heading', { name: 'Bạn đã được ghi có mặt' })).toBeVisible()
+  await expect(guest.getByText('Hạn tự hủy chỗ', { exact: false })).toHaveCount(0)
 
   await guest.goto(`/check-in#${code}`)
   await guest.getByLabel('Email').fill(email)
@@ -161,6 +170,16 @@ test('thành viên chưa đăng nhập: đăng nhập xong quay lại đúng bu�
   // Dùng chung máy: đổi người, mã vẫn còn.
   await guest.getByRole('button', { name: 'Không phải bạn?' }).click()
   await expect(guest.getByRole('main').getByRole('link', { name: 'Đăng nhập' })).toBeVisible()
+})
+
+test('đang đăng nhập mà còn thiếu bước 2 lớp: chỉ đường sang bước đó, không báo nhầm là mạng yếu', async () => {
+  await guest.route('**/api/auth/me', async (route) => {
+    const response = await member.request.get('/api/auth/me')
+    await route.fulfill({ json: { ...(await response.json()), twoFactor: 'setup' } })
+  })
+  await guest.goto('/check-in#482917')
+  await expect(guest.getByRole('heading', { name: 'Bạn xác minh 2 bước trước nhé' })).toBeVisible()
+  await expect(guest.getByRole('link', { name: 'Xác minh 2 bước' })).toHaveAttribute('href', '/account/setup-two-factor')
 })
 
 test('báo bận từ trang buổi rồi rút lại', async () => {

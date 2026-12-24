@@ -1,4 +1,4 @@
-import { type FormEvent, useEffect, useRef, useState } from 'react'
+import { type FormEvent, useEffect, useMemo, useRef, useState } from 'react'
 import { Link, Navigate, useLocation, useNavigate, useParams } from 'react-router-dom'
 
 import { AsyncState } from '../../../components/AsyncState'
@@ -21,6 +21,7 @@ import { safeHttpUrl } from '../../../lib/content'
 import { eventIcon } from '../../../lib/eventVisual'
 import { formatTime, formatWeekday, isDateOnly } from '../../../lib/format'
 import { loginUrl } from '../../../lib/returnTo'
+import { resultOf, showResult } from '../../../lib/showResult'
 import { ContestRegister } from '../../contests/ContestRegister'
 import { TicketView } from '../../lookup/TicketView'
 import type { Credentials } from '../../lookup/types'
@@ -47,13 +48,24 @@ export function EventRegisterPage() {
   const { pathname, state } = useLocation()
   const navigate = useNavigate()
   // Vé nằm trong lịch sử của tab: tải lại trang vẫn thấy, bấm Lùi không quay về biểu mẫu đã gửi.
-  const seat = (state as { seat?: Seat } | null)?.seat
-  const setSeat = (next: Seat) => void navigate(pathname, { replace: true, state: { seat: next } })
+  const kept = useMemo(() => resultOf<{ seat?: Seat }>(state), [state])
+  const seat = kept?.seat
+  // Người đang bấm là người giữ vé nên tính lại 30 phút; chỉ mở lại trang thì giữ giờ cũ.
+  const openSeat = (next: Seat, at?: number) => showResult(navigate, pathname, { seat: next, at }, { text: 'Tụi mình đã giữ chỗ cho bạn rồi nhé.', label: 'Xem vé' })
+  // Vé đổi mà bạn đã sang trang khác thì thôi, kẻo kéo ngược về đây.
+  const setSeat = (next: Seat, at?: number) => window.location.pathname === pathname && openSeat(next, at)
   // Giữ biểu mẫu trên màn khi vừa hết chỗ, để thông tin đã gõ không mất.
   const [failed, setFailed] = useState(false)
   const screen = useRef<HTMLDivElement>(null)
 
-  const refresh = () => void (seat && api<RegistrationLookupResult>('/public/lookup', { body: seat.credentials }).then((ticket) => setSeat({ ...seat, ticket }), () => undefined))
+  const refresh = (at?: number) =>
+    void (
+      seat &&
+      api<RegistrationLookupResult>('/public/lookup', { body: seat.credentials }).then(
+        (ticket) => setSeat({ ...seat, ticket }, at),
+        () => undefined,
+      )
+    )
 
   const shown = seat && `${seat.credentials.code} ${seat.ticket.status}`
   useEffect(() => {
@@ -63,7 +75,7 @@ export function EventRegisterPage() {
   }, [shown])
   // Mở lại trang thì vé có thể đã đổi: buổi dời giờ, vé vừa hủy ở nơi khác.
   // oxlint-disable-next-line react-hooks/exhaustive-deps
-  useEffect(refresh, [])
+  useEffect(() => refresh(kept?.at), [])
 
   if (event.error?.status === 404) return <NotFound />
   const data = event.data
@@ -78,19 +90,19 @@ export function EventRegisterPage() {
             {...seat}
             fanpage={fanpage}
             onChange={(ticket) => setSeat({ ...seat, ticket })}
-            onReload={refresh}
+            onReload={() => refresh()}
           />
         </div>
       )
     }
     if (!data || status === 'loading') {
       return (
-        <AsyncState loading={event.loading || status === 'loading'} skeleton="record" error={event.error} empty={false} onRetry={event.reload}>
+        <AsyncState loading={event.loading || status === 'loading'} error={event.error} empty={false} onRetry={event.reload}>
           {null}
         </AsyncState>
       )
     }
-    if (data.eventType === CONTEST_TYPE) return <ContestRegister event={data} fanpage={fanpage} onDone={(ticket, credentials) => setSeat({ ticket, credentials })} onChanged={event.reload} />
+    if (data.eventType === CONTEST_TYPE) return <ContestRegister event={data} fanpage={fanpage} onDone={(ticket, credentials) => openSeat({ ticket, credentials })} onChanged={event.reload} />
     const state = guestState(data)
     return (
       <>
@@ -113,7 +125,7 @@ export function EventRegisterPage() {
         {state === 'open' || (state === 'full' && failed) ? (
           <GuestForm
             event={data}
-            onDone={(ticket, credentials) => setSeat({ ticket, credentials })}
+            onDone={(ticket, credentials) => openSeat({ ticket, credentials })}
             onConflict={() => {
               setFailed(true)
               event.reload()
@@ -154,7 +166,8 @@ function GuestForm({ event, onDone, onConflict }: GuestFormProps) {
   const [consent, setConsent] = useState(false)
   const [keepContact, setKeepContact] = useState(false)
   const [pending, setPending] = useState(false)
-  useUnsaved(!pending && (Object.values(values).some(Boolean) || Object.keys(answers).length > 0))
+  // Đang gửi vẫn hỏi, vì chưa thấy vé thì chưa biết đã giữ được chỗ hay chưa.
+  useUnsaved(Object.values(values).some(Boolean) || Object.keys(answers).length > 0)
 
   const said = guestConsent(kind, event.questions.length > 0)
 

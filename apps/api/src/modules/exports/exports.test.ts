@@ -109,6 +109,17 @@ describe('D6 protected exports', () => {
     expect(csv).toContain('Dòng một\nDòng hai')
   })
 
+  it('số Zalo mở bằng Excel vẫn là chữ, không mất số 0 đầu; số tiền vẫn là số', () => {
+    const csv = createCsv([{ zalo: '0900000180', mssv: '20260001', chi: 500000, diem: '0' }]).toString('utf8')
+    expect(csv.trim().split('\r\n')[1]).toBe('\t0900000180,20260001,500000,0')
+  })
+
+  it('ngày giờ ghi theo giờ Việt Nam, không lùi về hôm trước', () => {
+    const csv = createCsv([{ 'Ngày vào CLB': new Date('2026-10-10T00:00:00+07:00') }]).toString('utf8')
+    expect(csv).toContain('10/10/2026')
+    expect(csv).not.toContain('2026-10-09')
+  })
+
   it('cho người được chỉ định tải CSV, có BOM, giữ tiếng Việt, chống công thức và ghi audit', async () => {
     const response = await create({
       kind: 'member',

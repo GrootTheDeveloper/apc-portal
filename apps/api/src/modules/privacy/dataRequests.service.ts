@@ -85,7 +85,7 @@ const adminListQuery = myListQuery.extend({ type: z.enum(DataRequestType).option
 const OPEN: DataRequestStatus[] = ['NEW', 'PROCESSING']
 
 /** Trường tùy chọn của hồ sơ bị xóa khi ẩn danh; họ tên, MSSV, lịch sử hoạt động giữ lại (RP-12, PRD §10.5). */
-const OPTIONAL_PROFILE_FIELDS = ['avatarUrl', 'coverUrl', 'contactEmail', 'phoneNumber', 'skills', 'interestAreas', 'tagline', 'bio', 'linkUrl', 'className'] as const
+const OPTIONAL_PROFILE_FIELDS = ['avatarUrl', 'coverUrl', 'contactEmail', 'phoneNumber', 'skills', 'interestAreas', 'tagline', 'bio', 'linkUrl', 'links', 'className'] as const
 
 const baseSelect = {
   id: true,
@@ -501,6 +501,7 @@ export async function anonymizeDataRequest(request: FastifyRequest, id: string, 
         tagline: null,
         bio: null,
         linkUrl: null,
+        links: [],
         className: null,
       },
     })
@@ -518,7 +519,7 @@ export async function anonymizeDataRequest(request: FastifyRequest, id: string, 
     // Chỉ ghi tên trường, không ghi giá trị cũ (docs/02 §11).
     await auditSuccess(request, tx, AUDIT_ACTIONS.DATA_REQUEST_ANONYMIZE, id, {
       userId,
-      fields: OPTIONAL_PROFILE_FIELDS.filter((field) => profile[field] !== null),
+      fields: OPTIONAL_PROFILE_FIELDS.filter((field) => (field === 'links' ? profile.links.length > 0 : profile[field] !== null)),
       achievements,
       revokedConsents,
     })

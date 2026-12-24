@@ -7,6 +7,7 @@ import { buttonClass, pillClass } from '../../components/buttonClass'
 import { ConsentBox } from '../../components/ConsentBox'
 import { FieldError } from '../../components/FieldError'
 import { inputClass } from '../../components/formClass'
+import type { FormGuide } from '../../components/FormScreen'
 import { useApi } from '../../hooks/useApi'
 import { useFanpage } from '../../hooks/useFanpage'
 import { useFormErrors } from '../../hooks/useFormErrors'
@@ -40,7 +41,7 @@ const loginLine = (
   </p>
 )
 
-/** Khách: gõ email là xong nếu đã giữ chỗ; chưa thì điền thêm một chút. Người chỉ gõ email không thấy mã vé. */
+/** Khách chỉ nhập email thì không thấy mã vé. */
 export function GuestCheckIn() {
   const fanpage = useFanpage()
   const [code, setCode] = useState(keptCode)
@@ -55,7 +56,7 @@ export function GuestCheckIn() {
     if (code && foundId) keepEvent(code, foundId)
   }, [code, foundId])
 
-  if (done) return <GuestPresent result={done} />
+  if (done) return <GuestPresent result={done} email={email} />
 
   /** Trả lỗi về cho form tự hiện; riêng buổi vừa chốt thì đổi hẳn màn. */
   async function send(address: string, guest?: GuestBody) {
@@ -70,9 +71,27 @@ export function GuestCheckIn() {
     }
   }
 
+  function forgetCode() {
+    keepCode(null)
+    setBlocked(null)
+    setCode(null)
+  }
+
+  const error = blocked ?? (code ? lookup.error : undefined)
+  const enteringCode = !code || isCodeError(error)
+  const guide: FormGuide | undefined = enteringCode || (!error && lookup.data && !asking) ? {
+    tone: 'blue',
+    mascot: 'nang_comat',
+    title: 'Điểm danh cùng APC',
+    tips: [
+      ...(enteringCode ? ['Bạn nhập mã trên màn chiếu rồi bấm Tiếp tục để sang bước nhập email.'] : []),
+      'Nếu đã giữ chỗ, bạn dùng email trên vé để tụi mình ghi nhận bạn có mặt.',
+      'Nếu chưa giữ chỗ, bạn có thể điền thêm thông tin khi buổi có nhận khách và còn chỗ.',
+    ],
+  } : undefined
+
   function step() {
-    const error = blocked ?? (code ? lookup.error : undefined)
-    if (!code || isCodeError(error))
+    if (enteringCode)
       return (
         <CodeEntry
           initial={code ?? ''}
@@ -80,10 +99,7 @@ export function GuestCheckIn() {
           pending={lookup.loading}
           submitLabel="Tiếp tục"
           note={loginLine}
-          onEdit={() => {
-            keepCode(null)
-            setCode(null)
-          }}
+          onEdit={forgetCode}
           onSubmit={(value) => {
             // Bấm lại đúng mã đang báo lỗi (vừa hết giờ chờ chẳng hạn) thì hỏi lại máy chủ.
             if (value === code) return lookup.reload()
@@ -92,20 +108,20 @@ export function GuestCheckIn() {
           }}
         />
       )
-    if (error) return error.status === 409 ? <Blocked error={error} member={false} /> : <Offline onRetry={lookup.reload} />
+    if (error) return error.status === 409 ? <Blocked error={error} member={false} onOther={forgetCode} /> : <Offline onRetry={lookup.reload} />
     if (!lookup.data)
       return (
         <AsyncState loading empty={false}>
           {null}
         </AsyncState>
       )
-    return asking ? <InfoForm onSend={(guest) => send(email, guest)} onBack={() => setAsking(false)} email={email} /> : <EmailForm initial={email} onSend={send} />
+    return asking ? <InfoForm onSend={(guest) => send(email, guest)} onBack={() => setAsking(false)} email={email} /> : <EmailForm title={lookup.data.event.title} initial={email} onSend={send} />
   }
 
   return (
     <div className="min-h-svh md:bg-soft">
       <Navbar round={null} fanpage={fanpage} />
-      <CardScreen>{step()}</CardScreen>
+      <CardScreen guide={guide}>{step()}</CardScreen>
     </div>
   )
 }
@@ -136,7 +152,7 @@ function Field({ label, name, errors, onValue, ...input }: FieldProps) {
   )
 }
 
-function EmailForm({ initial, onSend }: { initial: string; onSend: (email: string) => Promise<void> }) {
+function EmailForm({ title, initial, onSend }: { title: string; initial: string; onSend: (email: string) => Promise<void> }) {
   const errors = useFormErrors()
   const [email, setEmail] = useState(initial)
   const [pending, setPending] = useState(false)
@@ -157,10 +173,11 @@ function EmailForm({ initial, onSend }: { initial: string; onSend: (email: strin
 
   return (
     <form {...errors.form} onSubmit={handleSubmit} noValidate aria-busy={pending}>
-      <img src="/assets/mascot/nang_comat.webp" alt="" className="mx-auto -mt-3 mb-3 h-[170px] w-auto" />
+      <img src="/assets/mascot/nang_comat.webp" alt="" className="mx-auto -mt-3 mb-3 h-[170px] w-auto lg:hidden" />
       <div className="text-center">
+        <p className="font-extrabold text-apc-blue [overflow-wrap:anywhere]">{title}</p>
         <StepTitle>Chào bạn mới!</StepTitle>
-        <p className="mb-[18px] mt-[5px]">Nếu bạn đã giữ chỗ trước, bạn nhập email ghi trên vé để điểm danh nhé.</p>
+        <p className="mb-[18px] mt-[5px]">Bạn nhập email để điểm danh nhé. Nếu đã giữ chỗ, bạn dùng đúng email lúc giữ chỗ.</p>
       </div>
       <div className="grid gap-4">
         <Field label="Email" name="email" type="email" autoComplete="email" maxLength={120} value={email} onValue={setEmail} errors={errors.fields.email} />
@@ -260,7 +277,7 @@ function InfoForm({ email, onSend, onBack }: { email: string; onSend: (guest: Gu
   )
 }
 
-function GuestPresent({ result: { event, name, checkedInAt, registrationCode, guestCertificate } }: { result: Done }) {
+function GuestPresent({ result: { event, name, checkedInAt, registrationCode, guestCertificate }, email }: { result: Done; email: string }) {
   // Đọc một lần lúc màn hiện ra.
   const [early] = useState(() => new Date(event.startAt) > new Date())
   return (
@@ -272,13 +289,12 @@ function GuestPresent({ result: { event, name, checkedInAt, registrationCode, gu
       <img src="/assets/mascot/nhom_chung.webp" alt="" className="mx-auto my-2.5 h-[150px] w-auto" />
       <div className="mb-3.5 rounded-2xl bg-paper px-3.5 py-[11px] text-ink">
         <p className="text-[14.5px] font-bold text-muted">
-          {registrationCode && 'Đây là mã của bạn. '}
           {guestCertificate && 'Buổi này có giấy tham gia dành cho khách. '}
-          {!registrationCode && `Mã của bạn nằm trong email giữ chỗ, bạn dùng mã đó để ${guestCertificate ? 'lấy giấy' : 'xem lại vé'} nhé.`}
+          {registrationCode ? 'Bạn lưu mã này lại' : 'Bạn dùng mã đã nhận lúc giữ chỗ'} để {guestCertificate ? 'lấy giấy sau buổi' : 'xem lại vé'} nhé.
         </p>
         {registrationCode && <p className="select-all whitespace-nowrap font-display text-[27px] font-extrabold leading-[1.05]">{formatCode(registrationCode)}</p>}
-        <Link to="/lookup" className={`inline-flex min-h-11 items-center ${authLinkClass}`}>
-          {guestCertificate ? 'Lấy giấy sau buổi' : 'Xem lại vé'}
+        <Link to="/lookup" state={registrationCode ? { email, code: registrationCode } : undefined} className={`inline-flex min-h-11 items-center ${authLinkClass}`}>
+          Xem lại vé
         </Link>
       </div>
       <p className="mb-3.5 text-[17px]">{event.isOnline ? 'Chúc bạn có một buổi thật vui cùng tụi mình.' : `Bạn chọn chỗ ngồi thoải mái nhé${early ? ', buổi sắp bắt đầu rồi' : ''}.`}</p>

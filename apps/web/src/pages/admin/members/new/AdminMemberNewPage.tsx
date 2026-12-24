@@ -41,7 +41,6 @@ function OneForm({ hidden, departments, modes, onDone }: FormProps) {
     event.preventDefault()
     if (pending) return
     const { departmentId: _chosen, ...values } = Object.fromEntries(new FormData(event.currentTarget)) as Values & { departmentId?: string }
-    if (!departmentId) return errors.reject({ departmentId: ['Bạn chọn ban cho bạn ấy nhé.'] })
     setPending(true)
     try {
       const { user, temporaryPassword } = await api<{ user: { id: string }; temporaryPassword: string }>('/admin/accounts', { body: { ...values, departmentId } })

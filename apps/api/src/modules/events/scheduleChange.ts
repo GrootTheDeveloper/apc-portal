@@ -33,6 +33,16 @@ export async function scheduleChange(eventId: string, since?: Date): Promise<(Sc
   }
 }
 
+/** Buổi từng hoãn rồi mở lại đúng giờ cũ, từ đó chưa đổi giờ lần nào. */
+export async function reopenedAsBefore(eventId: string) {
+  const postponed = await db.auditLog.findFirst({
+    where: { targetType: 'EVENT', targetId: eventId, action: AUDIT_ACTIONS.EVENT_POSTPONE, result: 'SUCCESS' },
+    orderBy: { createdAt: 'desc' },
+    select: { createdAt: true },
+  })
+  return postponed !== null && (await scheduleChange(eventId, postponed.createdAt))?.startAt === false
+}
+
 type Schedule = {
   title: string; startAt: Date; endAt: Date; location: string | null; onlineUrl: string | null
   qualifierStartAt: Date | null; qualifierEndAt: Date | null

@@ -100,7 +100,7 @@ export type EventView = 'upcoming' | 'draft' | 'done' | 'cancelled' | 'archived'
 export type AdminEventRow = Pick<
   AdminEvent,
   | 'id' | 'title' | 'eventType' | 'status' | 'audience' | 'location' | 'startAt' | 'endAt' | 'registrationOpensAt' | 'registrationClosesAt' | 'capacity'
-  | 'cancelReason' | 'cancelledAt' | 'postponedAt' | 'publishRequestedAt' | 'qualifierStartAt' | 'registeredCount'
+  | 'cancelReason' | 'cancelledAt' | 'postponedAt' | 'publishRequestedAt' | 'qualifierStartAt' | 'registeredCount' | 'attendanceFinalizedAt'
 > & {
   department: { id: string; name: string } | null
   isOnline: boolean
