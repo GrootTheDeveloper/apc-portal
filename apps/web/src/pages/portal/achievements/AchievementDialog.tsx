@@ -23,8 +23,9 @@ export function AchievementDialog({ item, onClose, onSaved }: Props) {
   const toast = useToast()
   const [sending, setSending] = useState(false)
   const [uploading, setUploading] = useState(false)
-  const [saved] = useState<Photo[]>(() => (item?.proofs ?? []).map((proof) => ({ fileId: proof.fileId, src: `/api/portal/me/achievements/${item?.id}/proofs/${proof.id}?w=200` })))
-  const [photos, setPhotos] = useState(saved)
+  const approved = item?.status === 'APPROVED'
+  const [before] = useState<Photo[]>(() => (item?.proofs ?? []).map((proof) => ({ fileId: proof.fileId, src: `/api/portal/me/achievements/${item?.id}/proofs/${proof.id}?w=200` })))
+  const [photos, setPhotos] = useState(before)
   const full = photos.length >= MAX_PHOTOS
   const years = awardYears()
 
@@ -42,11 +43,11 @@ export function AchievementDialog({ item, onClose, onSaved }: Props) {
     setSending(true)
     errors.reset()
     try {
-      await api(item ? `/portal/me/achievements/${item.id}` : '/portal/me/achievements', {
+      const saved = await api<{ status: ShowcaseItem['status'] }>(item ? `/portal/me/achievements/${item.id}` : '/portal/me/achievements', {
         method: item ? 'PATCH' : 'POST',
-        body: { title, organizer, year: Number(form.get('year')), month: Number(form.get('month')) || null, proofUrl: proofUrl || undefined, ...(photos !== saved && { proofFileIds: photos.map((photo) => photo.fileId) }) },
+        body: { title, organizer, year: Number(form.get('year')), month: Number(form.get('month')) || null, proofUrl: proofUrl || undefined, ...(photos !== before && { proofFileIds: photos.map((photo) => photo.fileId) }) },
       })
-      toast('Đã gửi để Ban Chủ nhiệm xác nhận')
+      toast(saved.status === 'APPROVED' ? 'Đã lưu thành tích' : 'Đã gửi để Ban Chủ nhiệm xác nhận')
       onSaved()
       onClose()
     } catch (caught) {
@@ -137,12 +138,14 @@ export function AchievementDialog({ item, onClose, onSaved }: Props) {
             {/* Lỗi nằm theo từng ảnh (proofFileIds.0) hoặc cả danh sách. */}
             <FieldError messages={Object.entries(errors.fields).find(([field]) => field.startsWith('proofFileIds'))?.[1]} />
           </div>
-          <p className="admin-note !mb-0 !font-semibold">Giải sẽ hiện trên trang công khai sau khi Ban Chủ nhiệm xác nhận.</p>
+          <p className="admin-note !mb-0 !font-semibold">{approved
+              ? 'Giải này đã được xác nhận. Nếu bạn chỉ thêm hay đổi tháng thì giải vẫn hiện như cũ. Nếu bạn đổi phần khác thì giải tạm ẩn cho tới khi Ban Chủ nhiệm xác nhận lại.'
+              : 'Giải sẽ hiện trên trang công khai sau khi Ban Chủ nhiệm xác nhận.'}</p>
         </div>
         <div className="admin-actions">
           <ModalCloseButton>Hủy</ModalCloseButton>
           <Button type="submit" disabled={sending || uploading}>
-            {sending ? 'Đang gửi…' : 'Gửi để xác nhận'}
+            {sending ? 'Đang gửi…' : approved ? 'Lưu' : 'Gửi để xác nhận'}
           </Button>
         </div>
       </form>

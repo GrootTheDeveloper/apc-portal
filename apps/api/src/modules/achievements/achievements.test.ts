@@ -72,6 +72,14 @@ describe('thêm, sửa, xóa', () => {
     expect((await showcase()).items).toMatchObject([{ kind: 'AWARD', source: 'SELF', status: 'PENDING', title: award.title, detail: award.organizer, year: 2024, month: 8, proofUrl: award.proofUrl }])
   })
 
+  it('giải đã xác nhận: chỉ thêm tháng thì vẫn xác nhận, đổi phần khác thì phải xem lại', async () => {
+    const { id } = await add()
+    await db.achievement.update({ where: { id }, data: { status: 'APPROVED', month: null } })
+    expect((await call('me', 'PATCH', `/portal/me/achievements/${id}`, { ...award, month: 5 })).json()).toMatchObject({ status: 'APPROVED', month: 5 })
+    expect((await call('me', 'PATCH', `/portal/me/achievements/${id}`, { ...award, month: 5, title: 'Giải Nhất' })).json()).toMatchObject({ status: 'PENDING', title: 'Giải Nhất' })
+    await call('me', 'DELETE', `/portal/me/achievements/${id}`)
+  })
+
   it('người khác sửa, xóa thì 404; xóa chỉ là cất đi', async () => {
     const { id } = await add()
     expect((await call('other', 'PATCH', `/portal/me/achievements/${id}`, award)).statusCode).toBe(404)
