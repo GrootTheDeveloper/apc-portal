@@ -3,7 +3,7 @@ import { Link } from 'react-router-dom'
 
 import { AsyncState } from '../../../components/AsyncState'
 import { Button } from '../../../components/Button'
-import { buttonClass } from '../../../components/buttonClass'
+import { buttonClass, pillClass } from '../../../components/buttonClass'
 import { ConfirmDialog } from '../../../components/ConfirmDialog'
 import { Icon } from '../../../components/Icon'
 import { Seo } from '../../../components/Seo'
@@ -20,6 +20,11 @@ import type { MyCard } from './types'
 const KEY_PRIMARY = 'max-sm:!min-h-[52px] sm:!min-h-[50px] sm:!rounded-xl sm:!px-5 sm:!text-[17px] sm:!shadow-[0_4px_0_#9A2A16]'
 const KEY_OUTLINE = '!min-h-[50px] !rounded-xl'
 
+const SIDES = [
+  { value: 'front', label: 'Mặt trước', file: 'the-thanh-vien-apc.png' },
+  { value: 'back', label: 'Mặt sau', file: 'the-thanh-vien-apc-mat-sau.png' },
+] as const
+
 const shortUrl = (url: string) => url.replace(/^https?:\/\//, '')
 
 /** Thẻ thành viên của mình (PAGE-MEM-19): xem thẻ, tải về, đổi mã chia sẻ. */
@@ -28,7 +33,9 @@ export function PortalCardPage() {
   const [rotated, setRotated] = useState<MyCard | null>(null)
   const [confirming, setConfirming] = useState(false)
   const card = rotated ?? loaded.data
-  const { picture, failed, redraw } = usePicture(card)
+  const { pictures, failed, redraw } = usePictures(card)
+  const [side, setSide] = useState<(typeof SIDES)[number]>(SIDES[0])
+  const picture = pictures?.[side.value]
   const onWeb = !!card?.shareUrl
   const hasPhoto = !!card?.avatarUrl
 
@@ -39,18 +46,27 @@ export function PortalCardPage() {
       <AsyncState loading={loaded.loading} error={loaded.error} empty={false} onRetry={loaded.reload}>
         {card && (
           <div className="grid items-start gap-6 md:grid-cols-[minmax(0,440px)_minmax(280px,1fr)] lg:gap-10">
-            <article aria-label={`Thẻ thành viên ${card.fullName}`} className="aspect-[4/5] w-full overflow-hidden rounded-3xl bg-soft">
-              {picture && <img alt={`Thẻ của ${card.fullName}${onWeb ? ', có mã QR tới trang Gương mặt' : ''}`} src={picture.url} width={CARD_WIDTH} height={CARD_HEIGHT} className="block h-full w-full" />}
-              {failed && (
-                <div role="alert" className="grid h-full place-content-center justify-items-center gap-3 p-6 text-center font-bold">
-                  Tụi mình chưa tạo được ảnh thẻ, bạn thử lại giúp nhé.
-                  <Button type="button" variant="outline" className={KEY_OUTLINE} onClick={redraw}>
-                    Thử lại
-                  </Button>
-                </div>
-              )}
+            <article aria-label={`Thẻ thành viên ${card.fullName}`}>
+              <div role="group" aria-label="Chọn mặt thẻ" className="mb-3 flex gap-2">
+                {SIDES.map((item) => (
+                  <button key={item.value} type="button" aria-pressed={side === item} className={pillClass(side === item)} onClick={() => setSide(item)}>
+                    {item.label}
+                  </button>
+                ))}
+              </div>
+              <div className="aspect-[4/5] w-full overflow-hidden rounded-3xl bg-soft">
+                {picture && <img alt={`${side.label} thẻ của ${card.fullName}${onWeb ? ', có mã QR tới trang Gương mặt' : ''}`} src={picture.url} width={CARD_WIDTH} height={CARD_HEIGHT} className="block h-full w-full" />}
+                {failed && (
+                  <div role="alert" className="grid h-full place-content-center justify-items-center gap-3 p-6 text-center font-bold">
+                    Tụi mình chưa tạo được ảnh thẻ, bạn thử lại giúp nhé.
+                    <Button type="button" variant="outline" className={KEY_OUTLINE} onClick={redraw}>
+                      Thử lại
+                    </Button>
+                  </div>
+                )}
+              </div>
             </article>
-            <div className="min-w-0">
+            <div className="min-w-0 md:pt-[56px]">
               <div className="flex flex-wrap gap-2.5 max-sm:grid">
                 {/* Chưa có ảnh thì nút đỏ của màn là Thêm ảnh. */}
                 {!hasPhoto && (
@@ -59,9 +75,9 @@ export function PortalCardPage() {
                     Thêm ảnh
                   </Link>
                 )}
-                <Button type="button" variant={hasPhoto ? 'primary' : 'outline'} className={hasPhoto ? KEY_PRIMARY : KEY_OUTLINE} disabled={!picture} onClick={() => picture && canSave() && saveFile(picture.blob, 'the-thanh-vien-apc.png')}>
+                <Button type="button" variant={hasPhoto ? 'primary' : 'outline'} className={hasPhoto ? KEY_PRIMARY : KEY_OUTLINE} disabled={!picture} onClick={() => picture && canSave() && saveFile(picture.blob, side.file)}>
                   <Icon name="download" className="text-[21px]" />
-                  Tải thẻ về
+                  {side.value === 'front' ? 'Tải mặt trước' : 'Tải mặt sau'}
                 </Button>
                 {hasPhoto && (
                   <Link className={buttonClass('outline', KEY_OUTLINE)} to={PROFILE_EDIT}>
@@ -101,31 +117,34 @@ export function PortalCardPage() {
   )
 }
 
-/** Vẽ thẻ thành một ảnh; trang và tệp tải về dùng chung ảnh này. */
-function usePicture(card: MyCard | null | undefined) {
-  const [picture, setPicture] = useState<{ blob: Blob; url: string } | null>(null)
+type Picture = { blob: Blob; url: string }
+
+/** Vẽ hai mặt thẻ thành ảnh; trang và tệp tải về dùng chung. */
+function usePictures(card: MyCard | null | undefined) {
+  const [pictures, setPictures] = useState<{ front: Picture; back: Picture } | null>(null)
   const [failed, setFailed] = useState(false)
   const [turn, setTurn] = useState(0)
   useEffect(() => {
     if (!card) return
-    let url = ''
+    const urls: string[] = []
     let gone = false
+    const keep = (blob: Blob): Picture => {
+      const url = URL.createObjectURL(blob)
+      urls.push(url)
+      return { blob, url }
+    }
     drawCard(card).then(
-      (blob) => {
-        if (gone) return
-        url = URL.createObjectURL(blob)
-        setPicture({ blob, url })
-      },
+      ({ front, back }) => !gone && setPictures({ front: keep(front), back: keep(back) }),
       () => !gone && setFailed(true),
     )
     return () => {
       gone = true
-      setPicture(null)
+      setPictures(null)
       setFailed(false)
-      if (url) URL.revokeObjectURL(url)
+      urls.forEach((url) => URL.revokeObjectURL(url))
     }
   }, [card, turn])
-  return { picture, failed, redraw: () => setTurn((value) => value + 1) }
+  return { pictures, failed, redraw: () => setTurn((value) => value + 1) }
 }
 
 const PrivacyLink = ({ children }: { children: ReactNode }) => (

@@ -1,3 +1,4 @@
+import { shortName } from '../feed/text'
 import type { MyCard } from './types'
 
 const MARK_PIECES = ['/assets/home/mark/mark-red.png', '/assets/home/mark/mark-gold.png', '/assets/home/mark/mark-blue.png']
@@ -138,8 +139,10 @@ function drawPhoto(ctx: Ctx, box: Box, look: Look, card: MyCard, avatar: HTMLIma
   ctx.restore()
 }
 
-/** Ảnh thẻ thành viên, dùng cho cả trang Thẻ của tôi lẫn tệp tải về. Không có MSSV vì ảnh này được đăng lên mạng. */
-export async function drawCard(card: MyCard): Promise<Blob> {
+export type CardSides = { front: Blob; back: Blob }
+
+/** Hai mặt thẻ thành viên, dùng cho cả trang Thẻ của tôi lẫn tệp tải về. Không có MSSV vì ảnh này được đăng lên mạng. */
+export async function drawCard(card: MyCard): Promise<CardSides> {
   const [qr, marks, avatar] = await Promise.all([
     // Hình vector không ghi cỡ thì trình duyệt coi là 300x150, vẽ vào khung vuông sẽ bị bóp.
     card.qrSvg ? loadImage(`data:image/svg+xml;utf8,${encodeURIComponent(card.qrSvg.replace(/<svg(?![^>]*\swidth=)/, '<svg width="720" height="720"'))}`) : null,
@@ -147,10 +150,19 @@ export async function drawCard(card: MyCard): Promise<Blob> {
     card.avatarUrl ? loadImage(card.avatarUrl).catch(() => null) : null,
     fontsReady(card.fullName),
   ])
-  const canvas = Object.assign(document.createElement('canvas'), { width: CARD_WIDTH, height: CARD_HEIGHT })
-  const ctx = canvas.getContext('2d')!
   const look = LOOKS[card.team ?? ''] ?? CLUB
+  const [front, back] = await Promise.all([paint((ctx) => drawFront(ctx, card, look, qr, marks, avatar)), paint((ctx) => drawBack(ctx, card, look, qr, marks))])
+  return { front, back }
+}
 
+function paint(draw: (ctx: Ctx) => void): Promise<Blob> {
+  const canvas = Object.assign(document.createElement('canvas'), { width: CARD_WIDTH, height: CARD_HEIGHT })
+  draw(canvas.getContext('2d')!)
+  return new Promise((resolve, reject) => canvas.toBlob((blob) => (blob ? resolve(blob) : reject(new Error('Không xuất được ảnh'))), 'image/png'))
+}
+
+/** Nền ngoài và tấm thẻ trắng, giống nhau ở hai mặt. */
+function drawBase(ctx: Ctx, card: MyCard, look: Look) {
   // Người giữ chức: sóng màu ban tràn cả tấm; thành viên: nền nhạt.
   if (card.lead) drawWaves(ctx, CARD_WIDTH, CARD_HEIGHT, look)
   else {
@@ -159,7 +171,38 @@ export async function drawCard(card: MyCard): Promise<Blob> {
   }
   round(ctx, { x: 120, y: 108, w: 840, h: 1150 }, 64, card.lead ? INK : look.edge)
   round(ctx, { x: 120, y: 90, w: 840, h: 1150 }, 64, '#FFFFFF')
+}
 
+/** Mặt sau: mã QR lớn trên nền sóng. Trang đang ẩn thì chưa có mã, chỉ có logo và tên CLB. */
+function drawBack(ctx: Ctx, card: MyCard, look: Look, qr: HTMLImageElement | null, marks: HTMLImageElement[]) {
+  drawBase(ctx, card, look)
+  ctx.save()
+  ctx.beginPath()
+  ctx.roundRect(144, 114, 792, 1102, 44)
+  ctx.clip()
+  ctx.translate(144, 114)
+  drawWaves(ctx, 792, 1102, look)
+  ctx.restore()
+
+  ctx.textAlign = 'center'
+  const middle = CARD_WIDTH / 2
+  if (!qr) {
+    round(ctx, { x: 240, y: 365, w: 600, h: 600 }, 56, '#FFFFFF')
+    for (const img of marks) ctx.drawImage(img, middle - 121, 420, 242, 300)
+    text(ctx, 'APC UMT', middle, 830, TITLE, 76, INK, 520)
+    text(ctx, 'CLB Lập trình Ứng dụng', middle, 885, BODY, 34, MUTED, 520)
+    return
+  }
+  round(ctx, { x: 220, y: 270, w: 640, h: 790 }, 56, '#FFFFFF')
+  ctx.drawImage(qr, 280, 330, 520, 520)
+  text(ctx, `Quét để gặp ${shortName(card.fullName)}`, middle, 942, TITLE, 52, INK, 540)
+  for (const img of marks) ctx.drawImage(img, middle - 96, 972, 42, 52)
+  ctx.textAlign = 'left'
+  text(ctx, 'APC UMT', middle - 40, 1010, STRONG, 32, MUTED)
+}
+
+function drawFront(ctx: Ctx, card: MyCard, look: Look, qr: HTMLImageElement | null, marks: HTMLImageElement[], avatar: HTMLImageElement | null) {
+  drawBase(ctx, card, look)
   const x = 168
   const about = card.tagline ? `“${card.tagline}”` : card.major
   const lines = about ? twoLines(ctx, about, BODY, 32, 744) : []
@@ -194,6 +237,4 @@ export async function drawCard(card: MyCard): Promise<Blob> {
   text(ctx, 'APC UMT', x + 104, 1128, TITLE, 38, INK)
   text(ctx, qr ? 'Quét để xem trang của mình' : 'CLB Lập trình Ứng dụng', x + 104, 1164, BODY, 27, MUTED, 430)
   if (qr) ctx.drawImage(qr, x + 744 - 180, 1042, 180, 180)
-
-  return new Promise((resolve, reject) => canvas.toBlob((blob) => (blob ? resolve(blob) : reject(new Error('Không xuất được ảnh'))), 'image/png'))
 }
